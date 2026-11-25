@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
+using SCFD.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -51,18 +51,21 @@ public sealed class OcharoRegistryHostTests
         (await client.GetAsync("/api/ocharo/sources/registry")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         var registry = await Data(await client.GetAsync("/api/ocharo/sources/registry"));
+
         registry.GetProperty("format").GetString().Should().Be("ocharo.event-sources.v1");
-        registry.GetProperty("groups").GetArrayLength().Should().Be(121);
+        registry.GetProperty("groups").GetArrayLength().Should().Be(125);
         (await Data(await client.GetAsync("/api/tenants"))).GetArrayLength().Should().Be(0);
 
         var selection = new { groupIds = new[] { "caex" } };
         var route = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
             .GetProperty("sources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
+
         route.GetProperty("groupId").GetString().Should().Be("caex");
         string pipelineId = route.GetProperty("pipelineId").GetString()!;
         string subscriptionId = route.GetProperty("subscriptionId").GetString()!;
         var repeated = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
             .GetProperty("sources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
+
         repeated.GetProperty("subscriptionId").GetString().Should().Be(subscriptionId);
         fetcher.Calls.Should().Be(0);
 
@@ -97,7 +100,9 @@ public sealed class OcharoRegistryHostTests
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
         (await engine.ProcessNextAsync()).Should().BeTrue();
         (await engine.ProcessNextAsync()).Should().BeFalse();
+
         var completed = await Data(await client.GetAsync($"/api/runs/{run.GetProperty("id").GetString()}"));
+
         completed.GetProperty("status").GetString().Should().Be("completed");
     }
 
@@ -107,8 +112,10 @@ public sealed class OcharoRegistryHostTests
         for (var attempt = 1; ; attempt++)
         {
             var page = await Data(await client.GetAsync(url));
+
             if (page.GetProperty("data").GetArrayLength() > 0 || attempt == 20)
                 return page;
+
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
     }
@@ -116,6 +123,7 @@ public sealed class OcharoRegistryHostTests
     private static async Task<JsonElement> Data(HttpResponseMessage response)
     {
         string body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         using var parsed = JsonDocument.Parse(body);
         return parsed.RootElement.GetProperty("data").Clone();

@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Sources;
+using SCFD.Api.Configurations;
+using SCFD.Api.Sources;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -28,8 +28,10 @@ public sealed class SourceCatalogTests
         var response = await client.GetAsync("/api/sources/catalog");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+
         var entries = (await DataAsync(response)).EnumerateArray().ToArray();
-        entries.Should().HaveCount(67, "63 Ocharo publishers and 4 marketplace sites");
+
+        entries.Should().HaveCount(71, "67 Ocharo publishers and 4 marketplace sites");
         entries.Should().OnlyContain(entry => entry.GetProperty("state").GetString() == "new", "a fresh instance starts with every entry new");
         var afisha = entries.Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
         afisha.GetProperty("catalog").GetString().Should().Be("ocharo");
@@ -55,24 +57,32 @@ public sealed class SourceCatalogTests
         (await client.GetAsync("/api/sources/catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var off = await client.PutAsJsonAsync("/api/sources/catalog/ocharo.anons", new { turnedOn = false });
+
         off.StatusCode.Should().Be(HttpStatusCode.OK);
+
         var anons = await DataAsync(off);
+
         (anons.GetProperty("state").GetString(), anons.GetProperty("changedBy").GetString()).Should().Be(("off", "operator-key"));
         anons.GetProperty("sources").GetArrayLength().Should().Be(0, "a new entry turned off is not set up");
 
         var on = await client.PutAsJsonAsync("/api/sources/catalog/ocharo.afisha", new { turnedOn = true });
+
         on.StatusCode.Should().Be(HttpStatusCode.OK);
+
         var afisha = await DataAsync(on);
+
         afisha.GetProperty("state").GetString().Should().Be("on");
         var sources = afisha.GetProperty("sources").EnumerateArray().ToArray();
         sources.Should().HaveCount(2, "Afisha has a website and Instagram source");
         string containerId = sources.Select(source => source.GetProperty("containerId").GetString()).Distinct().Single()!;
         var overview = await DataAsync(await client.GetAsync($"/api/sources/overview?containerId={containerId}"));
+
         overview.EnumerateArray().Where(item => item.GetProperty("catalogKey").GetString() == "ocharo.afisha")
             .Select(item => item.GetProperty("sourceId").GetString())
             .Should().BeEquivalentTo(sources.Select(source => source.GetProperty("sourceId").GetString()));
 
         var disable = await client.PutAsJsonAsync("/api/sources/catalog/ocharo.afisha", new { turnedOn = false });
+
         (await DataAsync(disable)).GetProperty("state").GetString().Should().Be("off");
 
         (await DataAsync(await client.GetAsync($"/api/sources/overview?containerId={containerId}"))).GetArrayLength().Should().Be(0, "the Sources page lists turned-on sources only");
@@ -80,12 +90,15 @@ public sealed class SourceCatalogTests
         {
             string sourceId = source.GetProperty("sourceId").GetString()!;
             var byId = await DataAsync(await client.GetAsync($"/api/sources/{sourceId}"));
+
             (byId.GetProperty("turnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString()).Should().Be((false, "ocharo.afisha"));
         }
         (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { }))).GetProperty("skipped").EnumerateArray()
             .Select(item => item.GetString()).Should().Equal("ocharo.afisha", "ocharo.anons");
+
         var listed = (await DataAsync(await client.GetAsync("/api/sources/catalog"))).EnumerateArray()
             .Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
+
         listed.GetProperty("state").GetString().Should().Be("off");
         listed.GetProperty("sources").GetArrayLength().Should().Be(2, "the entry still names both sources");
         (await DataAsync(await client.PutAsJsonAsync("/api/sources/catalog/ocharo.afisha", new { turnedOn = true }))).GetProperty("state").GetString().Should().Be("on");
@@ -106,7 +119,7 @@ public sealed class SourceCatalogTests
 
         list.Exit.Should().Be(0, list.Error);
         Lines(list.Output).Should().ContainSingle();
-        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(67);
+        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(71);
         off.Exit.Should().Be(0, off.Error);
         var anons = Parse(off.Output).GetProperty("entry");
         (anons.GetProperty("key").GetString(), anons.GetProperty("state").GetString(), anons.GetProperty("changedBy").GetString()).Should().Be(("ocharo.anons", "off", "operator-key"));
@@ -151,6 +164,7 @@ public sealed class SourceCatalogTests
         var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();
+
         return host;
     }
 
@@ -165,6 +179,7 @@ public sealed class SourceCatalogTests
     {
         string tenant = (await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { name = "Reader", slug = "reader" })))
             .GetProperty("id").GetString()!;
+
         return (await DataAsync(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
@@ -172,6 +187,7 @@ public sealed class SourceCatalogTests
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         string body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         using var document = JsonDocument.Parse(body);
         return document.RootElement.GetProperty("data").Clone();
@@ -182,6 +198,7 @@ public sealed class SourceCatalogTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await SourcesVerb.RunAsync(services, args, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

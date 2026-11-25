@@ -22,7 +22,7 @@ public sealed class SourceCatalogTests
 
         var entries = Ocharo().Entries();
 
-        entries.Should().HaveCount(63).And.OnlyContain(entry => entry.Key.StartsWith("ocharo.", StringComparison.Ordinal)
+        entries.Should().HaveCount(67).And.OnlyContain(entry => entry.Key.StartsWith("ocharo.", StringComparison.Ordinal)
             && entry.Catalog == "ocharo" && entry.Kind == CatalogKind.Events && entry.Channels >= 1 && entry.Hosts.Count >= 1);
         entries.Select(entry => entry.Key).Should().Equal(collectible.OrderBy(group => group.Rank).Select(group => "ocharo." + group.Id));
         var planned = registry.Groups.Except(collectible).Select(group => "ocharo." + group.Id);

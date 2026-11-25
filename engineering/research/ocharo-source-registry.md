@@ -1,9 +1,9 @@
 # Ocharo source registry and collection review
 
-*Last updated: 2026-11-24*
+*Last updated: 2026-11-25*
 
 The [registry](../codebase/harvest.backend-services/sources/Module/Ocharo/ocharo-event-sources.json)
-holds 121 publishers and 219 reviewed channels. It keeps priority separate from
+holds 125 publishers and 224 reviewed channels. It keeps priority separate from
 whether a collector can run. Research citations, past editions and non-selected links stay in the business
 event index. A publisher can have several channels; shared social or government hosting does not make them the same publisher.
 
@@ -23,6 +23,37 @@ publisher-group selection.
 | Tashkent Design Week | `designweekuz` | Design fairs and talks |
 | Global Jewelry Fair | `jewelryfair.uz` | Jewellery exhibitions and exhibitor notices |
 | Afisha.uz | `afishauzb` | Editorial discovery of design fairs and exhibitions |
+
+Two Tashkent concept stores were added on 2026-11-25 from their profile pages, each as a group of one (ranks 122 and 123,
+tier `P3`, type `Organizer and retailer`, the type Glamour Avenue carries) with its Instagram profile as the primary
+`provider` channel and `setup` `selected`. No Business Discovery probe has run, so eligibility is unverified and is
+checked when the source runs; setup keeps Instagram disabled until it is configured.
+
+| Publisher | Handle | Coverage |
+|---|---|---|
+| SANDIQ concept store | `sandiq_uz` | Local brands: clothing and accessories (Zarkaynar 22) |
+| ZANMAKON cultural hub | `zanmakon` | Women's museum, gallery, coffee shop, clothing, ceramics, jewelry, art and gifts (Zarqaynar 48) |
+
+Two more Tashkent publishers were added on 2026-11-25 (ranks 124 and 125, tier `P3`), each its own group, with an
+Instagram `provider` channel at `setup` `selected` and the same unverified eligibility.
+
+| Publisher | Channels | Coverage |
+|---|---|---|
+| CCA Tashkent (`cca-tashkent`, type `Institution`) | website `https://ccat.uz/en` (primary, `planned`, `index-detail`); Instagram `cca_tashkent`, named "CCA Tashkent Instagram" | Centre for Contemporary Arts Tashkent: exhibitions, opening and public programme, residencies, news |
+| Gorod 24 Tashkent (`gorod24-tashkent`, type `Place and facility announcements`) | Instagram `gorod24_tashkent` (primary) | A city account announcing new places and facilities: openings, venues, services |
+
+- CCA's website is `planned`, as the other website channels without a reader are: no `adapterKey`, `seed` or `setup`, so
+  nothing is set up for it. Its `robots.txt` allows every path and names no sitemap, and the English home page carries no
+  JSON-LD event data and no feed link, so none of `generic-site`, `generic-structured` and `generic-feed` fits it; a
+  programme reader (dated entries and detail pages, with `ru` and `uz` versions as aliases) is needed. The review made two
+  requests (`robots.txt` and the English home page) and no crawl. ACDF's related channel `cca-public-programme`
+  (`ccat.uz/en/programme`) points at the same programme stream and stays under ACDF. The site also links a Telegram
+  channel (`cca_tashkent`) and a Facebook page; neither is registered.
+- `sourceType` is free text: `OcharoSourceGroup.SourceType` is a required string, and no closed list, validation, test,
+  console filter or doc enumerates the types, so `Place and facility announcements` is declared in the registry alone.
+- Gorod 24's profile shows a "gorod 24" logo, the label "AI content" and "Tashkent, Uzbekistan". Its posts are not event
+  announcements and need a "place / facility announcement" label, which the AI tagging taxonomy lacks; it is added with
+  the multi-category design. The tagging prompt, verbs and taxonomy are unchanged.
 
 Fresh local captures returned 12 public posts each from Goethe-Institut Uzbekistan, Navoiy Tourism and Uzbekistan
 Travel. Goethe adds arts programmes, Navoiy adds regional festivals and design calls, and Uzbekistan Travel adds

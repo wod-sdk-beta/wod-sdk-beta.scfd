@@ -296,6 +296,7 @@
     {
       "id": "afisha",
       "name": "Afisha Uzbekistan",
+      "shortName": "Afisha Uzb",
       "rank": 4,
       "tier": "P1",
       "sourceType": "Media",
@@ -315,6 +316,7 @@
           "plan": "Discover localized event permalinks and read embedded Event data; keep editorial articles and visitor routes distinct.",
           "checkState": "readable",
           "note": "Runway programmes and local designer announcements.",
+          "displayName": "Afisha",
           "adapterKey": "afisha-uz",
           "setup": "default"
         },
@@ -338,6 +340,7 @@
           "mode": "harvest",
           "method": "index-detail",
           "plan": "Discover localized event permalinks and read embedded Event data; keep editorial articles and visitor routes distinct.",
+          "displayName": "Afisha",
           "adapterKey": "afisha-uz",
           "setup": "default"
         },
@@ -361,6 +364,7 @@
     {
       "id": "anons",
       "name": "ANONS Uzbekistan",
+      "shortName": "ANONS Uzb",
       "rank": 5,
       "tier": "P1",
       "sourceType": "Directory",
@@ -379,6 +383,7 @@
           "method": "index-detail",
           "plan": "Read event-card permalinks and Event JSON-LD; distinguish article publication, event dates and visitor wording.",
           "checkState": "readable",
+          "displayName": "ANONS",
           "adapterKey": "anons-uz",
           "setup": "default"
         },
@@ -399,6 +404,7 @@
     {
       "id": "caex",
       "name": "CAEx Uzbekistan",
+      "shortName": "CAEx Uzb",
       "rank": 6,
       "tier": "P1",
       "sourceType": "Venue and organizer",
@@ -419,6 +425,7 @@
           "method": "calendar-rows",
           "plan": "Read the venue calendar rows, each with a date label and a first-party detail link. Keep organizer links as evidence; venue listings do not establish booth access.",
           "checkState": "readable",
+          "displayName": "CAEx Calendar",
           "adapterKey": "caex-uz",
           "setup": "selected"
         },
@@ -445,6 +452,7 @@
           "checkState": "unavailable",
           "note": "Consumer-fair programme and seller contact for apparel. Wave 1, reviewed 2026-11-21: generic-feed; seed is the RSS feed the page links.",
           "eventFamily": "caex-baraka",
+          "displayName": "CAEx Baraka Friday",
           "adapterKey": "generic-feed",
           "setup": "default",
           "seed": "https://caex-barakafriday.com/feed/"
@@ -500,6 +508,7 @@
           "method": "calendar-rows",
           "plan": "Read the explicit calendar year and table rows, including merged cells and pavilions. Row position is not an event identity.",
           "checkState": "readable",
+          "displayName": "Uzexpocentre",
           "adapterKey": "uzexpocentre-uz",
           "setup": "default"
         }
@@ -4404,6 +4413,126 @@
           "adapterKey": "telegram-preview",
           "setup": "default",
           "seed": "https://t.me/s/proartworld"
+        }
+      ]
+    },
+    {
+      "id": "sandiq-uz",
+      "name": "SANDIQ concept store",
+      "rank": 122,
+      "tier": "P3",
+      "sourceType": "Organizer and retailer",
+      "coverage": "Tashkent",
+      "rationale": "Concept store of local brands (clothing and accessories) at Zarkaynar 22, Tashkent. Its Instagram profile is its one registered channel.",
+      "eventFamilies": [],
+      "aggregates": [],
+      "channels": [
+        {
+          "id": "primary",
+          "displayName": "SANDIQ concept store",
+          "url": "https://www.instagram.com/sandiq_uz/",
+          "role": "primary",
+          "relationship": "owned",
+          "primary": true,
+          "mode": "provider",
+          "method": "official-instagram",
+          "plan": "Use the registered publisher's official Business Discovery connection after credential and publisher eligibility checks. Preserve the media permalink; post time is not event time.",
+          "note": "Added 2026-11-25 from the profile page. No Business Discovery probe has run; eligibility is checked when the source runs.",
+          "adapterKey": "instagram-business-discovery",
+          "setup": "selected"
+        }
+      ]
+    },
+    {
+      "id": "zanmakon",
+      "name": "ZANMAKON cultural hub",
+      "rank": 123,
+      "tier": "P3",
+      "sourceType": "Organizer and retailer",
+      "coverage": "Tashkent",
+      "rationale": "Cultural hub with a women's museum, gallery, coffee shop and a shop of clothing, ceramics, jewelry, art and gifts at Zarqaynar 48, Tashkent. Its Instagram profile is its one registered channel.",
+      "eventFamilies": [],
+      "aggregates": [],
+      "channels": [
+        {
+          "id": "primary",
+          "displayName": "ZANMAKON cultural hub",
+          "url": "https://www.instagram.com/zanmakon/",
+          "role": "primary",
+          "relationship": "owned",
+          "primary": true,
+          "mode": "provider",
+          "method": "official-instagram",
+          "plan": "Use the registered publisher's official Business Discovery connection after credential and publisher eligibility checks. Preserve the media permalink; post time is not event time.",
+          "note": "Added 2026-11-25 from the profile page. No Business Discovery probe has run; eligibility is checked when the source runs.",
+          "adapterKey": "instagram-business-discovery",
+          "setup": "selected"
+        }
+      ]
+    },
+    {
+      "id": "cca-tashkent",
+      "name": "CCA Tashkent",
+      "rank": 124,
+      "tier": "P3",
+      "sourceType": "Institution",
+      "coverage": "Tashkent",
+      "rationale": "Centre for Contemporary Arts Tashkent, the first permanent contemporary art centre in Uzbekistan, led by the Art and Culture Development Foundation and housed in a 1912 building at 6 Amir Temur Street. Its site publishes the exhibition and public programme, residencies and news in English, Russian and Uzbek; its Instagram profile is the one channel that can be set up now.",
+      "eventFamilies": [],
+      "aggregates": [],
+      "channels": [
+        {
+          "id": "primary",
+          "url": "https://ccat.uz/en",
+          "role": "primary",
+          "relationship": "owned",
+          "primary": true,
+          "mode": "planned",
+          "method": "index-detail",
+          "plan": "Review dated programme entries (exhibitions, opening programme, residencies) and news, and verify event facts on each detail page. Keep the Russian and Uzbek versions as locale aliases of one entry.",
+          "checkState": "readable",
+          "note": "Reviewed 2026-11-25: robots.txt allows all paths and names no sitemap; the English home page lists dated programme entries and links the programme (with a past filter), news and residencies pages and ru and uz versions. It carries no JSON-LD event data and no feed, so no generic route fits and a programme reader is needed. ACDF's related channel cca-public-programme points at the same programme stream."
+        },
+        {
+          "id": "instagram",
+          "displayName": "CCA Tashkent Instagram",
+          "url": "https://www.instagram.com/cca_tashkent/",
+          "role": "Instagram publisher",
+          "relationship": "owned",
+          "primary": false,
+          "mode": "provider",
+          "method": "official-instagram",
+          "plan": "Use the registered publisher's official Business Discovery connection after credential and publisher eligibility checks. Preserve the media permalink; post time is not event time.",
+          "note": "Added 2026-11-25 from the profile linked on the site. No Business Discovery probe has run; eligibility is checked when the source runs.",
+          "adapterKey": "instagram-business-discovery",
+          "setup": "selected"
+        }
+      ]
+    },
+    {
+      "id": "gorod24-tashkent",
+      "name": "Gorod 24 Tashkent",
+      "rank": 125,
+      "tier": "P3",
+      "sourceType": "Place and facility announcements",
+      "coverage": "Tashkent",
+      "rationale": "Tashkent city account whose posts announce new places and facilities (openings, venues, services) rather than events. Its Instagram profile is its one registered channel.",
+      "eventFamilies": [],
+      "aggregates": [],
+      "channels": [
+        {
+          "id": "primary",
+          "displayName": "Gorod 24 Tashkent",
+          "url": "https://www.instagram.com/gorod24_tashkent/",
+          "role": "primary",
+          "relationship": "owned",
+          "primary": true,
+          "mode": "provider",
+          "method": "official-instagram",
+          "plan": "Use the registered publisher's official Business Discovery connection after credential and publisher eligibility checks. Preserve the media permalink; post time is not event time.",
+          "note": "Added 2026-11-25 from the profile page (labelled AI content, Tashkent, Uzbekistan). No Business Discovery probe has run; eligibility is checked when the source runs.",
+          "adapterKey": "instagram-business-discovery",
+          "setup": "selected"
         }
       ]
     }

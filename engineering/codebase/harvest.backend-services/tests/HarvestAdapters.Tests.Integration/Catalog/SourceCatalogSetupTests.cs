@@ -37,6 +37,7 @@ public sealed class SourceCatalogSetupTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_catalog_sources WHERE turned_on AND changed_by='setup'"))
             .Should().Be(setup.Sources.Select(row => row.GroupId).Distinct().Count(), "one on record per entry setup set up");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_catalog_sources")).Should().BeLessThan(57, "an entry nothing of which setup ran has no record");
+
         var records = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources");
 
         Value(await host.Scoped<OcharoSourceProvisioner>().EnsureAsync());
@@ -72,7 +73,9 @@ public sealed class SourceCatalogSetupTests
         var scope = host.Scope;
         var before = new OcharoSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
         Value(await before.EnsureAsync());
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_sources WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");
+
         await host.Scoped<SourceCatalogStore>().SetAsync("ocharo.anons", false, "subject-1");
 
         await host.Provider.ReconcileHarvestSourceCatalogAsync(CancellationToken.None);
@@ -82,6 +85,7 @@ public sealed class SourceCatalogSetupTests
         (await host.ScalarAsync<string>("SELECT turned_on || ':' || changed_by FROM harvest_catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:existing");
         (await host.ScalarAsync<string>("SELECT turned_on || ':' || changed_by FROM harvest_catalog_sources WHERE key='ocharo.anons'")).Should().Be("false:subject-1",
             "an existing record never changes");
+
         var state = await host.ScalarAsync<string>("""
             SELECT (SELECT string_agg(key || turned_on || changed_by || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources)
                 || '|' || (SELECT string_agg(handle || coalesce(catalog_key,'-'), ',' ORDER BY id) FROM harvest_sources)
@@ -93,7 +97,9 @@ public sealed class SourceCatalogSetupTests
             SELECT (SELECT string_agg(key || turned_on || changed_by || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources)
                 || '|' || (SELECT string_agg(handle || coalesce(catalog_key,'-'), ',' ORDER BY id) FROM harvest_sources)
             """)).Should().Be(state, "a rerun changes nothing");
+
         var list = await host.Scoped<SourceCatalogBroker>().ListAsync();
+
         list.Single(entry => entry.Key == "ocharo.anons").State.Should().Be(CatalogState.Off);
         list.Single(entry => entry.Key == "ocharo.afisha").State.Should().Be(CatalogState.On);
     }
@@ -103,7 +109,7 @@ public sealed class SourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<SourceCatalogBroker>();
-        (await broker.ListAsync()).Should().HaveCount(63 + 4).And.OnlyContain(entry => entry.State == CatalogState.New, "a fresh instance starts with every entry new");
+        (await broker.ListAsync()).Should().HaveCount(67 + 4).And.OnlyContain(entry => entry.State == CatalogState.New, "a fresh instance starts with every entry new");
 
         var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
 
@@ -112,10 +118,13 @@ public sealed class SourceCatalogSetupTests
         var registry = host.Scoped<IRegistrationBroker>();
         Guid containerId = on.Sources.Select(source => source.ContainerId).Distinct().Single();
         var sources = Value(await registry.ListSourcesAsync(containerId));
+
         sources.Select(source => source.Handle).Should().BeEquivalentTo(new[] { "www.afisha.uz", "afishauzb" });
         sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.TurnedOn
             && source.ModelProcessing == ModelProcessingMode.Off);
+
         var pipelines = Value(await registry.ListPipelinesAsync(containerId));
+
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.Enabled, "the source reads Manual until its schedules are switched on");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_sources")).Should().Be(2, "only the entry's own hosts are set up");
@@ -133,8 +142,11 @@ public sealed class SourceCatalogSetupTests
         on.Sources.Should().ContainSingle();
         var registry = host.Scoped<IRegistrationBroker>();
         var source = Value(await registry.GetSourceAsync(on.Sources[0].SourceId));
+
         (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx-uz", ModelProcessingMode.Off));
+
         var pipelines = Value(await registry.ListPipelinesAsync(source.ContainerId));
+
         pipelines.Should().HaveCount(3, "OLX's three Haven searches, none of the other sites'")
             .And.OnlyContain(pipeline => pipeline.SourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.Enabled));
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_api_keys")).Should().Be(0, "a catalog set-up issues no key");
@@ -170,6 +182,7 @@ public sealed class SourceCatalogSetupTests
         services.AddHarvestListingSources();
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateHarvestOnStartupAsync("catalog-fixture");
+
         return new CatalogHost(provider, provider.CreateAsyncScope(), connectionString);
     }
 
@@ -189,6 +202,7 @@ public sealed class SourceCatalogSetupTests
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
+
             return (T)(await command.ExecuteScalarAsync())!;
         }
 

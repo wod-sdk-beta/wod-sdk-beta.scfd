@@ -65,8 +65,8 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 public sealed record MarketplaceSite(string Key, string Handle, string Name, string Group, string CheckPolicy = "web-direct",
     bool ImportOnly = false)
 {
-    /// <summary>Gets OLX Uzbekistan.</summary>
-    public static MarketplaceSite Olx { get; } = new("olx-uz", "www.olx.uz", "OLX Uzbekistan", "OLX");
+    /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
+    public static MarketplaceSite Olx { get; } = new("olx-uz", "www.olx.uz", "OLX", "OLX");
     /// <summary>Gets Joymee's public listing API.</summary>
     public static MarketplaceSite Joymee { get; } = new("joymee-uz", "api.joymee.uz", "Joymee", "Joymee", "none");
     /// <summary>Gets the restricted BirBir import source.</summary>
