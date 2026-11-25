@@ -10,10 +10,8 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   version; `check:package` enforces it and fails when one of the three exports is missing.
 - `apps/web` is `@harvest/web`, private: the console, one route per page (Home; Sources and a source with its
   Overview, Posts, Processed, Pipelines, Activity and Settings tabs; Pipelines; Entities and one entity; Subscribers;
-  Access) inside the fe sdk `AppFrame`. Posts shows the original post. Processed uses the Posts card's media proportions
-  and puts the model's summary on the media. Processed cards show the tagged entity type, abbreviated post language
-  and AI brand mark above the photo. Both galleries show the time since publication and first harvest below the
-  title. Event dates and stated event languages sit in the extraction summary. The AI brand mark
+  Access) inside the fe sdk `AppFrame`. Posts shows the original post. Processed uses the same media proportions and
+  shows the model's fields and AI brand mark. Event dates and stated event languages sit in the extraction summary. The AI brand mark
   (`@wow-two-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
   latency, tokens and prompt version.
   The processed post page (`/sources/{id}/processed/{postId}`) centers the full photo and shows the original title,
@@ -33,6 +31,52 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   Harvest API key in `X-Api-Key` when one is given.
 - Management screens live in `fe-harvest/src/admin/`, exported as `./admin`, each taking an optional client; the console page composes them, and a central console or a product's admin page imports the same export.
   The console never builds a management screen of its own.
+
+## Screens
+
+- The console serves three classes: phone, tablet and desktop. Desktop is primary; phone and tablet adapt it.
+- `AppRoot` declares them once with `provideDeviceTargets([Phone, Tablet, Desktop], TailwindBreakpoints)` from
+  `@wow-two-beta/fe/foundation/device`; the console keeps Tailwind's default breakpoints. `AppFrame` follows the
+  provided class by itself, so a landscape phone (844 × 390, finger) gets the phone layout with its bottom bar.
+- A script reads the class only through `useDeviceClass()`; never `window.innerWidth` or an ad hoc media query.
+- CSS follows the class through the SDK variants `phone:`, `tablet:`, `desktop:` and their `not-*` wherever the
+  decision is which layout the shell serves: the trail's breadcrumb against the phone title, the bar's controls
+  against the same controls above the page, the group pill the phone has in place of the breadcrumb. They are written as
+  overrides of an unattributed base, for the class is set after mount. `sm:`..`2xl:` and container queries stay for
+  width-only decisions: column counts, truncation, spacing, a column dropped for room. A test that needs the class
+  mounts under the console root (`apps/web/tests/DeviceClass.test.ts`).
+- Verify the three classes at the sets in `wow-two-ws/conventions/development/frontend/shapes/app/responsive/widths-manual.md`
+  (by hand) and `.../widths-automated.md` (by tests), phone and tablet in both orientations. Wiring:
+  `.../responsive/device-class.md`.
+
+## Entity card galleries
+
+- At the desktop breakpoint `lg`, every entity card gallery uses four columns with the sidebar open and five
+  with the sidebar collapsed to its rail. Use `entityCardGridClass` in `PostGalleryStyles.ts` for the shared rule.
+  Review tablet and phone column counts separately.
+- Over cover images, use the Ocharo Events glass badge treatment. `HarvestPill` with `tone="glass"` uses the
+  SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful
+  accessible name for each icon-only pill.
+- Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
+  the original title available as the card link's accessible name and on the detail page. Flag conflicting
+  floor values for review and keep the captured values in the detailed record.
+- Use distinct icon and time pills for the external publication and first harvest. Add the stated move-in day
+  when it is known for an apartment rental. Keep the publication, harvest and availability dates independent.
+
+## Trail and group names
+
+- The console trail on a tablet or desktop reads `Sources › [group glyph] group › [type glyph] source`. The source
+  crumb always carries a title, never its glyph alone and never the host name. It is the type glyph and the type label
+  (`sourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method in its group, and
+  the glyph and the source's name when the group holds two or more of that type, so they can be told apart. A source
+  with no group, or one whose group is unknown, keeps the glyph and its name. The crumb's hover `title` is always the
+  source's name. The phone bar's one title stays the source's name, never the type label.
+- Compact places print `groupLabel(group)`, the group's short name or else its name: the trail's group crumb, the
+  sidebar tree, the group tile and section heading on Sources. Where it shortens, the full name is the `title` or
+  tooltip. Search matches both names. Places that identify the group authoritatively keep the full name: the accessible
+  names of a group's tile and list, the Groups dialog, the Settings group picker and the group link's tooltip.
+- Every source has a group: each registry declares one, even for a lone source. The console's `Other` bucket and the
+  trail's no-group case are only a safety net for a source filed under none.
 
 ## Commands
 
