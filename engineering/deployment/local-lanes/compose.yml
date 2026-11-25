@@ -1,0 +1,51 @@
+# One local SCFD lane: a database and the host, from the locally built image `harvest:master-local`. The same file
+# serves every lane; a lane is a Compose project name plus its own env file, both passed by
+# engineering/scripts/lanes.sh (`-p scfd-lane-<lane> --env-file <lane>/.env`). Run that script rather than this file.
+#
+# The image is never built or pulled here: `lanes.sh build` makes it from the working tree. Named volumes belong to
+# the project, so each lane keeps its own database across `down` and `up`. Both ports bind loopback only.
+services:
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${HARVEST_DB_NAME:?Set HARVEST_DB_NAME in the lane's .env}
+      POSTGRES_USER: ${HARVEST_DB_USER:-harvest}
+      POSTGRES_PASSWORD: ${HARVEST_DB_PASSWORD:?Set HARVEST_DB_PASSWORD in the lane's .env}
+    volumes:
+      - sources-database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  harvest:
+    image: harvest:master-local
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:${HARVEST_HTTP_PORT:?Set HARVEST_HTTP_PORT in the lane's .env}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DB_CONNECTION: "Host=database;Database=${HARVEST_DB_NAME:?Set HARVEST_DB_NAME in the lane's .env};Username=${HARVEST_DB_USER:-harvest};Password=${HARVEST_DB_PASSWORD:?Set HARVEST_DB_PASSWORD in the lane's .env}"
+      Harvest__Operator__ApiKey: ${HARVEST_OPERATOR_KEY:?Set HARVEST_OPERATOR_KEY in the lane's .env}
+      # Off unless the lane's .env turns it on, so a lane forgotten without the line never harvests.
+      Harvest__Worker__Enabled: ${HARVEST_WORKER_ENABLED:-false}
+      HarvestSources__Audience: ${HARVEST_SOURCE_AUDIENCE:-internal}
+      # The Instagram (Meta Graph) connection, entered with `lanes.sh instagram <lane>`. The token, the account and the
+      # version default to empty, so a lane without them reports "configuration required" and calls nothing.
+      HarvestInstagram__AccessToken: ${HARVEST_INSTAGRAM_ACCESS_TOKEN:-}
+      HarvestInstagram__ProfessionalAccountId: ${HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID:-}
+      HarvestInstagram__ApiVersion: ${HARVEST_INSTAGRAM_API_VERSION:-}
+      HarvestInstagram__BaseAddress: ${HARVEST_INSTAGRAM_BASE_ADDRESS:-https://graph.facebook.com/}
+      HarvestInstagram__RequestsPerHour: ${HARVEST_INSTAGRAM_REQUESTS_PER_HOUR:-120}
+      HarvestIntegrations__Enabled: "false"
+      HarvestIntegrations__Captcha__Enabled: "false"
+    depends_on:
+      database:
+        condition: service_healthy
+    mem_limit: 768m
+volumes:
+  sources-database:
