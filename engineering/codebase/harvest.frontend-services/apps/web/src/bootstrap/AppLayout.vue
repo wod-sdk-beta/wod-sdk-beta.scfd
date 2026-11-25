@@ -26,8 +26,12 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { ContainerSwitch, OtherGroupKey, groupElementId, useHarvestConsole } from '@wow-two-beta/fe-harvest/admin';
+import { ContainerSwitch, groupElementId, useHarvestConsole } from '@wow-two-beta/fe-harvest/admin';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
+import PhoneNav from '../presentation/shell/PhoneNav.vue';
+import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
+import { groupCrumbOf, sourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
+import { phoneTitleOf } from '../presentation/shell/PhoneTitle';
 import GalleryViewSwitch from '../presentation/shell/GalleryViewSwitch.vue';
 import { destinationOf, isPipelineRoute, isSourceRoute } from '../presentation/shell/ConsoleDestinations';
 import scfdLogo from '../presentation/console/assets/scfd-logo.png';
@@ -57,12 +61,16 @@ const isPipeline = computed(() => isPipelineRoute(routeName.value));
 /** The galleries carry the Cards | Rows switch: Sources, Available and a source's Posts. */
 const hasViewSwitch = computed(() => ['sources', 'available', 'source-posts'].includes(routeName.value));
 
-/** Section › page › group › source › tab › post, the last one the current page. */
-const crumbs = computed(() => {
+/**
+ * Page › group › source › tab › post, the last one the current page. The page is the first crumb on every page, never
+ * its sidebar section. The group leads with the group glyph and is left out for a source with no group or an unknown
+ * one; the source leads with its type glyph and carries the type's label, or its name where `sourceCrumbOf` says so
+ * (the phone's title stays the source's name).
+ */
+const crumbs = computed<TrailItem[]>(() => {
   const place = destinationOf(routeName.value);
   if (!place) return [];
   const page = place.destination;
-  const head = [{ label: place.section.label }];
   const id = String(route.params['id'] ?? '');
   if (isPipeline.value) {
     const pipeline = session.pipelineOf(id);
@@ -77,7 +85,6 @@ const crumbs = computed(() => {
           : '';
     const stageLabel = stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : '';
     return [
-      ...head,
       { label: page.label, href: router.resolve({ name: page.route }).href },
       stage || detail ? { label, href: router.resolve({ name: 'pipeline', params: { id } }).href } : { label },
       ...(stage
@@ -91,37 +98,45 @@ const crumbs = computed(() => {
     ];
   }
   if (routeName.value === 'entity')
-    return [...head, { label: page.label, href: router.resolve({ name: page.route }).href }, { label: 'Entity' }];
-  if (!isSource.value) return [...head, { label: page.label }];
+    return [{ label: page.label, href: router.resolve({ name: page.route }).href }, { label: 'Entity' }];
+  if (!isSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const group = source ? session.groupOf(source.groupId) : undefined;
-  const groupKey = group?.id ?? OtherGroupKey;
   const isPost = routeName.value === 'source-post';
   const isProcessedPost = routeName.value === 'source-processed-post';
   const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : SourceTabLabels[routeName.value];
   const sourceHref = router.resolve({ name: 'source', params: { id } }).href;
   const tabHref = router.resolve({ name: isProcessedPost ? 'source-processed' : 'source-posts', params: { id } }).href;
+  const groupCrumbs = group
+    ? [groupCrumbOf(group, router.resolve({ name: 'sources', hash: `#${groupElementId(group.id)}` }).href)]
+    : [];
   return [
-    ...head,
     { label: page.label, href: router.resolve({ name: page.route }).href },
-    ...(source
-      ? [
-          {
-            label: group?.name ?? 'Other',
-            href: router.resolve({ name: 'sources', hash: `#${groupElementId(groupKey)}` }).href,
-          },
-        ]
-      : []),
-    tab ? { label: source?.name ?? 'Source', href: sourceHref } : { label: source?.name ?? 'Source' },
+    ...groupCrumbs,
+    source
+      ? sourceCrumbOf(source, group, session.overviews.value, tab ? sourceHref : undefined)
+      : tab
+        ? { label: 'Source', href: sourceHref }
+        : { label: 'Source' },
     ...(tab ? [isPost || isProcessedPost ? { label: tab, href: tabHref } : { label: tab }] : []),
     ...(isPost ? [{ label: 'Post' }] : []),
     ...(isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
   ];
 });
+/** The phone bar's one title, by `phoneTitleOf`. */
+const phoneTitle = computed(() =>
+  phoneTitleOf({
+    routeName: routeName.value,
+    sourceName: session.overviewOf(String(route.params['id'] ?? ''))?.name,
+    postTitle: session.pageTitle.value ?? undefined,
+    crumbs: crumbs.value,
+  }),
+);
 const account = computed(() => {
   const [api, commit] = (props.apiVersion ?? '').split('+');
   return {
     ...props.account,
+    showName: true,
     versions: [
       { label: 'Console', version: props.appVersion.split('+')[0] ?? props.appVersion },
       { label: 'API', version: api || '—', ...(commit ? { commit } : {}) },
@@ -165,14 +180,24 @@ watch(
       </RouterLink>
     </template>
     <template #nav="{ isRail }"><ConsoleNav :collapsed="isRail" /></template>
+    <template #phone-nav><PhoneNav /></template>
+    <template #trail>
+      <ConsoleTrail :crumbs="crumbs" :phone-title="phoneTitle" @navigate="navigate" />
+    </template>
     <template #bar-end>
-      <GalleryViewSwitch v-if="hasViewSwitch" />
-      <ContainerSwitch />
+      <div class="flex items-center gap-2 phone:hidden">
+        <GalleryViewSwitch v-if="hasViewSwitch" />
+        <ContainerSwitch />
+      </div>
     </template>
     <template #notice>
       <div v-if="$slots.notice" class="mb-6"><slot name="notice"></slot></div>
     </template>
     <div class="space-y-6 pb-10">
+      <div class="flex flex-wrap items-center justify-between gap-2 not-phone:hidden empty:hidden">
+        <ContainerSwitch />
+        <GalleryViewSwitch v-if="hasViewSwitch" />
+      </div>
       <RoutePageHeader v-if="!isSource && !isPipeline" size="lg" />
       <slot></slot>
     </div>

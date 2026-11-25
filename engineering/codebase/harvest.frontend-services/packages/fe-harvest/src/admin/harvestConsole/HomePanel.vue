@@ -8,6 +8,7 @@ import WorkerOffNotice from './WorkerOffNotice.vue';
 import { isActiveRun, isFailedRun } from './ConsoleFormat';
 import { useHarvestConsole } from './HarvestConsole';
 import { plural, runFoundWords, StateWords, statusWords, whenOf } from './SourceWords';
+import { touchLineClass } from './TouchStyles';
 
 /** The console's home: how the open workspace is doing — harvests, failures, sources needing attention, delivery. */
 defineOptions({ name: 'HomePanel' });
@@ -70,6 +71,7 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
                 v-if="session.pipelineOf(run.pipelineId)"
                 :to="{ kind: 'source', id: session.pipelineOf(run.pipelineId)!.sourceId, tab: 'activity' }"
                 class="min-w-0 truncate text-sm font-medium text-primary hover:underline"
+                :class="touchLineClass"
               >
                 {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
                 {{ session.sectionLabel(run.pipelineId) }}

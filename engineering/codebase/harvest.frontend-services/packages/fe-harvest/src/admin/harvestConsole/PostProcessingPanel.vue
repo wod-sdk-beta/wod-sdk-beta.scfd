@@ -5,6 +5,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { dateTimeOf } from './SourceWords';
+import { touchLinkClass } from './TouchStyles';
 import type { PostProcessingModel } from '../../contracts';
 
 /** Displays processor-owned fields and their evidence without presenting a consumer listing. */
@@ -124,6 +125,7 @@ function jsonOf(output: unknown): string {
           <ConsoleLink
             :to="{ kind: 'source', id: sourceId, tab: 'activity', run: result.runId }"
             class="text-sm font-medium text-primary hover:underline"
+            :class="touchLinkClass"
           >
             View run
           </ConsoleLink>

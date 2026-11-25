@@ -7,6 +7,7 @@ import HarvestPill from './HarvestPill.vue';
 import { activeRun, needsAttention, runCounts, RunTones, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 import { clockOf, plural, statusWords } from './SourceWords';
+import { touchLinkClass } from './TouchStyles';
 
 const session = useHarvestConsole();
 const search = ref('');
@@ -115,6 +116,7 @@ const visible = computed(() => {
                 <ConsoleLink
                   :to="{ kind: 'pipeline', id: row.pipeline.id }"
                   class="break-words text-base font-semibold text-foreground hover:text-primary hover:underline"
+                  :class="touchLinkClass"
                 >
                   {{ row.label }}
                 </ConsoleLink>
@@ -126,6 +128,7 @@ const visible = computed(() => {
                     :to="{ kind: 'pipeline', id: row.pipeline.id, stage }"
                     v-bind="{ 'aria-label': `Open ${WorkLabels[stage]} pipeline for ${row.label}` }"
                     class="text-primary hover:underline"
+                    :class="touchLinkClass"
                   >
                     {{ WorkLabels[stage] }}
                   </ConsoleLink>

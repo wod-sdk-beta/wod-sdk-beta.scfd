@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { trendDayOf } from './SourceWords';
+import { touchHeightClass } from './TouchStyles';
 
-/** Daily post counts with a full-height hit area and an immediate date and value readout. */
+/**
+ * Daily post counts as one strip that reads by position, with an immediate date and value readout: the pointer, a tap
+ * or the arrow keys pick the day. One target, not one per bar — 14 bars cannot each be 44px wide on a phone — so it is
+ * a single tab stop and, under a coarse pointer, at least 44px high.
+ */
 defineOptions({ name: 'NewPostsBars' });
 const props = withDefaults(
   defineProps<{
@@ -26,17 +31,49 @@ const columns = computed(() =>
     text: `${day.format(trendDayOf(index, props.values.length))} · ${value} new ${value === 1 ? 'post' : 'posts'}`,
   })),
 );
+const last = computed(() => props.values.length - 1);
+/** The day under the pointer, and the day a tap or the keys picked while the strip has focus. */
 const hovered = ref<number>();
-const focused = ref<number>();
-const current = computed(() => hovered.value ?? focused.value);
+const picked = ref<number>();
+const current = computed(() => hovered.value ?? picked.value);
 const readout = computed(() => (current.value === undefined ? undefined : columns.value[current.value]?.text));
-const tabStop = ref<number>();
-const selected = computed(() => Math.min(tabStop.value ?? props.values.length - 1, props.values.length - 1));
+/** What a screen reader hears: the picked day, else the latest. */
+const announced = computed(() => columns.value[current.value ?? last.value]);
 
-function step(event: KeyboardEvent, index: number) {
-  const buttons = (event.currentTarget as HTMLElement).parentElement?.querySelectorAll('button');
-  const next = event.key === 'ArrowLeft' ? index - 1 : index + 1;
-  buttons?.[next]?.focus();
+/** The day at the pointer's horizontal position along the strip. */
+function dayAt(event: PointerEvent) {
+  const strip = event.currentTarget as HTMLElement;
+  const box = strip.getBoundingClientRect();
+  if (!box.width) return last.value;
+  const across = (event.clientX - box.left) / box.width;
+  const ratio = getComputedStyle(strip).direction === 'rtl' ? 1 - across : across;
+  return Math.min(last.value, Math.max(0, Math.floor(ratio * props.values.length)));
+}
+function look(event: PointerEvent) {
+  hovered.value = dayAt(event);
+}
+function pick(event: PointerEvent) {
+  look(event);
+  picked.value = hovered.value;
+}
+function leave() {
+  hovered.value = undefined;
+}
+function focusIn() {
+  picked.value ??= last.value;
+}
+function move(event: KeyboardEvent) {
+  const from = current.value ?? last.value;
+  const steps: Record<string, number> = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: last.value };
+  const next = steps[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  hovered.value = undefined;
+  picked.value = Math.min(last.value, Math.max(0, next));
+}
+function clear() {
+  hovered.value = undefined;
+  picked.value = undefined;
 }
 </script>
 
@@ -62,33 +99,38 @@ function step(event: KeyboardEvent, index: number) {
       {{ readout }}
     </div>
     <div
-      class="flex min-w-0"
-      role="group"
+      class="flex min-w-0 touch-pan-y items-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+      :class="touchHeightClass"
+      role="slider"
+      tabindex="0"
+      aria-orientation="horizontal"
       :aria-label="`New posts over ${props.values.length} days, ${total} in all`"
-      @pointerleave="hovered = undefined"
-      @keydown.escape.stop="((hovered = undefined), (focused = undefined))"
+      :aria-valuemin="1"
+      :aria-valuemax="props.values.length"
+      :aria-valuenow="(current ?? last) + 1"
+      :aria-valuetext="announced?.text"
+      @pointerdown="pick"
+      @pointermove="look"
+      @pointerleave="leave"
+      @pointercancel="leave"
+      @focus="focusIn"
+      @blur="clear"
+      @keydown="move"
+      @keydown.escape.stop="clear"
     >
-      <button
+      <span
         v-for="(column, index) in columns"
         :key="index"
-        type="button"
-        class="flex min-w-0 flex-1 items-end justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+        class="flex min-w-0 flex-1 items-end justify-center"
         :style="{ height: `${props.height}px` }"
-        :aria-label="column.text"
-        :tabindex="selected === index ? 0 : -1"
-        @pointerenter="hovered = index"
-        @focus="((focused = index), (tabStop = index))"
-        @blur="focused = undefined"
-        @click="focused = index"
-        @keydown.left.prevent="step($event, index)"
-        @keydown.right.prevent="step($event, index)"
+        v-bind="{ 'data-day': index }"
       >
         <span
           class="w-[64%] rounded-[2px]"
           :class="[column.value ? 'bg-primary' : 'bg-border-strong/60', current === index ? 'ring-1 ring-ring' : '']"
           :style="{ height: `${column.height}px` }"
         ></span>
-      </button>
+      </span>
     </div>
   </div>
 </template>

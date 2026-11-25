@@ -14,6 +14,7 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import RunAuditPanel from './RunAuditPanel.vue';
 import SourcePipelinesTab from './SourcePipelinesTab.vue';
 import { clockOf, statusWords } from './SourceWords';
+import { touchLinkClass } from './TouchStyles';
 import { usePipelineStages } from './UsePipelineStages';
 
 const props = defineProps<{ pipelineId: string; stage?: PipelineStageKind; runId?: string; tab?: PipelineTab }>();
@@ -119,6 +120,7 @@ async function togglePipeline() {
             stage ? { kind: 'pipeline', id: pipeline.id } : { kind: 'source', id: pipeline.sourceId, tab: 'pipelines' }
           "
           class="text-sm font-medium text-primary hover:underline"
+          :class="touchLinkClass"
         >
           {{ stage ? session.pipelineLabel(pipeline) : session.sourceName(pipeline.sourceId) }}
         </ConsoleLink>
@@ -146,6 +148,7 @@ async function togglePipeline() {
           target="_blank"
           rel="noopener noreferrer"
           class="text-sm font-medium text-primary hover:underline"
+          :class="touchLinkClass"
         >
           {{ selectedStage.catalog.label }} ↗
         </a>
@@ -214,6 +217,7 @@ async function togglePipeline() {
             v-if="runId"
             :to="{ ...place, tab: 'logs' }"
             class="text-sm font-medium text-primary hover:underline"
+            :class="touchLinkClass"
           >
             Follow live
           </ConsoleLink>

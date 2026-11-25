@@ -1,10 +1,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
-import type { SourceOverviewModel, SourcePostModel, SourcePostPage, SourcePostQuery } from '../../contracts';
+import type { SourceOverviewModel, SourcePostModel, SourcePostPage, SourcePostQuery, SourcePostSort } from '../../contracts';
 import { useHarvestConsole, type HarvestConsole } from './HarvestConsole';
 
-interface BrowseSnapshot {
-  search: string;
+interface PostSelection {
   filters: Readonly<Record<string, string>>;
+  sort: SourcePostSort;
+}
+
+interface BrowseSnapshot extends PostSelection {
+  search: string;
   displayedFilters: Readonly<Record<string, string>>;
   posts: readonly SourcePostModel[];
   page?: SourcePostPage;
@@ -42,7 +46,14 @@ function headOf(page: SourcePostPage) {
 export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref<HTMLElement | null>) {
   const session = useHarvestConsole();
   const search = ref('');
-  const filters = shallowRef<Readonly<Record<string, string>>>({});
+  const selected = shallowRef<PostSelection>({ filters: {}, sort: 'newest' });
+  const filters = computed(() => selected.value.filters);
+  const sort = computed({
+    get: () => selected.value.sort,
+    set: (value: SourcePostSort) => {
+      if (value !== selected.value.sort) selected.value = { ...selected.value, sort: value };
+    },
+  });
   const posts = shallowRef<readonly SourcePostModel[]>([]);
   const page = shallowRef<SourcePostPage>();
   const state = ref<'loading' | 'ready' | 'unavailable'>('loading');
@@ -79,7 +90,7 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
 
   const harvestStamp = () => `${source().lastHarvest?.runId ?? ''}/${source().lastHarvest?.status ?? ''}`;
   function selection(): SourcePostQuery {
-    return { search: term.value, filters: filters.value };
+    return { search: term.value, ...selected.value };
   }
   const selectionKey = () => JSON.stringify(selection());
 
@@ -94,7 +105,7 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
     if (!store || !key) return;
     store.set(key, {
       search: search.value,
-      filters: filters.value,
+      ...selected.value,
       displayedFilters: displayedFilters.value,
       posts: posts.value,
       page: page.value,
@@ -167,8 +178,10 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
     void firstPage();
   }
 
+  // Getters, not the client's shallow ref: a shallow ref in the sources makes the watcher run on every change of
+  // `source()`, so each overview refresh would replay this switch — aborting loads and re-applying an older offset.
   watch(
-    [() => source().sourceId, session.client, session.containerId],
+    [() => source().sourceId, () => session.client.value, () => session.containerId.value],
     () => {
       remember();
       cancel();
@@ -177,7 +190,7 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
       const saved = store.get(key);
       restoring = true;
       search.value = saved?.search ?? '';
-      filters.value = saved?.filters ?? {};
+      selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? 'newest' };
       posts.value = saved?.posts ?? [];
       page.value = saved?.page;
       browsing.value = saved?.browsing ?? false;
@@ -201,7 +214,7 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
     { immediate: true, flush: 'sync' },
   );
   watch(
-    [term, () => filters.value],
+    [term, selected],
     ([text], previous) => {
       if (restoring) return;
       cancel();
@@ -260,11 +273,11 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
     const next = { ...filters.value };
     if (value) next[key] = value;
     else delete next[key];
-    filters.value = next;
+    selected.value = { filters: next, sort: key === 'eventTiming' && value ? 'eventDate' : sort.value };
   }
 
   function clearFilters() {
-    if (Object.keys(filters.value).length) filters.value = {};
+    if (Object.keys(filters.value).length) selected.value = { ...selected.value, filters: {} };
   }
 
   async function loadMore(limit?: number, manually = false): Promise<boolean> {
@@ -296,6 +309,7 @@ export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref
   return {
     search,
     filters,
+    sort,
     displayedFilters,
     posts,
     page,

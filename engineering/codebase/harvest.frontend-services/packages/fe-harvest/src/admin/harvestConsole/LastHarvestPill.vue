@@ -6,6 +6,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
 import PillIcon from './PillIcon.vue';
 import { ageOf, dateTimeOf, lastHarvestNote, lastHarvestTone, statusWords } from './SourceWords';
+import { touchLinkClass, touchTargetClass } from './TouchStyles';
 
 /** Compact last-harvest age and result, with exact timing and an audit link for incomplete runs. */
 defineOptions({ name: 'LastHarvestPill' });
@@ -36,6 +37,7 @@ const hint = computed(() => {
       v-if="incomplete && props.sourceId && props.harvest"
       :to="{ kind: 'source', id: props.sourceId, run: props.harvest.runId }"
       class="relative z-10 max-w-full rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      :class="touchLinkClass"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"
     >
       <HarvestPill
@@ -54,6 +56,7 @@ const hint = computed(() => {
       :size="props.size"
       wrap
       class="relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      :class="touchTargetClass"
       v-bind="{ 'data-pill': 'last-harvest', tabindex: 0 }"
     >
       <PillIcon name="history" />

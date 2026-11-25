@@ -36,7 +36,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
             @click="emit('open')"
           >
             <PillIcon name="group" />
-            <span class="truncate">{{ props.group.name }}</span>
+            <span class="truncate">{{ props.group.label }}</span>
           </button>
         </Tooltip>
       </h3>

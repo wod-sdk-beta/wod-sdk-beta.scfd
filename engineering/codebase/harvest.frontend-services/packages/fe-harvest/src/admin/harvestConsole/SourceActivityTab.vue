@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import ConsoleLink from './ConsoleLink.vue';
-import type { SourceOverviewModel } from '../../contracts';
+import type { RunModel, SourceOverviewModel } from '../../contracts';
 import FilterToggleGroup from './FilterToggleGroup.vue';
 import HarvestPill from './HarvestPill.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
@@ -11,6 +11,7 @@ import { isFailedRun } from './ConsoleFormat';
 import { useHarvestConsole } from './HarvestConsole';
 import { sectionGlyphOf } from './PostGlyphs';
 import { ageOf, dateTimeOf, runFoundWords, runKindWords, runProblem, statusWords } from './SourceWords';
+import { touchLineClass, touchLinkClass } from './TouchStyles';
 
 /**
  * A source's runs, newest first: when, which section, what ran, how it ended and what it found. A failure's kind is a
@@ -21,6 +22,12 @@ const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useHarvestConsole();
 const filter = ref<string | null>('all');
 const expanded = ref<string>();
+const older = shallowRef<Readonly<Record<string, readonly RunModel[]>>>({});
+const exhausted = shallowRef<ReadonlySet<string>>(new Set());
+const readingOlder = ref(false);
+const olderUnavailable = ref(false);
+const RunPageSize = 50;
+let olderRequest: AbortController | undefined;
 
 const pipelineIds = computed(
   () =>
@@ -33,7 +40,22 @@ const states = computed(() => [...pipelineIds.value].map((id) => session.runStat
 const loading = computed(() => states.value.some((state) => state === 'loading'));
 const unavailable = computed(() => states.value.some((state) => state === 'unavailable'));
 const stale = computed(() => states.value.some((state) => state === 'stale'));
-const runs = computed(() => session.runs.value.filter((run) => pipelineIds.value.has(run.pipelineId)));
+const runs = computed(() => {
+  const byId = new Map<string, RunModel>();
+  for (const id of pipelineIds.value) {
+    for (const run of older.value[id] ?? []) byId.set(run.id, run);
+    for (const run of session.runsOf(id)) byId.set(run.id, run);
+  }
+  return [...byId.values()].sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
+});
+const nextPages = computed(() =>
+  [...pipelineIds.value].flatMap((id) => {
+    if (exhausted.value.has(id) || session.runsOf(id).length < RunPageSize) return [];
+    if (filter.value && filter.value !== 'all' && filter.value !== 'attention' && filter.value !== id) return [];
+    const before = (older.value[id] ?? session.runsOf(id)).at(-1)?.id;
+    return before ? [{ id, before }] : [];
+  }),
+);
 const sections = computed(() =>
   [...new Set(runs.value.map((run) => run.pipelineId))].map((id) => ({
     key: id,
@@ -56,13 +78,54 @@ const shown = computed(() =>
       : runs.value.filter((run) => run.pipelineId === filter.value),
 );
 const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem(run), found: runFoundWords(run) })));
+
+// Getters only: the client's shallow ref would make every overview refresh drop the older runs read so far.
+watch([() => props.source.sourceId, () => session.client.value, () => session.containerId.value], () => {
+  olderRequest?.abort();
+  readingOlder.value = false;
+  olderUnavailable.value = false;
+  older.value = {};
+  exhausted.value = new Set();
+});
+onScopeDispose(() => olderRequest?.abort());
+
+async function loadOlder() {
+  const client = session.client.value;
+  const listOlderRuns = client?.listOlderRuns?.bind(client);
+  if (!listOlderRuns || readingOlder.value) return;
+  const controller = new AbortController();
+  olderRequest = controller;
+  readingOlder.value = true;
+  olderUnavailable.value = false;
+  const pages = nextPages.value;
+  const snapshots = pages.map(({ id }) => runs.value.filter((run) => run.pipelineId === id));
+  const results = await Promise.allSettled(pages.map(({ id, before }) => listOlderRuns(id, before, controller.signal)));
+  if (controller.signal.aborted) return;
+  const accumulated = { ...older.value };
+  const ended = new Set(exhausted.value);
+  for (const [index, result] of results.entries()) {
+    const { id } = pages[index]!;
+    if (result.status === 'rejected' || !result.value.ok) {
+      olderUnavailable.value = true;
+      continue;
+    }
+    const known = new Map(snapshots[index]!.map((run) => [run.id, run]));
+    const extra = result.value.value.filter((run) => run.pipelineId === id && !known.has(run.id));
+    accumulated[id] = [...known.values(), ...extra];
+    if (extra.length < RunPageSize) ended.add(id);
+  }
+  older.value = accumulated;
+  exhausted.value = ended;
+  olderRequest = undefined;
+  readingOlder.value = false;
+}
 </script>
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
     <WorkerOffNotice />
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-sm text-muted-foreground">{{ runs.length }} recent runs · latest activity from each pipeline</p>
+      <p class="text-sm text-muted-foreground">{{ runs.length }} runs loaded</p>
       <Button v-if="unavailable || stale" variant="outline" @click="session.retryRuns([...pipelineIds])">
         Retry activity
       </Button>
@@ -108,6 +171,7 @@ const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem
                   <ConsoleLink
                     :to="{ kind: 'source', id: props.source.sourceId, run: run.id }"
                     class="rounded-full font-medium text-primary underline-offset-2 hover:underline"
+                    :class="touchLinkClass"
                     v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
                   >
                     <HarvestPill tone="outline">
@@ -123,6 +187,7 @@ const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem
                   <ConsoleLink
                     :to="{ kind: 'pipeline', id: run.pipelineId }"
                     class="block truncate rounded hover:text-primary hover:underline"
+                    :class="touchLineClass"
                   >
                     {{ session.sectionLabel(run.pipelineId) }}
                   </ConsoleLink>
@@ -153,7 +218,11 @@ const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem
                   <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
                 </button>
                 <Tooltip v-else :content="found" :open-delay="200">
-                  <span tabindex="0" class="block truncate rounded focus-visible:outline-2 focus-visible:outline-ring">
+                  <span
+                    tabindex="0"
+                    class="block truncate rounded focus-visible:outline-2 focus-visible:outline-ring"
+                    :class="touchLineClass"
+                  >
                     {{ problem?.label ?? found }}
                   </span>
                 </Tooltip>
@@ -177,6 +246,14 @@ const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem
           </template>
         </tbody>
       </table>
+    </div>
+    <div v-if="session.client.value?.listOlderRuns && nextPages.length" class="flex flex-wrap items-center gap-3">
+      <Button variant="outline" :is-disabled="readingOlder" @click="loadOlder">
+        {{ readingOlder ? 'Loading older runs…' : olderUnavailable ? 'Retry older runs' : 'Load older runs' }}
+      </Button>
+      <p v-if="olderUnavailable" role="status" class="text-sm text-muted-foreground">
+        Some older runs could not be loaded.
+      </p>
     </div>
   </div>
 </template>

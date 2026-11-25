@@ -12,6 +12,7 @@ import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
 import PipelineStageSettings from './PipelineStageSettings.vue';
 import { clockOf } from './SourceWords';
+import { touchLinkClass } from './TouchStyles';
 
 const props = withDefaults(
   defineProps<{
@@ -161,6 +162,7 @@ async function run() {
               v-if="showDetailLink"
               :to="{ kind: 'pipeline', id: pipelineId, stage: stage.kind }"
               class="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+              :class="touchLinkClass"
               v-bind="{ 'aria-label': `Open ${name} pipeline` }"
             >
               {{ name }}

@@ -25,7 +25,7 @@ import type {
 } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createHarvestClient } from '../src/kit';
-import { continuationSize } from '../src/admin/harvestConsole/UseAdaptiveList';
+import { continuationSize } from '@wow-two-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/harvestConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/harvestConsole/ConsoleFormat';
 
@@ -220,6 +220,9 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           lastChangedAt: '2026-11-10T08:11:00Z',
                           pipelineId: 'pipeline-1',
                           startsAt: '2099-11-21T12:00:00Z',
+                          eventTiming: 'upcoming',
+                          venue: 'Youth Creativity Palace',
+                          city: 'Tashkent',
                           url: 'https://www.afisha.uz/ru/fashion/show',
                           imageUrl: 'https://www.afisha.uz/media/show-1.jpg',
                           imageUrls: [
@@ -299,7 +302,11 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
       const searched = (body as SourcePostModel[]).filter(
         (post) => (!query.postId || query.postId === post.postId) && post.title?.toLowerCase().includes(search),
       );
-      const items = searched.filter((post) => !query.filters?.kind || post.kind === query.filters.kind);
+      const items = searched.filter(
+        (post) =>
+          (!query.filters?.kind || post.kind === query.filters.kind) &&
+          (!query.filters?.eventTiming || post.eventTiming === query.filters.eventTiming),
+      );
       return Response.json({
         data: {
           items,
@@ -315,6 +322,17 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                   value: 'article',
                   label: 'Articles',
                   count: searched.filter((post) => post.kind === 'article').length,
+                },
+              ],
+            },
+            {
+              key: 'eventTiming',
+              label: 'Event timing',
+              options: [
+                {
+                  value: 'upcoming',
+                  label: 'Upcoming',
+                  count: searched.filter((post) => post.eventTiming === 'upcoming').length,
                 },
               ],
             },
@@ -1221,12 +1239,52 @@ describe('post page and cards', () => {
     expect(page.querySelector('img')).toBeNull();
   });
 
+  it('keeps the saved gallery visible alongside optional capture issues', async () => {
+    const base = fixtureFetch();
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const response = await base(input, init);
+      const path = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test')
+        .pathname;
+      if (path !== '/api/sources/source-1/posts/query') return response;
+      const body = (await response.json()) as { data: { items: { captureFlags?: string[] }[] } };
+      body.data.items[0]!.captureFlags = [
+        'source_warning:photos_incomplete',
+        'source_warning:phone_reveal_required',
+        'photo_copy_failed',
+      ];
+      return Response.json(body);
+    };
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch }) },
+      panels: () => h(PostPanel, { sourceId: 'source-1', postId: 'post-1' }),
+    });
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-post-images] img')).toHaveLength(3);
+    const issues = wrapper.get('[aria-label="Capture issues"]');
+    expect(issues.text()).toContain('Gallery incomplete');
+    expect(issues.text()).toContain('Photo copy failed');
+    expect(issues.text()).toContain('Phone needs manual reveal');
+    expect(issues.get('a').attributes('href')).toBe(wrapper.get('header a[target="_blank"]').attributes('href'));
+  });
+
   it('opens the original from the top right, or says why it cannot', async () => {
     const live = await openPost('post-1');
     const link = live.querySelector('header a[target="_blank"]');
     expect(link?.textContent).toContain('Open the original');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(live.querySelector('h1')?.textContent).toBe('Fashion Show Line 2026');
+  });
+
+  it('keeps the post heading clear of the original link and lets its pills wrap on a narrow screen', async () => {
+    const live = await openPost('post-1');
+    const column = live.querySelector('h1')!.parentElement!;
+    // The title column asks for 16rem, so a narrower header row drops the link below it instead of beside it.
+    expect(column.classList.contains('basis-64')).toBe(true);
+    expect(column.classList.contains('flex-1')).toBe(false);
+    expect(live.querySelector('h1')?.classList.contains('wrap-anywhere')).toBe(true);
+    // The pills break onto more lines, so none is squeezed down to its padding.
+    expect(column.querySelector(':scope > .flex-wrap')).not.toBeNull();
   });
 
   it('fills a post card with its first image, and gives a card without one a soft tile', async () => {
@@ -1237,6 +1295,7 @@ describe('post page and cards', () => {
     await flushPromises();
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
     expect(cards).toHaveLength(2);
+    expect(cards[0]!.text()).toContain('Youth Creativity Palace · Tashkent');
     expect(cards[0]!.get('[data-post-image]').attributes('src')).toBe('https://www.afisha.uz/media/show-1.jpg');
     expect(cards[1]!.find('img').exists()).toBe(false);
   });
@@ -1361,6 +1420,36 @@ describe('post page and cards', () => {
     await flushPromises();
     expect(wrapper.findAll('ul[aria-label="Posts"] > li')).toHaveLength(1);
     expect(wrapper.find('[aria-label="All 1"]').exists()).toBe(true);
+  });
+
+  it('uses event-date order for a timing facet and retains the facet on a manual sort change', async () => {
+    const fetch = fixtureFetch();
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch }) },
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'posts', view: 'cards' }),
+    });
+    const queries = () =>
+      fetch.mock.calls
+        .filter(([url]) => String(url).endsWith('/posts/query'))
+        .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as SourcePostQuery);
+    const choose = async (trigger: HTMLElement, name: string) => {
+      trigger.click();
+      await flushPromises();
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+        el.textContent?.includes(name),
+      );
+      expect(option).toBeDefined();
+      option!.click();
+      await flushPromises();
+    };
+    await flushPromises();
+    expect(queries().at(-1)).toMatchObject({ sort: 'newest' });
+    await button(wrapper, 'Filters')!.trigger('click');
+    await flushPromises();
+    await choose(document.querySelector<HTMLElement>('[aria-label="Event timing"]')!, 'Upcoming');
+    expect(queries().at(-1)).toMatchObject({ sort: 'eventDate', filters: { eventTiming: 'upcoming' } });
+    await choose(wrapper.get<HTMLElement>('[aria-label="Sort posts"]').element, 'Newest posted');
+    expect(queries().at(-1)).toMatchObject({ sort: 'newest', filters: { eventTiming: 'upcoming' } });
   });
 
   it('starts continuation after Show more and keeps the page through an unchanged workspace refresh', async () => {
@@ -1545,6 +1634,58 @@ const mixedRuns = [
 ];
 
 describe('runs that need attention', () => {
+  it('continues Activity beyond its first 50 runs and uses the last run as the cursor', async () => {
+    const first = Array.from({ length: 50 }, (_, index) => runOf(`run-${100 - index}`, 'completed', 'exhausted'));
+    const next = runOf('run-50', 'completed', 'exhausted');
+    const cursors: string[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      const url = new URL(String(input), 'https://harvest.example.test');
+      const before = url.searchParams.get('before');
+      if (url.pathname === '/api/runs' && before) {
+        cursors.push(before);
+        return Promise.resolve(Response.json({ data: [next] }));
+      }
+      return fetchWithRuns(first)(input, init);
+    };
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch }) },
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+    });
+    const olderButton = () => wrapper.findAll('button').find((button) => button.text() === 'Load older runs');
+    const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
+    await flushPromises();
+    expect(rows()).toHaveLength(50);
+    await olderButton()!.trigger('click');
+    await flushPromises();
+    expect(cursors).toEqual(['run-51']);
+    expect(rows()).toHaveLength(51);
+    expect(olderButton()).toBeUndefined();
+  });
+
+  it('keeps the older Activity runs through a console refresh of the same source', async () => {
+    const first = Array.from({ length: 50 }, (_, index) => runOf(`run-${100 - index}`, 'completed', 'exhausted'));
+    const fetch: typeof globalThis.fetch = (input, init) =>
+      new URL(String(input), 'https://harvest.example.test').searchParams.get('before')
+        ? Promise.resolve(Response.json({ data: [runOf('run-50', 'completed', 'exhausted')] }))
+        : fetchWithRuns(first)(input, init);
+    let session!: HarvestConsole;
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch }) },
+      panels: (current) => {
+        session = current;
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+      },
+    });
+    const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
+    await flushPromises();
+    await button(wrapper, 'Load older runs')!.trigger('click');
+    await flushPromises();
+    expect(rows()).toHaveLength(51);
+    await session.refresh();
+    await flushPromises();
+    expect(rows()).toHaveLength(51);
+  });
+
   it('counts a failed, interrupted or otherwise partial run, and not a normal stop at a page or item limit', () => {
     expect(mixedRuns.filter(isFailedRun).map((run) => run.id)).toEqual([
       'run-failed',

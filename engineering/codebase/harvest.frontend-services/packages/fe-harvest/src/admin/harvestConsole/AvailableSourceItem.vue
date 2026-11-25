@@ -89,7 +89,7 @@ async function turnOn() {
       >
         <span
           :tabindex="canTurnOn ? undefined : 0"
-          class="max-sm:w-full max-md:[&>button]:min-h-11 max-sm:[&>button]:w-full rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+          class="max-sm:w-full phone:[&>button]:min-h-11 max-sm:[&>button]:w-full rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Button
             v-bind="{ 'aria-label': `Turn on ${props.entry.name}` }"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import {
   EmptyState,
@@ -17,13 +17,16 @@ import SourcePostsTab from './SourcePostsTab.vue';
 import SourceProcessedTab from './SourceProcessedTab.vue';
 import SourceSettingsTab from './SourceSettingsTab.vue';
 import { useHarvestConsole, type SourceTab } from './HarvestConsole';
+import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
 import type { GalleryView } from './SourceWords';
 
 /**
  * One source on its own page, as Wheelhouse opens a product: the header card over its tabs — Overview, Posts (what the
  * source gave), Processed (what the AI made of it, on a client that reads it), Activity and, for operators, Settings.
  * Posts and Processed carry the source's totals in their labels; the panels beneath show only matches. Each tab is its
- * own place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router.
+ * own place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router. The strip scrolls sideways on a
+ * narrow screen: it brings the open tab into view by moving its own scroll position, never the page's, and fades the
+ * edge that has more tabs beyond it.
  */
 defineOptions({ name: 'SourcePanel' });
 const props = withDefaults(defineProps<{ sourceId: string; tab?: SourceTab; view?: GalleryView }>(), {
@@ -56,6 +59,27 @@ const tabs = computed(() => [
   ...(canSet.value ? [{ value: 'settings' as const, label: 'Settings' }] : []),
 ]);
 
+const list = ref<InstanceType<typeof TabsGroupList> | null>(null);
+const listElement = computed(() => list.value?.el ?? null);
+const edges = useScrollEdges(listElement);
+const edgeFade = computed(() => scrollEdgeMask({ left: edges.left.value, right: edges.right.value }));
+const tabKeys = computed(() => tabs.value.map((entry) => entry.value).join());
+
+/**
+ * Centers the open tab in the strip. It sets the strip's own `scrollLeft` from the tab's offset inside it (the strip is
+ * the tab's offset parent), so the page never scrolls the way `scrollIntoView` would.
+ */
+function revealOpenTab() {
+  const strip = listElement.value;
+  const tab = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  if (!strip || !tab) return;
+  const room = Math.max(0, strip.scrollWidth - strip.clientWidth);
+  const centered = Math.round(tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2);
+  const next = Math.min(room, Math.max(0, centered));
+  if (next !== strip.scrollLeft) strip.scrollLeft = next;
+}
+watch([listElement, () => props.tab, tabKeys], revealOpenTab, { flush: 'post', immediate: true });
+
 function choose(value: string) {
   if (value === props.tab) return;
   const tab = value as SourceTab;
@@ -76,8 +100,10 @@ function choose(value: string) {
     <SourceHeader :source="source" />
     <TabsGroup :model-value="props.tab" activation-mode="manual" class="min-w-0 gap-5" @update:model-value="choose">
       <TabsGroupList
+        ref="list"
         v-bind="{ 'aria-label': 'Source sections' }"
-        class="flex w-full max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+        class="relative flex w-full max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        :style="{ maskImage: edgeFade }"
       >
         <TabsGroupTab v-for="entry in tabs" :key="entry.value" :value="entry.value" class="shrink-0 whitespace-nowrap">
           {{ entry.label }}

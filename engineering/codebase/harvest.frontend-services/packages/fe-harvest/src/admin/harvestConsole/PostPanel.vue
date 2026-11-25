@@ -10,7 +10,7 @@ import PostPills from './PostPills.vue';
 import PostProcessingPanel from './PostProcessingPanel.vue';
 import { useHarvestConsole, type PostDetails } from './HarvestConsole';
 import type { SourcePostModel } from '../../contracts';
-import { ageOf, changedWords, dateTimeOf, imageSrcOf, webUrlOf, whenOf } from './SourceWords';
+import { ageOf, changedWords, dateTimeOf, imageSrcOf, sourcePostPlace, webUrlOf, whenOf } from './SourceWords';
 
 /**
  * The captured post, with shared provenance and the evidence sections selected by its source registry.
@@ -49,6 +49,7 @@ watch(
 
 const post = computed(() => details.value?.post);
 const base = computed(() => post.value?.base);
+const place = computed(() => sourcePostPlace(listed.value?.venue, listed.value?.city));
 const sourceLink = computed(() => {
   const links = post.value?.links.filter((link) => link.sourceId === props.sourceId) ?? [];
   return links.find((link) => link.role === 'primary') ?? links[0];
@@ -79,6 +80,14 @@ const images = computed(() => {
   return urls.map(imageSrcOf).filter((url): url is string => !!url);
 });
 const kind = computed(() => base.value?.kind ?? 'post');
+const flags = computed(() => listed.value?.captureFlags ?? []);
+const photoIssue = computed(() => {
+  if (flags.value.includes('source_warning:photos_not_extracted')) return 'Photos missing from capture';
+  if (flags.value.includes('source_warning:photos_incomplete')) return 'Gallery incomplete';
+  return undefined;
+});
+const photoCopyFailed = computed(() => flags.value.includes('photo_copy_failed'));
+const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:phone_reveal_required'));
 </script>
 
 <template>
@@ -107,8 +116,9 @@ const kind = computed(() => base.value?.kind ?? 'post');
     </div>
     <template v-else>
       <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="flex min-w-0 flex-1 flex-col gap-3">
-          <h1 class="text-2xl font-semibold tracking-tight">{{ base?.title ?? 'Untitled post' }}</h1>
+        <!-- The title column needs 16rem: on a narrower row "Open the original" drops below it, never beside it. -->
+        <div class="flex min-w-0 grow basis-64 flex-col gap-3">
+          <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ base?.title ?? 'Untitled post' }}</h1>
           <PostPills
             :kind="kind"
             :pipeline-id="listed?.pipelineId"
@@ -116,6 +126,7 @@ const kind = computed(() => base.value?.kind ?? 'post');
             :source-name="source?.name"
             :family="source?.family"
             :removed="gone"
+            wrap
           />
         </div>
         <Button v-if="original && !gone" as-child variant="outline">
@@ -136,7 +147,7 @@ const kind = computed(() => base.value?.kind ?? 'post');
             </svg>
           </a>
         </Button>
-        <Button v-else variant="outline" is-disabled>
+        <Button v-else variant="outline" is-unavailable :unavailable-label="unavailable">
           <svg
             width="14"
             height="14"
@@ -159,9 +170,17 @@ const kind = computed(() => base.value?.kind ?? 'post');
 
       <PhotoGallery v-if="view?.showPhotos !== false" :images="images" :is-muted="gone" />
 
-      <div class="grid gap-5 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section
-          v-if="sourceLink?.externalKey || timestamps.length"
+          v-if="place && !listed?.listing"
+          aria-label="Place"
+          class="min-w-0 rounded-2xl border border-border bg-card p-5"
+        >
+          <h2 class="text-[15px] font-semibold">Place</h2>
+          <p class="mt-2 break-words text-sm text-muted-foreground">{{ place }}</p>
+        </section>
+        <section
+          v-if="sourceLink?.externalKey || timestamps.length || flags.length"
           aria-label="Capture"
           class="min-w-0 rounded-2xl border border-border bg-card p-5"
         >
@@ -188,14 +207,28 @@ const kind = computed(() => base.value?.kind ?? 'post');
               </HarvestPill>
             </Tooltip>
           </div>
+          <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
+            <HarvestPill v-if="photoIssue" tone="warning">{{ photoIssue }}</HarvestPill>
+            <HarvestPill v-if="photoCopyFailed" tone="warning">Photo copy failed</HarvestPill>
+            <HarvestPill v-if="phoneNeedsReveal" tone="warning">Phone needs manual reveal</HarvestPill>
+            <a
+              v-if="phoneNeedsReveal && original && !gone"
+              :href="original"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              View phone on OLX
+            </a>
+          </div>
         </section>
-        <section aria-label="Revisions" class="rounded-2xl border border-border bg-card p-5">
+        <section aria-label="Revisions" class="min-w-0 rounded-2xl border border-border bg-card p-5">
           <h2 class="text-[15px] font-semibold">Revisions</h2>
           <ul v-if="details?.revisions.length" class="mt-3 divide-y divide-border">
             <li
               v-for="revision in details.revisions"
               :key="revision.revision"
-              class="grid grid-cols-[7rem_8rem_minmax(0,1fr)] gap-3 py-2.5 text-[15px]"
+              class="grid grid-cols-1 gap-x-3 gap-y-0.5 py-2.5 text-[15px] sm:grid-cols-[7rem_8rem_minmax(0,1fr)]"
             >
               <span class="font-semibold">Revision {{ revision.revision }}</span>
               <span>{{ whenOf(revision.at) }}</span>

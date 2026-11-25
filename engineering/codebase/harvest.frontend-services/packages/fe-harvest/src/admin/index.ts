@@ -18,6 +18,7 @@ export type { SourceSection } from './harvestConsole/SourceSections';
 export {
   changedWords,
   lastHarvestText,
+  readMethodOf,
   runProblem,
   StateWords,
   type GalleryView,
@@ -25,6 +26,8 @@ export {
   type ReadMethod,
 } from './harvestConsole/SourceWords';
 export { OtherGroupKey, groupElementId, type GalleryGroup } from './harvestConsole/SourceGroups';
+export { groupLabel } from './harvestConsole/GroupLabel';
+export { sourceTypeLabel } from './harvestConsole/SourcePresentation';
 export { default as HarvestConsoleProvider } from './harvestConsole/HarvestConsoleProvider.vue';
 export { default as SourceImagePolicyPanel } from './harvestConsole/SourceImagePolicyPanel.vue';
 export { default as HarvestConnectPanel } from './harvestConsole/HarvestConnectPanel.vue';
@@ -33,9 +36,11 @@ export { default as ConsoleNotices } from './harvestConsole/ConsoleNotices.vue';
 export { default as ConsoleLink } from './harvestConsole/ConsoleLink.vue';
 export { default as HarvestPill } from './harvestConsole/HarvestPill.vue';
 export { default as SourceIcon } from './harvestConsole/SourceIcon.vue';
+export { default as PillIcon } from './harvestConsole/PillIcon.vue';
 export { default as NewPostsBars } from './harvestConsole/NewPostsBars.vue';
 export { default as HomePanel } from './harvestConsole/HomePanel.vue';
 export { default as SourcesGallery } from './harvestConsole/SourcesGallery.vue';
+export type { SourcesGalleryState } from './harvestConsole/UseSourcesView';
 export { default as AvailableSources } from './harvestConsole/AvailableSources.vue';
 export { default as SourceGroupsDialog } from './harvestConsole/SourceGroupsDialog.vue';
 export { default as SourcePanel } from './harvestConsole/SourcePanel.vue';

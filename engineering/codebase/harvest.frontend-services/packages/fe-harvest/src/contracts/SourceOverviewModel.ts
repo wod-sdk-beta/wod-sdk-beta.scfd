@@ -103,6 +103,8 @@ export interface SourceGroupModel {
   readonly id: string;
   readonly containerId: string;
   readonly name: string;
+  /** A short form of the name for tight places such as the trail; omitted or null when the group has none. */
+  readonly shortName?: string | null;
   readonly description?: string;
 }
 
@@ -157,12 +159,16 @@ export interface SourcePostModel {
   readonly duplicate?: PostDuplicateModel;
   /** The post's first image, as the source published it; omitted when it has none. */
   readonly imageUrl?: string;
-  /** The post's images in order, as the source published them, at most 12; omitted by an older host. */
+  /** The post's images in order, including the full gallery for listings. */
   readonly imageUrls?: readonly string[];
+  /** Unresolved photo and phone capture issues on a post detail lookup. */
+  readonly captureFlags?: readonly string[];
   /** Housing facts when SCFD recognizes the listing's source fields. */
   readonly listing?: SourceListingSummary;
   readonly publisherCategory?: string;
   readonly eventTiming?: 'upcoming' | 'ongoing' | 'finished' | 'endUnknown' | 'undated';
+  readonly venue?: string;
+  readonly city?: string;
 }
 
 /** Mirrors `PostRevisionModel`: one revision of a post and the top-level fields that changed. */

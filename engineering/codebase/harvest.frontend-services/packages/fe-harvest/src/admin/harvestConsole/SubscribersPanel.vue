@@ -7,6 +7,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { dateOf } from './SourceWords';
+import { touchLinkClass } from './TouchStyles';
 
 /**
  * Who receives posts: the subscribers — the products that follow SCFD — and their subscriptions, each naming the
@@ -86,7 +87,11 @@ function create() {
       <p v-else-if="session.loaded.value" class="text-sm text-muted-foreground">
         This section is unavailable in the open workspace.
       </p>
-      <ConsoleLink :to="{ kind: 'subscribers' }" class="text-sm font-semibold text-primary hover:underline">
+      <ConsoleLink
+        :to="{ kind: 'subscribers' }"
+        class="text-sm font-semibold text-primary hover:underline"
+        :class="touchLinkClass"
+      >
         All subscribers
       </ConsoleLink>
     </div>
@@ -139,6 +144,7 @@ function create() {
                   v-if="followed(subscription.pipelineId)"
                   :to="{ kind: 'source', id: followed(subscription.pipelineId)!.sourceId }"
                   class="hover:underline"
+                  :class="touchLinkClass"
                 >
                   {{ followed(subscription.pipelineId)!.source }} · {{ followed(subscription.pipelineId)!.section }}
                 </ConsoleLink>

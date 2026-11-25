@@ -65,6 +65,9 @@ export const ConsoleSections: readonly ConsoleSection[] = [
   },
 ];
 
+/** The four routes the phone's bottom bar links to; More holds the rest. */
+export const PhoneDestinationRoutes = ['home', 'sources', 'pipelines', 'entities'] as const;
+
 /** Finds the section and destination a route belongs to. */
 export function destinationOf(route: string) {
   for (const section of ConsoleSections) {

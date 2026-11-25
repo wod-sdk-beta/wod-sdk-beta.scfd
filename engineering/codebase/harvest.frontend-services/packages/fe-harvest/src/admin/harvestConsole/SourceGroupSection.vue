@@ -47,8 +47,13 @@ const emit = defineEmits<{ toggle: [] }>();
         >
           <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        <h3 :id="`${props.group.elementId}-title`" tabindex="-1" class="truncate text-lg font-semibold">
-          {{ props.group.name }}
+        <h3
+          :id="`${props.group.elementId}-title`"
+          tabindex="-1"
+          class="truncate text-lg font-semibold"
+          :title="props.group.name === props.group.label ? undefined : props.group.name"
+        >
+          {{ props.group.label }}
         </h3>
         <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
           {{ plural(props.sources.length, 'source') }}

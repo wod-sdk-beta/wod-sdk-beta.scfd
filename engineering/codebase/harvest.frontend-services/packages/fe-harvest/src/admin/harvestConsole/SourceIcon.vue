@@ -20,7 +20,9 @@ import { useSourceImages } from './UseSourceImages';
 
 /**
  * How a source is read — its website, Telegram, Instagram or a branch — as a glyph on a soft tile. `bare` drops the
- * tile for a menu row. Set `decorative` when nearby text already identifies the source type.
+ * tile for a menu row. Set `decorative` when nearby text already identifies the source type. The glyph is read-only, so
+ * it is never a tab stop (a 13px target a finger cannot hit, often inside a link): a screen reader gets its `sr-only`
+ * label and a mouse gets the tooltip.
  */
 defineOptions({ name: 'SourceIcon' });
 const props = withDefaults(
@@ -62,7 +64,6 @@ const Sizes = {
     <span
       class="inline-flex shrink-0 items-center justify-center text-primary"
       :class="props.bare ? '' : ['bg-primary-soft', Sizes[props.size].tile]"
-      :tabindex="props.decorative ? undefined : 0"
       :aria-hidden="props.decorative || undefined"
       v-bind="{ 'data-read-method': method }"
     >

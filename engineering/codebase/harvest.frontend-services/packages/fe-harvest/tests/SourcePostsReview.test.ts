@@ -214,6 +214,23 @@ describe('remembered post browsing', () => {
     expect(result.posts.value.map((item) => item.postId)).toEqual(['new', 'one']);
   });
 
+  it('keeps the offset and the load in flight when a refresh replaces the same source', async () => {
+    query().mockResolvedValueOnce(ok(page([post('one')], { total: 2, nextCursor: 'next' })));
+    const { wrapper, result, current } = mountPages();
+    await flushPromises();
+    query().mockImplementationOnce(() => new Promise(() => undefined));
+    void result.loadMore(undefined, true);
+    const signal = query().mock.calls.at(-1)?.[2];
+    wrapper.element.scrollTop = 120;
+    // The console's periodic refresh hands the tab a new overview object for the same source.
+    current.value = { ...current.value };
+    wrapper.element.scrollTop = 150;
+    await flushPromises();
+    expect(signal?.aborted).toBe(false);
+    expect(result.appending.value).toBe(true);
+    expect(wrapper.element.scrollTop).toBe(150);
+  });
+
   it('ignores an older filter request after another selection has completed', async () => {
     const { result } = mountPages();
     await flushPromises();
@@ -384,12 +401,12 @@ describe('post list review refinements', () => {
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
     expect(cards).toHaveLength(2);
     for (const card of cards) {
-      const content = card.get('a[data-post-link]').element.parentElement!;
+      const content = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
       const blurs = card.findAll('[class*="backdrop-blur-xl"]').filter((layer) => layer.classes().includes('-top-8'));
       expect(blurs).toHaveLength(1);
       const blur = blurs[0]!;
       expect(blur.element.parentElement).toBe(content);
-      expect(content.classList.contains('relative') && content.classList.contains('isolate')).toBe(true);
+      expect(content.classList.contains('relative')).toBe(true);
       expect(blur.classes()).toEqual(
         expect.arrayContaining(['inset-x-0', 'bottom-0', '-top-8', 'from-black/80', 'via-black/45']),
       );
@@ -398,6 +415,38 @@ describe('post list review refinements', () => {
       }
       expect(card.html()).not.toContain('h-3/5');
     }
+  });
+
+  it('shows listing offers and dated facts while keeping the title as the link name', async () => {
+    const firstSeenAt = '2026-11-20T10:00:00Z';
+    const postedAt = '2026-11-19';
+    const availableFrom = '2026-12-01';
+    const rent = post('flat', {
+      kind: 'listing',
+      title: 'A two-room apartment',
+      firstSeenAt,
+      postedAt,
+      listing: { propertyKind: 'apartment', transaction: 'rent', rooms: 2, availableFrom },
+    });
+    const sale = post('sale', {
+      kind: 'listing',
+      listing: { propertyKind: 'apartment', transaction: 'sale', availableFrom },
+    });
+    query().mockResolvedValue(ok(page([rent, sale])));
+    const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const [rental, forSale] = wrapper.findAll('ul[aria-label="Posts"] > li');
+    const link = rental!.get('a[data-post-link]');
+    expect(link.text()).toBe('');
+    expect(link.attributes('aria-label')).toBe(rent.title);
+    expect(rental!.get('[data-media-card-top="start"] [data-listing-offer]').text()).toBe('For rent');
+    expect(rental!.findAll('[data-post-age] time').map((time) => time.attributes('datetime'))).toEqual([
+      postedAt,
+      firstSeenAt,
+      availableFrom,
+    ]);
+    expect(forSale!.find('[data-post-age="available"]').exists()).toBe(false);
   });
 
   it('keeps the title first when a mixed-language card has a keyboard tooltip', async () => {

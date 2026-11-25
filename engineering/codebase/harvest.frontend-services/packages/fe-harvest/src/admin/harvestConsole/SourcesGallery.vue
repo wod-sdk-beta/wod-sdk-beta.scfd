@@ -11,7 +11,7 @@ import SourceGroupsDialog from './SourceGroupsDialog.vue';
 import SourceGroupTile from './SourceGroupTile.vue';
 import { galleryGroupsOf, groupElementId } from './SourceGroups';
 import { useHarvestConsole } from './HarvestConsole';
-import { useSourcesView } from './UseSourcesView';
+import { useSourcesView, type SourcesGalleryState } from './UseSourcesView';
 import type { GalleryView } from './SourceWords';
 
 /** The state filters, each with the source states it keeps. @internal */
@@ -51,9 +51,12 @@ const props = withDefaults(
     view?: GalleryView;
     /** A group to unfold and scroll to, by its id or `other`, as the menu's group link names it. */
     focusGroup?: string;
+    /** The host's URL state, when it persists this view in the address. */
+    browseState?: SourcesGalleryState;
   }>(),
-  { view: 'cards', focusGroup: undefined },
+  { view: 'cards', focusGroup: undefined, browseState: undefined },
 );
+const emit = defineEmits<{ 'update:browseState': [state: SourcesGalleryState] }>();
 const session = useHarvestConsole();
 const { overviews, overviewState, sourceListState, groups, sources } = session;
 const saved = useSourcesView(session);
@@ -67,6 +70,10 @@ const collapsed = computed({
   get: () => saved.value.collapsed,
   set: (value: Set<string>) => (saved.value.collapsed = value),
 });
+const snapshot = computed<SourcesGalleryState>(() => ({
+  ...saved.value,
+  collapsed: [...saved.value.collapsed].sort(),
+}));
 const element = ref<HTMLElement>();
 let scroller: HTMLElement | null = null;
 let restorePending = true;
@@ -104,8 +111,9 @@ const narrowed = computed(() => query.value !== '' || filter.value !== 'all');
 const searched = computed(() =>
   eligible.value.filter((source) => {
     if (!query.value) return true;
-    const group = groups.value.find((item) => item.id === source.groupId)?.name ?? '';
-    return [source.name, source.handle, group].some((text) => text.toLowerCase().includes(query.value));
+    const group = groups.value.find((item) => item.id === source.groupId);
+    const texts = [source.name, source.handle, group?.name ?? '', group?.shortName ?? ''];
+    return texts.some((text) => text.toLowerCase().includes(query.value));
   }),
 );
 const chips = computed(() =>
@@ -171,14 +179,34 @@ async function restoreView() {
   }
 }
 
+function readScroll() {
+  if (scroller && !restorePending) saved.value.scrollTop = Math.round(scroller.scrollTop);
+}
+
 onMounted(() => {
   let parent = element.value?.parentElement;
   while (parent && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
   scroller = parent ?? (document.scrollingElement as HTMLElement | null);
+  scroller?.addEventListener('scroll', readScroll, { passive: true });
   void restoreView();
 });
 onBeforeUnmount(() => {
-  if (scroller) saved.value.scrollTop = scroller.scrollTop;
+  readScroll();
+  scroller?.removeEventListener('scroll', readScroll);
+});
+watch(
+  () => props.browseState,
+  (state) => {
+    if (!state || JSON.stringify(state) === JSON.stringify(snapshot.value)) return;
+    const filter = Filters.some(({ key }) => key === state.filter) ? state.filter : 'all';
+    Object.assign(saved.value, { ...state, filter, collapsed: new Set(state.collapsed) });
+    restorePending = true;
+    void restoreView();
+  },
+  { immediate: true },
+);
+watch(snapshot, (state) => {
+  if (props.browseState) emit('update:browseState', state);
 });
 watch(
   saved,

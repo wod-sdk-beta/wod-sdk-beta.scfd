@@ -18,6 +18,7 @@ import { computed } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
 import { useHarvestConsole } from './HarvestConsole';
+import { touchTargetClass } from './TouchStyles';
 
 /**
  * Who may do what: this session's permissions in words, and the workspaces it sees — the shared pool every subscriber
@@ -91,6 +92,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
           v-if="can('tenants:manage') && can('containers:manage') && !containers.some((item) => item.kind === 'pool')"
           size="sm"
           variant="outline"
+          :class="touchTargetClass"
           :is-loading="pending"
           @click="createPool"
         >

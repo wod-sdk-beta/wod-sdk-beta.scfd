@@ -3,7 +3,13 @@ import { computed, shallowRef, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { OtherGroupKey, SourceIcon, groupElementId, useHarvestConsole } from '@wow-two-beta/fe-harvest/admin';
+import {
+  OtherGroupKey,
+  SourceIcon,
+  groupElementId,
+  groupLabel,
+  useHarvestConsole,
+} from '@wow-two-beta/fe-harvest/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-harvest/contracts';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
@@ -56,7 +62,11 @@ const trail = computed(() => {
   return {
     id,
     source,
-    group: { key: group?.id ?? OtherGroupKey, name: group?.name ?? 'Other' },
+    group: {
+      key: group?.id ?? OtherGroupKey,
+      name: group?.name ?? 'Other',
+      label: group ? groupLabel(group) : 'Other',
+    },
     pipeline:
       pipelineId && session.can('pipelines:read')
         ? {
@@ -121,7 +131,7 @@ const sections = computed(() =>
                   :to="{ name: 'sources', hash: `#${groupElementId(trail.group.key)}` }"
                   class="h-8 text-[13px]"
                 >
-                  <span :class="labelClass">{{ trail.group.name }}</span>
+                  <span :class="labelClass">{{ trail.group.label }}</span>
                 </RouterLink>
               </SidebarMenuItem>
             </Tooltip>

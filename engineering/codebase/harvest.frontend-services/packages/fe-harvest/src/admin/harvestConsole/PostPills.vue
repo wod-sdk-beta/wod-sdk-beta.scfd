@@ -10,7 +10,9 @@ import { readMethodOf } from './SourceWords';
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
- * `onImage` draws them in glass for a card's blurred panel. `compact` writes the language as its code.
+ * `onImage` draws them in glass for a card's blurred panel. `compact` writes the language as its code. A card keeps
+ * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
+ * and source pills down to their padding. A label with no text draws no pill.
  */
 defineOptions({ name: 'PostPills' });
 const props = withDefaults(
@@ -27,6 +29,7 @@ const props = withDefaults(
     hidden?: ReadonlySet<PostLabel>;
     onImage?: boolean;
     compact?: boolean;
+    wrap?: boolean;
   }>(),
   {
     kind: undefined,
@@ -39,16 +42,20 @@ const props = withDefaults(
     hidden: undefined,
     onImage: false,
     compact: false,
+    wrap: false,
   },
 );
 const session = useHarvestConsole();
 const section = computed(() => (props.pipelineId ? session.sectionParts(props.pipelineId) : undefined));
 const shows = (label: PostLabel) => !props.hidden?.has(label);
 const kind = computed(() => (shows('kind') ? props.kind : undefined));
+/** A label's text, or nothing for a missing or blank one, so no empty pill is drawn. */
+const textOf = (value: string | null | undefined) => value?.trim() || undefined;
 const category = computed(() => {
   if (!shows('section')) return undefined;
-  return props.publisherCategory === undefined ? section.value?.name : props.publisherCategory;
+  return textOf(props.publisherCategory === undefined ? section.value?.name : props.publisherCategory);
 });
+const sourceLabel = computed(() => textOf(props.sourceName));
 const language = computed(() => {
   const locale = props.language ?? section.value?.locale;
   return shows('language') && locale !== 'und' ? locale : undefined;
@@ -60,8 +67,9 @@ const tone = computed(() => (props.onImage ? 'glass' : 'outline'));
 
 <template>
   <div
-    v-if="kind || category || language || props.sourceName || removed"
-    class="flex min-h-6 min-w-0 flex-nowrap items-center gap-1.5"
+    v-if="kind || category || language || sourceLabel || removed"
+    class="flex min-h-6 min-w-0 items-center gap-1.5"
+    :class="props.wrap ? 'flex-wrap' : 'flex-nowrap'"
   >
     <HarvestPill v-if="kind" :tone="tone">
       <PillIcon :name="kindGlyphOf(kind)" />
@@ -72,9 +80,9 @@ const tone = computed(() => (props.onImage ? 'glass' : 'outline'));
       <span class="truncate">{{ category.toLowerCase() }}</span>
     </HarvestPill>
     <PostLanguagePill v-if="language" :language="language" :tone="tone" :compact="props.compact" />
-    <HarvestPill v-if="props.sourceName" :tone="tone" shrinkable>
+    <HarvestPill v-if="sourceLabel" :tone="tone" shrinkable>
       <PillIcon :name="sourceGlyph" />
-      <span class="truncate">{{ props.sourceName.toLowerCase() }}</span>
+      <span class="truncate">{{ sourceLabel.toLowerCase() }}</span>
     </HarvestPill>
     <HarvestPill v-if="removed" :tone="tone">
       <PillIcon name="unlink" />

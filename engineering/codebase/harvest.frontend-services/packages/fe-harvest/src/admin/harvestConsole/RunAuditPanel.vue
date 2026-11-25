@@ -193,7 +193,7 @@ function movePage(delta: number) {
         <p v-if="!attempts.length && !error" class="text-sm text-muted-foreground">
           {{ active ? 'Waiting for the worker.' : 'No recorded attempts on this page.' }}
         </p>
-        <div v-else-if="attempts.length" class="overflow-x-auto">
+        <div v-else-if="attempts.length" class="relative overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="text-muted-foreground">
               <tr class="border-b border-border">
@@ -265,7 +265,7 @@ function movePage(delta: number) {
           />
         </div>
       </div>
-      <div v-if="attempt" class="grid min-w-0 gap-0.5 text-sm break-words text-muted-foreground">
+      <div v-if="attempt" class="grid min-w-0 gap-0.5 text-sm wrap-anywhere text-muted-foreground">
         <span>{{ attempt.target }} · attempt {{ attempt.attempt }} · {{ outcome(attempt.outcome) }}</span>
         <span v-if="attempt.message">{{ attempt.message }}</span>
         <span v-if="attempt.retryAtUtc">Retry after {{ timestamp(attempt.retryAtUtc) }}</span>

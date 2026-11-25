@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { AuthProvider } from '@wow-two-beta/fe/auth';
+import { DeviceClass, provideDeviceTargets, TailwindBreakpoints } from '@wow-two-beta/fe/foundation/device';
 import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
 import { RouteAnnouncer } from '@wow-two-beta/fe/router';
 import { provide } from 'vue';
@@ -8,6 +9,8 @@ import { createHarvestIdentity, HarvestIdentityKey } from '../application/identi
 import { ThemeStorageKey } from './theme';
 
 defineOptions({ name: 'AppRoot' });
+/** The classes the console serves, as `## Screens` in the frontend guidelines declares; `AppFrame` follows this class. */
+provideDeviceTargets([DeviceClass.Phone, DeviceClass.Tablet, DeviceClass.Desktop], TailwindBreakpoints);
 const demo = import.meta.env.MODE === 'demo';
 const identity = createHarvestIdentity(!demo);
 provide(HarvestIdentityKey, identity);

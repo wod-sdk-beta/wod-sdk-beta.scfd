@@ -5,6 +5,7 @@ import { ToggleGroup, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
+import { groupLabel } from './GroupLabel';
 import HarvestPill from './HarvestPill.vue';
 import { WorkLabels } from './PipelineActivity';
 import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
@@ -27,6 +28,12 @@ import {
 /**
  * Names the source above its tabs, as Wheelhouse's product header does: how it is read, its name and state, the last
  * and next harvest, its group, and actions. "Harvest now" queues one harvest per harvested section, for operators only.
+ *
+ * It lays itself out by its own width (`@container/source`), so a split pane narrows it the way a phone does. Below the
+ * width at which the three actions fit one row (34rem) the type and group pills share a row, the group name truncating,
+ * the icon steps down, and the actions take two rows: the Enabled/Disabled switch across the full width, then
+ * "Harvest now" beside an icon-only link to the source. The group pill is for the phone class (`not-phone:hidden`):
+ * on a tablet or desktop the breadcrumb names the group, and a landscape phone has no breadcrumb either.
  */
 defineOptions({ name: 'SourceHeader' });
 const props = defineProps<{ source: SourceOverviewModel }>();
@@ -40,7 +47,9 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer));
 
 const group = computed(() => session.groupOf(props.source.groupId));
+const groupText = computed(() => (group.value ? groupLabel(group.value) : ''));
 const method = computed(() => readMethodOf(props.source.family));
+const openLabel = computed(() => (method.value === 'site' ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.sourceId === props.source.sourceId),
 );
@@ -117,6 +126,9 @@ const harvestReason = computed(() => {
   return '';
 });
 
+/** On a narrow header the link gives up its words beside "Harvest now"; alone or beside the switch it keeps them. */
+const openIconOnly = computed(() => canHarvest.value);
+
 function setReading(value: unknown) {
   if (!canSetReading.value || pending.value || readingReason.value) return;
   if ((value === 'enabled' || value === 'disabled') && (value === 'enabled') !== readingActive.value) {
@@ -127,8 +139,12 @@ function setReading(value: unknown) {
 
 <template>
   <header class="@container/source rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Source">
-    <div class="grid min-w-0 items-center gap-x-6 gap-y-4 @min-[54rem]/source:grid-cols-[minmax(0,1fr)_auto]">
-      <div class="flex min-w-0 items-center gap-4">
+    <div
+      class="grid min-w-0 items-center gap-x-6 gap-y-4 @max-[34rem]/source:gap-y-3 @min-[54rem]/source:grid-cols-[minmax(0,1fr)_auto]"
+    >
+      <div
+        class="flex min-w-0 items-center gap-4 @max-[34rem]/source:gap-3 @max-[34rem]/source:[&_[data-read-method]]:size-10"
+      >
         <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="lg" decorative />
         <h1 class="flex min-w-0 flex-wrap items-center gap-2.5 text-2xl font-semibold tracking-tight">
           <span class="min-w-0 wrap-anywhere">{{ props.source.name }}</span>
@@ -143,10 +159,18 @@ function setReading(value: unknown) {
         role="group"
         aria-label="Source actions"
       >
-        <Button v-if="site" as-child variant="outline">
-          <a :href="site" target="_blank" rel="noopener noreferrer">
-            {{ method === 'site' ? 'Open the site' : 'Open source' }}
-            <PillIcon name="external" />
+        <Button
+          v-if="site"
+          as-child
+          variant="outline"
+          class="@max-[34rem]/source:order-3"
+          :class="
+            openIconOnly && '@max-[34rem]/source:aspect-square @max-[34rem]/source:shrink-0 @max-[34rem]/source:px-0!'
+          "
+        >
+          <a :href="site" target="_blank" rel="noopener noreferrer" :aria-label="openLabel">
+            <span :class="openIconOnly && '@max-[34rem]/source:sr-only'">{{ openLabel }}</span>
+            <PillIcon name="external" :class="openIconOnly && '@max-[34rem]/source:size-4'" />
           </a>
         </Button>
         <Tooltip
@@ -157,20 +181,32 @@ function setReading(value: unknown) {
           <span
             :tabindex="readingReason ? 0 : undefined"
             :aria-label="readingReason || undefined"
-            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring @max-[34rem]/source:order-1 @max-[34rem]/source:w-full"
           >
             <ToggleGroup
               variant="segmented"
               type="single"
-              class="shrink-0"
+              class="shrink-0 @max-[34rem]/source:flex @max-[34rem]/source:w-full"
               :aria-label="`Read ${props.source.name}`"
               :model-value="readingReason ? undefined : readingActive ? 'enabled' : 'disabled'"
               @update:model-value="setReading"
             >
-              <ToggleInput value="enabled" variant="soft" size="sm" :is-disabled="pending || !!readingReason">
+              <ToggleInput
+                value="enabled"
+                variant="soft"
+                size="sm"
+                class="@max-[34rem]/source:flex-1"
+                :is-disabled="pending || !!readingReason"
+              >
                 Enabled
               </ToggleInput>
-              <ToggleInput value="disabled" variant="soft" size="sm" :is-disabled="pending || !!readingReason">
+              <ToggleInput
+                value="disabled"
+                variant="soft"
+                size="sm"
+                class="@max-[34rem]/source:flex-1"
+                :is-disabled="pending || !!readingReason"
+              >
                 Disabled
               </ToggleInput>
             </ToggleGroup>
@@ -179,9 +215,10 @@ function setReading(value: unknown) {
         <Tooltip v-if="canHarvest" :content="harvestReason || 'Run the configured harvest now'" :open-delay="200">
           <span
             :tabindex="harvestReason ? 0 : undefined"
-            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring @max-[34rem]/source:order-2 @max-[34rem]/source:min-w-0 @max-[34rem]/source:flex-1"
           >
             <Button
+              class="@max-[34rem]/source:w-full"
               :is-loading="pending"
               :is-disabled="!!harvestReason"
               @click="session.harvestNow(props.source.sourceId)"
@@ -195,18 +232,18 @@ function setReading(value: unknown) {
         class="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3"
         v-bind="{ 'data-source-metadata': '' }"
       >
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2">
           <HarvestPill tone="outline" size="md">
             <PillIcon :name="method" />
             {{ sourceTypeLabel(props.source.family) }}
           </HarvestPill>
-          <Tooltip v-if="group" :content="`All sources of ${group.name}`" :open-delay="200">
+          <Tooltip v-if="group" :content="`All sources of ${groupText}`" :open-delay="200">
             <ConsoleLink
               :to="{ kind: 'sources', group: group.id }"
-              class="inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              class="inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground not-phone:hidden"
             >
               <PillIcon name="group" />
-              <span class="truncate">{{ group.name }}</span>
+              <span class="truncate">{{ groupText }}</span>
             </ConsoleLink>
           </Tooltip>
         </div>
