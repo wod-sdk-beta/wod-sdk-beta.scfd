@@ -28,6 +28,7 @@ internal static class ListingInputs
             foreach (JsonElement row in Rows(batch, ArchiveName))
             {
                 rowNumber++;
+
                 if (Property(row, "parameters").ValueKind != JsonValueKind.Array)
                     throw InvalidRow(ArchiveName, rowNumber);
 
@@ -37,6 +38,7 @@ internal static class ListingInputs
                 {
                     if (parameter.ValueKind != JsonValueKind.String || parameter.GetString() is not { } text)
                         continue;
+
                     int separator = text.IndexOf(':');
                     if (separator > 0)
                         attributes.TryAdd(text[..separator].Trim(), text[(separator + 1)..].Trim());
@@ -83,9 +85,12 @@ internal static class ListingInputs
         foreach (JsonElement row in Rows(file, LocalName))
         {
             rowNumber++;
+
             if (Text(row, "url") is not { Length: > 0 } url || Property(row, "envelope").ValueKind != JsonValueKind.Object)
                 throw InvalidRow(LocalName, rowNumber);
+
             PostEnvelope? envelope;
+
             try
             {
                 envelope = Property(row, "envelope").Deserialize<PostEnvelope>(JsonOptionsConstants.Default);
@@ -102,14 +107,16 @@ internal static class ListingInputs
     internal static async Task ReplayJoymeeAsync(string file, ReplayReport report)
     {
         var reader = new JoymeeCaptureReader();
-        var extractor = new RulesPostExtractor();
+        var extractor = new RulesPostExtractor(ReplayReport.Maps);
         var request = new ExtractionRequest { Family = SourceFamily.Site, Ai = AiMode.Off };
         int rowNumber = 0;
         foreach (JsonElement row in Rows(file, JoymeeName))
         {
             rowNumber++;
+
             if (!Uri.TryCreate(Text(row, "url"), UriKind.Absolute, out Uri? url))
                 throw InvalidRow(JoymeeName, rowNumber);
+
             JsonElement body = Property(row, "body");
             string raw = body.ValueKind switch
             {
@@ -133,6 +140,7 @@ internal static class ListingInputs
                 Body = Encoding.UTF8.GetBytes(raw),
                 FetchedAtUtc = fetchedAt,
             };
+
             if (await reader.ReadAsync(document) is not Result<CaptureReadResult>.Success read)
             {
                 report.RecordFailure("readerRejected");
@@ -172,8 +180,10 @@ internal static class ListingInputs
     private static IEnumerable<JsonElement> Rows(string file, string cohort)
     {
         using JsonDocument document = ReadDocument(file, cohort);
+
         if (document.RootElement.ValueKind != JsonValueKind.Array)
             throw new ReplayInputException($"{cohort} input must contain a JSON array.");
+
         foreach (JsonElement row in document.RootElement.EnumerateArray())
             yield return row;
     }

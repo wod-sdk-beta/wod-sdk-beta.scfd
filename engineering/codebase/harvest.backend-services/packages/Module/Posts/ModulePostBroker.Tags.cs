@@ -42,12 +42,15 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostSql.LockAsync(connection, transaction, record.ContainerId, ct);
-        var post = await ReadPostAsync(connection, transaction, record.ContainerId, record.PostId, ct);
+        var post = await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct);
+
         if (post is null)
         {
             await transaction.CommitAsync(ct);
+
             return new(false, null);
         }
+
         var now = Now();
         bool done = record.Status == "done" && record.Tags is not null;
         var tags = record.Tags;
@@ -75,7 +78,7 @@ internal sealed partial class ModulePostBroker
         bool current = post.MergedInto is null && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash);
         if (done && current && await ResolveAsync(connection, transaction, record.ContainerId, record.PostId, now, true, ct, onlyIfChanged: true))
         {
-            var updated = (await ReadPostAsync(connection, transaction, record.ContainerId, record.PostId, ct))!;
+            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, "post.changed", null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
@@ -92,6 +95,7 @@ internal sealed partial class ModulePostBroker
             """, ct, ("post", record.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
         await transaction.CommitAsync(ct);
+
         return new(true, revised);
     }
 
@@ -114,8 +118,10 @@ internal sealed partial class ModulePostBroker
             WHERE t.post_id=@post AND t.status='done' ORDER BY t.content_hash=@hash DESC,t.created_at DESC LIMIT 1
             """, ("post", postId), ("hash", contentHash), ("useCase", PostExtractionConstants.EventUseCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct))
             return (null, null);
+
         var tags = new StoredPostTags(reader.GetString(0), PostTagsStore.Read(reader.GetString(1), new List<PostTagsDomain>()),
             reader.GetFieldValue<string[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetDecimal(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
@@ -155,9 +161,12 @@ internal sealed partial class ModulePostBroker
                 "SELECT 1 FROM harvest_post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
                 ("post", postId), ("hash", contentHash)) is not null)
             return null;
+
         var links = new[] { "title", "text" }.Where(provenance.ContainsKey).Select(field => provenance[field]).Distinct().ToArray();
+
         if (await implied.ResolveAsync(connection, transaction, containerId, links, ct) is not { } tags)
             return null;
+
         await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,prompt_hash,entity_type,domains,topics,timeframe,flags,status,created_at)
             SELECT p.id,@hash,p.container_id,p.revision+@bump,@rule,@entity,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
@@ -170,6 +179,7 @@ internal sealed partial class ModulePostBroker
             """, ct, ("post", postId), ("hash", contentHash), ("container", containerId), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("entity", tags.EntityType),
             ("domains", PostTagsStore.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
+
         return tags.ToStored();
     }
 
@@ -181,26 +191,31 @@ internal sealed partial class ModulePostBroker
     {
         if (!tagging.Enabled)
             return false;
+
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostSql.LockAsync(connection, transaction, containerId, ct);
-        var post = await ReadPostAsync(connection, transaction, containerId, postId, ct);
+        var post = await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct);
         var links = post is null ? [] : new[] { "title", "text" }.Where(post.FieldSources.ContainsKey).Select(field => post.FieldSources[field]).Distinct().ToArray();
+
         if (post is not { MergedInto: null } || !PostTagsContent.HasContent(post.Base)
             || await implied.ResolveAsync(connection, transaction, containerId, links, ct) is null)
         {
             await transaction.CommitAsync(ct);
+
             return false;
         }
+
         var now = Now();
         if (await ResolveAsync(connection, transaction, containerId, postId, now, true, ct, onlyIfChanged: true))
             await DeliveryEventWriter.AppendAsync(connection, transaction,
-                (await ReadPostAsync(connection, transaction, containerId, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
-        var current = (await ReadPostAsync(connection, transaction, containerId, postId, ct))!;
+                (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
+        var current = (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!;
         bool ruleTagged = await PostSql.ScalarAsync(connection, transaction, """
             SELECT 1 FROM harvest_post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", PostTagsContent.Hash(current.Base)), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
         await transaction.CommitAsync(ct);
+
         return ruleTagged;
     }
 
@@ -211,6 +226,7 @@ internal sealed partial class ModulePostBroker
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved))
             return;
+
         await PostSql.ExecuteAsync(connection, transaction, $"""
             INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
             SELECT p.id,@kind,p.container_id,@hash,@now,@now FROM harvest_posts p

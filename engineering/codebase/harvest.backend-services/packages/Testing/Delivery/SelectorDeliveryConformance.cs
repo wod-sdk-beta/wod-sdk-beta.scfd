@@ -67,12 +67,14 @@ public abstract class SelectorDeliveryConformance
         subscription.State.Should().Be(SubscriptionState.Active);
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).Selector.Should().BeEquivalentTo(Fashion);
         Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle(item => item.Id == subscription.Id);
+
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
+
         page.Data.Should().HaveCount(2);
         page.Data.Select(item => item.PostId).Should().Equal(before.Post.Id, after.Post.Id);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "ingest");
         page.Data.Should().OnlyContain(item => item.Type == DeliveryEventTypes.PostNew && item.Revision == 1 && item.PipelineId == null);
-        page.Data.Should().OnlyContain(item => item.Context["catalog"] == "ocharo-fashion");
+        page.Data.Should().OnlyContain(item => item.Context["catalog"] == "events-fashion");
         page.Data.Should().OnlyContain(item => item.Match != null && item.Match.SelectorVersion == 1 && item.Match.Verdict == SelectorVerdict.Match);
         page.Data.Should().OnlyContain(item => item.Match!.Clauses.SequenceEqual(new[] { "type:event", "domain:style-fashion" }));
         page.Data.Select(item => item.ItemId).Should().Equal(Item(before.Post.Id, 1, DeliveryEventTypes.PostNew), Item(after.Post.Id, 1, DeliveryEventTypes.PostNew));
@@ -86,12 +88,14 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var waiting = await SaveAsync(context, "waiting");
+
         Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a post without tags is pending, and pending sends nothing");
 
         var tagged = await SaveAsync(context, "waiting", FashionTags, revision: 1);
 
         tagged.Post.Id.Should().Be(waiting.Post.Id);
         tagged.Post.Revision.Should().Be(2);
+
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
         item.Type.Should().Be(DeliveryEventTypes.PostNew);
@@ -118,6 +122,7 @@ public abstract class SelectorDeliveryConformance
         var plain = await SaveAsync(context, "high-fashion", FashionTags);
 
         var first = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
+
         first.Data.Select(item => item.PostId).Should().Equal(show.Post.Id, plain.Post.Id);
         first.Data[0].Match!.Clauses.Should().Equal("type:event", "topic:fashion-show");
         first.Data[1].Match!.Clauses.Should().Equal("type:event", "domain:style-fashion");
@@ -128,6 +133,7 @@ public abstract class SelectorDeliveryConformance
         await SaveAsync(context, "beauty-show", BeautyShowTags, revision: 3);
 
         var next = await PollAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
+
         next.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
         next.Data.Should().OnlyContain(item => item.PostId == show.Post.Id);
         next.Data.Select(item => item.Revision).Should().Equal(2, 4);
@@ -172,14 +178,15 @@ public abstract class SelectorDeliveryConformance
         var shared = await SaveAsync(context, "shared-included", FashionTags, origin: origin);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
+
         page.Data.Should().HaveCount(2, "a post reaches the selector through its included, not excluded, link");
         page.Data.Select(item => item.PostId).Should().Equal(included.Post.Id, shared.Post.Id);
         page.Data.Should().OnlyContain(item => item.Type == DeliveryEventTypes.PostNew);
         foreach (var item in page.Data)
         {
-            item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, "the event's own context stays the subscription's");
+            item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "events-fashion" }, "the event's own context stays the subscription's");
             var rendered = item.Data!.Value.GetProperty("context");
-            rendered.GetProperty("catalog").GetString().Should().Be("ocharo-fashion");
+            rendered.GetProperty("catalog").GetString().Should().Be("events-fashion");
             rendered.GetProperty("defaultKind").GetString().Should().Be("trade-fair", "a source ref wins over its group's");
             rendered.GetProperty("region").GetString().Should().Be("tashkent");
             rendered.GetProperty("section").GetString().Should().Be("main");
@@ -198,6 +205,7 @@ public abstract class SelectorDeliveryConformance
         await SaveAsync(context, "waiting");
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var first = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
+
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
         var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "conformance" }));
@@ -207,7 +215,9 @@ public abstract class SelectorDeliveryConformance
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
         change.WindowSinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         (change.Considered, change.NewMatches, change.Unmatched, change.Rematched, change.Pending).Should().Be((3, 1, 1, 0, 1));
+
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
+
         page.Data.Should().HaveCount(2);
         var unmatched = page.Data.Single(item => item.PostId == leaving.Post.Id);
         var added = page.Data.Single(item => item.PostId == joining.Post.Id);
@@ -237,7 +247,9 @@ public abstract class SelectorDeliveryConformance
         var back = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
+
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 3);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 1, 1);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "resync", "resync");
@@ -320,14 +332,20 @@ public abstract class SelectorDeliveryConformance
         var first = await SaveAsync(context, "first", FashionTags);
 
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
+
         await SaveAsync(context, "while-suspended", FashionTags);
+
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).State.Should().Be(SubscriptionState.Active);
+
         var resumed = await SaveAsync(context, "resumed", FashionTags);
+
         (await PollAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId).Should().Equal(first.Post.Id, resumed.Post.Id);
 
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+
         await SaveAsync(context, "after-archive", FashionTags);
+
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
         Value(await Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
         Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).Type.Should().Be(AppErrorType.Conflict);
@@ -338,8 +356,11 @@ public abstract class SelectorDeliveryConformance
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
 
         var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container, PipelineId = context.Pipeline }));
+
         Error(await Delivery.SetSelectorAsync(channel.Id, new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.Validation);
+
         var again = Value(await Delivery.SubscribeAsync(Declaration(context, Sports)));
+
         again.Name.Should().Be(SubscriptionName, "an archived subscription frees its name");
     }
 
@@ -358,6 +379,7 @@ public abstract class SelectorDeliveryConformance
             ContainerId = container.Id, SourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
+
         return new Context(unique, tenant.Id, container.Id, source.Id, pipeline.Id);
     }
 
@@ -379,6 +401,7 @@ public abstract class SelectorDeliveryConformance
             CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddSeconds(revision), Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
             ContentType = "text/html", HttpStatus = 200, OriginKey = origin,
         };
+
         return Value(await Posts.SaveCaptureAsync(context.Container, source ?? context.Source, null, capture, new PostEnvelope
         {
             Kind = PostKind.Event, Title = $"Title of {key}", Text = projection,
@@ -393,7 +416,9 @@ public abstract class SelectorDeliveryConformance
         while (true)
         {
             var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+
             await Task.Delay(50);
         }
     }
@@ -404,7 +429,7 @@ public abstract class SelectorDeliveryConformance
     private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()
     {
         TenantId = context.Tenant, ContainerId = context.Container, Name = name, Selector = selector,
-        Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
+        Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
     };
 
     private static string Item(Guid postId, int revision, string type, string suffix = "") =>

@@ -24,22 +24,23 @@ internal sealed partial class ModulePostBroker
         await PostExtractionStore.WriteAsync(connection, transaction, record, now, queueEntities, ct);
         int? revised = null;
         if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
-            && await ReadPostAsync(connection, transaction, record.ContainerId, record.PostId, ct) is { MergedInto: null } post
+            && await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct) is { MergedInto: null } post
             && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash)
             && await ResolveAsync(connection, transaction, record.ContainerId, record.PostId, now, true, ct, onlyIfChanged: true))
         {
-            var updated = (await ReadPostAsync(connection, transaction, record.ContainerId, record.PostId, ct))!;
+            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, "post.changed", null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
         else if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }
-            && await ReadPostAsync(connection, transaction, record.ContainerId, record.PostId, ct) is { MergedInto: null } listed
+            && await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct) is { MergedInto: null } listed
             && PostTagsContent.Hash(listed.Base).AsSpan().SequenceEqual(record.ContentHash))
         {
             await DeliveryEventWriter.AppendExtractedAsync(connection, transaction, listed, ListingAiExtras.Key, ListingAiExtras.Build(record),
                 ListingAiExtras.ItemSuffix(record), now, postFilters, ct);
         }
         await transaction.CommitAsync(ct);
+
         return revised;
     }
 
@@ -52,9 +53,12 @@ internal sealed partial class ModulePostBroker
     {
         if (!extraction.Enabled)
             return;
+
         var wanted = await extraction.WantedAsync(ct);
+
         if (wanted.Count == 0 || await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
             return;
+
         if (PostExtractionDemand.Match(wanted, tags.EntityType, tags.Domains) is { } useCase)
             await PostExtractionStore.QueueAsync(connection, transaction, containerId, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow);
@@ -72,6 +76,7 @@ internal sealed partial class ModulePostBroker
             || await PostExtractionStore.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
             || PostExtractionConstants.UseCaseFor(tags.EntityType) is not { } useCase)
             return;
+
         var wanted = await extraction.WantedAsync(ct);
         bool demanded = PostExtractionDemand.Match(wanted, tags.EntityType, tags.Domains) == useCase;
         var (asked, named) = await ReprocessingStore.AskedAsync(connection, transaction, runId, ct);

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
 
 /// <summary>Declares HATA's public Tashkent long-term apartment rental search.</summary>
-public sealed class HataSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class HataSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
 {
     /// <summary>The public HATA listing host.</summary>
     public const string Host = "hata.uz";

@@ -12,6 +12,7 @@ public static class HarvestExtractionServiceCollectionExtensions
     /// <returns>The same collection for chaining.</returns>
     public static IServiceCollection AddHarvestExtraction(this IServiceCollection services)
     {
+        ListingFieldMaps.TryAddTo(services);
         services.TryAddSingleton<IPostExtractor, RulesPostExtractor>();
         return services;
     }

@@ -3,6 +3,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
@@ -72,11 +73,12 @@ internal static class PostTagsStore
             keys.Add(reader.GetString(0));
             lines.Add($"{reader.GetString(0)} — {reader.GetString(1)}");
         }
+
         return (keys, string.Join('\n', lines));
     }
 
     /// <summary>Reads a post by id, whatever its container, or null when it does not exist.</summary>
-    internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, Guid postId, CancellationToken ct)
+    internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, ListingFieldMaps maps, Guid postId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         Guid containerId;
@@ -101,6 +103,7 @@ internal static class PostTagsStore
         {
             if (!await reader.ReadAsync(ct))
                 return null;
+
             containerId = reader.GetGuid(0);
             current = reader.GetBoolean(1);
             mode = ParseMode(reader.GetString(2));
@@ -108,7 +111,8 @@ internal static class PostTagsStore
             sectionUrl = reader.IsDBNull(4) ? null : reader.GetString(4);
             sourceId = reader.IsDBNull(5) ? null : reader.GetGuid(5);
         }
-        var post = await ModulePostBroker.ReadPostAsync(connection, null, containerId, postId, ct);
+        var post = await ModulePostBroker.ReadPostAsync(maps, connection, null, containerId, postId, ct);
+
         return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, sourceId);
     }
 
@@ -121,6 +125,7 @@ internal static class PostTagsStore
             SELECT (payload->'base')::text FROM harvest_subscription_event
             WHERE post_id=@post AND revision=@revision AND payload->'base' IS NOT NULL ORDER BY id LIMIT 1
             """, ct, ("post", postId), ("revision", revision));
+
         return json is string text ? JsonSerializer.Deserialize<PostEnvelope>(text, JsonOptionsConstants.Default) : null;
     }
 
@@ -142,6 +147,7 @@ internal static class PostTagsStore
         while (await reader.ReadAsync(ct))
             claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3),
                 reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.GetBoolean(5)));
+
         return claims;
     }
 
@@ -159,6 +165,7 @@ internal static class PostTagsStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
+
         return await PostSql.ExecuteAsync(connection, null, $"""
             INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
             SELECT p.id,@kind,p.container_id,{hash},@now,@now FROM harvest_posts p
@@ -205,6 +212,7 @@ internal static class PostTagsStore
                 });
         var queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM harvest_post_work WHERE kind=@kind", ct,
             ("kind", PostTagsConstants.WorkKind)))!;
+
         return new PostTagsReportModel
         {
             SinceUtc = since, Statuses = statuses, EntityTypes = types, Domains = domains, Flags = flags, Queued = queued,
@@ -224,6 +232,7 @@ internal static class PostTagsStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.IsDBNull(0) ? "none" : reader.GetString(0)] = reader.GetInt64(1);
+
         return counts;
     }
 

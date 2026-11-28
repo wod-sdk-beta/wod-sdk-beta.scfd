@@ -11,11 +11,13 @@ internal sealed partial class ModulePostBroker
     public async Task<Result<PostMergeModel>> MergeAsync(Guid containerId, Guid survivorId, Guid loserId, CancellationToken cancellationToken = default)
     {
         if (survivorId == loserId) return Invalid<PostMergeModel>("A post cannot merge into itself.");
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
-        var survivor = await ReadPostAsync(connection, transaction, containerId, survivorId, cancellationToken);
-        var loser = await ReadPostAsync(connection, transaction, containerId, loserId, cancellationToken);
+        var survivor = await ReadPostAsync(listingMaps, connection, transaction, containerId, survivorId, cancellationToken);
+        var loser = await ReadPostAsync(listingMaps, connection, transaction, containerId, loserId, cancellationToken);
+
         if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must belong to the specified container.");
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
             return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
@@ -24,6 +26,7 @@ internal sealed partial class ModulePostBroker
                 AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
                 """, cancellationToken, ("container", containerId), ("posts", new[] { survivorId, loserId })) is not null)
             return Conflict<PostMergeModel>("Undo the existing merge before changing either post's membership again.");
+
         var now = Now();
         var mergeId = Guid.CreateVersion7(now);
         var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, containerId, loserId, cancellationToken);
@@ -36,11 +39,12 @@ internal sealed partial class ModulePostBroker
             """, cancellationToken, ("merge", mergeId), ("container", containerId), ("survivor", survivorId), ("loser", loserId), ("now", now));
         await PostRevisionLog.RecordAsync(connection, transaction, containerId, loserId, loserBefore, now, cancellationToken);
         await ResolveAsync(connection, transaction, containerId, survivorId, now, true, cancellationToken);
-        var merged = (await ReadPostAsync(connection, transaction, containerId, loserId, cancellationToken))!;
-        var resolved = (await ReadPostAsync(connection, transaction, containerId, survivorId, cancellationToken))!;
+        var merged = (await ReadPostAsync(listingMaps, connection, transaction, containerId, loserId, cancellationToken))!;
+        var resolved = (await ReadPostAsync(listingMaps, connection, transaction, containerId, survivorId, cancellationToken))!;
         await DeliveryEventWriter.AppendAsync(connection, transaction, merged, "post.merged", null, null, now, postFilters, cancellationToken);
         await DeliveryEventWriter.AppendAsync(connection, transaction, resolved, "post.changed", null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = false });
     }
 
@@ -59,13 +63,17 @@ internal sealed partial class ModulePostBroker
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             if (!await reader.ReadAsync(cancellationToken)) return Missing<PostMergeModel>("Merge not found in the container.");
+
             survivorId = reader.GetGuid(0); loserId = reader.GetGuid(1); links = reader.GetFieldValue<Guid[]>(2); undone = reader.GetBoolean(3);
         }
+
         if (undone)
         {
             await transaction.CommitAsync(cancellationToken);
+
             return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = true });
         }
+
         var now = Now();
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE harvest_post_links SET post_id=@loser WHERE container_id=@container AND id=ANY(@links);
@@ -76,11 +84,12 @@ internal sealed partial class ModulePostBroker
             """, cancellationToken, ("loser", loserId), ("container", containerId), ("links", links), ("now", now), ("merge", mergeId), ("survivor", survivorId));
         await ResolveAsync(connection, transaction, containerId, survivorId, now, true, cancellationToken);
         await ResolveAsync(connection, transaction, containerId, loserId, now, true, cancellationToken);
-        var survivor = (await ReadPostAsync(connection, transaction, containerId, survivorId, cancellationToken))!;
-        var loser = (await ReadPostAsync(connection, transaction, containerId, loserId, cancellationToken))!;
+        var survivor = (await ReadPostAsync(listingMaps, connection, transaction, containerId, survivorId, cancellationToken))!;
+        var loser = (await ReadPostAsync(listingMaps, connection, transaction, containerId, loserId, cancellationToken))!;
         await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, "post.unmerged", null, null, now, postFilters, cancellationToken);
         await DeliveryEventWriter.AppendAsync(connection, transaction, loser, "post.unmerged", null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = true });
     }
 }

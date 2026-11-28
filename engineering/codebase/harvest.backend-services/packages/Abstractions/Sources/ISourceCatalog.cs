@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 /// instance's own database records which are turned on (<c>harvest_catalog_sources</c>). Entries and keys perform no network I/O.</remarks>
 public interface ISourceCatalog
 {
-    /// <summary>Gets the catalog's key, the first segment of its entries' keys: <c>ocharo</c> or <c>marketplace</c>.</summary>
+    /// <summary>Gets the catalog's key, the first segment of its entries' keys, such as <c>events</c> or <c>marketplace</c>.</summary>
     string Key { get; }
 
     /// <summary>Lists every entry of the catalog, in the order the console shows them.</summary>
@@ -30,7 +30,7 @@ public interface ISourceCatalog
 /// <summary>Represents one entry of a catalog: the unit an instance turns on or off.</summary>
 public sealed record CatalogEntry
 {
-    /// <summary>Gets the entry's key: <c>ocharo.{groupId}</c> or <c>marketplace.{siteKey}</c>.</summary>
+    /// <summary>Gets the entry's key, such as <c>events.{groupId}</c> or <c>marketplace.{siteKey}</c>.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets the key of the catalog the entry belongs to.</summary>

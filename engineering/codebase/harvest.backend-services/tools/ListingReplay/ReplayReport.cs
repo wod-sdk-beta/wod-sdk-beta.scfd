@@ -2,9 +2,14 @@ using System.Globalization;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
 internal sealed class ReplayReport
 {
+    /// <summary>The field maps of the sites the replay reads: OLX and Joymee.</summary>
+    internal static readonly ListingFieldMaps Maps = new([new OlxSourceAdapter(), new JoymeeSourceAdapter()]);
+
     private static readonly string[] Sections = ["property", "unit", "place", "offers", "publisher", "features"];
     private static readonly string[] NestedNativeFields = ["category", "detail", "location", "map", "media", "price", "pricing"];
     private static readonly HashSet<string> AttributeLabels = new(StringComparer.Ordinal)
@@ -47,7 +52,7 @@ internal sealed class ReplayReport
                 name => PresentPaths(ListingInputs.Property(native, name), "/" + name))));
         }
 
-        if (ListingSchemaMapper.Map(envelope, url) is not { } output
+        if (ListingSchemaMapper.Map(envelope, Maps, url) is not { } output
             || ListingInputs.Text(output, "schema") != "wow2.listing.v1")
         {
             Increment(Failures, "projectionMissing");
@@ -79,6 +84,7 @@ internal sealed class ReplayReport
     {
         if (fields.ValueKind != JsonValueKind.Object)
             yield break;
+
         foreach (var property in fields.EnumerateObject().Where(property => IsPresent(property.Value)))
             yield return "/" + (SchemaToken(property.Name) ?? "(unknown)");
 
@@ -94,6 +100,7 @@ internal sealed class ReplayReport
                 path + "/" + (SchemaToken(child.Name) ?? "(unknown)")));
         if (value.ValueKind == JsonValueKind.Array)
             return value.EnumerateArray().SelectMany(child => PresentPaths(child, path + "/[]"));
+
         return IsPresent(value) ? [path] : [];
     }
 
@@ -133,9 +140,12 @@ internal sealed class ReplayReport
     {
         if (path is not { Length: > 1 and <= 128 } || path[0] != '/')
             return null;
+
         string[] parts = path[1..].Split('/');
+
         if (!Sections.Contains(parts[0], StringComparer.Ordinal))
             return null;
+
         for (int i = 1; i < parts.Length; i++)
         {
             if (parts[i].Length > 0 && parts[i].All(char.IsAsciiDigit))

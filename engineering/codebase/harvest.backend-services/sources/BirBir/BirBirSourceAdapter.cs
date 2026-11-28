@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
 
 /// <summary>Declares BirBir rental collection and the listing schema shared with the existing import source.</summary>
-public sealed class BirBirSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
 {
     /// <summary>The marketplace host.</summary>
     public const string Host = "birbir.uz";

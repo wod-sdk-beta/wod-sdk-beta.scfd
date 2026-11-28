@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
@@ -24,7 +25,8 @@ internal sealed partial class ModulePostBroker(
     IEnumerable<IDeliveryPostFilter> filters,
     PostTagsGate tagging,
     PostExtractionGate extraction,
-    ImpliedTagResolver implied) : IPostBroker
+    ImpliedTagResolver implied,
+    ListingFieldMaps listingMaps) : IPostBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters);
 
@@ -44,6 +46,7 @@ internal sealed partial class ModulePostBroker(
         var available = await PostSql.ScalarAsync(connection, transaction,
             $"SELECT NOT {CatalogGate.SourceOff} FROM harvest_sources s WHERE s.container_id=@container AND s.id=@source", cancellationToken,
             ("container", containerId), ("source", sourceId));
+
         if (available is null)
             return Missing<CaptureSaveResult>("Source not found in the container.");
         if (available is false)
@@ -91,10 +94,12 @@ internal sealed partial class ModulePostBroker(
         if ((link.CapturedAtUtc is { } latest && capture.CapturedAtUtc < latest)
             || (link.State is LinkState.Suspect or LinkState.Gone && capture.CapturedAtUtc <= link.StateSinceUtc))
         {
-            var newer = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+            var newer = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
+
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, Changed = false });
         }
+
         var changed = link.Hash is null || !link.Hash.AsSpan().SequenceEqual(contentHash);
         var restored = link.State is not LinkState.Live and not LinkState.Relisted && capture.CapturedAtUtc > link.StateSinceUtc;
         Guid? captureId = null;
@@ -126,9 +131,10 @@ internal sealed partial class ModulePostBroker(
                 ("container", containerId), ("version", envelope.Extraction.RulesVersion), ("title", envelope.Title), ("text", envelope.Text),
                 ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
         }
-        if (!changed && envelope.Media.Count > 0)
-            await RefreshMediaAsync(connection, transaction, containerId, link.PostId, link.Id, envelope,
+        if (!changed)
+            await RefreshCaptureEvidenceAsync(connection, transaction, containerId, link.PostId, link.Id, envelope,
                 capture.CapturedAtUtc, now, cancellationToken);
+
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE harvest_link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
                 consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),due=true WHERE link_id=@id
@@ -145,14 +151,17 @@ internal sealed partial class ModulePostBroker(
             await ResolveAsync(connection, transaction, containerId, link.PostId, now, !isNewPost, cancellationToken);
             if (changed)
                 await RefreshDuplicatesAsync(connection, transaction, containerId, link.Id, now, cancellationToken);
-            var post = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+
+            var post = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? "post.new" : "post.changed", runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, Changed = changed, Created = isNewPost });
         }
 
-        var unchanged = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+        var unchanged = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
+
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, Changed = false });
     }
 
@@ -175,6 +184,7 @@ internal sealed partial class ModulePostBroker(
             "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM harvest_post_links WHERE container_id=@container AND source_id=@source AND external_key=@key",
             ("container", containerId), ("source", sourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return await reader.ReadAsync(ct)
             ? new LinkRow(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2), Enum.Parse<LinkState>(reader.GetString(3), true),
                 reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4), reader.GetFieldValue<DateTimeOffset>(5))

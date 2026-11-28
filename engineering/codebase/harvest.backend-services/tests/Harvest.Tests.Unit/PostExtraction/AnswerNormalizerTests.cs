@@ -388,5 +388,5 @@ public sealed class AnswerNormalizerTests
         PostExtractionContent.Corpus(new PostEnvelope
         {
             Title = Title, Text = Text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        }, 6000);
+        }, SiteListingMaps.All, 6000);
 }

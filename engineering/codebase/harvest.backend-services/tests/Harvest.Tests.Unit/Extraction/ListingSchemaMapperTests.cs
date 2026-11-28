@@ -104,7 +104,7 @@ public sealed class ListingSchemaMapperTests
     [Fact]
     public void LeavesOtherOlxListingsUnchangedAndExposesVersionedSchema()
     {
-        ListingSchemaMapper.Map(Envelope("olx.ad.v1", new { title = "Tablet", isJob = false })).Should().BeNull();
+        ListingSchemaMapper.Map(Envelope("olx.ad.v1", new { title = "Tablet", isJob = false }), SiteListingMaps.All).Should().BeNull();
         ListingProjection.JsonSchema.GetProperty("properties").GetProperty("schema")
             .GetProperty("const").GetString().Should().Be(PostEnvelopeConstants.ListingSchema);
         ListingProjection.JsonSchema.GetProperty("required").EnumerateArray().Select(item => item.GetString())
@@ -112,7 +112,7 @@ public sealed class ListingSchemaMapperTests
     }
 
     private static ListingProjection Map(string schema, object fields) =>
-        ListingProjection.Read(ListingSchemaMapper.Map(Envelope(schema, fields))!.Value)!;
+        ListingProjection.Read(ListingSchemaMapper.Map(Envelope(schema, fields), SiteListingMaps.All)!.Value)!;
 
     private static PostEnvelope Envelope(string schema, object fields) => new()
     {

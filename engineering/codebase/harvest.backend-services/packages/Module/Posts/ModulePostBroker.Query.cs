@@ -20,7 +20,8 @@ internal sealed partial class ModulePostBroker
     public async Task<Result<PostModel>> GetPostAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var post = await ReadPostAsync(connection, null, containerId, postId, cancellationToken);
+        var post = await ReadPostAsync(listingMaps, connection, null, containerId, postId, cancellationToken);
+
         return post is null ? Missing<PostModel>("Post not found in the container.") : Result<PostModel>.Ok(post);
     }
 
@@ -29,9 +30,12 @@ internal sealed partial class ModulePostBroker
     {
         if (limit is < 1 or > 500)
             return Invalid<IReadOnlyList<PostModel>>("The limit must be between 1 and 500.");
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM harvest_containers WHERE id=@id", cancellationToken, ("id", containerId)) is null)
             return Missing<IReadOnlyList<PostModel>>("Container not found.");
+
         var ids = new List<Guid>();
         await using (var command = PostSql.Command(connection, null,
                          "SELECT id FROM harvest_posts WHERE container_id=@container AND merged_into IS NULL ORDER BY last_changed_at DESC,id DESC LIMIT @limit",
@@ -40,11 +44,12 @@ internal sealed partial class ModulePostBroker
             while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
         var posts = new List<PostModel>();
         foreach (var id in ids)
-            posts.Add((await ReadPostAsync(connection, null, containerId, id, cancellationToken))!);
+            posts.Add((await ReadPostAsync(listingMaps, connection, null, containerId, id, cancellationToken))!);
+
         return Result<IReadOnlyList<PostModel>>.Ok(posts);
     }
 
-    internal static async Task<PostModel?> ReadPostAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId, Guid postId, CancellationToken ct)
+    internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId, Guid postId, CancellationToken ct)
     {
         PostModel post;
         await using (var command = PostSql.Command(connection, transaction, """
@@ -54,6 +59,7 @@ internal sealed partial class ModulePostBroker
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             if (!await reader.ReadAsync(ct)) return null;
+
             post = new PostModel
             {
                 Id = reader.GetGuid(0), ContainerId = containerId, State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
@@ -103,12 +109,13 @@ internal sealed partial class ModulePostBroker
                 });
         var sourceUrl = post.FieldSources.TryGetValue("extras", out var extraLink)
             ? links.FirstOrDefault(link => link.Id == extraLink)?.Url : links.FirstOrDefault()?.Url;
-        return post with { Links = links, Base = ListingSchemaMapper.WithProjection(post.Base, sourceUrl) };
+        return post with { Links = links, Base = ListingSchemaMapper.WithProjection(post.Base, maps, sourceUrl) };
     }
 
     private static async Task<Guid?> FindDuplicateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Capture capture, PostEnvelope envelope, byte[] contentHash, CancellationToken ct)
     {
         if (capture.Role is LinkRole.Part or LinkRole.Reply) return null;
+
         var normalized = NormalizeText(envelope);
         var candidates = new List<Guid>();
         await using var command = PostSql.Command(connection, transaction, """
@@ -129,6 +136,7 @@ internal sealed partial class ModulePostBroker
             ("text", MD5.HashData(Encoding.UTF8.GetBytes(normalized))), ("signature", NumberSignature(envelope)), ("contacts", StoreJson.Write(envelope.Contacts)));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) candidates.Add(reader.GetGuid(0));
+
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
@@ -153,6 +161,7 @@ internal sealed partial class ModulePostBroker
                          """, ("container", containerId), ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) readings.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())));
+
         if (readings.Count == 0) return false;
 
         var previous = increment ? await PostRevisionLog.ReadAsync(connection, transaction, containerId, postId, ct) : null;
@@ -167,10 +176,12 @@ internal sealed partial class ModulePostBroker
         if (stored.Tags is not null)
             resolved = PostTagsClassification.Apply(resolved, stored.Tags, await extraction.WantedAsync(ct), stored.Event?.Format);
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
+
         if (onlyIfChanged && await PostSql.ScalarAsync(connection, transaction,
                 "SELECT base=CAST(@base AS jsonb) FROM harvest_posts WHERE container_id=@container AND id=@post", ct,
                 ("base", StoreJson.Write(resolved)), ("container", containerId), ("post", postId)) is true)
             return false;
+
         string normalizedText = NormalizeText(resolved);
         int matchLength = Math.Min(1000, normalizedText.Length);
         if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
@@ -200,6 +211,7 @@ internal sealed partial class ModulePostBroker
         await PostRevisionLog.RecordAsync(connection, transaction, containerId, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, containerId, postId, resolved, contentHash, now, ct);
         await QueueExtractionAsync(connection, transaction, containerId, postId, contentHash, now, ct);
+
         return true;
     }
 
@@ -222,6 +234,7 @@ internal sealed partial class ModulePostBroker
             foreach (var field in json.EnumerateObject())
             {
                 if (field.Name == "fieldSources" || values.ContainsKey(field.Name) || !HasValue(field.Value)) continue;
+
                 values.Add(field.Name, field.Value.Clone());
                 if (field.Name is not "schema" and not "extraction" and not "fieldSources") provenance.Add(field.Name, linkId);
                 if (envelope.FieldSources.TryGetValue(field.Name, out var extractionSource)) extractionSources[field.Name] = extractionSource;

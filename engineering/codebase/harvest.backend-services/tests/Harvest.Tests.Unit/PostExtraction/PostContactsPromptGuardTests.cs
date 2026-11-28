@@ -18,7 +18,7 @@ public sealed class PostContactsPromptGuardTests
     [Fact]
     public void VariablesFor_ShouldRenderNoSellerNumber_ForAListingWhoseAuthorAndContactsHoldIt()
     {
-        var variables = PostExtractionContent.VariablesFor("extract-listing", Post(), "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
+        var variables = PostExtractionContent.VariablesFor("extract-listing", Post(), SiteListingMaps.All, "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
 
         variables.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.VariablesOf("extract-listing")]);
         foreach (var (name, value) in variables)
@@ -29,7 +29,7 @@ public sealed class PostContactsPromptGuardTests
     [Fact]
     public void Prompt_ShouldRenderNoSellerNumber_WhenEveryVariableIsFilledIn()
     {
-        var variables = PostExtractionContent.VariablesFor("extract-listing", Post(), "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
+        var variables = PostExtractionContent.VariablesFor("extract-listing", Post(), SiteListingMaps.All, "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
         string template = string.Join('\n', variables.Keys.Select(name => $"{{{{{name}}}}}"));
         string prompt = variables.Aggregate(template, (text, variable) => text.Replace($"{{{{{variable.Key}}}}}", variable.Value ?? ""));
 
@@ -40,7 +40,7 @@ public sealed class PostContactsPromptGuardTests
     [Fact]
     public void Corpus_ShouldHoldNoSellerNumber_SoNoQuoteCanCarryOne()
     {
-        var corpus = PostExtractionContent.Corpus(Post(), 6000);
+        var corpus = PostExtractionContent.Corpus(Post(), SiteListingMaps.All, 6000);
 
         corpus.Text.Should().NotContainAny(Forbidden);
         foreach (string render in corpus.Structured)

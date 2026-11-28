@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
@@ -19,6 +20,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 internal sealed class PostTagsBroker(
     [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ModulePostBroker posts,
+    ListingFieldMaps listingMaps,
     IOptions<PostTagsOptions> options,
     IProcessingBudget budget,
     IServiceProvider services,
@@ -38,13 +40,16 @@ internal sealed class PostTagsBroker(
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard } exhausted)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
-        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, postId, cancellationToken);
+
+        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
+
         if (subject is null || !subject.Current)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
         if (!subject.Explicit)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to tag."));
+
         return Result<PostTagsRunModel>.Ok(await TagAsync(subject, attempts: 1, dryRun, null, explicitRow: true, cancellationToken));
     }
 
@@ -54,6 +59,7 @@ internal sealed class PostTagsBroker(
         ArgumentNullException.ThrowIfNull(request);
         if (request.Limit is < 1 or > MaxBackfill)
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
+
         return Result<int>.Ok(await PostTagsStore.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
             request.SourceId, time.GetUtcNow(), cancellationToken));
     }
@@ -63,10 +69,13 @@ internal sealed class PostTagsBroker(
     {
         var now = time.GetUtcNow();
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
+
         if (since >= now)
             return Result<PostTagsReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
+
         var report = await PostTagsStore.CountAsync(dataSource, since, cancellationToken);
         var (attempts, cost, p95, sampled) = await InferenceStatsAsync(since, now, cancellationToken);
+
         return Result<PostTagsReportModel>.Ok(report with { Attempts = attempts, CostMicroUsd = cost, P95LatencyMs = p95, LatencySample = sampled });
     }
 
@@ -77,6 +86,7 @@ internal sealed class PostTagsBroker(
     {
         if (services.GetService<IInferencesBroker>() is not { } inferences)
             return (null, null, null, 0);
+
         long? attempts = null, cost = null;
         if (await inferences.TotalsAsync(since, now.AddSeconds(1), ct) is Result<IReadOnlyList<InferenceTotals>>.Success { Value: var totals })
         {
@@ -93,6 +103,7 @@ internal sealed class PostTagsBroker(
             sampled = latencies.Length;
             p95 = latencies[Math.Max(0, (int)Math.Ceiling(latencies.Length * 0.95) - 1)];
         }
+
         return (attempts, cost, p95, sampled);
     }
 
@@ -102,6 +113,7 @@ internal sealed class PostTagsBroker(
         // At the spend limit nothing is claimed: the rows stay queued with their leases untouched until the window resets.
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard })
             return 0;
+
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
         var claims = await PostTagsStore.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize, cancellationToken);
@@ -109,7 +121,8 @@ internal sealed class PostTagsBroker(
         {
             try
             {
-                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, claim.PostId, cancellationToken);
+                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
+
                 // The mode is read now, not when the row was queued: auto for any row, and for a row an operator named
                 // any mode but off.
                 if (subject is null || !subject.Current || !subject.Allows(claim.Explicit) || !PostTagsContent.HasContent(subject.Post.Base))
@@ -123,6 +136,7 @@ internal sealed class PostTagsBroker(
                     await PostTagsStore.DropAsync(dataSource, claim.PostId, cancellationToken);
                     continue;
                 }
+
                 await TagAsync(subject, claim.Attempts, dryRun: false, claim.RunId, claim.Explicit, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -130,6 +144,7 @@ internal sealed class PostTagsBroker(
                 logger.LogError(error, "Post tagging failed for post {PostId}; it retries after its lease", claim.PostId);
             }
         }
+
         return claims.Count;
     }
 
@@ -148,6 +163,7 @@ internal sealed class PostTagsBroker(
             FromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
             Answer = call.Tags is null ? null : PostTagsStore.Element(call.Tags),
         };
+
         if (dryRun)
             return model;
 
@@ -156,6 +172,7 @@ internal sealed class PostTagsBroker(
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.ContainerId, post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, runId, explicitRow), ct);
+
         return model with { Stored = write.Stored, NewRevision = write.NewRevision };
     }
 
@@ -163,11 +180,15 @@ internal sealed class PostTagsBroker(
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable("ai-unavailable");
+
         var settings = options.Value;
+
         if (settings.Models.Length == 0)
             return CallResult.Unavailable("no-model");
+
         // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
         var spend = await budget.ReadAsync(ct);
+
         if (spend.State == BudgetState.Hard)
             return CallResult.Unavailable(ProcessingBudgetConstants.ExhaustedReason);
         if (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase, ct) is not Result<UseCaseModel>.Success { Value: var useCase })
@@ -188,10 +209,12 @@ internal sealed class PostTagsBroker(
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
         }, ct);
+
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return CallResult.Unavailable("prompt-unavailable");
         if (run.Outcome != AiOutcome.Succeeded)
             return new(LastError(run) is AiErrorKind.NotConfigured or AiErrorKind.Unauthorized ? "unavailable" : "failed", Reason(run), run, null);
+
         return PostTagsDefinition.Parse(run.Output) is { } answer
             ? new("done", null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
             : new("failed", "answer-invalid", run, null);
@@ -202,6 +225,7 @@ internal sealed class PostTagsBroker(
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema })
             return false;
+
         try
         {
             return JsonNode.DeepEquals(JsonNode.Parse(schema), JsonNode.Parse(PostTagsDefinition.OutputSchema));

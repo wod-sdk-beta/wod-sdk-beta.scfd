@@ -12,12 +12,28 @@ public sealed class RulesPostExtractor : IPostExtractor
 {
     private const int MaxAttributeDepth = 4;
 
+    private readonly ListingFieldMaps listingMaps;
+
+    /// <summary>Initializes an extractor with no site field maps: a listing post gains no listing projection.</summary>
+    public RulesPostExtractor() : this(ListingFieldMaps.None)
+    {
+    }
+
+    /// <summary>Initializes an extractor that projects a listing post through the host's site field maps.</summary>
+    /// <param name="listingMaps">The host's listing field maps.</param>
+    public RulesPostExtractor(ListingFieldMaps listingMaps)
+    {
+        ArgumentNullException.ThrowIfNull(listingMaps);
+        this.listingMaps = listingMaps;
+    }
+
     /// <inheritdoc />
     public Task<Result<PostEnvelope>> ExtractAsync(Capture capture, ExtractionRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(capture);
         ArgumentNullException.ThrowIfNull(request);
+
         var schemaOrg = capture.Structured.FirstOrDefault(ReaderSupport.IsEvent);
         bool hasEvent = schemaOrg.ValueKind == JsonValueKind.Object;
         if (!hasEvent) schemaOrg = capture.Structured.FirstOrDefault(ReaderSupport.IsProduct);
@@ -153,7 +169,8 @@ public sealed class RulesPostExtractor : IPostExtractor
             Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@5", TiersRun = [ExtractionTier.Deterministic, ExtractionTier.Rules] },
         };
         if (EventSchemaMapper.Map(envelope) is { } mapped) extras["event"] = mapped;
-        return Task.FromResult(Result<PostEnvelope>.Ok(ListingSchemaMapper.WithProjection(envelope, capture.Url)));
+
+        return Task.FromResult(Result<PostEnvelope>.Ok(ListingSchemaMapper.WithProjection(envelope, listingMaps, capture.Url)));
     }
 
     private static string? NullText(string? value, bool preserveLineBreaks = false)
@@ -201,6 +218,7 @@ public sealed class RulesPostExtractor : IPostExtractor
     private static PostLocation? Location(JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Array) return value.EnumerateArray().Select(Location).FirstOrDefault(location => location is not null);
+
         var mentions = new List<LocationMention>();
         if (ReaderSupport.Scalar(value) is { Length: > 0 } text) mentions.Add(new() { Kind = LocationKind.Venue, Text = text });
         if (ReaderSupport.String(value, "name") is { Length: > 0 } name) mentions.Add(new() { Kind = LocationKind.Venue, Text = name });
@@ -216,6 +234,7 @@ public sealed class RulesPostExtractor : IPostExtractor
             && double.TryParse(ReaderSupport.String(coordinates, "longitude"), System.Globalization.CultureInfo.InvariantCulture, out var longitude)
             && latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180)
             geo = new() { Latitude = latitude, Longitude = longitude };
+
         return mentions.Count > 0 || geo is not null ? new() { Mentions = mentions, Geo = geo } : null;
     }
 }

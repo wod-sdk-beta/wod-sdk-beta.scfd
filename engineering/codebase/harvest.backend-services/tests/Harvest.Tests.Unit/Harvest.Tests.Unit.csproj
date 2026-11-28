@@ -17,6 +17,11 @@
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Harvest.Module.csproj" />
     <ProjectReference Include="..\..\packages\Client\WoW.Two.Sdk.Beta.Be.Harvest.Client.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Harvest.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\BirBir\WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir.csproj" />
+    <ProjectReference Include="..\..\sources\Hata\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata.csproj" />
+    <ProjectReference Include="..\..\sources\Joymee\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee.csproj" />
+    <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx.csproj" />
+    <ProjectReference Include="..\..\sources\SalomUy\WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy.csproj" />
   </ItemGroup>
 
   <ItemGroup>

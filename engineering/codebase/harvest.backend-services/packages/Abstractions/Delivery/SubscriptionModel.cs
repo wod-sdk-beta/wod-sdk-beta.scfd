@@ -31,7 +31,7 @@ public sealed record SubscriptionModel
     /// <summary>Gets how the log reaches the tenant.</summary>
     public required DeliveryMode Mode { get; init; }
 
-    /// <summary>Gets the tenant's opaque routing data, echoed on every event, such as <c>{"catalog":"ocharo-fashion"}</c>.</summary>
+    /// <summary>Gets the tenant's opaque routing data, echoed on every event, such as <c>{"catalog":"events-fashion"}</c>.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Gets the host-registered post filter, or null when the subscription accepts all posts.</summary>

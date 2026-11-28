@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
 
 /// <summary>Declares Joymee's public Tashkent apartment rental search.</summary>
-public sealed class JoymeeSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class JoymeeSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
 {
     /// <summary>The public host serving the JSON catalog and listings.</summary>
     public const string Host = "api.joymee.uz";

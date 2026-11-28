@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
@@ -49,6 +50,7 @@ public static class HarvestModuleServiceCollectionExtensions
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
         services.AddScoped<SourceSectionRegistration>();
         services.TryAddKeyedSingleton<ICaptureProcessor, SavedReadingProcessor>(ICaptureProcessor.DefaultKey);
+        ListingFieldMaps.TryAddTo(services);
         services.AddHealthChecks().AddDatabaseReadinessCheck<HarvestDbContext>();
 
         services.AddValidatedOptions<HarvestModuleOptions>(null, rules => rules

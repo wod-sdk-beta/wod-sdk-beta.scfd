@@ -19,26 +19,32 @@ internal sealed partial class ModulePostBroker
     {
         if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.Signal))
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
         var link = await FindLinkAsync(connection, transaction, containerId, sourceId, observation.ExternalKey, cancellationToken);
+
         if (link is null) return Missing<PostModel>("Link not found in the source and container.");
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id WHERE r.container_id=@container AND r.id=@run AND p.source_id=@source", cancellationToken,
                 ("container", containerId), ("run", runId), ("source", sourceId)) is null)
             return Invalid<PostModel>("The observation's run must belong to its source and container.");
+
         var now = Now();
         var checkable = await PostSql.ScalarAsync(connection, transaction, """
             SELECT 1 FROM harvest_post_links l JOIN harvest_sources s ON s.id=l.source_id
             WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.state='active' AND s.permission IN ('open','granted')
             """, cancellationToken, ("link", link.Id)) is not null;
+
         if (!checkable && observation.Signal != LinkSignal.Present)
         {
-            var abstained = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+            var abstained = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
+
             return Result<PostModel>.Ok(abstained);
         }
+
         var logged = await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO harvest_link_check_log(id,container_id,link_id,checked_at,method,outcome,http_status,run_id,evidence)
             VALUES(@id,@container,@link,@now,'direct_fetch',@outcome,@status,@run,jsonb_build_object('reason',CAST(@reason AS text)))
@@ -46,12 +52,15 @@ internal sealed partial class ModulePostBroker
             """, cancellationToken, ("id", Guid.CreateVersion7(now)), ("container", containerId), ("link", link.Id),
             ("now", now), ("outcome", observation.Signal.ToString()), ("status", observation.HttpStatus is { } status ? (short)status : null),
             ("run", runId), ("reason", observation.Reason));
+
         if (logged == 0)
         {
-            var replay = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+            var replay = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
+
             return Result<PostModel>.Ok(replay);
         }
+
         var missing = Convert.ToInt32(await PostSql.ScalarAsync(connection, transaction, """
             UPDATE harvest_link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
@@ -68,17 +77,21 @@ internal sealed partial class ModulePostBroker
             _ when link.State == LinkState.Gone => LinkState.Gone,
             _ => LinkState.Suspect,
         };
+
         if (next != link.State)
         {
             await SetLinkStateAsync(connection, transaction, containerId, link, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, containerId, link.PostId, now, true, cancellationToken);
-            var changed = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+            var changed = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, changed, "link.state", runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
             return Result<PostModel>.Ok(changed);
         }
-        var post = (await ReadPostAsync(connection, transaction, containerId, link.PostId, cancellationToken))!;
+
+        var post = (await ReadPostAsync(listingMaps, connection, transaction, containerId, link.PostId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
+
         return Result<PostModel>.Ok(post);
     }
 

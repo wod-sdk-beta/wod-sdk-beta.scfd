@@ -15,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 using Capture = WoW.Two.Sdk.Beta.Be.Harvest.Readers.Capture;
 
 namespace Harvest.Tests.Integration.PostExtraction;
@@ -85,7 +86,9 @@ public sealed class ListingExtractionTests
         resolved["text"].Should().Contain("[phone]").And.NotContain("123 45 67");
         resolved.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.VariablesOf(PostExtractionConstants.ListingUseCase)]);
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().BeNull("the post is tagged a listing");
+
         var tags = await source.ResolveAsync("post-tags", $"harvest:post:{saved.Post.Id:D}");
+
         tags!["text"].Should().Contain("[phone]").And.NotContain("123 45 67");
     }
 
@@ -108,6 +111,8 @@ public sealed class ListingExtractionTests
         var host = await TagsHost.StartAsync(enabled: true, configure: services =>
         {
             services.AddHarvestPostExtraction().Configure(options => options.Wanted = [PostExtractionTests.Want("listing", "real-estate")]);
+            // The OLX reader's field map reads the ad's attributes and seller; only the catalog below names its sections.
+            services.AddSingleton<IListingFieldMap>(new OlxSourceAdapter());
             if (withCatalog)
                 services.AddSingleton<ISourceAdapter>(new OlxCatalog());
         });
@@ -120,6 +125,7 @@ public sealed class ListingExtractionTests
             })).ValueOrThrow();
             (await prompts.SavePromptAsync(new PromptDraft { UseCase = useCase, SystemTemplate = System, UserTemplate = User, By = "test" })).ValueOrThrow();
         }
+
         return host;
     }
 
@@ -162,6 +168,7 @@ public sealed class ListingExtractionTests
                 }),
             },
         };
+
         return (await host.Posts.SaveCaptureAsync(host.ContainerId, olx, run, capture, envelope)).ValueOrThrow();
     }
 

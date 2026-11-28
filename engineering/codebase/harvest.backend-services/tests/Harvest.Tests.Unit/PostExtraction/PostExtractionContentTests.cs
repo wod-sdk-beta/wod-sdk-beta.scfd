@@ -23,7 +23,7 @@ public sealed class PostExtractionContentTests
             ["Количество комнат"] = "2", ["Общая площадь"] = "54 м²", ["Этаж"] = "3", ["Комиссионные"] = "Нет", ["Бизнес"] = "Бизнес",
         }, isBusiness: null);
 
-        var variables = PostExtractionContent.VariablesFor("extract-listing", olx, "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
+        var variables = PostExtractionContent.VariablesFor("extract-listing", olx, SiteListingMaps.All, "Недвижимость › Аренда", Listing, 6000, section: "apartments-rent");
 
         variables["attributes"].Should().Be("Количество комнат: 2\nОбщая площадь: 54 м²\nЭтаж: 3\nКомиссионные: Нет\nБизнес");
         variables["section"].Should().Be("apartments-rent");
@@ -43,20 +43,20 @@ public sealed class PostExtractionContentTests
             },
         };
 
-        var variables = PostExtractionContent.VariablesFor("extract-listing", afisha, null, Listing, 6000, section: "afisha-events");
+        var variables = PostExtractionContent.VariablesFor("extract-listing", afisha, SiteListingMaps.All, null, Listing, 6000, section: "afisha-events");
 
         variables["attributes"].Should().BeEmpty("only an olx.ad.v1 post carries attributes");
         variables["seller"].Should().BeEmpty("only an olx.ad.v1 post carries a seller");
         variables["section"].Should().Be("afisha-events", "the section names any source's catalog key or pipeline");
-        var unknown = PostExtractionContent.VariablesFor("extract-listing", afisha, null, Listing, 6000);
+        var unknown = PostExtractionContent.VariablesFor("extract-listing", afisha, SiteListingMaps.All, null, Listing, 6000);
         unknown["section"].Should().BeEmpty("a post whose section is not known renders it empty");
-        PostExtractionContent.VariablesFor("extract-listing", new PostEnvelope { Extraction = Stamp }, null, Listing, 6000)["attributes"].Should().BeEmpty();
+        PostExtractionContent.VariablesFor("extract-listing", new PostEnvelope { Extraction = Stamp }, SiteListingMaps.All, null, Listing, 6000)["attributes"].Should().BeEmpty();
     }
 
     [Fact]
     public void VariablesFor_ShouldAddEventFormats_ForAnEventPass()
     {
-        var variables = PostExtractionContent.VariablesFor("extract-event", Olx(new Dictionary<string, string> { ["Этаж"] = "3" }), null, Event, 6000,
+        var variables = PostExtractionContent.VariablesFor("extract-event", Olx(new Dictionary<string, string> { ["Этаж"] = "3" }), SiteListingMaps.All, null, Event, 6000,
             section: "apartments-rent");
 
         variables.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.Variables, "eventFormats"]);
@@ -71,7 +71,7 @@ public sealed class PostExtractionContentTests
     {
         var attributes = new Dictionary<string, string> { [isBusiness ? "Частное лицо" : "Бизнес"] = "x" };
 
-        PostExtractionContent.Seller(Olx(attributes, isBusiness)).Should().Be(expected, "the flag wins over a badge that disagrees");
+        PostExtractionContent.Seller(Olx(attributes, isBusiness), SiteListingMaps.All).Should().Be(expected, "the flag wins over a badge that disagrees");
     }
 
     [Theory]
@@ -82,8 +82,8 @@ public sealed class PostExtractionContentTests
     [InlineData("Комиссионные", "unknown")]
     public void Seller_ShouldReadTheBadgeAmongTheAttributes_ElseUnknown(string label, string expected)
     {
-        PostExtractionContent.Seller(Olx(new Dictionary<string, string> { [label] = label })).Should().Be(expected);
-        PostExtractionContent.Seller(Olx(new Dictionary<string, string> { ["Объявление от"] = label })).Should().Be(expected);
+        PostExtractionContent.Seller(Olx(new Dictionary<string, string> { [label] = label }), SiteListingMaps.All).Should().Be(expected);
+        PostExtractionContent.Seller(Olx(new Dictionary<string, string> { ["Объявление от"] = label }), SiteListingMaps.All).Should().Be(expected);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class PostExtractionContentTests
             ["Этаж"] = "3", ["Телефон"] = "+998 90 123 45 67", ["  "] = "", ["Описание"] = "Звоните\n 93 765 43 21", ["Год постройки"] = "2019",
         });
 
-        PostExtractionContent.Attributes(olx).Should().Be("Этаж: 3\nТелефон: [phone]\nОписание: Звоните [phone]\nГод постройки: 2019");
+        PostExtractionContent.Attributes(olx, SiteListingMaps.All).Should().Be("Этаж: 3\nТелефон: [phone]\nОписание: Звоните [phone]\nГод постройки: 2019");
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class PostExtractionContentTests
     {
         var many = Enumerable.Range(1, 60).ToDictionary(index => $"Поле {index}", _ => new string('я', 300));
 
-        var lines = PostExtractionContent.Attributes(Olx(many)).Split('\n');
+        var lines = PostExtractionContent.Attributes(Olx(many), SiteListingMaps.All).Split('\n');
 
         lines.Should().HaveCount(40);
         lines.Should().OnlyContain(line => line.Length <= 210);
@@ -131,7 +131,7 @@ public sealed class PostExtractionContentTests
             Title = "Сдаю квартиру", Text = "Цена 500 USD. Звоните +998 90 123 45 67. Депозит 500 USD.", Extraction = Stamp,
         };
 
-        var corpus = PostExtractionContent.Corpus(post, 6000);
+        var corpus = PostExtractionContent.Corpus(post, SiteListingMaps.All, 6000);
         var sent = PostExtractionContent.Variables(post, null, Listing, 6000);
 
         corpus.Text.Should().Be($"{sent["title"]}\n{sent["text"]}");
@@ -144,12 +144,12 @@ public sealed class PostExtractionContentTests
     [Fact]
     public void Corpus_ShouldHoldTheAttributesRender_AsASourceOfItsOwn()
     {
-        var corpus = PostExtractionContent.Corpus(Olx(new Dictionary<string, string> { ["Комиссионные"] = "Нет" }), 6000);
+        var corpus = PostExtractionContent.Corpus(Olx(new Dictionary<string, string> { ["Комиссионные"] = "Нет" }), SiteListingMaps.All, 6000);
 
         corpus.Attributes.Should().Be("Комиссионные: Нет");
         corpus.Structured.Should().Contain("Комиссионные: Нет");
         corpus.TermSource().Text.Should().EndWith("Комиссионные: Нет").And.Contain(corpus.Text[..corpus.Visible]);
-        PostExtractionContent.Corpus(new PostEnvelope { Title = "x", Extraction = Stamp }, 6000).Attributes.Should().BeNull();
+        PostExtractionContent.Corpus(new PostEnvelope { Title = "x", Extraction = Stamp }, SiteListingMaps.All, 6000).Attributes.Should().BeNull();
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class PostExtractionContentTests
             ["Тип сделки"] = "Аренда", ["Количество комнат"] = "2", ["Общая площадь, м²"] = "54", ["Этаж"] = "3", ["Контакт"] = "+998 90 123 45 67",
         });
 
-        PostExtractionContent.Attributes(joymee).Should()
+        PostExtractionContent.Attributes(joymee, SiteListingMaps.All).Should()
             .Be("Тип сделки: Аренда\nКоличество комнат: 2\nОбщая площадь, м²: 54\nЭтаж: 3\nКонтакт: [phone]");
     }
 
@@ -176,8 +176,8 @@ public sealed class PostExtractionContentTests
     {
         var joymee = Joymee(advertiserType, new Dictionary<string, string> { ["Бизнес"] = "Бизнес" });
 
-        PostExtractionContent.Seller(joymee).Should().Be(expected, "a Joymee badge among the attributes is never read");
-        PostExtractionContent.Seller(joymee).Should().NotContain("Seller Name");
+        PostExtractionContent.Seller(joymee, SiteListingMaps.All).Should().Be(expected, "a Joymee badge among the attributes is never read");
+        PostExtractionContent.Seller(joymee, SiteListingMaps.All).Should().NotContain("Seller Name");
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class PostExtractionContentTests
     {
         var joymee = Joymee(null, new Dictionary<string, string>(), includeType: false);
 
-        PostExtractionContent.Seller(joymee).Should().Be("unknown");
+        PostExtractionContent.Seller(joymee, SiteListingMaps.All).Should().Be("unknown");
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class PostExtractionContentTests
     {
         var joymee = Joymee(2, new Dictionary<string, string> { ["Тип объекта"] = "Квартира", ["Этаж"] = "3" });
 
-        var variables = PostExtractionContent.VariablesFor("extract-listing", joymee, null, Listing, 6000, section: "apartments-rent");
+        var variables = PostExtractionContent.VariablesFor("extract-listing", joymee, SiteListingMaps.All, null, Listing, 6000, section: "apartments-rent");
 
         variables["attributes"].Should().Be("Тип объекта: Квартира\nЭтаж: 3");
         variables["seller"].Should().Be("agent");

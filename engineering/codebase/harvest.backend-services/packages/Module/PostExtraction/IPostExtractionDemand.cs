@@ -19,7 +19,8 @@ public interface IPostExtractionDemand
 }
 
 /// <summary>Represents one wanted pair: an entity type and a taxonomy key prefix.</summary>
-/// <remarks>Example: <c>event</c> with <c>style-fashion</c> for Ocharo, <c>listing</c> with <c>real-estate</c> for Haven.</remarks>
+/// <remarks>Example: <c>event</c> with <c>style-fashion</c> for a fashion events feed, <c>listing</c> with <c>real-estate</c> for a
+/// housing app.</remarks>
 public sealed record PostExtractionWant
 {
     /// <summary>Gets or sets the entity type: <c>event</c> or <c>listing</c>.</summary>
@@ -65,6 +66,7 @@ internal static partial class PostExtractionDemand
     {
         if (PostExtractionConstants.UseCaseFor(entityType) is null)
             return null;
+
         var nodes = domains.Select(domain => domain.Node).ToArray();
         return wanted.FirstOrDefault(want => want.EntityType == entityType && nodes.Any(node => AtOrUnder(node, want.Domain)));
     }

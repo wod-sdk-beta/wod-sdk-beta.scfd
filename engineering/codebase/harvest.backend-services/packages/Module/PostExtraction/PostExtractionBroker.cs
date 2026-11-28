@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 
@@ -21,6 +22,7 @@ internal sealed class PostExtractionBroker(
     [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     PostExtractionGate gate,
     PostSections sections,
+    ListingFieldMaps listingMaps,
     ModulePostBroker posts,
     IOptions<PostExtractionOptions> options,
     IProcessingBudget budget,
@@ -39,18 +41,23 @@ internal sealed class PostExtractionBroker(
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard } exhausted)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
-        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, postId, cancellationToken);
+
+        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
+
         if (subject is null || !subject.Current)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
         if (!subject.Explicit)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to extract."));
+
         var hash = PostTagsContent.Hash(subject.Post.Base);
+
         if (await PostExtractionStore.ReadTagsAsync(dataSource, postId, hash, cancellationToken) is not { } tags)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("Tag the post first: its current title and text have no done post-tags answer."));
         if (PostExtractionConstants.UseCaseFor(tags.EntityType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
+
         return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, attempts: 1, dryRun, null, cancellationToken));
     }
 
@@ -62,7 +69,9 @@ internal sealed class PostExtractionBroker(
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
         if (!gate.Enabled)
             return Result<int>.Fail(AppErrorFactory.Conflict("Extraction needs the shared AI runner and a demand source in this host."));
+
         var wanted = await gate.WantedAsync(cancellationToken);
+
         return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(), request.Limit,
             time.GetUtcNow(), cancellationToken));
     }
@@ -72,8 +81,10 @@ internal sealed class PostExtractionBroker(
     {
         var now = time.GetUtcNow();
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
+
         if (since >= now)
             return Result<PostExtractionReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
+
         var counts = await PostExtractionStore.CountAsync(dataSource, since, cancellationToken);
         if (services.GetService<IInferencesBroker>() is { } inferences)
         {
@@ -100,6 +111,7 @@ internal sealed class PostExtractionBroker(
                 counts[useCase] = report;
             }
         }
+
         return Result<PostExtractionReportModel>.Ok(new PostExtractionReportModel { SinceUtc = since, UseCases = counts });
     }
 
@@ -109,20 +121,24 @@ internal sealed class PostExtractionBroker(
         // At the spend limit nothing is claimed: the rows stay queued with their leases untouched until the window resets.
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard })
             return 0;
+
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
         var claims = await PostExtractionStore.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize, cancellationToken);
+
         if (claims.Count == 0)
             return 0;
+
         var wanted = await gate.WantedAsync(cancellationToken);
         foreach (var claim in claims)
         {
             try
             {
-                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, claim.PostId, cancellationToken);
+                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
                 var hash = subject is null ? null : PostTagsContent.Hash(subject.Post.Base);
                 var tags = hash is not null && hash.AsSpan().SequenceEqual(claim.ContentHash)
                     ? await PostExtractionStore.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
+
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
                 // was chosen for its use case already; it needs only tags of the use case's entity type, not the demand.
                 if (subject is not { Current: true } || !subject.Allows(claim.Explicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
@@ -133,6 +149,7 @@ internal sealed class PostExtractionBroker(
                     await PostExtractionStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
+
                 await ExtractAsync(subject, tags, claim.UseCase, hash!, claim.Attempts, dryRun: false, claim.RunId, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -140,6 +157,7 @@ internal sealed class PostExtractionBroker(
                 logger.LogError(error, "Post extraction {UseCase} failed for post {PostId}; it retries after its lease", claim.UseCase, claim.PostId);
             }
         }
+
         return claims.Count;
     }
 
@@ -158,6 +176,7 @@ internal sealed class PostExtractionBroker(
             FromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
             Role = call.Answer?.Role, Answer = call.Answer?.Answer,
         };
+
         if (dryRun)
             return model;
 
@@ -167,6 +186,7 @@ internal sealed class PostExtractionBroker(
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
             model.CostMicroUsd),
             queueEntities: services.GetService<EntityGate>()?.Enabled == true, ct);
+
         return model with { Stored = true, NewRevision = revised };
     }
 
@@ -174,11 +194,15 @@ internal sealed class PostExtractionBroker(
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable("ai-unavailable");
+
         var settings = options.Value;
+
         if (settings.Models.Length == 0)
             return CallResult.Unavailable("no-model");
+
         // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
         var spend = await budget.ReadAsync(ct);
+
         if (spend.State == BudgetState.Hard)
             return CallResult.Unavailable(ProcessingBudgetConstants.ExhaustedReason);
         if (await prompts.GetUseCaseAsync(useCase, ct) is not Result<UseCaseModel>.Success { Value: var registered })
@@ -193,17 +217,18 @@ internal sealed class PostExtractionBroker(
             Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}",
             Version = settings.PromptVersions.TryGetValue(useCase, out var pinned) ? pinned : null,
             Models = spend.Routes(settings.Models),
-            Variables = PostExtractionContent.VariablesFor(useCase, post.Base, SourceCategory(subject), tags, settings.MaxTextChars,
+            Variables = PostExtractionContent.VariablesFor(useCase, post.Base, listingMaps, SourceCategory(subject), tags, settings.MaxTextChars,
                 post.FirstSeenAtUtc, useCase == PostExtractionConstants.ListingUseCase ? await sections.NameAsync(subject, ct) : null),
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
         }, ct);
+
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return CallResult.Unavailable("prompt-unavailable");
         if (run.Outcome != AiOutcome.Succeeded)
             return new(LastError(run) is AiErrorKind.NotConfigured or AiErrorKind.Unauthorized ? "unavailable" : "failed", Reason(run), run, null);
 
-        var corpus = PostExtractionContent.Corpus(post.Base, settings.MaxTextChars);
+        var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
         ValidatedExtraction? answer = useCase == PostExtractionConstants.EventUseCase
             ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(run.Output) is { } parsedEvent
                 ? PostExtractionValidation.ValidateEvent(parsedEvent, corpus, tags) : null
@@ -218,16 +243,42 @@ internal sealed class PostExtractionBroker(
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema }
             || PostExtractionDefinitions.OutputSchema(useCase.Key) is not { } expected)
             return false;
+
         try
         {
             var stored = JsonNode.Parse(schema);
             var current = JsonNode.Parse(expected);
+
             if (JsonNode.DeepEquals(stored, current))
                 return true;
-            // The previous event schema may run until its registered prompt is refreshed.
-            return useCase.Key == PostExtractionConstants.EventUseCase
-                && current?["properties"] is JsonObject properties && properties.Remove("languages")
-                && JsonNode.DeepEquals(stored, current);
+            if (current?["properties"] is not JsonObject properties
+                || stored?["properties"] is not JsonObject storedProperties)
+                return false;
+
+            if (useCase.Key == PostExtractionConstants.EventUseCase)
+            {
+                foreach (var field in new[] { "languages", "fieldEvidence" })
+                    if (!storedProperties.ContainsKey(field))
+                        properties.Remove(field);
+            }
+            else if (useCase.Key == PostExtractionConstants.ListingUseCase)
+            {
+                // A host with the earlier registry can keep processing its existing prompts until it registers the expanded schema.
+                if (!storedProperties.ContainsKey("space"))
+                    properties.Remove("space");
+                if (storedProperties["price"] is JsonObject storedPriceSchema
+                    && storedPriceSchema["properties"] is JsonObject storedPrice && !storedPrice.ContainsKey("basis"))
+                    (properties["price"]?["properties"] as JsonObject)?.Remove("basis");
+                if (storedProperties["propertyKind"] is JsonObject storedKindSchema && storedKindSchema["enum"] is JsonArray storedKinds
+                    && properties["propertyKind"]?["enum"] is JsonArray kinds)
+                {
+                    var basement = JsonValue.Create("basement");
+                    if (!storedKinds.Any(kind => JsonNode.DeepEquals(kind, basement)))
+                        kinds.Remove(kinds.Single(kind => JsonNode.DeepEquals(kind, basement)));
+                }
+            }
+
+            return JsonNode.DeepEquals(stored, current);
         }
         catch (JsonException)
         {

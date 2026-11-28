@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
@@ -24,7 +25,8 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
 internal sealed class SubscriptionOperationsBroker(
     [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
-    IEnumerable<IDeliveryPostFilter> filters) : ISubscriptionOperationsBroker
+    IEnumerable<IDeliveryPostFilter> filters,
+    ListingFieldMaps listingMaps) : ISubscriptionOperationsBroker
 {
     private const int DefaultDiffDays = 7;
     private const int MaxDiffItems = 1_000;
@@ -43,8 +45,10 @@ internal sealed class SubscriptionOperationsBroker(
         if (string.IsNullOrWhiteSpace(request.FilterKey) || request.FilterKey.Length > 200 || !postFilters.Contains(request.FilterKey))
             return Invalid<SelectorDiffModel>("The requested post filter is not registered or its key is invalid.");
         if (request.Limit is < 1 or > MaxDiffItems) return Invalid<SelectorDiffModel>($"The limit must be between 1 and {MaxDiffItems}.");
+
         var now = time.GetUtcNow();
         var since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-DefaultDiffDays);
+
         if (since > now) return Invalid<SelectorDiffModel>("The diff window cannot start in the future.");
         if (since < now.AddDays(-SelectorRules.MaxWindowDays))
             return Invalid<SelectorDiffModel>($"The diff window reaches at most {SelectorRules.MaxWindowDays} days back.");
@@ -52,6 +56,7 @@ internal sealed class SubscriptionOperationsBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var subscription = await ReadSubscriptionAsync(connection, transaction, request.SubscriptionId, cancellationToken);
+
         if (subscription is null) return Missing<SelectorDiffModel>("Subscription not found.");
         if (subscription.Selector is not { } selector || subscription.Version is not { } version)
             return Invalid<SelectorDiffModel>("Only a selector subscription can be compared with a filter.");
@@ -59,6 +64,7 @@ internal sealed class SubscriptionOperationsBroker(
         var windowPosts = (long)(await PostSql.ScalarAsync(connection, transaction, """
             SELECT count(*) FROM harvest_posts WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since
             """, cancellationToken, ("container", subscription.ContainerId), ("since", since)))!;
+
         if (windowPosts > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
@@ -83,11 +89,13 @@ internal sealed class SubscriptionOperationsBroker(
                 var postId = reader.GetGuid(0);
                 var postLinks = links.TryGetValue(postId, out var found) ? found : [];
                 var admitted = anySourceClause ? Admitted(postLinks, sourceOnly, scope.Sections) : postLinks;
+
                 if (admitted.Count == 0)
                 {
                     outOfScope++;
                     continue;
                 }
+
                 var envelope = StoreJson.Read(reader.GetString(1), new PostEnvelope { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } });
                 var provenance = StoreJson.Read(reader.GetString(2), new Dictionary<string, Guid>());
                 Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
@@ -132,10 +140,11 @@ internal sealed class SubscriptionOperationsBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var subscription = await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken);
+
         if (subscription is null) return Missing<SelectorExplainModel>("Subscription not found.");
         if (subscription.Selector is not { } selector)
             return Invalid<SelectorExplainModel>("Only a selector subscription has a verdict to explain.");
-        if (await ModulePostBroker.ReadPostAsync(connection, transaction, subscription.ContainerId, postId, cancellationToken) is not { } post)
+        if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, subscription.ContainerId, postId, cancellationToken) is not { } post)
             return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, subscription.ContainerId, [selector], cancellationToken);
@@ -160,24 +169,31 @@ internal sealed class SubscriptionOperationsBroker(
     public async Task<Result<SelectorAdoptModel>> AdoptAsync(SelectorAdoptRequest request, CancellationToken cancellationToken = default)
     {
         if (request?.FromSubscriptionIds is null) return Invalid<SelectorAdoptModel>("An adoption needs the subscriptions to adopt from.");
+
         var from = request.FromSubscriptionIds.Distinct().ToArray();
+
         if (from.Length == 0) return Invalid<SelectorAdoptModel>("An adoption needs at least one subscription to adopt from.");
         if (from.Contains(request.IntoSubscriptionId)) return Invalid<SelectorAdoptModel>("A subscription cannot adopt its own posts.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
         if (await PostSql.ScalarAsync(connection, transaction, "SELECT container_id FROM harvest_subscriptions WHERE id=@id", cancellationToken,
                 ("id", request.IntoSubscriptionId)) is not Guid containerId)
             return Missing<SelectorAdoptModel>("Subscription not found.");
+
         await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
         var into = await ReadSubscriptionAsync(connection, transaction, request.IntoSubscriptionId, cancellationToken);
+
         if (into is null) return Missing<SelectorAdoptModel>("Subscription not found.");
         if (into.Selector is not { } selector || into.Version is not { } version)
             return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
         if (into.State != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
+
         foreach (var id in from)
         {
             var source = await ReadSubscriptionAsync(connection, transaction, id, cancellationToken);
+
             if (source is null) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
             if (source.TenantId != into.TenantId || source.ContainerId != into.ContainerId)
                 return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant and one container.");
@@ -205,27 +221,34 @@ internal sealed class SubscriptionOperationsBroker(
         foreach (var (postId, held) in candidates)
         {
             considered++;
+
             if (held)
             {
                 alreadyHeld++;
                 continue;
             }
-            if (await ModulePostBroker.ReadPostAsync(connection, transaction, containerId, postId, cancellationToken) is not { } post) continue;
+            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, postId, cancellationToken) is not { } post) continue;
+
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, into.Schema, into.Context);
+
             if (evaluation.Verdict == SelectorVerdict.Pending)
             {
                 pending++;
                 continue;
             }
+
             var (type, reason) = evaluation.Verdict == SelectorVerdict.NoMatch ? (DeliveryEventTypes.PostUnmatched, "resync") : (DeliveryEventTypes.PostNew, "backfill");
+
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, into.Id, post, type, null, null, reason, now, cancellationToken,
                     SelectorStore.Matched(version, evaluation), suffix) == 0) continue;
+
             if (type == DeliveryEventTypes.PostNew) added++;
             else unmatched++;
         }
 
         if (request.DryRun) await transaction.RollbackAsync(cancellationToken);
         else await transaction.CommitAsync(cancellationToken);
+
         return Result<SelectorAdoptModel>.Ok(new SelectorAdoptModel
         {
             Considered = considered, AlreadyHeld = alreadyHeld, Unmatched = unmatched, New = added, Pending = pending, DryRun = request.DryRun,
@@ -275,6 +298,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static string? Clean(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return null;
+
         string scrubbed = PostExtractionValidation.Scrub(title.Trim());
         return scrubbed.Length <= MaxTitleLength ? scrubbed : scrubbed[..(char.IsHighSurrogate(scrubbed[MaxTitleLength - 1]) ? MaxTitleLength - 1 : MaxTitleLength)];
     }
@@ -295,6 +319,7 @@ internal sealed class SubscriptionOperationsBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
+
         return names;
     }
 
@@ -317,6 +342,7 @@ internal sealed class SubscriptionOperationsBroker(
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
             list.Add(new SelectorLink(reader.GetGuid(1), sourceId, groups.GetValueOrDefault(sourceId), reader.GetString(3)));
         }
+
         return links;
     }
 
@@ -327,6 +353,7 @@ internal sealed class SubscriptionOperationsBroker(
             FROM harvest_subscriptions WHERE id=@id
             """, ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return !await reader.ReadAsync(ct) ? null : new SubscriptionRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetString(4),
             reader.IsDBNull(5) ? null : reader.GetString(5), reader.IsDBNull(6) ? null : SelectorStore.ReadSelector(reader.GetString(6)),
             reader.IsDBNull(7) ? null : reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetString(8),

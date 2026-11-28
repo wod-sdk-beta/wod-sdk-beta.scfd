@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 
-/// <summary>Represents a request to register a tenant — a consuming service such as Events or Haven.</summary>
+/// <summary>Represents a request to register a tenant — a consuming service such as an events app or a listings app.</summary>
 public sealed record TenantRegistration
 {
     /// <summary>Gets the tenant's stable handle: lowercase letters, digits and hyphens, trimmed and lowercased on save.</summary>
