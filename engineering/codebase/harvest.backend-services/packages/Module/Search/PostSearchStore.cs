@@ -39,20 +39,20 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
     private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true);
 
     private static string EvidenceSql(bool savedLinks) => $"""
-        FROM harvest_posts p
-        JOIN harvest_containers c ON c.id = p.container_id
+        FROM scfd.posts p
+        JOIN scfd.containers c ON c.id = p.container_id
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
         JOIN LATERAL (
             SELECT l.id, l.source_id, l.url
-            FROM harvest_post_links l
-            JOIN harvest_sources s ON s.id = l.source_id AND s.container_id = l.container_id
+            FROM scfd.post_links l
+            JOIN scfd.sources s ON s.id = l.source_id AND s.container_id = l.container_id
             WHERE l.post_id = p.id AND l.container_id = p.container_id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
                      (l.role = 'primary') DESC, l.id
             LIMIT 1
         ) link ON true
-        LEFT JOIN harvest_post_tags t ON t.container_id = p.container_id AND t.post_id = p.id
+        LEFT JOIN scfd.post_tags t ON t.container_id = p.container_id AND t.post_id = p.id
           AND t.content_hash = {PostTagsContent.SqlHash("p.base")} AND t.status = 'done'
         """;
 
@@ -66,8 +66,8 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND NOT EXISTS(
-                  SELECT 1 FROM harvest_post_links l
-                  JOIN harvest_sources s ON s.id = l.source_id AND s.container_id = l.container_id
+                  SELECT 1 FROM scfd.post_links l
+                  JOIN scfd.sources s ON s.id = l.source_id AND s.container_id = l.container_id
                   WHERE l.container_id = p.container_id AND l.post_id = p.id
                     AND l.id::text = f.value AND ({LinkAllowed})
               )
@@ -76,7 +76,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
         AND (@tag IS NULL OR p.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag)))
         """;
 
-    private const string SearchText = "harvest_search_text(p.base, t.about)";
+    private const string SearchText = "scfd.search_text(p.base, t.about)";
     private const string ContentHash = $"sha256(convert_to({SearchText}, 'UTF8'))";
     private const string HitFields = $"""
         p.id, p.revision, link.source_id, link.url,
@@ -84,13 +84,13 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
              WHEN t.entity_type IN ('event', 'listing') THEN t.entity_type ELSE p.kind END,
         p.base::text, t.about, p.published_at,
         ARRAY(SELECT DISTINCT l.url FROM jsonb_each_text(p.field_prov) f
-            JOIN harvest_post_links l ON l.container_id = p.container_id AND l.post_id = p.id AND l.id::text = f.value
+            JOIN scfd.post_links l ON l.container_id = p.container_id AND l.post_id = p.id AND l.id::text = f.value
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND l.url <> link.url ORDER BY l.url),
         saved.position, saved.closeness
         """;
     private const string Duplicates = """
-        LEFT JOIN harvest_post_duplicates d ON d.container_id = p.container_id AND d.link_id = link.id
+        LEFT JOIN scfd.post_duplicates d ON d.container_id = p.container_id AND d.link_id = link.id
         """;
 
     private static string MatchFields(PostSearchSort sort) => $"""
@@ -122,10 +122,10 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
                     (SELECT string_agg(quote_literal(word), ' | ') FROM unnest(words) word), '')) AS any_term
             FROM terms
         ), documents AS MATERIALIZED (
-            SELECT p.id, harvest_search_terms(p.base) AS terms
-            FROM harvest_posts p CROSS JOIN queries q
+            SELECT p.id, scfd.search_terms(p.base) AS terms
+            FROM scfd.posts p CROSS JOIN queries q
             WHERE p.container_id = @container AND p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
-              AND harvest_search_terms(p.base) @@ q.any_term
+              AND scfd.search_terms(p.base) @@ q.any_term
         ), ranked AS (
             SELECT {MatchFields(sort)},
                 CASE WHEN lower(btrim(p.base->>'title')) = lower(@query) THEN 1.0
@@ -162,7 +162,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
             SELECT {MatchFields(sort)}, least(rank.similarity, 1.0) AS closeness
             {WithEvidence}
             {Duplicates}
-            JOIN harvest_post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
+            JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
             CROSS JOIN LATERAL (
@@ -207,7 +207,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
         await using var command = CreateCommand($"""
             SELECT EXISTS(SELECT 1
                 {WithEvidence}
-                JOIN harvest_post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
+                JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
                 {(realEstate ? RealEstateJoin : "")}
                 {DateJoin(sort)}
                 WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
@@ -224,7 +224,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
         await using var command = CreateIndexCommand($"""
             SELECT p.id, {ContentHash}, {SearchText}
             {WithEvidence}
-            LEFT JOIN harvest_post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
+            LEFT JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
             WHERE {Eligible} AND c.embeddings_enabled AND btrim({SearchText}, E' \n\t') <> ''
               AND (e.post_id IS NULL OR e.model <> @model OR e.content_hash <> {ContentHash})
             ORDER BY p.id LIMIT @limit
@@ -241,7 +241,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleCo
         bool listingsOnly, CancellationToken ct)
     {
         await using var command = CreateIndexCommand($"""
-            INSERT INTO harvest_post_embeddings (container_id, post_id, model, content_hash, embedding)
+            INSERT INTO scfd.post_embeddings (container_id, post_id, model, content_hash, embedding)
             SELECT p.container_id, p.id, @model, @hash, @vector
             {WithEvidence}
             WHERE p.id = @post AND {Eligible} AND c.embeddings_enabled AND {ContentHash} = @hash

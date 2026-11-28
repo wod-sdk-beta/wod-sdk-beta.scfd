@@ -63,7 +63,7 @@ public sealed class SourceCatalogDeliveryTests
         change.Unmatched.Should().Be(0, "the selector scope never unmatches a post of an off source");
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventTypes.PostNew);
         PostHost.Value(await host.Delivery.PullAsync(later.Id)).Data.Should().BeEmpty("a new selector subscription's backfill writes nothing for an off source");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE type='post.unmatched'")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion, ChangedBy = "operator" }));
@@ -88,9 +88,9 @@ public sealed class SourceCatalogDeliveryTests
         await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1);
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         await CatalogSql.ExecuteAsync(host.ConnectionString, """
-            INSERT INTO harvest_post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
             SELECT gen_random_uuid(),container_id,@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
-            FROM harvest_post_links WHERE post_id=@post
+            FROM scfd.post_links WHERE post_id=@post
             """, ("other", other), ("post", saved.Post.Id));
 
         await IngestAsync(host, saved.Post.Id, "post.changed");

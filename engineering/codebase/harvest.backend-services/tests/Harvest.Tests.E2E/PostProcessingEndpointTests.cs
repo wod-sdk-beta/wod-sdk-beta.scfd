@@ -158,7 +158,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
 
         // Set the tombstone while leaving a stale result in place to exercise the read boundary.
         await using var connection = await OpenDatabaseAsync();
-        await using var purge = new NpgsqlCommand("UPDATE harvest_posts SET purged_at=@at WHERE id=@post", connection);
+        await using var purge = new NpgsqlCommand("UPDATE scfd.posts SET purged_at=@at WHERE id=@post", connection);
         purge.Parameters.AddWithValue("at", at.AddMinutes(1));
         purge.Parameters.AddWithValue("post", capture.Post.Id);
         (await purge.ExecuteNonQueryAsync()).Should().Be(1);
@@ -213,11 +213,11 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         await using var connection = await OpenDatabaseAsync();
         await using var seed = new NpgsqlCommand("""
             WITH run AS (
-                INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
                 VALUES(@run,@container,@pipeline,'process','manual',@queued,@queued,@status)
                 RETURNING id
             )
-            INSERT INTO harvest_processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at,processed_at,result)
+            INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at,processed_at,result)
             SELECT @capture,@processor,@container,@link,id,@queued,@processed,@output FROM run
             """, connection);
         var runId = Guid.NewGuid();

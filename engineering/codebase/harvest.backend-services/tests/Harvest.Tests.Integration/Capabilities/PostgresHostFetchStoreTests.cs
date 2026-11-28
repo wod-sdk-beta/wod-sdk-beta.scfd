@@ -52,7 +52,7 @@ public sealed class PostgresHostFetchStoreTests
         await using var host = await ModuleHost.StartAsync();
         await host.ScalarAsync<int>(
             """
-            WITH inserted AS (INSERT INTO harvest_host_policies(host_key, permission, updated_at)
+            WITH inserted AS (INSERT INTO scfd.host_policies(host_key, permission, updated_at)
                 VALUES ('example.com', 'denied', now()) RETURNING 1) SELECT count(*)::integer FROM inserted
             """);
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(HarvestModuleConstants.ServiceKey);

@@ -2,10 +2,10 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>harvest_containers</c>.</summary>
+/// <summary>Maps a row of <c>scfd.containers</c>.</summary>
 internal sealed class ContainerRow
 {
-    public const string TableName = "harvest_containers";
+    public const string TableName = "containers";
 
     public required Guid Id { get; set; }
 

@@ -50,7 +50,8 @@ engineering/             ← the HOW
   pin moves here. `core-latest.yml` tests the newest core nightly; a red run is a fix here, not a gate.
 - Schema changes are `packages/Module/Migrations/NNN-name/{Apply,Rollback}.sql` pairs; never edit an applied one.
   Source readers add no schema of their own.
-- The store is PostgreSQL with UTF-8 and `pg_trgm`. Integration, Migrations, Conformance and both E2E tiers run
+- The store is PostgreSQL with UTF-8 and `pg_trgm`; its tables live in the schema `scfd` with plain names
+  (`packages/Module/Migrations/migrations.md` § Schema). Integration, Migrations, Conformance and both E2E tiers run
   `postgres:18-alpine` in Testcontainers and require Docker.
 - Repository creation, GitHub settings, rollout state and hand steps: `engineering/development/development.md`
   § Repository.

@@ -17,8 +17,9 @@ wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo delt
 - The contract (`Abstractions`) holds no DI registration, options binding, logic or I/O; a new broker member gets a
   conformance case in `packages/Testing` that every implementation passes, the fake included.
 - Store: PostgreSQL 16+ through `DatabaseSettings:ConnectionString` (`DB_CONNECTION` wins); the database must be UTF-8
-  and offer `pg_trgm`, or boot refuses it. Tables carry the `harvest_` prefix, snake_case columns and enum text that
-  the SQL CHECKs name; the module keeps its own keyed Npgsql data source and its migration set `harvest`.
+  and offer `pg_trgm`, or boot refuses it. Tables live in the schema `scfd` with plain names (`scfd.posts`), snake_case
+  columns and enum text that the SQL CHECKs name (`packages/Module/Migrations/migrations.md` § Schema); the module
+  keeps its own keyed Npgsql data source and its migration set `harvest`.
 - A new table is a new `packages/Module/Migrations/NNN-name/{Apply,Rollback}.sql` pair; never edit an applied one.
   The EF context maps over the SQL and never creates it.
 - A lane works in its `packages/Module/{Lane}/` folder and maps the tables its lead doc names; a schema change another

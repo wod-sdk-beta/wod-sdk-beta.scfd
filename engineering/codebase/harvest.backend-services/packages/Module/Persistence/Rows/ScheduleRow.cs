@@ -2,10 +2,10 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>harvest_schedules</c>.</summary>
+/// <summary>Maps a row of <c>scfd.schedules</c>.</summary>
 internal sealed class ScheduleRow
 {
-    public const string TableName = "harvest_schedules";
+    public const string TableName = "schedules";
 
     public required Guid Id { get; set; }
 

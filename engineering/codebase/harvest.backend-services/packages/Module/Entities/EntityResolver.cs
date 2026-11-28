@@ -132,7 +132,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         CancellationToken ct)
     {
         if (version is not { } stamp || await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM harvest_entities WHERE container_id=@container AND id=@id AND entity_type='event'
+            SELECT 1 FROM scfd.entities WHERE container_id=@container AND id=@id AND entity_type='event'
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("container", containerId), ("id", candidateId), ("version", stamp)) is null
             || await EntityStore.ReadEntityAsync(connection, transaction, candidateId, ct) is not { } entity)

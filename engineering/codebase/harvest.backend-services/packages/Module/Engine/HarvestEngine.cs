@@ -57,12 +57,12 @@ public sealed class HarvestEngine(
         var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due)>();
         await using (NpgsqlCommand query = EngineSql.Command(connection, transaction,
             $"""
-            SELECT s.id,s.pipeline_id,s.next_due_at FROM harvest_schedules s
-            JOIN harvest_pipelines p ON p.id=s.pipeline_id JOIN harvest_sources src ON src.id=p.source_id
+            SELECT s.id,s.pipeline_id,s.next_due_at FROM scfd.schedules s
+            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.sources src ON src.id=p.source_id
             WHERE s.enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
               AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
               AND (s.kind<>'capture' OR NOT EXISTS (
-                  SELECT 1 FROM harvest_schedules staged WHERE staged.pipeline_id=s.pipeline_id
+                  SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
                     AND staged.kind IN ('discover','harvest') AND staged.enabled AND staged.mode<>'manual'
                     AND staged.stage_options->>'disabled' IS DISTINCT FROM 'true'))
               AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
@@ -99,7 +99,7 @@ public sealed class HarvestEngine(
             {
                 logger.LogWarning(error, "Disabling invalid Harvest schedule {ScheduleId}", id);
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE harvest_schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
+                    "UPDATE scfd.schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
                 continue;
             }
 
@@ -113,7 +113,7 @@ public sealed class HarvestEngine(
                     queued++;
             }
             await EngineSql.ExecuteAsync(connection, transaction,
-                "UPDATE harvest_schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
+                "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
                 cancellationToken, ("id", id), ("next", next), ("ran", outcome.Created), ("now", now));
             // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
             if (outcome.Failed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
@@ -300,14 +300,14 @@ public sealed class HarvestEngine(
         string poolRule = pool == ClaimPool.Shared
             ? """
               AND COALESCE((r.frozen->'stage'->>'parallel')::int,1)<=1
-              AND NOT EXISTS(SELECT 1 FROM harvest_work_item busy JOIN harvest_runs busy_run ON busy_run.id=busy.run_id
+              AND NOT EXISTS(SELECT 1 FROM scfd.work_item busy JOIN scfd.runs busy_run ON busy_run.id=busy.run_id
                 WHERE busy.host_key=w.host_key AND busy.lane=w.lane
                 AND busy.state='running' AND busy.lease_until>@now
                 AND COALESCE((busy_run.frozen->'stage'->>'parallel')::int,1)<=1)
               """
             : """
               AND COALESCE((r.frozen->'stage'->>'parallel')::int,1)>1
-              AND (SELECT count(*) FROM harvest_work_item busy WHERE busy.run_id=w.run_id
+              AND (SELECT count(*) FROM scfd.work_item busy WHERE busy.run_id=w.run_id
                 AND busy.state='running' AND busy.lease_until>@now)<(r.frozen->'stage'->>'parallel')::int
               """;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
@@ -315,10 +315,10 @@ public sealed class HarvestEngine(
         await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
             $"""
             SELECT w.id,w.run_id,w.pipeline_id,w.container_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen
-            FROM harvest_work_item w JOIN harvest_runs r ON r.id=w.run_id
-            JOIN harvest_pipelines p ON p.id=w.pipeline_id JOIN harvest_sources s ON s.id=p.source_id
-            JOIN harvest_host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
-            JOIN harvest_host_state hs ON hs.host_key=w.host_key
+            FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
+            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.sources s ON s.id=p.source_id
+            JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
+            JOIN scfd.host_state hs ON hs.host_key=w.host_key
             WHERE (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
               AND w.due_at<=@now AND w.not_before<=@now
               AND (r.status IN ('queued','running') OR (r.status='paused' AND r.kind IN ('capture','sweep')
@@ -352,14 +352,14 @@ public sealed class HarvestEngine(
 
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
+            UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
               outcome=NULL,last_error=NULL WHERE id=@id;
-            UPDATE harvest_runs SET status='running',started_at=coalesce(started_at,@now),stage=@step,
+            UPDATE scfd.runs SET status='running',started_at=coalesce(started_at,@now),stage=@step,
               fetch_outcome=CASE WHEN status='paused' THEN NULL ELSE fetch_outcome END,
               message=CASE WHEN status='paused' THEN NULL ELSE message END WHERE id=@run;
-            UPDATE harvest_step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
               WHERE work_item_id=@id AND finished_at IS NULL;
-            INSERT INTO harvest_step_attempts(run_id,work_item_id,attempt,started_at) VALUES(@run,@id,@attempt,@now)
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at) VALUES(@run,@id,@attempt,@now)
             """, ct, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("until", now + options.Value.LeaseDuration),
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1));
         await transaction.CommitAsync(ct);
@@ -384,7 +384,7 @@ public sealed class HarvestEngine(
         // Lock the run before its claim, matching cancellation's lock order. A cancelled or expired result writes nothing.
         await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
             """
-            SELECT r.id FROM harvest_runs r WHERE r.id=@run AND r.status IN ('queued','running')
+            SELECT r.id FROM scfd.runs r WHERE r.id=@run AND r.status IN ('queued','running')
               AND NOT r.cancellation_requested FOR UPDATE
             """, ("run", claim.Item.RunId)))
         {
@@ -394,7 +394,7 @@ public sealed class HarvestEngine(
 
         await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
             """
-            SELECT id FROM harvest_work_item WHERE id=@id AND state='running' AND lease_owner=@owner
+            SELECT id FROM scfd.work_item WHERE id=@id AND state='running' AND lease_owner=@owner
               AND lease_until>@now FOR UPDATE
             """, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("now", now)))
         {
@@ -412,7 +412,7 @@ public sealed class HarvestEngine(
         if (limit is null && result.Outcome == FetchOutcome.Ok)
         {
             await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
-                "SELECT captured+unchanged FROM harvest_runs WHERE id=@run", ("run", claim.Item.RunId));
+                "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", claim.Item.RunId));
             int used = (int)(await count.ExecuteScalarAsync(ct))!;
             int remaining = claim.Frozen.Kind == WorkKind.Discover ? readings.Count
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
@@ -474,7 +474,7 @@ public sealed class HarvestEngine(
             discovered = found;
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE harvest_runs SET completion_reason=COALESCE(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
+                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId));
         }
         else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.Harvest)
@@ -482,7 +482,7 @@ public sealed class HarvestEngine(
             int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
                 + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
             await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
-                "SELECT count(*)::int FROM harvest_work_item WHERE run_id=@run", ("run", claim.Item.RunId));
+                "SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run", ("run", claim.Item.RunId));
             int existing = (int)(await count.ExecuteScalarAsync(ct))!;
             bool pageLimit = false;
             // The budget goes to targets the container has no post for first, then to the rest, never to the same few known items.
@@ -492,7 +492,7 @@ public sealed class HarvestEngine(
                 if (existing >= max)
                 {
                     await EngineSql.ExecuteAsync(connection, transaction,
-                        "UPDATE harvest_runs SET completion_reason='item_limit',enumeration_complete=false WHERE id=@id", ct,
+                        "UPDATE scfd.runs SET completion_reason='item_limit',enumeration_complete=false WHERE id=@id", ct,
                         ("id", claim.Item.RunId));
                     break;
                 }
@@ -508,7 +508,7 @@ public sealed class HarvestEngine(
             }
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE harvest_runs SET completion_reason=coalesce(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
+                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId));
         }
 
@@ -541,17 +541,17 @@ public sealed class HarvestEngine(
         }
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_work_item SET state=@state,outcome=@outcome,last_error=@message,
+            UPDATE scfd.work_item SET state=@state,outcome=@outcome,last_error=@message,
               finished_at=CASE WHEN @deferred THEN NULL ELSE @now END,
               not_before=COALESCE(@resume::timestamptz,not_before),lease_owner=NULL,lease_until=NULL WHERE id=@id;
-            UPDATE harvest_step_attempts SET finished_at=@now,outcome=@outcome,message=@message,
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome=@outcome,message=@message,
               retry_at=GREATEST(@retry::timestamptz,(
                 SELECT GREATEST(s.paused_until,s.retry_after_until,l.paused_until)
-                FROM harvest_host_state s JOIN harvest_host_lane l ON l.host_key=s.host_key
+                FROM scfd.host_state s JOIN scfd.host_lane l ON l.host_key=s.host_key
                 WHERE s.host_key=@host AND l.lane=@lane AND NOT @ok AND @network)),
               http_status=@http,discovered=@discovered,operations=@operations::jsonb
               WHERE work_item_id=@id AND attempt=@attempt;
-            UPDATE harvest_runs SET pages=pages+CASE WHEN @deferred THEN 0 ELSE 1 END,
+            UPDATE scfd.runs SET pages=pages+CASE WHEN @deferred THEN 0 ELSE 1 END,
               captured=captured+@captured,new_posts=new_posts+@created,unchanged=unchanged+@unchanged,
               discovered=discovered+@discovered,failed=failed+@failed,requests=requests+@requests,bytes=bytes+@bytes,
               cost_usd_est=cost_usd_est+@cost,enumeration_complete=(enumeration_complete OR @complete) AND completion_reason IS NULL,
@@ -572,16 +572,16 @@ public sealed class HarvestEngine(
 
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
-                INSERT INTO harvest_usage(id,at,container_id,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
+                INSERT INTO scfd.usage(id,at,container_id,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
                 SELECT @id,@now,c.id,@run,@item,@pipeline,c.tenant_id,@host,@lane,@meter,@units,'estimate'
-                FROM harvest_containers c WHERE c.id=@container
+                FROM scfd.containers c WHERE c.id=@container
                 """, ct, ("id", Guid.CreateVersion7(now)), ("now", now), ("run", claim.Item.RunId),
                 ("item", claim.Item.WorkItemId), ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey),
                 ("lane", claim.Item.Lane), ("meter", meter), ("units", units), ("container", claim.Item.ContainerId));
         }
 
         await using (NpgsqlCommand pending = EngineSql.Command(connection, transaction,
-            "SELECT EXISTS(SELECT 1 FROM harvest_work_item WHERE run_id=@run AND state IN ('queued','running'))", ("run", claim.Item.RunId)))
+            "SELECT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))", ("run", claim.Item.RunId)))
         {
             if (await pending.ExecuteScalarAsync(ct) is true)
                 limit ??= await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
@@ -593,12 +593,12 @@ public sealed class HarvestEngine(
         {
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
-                UPDATE harvest_work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
+                UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
                   WHERE run_id=@run AND state IN ('queued','running')
                 """, ct, ("run", claim.Item.RunId), ("now", now), ("message", result.Message ?? "Run limit reached."));
             await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
                 $"""
-                UPDATE harvest_runs r SET status='partial',finished_at=@now,completion_reason=@reason,
+                UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason=@reason,
                   enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
                 """, ("run", claim.Item.RunId), ("now", now),
                 ("reason", SnakeCaseEnum<RunReason>.ToText(limit ?? RunReason.SourceOutcome)));
@@ -608,7 +608,7 @@ public sealed class HarvestEngine(
         {
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
-                UPDATE harvest_runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
+                UPDATE scfd.runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
                 """, ct, ("id", claim.Item.RunId));
             verdict = null;
         }
@@ -616,10 +616,10 @@ public sealed class HarvestEngine(
         {
             await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
                 $"""
-                UPDATE harvest_runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
+                UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
                     WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
                   completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN 'exhausted' ELSE 'detail_failures' END),finished_at=@now
-                WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM harvest_work_item WHERE run_id=@run AND state IN ('queued','running'))
+                WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
                 RETURNING {PipelineAutoOff.Verdict}
                 """, ("run", claim.Item.RunId), ("now", now));
             verdict = await finish.ExecuteScalarAsync(ct) as string;
@@ -643,9 +643,9 @@ public sealed class HarvestEngine(
               CASE WHEN @resumable THEN COALESCE((
                 SELECT sum(GREATEST(interval '0',LEAST(COALESCE(a.finished_at,@now),
                   CASE WHEN a.outcome='interrupted' THEN a.started_at+@lease ELSE @now END)-a.started_at))
-                FROM harvest_step_attempts a WHERE a.run_id=r.id
+                FROM scfd.step_attempts a WHERE a.run_id=r.id
               ),interval '0') ELSE @now-coalesce(started_at,queued_at) END
-            FROM harvest_runs r WHERE id=@id
+            FROM scfd.runs r WHERE id=@id
             """, ("id", claim.Item.RunId), ("now", now), ("resumable", resumableCapture), ("lease", options.Value.LeaseDuration));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
@@ -669,9 +669,9 @@ public sealed class HarvestEngine(
     {
         await using var command = EngineSql.Command(connection, transaction, """
             SELECT GREATEST(h.paused_until,h.retry_after_until,l.paused_until,@retry::timestamptz)
-            FROM harvest_host_state h JOIN harvest_host_lane l ON l.host_key=h.host_key
+            FROM scfd.host_state h JOIN scfd.host_lane l ON l.host_key=h.host_key
             WHERE h.host_key=@host AND l.lane=@lane AND (@gated OR (
-              SELECT count(*) FROM harvest_step_attempts
+              SELECT count(*) FROM scfd.step_attempts
               WHERE work_item_id=@item AND outcome='rate_limited' AND http_status IS NOT NULL) < @limit)
             """, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("item", claim.Item.WorkItemId),
             ("retry", delay is { } wait ? now + wait : null), ("limit", MaxRateLimitResumesPerItem), ("gated", gated));
@@ -694,7 +694,7 @@ public sealed class HarvestEngine(
     {
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_kind=@challenge,
+            UPDATE scfd.host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_kind=@challenge,
               paused_until=greatest(coalesce(paused_until,@now),@now+greatest(@retry,
                 @backoff*power(2::double precision,least(consecutive_failures,6)))),updated_at=@now
             WHERE host_key=@host AND lane=@lane
@@ -713,7 +713,7 @@ public sealed class HarvestEngine(
     {
         return EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_host_lane SET consecutive_failures=0,last_challenge_kind=NULL,updated_at=@now
+            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_kind=NULL,updated_at=@now
             WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_kind IS NOT NULL)
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
     }

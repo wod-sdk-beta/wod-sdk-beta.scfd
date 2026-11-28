@@ -20,15 +20,15 @@ internal static class DeliveryEventWriter
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
                              p.source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
-                         FROM harvest_subscriptions s JOIN harvest_pipelines p ON p.id=s.pipeline_id
-                         LEFT JOIN LATERAL (SELECT e.id,e.payload FROM harvest_subscription_event e
+                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
+                         LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
-                         LEFT JOIN LATERAL (SELECT e.type FROM harvest_subscription_event e
+                         LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                              ORDER BY e.id DESC LIMIT 1) revision ON true
                          WHERE s.container_id=@container AND s.state='active' AND (
-                             (CAST(@run AS uuid) IS NOT NULL AND p.id=(SELECT pipeline_id FROM harvest_runs WHERE id=@run))
-                             OR (CAST(@run AS uuid) IS NULL AND EXISTS(SELECT 1 FROM harvest_post_links l WHERE
+                             (CAST(@run AS uuid) IS NOT NULL AND p.id=(SELECT pipeline_id FROM scfd.runs WHERE id=@run))
+                             OR (CAST(@run AS uuid) IS NULL AND EXISTS(SELECT 1 FROM scfd.post_links l WHERE
                                  (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.source_id=p.source_id AND l.retired_at IS NULL))
                              OR previous.id IS NOT NULL)
                          """, ("container", post.ContainerId), ("run", runId), ("post", post.Id), ("merged", post.MergedInto),
@@ -78,9 +78,9 @@ internal static class DeliveryEventWriter
         var holders = new List<(Guid Id, string? FilterKey, Guid SourceId, PipelineScope Scope)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,p.source_id,p.scope::text
-                         FROM harvest_subscriptions s JOIN harvest_pipelines p ON p.id=s.pipeline_id
+                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          WHERE s.container_id=@container AND s.state='active' AND EXISTS(
-                             SELECT 1 FROM harvest_subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
+                             SELECT 1 FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
                                  AND e.type IN ('post.new','post.changed','post.extracted'))
                          ORDER BY s.created_at,s.id
                          """, ("container", post.ContainerId), ("post", post.Id)))
@@ -152,7 +152,7 @@ internal static class DeliveryEventWriter
     internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
         string? matched = null, string? itemSuffix = null) =>
         PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO harvest_subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
             SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
             WHERE NOT {CatalogGate.PostOff}
             ON CONFLICT(subscription_id,item_id,type) DO NOTHING

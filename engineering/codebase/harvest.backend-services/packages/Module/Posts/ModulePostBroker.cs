@@ -44,7 +44,7 @@ internal sealed partial class ModulePostBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
         var available = await PostSql.ScalarAsync(connection, transaction,
-            $"SELECT NOT {CatalogGate.SourceOff} FROM harvest_sources s WHERE s.container_id=@container AND s.id=@source", cancellationToken,
+            $"SELECT NOT {CatalogGate.SourceOff} FROM scfd.sources s WHERE s.container_id=@container AND s.id=@source", cancellationToken,
             ("container", containerId), ("source", sourceId));
 
         if (available is null)
@@ -52,7 +52,7 @@ internal sealed partial class ModulePostBroker(
         if (available is false)
             return Result<CaptureSaveResult>.Fail(SourceCatalogConstants.TurnedOff());
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id WHERE r.container_id=@container AND r.id=@run AND p.source_id=@source", cancellationToken,
+                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.container_id=@container AND r.id=@run AND p.source_id=@source", cancellationToken,
                 ("container", containerId), ("run", runId), ("source", sourceId)) is null)
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
 
@@ -69,7 +69,7 @@ internal sealed partial class ModulePostBroker(
                 postId = Guid.CreateVersion7(now);
                 isNewPost = true;
                 await PostSql.ExecuteAsync(connection, transaction, """
-                    INSERT INTO harvest_posts(id,container_id,kind,state_since,first_seen_at,last_changed_at,base,dedup_state,published_at)
+                    INSERT INTO scfd.posts(id,container_id,kind,state_since,first_seen_at,last_changed_at,base,dedup_state,published_at)
                     VALUES(@id,@container,@kind,@now,@now,@now,CAST(@base AS jsonb),'settled',@published)
                     """, cancellationToken, ("id", postId.Value), ("container", containerId),
                     ("kind", Kind(envelope)), ("now", now), ("base", StoreJson.Write(envelope)),
@@ -77,16 +77,16 @@ internal sealed partial class ModulePostBroker(
             }
             var linkId = Guid.CreateVersion7(now);
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_changed_at,check_capability)
+                INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_changed_at,check_capability)
                 SELECT @id,@container,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                     CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
-                FROM harvest_sources s LEFT JOIN harvest_check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
+                FROM scfd.sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
                 """, cancellationToken, ("id", linkId), ("container", containerId), ("source", sourceId),
                 ("post", postId.Value), ("external", capture.ExternalKey), ("url", capture.Url),
                 ("key", MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)))),
                 ("origin", capture.OriginKey), ("role", capture.Role.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
             await PostSql.ExecuteAsync(connection, transaction,
-                "INSERT INTO harvest_link_schedule(link_id,container_id,next_check_at,last_seen_at) VALUES(@id,@container,@next,@now)", cancellationToken,
+                "INSERT INTO scfd.link_schedule(link_id,container_id,next_check_at,last_seen_at) VALUES(@id,@container,@next,@now)", cancellationToken,
                 ("id", linkId), ("container", containerId), ("next", capture.CapturedAtUtc.AddHours(6)), ("now", capture.CapturedAtUtc));
             link = new LinkRow(linkId, postId.Value, null, LinkState.Live, null, now);
         }
@@ -107,21 +107,21 @@ internal sealed partial class ModulePostBroker(
         {
             captureId = Guid.CreateVersion7(now);
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_captures(id,container_id,source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
+                INSERT INTO scfd.captures(id,container_id,source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
                     raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
                 SELECT @id,@container,@source,@link,@run,@at,@request,@final,@status,'static',s.posture,
                     @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                     CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
-                FROM harvest_sources s JOIN harvest_retention_policies r ON r.key=s.retention_class WHERE s.id=@source
+                FROM scfd.sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
                 """, cancellationToken, ("id", captureId), ("container", containerId), ("source", sourceId), ("link", link.Id),
                 ("run", runId), ("at", capture.CapturedAtUtc), ("request", capture.RequestUrl), ("final", capture.FinalUrl),
                 ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
                 ("hash", contentHash), ("body", capture.Body.ToArray()), ("bytes", capture.Body.Length), ("type", capture.ContentType),
                 ("warnings", StoreJson.Write(capture.Warnings)));
             await PostSql.ExecuteAsync(connection, transaction, """
-                UPDATE harvest_post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
+                UPDATE scfd.post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
                     origin_key=@origin,locale=@locale,last_changed_at=@now WHERE id=@link;
-                INSERT INTO harvest_link_readings(link_id,container_id,capture_id,captured_at,extractor_version,locale,title,body,fields,tier_map,contacts,updated_at)
+                INSERT INTO scfd.link_readings(link_id,container_id,capture_id,captured_at,extractor_version,locale,title,body,fields,tier_map,contacts,updated_at)
                 VALUES(@link,@container,@capture,@at,@version,@locale,@title,@text,CAST(@fields AS jsonb),CAST(@tiers AS jsonb),CAST(@contacts AS jsonb),@now)
                 ON CONFLICT(link_id) DO UPDATE SET capture_id=EXCLUDED.capture_id,captured_at=EXCLUDED.captured_at,
                     extractor_version=EXCLUDED.extractor_version,locale=EXCLUDED.locale,title=EXCLUDED.title,body=EXCLUDED.body,
@@ -136,7 +136,7 @@ internal sealed partial class ModulePostBroker(
                 capture.CapturedAtUtc, now, cancellationToken);
 
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
+            UPDATE scfd.link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
                 consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),due=true WHERE link_id=@id
             """, cancellationToken, ("at", capture.CapturedAtUtc), ("next", capture.CapturedAtUtc.AddHours(6)), ("id", link.Id));
         if (restored)
@@ -146,7 +146,7 @@ internal sealed partial class ModulePostBroker(
         {
             if (capture.PublishedAtUtc is { } published)
                 await PostSql.ExecuteAsync(connection, transaction,
-                    "UPDATE harvest_posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
+                    "UPDATE scfd.posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
                     cancellationToken, ("published", published.ToUniversalTime()), ("id", link.PostId));
             await ResolveAsync(connection, transaction, containerId, link.PostId, now, !isNewPost, cancellationToken);
             if (changed)
@@ -181,7 +181,7 @@ internal sealed partial class ModulePostBroker(
     private static async Task<LinkRow?> FindLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid sourceId, string externalKey, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM harvest_post_links WHERE container_id=@container AND source_id=@source AND external_key=@key",
+            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE container_id=@container AND source_id=@source AND external_key=@key",
             ("container", containerId), ("source", sourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 

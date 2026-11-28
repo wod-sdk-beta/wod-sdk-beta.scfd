@@ -17,20 +17,20 @@ internal static class DiscoveryStore
         FrozenRun frozen, Guid run, string step, string entry, bool restart, DateTimeOffset now, CancellationToken ct)
     {
         await EngineSql.ExecuteAsync(connection, transaction, """
-            DELETE FROM harvest_catalog_pages
+            DELETE FROM scfd.catalog_pages
             WHERE pipeline_id=@pipeline AND (@restart OR entry_url<>@entry OR NOT EXISTS (
-                SELECT 1 FROM harvest_catalog_pages WHERE pipeline_id=@pipeline AND entry_url=@entry AND completed_at IS NULL));
+                SELECT 1 FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND entry_url=@entry AND completed_at IS NULL));
             """, ct, ("pipeline", frozen.Pipeline.Id), ("entry", entry), ("restart", restart));
         await EngineSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_catalog_pages(pipeline_id,target_key,target,entry_url,queued_at)
+            INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,entry_url,queued_at)
             SELECT @pipeline,@key,@entry,@entry,@now WHERE NOT EXISTS (
-                SELECT 1 FROM harvest_catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL)
+                SELECT 1 FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL)
             ON CONFLICT DO NOTHING
             """, ct, ("pipeline", frozen.Pipeline.Id), ("key", Key(entry)), ("entry", entry), ("now", now));
 
         var pages = new List<StepTarget>();
         await using (var command = EngineSql.Command(connection, transaction, """
-            SELECT target,payload FROM harvest_catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL
+            SELECT target,payload FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL
             ORDER BY queued_at,target_key
             """, ("pipeline", frozen.Pipeline.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -51,7 +51,7 @@ internal static class DiscoveryStore
         DateTimeOffset now, CancellationToken ct)
     {
         await EngineSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
+            UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
         int found = 0;
         bool pageLimit = false;
@@ -86,7 +86,7 @@ internal static class DiscoveryStore
                 continue;
 
             int added = await EngineSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
+                INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
                 """, ct, ("pipeline", item.PipelineId), ("key", Key(address)), ("target", address),
                 ("payload", target.Payload?.GetRawText()), ("entry", frozen.CatalogEntry), ("now", now));
@@ -107,14 +107,14 @@ internal static class DiscoveryStore
         string externalKey = observation?.ExternalKey is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
         await using var command = EngineSql.Command(connection, transaction, """
             WITH known AS (
-                SELECT id FROM harvest_post_links
+                SELECT id FROM scfd.post_links
                 WHERE container_id=@container AND source_id=@source AND external_key=@external
                   AND retired_at IS NULL AND latest_capture_id IS NOT NULL
             ), prior AS (
-                SELECT detail_state FROM harvest_discoveries
+                SELECT detail_state FROM scfd.discoveries
                 WHERE container_id=@container AND source_id=@source AND external_key=@external
             ), recorded AS (
-                INSERT INTO harvest_discoveries AS saved
+                INSERT INTO scfd.discoveries AS saved
                     (id,container_id,source_id,external_key,url,title,published_at,source_modified_at,native_fields,
                      first_seen_at,last_seen_at,next_detail_at,detail_state,link_id)
                 VALUES (@id,@container,@source,@external,@url,@title,@published,@modified,@native::jsonb,
@@ -138,7 +138,7 @@ internal static class DiscoveryStore
                         next_detail_at=CASE WHEN saved.detail_state IN ('captured','gone') THEN excluded.next_detail_at ELSE saved.next_detail_at END
                 RETURNING id,detail_state
             ), scoped AS (
-                INSERT INTO harvest_discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
+                INSERT INTO scfd.discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
                 SELECT @container,@pipeline,id,@catalog,@now FROM recorded
                 ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at
             )
@@ -157,11 +157,11 @@ internal static class DiscoveryStore
     {
         var candidates = new List<(Guid Id, string Url, string ExternalKey, long Revision)>();
         await using (var command = EngineSql.Command(connection, transaction, """
-            SELECT d.id,d.url,d.external_key,d.revision FROM harvest_discoveries d
-            JOIN harvest_discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
+            SELECT d.id,d.url,d.external_key,d.revision FROM scfd.discoveries d
+            JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
             WHERE d.container_id=@container AND d.source_id=@source AND d.detail_state IN ('pending','failed')
               AND d.next_detail_at<=@now AND NOT EXISTS (
-                SELECT 1 FROM harvest_runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
+                SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
             ORDER BY d.next_detail_at,d.id LIMIT @batch FOR UPDATE OF d SKIP LOCKED
             """, ("pipeline", frozen.Pipeline.Id), ("container", frozen.Pipeline.ContainerId), ("source", frozen.Source.Id),
             ("now", now), ("batch", frozen.Stage!.BatchSize)))
@@ -180,7 +180,7 @@ internal static class DiscoveryStore
             };
             if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResult.Enqueued)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE harvest_discoveries SET reserved_run_id=@run WHERE id=@id", ct, ("run", run), ("id", candidate.Id));
+                    "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=@id", ct, ("run", run), ("id", candidate.Id));
         }
     }
 
@@ -191,11 +191,11 @@ internal static class DiscoveryStore
     {
         await using var command = EngineSql.Command(connection, transaction, """
             SELECT EXISTS (
-                SELECT 1 FROM harvest_discoveries d
-                JOIN harvest_discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
+                SELECT 1 FROM scfd.discoveries d
+                JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
                 WHERE d.container_id=@container AND d.source_id=@source AND d.detail_state IN ('pending','failed')
                   AND d.next_detail_at<=@now AND NOT EXISTS (
-                    SELECT 1 FROM harvest_runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
+                    SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
             """, ("pipeline", pipeline.Id), ("container", pipeline.ContainerId), ("source", source.Id), ("now", now));
 
         return await command.ExecuteScalarAsync(ct) is true;
@@ -216,7 +216,7 @@ internal static class DiscoveryStore
             _ => "failed",
         };
         return EngineSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_discoveries
+            UPDATE scfd.discoveries
             SET detail_state=CASE WHEN revision=@revision THEN @state ELSE 'pending' END,
                 link_id=COALESCE(@link,link_id),next_detail_at=CASE WHEN revision=@revision THEN @next ELSE @now END,
                 reserved_run_id=NULL

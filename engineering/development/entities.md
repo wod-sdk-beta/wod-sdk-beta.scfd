@@ -102,7 +102,7 @@ add; `AddHarvestEntityClient()` over HTTP). A browser reads them through `fe-har
 
 - A post's year is its occurrence's start year, else the year it says it was posted, else the year SCFD first saw it;
   a year with posts but no occurrence still lists. Only surviving posts count: not merged into another, not purged.
-- The change feed (`harvest_entity_events`, `015`) gets one row per change in the changing transaction:
+- The change feed (`scfd.entity_events`, `015`) gets one row per change in the changing transaction:
   `entity.created`, `entity.changed` (`status`, `cadence`, `price`), `entity.merged` and `entity.split` (naming the
   other entity), `occurrence.added`, `occurrence.changed` (`dates`, `status`, `place`, with the state before),
   `occurrence.confirmed` (a predicted run turned real), `occurrence.predicted` (naming the prediction it replaces) and

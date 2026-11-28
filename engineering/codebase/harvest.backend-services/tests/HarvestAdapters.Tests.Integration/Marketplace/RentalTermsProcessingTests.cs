@@ -145,7 +145,7 @@ public sealed class RentalTermsProcessingTests
         await using var db = new NpgsqlConnection(connection);
         await db.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            SELECT result::text FROM harvest_processing_results WHERE capture_id=@capture AND processor=@processor
+            SELECT result::text FROM scfd.processing_results WHERE capture_id=@capture AND processor=@processor
             """, db);
         command.Parameters.AddWithValue("capture", capture);
         command.Parameters.AddWithValue("processor", ResultKey);

@@ -59,7 +59,7 @@ dotnet SCFD.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual
 
 ## Re-runs
 
-A re-run queues posts through the passes' own work queue (`harvest_post_work`), so the workers, the retries and the
+A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the
 source modes apply as to any queued post. It needs shared AI (`Harvest:Processing:Ai:Enabled`); one that names
 `post-tags` needs `Harvest:Processing:Tags:Enabled` as well.
 
@@ -94,15 +94,15 @@ Both are operator only (`harvest:manage-storage`: `containers:manage` held by th
   on the use case's first configured route, summed per post and averaged (`costPerPostMicroUsd`, `costBasis`), times
   the queued posts. An answer the AI module already holds for the same prompt and input costs nothing, so the estimate
   is an upper bound.
-- **Answers**: a done answer for the same content is replaced in place (`harvest_post_tags` per post and content,
-  `harvest_post_extractions` per post, content and use case); a failed or unavailable one never replaces it. The AI
+- **Answers**: a done answer for the same content is replaced in place (`scfd.post_tags` per post and content,
+  `scfd.post_extractions` per post, content and use case); a failed or unavailable one never replaces it. The AI
   module's inference log keeps every answer (`KeepOutputs`), the history of each re-run.
 - **Downstream**: new tags raise a revision with `post.changed` and their classification (`post-tags.md`). When the tags
   extraction reads (entity type, domains, about, timeframe, English title) changed and the demand wants the pair, or
   the run asked for the tagged type's use case, extraction queues over its done answer, carrying the run. A done
   extraction resolves the post's kind and estimated dates, then queues entity resolution (`entities.md`) with the run.
   `status` follows all three kinds until the queues hold nothing of the run (`done`).
-- **Records**: `harvest_processing_runs` (`017`) keeps each run's scope, filters, who asked and its counts; never post
+- **Records**: `scfd.processing_runs` (`017`) keeps each run's scope, filters, who asked and its counts; never post
   text.
 
 ## Evals from stored posts

@@ -60,9 +60,9 @@ public sealed class DeliveryFilterTests
         var all = await host.PullUntilAsync(unfiltered.Id, page => page.Data.Count == 3);
 
         all.Data.Select(item => item.PostId).Should().Contain(excluded.Post.Id);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(3);
-        (await host.ScalarAsync<byte[]>("SELECT body_inline FROM harvest_captures WHERE id=@id", ("id", excluded.CaptureId!.Value)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(3);
+        (await host.ScalarAsync<byte[]>("SELECT body_inline FROM scfd.captures WHERE id=@id", ("id", excluded.CaptureId!.Value)))
             .Should().Equal(concert.Body.ToArray());
         PostHost.Value(await filtered.Delivery.GetSubscriptionAsync(subscription.Id)).FilterKey.Should().Be(FilterKey);
         PostHost.Value(await filtered.Delivery.ListSubscriptionsAsync(host.TenantId)).Single(item => item.Id == subscription.Id)
@@ -104,7 +104,7 @@ public sealed class DeliveryFilterTests
 
         result.Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscriptions")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(0);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class DeliveryFilterTests
         page.Data[1].Data!.Value.GetProperty("state").GetString().Should().Be("gone");
         page.Data[2].Data!.Value.GetProperty("state").GetString().Should().Be("live");
         PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id)).FilterKey.Should().Be(FilterKey);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(3);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(3);
     }
 
     [Fact]
@@ -207,8 +207,8 @@ public sealed class DeliveryFilterTests
 
         saved.Changed.Should().BeTrue();
         PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
     }
 
     private static SubscriptionDeclaration Declaration(PostHost host) => new()

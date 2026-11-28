@@ -51,7 +51,7 @@ internal sealed class ModuleRunBroker(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
-            $"SELECT {EngineSql.RunColumns} FROM harvest_runs WHERE id=@id", ("id", runId));
+            $"SELECT {EngineSql.RunColumns} FROM scfd.runs WHERE id=@id", ("id", runId));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
 
         return await reader.ReadAsync(cancellationToken) ? Result<RunModel>.Ok(EngineSql.Run(reader))
@@ -70,7 +70,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
             $"""
             SELECT {EngineSql.RunColumns}
-            FROM harvest_runs
+            FROM scfd.runs
             WHERE pipeline_id=@id
             ORDER BY queued_at DESC,id DESC
             LIMIT @limit
@@ -89,10 +89,10 @@ internal sealed class ModuleRunBroker(
     /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
     internal const string SourceRunPageSql = $"""
         SELECT r.*
-        FROM harvest_pipelines p
+        FROM scfd.pipelines p
         CROSS JOIN LATERAL (
             SELECT {EngineSql.RunColumns}
-            FROM harvest_runs
+            FROM scfd.runs
             WHERE pipeline_id = p.id
               AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)
               AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
@@ -106,10 +106,10 @@ internal sealed class ModuleRunBroker(
     /// <summary>Holds the source's runs counted per pipeline over the whole history; a pipeline without runs counts zero.</summary>
     internal const string SourceRunCountsSql = $"""
         SELECT p.id, c.total, c.attention
-        FROM harvest_pipelines p
+        FROM scfd.pipelines p
         CROSS JOIN LATERAL (
             SELECT count(*)::int AS total, (count(*) FILTER (WHERE {EngineSql.RunNeedsAttention}))::int AS attention
-            FROM harvest_runs WHERE pipeline_id = p.id) c
+            FROM scfd.runs WHERE pipeline_id = p.id) c
         WHERE p.source_id = @source
         ORDER BY p.id
         """;
@@ -169,11 +169,11 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_runs SET status='cancelled',cancellation_requested=true,finished_at=@now,completion_reason='cancelled'
+            UPDATE scfd.runs SET status='cancelled',cancellation_requested=true,finished_at=@now,completion_reason='cancelled'
             WHERE id=@id AND status IN ('queued','running','paused');
-            UPDATE harvest_work_item SET state='blocked',lease_owner=NULL,lease_until=NULL,finished_at=@now,last_error='Run cancelled'
+            UPDATE scfd.work_item SET state='blocked',lease_owner=NULL,lease_until=NULL,finished_at=@now,last_error='Run cancelled'
             WHERE run_id=@id AND state IN ('queued','running');
-            UPDATE harvest_step_attempts SET finished_at=@now,outcome='cancelled',message='Run cancelled'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='cancelled',message='Run cancelled'
             WHERE run_id=@id AND finished_at IS NULL
             """, cancellationToken, ("id", runId), ("now", clock.GetUtcNow()));
         await transaction.CommitAsync(cancellationToken);
@@ -192,8 +192,8 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         int changed = await EngineSql.ExecuteAsync(connection, null,
             $"""
-            UPDATE harvest_pipelines p SET state=@state,pause_reason=@reason,state_since=@now
-            FROM harvest_sources s WHERE p.id=@id AND s.id=p.source_id
+            UPDATE scfd.pipelines p SET state=@state,pause_reason=@reason,state_since=@now
+            FROM scfd.sources s WHERE p.id=@id AND s.id=p.source_id
               AND (p.state='active' OR (p.state='paused' AND p.pause_reason='operator'))
               AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.SourceOff}))
             """, cancellationToken, ("id", pipelineId), ("paused", paused), ("state", paused ? "paused" : "active"),
@@ -215,7 +215,7 @@ internal sealed class ModuleRunBroker(
             """
             SELECT l.host_key,l.lane,l.paused_until,l.consecutive_failures,l.last_challenge_kind,
               count(*) FILTER(WHERE w.state='queued')::int,count(*) FILTER(WHERE w.state='running')::int
-            FROM harvest_host_lane l JOIN harvest_work_item w ON w.host_key=l.host_key AND w.lane=l.lane
+            FROM scfd.host_lane l JOIN scfd.work_item w ON w.host_key=l.host_key AND w.lane=l.lane
             WHERE w.container_id=@container GROUP BY l.host_key,l.lane ORDER BY l.host_key,l.lane
             """, ("container", containerId));
         var hosts = new List<HostHealthModel>();
@@ -250,7 +250,7 @@ internal sealed class ModuleRunBroker(
         // The host's row is shared by every source and container on the host; the planner creates it the same way.
         await EngineSql.ExecuteAsync(connection, null,
             """
-            INSERT INTO harvest_host_state(host_key,min_delay_ms,next_allowed_at,updated_at) VALUES(@host,@delay,@now,@now)
+            INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at) VALUES(@host,@delay,@now,@now)
             ON CONFLICT(host_key) DO UPDATE SET min_delay_ms=EXCLUDED.min_delay_ms,updated_at=EXCLUDED.updated_at
             """, cancellationToken, ("host", address.HostKey), ("delay", minDelayMs), ("now", now));
         var hosts = await SourceHealthSql.ReadHostsAsync(connection, [address.HostKey], cancellationToken);

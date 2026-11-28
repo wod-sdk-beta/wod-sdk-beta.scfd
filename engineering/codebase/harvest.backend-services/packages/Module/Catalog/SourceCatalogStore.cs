@@ -12,7 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
 /// <param name="ChangedBy">Who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c> or <c>existing</c>.</param>
 public sealed record CatalogRecord(string Key, bool TurnedOn, DateTimeOffset ChangedAtUtc, string ChangedBy);
 
-/// <summary>Reads and writes <c>harvest_catalog_sources</c> and the <c>catalog_key</c> of <c>harvest_sources</c>: the instance's choice
+/// <summary>Reads and writes <c>scfd.catalog_sources</c> and the <c>catalog_key</c> of <c>scfd.sources</c>: the instance's choice
 /// of which registered sources it uses.</summary>
 /// <remarks>Every write that turns an entry on or off takes the scheduler's advisory lock, the one a source's master pause takes, so a
 /// switch cannot race a run being queued.</remarks>
@@ -29,7 +29,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
     {
         var records = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, "SELECT key,turned_on,changed_at,changed_by FROM harvest_catalog_sources");
+        await using var command = PostSql.Command(connection, null, "SELECT key,turned_on,changed_at,changed_by FROM scfd.catalog_sources");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             records[reader.GetString(0)] = new CatalogRecord(reader.GetString(0), reader.GetBoolean(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3));
@@ -45,7 +45,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = PostSql.Command(connection, null, """
             SELECT s.catalog_key,s.id,s.container_id,COALESCE(s.display_name,s.handle)
-            FROM harvest_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
+            FROM scfd.sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
@@ -69,9 +69,9 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,@on,@now,@by)
+            INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,@on,@now,@by)
             ON CONFLICT(key) DO UPDATE SET turned_on=EXCLUDED.turned_on,changed_at=EXCLUDED.changed_at,changed_by=EXCLUDED.changed_by
-            WHERE harvest_catalog_sources.turned_on IS DISTINCT FROM EXCLUDED.turned_on
+            WHERE scfd.catalog_sources.turned_on IS DISTINCT FROM EXCLUDED.turned_on
             """, cancellationToken, ("key", key), ("on", turnedOn), ("now", clock.GetUtcNow()), ("by", changedBy));
         await transaction.CommitAsync(cancellationToken);
     }
@@ -86,7 +86,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
             return;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, null, "UPDATE harvest_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
+        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
             cancellationToken, ("key", key), ("ids", sourceIds.ToArray()));
     }
 
@@ -98,8 +98,8 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         return await PostSql.ExecuteAsync(connection, null, """
-            INSERT INTO harvest_catalog_sources(key,turned_on,changed_at,changed_by)
-            SELECT DISTINCT s.catalog_key,true,@now,@by FROM harvest_sources s WHERE s.catalog_key IS NOT NULL
+            INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by)
+            SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.sources s WHERE s.catalog_key IS NOT NULL
             ON CONFLICT(key) DO NOTHING
             """, cancellationToken, ("now", clock.GetUtcNow()), ("by", SourceCatalogConstants.ChangedByExisting));
     }
@@ -109,7 +109,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, "SELECT key FROM harvest_catalog_sources WHERE NOT turned_on");
+        await using var command = PostSql.Command(connection, null, "SELECT key FROM scfd.catalog_sources WHERE NOT turned_on");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             keys.Add(reader.GetString(0));
@@ -124,12 +124,12 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
         if (sourceIds.Count > 0)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE harvest_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
+            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
                 cancellationToken, ("key", entryKey), ("ids", sourceIds.ToArray()));
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,true,@now,@by)
+            INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,true,@now,@by)
             ON CONFLICT(key) DO UPDATE SET turned_on=true,changed_at=EXCLUDED.changed_at,changed_by=EXCLUDED.changed_by
-            WHERE @override AND NOT harvest_catalog_sources.turned_on
+            WHERE @override AND NOT scfd.catalog_sources.turned_on
             """, cancellationToken, ("key", entryKey), ("now", clock.GetUtcNow()), ("by", SourceCatalogConstants.ChangedBySetup), ("override", overrideOff));
         await transaction.CommitAsync(cancellationToken);
     }

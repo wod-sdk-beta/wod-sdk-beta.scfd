@@ -27,20 +27,20 @@ internal static class ProcessingStore
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
         await using (var command = EngineSql.Command(connection, transaction, """
             SELECT reading.capture_id,link.id,link.url
-            FROM harvest_post_links link
-            JOIN harvest_link_readings reading ON reading.link_id=link.id
-            JOIN harvest_posts post ON post.id=link.post_id
-            JOIN harvest_captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
-            LEFT JOIN harvest_runs origin ON origin.id=capture.run_id
-            LEFT JOIN harvest_processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
+            FROM scfd.post_links link
+            JOIN scfd.link_readings reading ON reading.link_id=link.id
+            JOIN scfd.posts post ON post.id=link.post_id
+            JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
+            LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
+            LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
             WHERE link.container_id=@container AND link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
               AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
-                SELECT 1 FROM harvest_discoveries d JOIN harvest_discovery_scopes s ON s.discovery_id=d.id
+                SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
                 WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))
               AND (@title::text IS NULL OR strpos(lower(COALESCE(reading.title,'')),lower(@title::text))>0)
               AND (@since::timestamptz IS NULL OR post.published_at>=@since)
               AND (result.capture_id IS NULL OR (result.result IS NULL AND result.next_ready_at<=@now AND NOT EXISTS (
-                SELECT 1 FROM harvest_runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
+                SELECT 1 FROM scfd.runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
             ORDER BY reading.captured_at,reading.capture_id LIMIT @batch
             """, ("processor", processor), ("container", frozen.Pipeline.ContainerId), ("source", frozen.Source.Id),
             ("whole", frozen.Pipeline.ScopeKey == "*"), ("pipeline", frozen.Pipeline.Id), ("url", frozen.Pipeline.Scope.Url),
@@ -64,9 +64,9 @@ internal static class ProcessingStore
                 continue;
 
             await EngineSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at)
+                INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at)
                 VALUES(@capture,@processor,@container,@link,@run,@now)
-                ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE harvest_processing_results.result IS NULL
+                ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE scfd.processing_results.result IS NULL
                 """, ct, ("capture", input.Capture), ("processor", processor), ("container", frozen.Pipeline.ContainerId),
                 ("link", input.Link), ("run", run), ("now", now));
         }
@@ -116,7 +116,7 @@ internal static class ProcessingStore
     private static async Task<bool> ScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM harvest_runs WHERE id=@run", ("run", runId));
+        await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
 
         return await command.ExecuteScalarAsync(ct) is true;
     }
@@ -126,10 +126,10 @@ internal static class ProcessingStore
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
-            SELECT link.post_id,reading.fields::text FROM harvest_link_readings reading
-            JOIN harvest_post_links link ON link.container_id=reading.container_id AND link.id=reading.link_id
-            JOIN harvest_posts post ON post.container_id=link.container_id AND post.id=link.post_id AND post.purged_at IS NULL
-            JOIN harvest_processing_results result ON result.capture_id=reading.capture_id AND result.link_id=reading.link_id
+            SELECT link.post_id,reading.fields::text FROM scfd.link_readings reading
+            JOIN scfd.post_links link ON link.container_id=reading.container_id AND link.id=reading.link_id
+            JOIN scfd.posts post ON post.container_id=link.container_id AND post.id=link.post_id AND post.purged_at IS NULL
+            JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.link_id=reading.link_id
             WHERE reading.container_id=@container AND reading.link_id=@link AND reading.capture_id=@capture
               AND link.retired_at IS NULL AND result.processor=@processor AND result.run_id=@run AND result.result IS NULL
             """, ("container", item.ContainerId), ("link", link), ("capture", capture),
@@ -145,8 +145,8 @@ internal static class ProcessingStore
         var (capture, link) = InputIds(item);
         // Recheck after the model returns; a purge or retired link must not regain derived text.
         await using (var visibility = EngineSql.Command(connection, transaction, """
-            SELECT 1 FROM harvest_post_links link
-            JOIN harvest_posts post ON post.container_id=link.container_id AND post.id=link.post_id
+            SELECT 1 FROM scfd.post_links link
+            JOIN scfd.posts post ON post.container_id=link.container_id AND post.id=link.post_id
             WHERE link.container_id=@container AND link.id=@link AND link.retired_at IS NULL AND post.purged_at IS NULL
             FOR SHARE OF link,post
             """, ("container", item.ContainerId), ("link", link)))
@@ -154,7 +154,7 @@ internal static class ProcessingStore
                 return 0;
 
         return await EngineSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_processing_results SET result=@result::jsonb,
+            UPDATE scfd.processing_results SET result=@result::jsonb,
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,
                 next_ready_at=CASE WHEN @retryable THEN @retry ELSE 'infinity'::timestamptz END
             WHERE capture_id=@capture AND processor=@processor AND run_id=@run AND result IS NULL

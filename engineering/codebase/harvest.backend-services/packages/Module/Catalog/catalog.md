@@ -6,9 +6,9 @@ records the choice, and an off source never schedules, captures, is processed by
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.ISourceCatalog` (declared by `sources/Module`) · `ISourceCatalogRecords` → `SourceCatalogStore` · `CatalogSourceModel` | `harvest_catalog_sources`, `harvest_sources.catalog_key` (migration `019-source-catalog`) |
+| `Sources.ISourceCatalog` (declared by `sources/Module`) · `ISourceCatalogRecords` → `SourceCatalogStore` · `CatalogSourceModel` | `scfd.catalog_sources`, `scfd.sources.catalog_key` (migration `019-source-catalog`) |
 
-- Table: `harvest_catalog_sources` (`key` pk, `turned_on`, `changed_at`, `changed_by`), one record per entry the instance decided
+- Table: `scfd.catalog_sources` (`key` pk, `turned_on`, `changed_at`, `changed_by`), one record per entry the instance decided
   on. No record and no stamped source is `new`; a stamped source with no record reads `on`.
 - Gate fragment: `CatalogGate.SourceOff` (alias `s`) / `Off(alias)` is `EXISTS(… turned_on = false for the source's
   catalog_key)`; every gate reads it when it acts: `HarvestEngine` (candidates, claim), `RunPlanner.QueueAsync` and the resume in

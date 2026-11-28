@@ -22,7 +22,7 @@ internal sealed partial class ModulePostBroker
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
             return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
         if (await PostSql.ScalarAsync(connection, transaction, """
-                SELECT 1 FROM harvest_post_merges WHERE container_id=@container AND undone_at IS NULL
+                SELECT 1 FROM scfd.post_merges WHERE container_id=@container AND undone_at IS NULL
                 AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
                 """, cancellationToken, ("container", containerId), ("posts", new[] { survivorId, loserId })) is not null)
             return Conflict<PostMergeModel>("Undo the existing merge before changing either post's membership again.");
@@ -31,11 +31,11 @@ internal sealed partial class ModulePostBroker
         var mergeId = Guid.CreateVersion7(now);
         var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, containerId, loserId, cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_post_merges(id,container_id,survivor_id,loser_id,link_ids,created_at)
-            SELECT @merge,@container,@survivor,@loser,array_agg(id),@now FROM harvest_post_links WHERE container_id=@container AND post_id=@loser;
-            UPDATE harvest_post_links SET post_id=@survivor WHERE container_id=@container AND post_id=@loser;
-            UPDATE harvest_posts SET merged_into=@survivor,revision=revision+1,last_changed_at=@now WHERE container_id=@container AND id=@loser;
-            DELETE FROM harvest_post_keep_apart WHERE container_id=@container AND left_post_id=LEAST(@survivor,@loser) AND right_post_id=GREATEST(@survivor,@loser)
+            INSERT INTO scfd.post_merges(id,container_id,survivor_id,loser_id,link_ids,created_at)
+            SELECT @merge,@container,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE container_id=@container AND post_id=@loser;
+            UPDATE scfd.post_links SET post_id=@survivor WHERE container_id=@container AND post_id=@loser;
+            UPDATE scfd.posts SET merged_into=@survivor,revision=revision+1,last_changed_at=@now WHERE container_id=@container AND id=@loser;
+            DELETE FROM scfd.post_keep_apart WHERE container_id=@container AND left_post_id=LEAST(@survivor,@loser) AND right_post_id=GREATEST(@survivor,@loser)
             """, cancellationToken, ("merge", mergeId), ("container", containerId), ("survivor", survivorId), ("loser", loserId), ("now", now));
         await PostRevisionLog.RecordAsync(connection, transaction, containerId, loserId, loserBefore, now, cancellationToken);
         await ResolveAsync(connection, transaction, containerId, survivorId, now, true, cancellationToken);
@@ -58,7 +58,7 @@ internal sealed partial class ModulePostBroker
         Guid[] links;
         bool undone;
         await using (var command = PostSql.Command(connection, transaction,
-                         "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM harvest_post_merges WHERE container_id=@container AND id=@id",
+                         "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE container_id=@container AND id=@id",
                          ("container", containerId), ("id", mergeId)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -76,10 +76,10 @@ internal sealed partial class ModulePostBroker
 
         var now = Now();
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_post_links SET post_id=@loser WHERE container_id=@container AND id=ANY(@links);
-            UPDATE harvest_posts SET merged_into=NULL WHERE container_id=@container AND id=@loser;
-            UPDATE harvest_post_merges SET undone_at=@now WHERE id=@merge;
-            INSERT INTO harvest_post_keep_apart(container_id,left_post_id,right_post_id,created_at)
+            UPDATE scfd.post_links SET post_id=@loser WHERE container_id=@container AND id=ANY(@links);
+            UPDATE scfd.posts SET merged_into=NULL WHERE container_id=@container AND id=@loser;
+            UPDATE scfd.post_merges SET undone_at=@now WHERE id=@merge;
+            INSERT INTO scfd.post_keep_apart(container_id,left_post_id,right_post_id,created_at)
             VALUES(@container,LEAST(@survivor,@loser),GREATEST(@survivor,@loser),@now) ON CONFLICT DO NOTHING
             """, cancellationToken, ("loser", loserId), ("container", containerId), ("links", links), ("now", now), ("merge", mergeId), ("survivor", survivorId));
         await ResolveAsync(connection, transaction, containerId, survivorId, now, true, cancellationToken);

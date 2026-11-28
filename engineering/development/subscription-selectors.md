@@ -68,7 +68,7 @@ read the stored selector with `selector`, edit it and send it back.
   longer match arrive as `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed`
   (`resync`), new matches as `post.new` (`backfill`).
 - stdout: `{ subscriptionId, name, selectorVersion, changed, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
-  `--by` (default `operator`) lands in the version's history row, `harvest_subscription_selectors.changed_by`.
+  `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.changed_by`.
 - An archived subscription keeps its selector: the change is refused.
 
 ### Preview

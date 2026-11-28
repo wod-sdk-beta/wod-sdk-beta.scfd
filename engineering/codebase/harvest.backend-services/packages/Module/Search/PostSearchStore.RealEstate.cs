@@ -15,7 +15,7 @@ internal sealed partial class PostSearchStore
     private const string BirBirSchema = "birbir.ad.v1";
 
     private static readonly string RealEstateJoin = $$"""
-        LEFT JOIN harvest_post_extractions estate_answer ON estate_answer.container_id = p.container_id
+        LEFT JOIN scfd.post_extractions estate_answer ON estate_answer.container_id = p.container_id
             AND estate_answer.post_id = p.id AND estate_answer.content_hash = {{PostTagsContent.SqlHash("p.base")}}
             AND estate_answer.use_case = 'extract-listing' AND estate_answer.status = 'done'
         CROSS JOIN LATERAL (

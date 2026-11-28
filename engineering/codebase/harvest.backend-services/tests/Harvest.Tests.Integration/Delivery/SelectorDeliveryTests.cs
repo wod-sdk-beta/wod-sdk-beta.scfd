@@ -63,10 +63,10 @@ public sealed class SelectorDeliveryTests
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
         item.ItemId.Should().Be(Item(fashion.Post.Id, 1, DeliveryEventTypes.PostNew));
         (await host.ScalarAsync<string>("""
-            SELECT (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'pending') FROM harvest_subscription_selectors
+            SELECT (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'pending') FROM scfd.subscription_selectors
             WHERE subscription_id=@id AND version=1
             """, ("id", subscription.Id))).Should().Be("3,1,1");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
         PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id)).Selector.Should().BeEquivalentTo(Fashion);
         PostHost.Value(await host.Delivery.ListSubscriptionsAsync(host.TenantId)).Should().ContainSingle(item => item.Id == subscription.Id);
     }
@@ -88,7 +88,7 @@ public sealed class SelectorDeliveryTests
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
         page.Data.Should().ContainSingle().Which.PostId.Should().Be(after.Post.Id);
-        (await host.ScalarAsync<DateTime>("SELECT window_since FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id)))
+        (await host.ScalarAsync<DateTime>("SELECT window_since FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id)))
             .Should().Be(bound.UtcDateTime);
     }
 
@@ -115,8 +115,8 @@ public sealed class SelectorDeliveryTests
         }, AppErrorType.Validation);
         await ExpectFailureAsync(host, new SubscriptionDeclaration { TenantId = host.TenantId, ContainerId = host.ContainerId }, AppErrorType.Validation);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscriptions")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors")).Should().Be(1);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class SelectorDeliveryTests
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
         page.Data.Should().ContainSingle().Which.PostId.Should().Be(included.Post.Id);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
 
     [Fact]
@@ -248,9 +248,9 @@ public sealed class SelectorDeliveryTests
         page.Data[1].ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventTypes.PostNew, ":s2"));
         (await host.ScalarAsync<string>("""
             SELECT changed_by || '|' || (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'unmatched') || ',' || (counts->>'rematched')
-                || ',' || (counts->>'pending') FROM harvest_subscription_selectors WHERE subscription_id=@id AND version=2
+                || ',' || (counts->>'pending') FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2
             """, ("id", subscription.Id))).Should().Be("operator|3,1,1,0,1");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(2);
     }
 
     [Fact]
@@ -311,8 +311,8 @@ public sealed class SelectorDeliveryTests
         same.WindowSinceUtc.Should().BeNull();
         (same.Considered, same.NewMatches, same.Unmatched, same.Rematched, same.Pending).Should().Be((0, 0, 0, 0, 0));
         same.Subscription.SelectorVersion.Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public sealed class SelectorDeliveryTests
 
         stored.SelectorVersion.Should().Be(1);
         stored.Selector.Should().BeEquivalentTo(Fashion);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
 
     [Fact]
@@ -388,7 +388,7 @@ public sealed class SelectorDeliveryTests
             Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }], ExcludeDomains = ["sports"],
         })));
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscriptions")).Should().Be(1, "only the valid declaration was written");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(1, "only the valid declaration was written");
     }
 
     [Fact]
@@ -584,7 +584,7 @@ public sealed class SelectorDeliveryTests
         {
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT selector_version FROM harvest_subscriptions WHERE id=@id", connection);
+            await using var command = new NpgsqlCommand("SELECT selector_version FROM scfd.subscriptions WHERE id=@id", connection);
             command.Parameters.AddWithValue("id", subscriptionId);
             var version = await command.ExecuteScalarAsync(cancellationToken);
             Calls.Add(new HookCall(subscriptionId, windowSinceUtc, version as int?));

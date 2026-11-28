@@ -38,7 +38,7 @@ public sealed class PipelineStages(
     /// — as the harvest stage's pending; the stage list and the source summary share it.</summary>
     /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
     internal static string HarvestPending(string pipeline) => $"""
-        (SELECT count(*) FROM harvest_discovery_scopes s JOIN harvest_discoveries d ON d.id=s.discovery_id
+        (SELECT count(*) FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
          WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
         """;
 
@@ -57,8 +57,8 @@ public sealed class PipelineStages(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
-            SELECT p.id FROM harvest_pipelines p JOIN harvest_sources s ON s.id=p.source_id
-            JOIN harvest_containers c ON c.id=p.container_id
+            SELECT p.id FROM scfd.pipelines p JOIN scfd.sources s ON s.id=p.source_id
+            JOIN scfd.containers c ON c.id=p.container_id
             WHERE c.external_ref=@container AND s.handle=@source AND (@family::text IS NULL OR s.family=@family)
               AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
@@ -84,7 +84,7 @@ public sealed class PipelineStages(
         await using (var command = EngineSql.Command(connection, null, $"""
             SELECT recent.* FROM (VALUES ('discover'),('harvest'),('process')) stage(kind)
             CROSS JOIN LATERAL (
-                SELECT {EngineSql.RunColumns} FROM harvest_runs WHERE pipeline_id=@pipeline AND kind=stage.kind
+                SELECT {EngineSql.RunColumns} FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=stage.kind
                 ORDER BY queued_at DESC,id DESC LIMIT 5
             ) recent ORDER BY recent.queued_at DESC,recent.id DESC
             """, ("pipeline", pipeline.Id)))
@@ -95,7 +95,7 @@ public sealed class PipelineStages(
         }
         var pending = new Dictionary<WorkKind, long?>();
         await using (var command = EngineSql.Command(connection, null, $"""
-            SELECT (SELECT count(*) FROM harvest_catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
+            SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
                    {HarvestPending("@pipeline")}
             """, ("pipeline", pipeline.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -175,10 +175,10 @@ public sealed class PipelineStages(
         if (schedule.Kind == WorkKind.Process && schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
         {
             await using var command = EngineSql.Command(connection, transaction, """
-                SELECT EXISTS (SELECT 1 FROM harvest_schedules
+                SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'disabled'='true'
-                           FROM harvest_schedules WHERE pipeline_id=@pipeline AND kind=@kind), false)
+                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false)
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
             bool exists;
             bool disabled;
@@ -198,11 +198,11 @@ public sealed class PipelineStages(
         if ((schedule.Kind is WorkKind.Discover or WorkKind.Harvest) && schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
         {
             await using var command = EngineSql.Command(connection, transaction, """
-                SELECT EXISTS (SELECT 1 FROM harvest_schedules
+                SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'disabled'='true'
-                           FROM harvest_schedules WHERE pipeline_id=@pipeline AND kind=@kind), false),
-                       EXISTS (SELECT 1 FROM harvest_schedules
+                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false),
+                       EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind='capture' AND enabled AND mode<>'manual')
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
             await using var reader = await command.ExecuteReaderAsync(ct);
@@ -225,7 +225,7 @@ public sealed class PipelineStages(
         bool tracksLiveness = !seedOnly && schedule.Kind is WorkKind.Discover or WorkKind.Harvest;
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await EngineSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_schedules(id,container_id,pipeline_id,kind,mode,every_interval,max_interval,cron,
+            INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,every_interval,max_interval,cron,
                 time_zone,window_start,window_end,enabled,created_at,stage_options)
             VALUES(@id,@container,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
             ON CONFLICT(pipeline_id,kind) DO UPDATE SET
@@ -233,18 +233,18 @@ public sealed class PipelineStages(
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
                 enabled=excluded.enabled,
                 stage_options=CASE WHEN excluded.stage_options->>'disabled' IS NULL
-                    AND harvest_schedules.stage_options->>'disabled' IS NOT NULL
-                    THEN jsonb_set(excluded.stage_options,'{disabled}',harvest_schedules.stage_options->'disabled')
+                    AND scfd.schedules.stage_options->>'disabled' IS NOT NULL
+                    THEN jsonb_set(excluded.stage_options,'{disabled}',scfd.schedules.stage_options->'disabled')
                     ELSE excluded.stage_options END,
-                next_due_at=CASE WHEN (harvest_schedules.mode,harvest_schedules.every_interval,harvest_schedules.max_interval,
-                    harvest_schedules.cron,harvest_schedules.time_zone,harvest_schedules.window_start,harvest_schedules.window_end,
-                    harvest_schedules.enabled, harvest_schedules.stage_options->>'startsOn',
-                    coalesce(harvest_schedules.stage_options->>'disabled','false')) IS DISTINCT FROM
+                next_due_at=CASE WHEN (scfd.schedules.mode,scfd.schedules.every_interval,scfd.schedules.max_interval,
+                    scfd.schedules.cron,scfd.schedules.time_zone,scfd.schedules.window_start,scfd.schedules.window_end,
+                    scfd.schedules.enabled, scfd.schedules.stage_options->>'startsOn',
+                    coalesce(scfd.schedules.stage_options->>'disabled','false')) IS DISTINCT FROM
                     (excluded.mode,excluded.every_interval,excluded.max_interval,excluded.cron,excluded.time_zone,
                     excluded.window_start,excluded.window_end,excluded.enabled,excluded.stage_options->>'startsOn',
-                    coalesce(excluded.stage_options->>'disabled',harvest_schedules.stage_options->>'disabled','false'))
-                    THEN NULL ELSE harvest_schedules.next_due_at END
-            WHERE NOT @seed OR harvest_schedules.stage_options IS NULL
+                    coalesce(excluded.stage_options->>'disabled',scfd.schedules.stage_options->>'disabled','false'))
+                    THEN NULL ELSE scfd.schedules.next_due_at END
+            WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
             """, ct, ("id", Guid.CreateVersion7(now)), ("container", pipeline.ContainerId), ("pipeline", pipeline.Id),
             ("kind", kind), ("mode", SnakeCaseEnum<ScheduleMode>.ToText(schedule.Mode)),
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
@@ -266,8 +266,8 @@ public sealed class PipelineStages(
         await using var command = EngineSql.Command(connection, null, """
             SELECT d.id,d.external_key,d.url,d.title,d.published_at,s.last_seen_at,s.catalog_url,d.detail_state,
                 d.next_detail_at,l.post_id,d.native_fields
-            FROM harvest_discovery_scopes s JOIN harvest_discoveries d ON d.id=s.discovery_id
-            LEFT JOIN harvest_post_links l ON l.id=d.link_id
+            FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
+            LEFT JOIN scfd.post_links l ON l.id=d.link_id
             WHERE s.pipeline_id=@pipeline AND (@state::text IS NULL OR d.detail_state=@state)
             ORDER BY s.last_seen_at DESC,s.discovery_id LIMIT @limit OFFSET @offset
             """, ("pipeline", pipelineId), ("state", state), ("limit", limit), ("offset", offset));
@@ -292,7 +292,7 @@ public sealed class PipelineStages(
         await using var command = EngineSql.Command(connection, null, $"""
             SELECT a.work_item_id,w.step,COALESCE(w.payload->>'url',w.target),a.attempt,a.started_at,a.finished_at,
                 a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations
-            FROM harvest_step_attempts a JOIN harvest_work_item w ON w.id=a.work_item_id
+            FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
             WHERE a.run_id=@run ORDER BY {ordering} LIMIT @limit OFFSET @offset
             """, ("run", runId), ("limit", limit), ("offset", offset));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -324,7 +324,7 @@ public sealed class PipelineStages(
         CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, """
-            SELECT EXISTS (SELECT 1 FROM harvest_schedules WHERE pipeline_id=@pipeline AND kind=@kind AND enabled AND mode<>'manual'
+            SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND enabled AND mode<>'manual'
                 AND stage_options->>'disabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));
 

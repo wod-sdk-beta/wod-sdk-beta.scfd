@@ -286,7 +286,7 @@ public sealed class ProcessingAdmissionTests
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await host.ExecuteAsync("UPDATE harvest_posts SET purged_at=@now WHERE id=@post",
+            await host.ExecuteAsync("UPDATE scfd.posts SET purged_at=@now WHERE id=@post",
                 ("now", host.Clock.GetUtcNow()), ("post", capture.Post.Id));
         }
         finally
@@ -296,7 +296,7 @@ public sealed class ProcessingAdmissionTests
 
         (await execution).Should().BeTrue();
         (await runs.GetAsync(queued.Id)).ValueOrThrow().Captured.Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_processing_results WHERE capture_id=@capture AND result IS NOT NULL",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results WHERE capture_id=@capture AND result IS NOT NULL",
             ("capture", capture.CaptureId!.Value))).Should().Be(0);
     }
 

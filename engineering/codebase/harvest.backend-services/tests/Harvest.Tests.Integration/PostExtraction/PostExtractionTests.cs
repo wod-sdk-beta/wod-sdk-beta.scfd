@@ -27,7 +27,7 @@ public sealed class PostExtractionTests
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi. Kirish 50 000 so'm. "
         + "Dizaynerlar uchun ro'yxatdan o'tish 1 dekabrgacha davom etadi.";
     private const string User = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{entityType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
-    private const string Work = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
     public async Task EventSelector_ShouldDeliverAnUnknownKindCapture_AfterAConfirmedEventExtraction()
@@ -44,7 +44,7 @@ public sealed class PostExtractionTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["textile"])));
         await host.Tags.ProcessDueAsync();
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@subscription",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@subscription",
             ("subscription", subscription.Id))).Should().Be(0);
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
@@ -54,7 +54,7 @@ public sealed class PostExtractionTests
 
         post.Base.Kind.Should().Be(PostKind.Event);
         (await host.ScalarAsync<long>("""
-            SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@subscription
+            SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@subscription
                 AND post_id=@post AND type='post.new' AND matched->'clauses' ? 'topic:textile'
             """, ("subscription", subscription.Id), ("post", saved.Post.Id))).Should().Be(1);
         post.Base.Dates.Should().Contain(date => date.Role == DateRole.Start && date.Value == "2026-12-12");
@@ -86,7 +86,7 @@ public sealed class PostExtractionTests
         (await host.ScalarAsync<string>("""
             SELECT status || '|' || role || '|' || model || '|' || prompt_version || '|' || (inference_id IS NOT NULL) || '|' || revision
                 || '|' || attempts || '|' || jsonb_array_length(flags)
-            FROM harvest_post_extractions WHERE post_id=@post AND use_case='extract-event'
+            FROM scfd.post_extractions WHERE post_id=@post AND use_case='extract-event'
             """, ("post", saved.Post.Id))).Should().Be("done|announcement|anthropic/claude-haiku-5-5|1|true|2|1|0");
         using (var answer = JsonDocument.Parse(await AnswerAsync(host, saved.Post.Id)))
         {
@@ -137,7 +137,7 @@ public sealed class PostExtractionTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(3);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind<>'post-tags'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind<>'post-tags'")).Should().Be(1);
         (await WorkAsync(host, secondary.Post.Id, "extract-event")).Should().Be(1, "a secondary style-fashion node matches");
         (await WorkAsync(host, listing.Post.Id, "extract-listing")).Should().Be(0);
         (await WorkAsync(host, business.Post.Id, "extract-event")).Should().Be(0);
@@ -174,7 +174,7 @@ public sealed class PostExtractionTests
 
         (await host.ScalarAsync<string>("""
             SELECT string_agg(role || ':' || (answer->'relation'->'changes')::text, ',' ORDER BY created_at)
-            FROM harvest_post_extractions WHERE post_id=@post
+            FROM scfd.post_extractions WHERE post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("""announcement:[],update:["dates", "status"]""");
     }
 
@@ -199,7 +199,7 @@ public sealed class PostExtractionTests
 
         (await host.ScalarAsync<string>("""
             SELECT string_agg(f->>'field' || ':' || (f->>'reason') || ':' || COALESCE(f->>'proposed',''), ',' ORDER BY f->>'field')
-            FROM harvest_post_extractions e, jsonb_array_elements(e.flags) f WHERE e.post_id=@post
+            FROM scfd.post_extractions e, jsonb_array_elements(e.flags) f WHERE e.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be($"occurrences:{PostExtractionValidation.QuoteNotFound}:,"
             + $"prices:{PostExtractionValidation.AmountNotQuoted}:80000");
 
@@ -222,10 +222,10 @@ public sealed class PostExtractionTests
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();
 
-        string row = await host.ScalarAsync<string>("SELECT row_to_json(e)::text FROM harvest_post_extractions e WHERE post_id=@post",
+        string row = await host.ScalarAsync<string>("SELECT row_to_json(e)::text FROM scfd.post_extractions e WHERE post_id=@post",
             ("post", saved.Post.Id));
         string quotes = await host.ScalarAsync<string>("""
-            SELECT string_agg(v #>> '{}', '|') FROM harvest_post_extractions e, jsonb_path_query(e.answer, 'strict $.**.evidence') v
+            SELECT string_agg(v #>> '{}', '|') FROM scfd.post_extractions e, jsonb_path_query(e.answer, 'strict $.**.evidence') v
             WHERE e.post_id=@post
             """, ("post", saved.Post.Id));
 
@@ -291,7 +291,7 @@ public sealed class PostExtractionTests
         dry.UseCase.Should().Be("extract-event");
         dry.Stored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("format").GetString().Should().Be("runway");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_extractions")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
 
         var run = (await Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
 
@@ -309,13 +309,13 @@ public sealed class PostExtractionTests
 
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
-        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (answer IS NULL) FROM harvest_post_extractions WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (answer IS NULL) FROM scfd.post_extractions WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("failed|rate-limited|true");
         (await Extraction(host).ProcessDueAsync()).Should().Be(0, "the retry waits for its delay");
         host.Clock.Advance(TimeSpan.FromMinutes(16));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT status || '|' || attempts FROM harvest_post_extractions WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT status || '|' || attempts FROM scfd.post_extractions WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("done|2");
     }
 
@@ -351,7 +351,7 @@ public sealed class PostExtractionTests
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<long>(Work, ("post", postId), ("kind", kind));
 
     private static Task<string> AnswerAsync(TagsHost host, Guid postId, string useCase = "extract-event") => host.ScalarAsync<string>(
-        "SELECT answer::text FROM harvest_post_extractions WHERE post_id=@post AND use_case=@useCase AND status='done' ORDER BY created_at DESC LIMIT 1",
+        "SELECT answer::text FROM scfd.post_extractions WHERE post_id=@post AND use_case=@useCase AND status='done' ORDER BY created_at DESC LIMIT 1",
         ("post", postId), ("useCase", useCase));
 
     private static object Occurrence(string starts, string? ends, string evidence) =>

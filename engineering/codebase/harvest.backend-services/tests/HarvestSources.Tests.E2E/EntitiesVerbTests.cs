@@ -83,7 +83,7 @@ public sealed class EntitiesVerbTests
 
         dry.Exit.Should().Be(0, dry.Error);
         Line(dry.Output).GetProperty("dryRun").GetBoolean().Should().BeTrue();
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_entities")).Should().Be(0);
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.entities")).Should().Be(0);
 
         var one = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()]));
 
@@ -318,12 +318,12 @@ public sealed class EntitiesVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,entity_type,domains,timeframe,status,created_at)
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,entity_type,domains,timeframe,status,created_at)
             SELECT p.id,{Hash},p.container_id,p.revision,'event',CAST(@domains AS jsonb),'upcoming','done',now()
-            FROM harvest_posts p WHERE p.id=@post;
-            INSERT INTO harvest_post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
+            FROM scfd.posts p WHERE p.id=@post;
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
             SELECT p.id,{Hash},'extract-event',p.container_id,p.revision,'announcement',CAST(@answer AS jsonb),'done',now(),now()
-            FROM harvest_posts p WHERE p.id=@post
+            FROM scfd.posts p WHERE p.id=@post
             """, connection);
         command.Parameters.AddWithValue("post", postId);
         command.Parameters.AddWithValue("answer", answer);

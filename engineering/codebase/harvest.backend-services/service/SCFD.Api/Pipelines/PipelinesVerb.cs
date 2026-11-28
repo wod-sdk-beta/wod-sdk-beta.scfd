@@ -312,7 +312,7 @@ public static partial class PipelinesVerb
 
     private const string Last24hSql = """
         SELECT kind,count(*),COALESCE(sum(requests),0)::bigint,COALESCE(sum(bytes),0)::bigint
-        FROM harvest_runs WHERE pipeline_id=@pipeline AND COALESCE(started_at,queued_at)>=@since
+        FROM scfd.runs WHERE pipeline_id=@pipeline AND COALESCE(started_at,queued_at)>=@since
         GROUP BY kind ORDER BY kind
         """;
 

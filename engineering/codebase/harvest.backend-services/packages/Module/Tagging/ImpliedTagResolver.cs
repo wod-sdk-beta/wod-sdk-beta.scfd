@@ -51,10 +51,10 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         var addresses = new List<(Guid SourceId, string? Address)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT l.source_id,pl.scope->>'url'
-                         FROM harvest_post_links l
-                         JOIN harvest_captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
-                         JOIN harvest_runs r ON r.id=c.run_id
-                         JOIN harvest_pipelines pl ON pl.id=r.pipeline_id
+                         FROM scfd.post_links l
+                         JOIN scfd.captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
+                         JOIN scfd.runs r ON r.id=c.run_id
+                         JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
                          WHERE l.container_id=@container AND l.id=ANY(@links)
                          """, ("container", containerId), ("links", linkIds.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -88,7 +88,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         var known = new HashSet<string>(StringComparer.Ordinal);
         await using (var command = PostSql.Command(connection, transaction,
-                         "SELECT key FROM harvest_taxonomy_nodes WHERE active AND key=ANY(@nodes)", ("nodes", nodes)))
+                         "SELECT key FROM scfd.taxonomy_nodes WHERE active AND key=ANY(@nodes)", ("nodes", nodes)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));

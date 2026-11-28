@@ -73,7 +73,7 @@ def literal(value):
 
 
 def render(nodes):
-    lines = ["INSERT INTO harvest_taxonomy_nodes(key, iab_id, parent_key, tier, label, extension, active) VALUES"]
+    lines = ["INSERT INTO scfd.taxonomy_nodes(key, iab_id, parent_key, tier, label, extension, active) VALUES"]
     values = [f"    ({literal(node['key'])}, {literal(node['iab_id'])}, {literal(node['parent_key'])}, {node['tier']}, "
               f"{literal(node['label'])}, {'true' if node['extension'] else 'false'}, true)" for node in nodes]
     lines.append(",\n".join(values))

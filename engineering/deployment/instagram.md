@@ -51,7 +51,7 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
 ```
 
 Publisher source declarations are the approved collection inventory. A pipeline URL must match its source's
-account; a source cannot collect another publisher by changing that URL. **Posts per run** uses `harvest_pipelines.limits.maxItems`;
+account; a source cannot collect another publisher by changing that URL. **Posts per run** uses `scfd.pipelines.limits.maxItems`;
 source/pipeline pause, schedules and stage controls use their existing registry records. No schema migration or
 host restart is needed to edit them. Keep request parameters out of `scope.parameters`: those values define scope
 identity, not provider tuning. A post budget change preserves the profile URL and its pipeline identity. The budget

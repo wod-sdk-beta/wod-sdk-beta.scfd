@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>harvest_catalog_sources</c>: the instance's decision on one catalog entry (019).</summary>
+/// <summary>Maps a row of <c>scfd.catalog_sources</c>: the instance's decision on one catalog entry (019).</summary>
 internal sealed class CatalogRecordRow
 {
-    public const string TableName = "harvest_catalog_sources";
+    public const string TableName = "catalog_sources";
 
     public required string Key { get; set; }
 

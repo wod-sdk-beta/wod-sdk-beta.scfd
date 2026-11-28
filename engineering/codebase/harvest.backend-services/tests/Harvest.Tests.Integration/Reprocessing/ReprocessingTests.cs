@@ -28,7 +28,7 @@ public sealed class ReprocessingTests
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi. Kirish 50 000 so'm. "
         + "Dizaynerlar uchun ro'yxatdan o'tish 1 dekabrgacha davom etadi.";
     private const string ExtractUser = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{entityType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
-    private const string WorkCount = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
     public async Task Workers_ShouldSkipManualAndOffSources_WhileANamedRunStillServesManual()
@@ -58,8 +58,8 @@ public sealed class ReprocessingTests
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
 
         await host.ExecuteAsync("""
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before,explicit)
-            SELECT id,'post-tags',container_id,sha256('x'::bytea),@now,@now,true FROM harvest_posts WHERE id=@post
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,explicit)
+            SELECT id,'post-tags',container_id,sha256('x'::bytea),@now,@now,true FROM scfd.posts WHERE id=@post
             """, ("post", queued.Post.Id), ("now", host.Clock.GetUtcNow()));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -89,11 +89,11 @@ public sealed class ReprocessingTests
         named.Refused.Should().Be(1);
         named.ByUseCase[PostTagsConstants.UseCase].NotEligible.Should().Be(1, "the third post does not exist");
         named.Skipped.Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM harvest_post_work WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM scfd.post_work WHERE post_id=@post",
             ("post", manual.Post.Id))).Should().Be($"{named.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
         var bySource = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
@@ -104,12 +104,12 @@ public sealed class ReprocessingTests
         bySource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
         bySource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
         bySource.Refused.Should().Be(1, "an off source is refused whatever the scope");
-        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM harvest_post_work WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM scfd.post_work WHERE post_id=@post",
             ("post", manual.Post.Id))).Should().Be($"{bySource.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, manual.Post.Id, "post-tags")).Should().Be(0, "the worker runs the listed source's explicit row");
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
         var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
@@ -141,7 +141,7 @@ public sealed class ReprocessingTests
         renewed.UseCases.Should().Equal("post-tags", "extract-event", "extract-listing");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["bridal"])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<int>("SELECT prompt_version FROM harvest_post_tags WHERE post_id=@post", ("post", third.Post.Id))).Should().Be(2);
+        (await host.ScalarAsync<int>("SELECT prompt_version FROM scfd.post_tags WHERE post_id=@post", ("post", third.Post.Id))).Should().Be(2);
 
         var older = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
@@ -193,8 +193,8 @@ public sealed class ReprocessingTests
         tags.CostPerPostMicroUsd.Should().Be(200, "100 input tokens at $1 and 20 output tokens at $5 per million");
         tags.EstimatedCostMicroUsd.Should().Be(400);
         dry.EstimatedCostMicroUsd.Should().Be(400);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work")).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_processing_runs")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.processing_runs")).Should().Be(0);
         host.Caller.Requests.Should().HaveCount(2);
     }
 
@@ -226,7 +226,7 @@ public sealed class ReprocessingTests
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT prompt_version || '|' || (domains->0->>'node') FROM harvest_post_tags WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT prompt_version || '|' || (domains->0->>'node') FROM scfd.post_tags WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("2|style-fashion/womens-fashion", "the done answer for the same content is replaced");
 
         var retagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
@@ -234,12 +234,12 @@ public sealed class ReprocessingTests
         retagged.Revision.Should().BeGreaterThan(before.Revision);
         retagged.Base.Tags.Select(tag => tag.Tag).Should().Contain("domain:style-fashion/womens-fashion");
         retagged.Base.Classification!.Classifier.Should().EndWith("@post-tags:2");
-        (await host.ScalarAsync<string>("SELECT run_id::text FROM harvest_post_work WHERE post_id=@post AND kind='extract-event'",
+        (await host.ScalarAsync<string>("SELECT run_id::text FROM scfd.post_work WHERE post_id=@post AND kind='extract-event'",
             ("post", saved.Post.Id))).Should().Be(runId.ToString("D"), "the extraction follows the changed tags, over its done answer");
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer().Replace("\"runway\"", "\"festival\"", StringComparison.Ordinal)));
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT answer->>'format' FROM harvest_post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
+        (await host.ScalarAsync<string>("SELECT answer->>'format' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.Classification!.Kind.Should().Be("festival");
         (await WorkAsync(host, saved.Post.Id, EntityConstants.WorkKind)).Should().Be(1);
@@ -251,7 +251,7 @@ public sealed class ReprocessingTests
 
         done.Done.Should().BeTrue();
         done.Remaining.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
     }
 
     [Fact]

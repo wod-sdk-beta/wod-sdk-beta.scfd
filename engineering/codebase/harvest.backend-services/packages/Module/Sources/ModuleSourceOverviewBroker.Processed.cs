@@ -125,21 +125,21 @@ internal sealed partial class ModuleSourceOverviewBroker
                 (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
                      WITH ORDINALITY m(value,position)
-                 LEFT JOIN harvest_source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                 LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                  WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
-                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM harvest_post_links g
+                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                     WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END AS gone_at,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
                     OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0) AS hit
-            FROM harvest_posts p
+            FROM scfd.posts p
             JOIN LATERAL (
-                SELECT l.url,l.locale FROM harvest_post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY l.first_seen_at,l.id LIMIT 1
             ) fl ON true
             LEFT JOIN LATERAL (
-                SELECT r.pipeline_id FROM harvest_post_links l
-                JOIN harvest_captures c ON c.container_id=l.container_id AND c.link_id=l.id
-                LEFT JOIN harvest_runs r ON r.id=c.run_id
+                SELECT r.pipeline_id FROM scfd.post_links l
+                JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
+                LEFT JOIN scfd.runs r ON r.id=c.run_id
                 WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
@@ -150,7 +150,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                         'primary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
                  FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord)
-                 LEFT JOIN harvest_taxonomy_nodes n ON n.key=d->>'node')::text AS t_domains,
+                 LEFT JOIN scfd.taxonomy_nodes n ON n.key=d->>'node')::text AS t_domains,
                 t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
                 t.prompt_version AS t_prompt,t.inference_id AS t_inference,t.created_at AS t_at,t.revision AS t_revision,
                 t.prompt_hash AS t_prompt_hash,
@@ -159,11 +159,11 @@ internal sealed partial class ModuleSourceOverviewBroker
                 e.revision AS e_revision
             FROM candidates c
             JOIN LATERAL (
-                SELECT * FROM harvest_post_tags t WHERE t.post_id=c.id AND t.status='done'
+                SELECT * FROM scfd.post_tags t WHERE t.post_id=c.id AND t.status='done'
                 ORDER BY t.content_hash=c.hash DESC,t.created_at DESC LIMIT 1
             ) t ON true
             LEFT JOIN LATERAL (
-                SELECT * FROM harvest_post_extractions e WHERE e.post_id=c.id AND e.content_hash=t.content_hash
+                SELECT * FROM scfd.post_extractions e WHERE e.post_id=c.id AND e.content_hash=t.content_hash
                     AND e.use_case=CASE t.entity_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
                 ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
             ) e ON true

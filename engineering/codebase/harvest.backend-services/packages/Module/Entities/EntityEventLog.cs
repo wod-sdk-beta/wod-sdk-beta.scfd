@@ -13,7 +13,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
 /// <param name="Occurrences">Each occurrence's state, by id.</param>
 internal sealed record EntitySnapshot(string Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
 
-/// <summary>Represents one row of <c>harvest_entity_events</c> before it is written.</summary>
+/// <summary>Represents one row of <c>scfd.entity_events</c> before it is written.</summary>
 internal sealed record EntityEventRow(
     Guid EventId,
     string Type,
@@ -27,7 +27,7 @@ internal sealed record EntityEventRow(
     JsonObject Payload);
 
 /// <summary>Turns what resolution and the operator's corrections change into the entity change feed
-/// (<c>harvest_entity_events</c>, 015), appended in the changing transaction.</summary>
+/// (<c>scfd.entity_events</c>, 015), appended in the changing transaction.</summary>
 /// <remarks>
 ///   - a snapshot taken before a change is compared with the rows after it: a new entity is <c>entity.created</c>; a new
 ///     real occurrence <c>occurrence.added</c>; a predicted one that turned real <c>occurrence.confirmed</c>; a real one
@@ -114,7 +114,7 @@ internal static class EntityEventLog
     {
         foreach (var row in events)
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,domain,type,occurrence_id,post_id,occurred_at,payload)
+                INSERT INTO scfd.entity_events(event_id,container_id,entity_id,entity_type,domain,type,occurrence_id,post_id,occurred_at,payload)
                 VALUES(@event,@container,@entity,@entityType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
                 """, ct, ("event", row.EventId), ("container", row.ContainerId), ("entity", row.EntityId), ("entityType", row.EntityType),
                 ("domain", row.Domain), ("type", row.Type), ("occurrence", row.OccurrenceId), ("post", row.PostId), ("at", row.At),

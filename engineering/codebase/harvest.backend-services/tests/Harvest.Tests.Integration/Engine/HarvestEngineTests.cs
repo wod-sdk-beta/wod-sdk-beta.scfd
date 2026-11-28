@@ -26,7 +26,7 @@ public sealed class HarvestEngineTests
             new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() },
         ]);
         await host.ExecuteAsync("""
-            UPDATE harvest_schedules SET stage_options=stage_options || '{"catalogUrl":"https://mstar.uz/private"}'::jsonb
+            UPDATE scfd.schedules SET stage_options=stage_options || '{"catalogUrl":"https://mstar.uz/private"}'::jsonb
             WHERE pipeline_id=@id AND kind='discover'
             """, ("id", registration.PipelineId));
         Fixtures(host, "mstar.uz", count: 1);
@@ -67,8 +67,8 @@ public sealed class HarvestEngineTests
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Partial);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state IN ('pending','failed')")).Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_step_attempts WHERE outcome='network_error' AND retry_at IS NOT NULL")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state IN ('pending','failed')")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.step_attempts WHERE outcome='network_error' AND retry_at IS NOT NULL")).Should().Be(1);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class HarvestEngineTests
         saved.Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage!.BatchSize.Should().Be(7);
 
         // A mixed row created before the policy cannot queue duplicate capture work.
-        await host.ExecuteAsync("UPDATE harvest_schedules SET enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
+        await host.ExecuteAsync("UPDATE scfd.schedules SET enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
             ("pipeline", pipeline.Id));
         // The scheduled harvest queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
@@ -168,7 +168,7 @@ public sealed class HarvestEngineTests
 
         (await host.DrainAsync()).Should().Be(1);
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline AND kind='capture'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline AND kind='capture'",
             ("pipeline", pipeline.Id))).Should().Be(0);
     }
 
@@ -224,7 +224,7 @@ public sealed class HarvestEngineTests
         var audit = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
-        await host.ExecuteAsync("UPDATE harvest_link_readings SET fields='[]'::jsonb");
+        await host.ExecuteAsync("UPDATE scfd.link_readings SET fields='[]'::jsonb");
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Process));
 
         (await host.DrainAsync()).Should().Be(1);
@@ -282,22 +282,22 @@ public sealed class HarvestEngineTests
         }
 
         host.Fetcher.Calls.Should().Equal(root, next);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
 
         (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
 
-        string pending = await host.ScalarAsync<string>("SELECT url FROM harvest_discoveries WHERE detail_state='pending'");
+        string pending = await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='pending'");
         await host.RestartAsync();
 
         (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
         host.Fetcher.Calls.Last().Should().Be(pending);
         host.Fetcher.Calls.Should().OnlyHaveUniqueItems();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_step_attempts WHERE outcome='ok'")).Should().Be(4);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.step_attempts WHERE outcome='ok'")).Should().Be(4);
 
         (await Run(WorkKind.Process)).Requests.Should().Be(0);
         (await Run(WorkKind.Process)).Captured.Should().Be(1);
         (await Run(WorkKind.Process)).CompletionReason.Should().Be(RunReason.NoItems);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_processing_results WHERE result IS NOT NULL")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results WHERE result IS NOT NULL")).Should().Be(2);
         host.Fetcher.Calls.Count.Should().Be(4);
     }
 
@@ -343,10 +343,10 @@ public sealed class HarvestEngineTests
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
 
         (await host.DrainAsync()).Should().Be(3);
-        (await host.ScalarAsync<int>("SELECT (limits->>'maxPages')::int FROM harvest_pipelines WHERE id=@id",
+        (await host.ScalarAsync<int>("SELECT (limits->>'maxPages')::int FROM scfd.pipelines WHERE id=@id",
             ("id", registration.PipelineId))).Should().Be(3);
 
-        await host.ExecuteAsync("UPDATE harvest_pipelines SET limits=jsonb_set(limits,'{maxPages}','1') WHERE id=@id",
+        await host.ExecuteAsync("UPDATE scfd.pipelines SET limits=jsonb_set(limits,'{maxPages}','1') WHERE id=@id",
             ("id", registration.PipelineId));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -393,7 +393,7 @@ public sealed class HarvestEngineTests
         (await RunAsync()).Should().Equal([.. listings, "https://mstar.uz/events/1"]);
 
         await host.ExecuteAsync("""
-            UPDATE harvest_link_schedule SET last_seen_at=@old WHERE link_id IN (SELECT id FROM harvest_post_links WHERE url LIKE '%/events/2%')
+            UPDATE scfd.link_schedule SET last_seen_at=@old WHERE link_id IN (SELECT id FROM scfd.post_links WHERE url LIKE '%/events/2%')
             """, ("old", host.Clock.GetUtcNow().AddHours(-7)));
 
         (await RunAsync()).Should().Equal([.. listings, "https://mstar.uz/events/2"], "event 2 alone is stale, so it leads the known ones");
@@ -416,16 +416,16 @@ public sealed class HarvestEngineTests
             {
                 Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Usage = new() { Requests = 1 },
             }));
-            await host.ExecuteAsync("UPDATE harvest_work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
+            await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
 
             (await host.ProcessAsync()).Should().BeTrue();
             EngineHost.Data(await runs.GetAsync(run.Id)).FetchOutcome.Should().Be(FetchOutcome.Challenge);
         }
 
         Task<DateTimeOffset> PausedUntil() =>
-            host.ScalarAsync<DateTimeOffset>("SELECT max(paused_until) FROM harvest_host_lane WHERE host_key='mstar.uz'");
+            host.ScalarAsync<DateTimeOffset>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'");
         Task<int> Failures() =>
-            host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM harvest_host_lane WHERE host_key='mstar.uz'");
+            host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'");
 
         await RefuseAsync();
 
@@ -438,7 +438,7 @@ public sealed class HarvestEngineTests
 
         (await host.DrainAsync()).Should().Be(3);
         (await Failures()).Should().Be(0, "a successful step ended the streak");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_host_lane WHERE host_key='mstar.uz' AND last_challenge_kind IS NOT NULL"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND last_challenge_kind IS NOT NULL"))
             .Should().Be(0);
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
@@ -459,7 +459,7 @@ public sealed class HarvestEngineTests
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
 
         Task<DateTimeOffset?> Stamp() => host.ScalarAsync<DateTimeOffset?>(
-            "SELECT last_queued_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+            "SELECT last_queued_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
 
         DateTimeOffset first = host.Clock.GetUtcNow();
 
@@ -469,10 +469,10 @@ public sealed class HarvestEngineTests
         host.Clock.Advance(TimeSpan.FromMinutes(10));
         await engine.QueueDueAsync();
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
             .Should().Be(1, "the first run is still active, so the missed slot queued nothing");
         (await Stamp()).Should().Be(first, "no run was queued, so the schedule does not look freshly queued");
-        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
             .Should().Be(host.Clock.GetUtcNow().AddMinutes(5), "the slot still passes");
 
         await host.DrainAsync();
@@ -520,7 +520,7 @@ public sealed class HarvestEngineTests
 
         after.Schedules.Single().Id.Should().Be(before.Schedules.Single().Id);
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
     }
 
     [Fact]
@@ -536,8 +536,8 @@ public sealed class HarvestEngineTests
 
         (await host.DrainAsync()).Should().Be(2);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_link_events")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.link_events")).Should().Be(0);
     }
 
     [Fact]
@@ -548,7 +548,7 @@ public sealed class HarvestEngineTests
         [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) }]);
         using var scope = host.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(0);
         host.Fetcher.Calls.Should().BeEmpty();
     }
 
@@ -588,7 +588,7 @@ public sealed class HarvestEngineTests
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(maxItems);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(maxItems);
 
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
 
@@ -621,7 +621,7 @@ public sealed class HarvestEngineTests
         page.Data.Count(item => item.Type == "post.new").Should().Be(2);
         page.Data.Should().OnlyHaveUniqueItems(item => item.ItemId);
         page.Data.Should().OnlyContain(item => item.Data != null);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(2);
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var second = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
@@ -634,8 +634,8 @@ public sealed class HarvestEngineTests
         reread.Captured.Should().Be(0);
         reread.Unchanged.Should().Be(2);
         EngineHost.Data(await delivery.PullAsync(registration.SubscriptionId, page.Next)).Data.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE type='post.new'")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.new'")).Should().Be(2);
     }
 
     [Fact]
@@ -665,7 +665,7 @@ public sealed class HarvestEngineTests
         await host.DrainAsync();
 
         EngineHost.Data(await posts.GetPostAsync(registration.ContainerId, post.Id)).State.Should().Be(PostState.Gone);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_link_events WHERE to_state IN ('suspect','gone')")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.link_events WHERE to_state IN ('suspect','gone')")).Should().Be(2);
     }
 
     [Fact]
@@ -681,18 +681,18 @@ public sealed class HarvestEngineTests
         (await host.ProcessAsync()).Should().BeTrue(); // Enumeration has durably committed its frontier.
 
         await host.ExecuteAsync("""
-            UPDATE harvest_work_item SET state='running',lease_owner='dead-worker',lease_until=@until,attempts=1
-            WHERE id=(SELECT id FROM harvest_work_item WHERE run_id=@run AND step='detail' ORDER BY id LIMIT 1)
+            UPDATE scfd.work_item SET state='running',lease_owner='dead-worker',lease_until=@until,attempts=1
+            WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND step='detail' ORDER BY id LIMIT 1)
             """, ("until", host.Clock.GetUtcNow().AddSeconds(30)), ("run", run.Id));
 
         (await host.ProcessAsync()).Should().BeFalse("the abandoned host claim is still leased");
         host.Clock.Advance(TimeSpan.FromSeconds(31));
         (await host.DrainAsync()).Should().Be(2);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE run_id=@run AND state='done'", ("run", run.Id))).Should().Be(3);
-        (await host.ScalarAsync<int>("SELECT max(attempts) FROM harvest_work_item WHERE run_id=@run", ("run", run.Id))).Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE type='post.new'")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@run AND state='done'", ("run", run.Id))).Should().Be(3);
+        (await host.ScalarAsync<int>("SELECT max(attempts) FROM scfd.work_item WHERE run_id=@run", ("run", run.Id))).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.new'")).Should().Be(2);
     }
 
     [Fact]
@@ -710,7 +710,7 @@ public sealed class HarvestEngineTests
             Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(20),
         }));
         // Pick the challenged target regardless of random UUIDv7 suffix ordering.
-        await host.ExecuteAsync("UPDATE harvest_work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
+        await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
 
         (await host.ProcessAsync()).Should().BeTrue();
         (await host.ProcessAsync()).Should().BeFalse();
@@ -720,9 +720,9 @@ public sealed class HarvestEngineTests
         complete.Status.Should().Be(RunStatus.Partial);
         complete.FetchOutcome.Should().Be(FetchOutcome.Challenge);
         host.Fetcher.Calls.Should().HaveCount(2);
-        (await host.ScalarAsync<DateTimeOffset>("SELECT paused_until FROM harvest_host_lane WHERE host_key='mstar.uz'"))
+        (await host.ScalarAsync<DateTimeOffset>("SELECT paused_until FROM scfd.host_lane WHERE host_key='mstar.uz'"))
             .Should().BeOnOrAfter(host.Clock.GetUtcNow().AddMinutes(20));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
     }
 
     [Fact]
@@ -749,10 +749,10 @@ public sealed class HarvestEngineTests
         host.Clock.Advance(TimeSpan.FromSeconds(31));
         release.SetResult();
         (await oldOwner).Should().BeTrue();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0, "the completion fence rejects an expired owner");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0, "the completion fence rejects an expired owner");
         host.Fetcher.Set("https://mstar.uz/events/1", Event("mstar.uz", 1));
         (await host.ProcessAsync()).Should().BeTrue();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
     }
 
@@ -767,14 +767,14 @@ public sealed class HarvestEngineTests
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
         (await engine.QueueDueAsync()).Should().Be(1);
         (await engine.QueueDueAsync()).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(1);
-        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(1);
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
             .Should().Be(host.Clock.GetUtcNow().AddMinutes(5));
 
         await host.DrainAsync();
         host.Clock.Advance(TimeSpan.FromMinutes(30));
         (await engine.QueueDueAsync()).Should().Be(1, "missed ticks coalesce rather than creating a backlog of six runs");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(2);
     }
 
     [Fact]
@@ -788,7 +788,7 @@ public sealed class HarvestEngineTests
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
         await engine.QueueDueAsync();
         var due = await host.ScalarAsync<DateTimeOffset>(
-            "SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+            "SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
 
         due.Offset.Should().Be(TimeSpan.Zero);
         due.Should().BeAfter(host.Clock.GetUtcNow());

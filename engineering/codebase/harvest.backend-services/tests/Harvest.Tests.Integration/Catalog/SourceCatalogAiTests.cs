@@ -13,7 +13,7 @@ namespace Harvest.Tests.Integration.Catalog;
 /// the tags and extraction queues take nothing and send nothing to a model, and turning the entry on makes its posts eligible again.</summary>
 public sealed class SourceCatalogAiTests
 {
-    private const string Work = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
     public async Task Tags_ShouldNeitherQueueNorSendToAModel_ForAnOffSource_AndResumeWhenItsEntryIsOn()

@@ -21,7 +21,7 @@ internal sealed class PostgresHostFetchStore(
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
 
-            await using (var command = new NpgsqlCommand("INSERT INTO harvest_host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
+            await using (var command = new NpgsqlCommand("INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
             {
                 command.Parameters.AddWithValue(host);
                 command.Parameters.AddWithValue(clock.GetUtcNow());
@@ -32,10 +32,10 @@ internal sealed class PostgresHostFetchStore(
                 """
                 SELECT next_allowed_at, retry_after_until, paused_until, pause_reason, consecutive_failures,
                        adaptive_delay_ms, robots_body, robots_status, robots_cached_at, robots_origin, permission,
-                       COALESCE((SELECT permission FROM harvest_host_policies
+                       COALESCE((SELECT permission FROM scfd.host_policies
                            WHERE host_key=$1 OR right($1, length(host_key)+1)='.' || host_key ORDER BY length(host_key) DESC LIMIT 1), 'open'),
                        min_delay_ms, crawl_delay_s
-                FROM harvest_host_state WHERE host_key = $1
+                FROM scfd.host_state WHERE host_key = $1
                 """, connection);
             read.Parameters.AddWithValue(host);
             await using var reader = await read.ExecuteReaderAsync(cancellationToken);
@@ -74,7 +74,7 @@ internal sealed class PostgresHostFetchStore(
         {
             await using var command = new NpgsqlCommand(
                 """
-                UPDATE harvest_host_state SET next_allowed_at=$2, retry_after_until=$3, paused_until=$4, pause_reason=$5,
+                UPDATE scfd.host_state SET next_allowed_at=$2, retry_after_until=$3, paused_until=$4, pause_reason=$5,
                     consecutive_failures=$6, adaptive_delay_ms=$7, robots_body=$8, robots_status=$9, robots_cached_at=$10,
                     robots_origin=$11, crawl_delay_s=$12, updated_at=now() WHERE host_key=$1
                 """, connection);
@@ -95,7 +95,7 @@ internal sealed class PostgresHostFetchStore(
 
         public async Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
         {
-            await using var command = new NpgsqlCommand("SELECT etag, last_modified, body, content_type FROM harvest_fetch_validators WHERE url=$1", connection);
+            await using var command = new NpgsqlCommand("SELECT etag, last_modified, body, content_type FROM scfd.fetch_validators WHERE url=$1", connection);
             command.Parameters.AddWithValue(url);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
@@ -110,7 +110,7 @@ internal sealed class PostgresHostFetchStore(
         {
             await using var command = new NpgsqlCommand(
                 """
-                INSERT INTO harvest_fetch_validators(url, etag, last_modified, body, content_type, updated_at) VALUES ($1,$2,$3,$4,$5,now())
+                INSERT INTO scfd.fetch_validators(url, etag, last_modified, body, content_type, updated_at) VALUES ($1,$2,$3,$4,$5,now())
                 ON CONFLICT(url) DO UPDATE SET etag=EXCLUDED.etag, last_modified=EXCLUDED.last_modified,
                     body=EXCLUDED.body, content_type=EXCLUDED.content_type, updated_at=EXCLUDED.updated_at
                 """, connection);

@@ -20,11 +20,11 @@ internal static class SourceHealthSql
         await using var command = PostSql.Command(connection, null, """
             SELECT h.host_key,h.min_delay_ms,h.paused_until,h.pause_reason,h.consecutive_failures,
                 l.paused_until,l.reason,COALESCE(l.failures,0)
-            FROM harvest_host_state h
+            FROM scfd.host_state h
             LEFT JOIN LATERAL (
                 SELECT max(paused_until) AS paused_until,max(consecutive_failures) AS failures,
                     (array_agg(last_challenge_kind ORDER BY paused_until DESC NULLS LAST))[1] AS reason
-                FROM harvest_host_lane WHERE host_key=h.host_key
+                FROM scfd.host_lane WHERE host_key=h.host_key
             ) l ON true
             WHERE h.host_key=ANY(@hosts)
             """, ("hosts", hosts.ToArray()));
@@ -52,7 +52,7 @@ internal static class SourceHealthSql
         var refusals = new Dictionary<Guid, SourceRefusalModel>();
         await using var command = PostSql.Command(connection, null, """
             SELECT DISTINCT ON (p.source_id) p.source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome,r.message
-            FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id
+            FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE p.source_id=ANY(@sources) AND r.fetch_outcome=ANY(@outcomes)
             ORDER BY p.source_id,r.queued_at DESC,r.id DESC
             """, ("sources", sources.ToArray()),

@@ -10,7 +10,8 @@ using WoW.Two.Sdk.Beta.Be.Testing.Data.Migrations.Lint;
 namespace Harvest.Tests.Migrations;
 
 /// <summary>The module's migration set over a fresh PostgreSQL database: apply, idempotency, the Apply → Rollback → Apply
-/// round trip, the be sdk lint from 011 on, and the shape SQL 001, 002, 006, 011, 012, 013, 014, 015, 016, 017, 018, 019, 020 and 021 promise the lanes.</summary>
+/// round trip, the be sdk lint from 011 on, and the shape SQL 001, 002, 006, 011, 012, 013, 014, 015, 016, 017, 018, 019, 020, 021
+/// and 032 promise the lanes. From 032 on the tables sit in the schema scfd; below it, in public under the harvest_ names.</summary>
 public sealed class MigrationTests : IAsyncLifetime
 {
     /// <summary>Holds every migration of the set, in order.</summary>
@@ -20,27 +21,27 @@ public sealed class MigrationTests : IAsyncLifetime
             "013-post-extractions", "014-entities", "015-entity-events", "016-model-processing", "017-processing-reruns",
             "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates",
             "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
-            "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index"];
+            "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
         "'rung', 'rung_since', 'probe_due_at', 'cost_per_success_usd', 'egress', 'egress_lease_id', 'session_lease_id'";
 
-    /// <summary>Holds every table the set creates, partitions aside; 002 drops none.</summary>
+    /// <summary>Holds every table the set creates, partitions aside, where 032 leaves it; 002 drops none.</summary>
     private static readonly string[] Tables =
     [
-        "harvest_api_keys", "harvest_captures", "harvest_check_policies", "harvest_containers", "harvest_enumerations",
-        "harvest_fetch_validators", "harvest_host_lane", "harvest_host_policies", "harvest_host_state", "harvest_link_check_log", "harvest_link_events",
-        "harvest_link_readings", "harvest_link_schedule", "harvest_pipelines", "harvest_post_links", "harvest_post_texts",
-        "harvest_posts", "harvest_post_duplicates", "harvest_post_embeddings", "harvest_post_merges", "harvest_post_keep_apart",
-        "harvest_search_snapshots", "harvest_search_matches",
-        "harvest_post_revisions", "harvest_retention_policies", "harvest_runs",
-        "harvest_schedules", "harvest_source_assets", "harvest_source_groups", "harvest_source_scopes",
-        "harvest_sources", "harvest_subscription_event", "harvest_subscriptions", "harvest_tenants", "harvest_usage",
-        "harvest_work_item", "harvest_discoveries", "harvest_discovery_scopes", "harvest_catalog_pages",
-        "harvest_processing_results", "harvest_step_attempts", "harvest_taxonomy_nodes", "harvest_post_tags", "harvest_post_work",
-        "harvest_post_extractions", "harvest_entities", "harvest_entity_occurrences", "harvest_entity_relations",
-        "harvest_entity_keep_apart", "harvest_entity_flags", "harvest_entity_events", "harvest_processing_runs", "harvest_subscription_selectors", "harvest_catalog_sources", "harvest_source_image_policy",
+        "scfd.api_keys", "scfd.captures", "scfd.check_policies", "scfd.containers", "scfd.enumerations",
+        "scfd.fetch_validators", "scfd.host_lane", "scfd.host_policies", "scfd.host_state", "scfd.link_check_log", "scfd.link_events",
+        "scfd.link_readings", "scfd.link_schedule", "scfd.pipelines", "scfd.post_links", "scfd.post_texts",
+        "scfd.posts", "scfd.post_duplicates", "scfd.post_embeddings", "scfd.post_merges", "scfd.post_keep_apart",
+        "scfd.search_snapshots", "scfd.search_matches",
+        "scfd.post_revisions", "scfd.retention_policies", "scfd.runs",
+        "scfd.schedules", "scfd.source_assets", "scfd.source_groups", "scfd.source_scopes",
+        "scfd.sources", "scfd.subscription_event", "scfd.subscriptions", "scfd.tenants", "scfd.usage",
+        "scfd.work_item", "scfd.discoveries", "scfd.discovery_scopes", "scfd.catalog_pages",
+        "scfd.processing_results", "scfd.step_attempts", "scfd.taxonomy_nodes", "scfd.post_tags", "scfd.post_work",
+        "scfd.post_extractions", "scfd.entities", "scfd.entity_occurrences", "scfd.entity_relations",
+        "scfd.entity_keep_apart", "scfd.entity_flags", "scfd.entity_events", "scfd.processing_runs", "scfd.subscription_selectors", "scfd.catalog_sources", "scfd.source_image_policy",
     ];
 
     /// <summary>The last ordinal applied before the lint ran in this tier.</summary>
@@ -75,7 +76,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         applied.Should().Equal(Migrations);
         (await HarvestTablesAsync()).Should().BeEquivalentTo(Tables);
-        (await ScalarAsync<string[]>("SELECT post_presets FROM harvest_source_image_policy")).Should()
+        (await ScalarAsync<string[]>("SELECT post_presets FROM scfd.source_image_policy")).Should()
             .Equal("s1", "s2", "s3", "s4", "s5");
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Length);
         Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().BeEmpty();
@@ -87,7 +88,7 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
 
         (await ColumnCountAsync($"column_name IN ({EscalationColumns})")).Should().Be(0);
-        (await ColumnCountAsync("table_name = 'harvest_host_lane' AND column_name IN ('paused_until', 'consecutive_failures', "
+        (await ColumnCountAsync("table_name = 'scfd.host_lane' AND column_name IN ('paused_until', 'consecutive_failures', "
             + "'last_challenge_kind', 'max_concurrency', 'in_flight')")).Should().Be(5);
         (await ConstraintAsync("ck_harvest_usage_meter")).Should().NotContain("solves").And.NotContain("egress").And.Contain("render_seconds");
         (await ConstraintAsync("ck_harvest_work_item_route")).Should().NotContain("account").And.Contain("render");
@@ -99,12 +100,14 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
 
-        (await ScalarAsync<string>("SELECT partstrat::text FROM pg_partitioned_table WHERE partrelid = 'harvest_captures'::regclass")).Should().Be("r");
-        (await ScalarAsync<long>("SELECT count(*) FROM pg_inherits WHERE inhparent = 'harvest_captures'::regclass")).Should().Be(5);
-        (await ScalarAsync<bool>("SELECT to_regclass('harvest_captures_default') IS NOT NULL")).Should().BeTrue();
-        (await ScalarAsync<string>("SELECT 'harvest_captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY\"m\"MM')")).Should()
-            .Match(name => name.Length == "harvest_captures_y2026m10".Length);
-        (await ScalarAsync<bool>("SELECT to_regclass('harvest_captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY\"m\"MM')) IS NOT NULL")).Should().BeTrue();
+        (await ScalarAsync<string>("SELECT partstrat::text FROM pg_partitioned_table WHERE partrelid = 'scfd.captures'::regclass")).Should().Be("r");
+        (await ScalarAsync<long>("SELECT count(*) FROM pg_inherits WHERE inhparent = 'scfd.captures'::regclass")).Should().Be(5);
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.captures_default') IS NOT NULL")).Should().BeTrue();
+        (await ScalarAsync<string>("SELECT 'scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY\"m\"MM')")).Should()
+            .Match(name => name.Length == "scfd.captures_y2026m10".Length);
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY\"m\"MM')) IS NOT NULL")).Should().BeTrue();
+        (await ScalarAsync<long>("SELECT count(*) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = 'scfd.captures'::regclass "
+            + "AND c.relnamespace = 'scfd'::regnamespace AND c.relname LIKE 'captures\\_%'")).Should().Be(5, "032 moves and renames every partition");
     }
 
     [Fact]
@@ -114,8 +117,8 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_harvest_post_texts_match'")).Should().Contain("gin_trgm_ops");
         (await ScalarAsync<int>("SELECT array_length(show_trgm('привет'), 1)")).Should().BePositive();
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_retention_policies")).Should().Be(6);
-        (await ScalarAsync<string>("SELECT string_agg(key, ',' ORDER BY key) FROM harvest_check_policies")).Should().Be("none,web-direct");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.retention_policies")).Should().Be(6);
+        (await ScalarAsync<string>("SELECT string_agg(key, ',' ORDER BY key) FROM scfd.check_policies")).Should().Be("none,web-direct");
     }
 
     [Fact]
@@ -136,6 +139,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT to_regclass('harvest_migration_history_events') IS NOT NULL"))
             .Should().BeTrue("the SDK keeps its append-only migration audit after a rollback");
         (await ScalarAsync<bool>("SELECT to_regproc('harvest_ensure_capture_partitions') IS NULL")).Should().BeTrue();
+        (await ScalarAsync<bool>("SELECT to_regnamespace('scfd') IS NULL")).Should().BeTrue("032's rollback drops the schema it emptied");
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations);
         (await HarvestTablesAsync()).Should().BeEquivalentTo(Tables);
@@ -154,16 +158,16 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), staged = Guid.NewGuid(), legacy = Guid.NewGuid();
         Guid pending = Guid.NewGuid(), finished = Guid.NewGuid(), queued = Guid.NewGuid();
         await ExecuteAsync($$"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{{source}}','{{pool}}','site','www.afisha.uz','whole','complete','own_fetch',now(),now());
-            INSERT INTO harvest_pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
             VALUES('{{staged}}','{{pool}}','{{source}}','staged','active',now(),now()),
                   ('{{legacy}}','{{pool}}','{{source}}','legacy','active',now(),now());
-            INSERT INTO harvest_schedules(id,container_id,pipeline_id,kind,mode,created_at,stage_options)
+            INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,created_at,stage_options)
             VALUES(gen_random_uuid(),'{{pool}}','{{staged}}','discover','manual',now(),'{"batchSize":5}'),
                   (gen_random_uuid(),'{{pool}}','{{legacy}}','discover','manual',now(),NULL);
-            INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,frozen)
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,frozen)
             VALUES('{{pending}}','{{pool}}','{{staged}}','discover','manual',now(),now(),'queued',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
                   ('{{finished}}','{{pool}}','{{staged}}','discover','manual',now()-interval '1 day',now(),'completed',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
                   ('{{queued}}','{{pool}}','{{legacy}}','discover','manual',now(),now(),'queued','{}');
@@ -183,23 +187,23 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Guid pool = Guid.NewGuid(), other = Guid.NewGuid(), group = Guid.NewGuid(), source = Guid.NewGuid();
         await ExecuteAsync($"""
-            INSERT INTO harvest_tenants(id,slug,name,created_at) VALUES('{other}','other','Other',now());
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{pool}','pool',now());
-            INSERT INTO harvest_containers(id,kind,tenant_id,created_at) VALUES('{other}','private','{other}',now());
-            INSERT INTO harvest_source_groups(id,container_id,name,created_at) VALUES('{group}','{pool}','Afisha',now());
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,group_id,display_name)
+            INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{other}','other','Other',now());
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{pool}','pool',now());
+            INSERT INTO scfd.containers(id,kind,tenant_id,created_at) VALUES('{other}','private','{other}',now());
+            INSERT INTO scfd.source_groups(id,container_id,name,created_at) VALUES('{group}','{pool}','Afisha',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,group_id,display_name)
             VALUES('{source}','{pool}','site','www.afisha.uz','whole','complete','own_fetch',now(),now(),'{group}','Afisha.uz');
             """);
 
-        (await ScalarAsync<string>($"SELECT display_name FROM harvest_sources WHERE id='{source}'")).Should().Be("Afisha.uz");
+        (await ScalarAsync<string>($"SELECT display_name FROM scfd.sources WHERE id='{source}'")).Should().Be("Afisha.uz");
 
-        await FailsAsync($"INSERT INTO harvest_source_groups(id,container_id,name,created_at) VALUES(gen_random_uuid(),'{pool}','AFISHA',now())",
+        await FailsAsync($"INSERT INTO scfd.source_groups(id,container_id,name,created_at) VALUES(gen_random_uuid(),'{pool}','AFISHA',now())",
             "ux_harvest_source_groups_name");
         await FailsAsync($"""
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,group_id)
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,group_id)
             VALUES(gen_random_uuid(),'{other}','site','voyage.uz','whole','complete','own_fetch',now(),now(),'{group}')
             """, "fk_harvest_sources_group");
-        await FailsAsync($"UPDATE harvest_sources SET display_name='' WHERE id='{source}'", "ck_harvest_sources_display_name");
+        await FailsAsync($"UPDATE scfd.sources SET display_name='' WHERE id='{source}'", "ck_harvest_sources_display_name");
 
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'pk_harvest_post_revisions'")).Should().Contain("(post_id, revision)");
     }
@@ -237,9 +241,10 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>(validity)).Should().BeFalse();
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(28));
-        (await ScalarAsync<bool>(validity)).Should().BeTrue();
-        (await ScalarAsync<string>($"SELECT pg_get_indexdef('{indexName}'::regclass)")).Should().Contain("request_hash, reusable_until DESC");
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_search_snapshots")).Should().Be(2);
+        // 032 moves the index with its table into scfd; its name keeps the prefix.
+        (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = 'scfd.{indexName}'::regclass")).Should().BeTrue();
+        (await ScalarAsync<string>($"SELECT pg_get_indexdef('scfd.{indexName}'::regclass)")).Should().Contain("request_hash, reusable_until DESC");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.search_snapshots")).Should().Be(2);
     }
 
     [Fact]
@@ -247,14 +252,14 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
 
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_taxonomy_nodes WHERE tier = 1 AND active")).Should().Be(34);
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_taxonomy_nodes")).Should().Be(657);
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_taxonomy_nodes WHERE key IN ('events', 'genres', 'sensitive-topics')")).Should().Be(0);
-        (await ScalarAsync<string>("SELECT label FROM harvest_taxonomy_nodes WHERE key = 'style-fashion/womens-fashion'")).Should().Be("Women's Fashion");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.taxonomy_nodes WHERE tier = 1 AND active")).Should().Be(34);
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.taxonomy_nodes")).Should().Be(657);
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.taxonomy_nodes WHERE key IN ('events', 'genres', 'sensitive-topics')")).Should().Be(0);
+        (await ScalarAsync<string>("SELECT label FROM scfd.taxonomy_nodes WHERE key = 'style-fashion/womens-fashion'")).Should().Be("Women's Fashion");
 
-        await FailsAsync("INSERT INTO harvest_taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('textiles', 'style-fashion', 2, 'Textiles', true)",
+        await FailsAsync("INSERT INTO scfd.taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('textiles', 'style-fashion', 2, 'Textiles', true)",
             "ck_harvest_taxonomy_nodes_parent");
-        await ExecuteAsync("INSERT INTO harvest_taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('style-fashion/textiles', 'style-fashion', 2, 'Textiles', true)");
+        await ExecuteAsync("INSERT INTO scfd.taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('style-fashion/textiles', 'style-fashion', 2, 'Textiles', true)");
 
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'pk_harvest_post_tags'")).Should().Contain("(post_id, content_hash)");
         (await ConstraintAsync("ck_harvest_post_tags_entity_type")).Should().Contain("unsure");
@@ -294,16 +299,16 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT convalidated FROM pg_constraint WHERE conname = 'ck_harvest_post_work_kind'")).Should().BeTrue();
         Guid pool = Guid.NewGuid(), entity = Guid.NewGuid();
         await ExecuteAsync($"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{pool}','pool',now());
-            INSERT INTO harvest_entities(id,container_id,entity_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{pool}','pool',now());
+            INSERT INTO scfd.entities(id,container_id,entity_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
             VALUES('{entity}','{pool}','event','Tashkent Fashion Week','fashion tashkent week',now(),now(),now(),now());
             """);
         await FailsAsync($"""
-            INSERT INTO harvest_entity_occurrences(id,entity_id,label,starts,precision,certainty,predicted,created_at,updated_at)
+            INSERT INTO scfd.entity_occurrences(id,entity_id,label,starts,precision,certainty,predicted,created_at,updated_at)
             VALUES(gen_random_uuid(),'{entity}','2027','2027-10-18','day','stated',true,now(),now())
             """, "ck_harvest_entity_occurrences_predicted");
         await FailsAsync($"""
-            INSERT INTO harvest_entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at) VALUES('{pool}','{entity}','{entity}',now())
+            INSERT INTO scfd.entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at) VALUES('{pool}','{entity}','{entity}',now())
             """, "ck_harvest_entity_keep_apart_order");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 13, CancellationToken.None)).Should().Equal(Migrations.Skip(13).Reverse());
@@ -318,26 +323,26 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_harvest_entity_events_cursor'"))
             .Should().Contain("(container_id, tx, id)");
-        (await ScalarAsync<string>("SELECT data_type FROM information_schema.columns WHERE table_name = 'harvest_entity_events' AND column_name = 'tx'"))
+        (await ScalarAsync<string>("SELECT data_type FROM information_schema.columns WHERE table_schema = 'scfd' AND table_name = 'entity_events' AND column_name = 'tx'"))
             .Should().Be("xid8");
         (await ConstraintAsync("ck_harvest_entity_events_type")).Should().Contain("occurrence.predicted").And.Contain("entity.split");
         Guid pool = Guid.NewGuid(), entity = Guid.NewGuid();
         await ExecuteAsync($"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{pool}','pool',now());
-            INSERT INTO harvest_entities(id,container_id,entity_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{pool}','pool',now());
+            INSERT INTO scfd.entities(id,container_id,entity_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
             VALUES('{entity}','{pool}','event','Tashkent Fashion Week','fashion tashkent week',now(),now(),now(),now());
-            INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
+            INSERT INTO scfd.entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
             VALUES(gen_random_uuid(),'{pool}','{entity}','event','entity.created',now());
             """);
 
-        (await ScalarAsync<string>("SELECT payload::text FROM harvest_entity_events")).Should().Be("{}");
+        (await ScalarAsync<string>("SELECT payload::text FROM scfd.entity_events")).Should().Be("{}");
 
         await FailsAsync($"""
-            INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
+            INSERT INTO scfd.entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
             VALUES(gen_random_uuid(),'{pool}','{entity}','event','post.new',now())
             """, "ck_harvest_entity_events_type");
         await FailsAsync($"""
-            INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
+            INSERT INTO scfd.entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
             VALUES(gen_random_uuid(),'{pool}',gen_random_uuid(),'event','entity.created',now())
             """, "fk_harvest_entity_events_entity");
 
@@ -361,26 +366,26 @@ public sealed class MigrationTests : IAsyncLifetime
             """);
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(15));
-        (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{open}'")).Should().Be("auto");
-        (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{closed}'")).Should().Be("off");
+        (await ScalarAsync<string>($"SELECT model_processing FROM scfd.sources WHERE id='{open}'")).Should().Be("auto");
+        (await ScalarAsync<string>($"SELECT model_processing FROM scfd.sources WHERE id='{closed}'")).Should().Be("off");
 
-        await FailsAsync($"UPDATE harvest_sources SET model_processing='sometimes' WHERE id='{open}'", "ck_harvest_sources_model_processing");
+        await FailsAsync($"UPDATE scfd.sources SET model_processing='sometimes' WHERE id='{open}'", "ck_harvest_sources_model_processing");
         Guid raw = Guid.NewGuid();
         await ExecuteAsync($"""
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{raw}','{pool}','site','raw.example','whole','complete','own_fetch',now(),now())
             """);
 
-        (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{raw}'")).Should()
+        (await ScalarAsync<string>($"SELECT model_processing FROM scfd.sources WHERE id='{raw}'")).Should()
             .Be("off", "a row inserted without a mode never starts sending posts to a model");
 
-        await ExecuteAsync($"UPDATE harvest_sources SET model_processing='manual',ai_allowed=false WHERE id='{open}'");
+        await ExecuteAsync($"UPDATE scfd.sources SET model_processing='manual',ai_allowed=false WHERE id='{open}'");
 
-        (await ColumnCountAsync("table_name = 'harvest_post_work' AND column_name IN ('run_id', 'explicit')")).Should().Be(2);
+        (await ColumnCountAsync("table_name = 'scfd.post_work' AND column_name IN ('run_id', 'explicit')")).Should().Be(2);
 
-        await FailsAsync("INSERT INTO harvest_processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{post-tags}','some',now())",
+        await FailsAsync("INSERT INTO scfd.processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{post-tags}','some',now())",
             "ck_harvest_processing_runs_scope");
-        await FailsAsync("INSERT INTO harvest_processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{rental-terms}','all',now())",
+        await FailsAsync("INSERT INTO scfd.processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{rental-terms}','all',now())",
             "ck_harvest_processing_runs_use_cases");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 15, CancellationToken.None)).Should().Equal(Migrations.Skip(15).Reverse());
@@ -395,52 +400,52 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Guid tenant = Guid.NewGuid(), pool = Guid.NewGuid(), selector = Guid.NewGuid(), tag = Guid.NewGuid(), other = Guid.NewGuid();
         await ExecuteAsync($$"""
-            INSERT INTO harvest_tenants(id,slug,name,created_at) VALUES('{{tenant}}','events','Events',now());
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
+            INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{{tenant}}','events','Events',now());
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
             VALUES('{{selector}}','{{tenant}}','{{pool}}','selector','pull','ocharo-events','{"entityTypes":["event"]}',1,now());
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,created_at) VALUES('{{tag}}','{{tenant}}','{{pool}}','tag','pull',now());
-            INSERT INTO harvest_subscription_selectors(subscription_id,version,selector,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,created_at) VALUES('{{tag}}','{{tenant}}','{{pool}}','tag','pull',now());
+            INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,created_at)
             VALUES('{{selector}}',1,'{"entityTypes":["event"]}',now());
-            INSERT INTO harvest_subscription_event(subscription_id,event_id,item_id,type,occurred_at,matched)
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,matched)
             VALUES('{{selector}}',gen_random_uuid(),'item-1','post.new',now(),'{"selectorVersion":1,"verdict":"match","clauses":[],"context":{} }');
             """);
 
         (await ConstraintAsync("ck_harvest_subscriptions_kind")).Should().Contain("selector");
 
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,selector,selector_version,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,selector,selector_version,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','{}',1,now())
             """, "ck_harvest_subscriptions_selector");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','without-selector',now())
             """, "ck_harvest_subscriptions_selector");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,filter_key,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,filter_key,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','with-filter','{}',1,'a-filter',now())
             """, "ck_harvest_subscriptions_selector");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','tag','pull','Not A Slug',now())
             """, "ck_harvest_subscriptions_name");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','ocharo-events','{}',1,now())
             """, "ux_harvest_subscriptions_tenant_name");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','bad-version','{}',0,now())
             """, "ck_harvest_subscriptions_selector");
-        await FailsAsync($"INSERT INTO harvest_subscription_selectors(subscription_id,version,selector,created_at) VALUES('{selector}',1,'{{}}',now())",
+        await FailsAsync($"INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,created_at) VALUES('{selector}',1,'{{}}',now())",
             "pk_harvest_subscription_selectors");
         await FailsAsync($$"""
-            INSERT INTO harvest_subscription_event(subscription_id,event_id,item_id,type,occurred_at,matched)
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,matched)
             VALUES('{{selector}}',gen_random_uuid(),'item-2','post.new',now(),'[]')
             """, "ck_harvest_subscription_event_matched");
-        await ExecuteAsync($"UPDATE harvest_subscriptions SET state='archived' WHERE id='{selector}'");
+        await ExecuteAsync($"UPDATE scfd.subscriptions SET state='archived' WHERE id='{selector}'");
         await ExecuteAsync($$"""
-            INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
+            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,kind,mode,name,selector,selector_version,created_at)
             VALUES('{{other}}','{{tenant}}','{{pool}}','selector','pull','ocharo-events','{}',1,now())
             """);
 
@@ -456,7 +461,7 @@ public sealed class MigrationTests : IAsyncLifetime
             .Should().BeTrue();
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(17));
-        (await ScalarAsync<bool>("SELECT to_regclass('harvest_subscription_selectors') IS NOT NULL")).Should().BeTrue();
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.subscription_selectors') IS NOT NULL")).Should().BeTrue();
     }
 
     [Fact]
@@ -465,21 +470,21 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Guid pool = Guid.NewGuid(), keyed = Guid.NewGuid(), manual = Guid.NewGuid();
         await ExecuteAsync($$"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,catalog_key)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at,catalog_key)
             VALUES('{{keyed}}','{{pool}}','site','afisha.uz','whole','complete','own_fetch',now(),now(),'ocharo.afisha');
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{{manual}}','{{pool}}','site','by-hand.example','whole','complete','own_fetch',now(),now());
-            INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES('ocharo.afisha',false,'operator-key');
+            INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES('ocharo.afisha',false,'operator-key');
             """);
 
-        (await ScalarAsync<bool>("SELECT changed_at <= now() FROM harvest_catalog_sources WHERE key='ocharo.afisha'")).Should().BeTrue("changed_at defaults to now()");
-        (await ScalarAsync<string>($"SELECT catalog_key FROM harvest_sources WHERE id='{keyed}'")).Should().Be("ocharo.afisha");
-        (await ScalarAsync<bool>($"SELECT catalog_key IS NULL FROM harvest_sources WHERE id='{manual}'")).Should().BeTrue("a source registered by hand stays outside the catalog");
+        (await ScalarAsync<bool>("SELECT changed_at <= now() FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeTrue("changed_at defaults to now()");
+        (await ScalarAsync<string>($"SELECT catalog_key FROM scfd.sources WHERE id='{keyed}'")).Should().Be("ocharo.afisha");
+        (await ScalarAsync<bool>($"SELECT catalog_key IS NULL FROM scfd.sources WHERE id='{manual}'")).Should().BeTrue("a source registered by hand stays outside the catalog");
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_harvest_sources_catalog_key'")).Should().Contain("catalog_key");
 
-        await FailsAsync("INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES('ocharo.afisha',true,'setup')", "pk_harvest_catalog_sources");
-        await FailsAsync("INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES('ocharo.anons',true,'')", "ck_harvest_catalog_sources_changed_by");
+        await FailsAsync("INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES('ocharo.afisha',true,'setup')", "pk_harvest_catalog_sources");
+        await FailsAsync("INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES('ocharo.anons',true,'')", "ck_harvest_catalog_sources_changed_by");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 18, CancellationToken.None)).Should().Equal(Migrations.Skip(18).Reverse());
         (await ScalarAsync<bool>("SELECT to_regclass('harvest_catalog_sources') IS NULL AND to_regclass('ix_harvest_sources_catalog_key') IS NULL")).Should().BeTrue();
@@ -487,8 +492,8 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_sources")).Should().Be(2, "the rollback forgets the choices, never the sources");
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(18));
-        (await ScalarAsync<bool>("SELECT to_regclass('harvest_catalog_sources') IS NOT NULL")).Should().BeTrue();
-        (await ColumnCountAsync("table_name = 'harvest_sources' AND column_name = 'catalog_key'")).Should().Be(1);
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.catalog_sources') IS NOT NULL")).Should().BeTrue();
+        (await ColumnCountAsync("table_name = 'scfd.sources' AND column_name = 'catalog_key'")).Should().Be(1);
     }
 
     [Fact]
@@ -497,26 +502,26 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), copied = Guid.NewGuid(), queued = Guid.NewGuid(), file = Guid.NewGuid();
         await ExecuteAsync($$"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{{source}}','{{pool}}','site','assets.example','whole','complete','own_fetch',now(),now());
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
             VALUES('{{copied}}','{{source}}','image','https://assets.example/a.png','{{file}}',1234,'copied',now());
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url) VALUES('{{queued}}','{{source}}','image','https://assets.example/b.png');
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url) VALUES('{{queued}}','{{source}}','image','https://assets.example/b.png');
             """);
 
-        (await ColumnCountAsync("table_name = 'harvest_source_assets' AND column_name IN ('bytes', 'outcome', 'finished_at') AND is_nullable = 'YES'")).Should().Be(3);
-        (await ScalarAsync<bool>($"SELECT bytes IS NULL AND outcome IS NULL AND finished_at IS NULL FROM harvest_source_assets WHERE id='{queued}'"))
+        (await ColumnCountAsync("table_name = 'scfd.source_assets' AND column_name IN ('bytes', 'outcome', 'finished_at') AND is_nullable = 'YES'")).Should().Be(3);
+        (await ScalarAsync<bool>($"SELECT bytes IS NULL AND outcome IS NULL AND finished_at IS NULL FROM scfd.source_assets WHERE id='{queued}'"))
             .Should().BeTrue("a copy made before the release, or not yet tried, stays unrecorded");
 
-        await FailsAsync($"UPDATE harvest_source_assets SET bytes=-1 WHERE id='{queued}'", "ck_harvest_source_assets_bytes");
+        await FailsAsync($"UPDATE scfd.source_assets SET bytes=-1 WHERE id='{queued}'", "ck_harvest_source_assets_bytes");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 19, CancellationToken.None)).Should().Equal(Migrations.Skip(19).Reverse());
         (await ColumnCountAsync("table_name = 'harvest_source_assets' AND column_name IN ('bytes', 'outcome', 'finished_at')")).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets WHERE file_id IS NOT NULL")).Should().Be(1, "the rollback forgets the records, never the copies");
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(19));
-        (await ScalarAsync<bool>($"SELECT bytes IS NULL AND outcome IS NULL FROM harvest_source_assets WHERE id='{copied}'")).Should().BeTrue();
+        (await ScalarAsync<bool>($"SELECT bytes IS NULL AND outcome IS NULL FROM scfd.source_assets WHERE id='{copied}'")).Should().BeTrue();
     }
 
     [Fact]
@@ -539,21 +544,21 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(20));
 
         await ExecuteAsync($$"""
-            INSERT INTO harvest_pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
             VALUES('{{created}}','{{pool}}','{{source}}','created','active',now(),now())
             """);
 
-        (await ColumnCountAsync("table_name = 'harvest_pipelines' AND column_name IN ('auto_off_after', 'failures_since', 'auto_off_at', "
+        (await ColumnCountAsync("table_name = 'scfd.pipelines' AND column_name IN ('auto_off_after', 'failures_since', 'auto_off_at', "
             + "'auto_off_run_id', 'auto_off_failures', 'auto_off_reason') AND is_nullable = 'YES'")).Should().Be(6);
-        (await ScalarAsync<bool>($"SELECT failures_since IS NOT NULL AND auto_off_after IS NULL AND auto_off_at IS NULL FROM harvest_pipelines WHERE id='{existing}'"))
+        (await ScalarAsync<bool>($"SELECT failures_since IS NOT NULL AND auto_off_after IS NULL AND auto_off_at IS NULL FROM scfd.pipelines WHERE id='{existing}'"))
             .Should().BeTrue("runs from before the release never count");
-        (await ScalarAsync<bool>($"SELECT failures_since IS NULL FROM harvest_pipelines WHERE id='{created}'"))
+        (await ScalarAsync<bool>($"SELECT failures_since IS NULL FROM scfd.pipelines WHERE id='{created}'"))
             .Should().BeTrue("a new pipeline counts all of its runs");
 
-        await FailsAsync($"UPDATE harvest_pipelines SET auto_off_after=-1 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
-        await FailsAsync($"UPDATE harvest_pipelines SET auto_off_after=1001 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
-        await ExecuteAsync($"UPDATE harvest_pipelines SET auto_off_after=0 WHERE id='{existing}'");
-        await ExecuteAsync($"UPDATE harvest_pipelines SET auto_off_after=1000 WHERE id='{existing}'");
+        await FailsAsync($"UPDATE scfd.pipelines SET auto_off_after=-1 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
+        await FailsAsync($"UPDATE scfd.pipelines SET auto_off_after=1001 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
+        await ExecuteAsync($"UPDATE scfd.pipelines SET auto_off_after=0 WHERE id='{existing}'");
+        await ExecuteAsync($"UPDATE scfd.pipelines SET auto_off_after=1000 WHERE id='{existing}'");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 20, CancellationToken.None)).Should().Equal(Migrations.Skip(20).Reverse());
         (await ColumnCountAsync("table_name = 'harvest_pipelines' AND column_name IN ('auto_off_after', 'failures_since', 'auto_off_at', "
@@ -562,7 +567,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_schedules")).Should().Be(1);
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(20));
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_pipelines WHERE failures_since IS NOT NULL")).Should().Be(2);
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.pipelines WHERE failures_since IS NOT NULL")).Should().Be(2);
     }
 
     [Fact]
@@ -582,24 +587,24 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(27));
 
         await ExecuteAsync($$"""
-            INSERT INTO harvest_source_groups(id,container_id,name,short_name,created_at) VALUES('{{created}}','{{pool}}','ANONS Uzbekistan','ANONS Uzb',now());
+            INSERT INTO scfd.source_groups(id,container_id,name,short_name,created_at) VALUES('{{created}}','{{pool}}','ANONS Uzbekistan','ANONS Uzb',now());
             """);
 
-        (await ColumnCountAsync("table_name = 'harvest_source_groups' AND column_name = 'short_name' AND data_type = 'text' AND is_nullable = 'YES'"))
+        (await ColumnCountAsync("table_name = 'scfd.source_groups' AND column_name = 'short_name' AND data_type = 'text' AND is_nullable = 'YES'"))
             .Should().Be(1);
-        (await ScalarAsync<bool>($"SELECT short_name IS NULL FROM harvest_source_groups WHERE id='{existing}'")).Should().BeTrue("a group from before has none");
-        (await ScalarAsync<string>($"SELECT short_name FROM harvest_source_groups WHERE id='{created}'")).Should().Be("ANONS Uzb");
+        (await ScalarAsync<bool>($"SELECT short_name IS NULL FROM scfd.source_groups WHERE id='{existing}'")).Should().BeTrue("a group from before has none");
+        (await ScalarAsync<string>($"SELECT short_name FROM scfd.source_groups WHERE id='{created}'")).Should().Be("ANONS Uzb");
 
-        await FailsAsync($"UPDATE harvest_source_groups SET short_name='' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
-        await FailsAsync($"UPDATE harvest_source_groups SET short_name='{new string('s', 41)}' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
-        await ExecuteAsync($"UPDATE harvest_source_groups SET short_name='{new string('s', 40)}' WHERE id='{existing}'");
+        await FailsAsync($"UPDATE scfd.source_groups SET short_name='' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
+        await FailsAsync($"UPDATE scfd.source_groups SET short_name='{new string('s', 41)}' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
+        await ExecuteAsync($"UPDATE scfd.source_groups SET short_name='{new string('s', 40)}' WHERE id='{existing}'");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 27, CancellationToken.None)).Should().Equal(Migrations.Skip(27).Reverse());
         (await ColumnCountAsync("table_name = 'harvest_source_groups' AND column_name = 'short_name'")).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_source_groups")).Should().Be(2, "the rollback forgets the short names, never the groups");
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(27));
-        (await ScalarAsync<long>("SELECT count(*) FROM harvest_source_groups WHERE short_name IS NULL")).Should().Be(2);
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.source_groups WHERE short_name IS NULL")).Should().Be(2);
     }
 
     [Fact]
@@ -614,26 +619,28 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($$"""
-            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
-            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{{source}}','{{pool}}','site','www.afisha.uz','whole','complete','own_fetch',now(),now());
-            INSERT INTO harvest_pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
             VALUES('{{pipeline}}','{{pool}}','{{source}}','*','active',now(),now());
-            INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
             SELECT gen_random_uuid(),'{{pool}}','{{pipeline}}','capture','schedule',now() - make_interval(mins => n),now(),'completed'
             FROM generate_series(1, 3) AS n;
             """);
 
         (await DefinitionAsync(keyset)).Should().Contain("(pipeline_id, queued_at DESC, id DESC)");
         (await DefinitionAsync(previous)).Should().BeEmpty("030 drops the index its keyset index leads with");
-        (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = '{keyset}'::regclass")).Should().BeTrue();
+        (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = 'scfd.{keyset}'::regclass")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 29, CancellationToken.None)).Should().Equal("031-run-finished-index", "030-run-history-keyset");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 29, CancellationToken.None)).Should()
+            .Equal("032-scfd-schema", "031-run-finished-index", "030-run-history-keyset");
         (await DefinitionAsync(previous)).Should().Contain("(pipeline_id, queued_at DESC)");
         (await DefinitionAsync(keyset)).Should().BeEmpty();
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(3, "the rollback changes the indexes, never the runs");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("030-run-history-keyset", "031-run-finished-index");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should()
+            .Equal("030-run-history-keyset", "031-run-finished-index", "032-scfd-schema");
         (await DefinitionAsync(keyset)).Should().Contain("(pipeline_id, queued_at DESC, id DESC)");
         (await DefinitionAsync(previous)).Should().BeEmpty();
     }
@@ -653,16 +660,19 @@ public sealed class MigrationTests : IAsyncLifetime
         failure.Which.ConstraintName.Should().Be(constraint);
     }
 
+    /// <summary>Lists the set's non-partition tables: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named in public below it.</summary>
     private async Task<List<string>> HarvestTablesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
             """
-            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
-              AND c.relname LIKE 'harvest\_%'
-              AND c.relname NOT IN ('harvest_migration_history', 'harvest_migration_history_events')
+            SELECT CASE n.nspname WHEN 'scfd' THEN 'scfd.' || c.relname ELSE c.relname END
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+              AND (n.nspname = 'scfd'
+                   OR n.nspname = 'public' AND c.relname LIKE 'harvest\_%'
+                      AND c.relname NOT IN ('harvest_migration_history', 'harvest_migration_history_events'))
             """, connection);
         var tables = new List<string>();
         await using var reader = await command.ExecuteReaderAsync();
@@ -672,11 +682,18 @@ public sealed class MigrationTests : IAsyncLifetime
         return tables;
     }
 
-    /// <summary>Counts the columns of non-partition <c>harvest_</c> tables that match a condition.</summary>
+    /// <summary>Counts the columns of the set's non-partition tables that match a condition, whose <c>table_name</c> reads as
+    /// <see cref="HarvestTablesAsync"/> names it: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named below it.</summary>
     private Task<long> ColumnCountAsync(string condition) => ScalarAsync<long>(
         $"""
-         SELECT count(*) FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name LIKE 'harvest\_%' AND table_name NOT LIKE 'harvest\_captures\_%' AND {condition}
+         SELECT count(*) FROM (
+             SELECT CASE table_schema WHEN 'scfd' THEN 'scfd.' || table_name ELSE table_name END AS table_name,
+                    column_name, data_type, is_nullable
+             FROM information_schema.columns
+             WHERE table_schema = 'scfd' AND table_name NOT LIKE 'captures\_%'
+                OR table_schema = 'public' AND table_name LIKE 'harvest\_%' AND table_name NOT LIKE 'harvest\_captures\_%'
+         ) columns
+         WHERE {condition}
          """);
 
     /// <summary>Returns a constraint's definition.</summary>

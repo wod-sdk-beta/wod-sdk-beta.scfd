@@ -57,7 +57,7 @@ public sealed class SelectorPostExtractionDemand(
         }
 
         var pairs = new List<PostExtractionWant>();
-        await using (var command = dataSource.CreateCommand("SELECT selector::text FROM harvest_subscriptions WHERE kind='selector' AND state='active' ORDER BY created_at,id"))
+        await using (var command = dataSource.CreateCommand("SELECT selector::text FROM scfd.subscriptions WHERE kind='selector' AND state='active' ORDER BY created_at,id"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 foreach (var (entityType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(0))))

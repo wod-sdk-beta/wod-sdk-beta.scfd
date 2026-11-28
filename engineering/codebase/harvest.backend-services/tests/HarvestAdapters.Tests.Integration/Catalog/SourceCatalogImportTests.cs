@@ -40,14 +40,14 @@ public sealed class SourceCatalogImportTests
         var failure = refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Subject;
         failure.Error.Type.Should().Be(AppErrorType.Forbidden);
         failure.Error.Message.Should().StartWith("source-turned-off");
-        (await host.ScalarAsync<string>("SELECT (SELECT count(*) FROM harvest_captures) || ',' || (SELECT count(*) FROM harvest_posts) || ',' || (SELECT count(*) FROM harvest_post_links)"))
+        (await host.ScalarAsync<string>("SELECT (SELECT count(*) FROM scfd.captures) || ',' || (SELECT count(*) FROM scfd.posts) || ',' || (SELECT count(*) FROM scfd.post_links)"))
             .Should().Be("0,0,0", "a refused import stores nothing");
 
         await host.Scoped<SourceCatalogStore>().SetAsync("marketplace.domtut-uz", true, "subject-1");
 
         Value(await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default));
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(1, "with the entry on, the same import is stored");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1, "with the entry on, the same import is stored");
     }
 
     private static async Task<ImportHost> StartAsync()

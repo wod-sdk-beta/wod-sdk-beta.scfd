@@ -455,7 +455,7 @@ public sealed class EventContractPagesTests
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO harvest_subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,occurred_at)
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,occurred_at)
             VALUES(@subscription,@event,@item,@type,@post,@key,@revision,@at)
             """;
         command.Parameters.AddWithValue("subscription", subscription);
@@ -474,7 +474,7 @@ public sealed class EventContractPagesTests
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
+        command.CommandText = "INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("source", source);
         command.Parameters.AddWithValue("url", url);

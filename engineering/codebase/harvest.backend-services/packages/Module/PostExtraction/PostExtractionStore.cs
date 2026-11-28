@@ -31,8 +31,8 @@ internal sealed record PostExtractionRecord(
     Guid? RunId = null,
     long CostMicroUsd = 0);
 
-/// <summary>Holds the extraction's SQL over <c>harvest_post_extractions</c>, its <c>harvest_post_work</c> kinds and the
-/// done <c>harvest_post_tags</c> answers it reads.</summary>
+/// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its <c>scfd.post_work</c> kinds and the
+/// done <c>scfd.post_tags</c> answers it reads.</summary>
 internal static class PostExtractionStore
 {
     /// <summary>Reads the done tags for a post's content, or null when that content has none.</summary>
@@ -40,7 +40,7 @@ internal static class PostExtractionStore
         byte[] contentHash, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT entity_type,domains::text,about,timeframe,title_en FROM harvest_post_tags
+            SELECT entity_type,domains::text,about,timeframe,title_en FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ("post", postId), ("hash", contentHash));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -74,17 +74,17 @@ internal static class PostExtractionStore
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
         bool force = false) =>
         PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM harvest_posts p
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
+            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
             WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
-              AND (@force OR NOT EXISTS(SELECT 1 FROM harvest_post_extractions e
+              AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
                   WHERE e.post_id=p.id AND e.content_hash=@hash AND e.use_case=@kind AND e.status='done'))
               AND (@explicit AND {PostTagsStore.ModeSql}<>'off' OR NOT @explicit AND {PostTagsStore.AutoSql})
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,harvest_post_work.run_id),
-                explicit=harvest_post_work.explicit OR EXCLUDED.explicit
-            WHERE harvest_post_work.content_hash<>EXCLUDED.content_hash
-               OR @force AND (harvest_post_work.lease_owner IS NULL OR harvest_post_work.lease_until<@now)
+                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
+                explicit=scfd.post_work.explicit OR EXCLUDED.explicit
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
+               OR @force AND (scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now)
             """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId),
             ("run", runId), ("explicit", explicitRow), ("force", force));
 
@@ -95,8 +95,8 @@ internal static class PostExtractionStore
         var claims = new List<PostExtractionClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, """
-            UPDATE harvest_post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id,kind FROM harvest_post_work
+            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
+            FROM (SELECT post_id,kind FROM scfd.post_work
                   WHERE kind=ANY(@kinds) AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id,kind LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=due.kind
@@ -116,8 +116,8 @@ internal static class PostExtractionStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await PostSql.ExecuteAsync(connection, null, """
-            DELETE FROM harvest_post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
-            UPDATE harvest_post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
             """, ct, ("post", claim.PostId), ("kind", claim.UseCase), ("hash", claim.ContentHash));
     }
 
@@ -131,16 +131,16 @@ internal static class PostExtractionStore
     {
         bool done = record.Status == "done" && record.Answer is not null;
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,prompt_hash,
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,prompt_hash,
                 inference_id,model,role,answer,flags,status,error,attempts,created_at,updated_at)
             SELECT p.id,@hash,@useCase,p.container_id,@revision,@promptVersion,@promptHash,@inference,@model,@role,
                 CAST(@answer AS jsonb),CAST(@flags AS jsonb),@status,@error,@attempts,@now,@now
-            FROM harvest_posts p WHERE p.container_id=@container AND p.id=@post
+            FROM scfd.posts p WHERE p.container_id=@container AND p.id=@post
             ON CONFLICT (post_id,content_hash,use_case) DO UPDATE SET revision=EXCLUDED.revision,
                 prompt_version=EXCLUDED.prompt_version,prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,
                 model=EXCLUDED.model,role=EXCLUDED.role,answer=EXCLUDED.answer,flags=EXCLUDED.flags,status=EXCLUDED.status,
                 error=EXCLUDED.error,attempts=EXCLUDED.attempts,updated_at=EXCLUDED.updated_at
-            WHERE harvest_post_extractions.status<>'done' OR EXCLUDED.status='done'
+            WHERE scfd.post_extractions.status<>'done' OR EXCLUDED.status='done'
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("container", record.ContainerId),
             ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
@@ -148,9 +148,9 @@ internal static class PostExtractionStore
             ("flags", PostTagsStore.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM harvest_post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
-            UPDATE harvest_post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
+            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
             """, ct, ("post", record.PostId), ("kind", record.UseCase), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
@@ -172,21 +172,21 @@ internal static class PostExtractionStore
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(entity_type,domain)),
             due AS (
-                SELECT p.id,p.container_id,t.content_hash,'extract-' || t.entity_type AS kind FROM harvest_posts p
-                JOIN harvest_post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
+                SELECT p.id,p.container_id,t.content_hash,'extract-' || t.entity_type AS kind FROM scfd.posts p
+                JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   AND {PostTagsStore.AutoSql}
                   AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.entity_type=t.entity_type
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
-                  AND NOT EXISTS(SELECT 1 FROM harvest_post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
+                  AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
                       AND e.use_case='extract-' || t.entity_type AND e.status='done')
                 ORDER BY p.last_changed_at DESC,p.id LIMIT @limit)
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
             SELECT id,kind,container_id,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE harvest_post_work.lease_owner IS NULL
+            WHERE scfd.post_work.lease_owner IS NULL
             """, ct, ("types", wanted.Select(want => want.EntityType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
             ("since", since), ("limit", limit), ("now", now));
     }
@@ -198,14 +198,14 @@ internal static class PostExtractionStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var statuses = await CountByAsync(connection, """
-            SELECT use_case,status,count(*) FROM harvest_post_extractions WHERE updated_at>=@since GROUP BY 1,2
+            SELECT use_case,status,count(*) FROM scfd.post_extractions WHERE updated_at>=@since GROUP BY 1,2
             """, since, ct);
         var roles = await CountByAsync(connection, """
-            SELECT use_case,role,count(*) FROM harvest_post_extractions WHERE status='done' AND updated_at>=@since GROUP BY 1,2
+            SELECT use_case,role,count(*) FROM scfd.post_extractions WHERE status='done' AND updated_at>=@since GROUP BY 1,2
             """, since, ct);
         var flags = PostExtractionConstants.UseCases.ToDictionary(useCase => useCase, _ => new List<PostTagsFlagCount>(), StringComparer.Ordinal);
         await using (var command = PostSql.Command(connection, null, """
-                         SELECT e.use_case,f->>'field',f->>'proposed',count(*) FROM harvest_post_extractions e,jsonb_array_elements(e.flags) f
+                         SELECT e.use_case,f->>'field',f->>'proposed',count(*) FROM scfd.post_extractions e,jsonb_array_elements(e.flags) f
                          WHERE e.status='done' AND e.updated_at>=@since GROUP BY 1,2,3 ORDER BY 4 DESC,1,2,3 LIMIT 100
                          """, ("since", since)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -216,7 +216,7 @@ internal static class PostExtractionStore
                         Field = reader.GetString(1), Proposed = reader.IsDBNull(2) ? null : reader.GetString(2), Count = reader.GetInt64(3),
                     });
         var queued = new Dictionary<string, long>(StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, null, "SELECT kind,count(*) FROM harvest_post_work WHERE kind=ANY(@kinds) GROUP BY 1",
+        await using (var command = PostSql.Command(connection, null, "SELECT kind,count(*) FROM scfd.post_work WHERE kind=ANY(@kinds) GROUP BY 1",
                          ("kinds", PostExtractionConstants.UseCases.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))

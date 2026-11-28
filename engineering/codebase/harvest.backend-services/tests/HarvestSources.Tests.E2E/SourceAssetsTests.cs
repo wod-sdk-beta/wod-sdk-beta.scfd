@@ -47,7 +47,7 @@ public sealed partial class SourceAssetsTests
         await fixture.QueueAssetsAsync();
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
 
         var worker = fixture.Worker();
         var asset = (await fixture.ClaimAssetAsync())!;
@@ -126,7 +126,7 @@ public sealed partial class SourceAssetsTests
 
         await fixture.CaptureAsync(lane, CdnImage);
         await fixture.ExecuteAsync("""
-            UPDATE harvest_post_links SET first_seen_at = now() - interval '1 day' WHERE source_id = @source
+            UPDATE scfd.post_links SET first_seen_at = now() - interval '1 day' WHERE source_id = @source
             """, ("source", Guid.Parse(lane.Source)));
         await fixture.CaptureAsync(lane, SecondImage);
         var saved = await DataAsync(await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "s3", "s1" } }));
@@ -158,7 +158,7 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(web, "https://web.example.test/post.png");
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(expected + 1);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(expected + 1);
         using var worker = fixture.Worker();
         while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
         fixture.Files.Uploads.Should().HaveCount(expected + 1);
@@ -187,25 +187,25 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(unofficial, SecondImage);
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
 
-        await fixture.ExecuteAsync("UPDATE harvest_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.Source)));
-        await fixture.ExecuteAsync("INSERT INTO harvest_host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
-
-        (await fixture.ClaimAssetAsync()).Should().BeNull();
-
-        await fixture.ExecuteAsync("UPDATE harvest_host_state SET paused_until=NULL,retry_after_until=now()+interval '1 hour' WHERE host_key='www.instagram.com'");
+        await fixture.ExecuteAsync("UPDATE scfd.sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.Source)));
+        await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync("UPDATE harvest_host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
-        await fixture.ExecuteAsync("UPDATE harvest_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=now()+interval '1 hour' WHERE host_key='www.instagram.com'");
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync("UPDATE harvest_sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
+        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
+        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
-        await fixture.ExecuteAsync("UPDATE harvest_posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) WHERE container_id=@container",
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) WHERE container_id=@container",
             ("fresh", SecondImage), ("container", Guid.Parse(instagram.Container)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
@@ -243,7 +243,7 @@ public sealed partial class SourceAssetsTests
         await fixture.TurnOffAsync(off);
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2, "the copy is queued for the off source too");
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2, "the copy is queued for the off source too");
 
         var worker = fixture.Worker();
         var asset = (await fixture.ClaimAssetAsync())!;
@@ -254,9 +254,9 @@ public sealed partial class SourceAssetsTests
 
         (await fixture.ClaimAssetAsync()).Should().BeNull("the off source's copy stays unclaimed");
         fixture.Fetcher.Requests.Should().ContainSingle().Which.Uri.ToString().Should().Be(SecondImage, "nothing was fetched for the off source");
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
 
-        await fixture.ExecuteAsync("UPDATE harvest_catalog_sources SET turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
+        await fixture.ExecuteAsync("UPDATE scfd.catalog_sources SET turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
         var resumed = (await fixture.ClaimAssetAsync())!;
 
         resumed.Url.Should().Be(CdnImage, "turning the source on resumes the queued copy as it was");
@@ -277,14 +277,14 @@ public sealed partial class SourceAssetsTests
             containerId = off.Container, family = "instagram", handle = "onpublisher", posture = "official", coverage = "filtered", completeness = "window",
         }));
         await fixture.ExecuteAsync("""
-            INSERT INTO harvest_post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
             SELECT gen_random_uuid(),container_id,@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
-            FROM harvest_post_links WHERE source_id=@off
+            FROM scfd.post_links WHERE source_id=@off
             """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.Source)));
         await fixture.TurnOffAsync(off);
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
 
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the post is not held by off sources alone");
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the off source's own copy of the same post fetches as well");
@@ -355,14 +355,14 @@ public sealed partial class SourceAssetsTests
         await fixture.QueueAssetsAsync();
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets WHERE origin_url IN ('https://img.cdn.example/1.jpg','https://img.cdn.example/2.jpg')"))
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE origin_url IN ('https://img.cdn.example/1.jpg','https://img.cdn.example/2.jpg')"))
             .Should().Be(2);
 
         // A recapture that moves an image past the limit stops its claim; moving it back restores it.
         string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { kind = "image", url }));
 
-        const string Reorder = "UPDATE harvest_posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE container_id=@container AND jsonb_array_length(base->'media')=4";
+        const string Reorder = "UPDATE scfd.posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE container_id=@container AND jsonb_array_length(base->'media')=4";
         var container = ("container", (object)Guid.Parse(lane.Container));
         await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])), container);
         using var worker = fixture.Worker();
@@ -417,7 +417,7 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(lane, [.. queued, "https://cdn.example.evil.test/d.jpg", "https://notcdn.example/e.jpg"]);
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(4);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(4);
         using var worker = fixture.Worker();
         while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
         fixture.Files.Uploads.Should().HaveCount(4);
@@ -435,7 +435,7 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(plain, "https://img.cdn.example/1.jpg", "https://plain.example.test/own.png", "https://olxcdn.com/2.jpg");
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(1);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(1);
 
         var asset = (await fixture.ClaimAssetAsync())!;
 
@@ -474,8 +474,8 @@ public sealed partial class SourceAssetsTests
         (await rules.ListAsync(default)).Select(rule => rule.SourceId).Should().BeEquivalentTo([Guid.Parse(shop.Source), Guid.Parse(late.Source)]);
 
         // A paused source or a denied one holds no rule.
-        await fixture.ExecuteAsync("UPDATE harvest_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(late.Source)));
-        await fixture.ExecuteAsync("UPDATE harvest_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(late.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.Source)));
         clock.Advance(TimeSpan.FromMinutes(2));
         (await rules.ListAsync(default)).Should().BeEmpty();
     }
@@ -578,8 +578,8 @@ public sealed partial class SourceAssetsTests
 
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
         public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
-            UPDATE harvest_sources SET catalog_key=@key WHERE id=@source;
-            INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET turned_on=false
+            UPDATE scfd.sources SET catalog_key=@key WHERE id=@source;
+            INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET turned_on=false
             """, ("key", OffKey), ("source", Guid.Parse(lane.Source)));
 
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)

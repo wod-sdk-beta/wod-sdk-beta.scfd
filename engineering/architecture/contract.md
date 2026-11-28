@@ -47,8 +47,8 @@
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
-  cancels it. A challenge, block or rate limit pauses the host or its lane (`harvest_host_state`,
-  `harvest_host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
+  cancels it. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
+  `scfd.host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
   ends. Display-name and group changes with `paused` omitted preserve the source state. The existing
   source-management route and access policy apply; this is not a pipeline bulk-enable operation.
 - Schedules: one row per kind of `capture` · `discover` · `refresh` · `check` · `metrics` (a sweep is three rows);
@@ -59,7 +59,7 @@
 
 | Form | Implementation | Wire |
 |---|---|---|
-| 1 | `ModuleRegistrationBroker` (Module) | in process, over the `harvest_` registry tables |
+| 1 | `ModuleRegistrationBroker` (Module) | in process, over the `scfd` registry tables |
 | 2/3 | `ApiRegistrationBroker` (Client) | `RegistrationRouteConstants` routes, `{ data }` envelope, key in `X-Api-Key`; 400 → `Validation`, 401, 403, 404, 409, else `ExternalUnavailable` |
 | fe | `createRegistryClient` (`fe-harvest/kit`) | the read routes: containers, sources, pipelines |
 
@@ -166,9 +166,10 @@ the step contract. Every type references the BCL and the kernel only.
 - PostgreSQL 16+, UTF-8, `pg_trgm`. `MigrateHarvestOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
   without `pg_trgm`, applies the migration set `harvest` (history `harvest_migration_history`, own advisory lock), and
   refuses a database whose `show_trgm('привет')` is empty.
-- Tables carry the `harvest_` prefix in `public`, beside a Form 1 consumer's own; the module keeps its own keyed Npgsql
-  data source (`harvest`). `harvest_captures` is monthly-partitioned with a default partition;
-  `harvest_ensure_capture_partitions(n)` creates months ahead.
+- Tables live in the schema `scfd` with plain names, beside a Form 1 consumer's own
+  (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names keep the `harvest_` prefix. The
+  module keeps its own keyed Npgsql data source (`harvest`). `scfd.captures` is monthly-partitioned with a default partition;
+  `scfd.ensure_capture_partitions(n)` creates months ahead.
 
 ---
 
@@ -187,7 +188,7 @@ the step contract. Every type references the BCL and the kernel only.
   the filter and `counts` over the source's whole history (`all`, `needsAttention`, and per pipeline). A changed token
   is 400 `PageTokenInvalid`; a source the caller cannot read is 404. `RunModel.needsAttention` is
   `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
-- `RunModel.trigger` (`harvest_runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's harvest
+- `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's harvest
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
   a service that predates the field reads as `manual`. The source overview's `lastHarvest` and each section's
   `lastRun` carry the same `trigger`.
@@ -215,14 +216,14 @@ the step contract. Every type references the BCL and the kernel only.
   `post.changed`, and that tag-only revision keeps its content hash, so it queues nothing
 - a done `post-tags` answer about the post's current title and text queues Layer 2 extraction in the same transaction
   when `IPostExtractionDemand` wants its (entity type, domain) pair; the answer is stored per post, content and use case
-  in `harvest_post_extractions` with verbatim evidence for every date, price and rental term, and is not part of the
+  in `scfd.post_extractions` with verbatim evidence for every date, price and rental term, and is not part of the
   post or its delivery events until the entity layer reads it, except that a done `extract-listing` answer reaches the
   subscriptions that hold the post as `post.extracted` (§ Listing delivery); `development/extraction.md`
 - a post whose title and text come only from source sections that declare the tags they imply (OLX's rental catalogs, Joymee's and BirBir's apartment rentals)
   is tagged in code with the write, tier `Rules`, and queues no `post-tags` call: `development/post-tags.md`
 - a done extraction answer queues the post's entity resolution in the same transaction when `Harvest:Entities:Enabled`
   is set; resolution binds the post with a role (`announcement`, `update`, `report`, `mention`) to one event or listing
-  in `harvest_entity_relations`, keeps edition history in `harvest_entity_occurrences`, flags a weak or ambiguous match
+  in `scfd.entity_relations`, keeps edition history in `scfd.entity_occurrences`, flags a weak or ambiguous match
   instead of binding it, and never writes the post or a delivery event; § Entities reads them;
   `development/entities.md`
 - delivery stores immutable revision snapshots; `wow2.event.v1` selects the event projection while retaining post identity and provenance
@@ -259,7 +260,7 @@ call that one matcher, so a selector means the same everywhere.
 - A selector subscription needs a `name` (`^[a-z0-9][a-z0-9-]{0,63}$`, unique per tenant among non-archived
   subscriptions); it refuses `filterKey` and `pipelineId`. Events binds an intake source to it as `selector:{name}`.
 - Matching reads the delivered revision's own envelope: `Base.Tags` of tier `SmallModel` or `Rules` (`type:`, `domain:`,
-  `topic:`, `timeframe:`), never `harvest_post_tags`, so the verdict judges exactly what the event carries. A `Rules` tag is
+  `topic:`, `timeframe:`), never `scfd.post_tags`, so the verdict judges exactly what the event carries. A `Rules` tag is
   a source section's implied tag (`section-implied@1`), so an OLX rental ad is judged by `entityTypes: [listing]` at once.
 - A selector subscription's first event for a post is `post.new`, whatever content write came first; lifecycle events
   of a post it has never seen are withheld.
@@ -379,7 +380,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 ### Event additions
 
 - `DeliveryEvent.match` (`SubscriptionMatch`): `{ selectorVersion, verdict: match | noMatch | pending, clauses[] }`;
-  omitted for channel subscriptions. It rides each event and is stored in `harvest_subscription_event.matched`
+  omitted for channel subscriptions. It rides each event and is stored in `scfd.subscription_event.matched`
   (`{ selectorVersion, verdict, clauses, context }`); it is never written to the shared post, and the `wow2.event.v1`
   payload bytes stay as they were.
 - Payload: for a selector event, after the schema's render, the top-level `context` is the stored `matched.context`, for
@@ -407,7 +408,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
   most 10,000 posts; a larger window is refused and nothing is written). A post held and no longer matching arrives as
   `post.unmatched` (reason `resync`), an unmatched post that matches again as `post.changed` (`resync`), a live post not
   held that now matches as `post.new` (`backfill`); a pending post is counted. Item ids carry `:s{version}`. Each version
-  and its counts are kept in `harvest_subscription_selectors`, with `changedBy`.
+  and its counts are kept in `scfd.subscription_selectors`, with `changedBy`.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
 - After a subscribe or a change commits, the module calls each registered selector-change hook with the subscription and
@@ -482,7 +483,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 - A post's `year` is its occurrence's start year, else its posted year, else its first-seen year; only surviving posts
   count. `EntityQueryRules` holds the request rules every form applies; `EntityErrors` the entity errors.
-- The change feed is `harvest_entity_events`, appended in the changing transaction: `entity.created`, `entity.changed`,
+- The change feed is `scfd.entity_events`, appended in the changing transaction: `entity.created`, `entity.changed`,
   `entity.merged`, `entity.split`, `occurrence.added`, `occurrence.changed`, `occurrence.confirmed`,
   `occurrence.predicted`, `occurrence.removed`. Its cursor follows the pull rules: `(transaction, row id)` below the
   snapshot horizon, opaque and bound to its container; an older cursor replays, an empty page returns the cursor given.
@@ -537,7 +538,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
   wire. Older servers lacking `sourceState` cannot support the console's master source control; the client withholds
   those writes instead of treating an ignored `paused` field as a successful update.
-- The post resolve writes `harvest_post_revisions` on create (`changed = {created}`) and on each revision rise, naming
+- The post resolve writes `scfd.post_revisions` on create (`changed = {created}`) and on each revision rise, naming
   the top-level `base` fields that changed (never `extraction`, `fieldSources`, `flags`).
 - The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and
   text, else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and
@@ -574,7 +575,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   - The worker being off is the console's own fact (`localWorkerEnabled`); the server adds no row for it.
   - `days`: UTC days of the last 371 (53 weeks), oldest first, that have a finished stage run or a new link. `runs`
     counts the stage runs by the day they finished, keyed by stage, a stage with none left out; `failed` counts those
-    that failed; `newPosts` counts the source's links first seen that day (`harvest_post_links.first_seen_at`).
+    that failed; `newPosts` counts the source's links first seen that day (`scfd.post_links.first_seen_at`).
   - Module: the registry's source and pipelines, then four queries whatever the section count — each stage's last
     and active run, each section's pending and subscribers, the attention runs with the last successful harvest, and
     the days. The overview's two health reads follow, and `031-run-finished-index` serves the finished-time ranges.
@@ -624,7 +625,7 @@ thin wrapper, not SCFD.
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
   ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
 - `sort` (`SourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
-  harvested; `harvested` is first harvested; `deleted` is when the post went gone (the latest `harvest_post_links.gone_at`
+  harvested; `harvested` is first harvested; `deleted` is when the post went gone (the latest `scfd.post_links.gone_at`
   of the source's links), then gone posts without a time, then live posts by `posted`. Dates without an offset use the
   adapter's time zone, with Asia/Tashkent as the default.
 - `matched` counts the search and the filters; `total` counts the source's posts (or processed posts) with no search

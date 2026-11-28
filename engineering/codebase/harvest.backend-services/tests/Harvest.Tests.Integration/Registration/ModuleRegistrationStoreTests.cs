@@ -35,10 +35,10 @@ public sealed class ModuleRegistrationStoreTests
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
-        (await host.ScalarAsync<string>($"SELECT family || '|' || posture || '|' || handle FROM harvest_sources WHERE id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT family || '|' || posture || '|' || handle FROM scfd.sources WHERE id = '{source.Id}'"))
             .Should().Be("youtube|licensed_provider|wowtwo");
-        (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM harvest_sources WHERE id = '{source.Id}'")).Should().Be("30");
-        (await host.ScalarAsync<string>($"SELECT p.key FROM harvest_sources s JOIN harvest_check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.sources WHERE id = '{source.Id}'")).Should().Be("30");
+        (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
             .Should().Be("none");
     }
 
@@ -67,9 +67,9 @@ public sealed class ModuleRegistrationStoreTests
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
-        (await host.ScalarAsync<string>($"SELECT state || '|' || scope_key || '|' || ai_mode FROM harvest_pipelines WHERE id = '{pipeline.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT state || '|' || scope_key || '|' || ai_mode FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
             .Should().Be("pending_approval|*|off");
-        (await host.ScalarAsync<string>($"SELECT kind || '|' || mode || '|' || every_interval::text FROM harvest_schedules WHERE pipeline_id = '{pipeline.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT kind || '|' || mode || '|' || every_interval::text FROM scfd.schedules WHERE pipeline_id = '{pipeline.Id}'"))
             .Should().Be("discover|interval|01:00:00");
     }
 

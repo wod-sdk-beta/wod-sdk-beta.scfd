@@ -14,8 +14,8 @@ internal sealed partial class PostSearchStore
 {
     private const string SnapshotSelect = """
         SELECT s.id, s.criteria::text, s.method::text, s.expires_at, s.page_size, s.candidate_limit_reached,
-            coalesce((SELECT max(position) FROM harvest_search_matches WHERE search_id = s.id), 0)
-        FROM harvest_search_snapshots s
+            coalesce((SELECT max(position) FROM scfd.search_matches WHERE search_id = s.id), 0)
+        FROM scfd.search_snapshots s
         WHERE s.container_id = @container AND s.tenant_id IS NOT DISTINCT FROM @tenant AND s.expires_at > @now
         """;
 
@@ -25,15 +25,15 @@ internal sealed partial class PostSearchStore
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostSql.ExecuteAsync(connection, transaction, """
-            DELETE FROM harvest_search_snapshots
+            DELETE FROM scfd.search_snapshots
             WHERE id IN (
-                SELECT id FROM harvest_search_snapshots WHERE expires_at <= @now
+                SELECT id FROM scfd.search_snapshots WHERE expires_at <= @now
                 ORDER BY expires_at LIMIT 32 FOR UPDATE SKIP LOCKED
             )
             """, ct, ("now", now));
 
         await using var insert = new NpgsqlCommand("""
-            INSERT INTO harvest_search_snapshots (id, container_id, tenant_id, expires_at, criteria, method,
+            INSERT INTO scfd.search_snapshots (id, container_id, tenant_id, expires_at, criteria, method,
                 candidate_limit_reached, page_size, request_hash, reusable_until)
             VALUES (@id, @container, @tenant, @expires, @criteria, @method, @limited, @pageSize, @hash, @reusableUntil)
             """, connection, transaction);
@@ -51,7 +51,7 @@ internal sealed partial class PostSearchStore
         if (matches.Count > 0)
         {
             await using var positions = new NpgsqlCommand("""
-                INSERT INTO harvest_search_matches (search_id, post_id, link_id, revision, closeness, position)
+                INSERT INTO scfd.search_matches (search_id, post_id, link_id, revision, closeness, position)
                 SELECT @id, post_id, link_id, revision, closeness, position::integer
                 FROM unnest(@posts, @links, @revisions, @scores) WITH ORDINALITY
                     AS item(post_id, link_id, revision, closeness, position)
@@ -111,7 +111,7 @@ internal sealed partial class PostSearchStore
     {
         await using var command = CreateEvidenceCommand("""
             SELECT post_id, link_id, revision, closeness, position
-            FROM harvest_search_matches WHERE search_id = @search AND position > @after AND position <= @through
+            FROM scfd.search_matches WHERE search_id = @search AND position > @after AND position <= @through
             """, snapshot.Criteria, sharedOnly, through - after);
         command.Parameters.AddWithValue("search", snapshot.Id);
         command.Parameters.AddWithValue("after", after);

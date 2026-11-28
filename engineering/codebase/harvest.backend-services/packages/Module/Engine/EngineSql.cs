@@ -13,7 +13,7 @@ internal static class EngineSql
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts, "
         + "trigger";
 
-    /// <summary>Holds <see cref="RunAttention.Matches"/> over a <c>harvest_runs</c> row, unqualified: failed, interrupted, or
+    /// <summary>Holds <see cref="RunAttention.Matches"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
     /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
     internal const string RunNeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
         + "coalesce(completion_reason,'') NOT IN ('page_limit','item_limit')))";

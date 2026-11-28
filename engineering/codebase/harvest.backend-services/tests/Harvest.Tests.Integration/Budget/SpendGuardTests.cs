@@ -28,7 +28,7 @@ public sealed class SpendGuardTests
     private const int SoftTokens = 600_000;
     private const string TagsRow = """
         SELECT attempts::text || '|' || (lease_owner IS NULL)::text || '|' || coalesce(not_before::text, '-') || '|' || coalesce(last_error, '-')
-        FROM harvest_post_work WHERE post_id=@post AND kind=@kind
+        FROM scfd.post_work WHERE post_id=@post AND kind=@kind
         """;
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class SpendGuardTests
         host.Caller.Requests.Should().HaveCount(seen);
         (await host.ScalarAsync<string>(TagsRow, ("post", held.Post.Id), ("kind", PostTagsConstants.WorkKind))).Should().Be(before,
             "the row stays queued with its lease and attempts untouched");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags WHERE post_id=@post", ("post", held.Post.Id))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", held.Post.Id))).Should().Be(0);
 
         host.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 5, 0, TimeSpan.Zero));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
@@ -81,7 +81,7 @@ public sealed class SpendGuardTests
         december.State.Should().Be(BudgetState.Open);
         december.WindowStartUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
         december.SpentMicroUsd.Should().BeLessThan(1_000);
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", held.Post.Id))).Should().Be("done");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", held.Post.Id))).Should().Be("done");
     }
 
     [Fact]
@@ -100,9 +100,9 @@ public sealed class SpendGuardTests
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
 
         host.Caller.Requests.Should().ContainSingle();
-        (await host.ScalarAsync<string>("SELECT string_agg(status || ':' || coalesce(error, ''), ',' ORDER BY status) FROM harvest_post_tags"))
+        (await host.ScalarAsync<string>("SELECT string_agg(status || ':' || coalesce(error, ''), ',' ORDER BY status) FROM scfd.post_tags"))
             .Should().Be("done:,unavailable:budget-exhausted");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind='post-tags'")).Should().Be(1,
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='post-tags'")).Should().Be(1,
             "the unavailable row retries once the window allows it");
     }
 
@@ -138,7 +138,7 @@ public sealed class SpendGuardTests
                 .And.Contain(" of 0.1000 USD); raise Harvest:Processing:Budget:LimitUsd or wait for the next window.");
         }
         host.Caller.Requests.Should().HaveCount(seen);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags WHERE post_id=@post", ("post", third.Post.Id))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", third.Post.Id))).Should().Be(0);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class SpendGuardTests
             host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         }
         (await host.Tags.ProcessDueAsync()).Should().Be(3);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind='extract-event'")).Should().Be(3);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(3);
         var extraction = PostExtractionTests.Extraction(host);
         int seen = host.Caller.Requests.Count;
         host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited),
@@ -176,7 +176,7 @@ public sealed class SpendGuardTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await Budget(host).ReadAsync()).State.Should().Be(BudgetState.Hard);
 
-        var queued = await host.ScalarAsync<Guid>("SELECT post_id FROM harvest_post_work WHERE kind='extract-event'");
+        var queued = await host.ScalarAsync<Guid>("SELECT post_id FROM scfd.post_work WHERE kind='extract-event'");
         string before = await host.ScalarAsync<string>(TagsRow, ("post", queued), ("kind", PostExtractionConstants.EventUseCase));
         seen = host.Caller.Requests.Count;
 
@@ -186,7 +186,7 @@ public sealed class SpendGuardTests
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
         host.Caller.Requests.Should().HaveCount(seen);
         (await host.ScalarAsync<string>(TagsRow, ("post", queued), ("kind", PostExtractionConstants.EventUseCase))).Should().Be(before);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_extractions WHERE status='done'")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE status='done'")).Should().Be(2);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class SpendGuardTests
         queued.Queued.Should().Be(1);
         queued.Budget.Should().BeNull();
         (await host.Tags.ProcessDueAsync()).Should().Be(0, "the worker holds the spend back");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind='post-tags'", ("post", post.Post.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'", ("post", post.Post.Id))).Should().Be(1);
     }
 
     private static async Task<TagsHost> StartAsync(bool enabled = true, Action<IServiceCollection>? more = null)

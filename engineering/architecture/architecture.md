@@ -9,7 +9,7 @@ lanes inside the module.
 product Domain / Application ──► Abstractions (contract: registry broker, step and capability seams, envelope)
 Abstractions ──► Domain (shared search business types)
 product composition root ──► Module (Form 1)  or  Client (Forms 2/3)
-service/SCFD.Api ──► Hosting ──► Module ──► PostgreSQL (harvest_ tables, migration set harvest)
+service/SCFD.Api ──► Hosting ──► Module ──► PostgreSQL (schema scfd, migration set harvest)
                            ──► sources/Module ──► Ocharo: Afisha, Anons, Caex, Craftfair, Uzexpocentre, Telegram
                                               ──► Marketplace: Olx
                            ──► sources/Instagram (opt-in) · sources/Integrations (opt-in: leased routes, supplied sessions, solver client)
@@ -54,7 +54,7 @@ Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
   same way for the (entity type, domain) pairs its demand gate wants and stores evidence-checked answers beside the
   post, never in it. The entity layer (`Entities/`) reads those answers with no model call and binds each post, with a
   role, to one event (editions, cadence, a predicted next run) or one listing (offers across authors and sites).
-  Every entity change appends to the container's entity change feed (`harvest_entity_events`) in the same transaction;
+  Every entity change appends to the container's entity change feed (`scfd.entity_events`) in the same transaction;
   `IEntitiesBroker` reads entities, their years, posts and calendar and pages that feed on the pull cursor's rules,
   beside the post feed and apart from subscription delivery. Captures and
   conditional-response replay bodies stay in PostgreSQL while Files integration is unbound.

@@ -91,10 +91,10 @@ internal sealed partial class ModuleSourceOverviewBroker
             SELECT r.active,{RunColumns}
             FROM unnest(@pipelines) p(id) CROSS JOIN unnest(@kinds) k(kind)
             CROSS JOIN LATERAL (
-                (SELECT false AS active,x.* FROM harvest_runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({FinishedSql})
+                (SELECT false AS active,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({FinishedSql})
                  ORDER BY x.queued_at DESC,x.id DESC LIMIT 1)
                 UNION ALL
-                (SELECT true,x.* FROM harvest_runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({ActiveSql})
+                (SELECT true,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({ActiveSql})
                  ORDER BY x.queued_at DESC,x.id DESC LIMIT 1)
             ) r
             """, ("pipelines", pipelines), ("kinds", StageKindsText));
@@ -116,7 +116,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         var counts = new Dictionary<Guid, (long, int)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT p.id,{PipelineStages.HarvestPending("p.id")},
-                (SELECT count(*)::int FROM harvest_subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
+                (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
             FROM unnest(@pipelines) p(id)
             """, ("pipelines", pipelines));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -133,10 +133,10 @@ internal sealed partial class ModuleSourceOverviewBroker
     {
         await using var command = PostSql.Command(connection, null, $"""
             SELECT a.n,a.at,{RunColumns}
-            FROM (SELECT count(*)::int AS n,max(finished_at) AS at FROM harvest_runs
+            FROM (SELECT count(*)::int AS n,max(finished_at) AS at FROM scfd.runs
                   WHERE pipeline_id=ANY(@pipelines) AND finished_at>=@since AND {EngineSql.RunNeedsAttention}) a
             LEFT JOIN LATERAL (
-                SELECT x.* FROM harvest_runs x
+                SELECT x.* FROM scfd.runs x
                 WHERE x.pipeline_id=ANY(@pipelines) AND x.kind=ANY(@details) AND x.status IN ('completed','partial')
                 ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
             ) r ON true
@@ -159,13 +159,13 @@ internal sealed partial class ModuleSourceOverviewBroker
         var days = new SortedDictionary<DateOnly, (Dictionary<WorkKind, int> Runs, int Failed, int NewPosts)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT CAST(r.finished_at AT TIME ZONE 'UTC' AS date),r.kind,count(*)::int,(count(*) FILTER (WHERE r.status='failed'))::int,0
-            FROM harvest_runs r
+            FROM scfd.runs r
             WHERE r.pipeline_id=ANY(@pipelines) AND r.finished_at>=@from AND r.finished_at<@to AND r.kind=ANY(@kinds)
               AND r.status IN ({FinishedSql})
             GROUP BY 1,2
             UNION ALL
             SELECT CAST(l.first_seen_at AT TIME ZONE 'UTC' AS date),NULL,0,0,count(*)::int
-            FROM harvest_post_links l
+            FROM scfd.post_links l
             WHERE l.source_id=@source AND l.container_id=@container AND l.first_seen_at>=@from AND l.first_seen_at<@to
             GROUP BY 1
             """, ("pipelines", pipelines), ("kinds", StageKindsText), ("source", source.Id), ("container", source.ContainerId),

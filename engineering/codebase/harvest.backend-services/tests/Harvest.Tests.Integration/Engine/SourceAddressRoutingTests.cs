@@ -37,7 +37,7 @@ public sealed class SourceAddressRoutingTests
 
         (await fixture.ProcessAsync()).Should().BeTrue();
 
-        (await fixture.ScalarAsync<DateTimeOffset>("SELECT next_allowed_at FROM harvest_host_state WHERE host_key='www.instagram.com'"))
+        (await fixture.ScalarAsync<DateTimeOffset>("SELECT next_allowed_at FROM scfd.host_state WHERE host_key='www.instagram.com'"))
             .Should().Be(fixture.Clock.GetUtcNow().AddSeconds(5));
     }
 
@@ -71,7 +71,7 @@ public sealed class SourceAddressRoutingTests
             ("teplofest", "https://www.instagram.com/teplofest/", "www.instagram.com"),
             ("teplostore_2022", "https://www.instagram.com/teplostore_2022/", "www.instagram.com"),
         });
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_host_state")).Should().Be(1);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state")).Should().Be(1);
 
         var overview = Data(await fixture.Overview.ListOverviewAsync(fixture.ContainerId));
 
@@ -89,7 +89,7 @@ public sealed class SourceAddressRoutingTests
         fixture.Adapter.Host = "changed.example.test";
 
         (await fixture.ProcessAsync()).Should().BeTrue();
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item")).Should().Be(2,
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(2,
             "only the original target and same-origin continuation are admitted");
         fixture.Clock.Advance(TimeSpan.FromSeconds(5));
         (await fixture.ProcessAsync()).Should().BeTrue();
@@ -112,7 +112,7 @@ public sealed class SourceAddressRoutingTests
 
         (await fixture.Runs.StartAsync(pipeline.Id)).IsSuccess.Should().BeFalse();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item")).Should().Be(0);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(0);
         fixture.Adapter.Calls.Should().BeEmpty();
     }
 
@@ -130,7 +130,7 @@ public sealed class SourceAddressRoutingTests
             { "https://www.instagram.com/teplofest/", "https://www.instagram.com/teplostore_2022/" });
         pipelines.Should().OnlyContain(row => row.Schedules.Count == 0);
         festival.SourceId.Should().NotBe(store.SourceId);
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item")).Should().Be(0);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(0);
     }
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,

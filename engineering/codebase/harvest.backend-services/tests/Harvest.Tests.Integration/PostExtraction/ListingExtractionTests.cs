@@ -52,7 +52,7 @@ public sealed class ListingExtractionTests
         host.Caller.Requests.Select(request => request.User).Should().NotContain(user => user.Contains("Seller Name") || user.Contains("123"));
 
         using var answer = JsonDocument.Parse(await host.ScalarAsync<string>(
-            "SELECT answer::text FROM harvest_post_extractions WHERE post_id=@post AND use_case='extract-listing' AND status='done'", ("post", saved.Post.Id)));
+            "SELECT answer::text FROM scfd.post_extractions WHERE post_id=@post AND use_case='extract-listing' AND status='done'", ("post", saved.Post.Id)));
         var commission = answer.RootElement.GetProperty("rentalTerms").GetProperty("commission");
         commission.GetProperty("status").GetString().Should().Be("absent");
         commission.GetProperty("claims")[0].GetProperty("evidence").GetString().Should().Be("Комиссионные: Нет");
@@ -60,7 +60,7 @@ public sealed class ListingExtractionTests
             .GetProperty("currency").GetString().Should().Be("usd");
         answer.RootElement.GetProperty("item").GetProperty("areaM2").GetProperty("total").ValueKind.Should().Be(JsonValueKind.Null);
         answer.RootElement.GetProperty("flags").GetArrayLength().Should().Be(0);
-        (await host.ScalarAsync<string>("SELECT row_to_json(e)::text FROM harvest_post_extractions e WHERE post_id=@post AND use_case='extract-listing'",
+        (await host.ScalarAsync<string>("SELECT row_to_json(e)::text FROM scfd.post_extractions e WHERE post_id=@post AND use_case='extract-listing'",
             ("post", saved.Post.Id))).Should().NotContain("+998").And.NotContain("123 45 67");
     }
 
@@ -140,8 +140,8 @@ public sealed class ListingExtractionTests
         var run = Guid.CreateVersion7(host.Clock.GetUtcNow());
         await host.ScalarAsync<long>("""
             WITH run AS (
-                INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
-                SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM harvest_pipelines WHERE id=@pipeline RETURNING 1)
+                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
             SELECT count(*) FROM run
             """, ("run", run), ("now", host.Clock.GetUtcNow()), ("pipeline", pipeline.Id));
         var url = "https://www.olx.uz/d/obyavlenie/synthetic-ad-IDabcd.html";

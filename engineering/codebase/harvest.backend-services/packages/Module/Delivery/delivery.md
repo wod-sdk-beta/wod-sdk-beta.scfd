@@ -5,9 +5,9 @@
 
 | Implements (Abstractions) | How |
 |---|---|
-| `Delivery.SubscriptionModel` · `DeliveryEvent` · `DeliveryEventTypes` · `CursorPage<T>`, and the subscription broker this lane declares | one durable log per subscription in `harvest_subscription_event`; the pull cursor reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())` |
+| `Delivery.SubscriptionModel` · `DeliveryEvent` · `DeliveryEventTypes` · `CursorPage<T>`, and the subscription broker this lane declares | one durable log per subscription in `scfd.subscription_event`; the pull cursor reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())` |
 
-- Owns: `harvest_subscriptions`, `harvest_subscription_event`, `harvest_subscription_selectors`.
+- Owns: `scfd.subscriptions`, `scfd.subscription_event`, `scfd.subscription_selectors`.
 - Rules: rows hold references and the immutable post revision snapshot, payloads render at read time; at least once;
   `event_id` stable across retries; `item_id` stable across subscriptions; webhook push waits on the core durable
   dispatcher, pull ships first.
@@ -29,7 +29,7 @@
   provenance and `capture` (the newest captured link's id, time and URL); a subscription without that schema reads the
   complete post snapshot
 - `media[].fileRef` of a `wow2.event.v1` payload is the Files file id (GUID, `D` form) of the copy SCFD holds for that image,
-  filled when a page is pulled (`DeliveryMediaFiles`) from `harvest_source_assets` through the sources the post is linked
+  filled when a page is pulled (`DeliveryMediaFiles`) from `scfd.source_assets` through the sources the post is linked
   from; the source `url` stays beside it as the credit link, and an image with no copy yet keeps `null`. A copy made after
   an event was pulled reaches the subscriber with the post's next event
 - every pulled event names its subscription's `pipelineId`; tag, keyword and selector subscriptions leave it null
@@ -58,12 +58,12 @@ selectors.
 - Every write: `DeliveryEventWriter.AppendAsync` runs the channel loop, then judges the revision against each active
   selector subscription of the container with `SubscriptionSelectorMatcher.Evaluate` and `Choose`, so a write reaches a
   selector whatever run caused it. The verdict, the selector version, the clauses and the merged ref context are stored in
-  `harvest_subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
+  `scfd.subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
   refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `SelectorStore.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
   a group, source or pipeline of the container). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live
-  match under the container lock, and version 1 enters `harvest_subscription_selectors`.
+  match under the container lock, and version 1 enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` takes the container lock, writes nothing for an equal selector, and otherwise raises the
   version and re-judges one window on the same cursor: every post the log has an event of, plus live posts changed since
   the window (30 days by default, at most 365 days and 10,000 posts, else refused whole). Its item ids carry `:s{version}`,

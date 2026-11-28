@@ -11,9 +11,9 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
 /// <summary>Represents one claimed queue row.</summary>
 internal sealed record EntityClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts);
 
-/// <summary>Holds the entity layer's SQL over <c>harvest_entities</c>, <c>harvest_entity_occurrences</c>,
-/// <c>harvest_entity_relations</c>, <c>harvest_entity_keep_apart</c>, <c>harvest_entity_flags</c> and the
-/// <c>entity-resolve</c> kind of <c>harvest_post_work</c>.</summary>
+/// <summary>Holds the entity layer's SQL over <c>scfd.entities</c>, <c>scfd.entity_occurrences</c>,
+/// <c>scfd.entity_relations</c>, <c>scfd.entity_keep_apart</c>, <c>scfd.entity_flags</c> and the
+/// <c>entity-resolve</c> kind of <c>scfd.post_work</c>.</summary>
 internal static class EntityStore
 {
     private const string EntityColumns = """
@@ -37,11 +37,11 @@ internal static class EntityStore
                 p.last_changed_at,p.base->'postedAt'->>'value',l.source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
                     NULLIF(btrim(p.base->'author'->>'name'),''))
-            FROM harvest_posts p
-            LEFT JOIN LATERAL (SELECT l.source_id,l.external_key,l.url FROM harvest_post_links l WHERE l.post_id=p.id
+            FROM scfd.posts p
+            LEFT JOIN LATERAL (SELECT l.source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
-            LEFT JOIN harvest_sources s ON s.id=l.source_id
+            LEFT JOIN scfd.sources s ON s.id=l.source_id
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -67,7 +67,7 @@ internal static class EntityStore
     {
         var answers = new List<EntityAnswer>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT use_case,role,answer::text,updated_at FROM harvest_post_extractions
+            SELECT use_case,role,answer::text,updated_at FROM scfd.post_extractions
             WHERE post_id=@post AND content_hash=@hash AND status='done' ORDER BY use_case
             """, ("post", postId), ("hash", contentHash));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -83,7 +83,7 @@ internal static class EntityStore
     {
         var bindings = new List<EntityBinding>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT entity_id,occurrence_id,content_hash FROM harvest_entity_relations WHERE post_id=@post AND use_case=@useCase
+            SELECT entity_id,occurrence_id,content_hash FROM scfd.entity_relations WHERE post_id=@post AND use_case=@useCase
             ORDER BY created_at,entity_id
             """, ("post", postId), ("useCase", useCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -103,7 +103,7 @@ internal static class EntityStore
             return apart;
 
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT CASE WHEN left_entity_id=ANY(@ids) THEN right_entity_id ELSE left_entity_id END FROM harvest_entity_keep_apart
+            SELECT CASE WHEN left_entity_id=ANY(@ids) THEN right_entity_id ELSE left_entity_id END FROM scfd.entity_keep_apart
             WHERE container_id=@container AND (left_entity_id=ANY(@ids) OR right_entity_id=ANY(@ids))
             """, ("container", containerId), ("ids", entityIds.ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -117,7 +117,7 @@ internal static class EntityStore
     internal static async Task<bool> KeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid left,
         Guid right, CancellationToken ct) =>
         await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM harvest_entity_keep_apart WHERE container_id=@container AND left_entity_id=LEAST(@left,@right)
+            SELECT 1 FROM scfd.entity_keep_apart WHERE container_id=@container AND left_entity_id=LEAST(@left,@right)
               AND right_entity_id=GREATEST(@left,@right)
             """, ct, ("container", containerId), ("left", left), ("right", right)) is not null;
 
@@ -132,7 +132,7 @@ internal static class EntityStore
                 SELECT {EntityColumns},GREATEST(
                     (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
                     COALESCE((SELECT max(similarity(a,k)) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0)) AS score
-                FROM harvest_entities e
+                FROM scfd.entities e
                 WHERE e.container_id=@container AND e.entity_type='event' AND e.merged_into IS NULL) c
             WHERE c.score>=@floor ORDER BY c.score DESC,c.last_seen_at DESC LIMIT 20
             """, ("keys", keys.ToArray()), ("container", containerId), ("floor", (float)Math.Max(0, floor - 0.2)));
@@ -150,7 +150,7 @@ internal static class EntityStore
     {
         var candidates = new List<EntityRow>();
         await using var command = PostSql.Command(connection, transaction, $"""
-            SELECT {EntityColumns} FROM harvest_entities e
+            SELECT {EntityColumns} FROM scfd.entities e
             WHERE e.container_id=@container AND e.entity_type='listing' AND e.merged_into IS NULL
               AND (CAST(@offer AS text) IS NULL OR e.facts->>'offerType' IS NULL OR e.facts->>'offerType'=@offer)
               AND (CAST(@city AS text) IS NULL OR e.facts->'location'->>'cityKey' IS NULL OR e.facts->'location'->>'cityKey'=@city)
@@ -171,7 +171,7 @@ internal static class EntityStore
             return null;
 
         return await PostSql.ScalarAsync(connection, transaction, """
-            SELECT r.entity_id FROM harvest_entity_relations r JOIN harvest_entities e ON e.id=r.entity_id
+            SELECT r.entity_id FROM scfd.entity_relations r JOIN scfd.entities e ON e.id=r.entity_id
             WHERE r.container_id=@container AND r.offer->>'sourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
               AND e.merged_into IS NULL
             ORDER BY r.created_at LIMIT 1
@@ -188,7 +188,7 @@ internal static class EntityStore
             return authored;
 
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT DISTINCT entity_id FROM harvest_entity_relations WHERE entity_id=ANY(@ids) AND offer->>'authorKey'=@author
+            SELECT DISTINCT entity_id FROM scfd.entity_relations WHERE entity_id=ANY(@ids) AND offer->>'authorKey'=@author
             """, ("ids", entityIds.ToArray()), ("author", authorKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -203,7 +203,7 @@ internal static class EntityStore
     {
         var offers = new List<(Guid, JsonObject)>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT post_id,offer::text FROM harvest_entity_relations WHERE entity_id=@entity AND offer IS NOT NULL ORDER BY created_at,post_id
+            SELECT post_id,offer::text FROM scfd.entity_relations WHERE entity_id=@entity AND offer IS NOT NULL ORDER BY created_at,post_id
             """, ("entity", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -215,7 +215,7 @@ internal static class EntityStore
     /// <summary>Reads an entity, or null.</summary>
     internal static async Task<EntityRow?> ReadEntityAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid entityId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, $"SELECT {EntityColumns} FROM harvest_entities e WHERE e.id=@id",
+        await using var command = PostSql.Command(connection, transaction, $"SELECT {EntityColumns} FROM scfd.entities e WHERE e.id=@id",
             ("id", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -228,7 +228,7 @@ internal static class EntityStore
     {
         var occurrences = new List<OccurrenceRow>();
         await using var command = PostSql.Command(connection, transaction,
-            $"SELECT {OccurrenceColumns} FROM harvest_entity_occurrences o WHERE o.entity_id=@entity ORDER BY o.starts,o.id", ("entity", entityId));
+            $"SELECT {OccurrenceColumns} FROM scfd.entity_occurrences o WHERE o.entity_id=@entity ORDER BY o.starts,o.id", ("entity", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             occurrences.Add(new OccurrenceRow
@@ -246,7 +246,7 @@ internal static class EntityStore
     internal static Task SaveEntityAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, EntityRow entity, DateTimeOffset now,
         CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_entities(id,container_id,entity_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
+            INSERT INTO scfd.entities(id,container_id,entity_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
                 cadence_confidence,first_seen_at,last_seen_at,merged_into,created_at,updated_at)
             VALUES(@id,@container,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
                 @merged,@now,@now)
@@ -265,10 +265,10 @@ internal static class EntityStore
         DateTimeOffset now, CancellationToken ct)
     {
         foreach (var occurrence in occurrences.Where(row => row.Deleted && !row.IsNew))
-            await PostSql.ExecuteAsync(connection, transaction, "DELETE FROM harvest_entity_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
+            await PostSql.ExecuteAsync(connection, transaction, "DELETE FROM scfd.entity_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
         foreach (var occurrence in occurrences.Where(row => !row.Deleted && (row.IsNew || row.Dirty)))
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO harvest_entity_occurrences(id,entity_id,label,starts,ends,precision,certainty,predicted,status,place,history,
+                INSERT INTO scfd.entity_occurrences(id,entity_id,label,starts,ends,precision,certainty,predicted,status,place,history,
                     created_at,updated_at)
                 VALUES(@id,@entity,@label,@starts,@ends,@precision,@certainty,@predicted,@status,CAST(@place AS jsonb),CAST(@history AS jsonb),
                     @now,@now)
@@ -286,14 +286,14 @@ internal static class EntityStore
         Guid? occurrenceId, string role, IReadOnlyList<string> changes, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,changes,offer,confidence,
+            INSERT INTO scfd.entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,changes,offer,confidence,
                 created_at,updated_at)
             VALUES(@post,@entity,@container,@hash,@useCase,@occurrence,@role,@changes,CAST(@offer AS jsonb),@confidence,@now,@now)
             ON CONFLICT (post_id,entity_id) DO UPDATE SET content_hash=EXCLUDED.content_hash,use_case=EXCLUDED.use_case,
                 occurrence_id=EXCLUDED.occurrence_id,role=EXCLUDED.role,changes=EXCLUDED.changes,offer=EXCLUDED.offer,
                 confidence=EXCLUDED.confidence,updated_at=EXCLUDED.updated_at;
-            DELETE FROM harvest_entity_relations WHERE post_id=@post AND use_case=@useCase AND entity_id<>@entity;
-            UPDATE harvest_entity_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
+            DELETE FROM scfd.entity_relations WHERE post_id=@post AND use_case=@useCase AND entity_id<>@entity;
+            UPDATE scfd.entity_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
             """, ct, ("post", post.PostId), ("entity", entityId), ("container", post.ContainerId), ("hash", post.ContentHash), ("useCase", useCase),
             ("occurrence", occurrenceId), ("role", role), ("changes", changes.ToArray()), ("offer", offer?.ToJsonString()),
             ("confidence", confidence), ("now", now));
@@ -303,7 +303,7 @@ internal static class EntityStore
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, EntityPost post, string useCase, string field,
         string reason, Guid? candidateId, decimal? confidence, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_entity_flags(post_id,content_hash,use_case,field,container_id,reason,candidate_id,confidence,created_at)
+            INSERT INTO scfd.entity_flags(post_id,content_hash,use_case,field,container_id,reason,candidate_id,confidence,created_at)
             VALUES(@post,@hash,@useCase,@field,@container,@reason,@candidate,@confidence,@now)
             ON CONFLICT (post_id,content_hash,use_case,field) DO UPDATE SET reason=EXCLUDED.reason,candidate_id=EXCLUDED.candidate_id,
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
@@ -315,12 +315,12 @@ internal static class EntityStore
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid) FROM harvest_posts p
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id)
+            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
             WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,harvest_post_work.run_id)
-            WHERE harvest_post_work.content_hash<>EXCLUDED.content_hash
+                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
             """, ct, ("kind", EntityConstants.WorkKind), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId),
             ("run", runId));
 
@@ -331,8 +331,8 @@ internal static class EntityStore
         var claims = new List<EntityClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, """
-            UPDATE harvest_post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id FROM harvest_post_work
+            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
+            FROM (SELECT post_id FROM scfd.post_work
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
@@ -352,9 +352,9 @@ internal static class EntityStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await PostSql.ExecuteAsync(connection, null, """
-            UPDATE harvest_post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM harvest_post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
-            UPDATE harvest_post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
+            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
             """, ct, ("post", claim.PostId), ("kind", EntityConstants.WorkKind), ("hash", claim.ContentHash), ("done", done), ("retry", retryAt),
             ("error", error));
@@ -369,19 +369,19 @@ internal static class EntityStore
 
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH due AS (
-                SELECT p.id,p.container_id,{hash} AS content_hash,max(x.updated_at) AS answered FROM harvest_posts p
-                JOIN harvest_post_extractions x ON x.post_id=p.id AND x.content_hash={hash} AND x.status='done'
+                SELECT p.id,p.container_id,{hash} AS content_hash,max(x.updated_at) AS answered FROM scfd.posts p
+                JOIN scfd.post_extractions x ON x.post_id=p.id AND x.content_hash={hash} AND x.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (CAST(@since AS timestamptz) IS NULL OR x.updated_at>=@since)
-                  AND NOT EXISTS(SELECT 1 FROM harvest_entity_relations r WHERE r.post_id=p.id AND r.content_hash=x.content_hash AND r.use_case=x.use_case)
-                  AND NOT EXISTS(SELECT 1 FROM harvest_entity_flags f WHERE f.post_id=p.id AND f.content_hash=x.content_hash AND f.use_case=x.use_case)
+                  AND NOT EXISTS(SELECT 1 FROM scfd.entity_relations r WHERE r.post_id=p.id AND r.content_hash=x.content_hash AND r.use_case=x.use_case)
+                  AND NOT EXISTS(SELECT 1 FROM scfd.entity_flags f WHERE f.post_id=p.id AND f.content_hash=x.content_hash AND f.use_case=x.use_case)
                 GROUP BY p.id,p.container_id,{hash}
                 ORDER BY answered DESC,p.id LIMIT @limit)
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
             SELECT id,@kind,container_id,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE harvest_post_work.lease_owner IS NULL
+            WHERE scfd.post_work.lease_owner IS NULL
             """, ct, ("kind", EntityConstants.WorkKind), ("since", since), ("limit", limit), ("now", now));
     }
 
@@ -391,9 +391,9 @@ internal static class EntityStore
         var relations = new List<EntityRelationModel>();
         await using var command = PostSql.Command(connection, null, """
             SELECT r.post_id,r.role,r.changes,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
-                (SELECT COALESCE(s.display_name,s.handle) FROM harvest_post_links l JOIN harvest_sources s ON s.id=l.source_id
+                (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
-            FROM harvest_entity_relations r WHERE r.entity_id=@entity ORDER BY r.created_at,r.post_id
+            FROM scfd.entity_relations r WHERE r.entity_id=@entity ORDER BY r.created_at,r.post_id
             """, ("entity", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -422,10 +422,10 @@ internal static class EntityStore
                     similarity(lower(e.name),lower(@text)),
                     COALESCE((SELECT max(similarity(lower(a),lower(@text))) FROM unnest(e.aliases) a),0)) AS score,
                     (SELECT array_agg(DISTINCT CAST(extract(year FROM o.starts) AS integer) ORDER BY CAST(extract(year FROM o.starts) AS integer))
-                     FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted) AS years,
-                    (SELECT min(o.starts) FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND o.predicted) AS predicted,
-                    (SELECT count(*) FROM harvest_entity_relations r WHERE r.entity_id=e.id) AS posts
-                FROM harvest_entities e
+                     FROM scfd.entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted) AS years,
+                    (SELECT min(o.starts) FROM scfd.entity_occurrences o WHERE o.entity_id=e.id AND o.predicted) AS predicted,
+                    (SELECT count(*) FROM scfd.entity_relations r WHERE r.entity_id=e.id) AS posts
+                FROM scfd.entities e
                 WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.entity_type=@type)
                   AND (CAST(@domain AS text) IS NULL OR e.primary_domain=@domain OR left(e.primary_domain,length(@domain)+1)=@domain || '/')) h
             WHERE h.score>=0.35 ORDER BY h.score DESC,h.name,h.id LIMIT @limit
@@ -449,7 +449,7 @@ internal static class EntityStore
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var flags = new List<EntityFlagCount>();
         await using (var command = PostSql.Command(connection, null, """
-                         SELECT field,reason,count(*) FROM harvest_entity_flags WHERE resolved_at IS NULL GROUP BY 1,2 ORDER BY 3 DESC,1,2
+                         SELECT field,reason,count(*) FROM scfd.entity_flags WHERE resolved_at IS NULL GROUP BY 1,2 ORDER BY 3 DESC,1,2
                          """))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
@@ -457,17 +457,17 @@ internal static class EntityStore
 
         return new EntityReportModel
         {
-            Types = await CountByAsync(connection, "SELECT entity_type,count(*) FROM harvest_entities WHERE merged_into IS NULL GROUP BY 1", ct),
+            Types = await CountByAsync(connection, "SELECT entity_type,count(*) FROM scfd.entities WHERE merged_into IS NULL GROUP BY 1", ct),
             Cadences = await CountByAsync(connection,
-                "SELECT cadence,count(*) FROM harvest_entities WHERE merged_into IS NULL AND entity_type='event' GROUP BY 1", ct),
-            Statuses = await CountByAsync(connection, "SELECT status,count(*) FROM harvest_entities WHERE merged_into IS NULL GROUP BY 1", ct),
+                "SELECT cadence,count(*) FROM scfd.entities WHERE merged_into IS NULL AND entity_type='event' GROUP BY 1", ct),
+            Statuses = await CountByAsync(connection, "SELECT status,count(*) FROM scfd.entities WHERE merged_into IS NULL GROUP BY 1", ct),
             Occurrences = await CountByAsync(connection,
-                "SELECT CASE WHEN predicted THEN 'predicted' ELSE status END,count(*) FROM harvest_entity_occurrences GROUP BY 1", ct),
-            Roles = await CountByAsync(connection, "SELECT role,count(*) FROM harvest_entity_relations GROUP BY 1", ct),
+                "SELECT CASE WHEN predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.entity_occurrences GROUP BY 1", ct),
+            Roles = await CountByAsync(connection, "SELECT role,count(*) FROM scfd.entity_relations GROUP BY 1", ct),
             Flags = flags,
-            Merged = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM harvest_entities WHERE merged_into IS NOT NULL", ct))!,
-            KeptApart = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM harvest_entity_keep_apart", ct))!,
-            Queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM harvest_post_work WHERE kind=@kind", ct,
+            Merged = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.entities WHERE merged_into IS NOT NULL", ct))!,
+            KeptApart = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.entity_keep_apart", ct))!,
+            Queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
                 ("kind", EntityConstants.WorkKind)))!,
         };
     }

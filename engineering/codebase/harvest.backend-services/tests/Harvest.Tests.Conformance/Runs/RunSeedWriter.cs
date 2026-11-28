@@ -21,7 +21,7 @@ internal static class RunSeedWriter
         foreach (var run in runs)
         {
             var command = new NpgsqlBatchCommand("""
-                INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,
+                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,
                     started_at,finished_at)
                 VALUES(@id,@container,@pipeline,@kind,@trigger,@slot,@queued,@status,@reason,@started,@finished)
                 """);

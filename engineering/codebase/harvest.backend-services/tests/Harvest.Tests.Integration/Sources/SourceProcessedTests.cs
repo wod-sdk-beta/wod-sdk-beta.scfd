@@ -52,7 +52,7 @@ public sealed class SourceProcessedTests
         var failed = await host.SaveAsync("failed", "A fair", "The classifier will fail on this post.");
         host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", failed.Post.Id)))
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", failed.Post.Id)))
             .Should().Be("failed");
 
         await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");

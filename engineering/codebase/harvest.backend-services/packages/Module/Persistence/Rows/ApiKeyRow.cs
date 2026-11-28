@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>harvest_api_keys</c>: the hash and prefix of a secret, never the secret.</summary>
+/// <summary>Maps a row of <c>scfd.api_keys</c>: the hash and prefix of a secret, never the secret.</summary>
 internal sealed class ApiKeyRow
 {
-    public const string TableName = "harvest_api_keys";
+    public const string TableName = "api_keys";
 
     public required Guid Id { get; set; }
 

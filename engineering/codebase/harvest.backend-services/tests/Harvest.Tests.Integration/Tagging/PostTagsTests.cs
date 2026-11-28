@@ -18,7 +18,7 @@ namespace Harvest.Tests.Integration.Tagging;
 /// as a revision with <c>post.changed</c>, never re-queued by its own revision.</summary>
 public sealed class PostTagsTests
 {
-    private const string WorkCount = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind='post-tags'";
+    private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'";
 
     [Fact]
     public async Task Write_ShouldQueueTagging_AndTheAnswerShouldBecomeARevisionThatQueuesNothing()
@@ -43,14 +43,14 @@ public sealed class PostTagsTests
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:event", "domain:style-fashion/womens-fashion", "domain:style-fashion",
             "topic:fashion-week", "timeframe:upcoming");
         post.Base.Extras[PostTagsConstants.ExtrasNamespace].GetProperty("titleEn").GetString().Should().Be("Tashkent Fashion Week");
-        (await host.ScalarAsync<string[]>("SELECT changed FROM harvest_post_revisions WHERE post_id=@post AND revision=2", ("post", post.Id)))
+        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", post.Id)))
             .Should().Equal("extras", "tags");
         (await host.ScalarAsync<string>("""
-            SELECT string_agg(type || ':' || revision, ',' ORDER BY event_id) FROM harvest_subscription_event WHERE subscription_id=@subscription
+            SELECT string_agg(type || ':' || revision, ',' ORDER BY event_id) FROM scfd.subscription_event WHERE subscription_id=@subscription
             """, ("subscription", subscription.Id))).Should().Be("post.changed:2", "only the tagged revision passes the domain tag filter");
         (await host.ScalarAsync<string>("""
             SELECT status || '|' || entity_type || '|' || model || '|' || prompt_version || '|' || (inference_id IS NOT NULL) || '|' || revision
-            FROM harvest_post_tags WHERE post_id=@post
+            FROM scfd.post_tags WHERE post_id=@post
             """, ("post", post.Id))).Should().Be("done|event|anthropic/claude-haiku-5-5|1|true|1");
         (await host.ScalarAsync<long>(WorkCount, ("post", post.Id))).Should().Be(0, "the tag-only revision kept its content hash");
         (await host.Tags.ProcessDueAsync()).Should().Be(0);
@@ -112,18 +112,18 @@ public sealed class PostTagsTests
 
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
-        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (entity_type IS NULL) FROM harvest_post_tags WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (entity_type IS NULL) FROM scfd.post_tags WHERE post_id=@post",
             ("post", post.Id))).Should().Be("failed|rate-limited|true");
         (await host.ScalarAsync<string>("""
             SELECT last_error || '|' || attempts || '|' || (not_before > @now) || '|' || (lease_owner IS NULL)
-            FROM harvest_post_work WHERE post_id=@post
+            FROM scfd.post_work WHERE post_id=@post
             """, ("post", post.Id), ("now", host.Clock.GetUtcNow()))).Should().Be("rate-limited|1|true|true");
         (await host.Tags.ProcessDueAsync()).Should().Be(0, "the retry waits for its delay");
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be("done");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be("done");
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, post.Id)).Revision.Should().Be(2);
     }
 
@@ -136,7 +136,7 @@ public sealed class PostTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         host.Caller.Requests.Should().BeEmpty();
-        (await host.ScalarAsync<string>("SELECT status || '|' || error FROM harvest_post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
+        (await host.ScalarAsync<string>("SELECT status || '|' || error FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("unavailable|use-case-missing");
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1, "it retries once a prompt exists");
     }
@@ -152,11 +152,11 @@ public sealed class PostTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        (await host.ScalarAsync<string>("SELECT domains::text FROM harvest_post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
+        (await host.ScalarAsync<string>("SELECT domains::text FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("""[{"node": "business-and-finance", "primary": true}]""");
         (await host.ScalarAsync<string>("""
             SELECT string_agg(f->>'field' || ':' || COALESCE(f->>'proposed',''), ',' ORDER BY f->>'field')
-            FROM harvest_post_tags t, jsonb_array_elements(t.flags) f WHERE t.post_id=@post
+            FROM scfd.post_tags t, jsonb_array_elements(t.flags) f WHERE t.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("domains:style-fashion/textiles,topics:текстиль");
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.Tags.Select(tag => tag.Tag)
             .Should().Equal("type:event", "domain:business-and-finance", "topic:textile", "timeframe:upcoming");
@@ -182,7 +182,7 @@ public sealed class PostTagsTests
         dry.Status.Should().Be("done");
         dry.Stored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("entityType").GetString().Should().Be("event");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
 
         var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
@@ -202,7 +202,7 @@ public sealed class PostTagsTests
         var other = await host.SourceAsync("other.uz");
         var elsewhere = await host.SaveAsync("elsewhere", "Car show", "Avtosalon.", other, "other.uz");
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.RunAsync(tagged.Post.Id)).ValueOrThrow().Status.Should().Be("done");
 

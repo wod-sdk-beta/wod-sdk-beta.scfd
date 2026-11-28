@@ -33,12 +33,12 @@ internal sealed partial class ModulePostBroker
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM harvest_containers WHERE id=@id", cancellationToken, ("id", containerId)) is null)
+        if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM scfd.containers WHERE id=@id", cancellationToken, ("id", containerId)) is null)
             return Missing<IReadOnlyList<PostModel>>("Container not found.");
 
         var ids = new List<Guid>();
         await using (var command = PostSql.Command(connection, null,
-                         "SELECT id FROM harvest_posts WHERE container_id=@container AND merged_into IS NULL ORDER BY last_changed_at DESC,id DESC LIMIT @limit",
+                         "SELECT id FROM scfd.posts WHERE container_id=@container AND merged_into IS NULL ORDER BY last_changed_at DESC,id DESC LIMIT @limit",
                          ("container", containerId), ("limit", limit)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
@@ -54,7 +54,7 @@ internal sealed partial class ModulePostBroker
         PostModel post;
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_changed_at,merged_into
-                         FROM harvest_posts WHERE container_id=@container AND id=@post
+                         FROM scfd.posts WHERE container_id=@container AND id=@post
                          """, ("container", containerId), ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
@@ -75,16 +75,16 @@ internal sealed partial class ModulePostBroker
                              s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
                              c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
                              dr.id,dr.post_id,dr.url,d.match,d.similarity
-                         FROM harvest_post_links l
-                         LEFT JOIN harvest_link_schedule s ON s.container_id=l.container_id AND s.link_id=l.id
-                         LEFT JOIN harvest_link_readings n ON n.container_id=l.container_id AND n.link_id=l.id
+                         FROM scfd.post_links l
+                         LEFT JOIN scfd.link_schedule s ON s.container_id=l.container_id AND s.link_id=l.id
+                         LEFT JOIN scfd.link_readings n ON n.container_id=l.container_id AND n.link_id=l.id
                          LEFT JOIN LATERAL (
-                             SELECT http_status,run_id FROM harvest_link_check_log
+                             SELECT http_status,run_id FROM scfd.link_check_log
                              WHERE container_id=l.container_id AND link_id=l.id ORDER BY checked_at DESC,id DESC LIMIT 1
                          ) c ON true
-                         LEFT JOIN harvest_runs r ON r.container_id=l.container_id AND r.id=c.run_id
-                         LEFT JOIN harvest_post_duplicates d ON d.container_id=l.container_id AND d.link_id=l.id
-                         LEFT JOIN harvest_post_links dr ON dr.container_id=l.container_id AND dr.id=d.reference_link_id
+                         LEFT JOIN scfd.runs r ON r.container_id=l.container_id AND r.id=c.run_id
+                         LEFT JOIN scfd.post_duplicates d ON d.container_id=l.container_id AND d.link_id=l.id
+                         LEFT JOIN scfd.post_links dr ON dr.container_id=l.container_id AND dr.id=d.reference_link_id
                               AND dr.retired_at IS NULL AND dr.url_key<>l.url_key
                          WHERE l.container_id=@container AND l.post_id=@post AND l.retired_at IS NULL
                          ORDER BY l.first_seen_at,l.id
@@ -119,16 +119,16 @@ internal sealed partial class ModulePostBroker
         var normalized = NormalizeText(envelope);
         var candidates = new List<Guid>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT DISTINCT p.id FROM harvest_posts p JOIN harvest_post_links l ON l.post_id=p.id
-            LEFT JOIN harvest_post_texts t ON t.post_id=p.id
-            LEFT JOIN harvest_link_readings r ON r.link_id=l.id
+            SELECT DISTINCT p.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
+            LEFT JOIN scfd.post_texts t ON t.post_id=p.id
+            LEFT JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
               AND NOT (CAST(@origin AS text) IS NOT NULL AND l.origin_key IS NOT NULL AND l.origin_key<>@origin)
               AND (l.url_key=@url OR (CAST(@origin AS text) IS NOT NULL AND l.origin_key=@origin)
                    OR (p.kind=@kind AND t.num_sig=@signature AND r.contacts=CAST(@contacts AS jsonb)
                        AND ((@rich AND l.latest_content_hash=@hash) OR (@textRich AND t.text_norm_hash=@text))))
-              AND NOT EXISTS(SELECT 1 FROM harvest_post_keep_apart k WHERE k.container_id=p.container_id AND (k.left_post_id=p.id OR k.right_post_id=p.id))
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_keep_apart k WHERE k.container_id=p.container_id AND (k.left_post_id=p.id OR k.right_post_id=p.id))
             ORDER BY p.id LIMIT 2
             """, ("container", containerId), ("url", MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)))),
             ("origin", string.IsNullOrWhiteSpace(capture.OriginKey) ? null : capture.OriginKey), ("kind", Kind(envelope)),
@@ -154,8 +154,8 @@ internal sealed partial class ModulePostBroker
     {
         var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT l.id,r.fields::text FROM harvest_post_links l JOIN harvest_sources s ON s.id=l.source_id
-                         JOIN harvest_link_readings r ON r.link_id=l.id
+                         SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+                         JOIN scfd.link_readings r ON r.link_id=l.id
                          WHERE l.container_id=@container AND l.post_id=@post AND l.retired_at IS NULL
                          ORDER BY CASE WHEN l.state IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id
                          """, ("container", containerId), ("post", postId)))
@@ -178,7 +178,7 @@ internal sealed partial class ModulePostBroker
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
 
         if (onlyIfChanged && await PostSql.ScalarAsync(connection, transaction,
-                "SELECT base=CAST(@base AS jsonb) FROM harvest_posts WHERE container_id=@container AND id=@post", ct,
+                "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE container_id=@container AND id=@post", ct,
                 ("base", StoreJson.Write(resolved)), ("container", containerId), ("post", postId)) is true)
             return false;
 
@@ -188,18 +188,18 @@ internal sealed partial class ModulePostBroker
             matchLength--;
         await PostSql.ExecuteAsync(connection, transaction, """
             WITH rollup AS (SELECT CASE
-                WHEN NOT EXISTS(SELECT 1 FROM harvest_post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM harvest_post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state IN ('live','relisted')) THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM harvest_post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state='suspect') THEN 'suspect'
+                WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
+                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state IN ('live','relisted')) THEN 'live'
+                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state='suspect') THEN 'suspect'
                 ELSE 'gone' END AS state)
-            UPDATE harvest_posts p SET state_since=CASE WHEN p.state<>rollup.state THEN @now ELSE p.state_since END,
+            UPDATE scfd.posts p SET state_since=CASE WHEN p.state<>rollup.state THEN @now ELSE p.state_since END,
                 state=rollup.state FROM rollup WHERE p.container_id=@container AND p.id=@post
             """, ct, ("post", postId), ("now", now), ("container", containerId));
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
+            UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
                 revision=revision+@bump,last_changed_at=@now,dedup_state='settled',primary_locale=@locale
             WHERE container_id=@container AND id=@post;
-            INSERT INTO harvest_post_texts(post_id,container_id,locale,title,body,match_text,text_norm_hash,num_sig,link_id,updated_at)
+            INSERT INTO scfd.post_texts(post_id,container_id,locale,title,body,match_text,text_norm_hash,num_sig,link_id,updated_at)
             VALUES(@post,@container,@textLocale,@title,@text,@match,@hash,@signature,@link,@now)
             ON CONFLICT(post_id,locale) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,match_text=EXCLUDED.match_text,
                 text_norm_hash=EXCLUDED.text_norm_hash,num_sig=EXCLUDED.num_sig,link_id=EXCLUDED.link_id,updated_at=EXCLUDED.updated_at

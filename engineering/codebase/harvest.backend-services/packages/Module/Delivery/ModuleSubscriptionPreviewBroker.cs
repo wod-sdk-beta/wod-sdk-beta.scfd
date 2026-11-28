@@ -61,10 +61,10 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM harvest_tenants WHERE id=@id AND state='active'", cancellationToken, ("id", request.TenantId)) is null)
+                "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", request.TenantId)) is null)
             return Missing("Active tenant not found.");
         if (await PostSql.ScalarAsync(connection, transaction, """
-                SELECT 1 FROM harvest_containers WHERE id=@container AND (kind='pool' OR tenant_id=@tenant)
+                SELECT 1 FROM scfd.containers WHERE id=@container AND (kind='pool' OR tenant_id=@tenant)
                 """, cancellationToken, ("container", request.ContainerId), ("tenant", request.TenantId)) is null)
             return Missing("Container not found for the tenant.");
         if (await ValidateStoreAsync(connection, transaction, request.ContainerId, selector, cancellationToken) is { } refusal)
@@ -231,7 +231,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
             await using (var command = PostSql.Command(connection, transaction,
-                             "SELECT key FROM harvest_taxonomy_nodes WHERE active AND key = ANY(@keys)", ("keys", keys)))
+                             "SELECT key FROM scfd.taxonomy_nodes WHERE active AND key = ANY(@keys)", ("keys", keys)))
             await using (var reader = await command.ExecuteReaderAsync(ct))
                 while (await reader.ReadAsync(ct)) known.Add(reader.GetString(0));
 
@@ -242,9 +242,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         var refs = selector.Sources.Include.Concat(selector.Sources.Exclude).ToList();
         foreach (var (label, ids, table) in new[]
                  {
-                     ("group", Ids(refs, reference => reference.GroupId), "harvest_source_groups"),
-                     ("source", Ids(refs, reference => reference.SourceId), "harvest_sources"),
-                     ("pipeline", Ids(refs, reference => reference.PipelineId), "harvest_pipelines"),
+                     ("group", Ids(refs, reference => reference.GroupId), "scfd.source_groups"),
+                     ("source", Ids(refs, reference => reference.SourceId), "scfd.sources"),
+                     ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })
         {
             if (ids.Length == 0) continue;
@@ -274,7 +274,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (ids.Length == 0) return sections;
 
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,source_id,scope::text FROM harvest_pipelines WHERE container_id=@container AND id = ANY(@ids)",
+            "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE container_id=@container AND id = ANY(@ids)",
             ("container", containerId), ("ids", ids));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -289,7 +289,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     {
         var sources = new Dictionary<Guid, SourceRow>();
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,group_id,display_name FROM harvest_sources WHERE container_id=@container", ("container", containerId));
+            "SELECT id,group_id,display_name FROM scfd.sources WHERE container_id=@container", ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
@@ -304,7 +304,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         var posts = new List<PostRow>();
         await using var command = PostSql.Command(connection, transaction, """
             SELECT id,revision,base::text,field_prov::text,last_changed_at
-            FROM harvest_posts
+            FROM scfd.posts
             WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_changed_at >= @since
             ORDER BY last_changed_at DESC,id DESC LIMIT @limit
             """, ("container", containerId), ("since", since), ("limit", MaxPosts + 1));
@@ -337,7 +337,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (posts.Count == 0) return links;
 
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT post_id,id,source_id,url FROM harvest_post_links
+            SELECT post_id,id,source_id,url FROM scfd.post_links
             WHERE container_id=@container AND post_id = ANY(@ids) AND retired_at IS NULL
             ORDER BY post_id,first_seen_at,id
             """, ("container", containerId), ("ids", posts.Select(post => post.Id).ToArray()));

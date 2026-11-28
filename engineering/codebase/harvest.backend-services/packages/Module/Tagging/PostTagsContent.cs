@@ -12,7 +12,7 @@ internal static class PostTagsContent
     private const int MaxDates = 10;
     private const int MaxPlaces = 5;
 
-    /// <summary>Gets the SQL twin of <see cref="Hash(string?, string?)"/> over a <c>harvest_posts.base</c> expression.</summary>
+    /// <summary>Gets the SQL twin of <see cref="Hash(string?, string?)"/> over a <c>scfd.posts.base</c> expression.</summary>
     internal static string SqlHash(string baseColumn) =>
         $"sha256(convert_to(COALESCE({baseColumn}->>'title','') || chr(31) || COALESCE({baseColumn}->>'text',''),'UTF8'))";
 

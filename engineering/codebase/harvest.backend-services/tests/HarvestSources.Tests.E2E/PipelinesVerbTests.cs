@@ -537,14 +537,14 @@ public sealed class PipelinesVerbTests
         string id = pipelineId.ToString("D");
         await Run(host.Services, "run", "--pipeline", id, "--kind", "refresh");
         await Run(host.Services, "run", "--pipeline", id, "--kind", "capture");
-        await SqlAsync(host.Services, "UPDATE harvest_runs SET requests=7,bytes=1500 WHERE pipeline_id=@id AND kind='capture'", ("id", pipelineId));
-        await SqlAsync(host.Services, "UPDATE harvest_runs SET requests=3,bytes=2500000000 WHERE pipeline_id=@id AND kind='refresh'", ("id", pipelineId));
+        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=7,bytes=1500 WHERE pipeline_id=@id AND kind='capture'", ("id", pipelineId));
+        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=3,bytes=2500000000 WHERE pipeline_id=@id AND kind='refresh'", ("id", pipelineId));
         await SqlAsync(host.Services,
             """
-            INSERT INTO harvest_runs (id,container_id,pipeline_id,kind,trigger,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
+            INSERT INTO scfd.runs (id,container_id,pipeline_id,kind,trigger,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
             SELECT gen_random_uuid(),container_id,pipeline_id,'check','manual',now()-interval '30 hours','completed',100,999999,
                 now()-interval '30 hours',now()-interval '30 hours',now()-interval '29 hours'
-            FROM harvest_runs WHERE pipeline_id=@id AND kind='capture'
+            FROM scfd.runs WHERE pipeline_id=@id AND kind='capture'
             """, ("id", pipelineId));
         var before = DateTime.UtcNow;
 
@@ -645,14 +645,14 @@ public sealed class PipelinesVerbTests
         autoOff.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
         three.Error.Should().Contain($"pipeline {id} turns its harvesting schedules off after 3 failed runs in a row; 0 so far")
             .And.NotContain("host default");
-        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM harvest_pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(3);
+        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(3);
 
         var never = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "0");
 
         never.Exit.Should().Be(0, never.Error);
         LastLine(never.Output).GetProperty("autoOff").GetProperty("after").GetInt32().Should().Be(0);
         never.Error.Should().Contain($"pipeline {id} never turns its harvesting schedules off");
-        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM harvest_pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(0);
+        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(0);
 
         var fallback = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "default");
 
@@ -660,7 +660,7 @@ public sealed class PipelinesVerbTests
         var cleared = LastLine(fallback.Output).GetProperty("autoOff");
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("fromDefault").GetBoolean()).Should().Be((10, true));
         fallback.Error.Should().Contain("turns its harvesting schedules off after 10 failed runs in a row (host default); 0 so far");
-        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM harvest_pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
+        (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
         (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.Enabled || schedule.Kind != WorkKind.Capture,
             "setting the count never turns a row off");
     }
@@ -715,8 +715,8 @@ public sealed class PipelinesVerbTests
         await SetStatusAsync(host.Services, runId.ToString("D"), "failed");
         await SqlAsync(host.Services,
             """
-            UPDATE harvest_schedules SET enabled=false,next_due_at=NULL WHERE pipeline_id=@id;
-            UPDATE harvest_pipelines SET auto_off_at=now(),auto_off_run_id=@run,auto_off_failures=10,auto_off_reason='blocked' WHERE id=@id
+            UPDATE scfd.schedules SET enabled=false,next_due_at=NULL WHERE pipeline_id=@id;
+            UPDATE scfd.pipelines SET auto_off_at=now(),auto_off_run_id=@run,auto_off_failures=10,auto_off_reason='blocked' WHERE id=@id
             """, ("id", pipelineId), ("run", runId));
 
         var shown = LastLine((await Run(host.Services, "show", "--pipeline", id)).Output).GetProperty("autoOff");
@@ -911,7 +911,7 @@ public sealed class PipelinesVerbTests
     {
         await using var connection = new NpgsqlConnection(services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("UPDATE harvest_runs SET status=@status WHERE id=@id", connection);
+        await using var command = new NpgsqlCommand("UPDATE scfd.runs SET status=@status WHERE id=@id", connection);
         command.Parameters.AddWithValue("status", status);
         command.Parameters.AddWithValue("id", Guid.Parse(runId));
         (await command.ExecuteNonQueryAsync()).Should().Be(1);

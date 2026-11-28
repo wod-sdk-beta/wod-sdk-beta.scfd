@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 /// <summary>Declares one catalog of registered sources an instance may turn on: the entries the image ships, how to set one up and
 /// which stored sources already belong to which.</summary>
 /// <remarks>A catalog is code and data of the image, never of one instance: its entries are the same everywhere, and the
-/// instance's own database records which are turned on (<c>harvest_catalog_sources</c>). Entries and keys perform no network I/O.</remarks>
+/// instance's own database records which are turned on (<c>scfd.catalog_sources</c>). Entries and keys perform no network I/O.</remarks>
 public interface ISourceCatalog
 {
     /// <summary>Gets the catalog's key, the first segment of its entries' keys, such as <c>events</c> or <c>marketplace</c>.</summary>

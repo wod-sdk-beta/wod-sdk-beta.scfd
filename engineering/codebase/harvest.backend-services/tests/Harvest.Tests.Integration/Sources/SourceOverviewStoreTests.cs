@@ -53,11 +53,11 @@ public sealed class SourceOverviewStoreTests
             TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = fashion.Id, Backfill = BackfillMode.None,
         }));
         var due = now.AddHours(2);
-        await host.ExecuteAsync("UPDATE harvest_schedules SET next_due_at=@due WHERE pipeline_id=@pipeline", ("due", due), ("pipeline", fashion.Id));
-        await host.ExecuteAsync("UPDATE harvest_schedules SET next_due_at=@due WHERE pipeline_id=@pipeline", ("due", now.AddHours(1)), ("pipeline", theatre.Id));
+        await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline", ("due", due), ("pipeline", fashion.Id));
+        await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline", ("due", now.AddHours(1)), ("pipeline", theatre.Id));
         SourceHost.Value(await host.Runs.SetReadingPaceAsync(source, 5000));
         await host.ExecuteAsync("""
-            INSERT INTO harvest_host_lane(host_key,lane,consecutive_failures,last_challenge_kind,paused_until)
+            INSERT INTO scfd.host_lane(host_key,lane,consecutive_failures,last_challenge_kind,paused_until)
             VALUES(@host,'default',3,'captcha',@until)
             """, ("host", Handle), ("until", now.AddMinutes(30)));
 
@@ -99,7 +99,7 @@ public sealed class SourceOverviewStoreTests
             LastRefusal = new SourceRefusalModel { At = now.AddMinutes(-49), Outcome = FetchOutcome.Challenge, Message = "captcha wall" },
         });
 
-        await host.ExecuteAsync("UPDATE harvest_host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
+        await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
 
         SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Healthy);
 
@@ -107,7 +107,7 @@ public sealed class SourceOverviewStoreTests
 
         SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Harvesting);
 
-        await host.ExecuteAsync("UPDATE harvest_host_lane SET paused_until=@until WHERE host_key=@host",
+        await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=@until WHERE host_key=@host",
             ("until", now.AddMinutes(30)), ("host", Handle));
 
         SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.NeedsAttention);
@@ -197,7 +197,7 @@ public sealed class SourceOverviewStoreTests
         var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, capture, listing));
         var query = new SourcePostQuery { PostId = created.Post.Id, Limit = 1 };
         await host.ExecuteAsync("""
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,outcome)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,outcome)
             VALUES(@id,@source,'image',@url,'fetch_gone')
             """, ("id", Guid.NewGuid()), ("source", source), ("url", image.Url));
 
@@ -396,9 +396,9 @@ public sealed class SourceOverviewStoreTests
         SourceHost.Value(await host.Posts.MergeAsync(host.ContainerId, other, post));
 
         (await Revisions(host, post)).Select(revision => revision.Revision).Should().Equal(4, 3, 2, 1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_revisions WHERE post_id=@post", ("post", post))).Should().Be(4);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_revisions WHERE post_id=@post", ("post", post))).Should().Be(4);
 
-        await host.ExecuteAsync("DELETE FROM harvest_post_revisions WHERE post_id=@post", ("post", other));
+        await host.ExecuteAsync("DELETE FROM scfd.post_revisions WHERE post_id=@post", ("post", other));
 
         (await Revisions(host, other)).Should().BeEmpty("a post from before the revision log has no rows");
     }
@@ -431,11 +431,11 @@ public sealed class SourceOverviewStoreTests
     {
         var id = Guid.CreateVersion7(queuedAt);
         await host.ExecuteAsync("""
-            INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,completion_reason,captured,discovered,
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,completion_reason,captured,discovered,
                 fetch_outcome,message,queued_at,started_at,finished_at)
             SELECT @id,container_id,id,@kind,'manual',@queued,@status,NULLIF(@reason,''),@captured,@discovered,NULLIF(@outcome,''),NULLIF(@message,''),
                 @queued,@queued,CASE WHEN @finished THEN @finishedAt END
-            FROM harvest_pipelines WHERE id=@pipeline
+            FROM scfd.pipelines WHERE id=@pipeline
             """, ("id", id), ("kind", kind), ("queued", queuedAt), ("status", status), ("reason", reason ?? ""), ("captured", captured),
             ("discovered", discovered), ("outcome", outcome ?? ""), ("message", message ?? ""), ("finished", finishedAt is not null),
             ("finishedAt", finishedAt ?? queuedAt), ("pipeline", pipeline));

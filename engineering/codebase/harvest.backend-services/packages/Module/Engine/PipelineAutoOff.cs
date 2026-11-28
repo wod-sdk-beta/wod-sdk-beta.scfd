@@ -11,8 +11,8 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 
 /// <summary>The pipeline's own threshold, and the turn-off of its harvesting schedules once that many capture, check, refresh,
 /// discover or harvest runs in a row have failed. A pipeline's state, its process rows and runs started by hand stay as they are.</summary>
-/// <remarks>The failure count is read from <c>harvest_runs</c>, never stored: it is the leading <c>failed</c> verdicts of the pipeline's
-/// harvesting runs, newest first, among the runs queued at or after <c>harvest_pipelines.failures_since</c>. Nothing here is written
+/// <remarks>The failure count is read from <c>scfd.runs</c>, never stored: it is the leading <c>failed</c> verdicts of the pipeline's
+/// harvesting runs, newest first, among the runs queued at or after <c>scfd.pipelines.failures_since</c>. Nothing here is written
 /// inside a run's completion transaction.</remarks>
 public sealed class PipelineAutoOff(
     [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource database,
@@ -26,7 +26,7 @@ public sealed class PipelineAutoOff(
     /// <summary>Holds the work kinds that count and turn off, as the SQL list the verb's five kinds spell.</summary>
     internal const string Kinds = "'capture','check','refresh','discover','harvest'";
 
-    /// <summary>Holds one run's verdict over a <c>harvest_runs</c> row aliased <c>r</c>: <c>failed</c> when it saved nothing and was
+    /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: <c>failed</c> when it saved nothing and was
     /// refused, errored or failed at queue time, <c>reset</c> when it saved anything or completed, <c>skip</c> when it says nothing.</summary>
     internal const string Verdict =
         """
@@ -62,7 +62,7 @@ public sealed class PipelineAutoOff(
         int? own;
         DateTimeOffset? since;
         await using (NpgsqlCommand lockRow = EngineSql.Command(connection, transaction,
-            "SELECT auto_off_after,failures_since FROM harvest_pipelines WHERE id=@pipeline FOR UPDATE", ("pipeline", pipelineId)))
+            "SELECT auto_off_after,failures_since FROM scfd.pipelines WHERE id=@pipeline FOR UPDATE", ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await lockRow.ExecuteReaderAsync(ct);
 
@@ -85,7 +85,7 @@ public sealed class PipelineAutoOff(
             $"""
             SELECT v.id,v.verdict,COALESCE(v.fetch_outcome,v.status) FROM (
                 SELECT r.id,r.queued_at,r.fetch_outcome,r.status,{Verdict} AS verdict
-                FROM harvest_runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
+                FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
             ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT @after
             """, ("pipeline", pipelineId), ("since", since), ("after", after)))
         {
@@ -109,7 +109,7 @@ public sealed class PipelineAutoOff(
         var kinds = new List<string>();
         await using (NpgsqlCommand off = EngineSql.Command(connection, transaction,
             $"""
-            UPDATE harvest_schedules SET enabled=false,next_due_at=NULL
+            UPDATE scfd.schedules SET enabled=false,next_due_at=NULL
             WHERE pipeline_id=@pipeline AND kind IN ({Kinds}) AND enabled AND mode<>'manual' RETURNING kind
             """, ("pipeline", pipelineId)))
         {
@@ -123,7 +123,7 @@ public sealed class PipelineAutoOff(
 
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_pipelines SET auto_off_at=@now,auto_off_run_id=@run,auto_off_failures=@failures,auto_off_reason=@reason
+            UPDATE scfd.pipelines SET auto_off_at=@now,auto_off_run_id=@run,auto_off_failures=@failures,auto_off_reason=@reason
             WHERE id=@pipeline
             """, ct, ("now", now), ("run", newest), ("failures", after), ("reason", reason), ("pipeline", pipelineId));
         logger.LogWarning(
@@ -157,7 +157,7 @@ public sealed class PipelineAutoOff(
         CancellationToken ct) =>
         EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_pipelines SET failures_since=@now,auto_off_at=NULL,auto_off_run_id=NULL,auto_off_failures=NULL,auto_off_reason=NULL
+            UPDATE scfd.pipelines SET failures_since=@now,auto_off_at=NULL,auto_off_run_id=NULL,auto_off_failures=NULL,auto_off_reason=NULL
             WHERE id=@pipeline
             """, ct, ("now", now), ("pipeline", pipelineId));
 
@@ -174,7 +174,7 @@ public sealed class PipelineAutoOff(
         await using (NpgsqlCommand row = EngineSql.Command(connection, null,
             """
             SELECT auto_off_after,failures_since,auto_off_at,auto_off_run_id,auto_off_failures,auto_off_reason
-            FROM harvest_pipelines WHERE id=@pipeline
+            FROM scfd.pipelines WHERE id=@pipeline
             """, ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await row.ExecuteReaderAsync(ct);
@@ -197,7 +197,7 @@ public sealed class PipelineAutoOff(
             $"""
             SELECT v.verdict FROM (
                 SELECT r.queued_at,r.id,{Verdict} AS verdict
-                FROM harvest_runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
+                FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
             ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT {MaxAfter}
             """, ("pipeline", pipelineId), ("since", since)))
         {
@@ -221,7 +221,7 @@ public sealed class PipelineAutoOff(
 
         await using (NpgsqlConnection connection = await database.OpenConnectionAsync(ct))
         {
-            if (await EngineSql.ExecuteAsync(connection, null, "UPDATE harvest_pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
+            if (await EngineSql.ExecuteAsync(connection, null, "UPDATE scfd.pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
                 ("after", after), ("pipeline", pipelineId)) == 0)
                 return Result<PipelineAutoOffState>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         }

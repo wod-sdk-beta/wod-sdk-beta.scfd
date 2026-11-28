@@ -57,7 +57,7 @@ internal sealed partial class ModulePostBroker
         string? before = done && record.RunId is not null
             ? await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,prompt_version,prompt_hash,inference_id,model,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,prompt_hash,inference_id,model,
                 entity_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
             VALUES(@post,@hash,@container,@revision,@promptVersion,@promptHash,@inference,@model,@entity,CAST(@domains AS jsonb),@topics,
                 @about,@timeframe,@items,@language,@confidence,@titleEn,CAST(@flags AS jsonb),@status,@error,@now)
@@ -66,7 +66,7 @@ internal sealed partial class ModulePostBroker
                 domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=EXCLUDED.about,timeframe=EXCLUDED.timeframe,items=EXCLUDED.items,
                 language=EXCLUDED.language,confidence=EXCLUDED.confidence,title_en=EXCLUDED.title_en,flags=EXCLUDED.flags,
                 status=EXCLUDED.status,error=EXCLUDED.error,created_at=EXCLUDED.created_at
-            WHERE harvest_post_tags.status<>'done' OR EXCLUDED.status='done'
+            WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("container", record.ContainerId), ("revision", record.Revision),
             ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
             ("entity", done ? tags!.EntityType : null), ("domains", PostTagsStore.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
@@ -88,9 +88,9 @@ internal sealed partial class ModulePostBroker
         else if (done && current)
             await QueueExtractionAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.Explicit);
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM harvest_post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
-            UPDATE harvest_post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
+            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
             """, ct, ("post", record.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
@@ -112,8 +112,8 @@ internal sealed partial class ModulePostBroker
                 COALESCE(e.content_hash=@hash AND e.role IN ('announcement','update','report')
                     AND (NULLIF(btrim(e.answer->'name'->>'en'),'') IS NOT NULL
                         OR NULLIF(btrim(e.answer->'name'->>'original'),'') IS NOT NULL),false)
-            FROM harvest_post_tags t
-            LEFT JOIN harvest_post_extractions e ON e.post_id=t.post_id AND e.content_hash=t.content_hash
+            FROM scfd.post_tags t
+            LEFT JOIN scfd.post_extractions e ON e.post_id=t.post_id AND e.content_hash=t.content_hash
                 AND e.use_case=@useCase AND e.status='done' AND t.entity_type='event'
             WHERE t.post_id=@post AND t.status='done' ORDER BY t.content_hash=@hash DESC,t.created_at DESC LIMIT 1
             """, ("post", postId), ("hash", contentHash), ("useCase", PostExtractionConstants.EventUseCase));
@@ -137,12 +137,12 @@ internal sealed partial class ModulePostBroker
     private static async Task<string?> ExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, CancellationToken ct) =>
         await PostSql.ScalarAsync(connection, transaction, """
-            SELECT jsonb_build_array(entity_type,domains,about,timeframe,title_en)::text FROM harvest_post_tags
+            SELECT jsonb_build_array(entity_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
 
     /// <summary>Writes the tags the post's source sections imply, in code, when its current title and text have no done answer:
-    /// a done <c>harvest_post_tags</c> row with no model, which the resolve then overlays as tier <c>Rules</c> tags in the same
+    /// a done <c>scfd.post_tags</c> row with no model, which the resolve then overlays as tier <c>Rules</c> tags in the same
     /// write, so the post raises no extra revision and no event, and queues no tagging.</summary>
     /// <remarks>
     ///   - applies only when tagging is on, and only when every link supplying the title and text sits in a section that
@@ -158,7 +158,7 @@ internal sealed partial class ModulePostBroker
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved)
             || await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM harvest_post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
+                "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
                 ("post", postId), ("hash", contentHash)) is not null)
             return null;
 
@@ -168,14 +168,14 @@ internal sealed partial class ModulePostBroker
             return null;
 
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,prompt_hash,entity_type,domains,topics,timeframe,flags,status,created_at)
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_hash,entity_type,domains,topics,timeframe,flags,status,created_at)
             SELECT p.id,@hash,p.container_id,p.revision+@bump,@rule,@entity,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
-            FROM harvest_posts p WHERE p.container_id=@container AND p.id=@post
+            FROM scfd.posts p WHERE p.container_id=@container AND p.id=@post
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=NULL,prompt_hash=EXCLUDED.prompt_hash,
                 inference_id=NULL,model=NULL,entity_type=EXCLUDED.entity_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
                 timeframe=EXCLUDED.timeframe,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
                 error=NULL,created_at=EXCLUDED.created_at
-            WHERE harvest_post_tags.status<>'done'
+            WHERE scfd.post_tags.status<>'done'
             """, ct, ("post", postId), ("hash", contentHash), ("container", containerId), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("entity", tags.EntityType),
             ("domains", PostTagsStore.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
@@ -212,7 +212,7 @@ internal sealed partial class ModulePostBroker
                 (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
         var current = (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!;
         bool ruleTagged = await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM harvest_post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
+            SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", PostTagsContent.Hash(current.Base)), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
         await transaction.CommitAsync(ct);
 
@@ -228,14 +228,14 @@ internal sealed partial class ModulePostBroker
             return;
 
         await PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now FROM harvest_posts p
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
+            SELECT p.id,@kind,p.container_id,@hash,@now,@now FROM scfd.posts p
             WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
-              AND NOT EXISTS(SELECT 1 FROM harvest_post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
               AND {PostTagsStore.AutoSql}
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE harvest_post_work.content_hash<>EXCLUDED.content_hash
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
             """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId));
     }
 }

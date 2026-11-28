@@ -28,7 +28,7 @@ public sealed class PipelineAutoOffTests
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
         var registration = await host.RegisterAsync(schedules:
             [Interval(WorkKind.Capture), Interval(WorkKind.Check, 24), Manual(WorkKind.Refresh), Interval(WorkKind.Process)]);
-        await host.ExecuteAsync("UPDATE harvest_schedules SET next_due_at=@due", ("due", host.Clock.GetUtcNow().AddDays(1)));
+        await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due", ("due", host.Clock.GetUtcNow().AddDays(1)));
         Block(host);
 
         RunModel tenth = null!;
@@ -47,11 +47,11 @@ public sealed class PipelineAutoOffTests
 
         (await EnabledAsync(host, registration.PipelineId, "capture")).Should().BeFalse();
         (await EnabledAsync(host, registration.PipelineId, "check")).Should().BeFalse();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_schedules WHERE pipeline_id=@p AND next_due_at IS NOT NULL AND kind IN ('capture','check')",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND next_due_at IS NOT NULL AND kind IN ('capture','check')",
             ("p", registration.PipelineId))).Should().Be(0);
         (await EnabledAsync(host, registration.PipelineId, "refresh")).Should().BeTrue("a manual row stays");
         (await EnabledAsync(host, registration.PipelineId, "process")).Should().BeTrue("a process row is never turned off");
-        (await host.ScalarAsync<string>("SELECT state FROM harvest_pipelines WHERE id=@p", ("p", registration.PipelineId))).Should().Be("active");
+        (await host.ScalarAsync<string>("SELECT state FROM scfd.pipelines WHERE id=@p", ("p", registration.PipelineId))).Should().Be("active");
 
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
 
@@ -145,7 +145,7 @@ public sealed class PipelineAutoOffTests
 
         found.Discovered.Should().Be(1);
 
-        await host.ExecuteAsync("UPDATE harvest_runs SET status='failed',completion_reason='detail_failures' WHERE id=@run", ("run", found.Id));
+        await host.ExecuteAsync("UPDATE scfd.runs SET status='failed',completion_reason='detail_failures' WHERE id=@run", ("run", found.Id));
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(0);
 
@@ -235,7 +235,7 @@ public sealed class PipelineAutoOffTests
             host.Clock.Advance(TimeSpan.FromHours(2));
         }
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@p AND kind='discover' AND status='failed' AND fetch_outcome='capability_unavailable'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND kind='discover' AND status='failed' AND fetch_outcome='capability_unavailable'",
             ("p", registration.PipelineId))).Should().Be(3);
         (await EnabledAsync(host, registration.PipelineId, "discover")).Should().BeFalse();
         (await EnabledAsync(host, registration.PipelineId, "harvest")).Should().BeFalse();
@@ -247,10 +247,10 @@ public sealed class PipelineAutoOffTests
         state.Off.Reason.Should().Be("capability_unavailable");
         logs.Warnings.Should().ContainSingle();
 
-        var runCount = await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@p", ("p", registration.PipelineId));
+        var runCount = await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId));
         using var after = host.Services.CreateScope();
         (await after.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@p", ("p", registration.PipelineId)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId)))
             .Should().Be(runCount, "a turned-off pipeline queues nothing more");
     }
 
@@ -410,7 +410,7 @@ public sealed class PipelineAutoOffTests
     }
 
     private static Task<bool> EnabledAsync(EngineHost host, Guid pipeline, string kind) =>
-        host.ScalarAsync<bool>("SELECT enabled FROM harvest_schedules WHERE pipeline_id=@p AND kind=@k", ("p", pipeline), ("k", kind));
+        host.ScalarAsync<bool>("SELECT enabled FROM scfd.schedules WHERE pipeline_id=@p AND kind=@k", ("p", pipeline), ("k", kind));
 
     /// <summary>Keeps the warnings the auto-off logs, to check what they name.</summary>
     private sealed class CapturedLogs : ILoggerProvider

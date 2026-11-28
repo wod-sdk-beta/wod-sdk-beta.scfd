@@ -20,7 +20,7 @@ public sealed class SelectorDemandTests
 {
     private const string Title = "Tashkent Fashion Week";
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi.";
-    private const string Work = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
     private static readonly SubscriptionSelector Sports = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };

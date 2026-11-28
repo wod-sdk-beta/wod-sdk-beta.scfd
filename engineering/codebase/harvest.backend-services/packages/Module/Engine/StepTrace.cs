@@ -59,8 +59,8 @@ internal sealed class StepTrace(
         {
             await using var connection = await database.OpenConnectionAsync(workerToken);
             await EngineSql.ExecuteAsync(connection, null, """
-                UPDATE harvest_step_attempts a SET operations=@operations::jsonb
-                FROM harvest_work_item w
+                UPDATE scfd.step_attempts a SET operations=@operations::jsonb
+                FROM scfd.work_item w
                 WHERE a.work_item_id=@item AND a.attempt=@attempt AND a.finished_at IS NULL
                   AND w.id=a.work_item_id AND w.lease_owner=@owner AND w.lease_until>@now
                 """, workerToken, ("operations", Snapshot()), ("item", item.WorkItemId), ("attempt", item.Attempt + 1),

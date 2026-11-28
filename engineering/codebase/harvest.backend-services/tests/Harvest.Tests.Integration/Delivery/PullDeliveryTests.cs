@@ -67,7 +67,7 @@ public sealed class PullDeliveryTests
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
         page.Data[1].Revision.Should().Be(2);
         page.Data[1].Reason.Should().Be("ingest");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE type='post.unmatched'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(1);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class PullDeliveryTests
         foreach (var (transactionId, revision) in new[] { ("9", 1), ("10", 2) })
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO harvest_subscription_event(tx,subscription_id,event_id,item_id,type,revision,occurred_at,payload)
+                INSERT INTO scfd.subscription_event(tx,subscription_id,event_id,item_id,type,revision,occurred_at,payload)
                 VALUES(CAST(@tx AS xid8),@subscription,@event,@item,'post.changed',@revision,@at,'{}')
                 """, connection);
             command.Parameters.AddWithValue("tx", transactionId);
@@ -284,7 +284,7 @@ public sealed class PullDeliveryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
+            "INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("source", sourceId);
         command.Parameters.AddWithValue("kind", kind);
@@ -302,7 +302,7 @@ public sealed class PullDeliveryTests
     private static async Task InsertEventAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, string item, DateTimeOffset at)
     {
         await using var command = new NpgsqlCommand("""
-            INSERT INTO harvest_subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
             VALUES(@subscription,@event,@item,'post.new',@at,'{}')
             """, connection, transaction);
         command.Parameters.AddWithValue("subscription", subscriptionId);

@@ -46,7 +46,7 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   when the stored post gained them; a `marketplace-listing-v1` subscription is sent no `post.changed` for it, as for any
   revision that only moved the tags (`../architecture/contract.md` § Marketplace sources). An operator naming the post
   (`run --post`) still gets the model's answer, which replaces the rule row.
-- `report` counts model answers only; rule rows are in `harvest_post_tags` (marker `prompt_hash` `rule:section-implied@1`)
+- `report` counts model answers only; rule rows are in `scfd.post_tags` (marker `prompt_hash` `rule:section-implied@1`)
   but not in its answers, entity types or domains.
 - A selector subscription's tag clauses read `SmallModel` and `Rules` tags alike (`SelectorRules.IsAnswerTag`;
   `subscription-selectors.md`), so a rule-tagged ad is judged, not pending: `entityTypes: [listing]` matches it. The
@@ -113,7 +113,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 
 ## Results
 
-- `harvest_post_tags`, keyed by `(post_id, content_hash)`: prompt version and hash, inference id, model, the validated
+- `scfd.post_tags`, keyed by `(post_id, content_hash)`: prompt version and hash, inference id, model, the validated
   fields and flags, `status` `done` · `failed` · `unavailable`. A failed or unavailable answer never replaces a done one.
 - The post carries the newest done answer: tags tier `SmallModel` with keys `type:{entityType}`, `domain:{node}` and
   each ancestor node, `topic:{slug}`, `timeframe:{value}` (every value, `unsure` included); `extras.postTags.titleEn`. A subscription filter `tag:domain:style-fashion`

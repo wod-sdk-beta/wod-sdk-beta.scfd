@@ -32,7 +32,7 @@ internal static class RunPlanner
         QueueOutcome? outcome = null)
     {
         await using (NpgsqlCommand gate = EngineSql.Command(connection, transaction,
-            "SELECT state FROM harvest_pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
+            "SELECT state FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
         {
             if (await gate.ExecuteScalarAsync(ct) is not "active")
                 return Result<Guid>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
@@ -53,7 +53,7 @@ internal static class RunPlanner
             return Result<Guid>.Fail(processingError);
 
         await using (NpgsqlCommand active = EngineSql.Command(connection, transaction,
-            "SELECT id FROM harvest_runs WHERE pipeline_id = @pipeline AND kind = @kind AND status IN ('queued','running','paused')",
+            "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND kind = @kind AND status IN ('queued','running','paused')",
             ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind))))
         {
             if (await active.ExecuteScalarAsync(ct) is Guid existing)
@@ -124,7 +124,7 @@ internal static class RunPlanner
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await EngineSql.ExecuteAsync(connection, transaction,
             """
-            INSERT INTO harvest_runs(id,container_id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
                 queued_at,finished_at,fetch_outcome,completion_reason,message,new_posts)
             VALUES(@id,@container,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
                 @finished,@outcome,@reason,@message,0)
@@ -144,7 +144,7 @@ internal static class RunPlanner
         }
 
         await using (NpgsqlCommand actual = EngineSql.Command(connection, transaction,
-            "SELECT id FROM harvest_runs WHERE pipeline_id=@pipeline AND kind=@kind AND scheduled_for=@slot",
+            "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=@kind AND scheduled_for=@slot",
             ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("slot", scheduledFor ?? now)))
         {
             runId = (Guid)(await actual.ExecuteScalarAsync(ct))!;
@@ -171,7 +171,7 @@ internal static class RunPlanner
             var links = new List<(Guid Id, string Url, string ExternalKey)>();
             await using (NpgsqlCommand known = EngineSql.Command(connection, transaction,
                 """
-                SELECT l.id,l.url,l.external_key FROM harvest_post_links l LEFT JOIN harvest_link_schedule s ON s.link_id=l.id
+                SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
                 WHERE l.container_id=@container AND l.source_id=@source AND l.retired_at IS NULL
                   AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
                   AND l.check_capability <> 'none'
@@ -200,8 +200,8 @@ internal static class RunPlanner
 
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE harvest_runs SET status='completed',completion_reason='no_items',finished_at=@now
-            WHERE id=@id AND NOT EXISTS(SELECT 1 FROM harvest_work_item WHERE run_id=@id)
+            UPDATE scfd.runs SET status='completed',completion_reason='no_items',finished_at=@now
+            WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
             """, ct, ("id", runId), ("now", now));
 
         return Result<Guid>.Ok(runId);
@@ -282,8 +282,8 @@ internal static class RunPlanner
             // Admission runs under the run's row lock. Count the whole frontier, including work still queued.
             await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
                 """
-                SELECT CASE WHEN EXISTS(SELECT 1 FROM harvest_work_item WHERE run_id=@run AND step=@step AND target=@target)
-                    THEN -1 ELSE (SELECT count(*)::int FROM harvest_work_item WHERE run_id=@run AND step=ANY(@pages)) END
+                SELECT CASE WHEN EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND step=@step AND target=@target)
+                    THEN -1 ELSE (SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run AND step=ANY(@pages)) END
                 """, ("run", runId), ("step", step.Key), ("target", address), ("pages", pageSteps));
             int admitted = (int)(await count.ExecuteScalarAsync(ct))!;
 
@@ -303,14 +303,14 @@ internal static class RunPlanner
             : step.Requires;
         var plan = new ResolvedPlan { StepKey = step.Key, HostKey = sourceAddress.HostKey, Lane = lane, Requirements = requirements };
         await EngineSql.ExecuteAsync(connection, transaction,
-            "INSERT INTO harvest_host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING", ct,
+            "INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING", ct,
             ("host", plan.HostKey), ("now", now));
         await EngineSql.ExecuteAsync(connection, transaction,
-            "INSERT INTO harvest_host_lane(host_key,lane) VALUES(@host,@lane) ON CONFLICT DO NOTHING", ct,
+            "INSERT INTO scfd.host_lane(host_key,lane) VALUES(@host,@lane) ON CONFLICT DO NOTHING", ct,
             ("host", plan.HostKey), ("lane", lane));
         int added = await EngineSql.ExecuteAsync(connection, transaction,
             """
-            INSERT INTO harvest_work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
+            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
                 priority,due_at,not_before,created_at)
             VALUES(@id,@container,@run,@pipeline,@host,@step,@lane,@plan::jsonb,'static',@target,@payload::jsonb,@priority,@now,@now,@now)
             ON CONFLICT(run_id,step,target) DO NOTHING
@@ -436,7 +436,7 @@ internal static class RunPlanner
         await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
             """
             SELECT l.external_key,l.url,l.url_key,l.state,s.last_seen_at
-            FROM harvest_post_links l LEFT JOIN harvest_link_schedule s ON s.link_id=l.id
+            FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
             WHERE l.container_id=@container AND l.source_id=@source
               AND (l.external_key=ANY(@addresses) OR l.url_key=ANY(@keys))
             """, ("container", frozen.Pipeline.ContainerId), ("source", frozen.Source.Id), ("addresses", addresses),

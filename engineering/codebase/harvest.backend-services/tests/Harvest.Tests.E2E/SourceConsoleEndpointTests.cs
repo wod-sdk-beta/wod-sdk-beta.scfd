@@ -233,12 +233,12 @@ public sealed class SourceConsoleEndpointTests(HarvestApiFixture fixture)
         await using var connection = new NpgsqlConnection(configuration["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
         await using (var tags = new NpgsqlCommand($$"""
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
                 timeframe,confidence,title_en,flags,status,created_at)
             SELECT p.id,{{hash}},p.container_id,p.revision,1,'anthropic/claude-haiku-5-5','event',
                 '[{"node":"style-fashion/womens-fashion","primary":true}]'::jsonb,ARRAY['fashion-week']::text[],'a fashion week',
                 'upcoming',0.9,'Tashkent Fashion Week','[]'::jsonb,'done',now()
-            FROM harvest_posts p WHERE p.id=@post
+            FROM scfd.posts p WHERE p.id=@post
             """, connection))
         {
             tags.Parameters.AddWithValue("post", Guid.Parse(postId));
@@ -249,11 +249,11 @@ public sealed class SourceConsoleEndpointTests(HarvestApiFixture fixture)
             return;
 
         await using var extraction = new NpgsqlCommand($"""
-            INSERT INTO harvest_post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,model,role,answer,flags,
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,model,role,answer,flags,
                 status,created_at,updated_at)
             SELECT p.id,{hash},'extract-event',p.container_id,p.revision,2,'anthropic/claude-haiku-5-5','announcement',@answer,'[]'::jsonb,
                 'done',now(),now()
-            FROM harvest_posts p WHERE p.id=@post
+            FROM scfd.posts p WHERE p.id=@post
             """, connection);
         extraction.Parameters.AddWithValue("post", Guid.Parse(postId));
         extraction.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(new

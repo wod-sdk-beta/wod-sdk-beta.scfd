@@ -77,6 +77,6 @@ export interface SourceDayActivityModel {
   readonly runs: Readonly<Partial<Record<PipelineStageKind, number>>>;
   /** Runs that day that failed. */
   readonly failed: number;
-  /** Links first seen that day (`harvest_post_links.first_seen_at`). */
+  /** Links first seen that day (`scfd.post_links.first_seen_at`). */
   readonly newPosts: number;
 }

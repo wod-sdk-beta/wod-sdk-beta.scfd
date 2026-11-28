@@ -88,9 +88,9 @@ public sealed class PostStoreTests
 
         first.Changed.Should().BeTrue(); replay.Changed.Should().BeFalse(); replay.CaptureId.Should().BeNull();
         replay.Post.Id.Should().Be(first.Post.Id); replay.Post.Revision.Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event")).Should().Be(1);
-        (await host.ScalarAsync<byte[]>("SELECT body_inline FROM harvest_captures")).Should().Equal(capture.Body.ToArray());
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
+        (await host.ScalarAsync<byte[]>("SELECT body_inline FROM scfd.captures")).Should().Equal(capture.Body.ToArray());
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -198,7 +198,7 @@ public sealed class PostStoreTests
             capture with { ExternalKey = "event-two", OriginKey = "urn:event:two" }, Envelope("Same title", capture.ContentProjection)));
 
         second.Post.Id.Should().NotBe(first.Post.Id);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(2);
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public sealed class PostStoreTests
             Capture(host, "two", "First event"), Envelope("First", "First event")));
 
         changed.Post.Id.Should().Be(second.Post.Id);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_keep_apart")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_keep_apart")).Should().Be(1);
     }
 
     [Fact]

@@ -18,12 +18,12 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
         // userinfo or an explicit port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url)
             SELECT gen_random_uuid(),s.id,'favicon','https://' || s.handle || '/'
-            FROM harvest_sources s
+            FROM scfd.sources s
             WHERE s.family IN ('site','page','structured','render','feed','listing') AND s.state='active'
                 AND s.permission IN ('open','granted') AND s.posture='own_fetch'
-                AND EXISTS (SELECT 1 FROM harvest_pipelines p WHERE p.source_id=s.id)
+                AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.source_id=s.id)
             ON CONFLICT DO NOTHING;
 
             WITH rules AS (
@@ -33,15 +33,15 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
                 SELECT source_id,min(max_images) AS max_images FROM rules GROUP BY source_id
             ), urls AS (
                 SELECT DISTINCT l.source_id,m.value->>'url' AS url
-                FROM harvest_posts p JOIN harvest_post_links l ON l.container_id=p.container_id AND l.post_id=p.id
-                JOIN harvest_sources s ON s.id=l.source_id
+                FROM scfd.posts p JOIN scfd.post_links l ON l.container_id=p.container_id AND l.post_id=p.id
+                JOIN scfd.sources s ON s.id=l.source_id
                 LEFT JOIN limits lim ON lim.source_id=s.id
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
                 WHERE s.state='active' AND s.permission IN ('open','granted')
                     AND p.merged_into IS NULL AND p.state<>'gone' AND l.retired_at IS NULL
-                    AND l.first_seen_at >= (SELECT collect_after FROM harvest_source_image_policy WHERE singleton)
+                    AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE singleton)
                     AND m.value->>'kind'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
                     AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch'
@@ -52,9 +52,9 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
                             AND m.value->>'url' ~* '^https://([a-z0-9-]+\.)+(cdninstagram\.com|fbcdn\.net)(:443)?/'
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url)
             SELECT gen_random_uuid(),u.source_id,'image',u.url FROM urls u
-            WHERE NOT EXISTS (SELECT 1 FROM harvest_source_assets a WHERE a.source_id=u.source_id
+            WHERE NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.source_id=u.source_id
                 AND a.kind='image' AND a.origin_url=u.url)
             ORDER BY u.source_id,u.url LIMIT 500
             ON CONFLICT DO NOTHING
@@ -72,14 +72,14 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
                 SELECT r.source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(source_id,domain,max_images) GROUP BY r.source_id
             ), next AS (
-                SELECT a.id,s.handle,s.family FROM harvest_source_assets a JOIN harvest_sources s ON s.id=a.source_id
-                LEFT JOIN harvest_host_state h ON h.host_key=CASE WHEN s.family='instagram' THEN 'www.instagram.com' ELSE s.handle END
+                SELECT a.id,s.handle,s.family FROM scfd.source_assets a JOIN scfd.sources s ON s.id=a.source_id
+                LEFT JOIN scfd.host_state h ON h.host_key=CASE WHEN s.family='instagram' THEN 'www.instagram.com' ELSE s.handle END
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.state='active'
                     AND s.permission IN ('open','granted')
                     AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch')
                         OR (s.family='instagram' AND s.posture='official' AND a.kind='image'))
                     AND (a.kind='favicon' OR EXISTS (
-                        SELECT 1 FROM harvest_posts p JOIN harvest_post_links l ON l.container_id=p.container_id AND l.post_id=p.id
+                        SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.container_id=p.container_id AND l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                         WHERE l.source_id=a.source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
@@ -87,15 +87,15 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
                             AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.source_id=a.source_id),@images)
                             -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
-                            AND EXISTS (SELECT 1 FROM harvest_post_links gl JOIN harvest_sources gs ON gs.id=gl.source_id
+                            AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.sources gs ON gs.id=gl.source_id
                                 WHERE gl.container_id=p.container_id AND gl.post_id=p.id AND gl.retired_at IS NULL
-                                    AND NOT EXISTS (SELECT 1 FROM harvest_catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.turned_on))))
+                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.turned_on))))
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
                 ORDER BY CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id
                 LIMIT 1 FOR UPDATE OF a SKIP LOCKED
             )
-            UPDATE harvest_source_assets a SET retry_at=now()+interval '15 minutes'
+            UPDATE scfd.source_assets a SET retry_at=now()+interval '15 minutes'
             FROM next WHERE a.id=next.id RETURNING a.id,a.source_id,a.kind,a.origin_url,next.handle,next.family
             """, connection);
         command.Parameters.AddWithValue("images", SourceConstants.MaxPostImages);
@@ -122,7 +122,7 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
-            UPDATE harvest_source_assets SET file_id=@file,retry_at=now()+@retry,outcome=@outcome,bytes=@bytes,finished_at=now()
+            UPDATE scfd.source_assets SET file_id=@file,retry_at=now()+@retry,outcome=@outcome,bytes=@bytes,finished_at=now()
             WHERE id=@id AND file_id IS NULL
             """, connection);
         command.Parameters.AddWithValue("id", id);
@@ -137,7 +137,7 @@ public sealed class SourceAssetStore([FromKeyedServices(HarvestModuleConstants.S
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
-            SELECT file_id,kind FROM harvest_source_assets WHERE source_id=@source AND id=@id AND file_id IS NOT NULL
+            SELECT file_id,kind FROM scfd.source_assets WHERE source_id=@source AND id=@id AND file_id IS NOT NULL
             """, connection);
         command.Parameters.AddWithValue("source", sourceId);
         command.Parameters.AddWithValue("id", assetId);

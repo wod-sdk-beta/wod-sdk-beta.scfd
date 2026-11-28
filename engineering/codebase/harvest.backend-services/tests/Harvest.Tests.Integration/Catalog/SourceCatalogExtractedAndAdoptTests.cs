@@ -94,7 +94,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
     }
 
     private static Task<long> Events(PostHost host, Guid subscriptionId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
 
     private static SubscriptionDeclaration Channel(PostHost host) => new()
     {

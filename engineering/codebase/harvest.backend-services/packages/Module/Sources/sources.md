@@ -7,7 +7,7 @@ implementation. Source groups and display names are the registry's (`Registratio
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.ISourceOverviewBroker` → `SourceOverviewModel` (sections, last harvest, 14-day series, health), `SourcePostModel`, `SourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `harvest_runs`, `harvest_post_links`, `harvest_captures`, `harvest_posts`, `harvest_post_revisions`, `harvest_subscriptions`, `harvest_host_state`, `harvest_host_lane`, `harvest_post_tags`, `harvest_post_extractions`, `harvest_taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
+| `Sources.ISourceOverviewBroker` → `SourceOverviewModel` (sections, last harvest, 14-day series, health), `SourcePostModel`, `SourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - Owns: no table; it reads the lanes' tables, one query per table for the whole container.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `harvesting` while a
@@ -30,13 +30,13 @@ implementation. Source groups and display names are the registry's (`Registratio
   copy (`fileRef`) is never used, since no step writes one onto the post; the `wow2.event.v1` pull fills it on the wire
   from the source-asset copy (`../Delivery/delivery.md`).
 - Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source handle;
-  publisher identities on one provider share that host. The pace is `harvest_host_state.min_delay_ms`
+  publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.
 - The pace is per host, so setting it for one source paces every source and container on that host.
 - Processed (`ModuleSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
-  `harvest_post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
-  newest done, else the newest — with its domains labelled from `harvest_taxonomy_nodes` and the `extract-event` or
+  `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
+  newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
   `extract-listing` row of the tagged type about the same hash; the verdict is `base.classification`. Filters and the
   `(first_seen_at, id)` cursor follow `SourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
   and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name

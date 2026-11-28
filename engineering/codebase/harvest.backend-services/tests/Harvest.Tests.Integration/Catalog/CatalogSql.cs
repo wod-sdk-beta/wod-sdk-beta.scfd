@@ -23,13 +23,13 @@ internal static class CatalogSql
     /// <summary>Links a source to the entry and records the entry as off.</summary>
     internal static async Task TurnOffAsync(string connectionString, Guid sourceId, string key = Key)
     {
-        await ExecuteAsync(connectionString, "UPDATE harvest_sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", sourceId));
+        await ExecuteAsync(connectionString, "UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", sourceId));
         await SetAsync(connectionString, key, false);
     }
 
     /// <summary>Writes the entry's record.</summary>
     internal static Task SetAsync(string connectionString, string key, bool turnedOn) => ExecuteAsync(connectionString, """
-        INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES(@key,@on,'test')
+        INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES(@key,@on,'test')
         ON CONFLICT(key) DO UPDATE SET turned_on=@on
         """, ("key", key), ("on", turnedOn));
 }

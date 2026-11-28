@@ -76,10 +76,10 @@ public sealed class RunTriggerTests
         finished.Status.Should().Be(RunStatus.Completed);
         finished.Trigger.Should().Be(RunTrigger.Schedule);
         finished.Captured.Should().Be(2);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE run_id=@id AND state<>'done'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state<>'done'",
             ("id", scheduled.Id))).Should().Be(0);
         EngineHost.Data(await runs.GetAsync(waiting.Id)).Status.Should().Be(RunStatus.Queued);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE run_id=@id AND state='queued'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state='queued'",
             ("id", waiting.Id))).Should().BePositive();
         host.Fetcher.Calls.Should().HaveCount(3, "the run that had not started fetched nothing");
 
@@ -95,8 +95,8 @@ public sealed class RunTriggerTests
     }
 
     [Theory]
-    [InlineData("harvest_host_lane")]
-    [InlineData("harvest_host_state")]
+    [InlineData("scfd.host_lane")]
+    [InlineData("scfd.host_state")]
     public async Task MasterPause_ShouldKeepAProtectivePauseHoldingAStartedRun(string table)
     {
         await using var host = await EngineHost.StartAsync();
@@ -142,9 +142,9 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate-limited capture waits out the provider's cooldown as a paused run, its item queued again behind the cooldown.
         await host.ExecuteAsync("""
-            UPDATE harvest_runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
-            UPDATE harvest_work_item SET outcome='rate_limited',not_before=@until
-              WHERE id=(SELECT id FROM harvest_work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
+            UPDATE scfd.runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
+            UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until
+              WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
 
@@ -173,14 +173,14 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate limit's Retry-After holds the whole host; the queued item keeps no cooldown of its own.
         await host.ExecuteAsync("""
-            UPDATE harvest_runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
-            UPDATE harvest_work_item SET outcome='rate_limited'
-              WHERE id=(SELECT id FROM harvest_work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1);
-            UPDATE harvest_host_state SET retry_after_until=@until WHERE host_key='mstar.uz'
+            UPDATE scfd.runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
+            UPDATE scfd.work_item SET outcome='rate_limited'
+              WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1);
+            UPDATE scfd.host_state SET retry_after_until=@until WHERE host_key='mstar.uz'
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE run_id=@run AND not_before>@now",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@run AND not_before>@now",
             ("run", scheduled.Id), ("now", host.Clock.GetUtcNow()))).Should().Be(0, "only the host's retry-after holds the run");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_host_state WHERE host_key='mstar.uz' AND retry_after_until>@now",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state WHERE host_key='mstar.uz' AND retry_after_until>@now",
             ("now", host.Clock.GetUtcNow()))).Should().Be(1);
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
 

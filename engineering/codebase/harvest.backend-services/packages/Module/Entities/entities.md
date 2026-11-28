@@ -7,11 +7,11 @@ never writes the post and never calls a model.
 
 | Implements | Over |
 |---|---|
-| `IEntityBroker` (resolve, backfill, show, search, merge, split, report, the worker's tick) | the PostExtraction lane's done answers (`harvest_post_extractions`) and answer types; the Tagging lane's done tags and content hash; the Posts lane's links and sources |
+| `IEntityBroker` (resolve, backfill, show, search, merge, split, report, the worker's tick) | the PostExtraction lane's done answers (`scfd.post_extractions`) and answer types; the Tagging lane's done tags and content hash; the Posts lane's links and sources |
 | `IEntitiesBroker` (`ModuleEntitiesBroker`, step D: search with years, an entity's timeline, its posts per year, the calendar, the change feed) | the tables below, the Posts lane's posts, links and sources; read only |
 
-- Owns: `harvest_entities`, `harvest_entity_occurrences`, `harvest_entity_relations`, `harvest_entity_keep_apart`,
-  `harvest_entity_flags` and the `entity-resolve` kind of `harvest_post_work` (014); `harvest_entity_events` (015).
+- Owns: `scfd.entities`, `scfd.entity_occurrences`, `scfd.entity_relations`, `scfd.entity_keep_apart`,
+  `scfd.entity_flags` and the `entity-resolve` kind of `scfd.post_work` (014); `scfd.entity_events` (015).
 - Change feed (`EntityEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it (`entity.created`, `occurrence.added`,
   `.confirmed`, `.changed`, `.predicted`, `.removed`, `entity.changed`; `entity.merged`, `entity.split`). Reads
@@ -38,7 +38,7 @@ never writes the post and never calls a model.
   own `offer` (author kind and key, price, link, source, external key, first seen), and `facts.priceSpread` keeps each
   author's latest price per currency and period.
 - Unsure (#9): a best candidate under `MinMatchConfidence`, or two within `AmbiguityMargin`, binds nothing and upserts a
-  `harvest_entity_flags` row (`match`, `weak-match` or `ambiguous`, the candidate and its confidence); a name with no
+  `scfd.entity_flags` row (`match`, `weak-match` or `ambiguous`, the candidate and its confidence); a name with no
   key flags `name` / `no-name`. A later binding of the post closes its flags.
 - Corrections: `merge` folds one entity into another of the same type (relations, occurrences of the same edition,
   aliases, facts, keep-apart pairs) and marks it `merged_into`; `split` records a keep-apart pair, which a merge then

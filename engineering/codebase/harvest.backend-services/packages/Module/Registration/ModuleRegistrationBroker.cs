@@ -363,7 +363,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (update.Paused is not null || mode is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
-        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM harvest_sources WHERE id = {sourceId} FOR UPDATE")
+        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM scfd.sources WHERE id = {sourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -469,7 +469,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return Result<SourceGroupModel>.Fail(shortNameError);
 
         var changed = await db.Database.ExecuteSqlAsync(
-            $"UPDATE harvest_source_groups SET short_name = {shortName} WHERE id = {groupId}", cancellationToken);
+            $"UPDATE scfd.source_groups SET short_name = {shortName} WHERE id = {groupId}", cancellationToken);
 
         if (changed == 0)
             return Result<SourceGroupModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
@@ -572,7 +572,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         await db.Database.ExecuteSqlRawAsync(
             "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
         var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM harvest_pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+            $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
 
         if (pipeline is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
@@ -724,7 +724,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     /// <summary>Finds a container's group by name, whatever its case, with the unique index's own <c>lower</c>.</summary>
     private Task<SourceGroupRow?> FindGroupAsync(Guid containerId, string name, CancellationToken cancellationToken) =>
         RelationalQueryableExtensions.FromSql(db.SourceGroups,
-                $"SELECT * FROM harvest_source_groups WHERE container_id = {containerId} AND lower(name) = lower({name})")
+                $"SELECT * FROM scfd.source_groups WHERE container_id = {containerId} AND lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Stores a declared short name on a group that has none, never replacing one, and returns the group as stored.</summary>
@@ -734,9 +734,9 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return group;
 
         await db.Database.ExecuteSqlAsync(
-            $"UPDATE harvest_source_groups SET short_name = {shortName} WHERE id = {group.Id} AND short_name IS NULL", cancellationToken);
+            $"UPDATE scfd.source_groups SET short_name = {shortName} WHERE id = {group.Id} AND short_name IS NULL", cancellationToken);
 
-        return await RelationalQueryableExtensions.FromSql(db.SourceGroups, $"SELECT * FROM harvest_source_groups WHERE id = {group.Id}")
+        return await RelationalQueryableExtensions.FromSql(db.SourceGroups, $"SELECT * FROM scfd.source_groups WHERE id = {group.Id}")
             .AsNoTracking().SingleAsync(cancellationToken);
     }
 

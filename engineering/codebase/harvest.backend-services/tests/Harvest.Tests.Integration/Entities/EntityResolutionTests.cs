@@ -37,13 +37,13 @@ public sealed class EntityResolutionTests
         bound.Confidence.Should().Be(1m);
         again.OccurrenceId.Should().Be(bound.OccurrenceId!.Value, "the same edition from another post");
         var entityId = created.EntityId.Value;
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entities")).Should().Be(1);
         (await host.ScalarAsync<string>("""
             SELECT string_agg(label || ':' || starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || predicted || ':' || status, ','
-                ORDER BY starts) FROM harvest_entity_occurrences
+                ORDER BY starts) FROM scfd.entity_occurrences
             """)).Should().Be("2025:2025-10-20:2025-10-25:stated:false:scheduled,2026:2026-10-19:2026-10-24:stated:false:scheduled,"
             + "2027:2027-10-19:2027-10-24:estimated:true:scheduled");
-        (await host.ScalarAsync<string>("SELECT cadence || ':' || cadence_confidence FROM harvest_entities")).Should().Be("annual:0.652");
+        (await host.ScalarAsync<string>("SELECT cadence || ':' || cadence_confidence FROM scfd.entities")).Should().Be("annual:0.652");
 
         var detail = (await host.Entities().GetAsync(entityId)).ValueOrThrow();
 
@@ -70,10 +70,10 @@ public sealed class EntityResolutionTests
 
         confirmed.Outcome.Should().Be("bound");
         (await host.ScalarAsync<string>("""
-            SELECT string_agg(starts || ':' || predicted, ',' ORDER BY starts) FROM harvest_entity_occurrences WHERE starts>='2027-01-01'
+            SELECT string_agg(starts || ':' || predicted, ',' ORDER BY starts) FROM scfd.entity_occurrences WHERE starts>='2027-01-01'
             """)).Should().Be("2027-10-18:false,2028-10-18:true", "the real run replaces the prediction, and the next one is predicted");
         (await host.ScalarAsync<string>("""
-            SELECT h->>'field' FROM harvest_entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.starts='2027-10-18'
+            SELECT h->>'field' FROM scfd.entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.starts='2027-10-18'
             """)).Should().Be("predicted");
 
         var report = (await host.Entities().ReportAsync()).ValueOrThrow();
@@ -163,10 +163,10 @@ public sealed class EntityResolutionTests
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:postponed:2");
         (await host.ScalarAsync<string>("""
             SELECT string_agg(h->>'field' || ':' || COALESCE(h->'from'->>'starts',h->>'from') || '>' || COALESCE(h->'to'->>'starts',h->>'to'), '|')
-            FROM harvest_entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.id=@id
+            FROM scfd.entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.id=@id
             """, ("id", occurrenceId))).Should().Be("dates:2026-10-19>2026-11-16|status:scheduled>postponed");
         (await host.ScalarAsync<long>("""
-            SELECT count(*) FROM harvest_entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.id=@id AND h->>'postId'=@post
+            SELECT count(*) FROM scfd.entity_occurrences o, jsonb_array_elements(o.history) h WHERE o.id=@id AND h->>'postId'=@post
             """, ("id", occurrenceId), ("post", postponer.ToString("D")))).Should().Be(2);
 
         var (canceller, cancelled) = await host.EventAsync("off", Event(Tfw, null, role: "update", changes: ["status"], relationStatus: "cancelled",
@@ -174,7 +174,7 @@ public sealed class EntityResolutionTests
 
         cancelled.OccurrenceId.Should().Be(occurrenceId, "the edition label names the year");
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:cancelled:3");
-        (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(changes, ',') FROM harvest_entity_relations WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(changes, ',') FROM scfd.entity_relations WHERE post_id=@post",
             ("post", canceller))).Should().Be("update:status");
     }
 
@@ -191,7 +191,7 @@ public sealed class EntityResolutionTests
         mention.Role.Should().Be("mention");
         mention.OccurrenceId.Should().BeNull();
         (await SnapshotAsync(host)).Should().Be(before, "a mention attaches without changing the entity");
-        (await host.ScalarAsync<string>("SELECT role || ':' || (occurrence_id IS NULL) FROM harvest_entity_relations WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT role || ':' || (occurrence_id IS NULL) FROM scfd.entity_relations WHERE post_id=@post",
             ("post", mentioner))).Should().Be("mention:true");
 
         var (_, report) = await host.EventAsync("review", Event(Tfw, null, [Run("2025-10-20", "2025-10-25")], role: "report", status: "held"));
@@ -229,7 +229,7 @@ public sealed class EntityResolutionTests
         offer.EntityId.Should().Be(created.EntityId.Value);
         offer.Role.Should().Be("announcement", "another author's ad for the same flat");
         offer.Changes.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entities")).Should().Be(1);
         (await SpreadAsync(host)).Should().Be("USD/month:450-520:2", "each author's latest offer");
 
         var relisted = await host.ReviseAsync(first, "a1", "extract-listing", Listing(480m), olx, "www.olx.uz", ownerOne, "real-estate/apartments");
@@ -262,8 +262,8 @@ public sealed class EntityResolutionTests
         weak.Reason.Should().Be("weak-match");
         weak.EntityId.Should().Be(created.EntityId!.Value);
         weak.Confidence.Should().BeInRange(0.5m, 0.95m);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", visa))).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(1, "a weak match never creates a duplicate either");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_relations WHERE post_id=@post", ("post", visa))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entities")).Should().Be(1, "a weak match never creates a duplicate either");
 
         (await host.Entities().ResolveAsync(visa)).ValueOrThrow();
         var report = (await host.Entities().ReportAsync()).ValueOrThrow();
@@ -297,7 +297,7 @@ public sealed class EntityResolutionTests
         var held = await host.ReviseAsync(post, "sfw", "extract-event", Event(Tfw, null, [Run("2025-10-21")], city: null));
 
         held.EntityId.Should().Be(two, "an entity kept apart from the post's own is no candidate");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", post))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_relations WHERE post_id=@post", ("post", post))).Should().Be(1);
         (await host.Entities().MergeAsync(two, one)).Should().BeOfType<Result<EntityMergeModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
 
@@ -342,7 +342,7 @@ public sealed class EntityResolutionTests
 
         dry.DryRun.Should().BeTrue();
         dry.Outcomes.Single().Outcome.Should().Be("created");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entities")).Should().Be(0);
         (await host.Entities().BackfillAsync(new EntityBackfillRequest())).Should().BeOfType<Result<int>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
 
@@ -352,8 +352,8 @@ public sealed class EntityResolutionTests
 
         (await enabled.Entities().BackfillAsync(new EntityBackfillRequest())).ValueOrThrow().Should().Be(1);
         (await enabled.Entities().ProcessDueAsync()).Should().Be(1);
-        (await enabled.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", waiting))).Should().Be(1);
-        (await enabled.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind='entity-resolve'")).Should().Be(0);
+        (await enabled.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_relations WHERE post_id=@post", ("post", waiting))).Should().Be(1);
+        (await enabled.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='entity-resolve'")).Should().Be(0);
         (await enabled.Entities().BackfillAsync(new EntityBackfillRequest())).ValueOrThrow().Should().Be(0, "the answer has its relation");
     }
 
@@ -382,28 +382,28 @@ public sealed class EntityResolutionTests
 
         (await host.Scoped.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(1);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind='entity-resolve'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='entity-resolve'")).Should().Be(1);
         (await host.Entities().ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("""
-            SELECT e.name || ':' || r.role || ':' || o.starts FROM harvest_entity_relations r JOIN harvest_entities e ON e.id=r.entity_id
-            JOIN harvest_entity_occurrences o ON o.id=r.occurrence_id WHERE r.post_id=@post
+            SELECT e.name || ':' || r.role || ':' || o.starts FROM scfd.entity_relations r JOIN scfd.entities e ON e.id=r.entity_id
+            JOIN scfd.entity_occurrences o ON o.id=r.occurrence_id WHERE r.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("Tashkent Fashion Week:announcement:2026-12-12");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE kind='entity-resolve'")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='entity-resolve'")).Should().Be(0);
     }
 
     private static Task<string> OccurrenceAsync(TagsHost host, Guid id) => host.ScalarAsync<string>("""
         SELECT starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || status || ':' || jsonb_array_length(history)
-        FROM harvest_entity_occurrences WHERE id=@id
+        FROM scfd.entity_occurrences WHERE id=@id
         """, ("id", id));
 
     private static Task<string> SnapshotAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT (SELECT string_agg(name || facts::text || cadence || status || array_to_string(aliases, '|'), ',') FROM harvest_entities)
+        SELECT (SELECT string_agg(name || facts::text || cadence || status || array_to_string(aliases, '|'), ',') FROM scfd.entities)
             || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.predicted, ',' ORDER BY o.starts), '')
-                FROM harvest_entity_occurrences o)
+                FROM scfd.entity_occurrences o)
         """);
 
     private static Task<string> SpreadAsync(TagsHost host) => host.ScalarAsync<string>("""
         SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
-        FROM harvest_entities e, jsonb_array_elements(e.facts->'priceSpread') s
+        FROM scfd.entities e, jsonb_array_elements(e.facts->'priceSpread') s
         """);
 }

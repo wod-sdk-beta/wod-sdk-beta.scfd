@@ -552,7 +552,7 @@ public static partial class SubscriptionsVerb
         private async Task<Guid> ContainerOfAsync(Guid subscriptionId)
         {
             var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(HarvestModuleConstants.ServiceKey);
-            await using var command = dataSource.CreateCommand("SELECT container_id FROM harvest_subscriptions WHERE id=@id");
+            await using var command = dataSource.CreateCommand("SELECT container_id FROM scfd.subscriptions WHERE id=@id");
             command.Parameters.AddWithValue("id", subscriptionId);
 
             return await command.ExecuteScalarAsync(ct) is Guid containerId ? containerId : throw new Refusal("Subscription not found.");

@@ -60,11 +60,11 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
         {
             await db.OpenAsync();
             await using var record = new NpgsqlCommand($$$"""
-                INSERT INTO harvest_post_extractions (post_id, container_id, content_hash, use_case, revision, role,
+                INSERT INTO scfd.post_extractions (post_id, container_id, content_hash, use_case, revision, role,
                     status, answer, created_at, updated_at)
                 SELECT p.id, p.container_id, {{{PostTagsContent.SqlHash("p.base")}}}, 'extract-listing', p.revision,
                     'announcement', 'done', '{"propertyKind":"apartment","offerType":"sale","space":{"use":"commercial"}}', now(), now()
-                FROM harvest_posts p WHERE p.id = @post
+                FROM scfd.posts p WHERE p.id = @post
                 """, db);
             record.Parameters.AddWithValue("post", commercialApartment.Post.Id);
             (await record.ExecuteNonQueryAsync()).Should().Be(1);
@@ -472,7 +472,7 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
         await using var db = new NpgsqlConnection(database);
         await db.OpenAsync();
         await using (var legacy = new NpgsqlCommand("""
-            UPDATE harvest_search_snapshots
+            UPDATE scfd.search_snapshots
             SET criteria = criteria || '{"pageSize":null,"query":null,"pageToken":0,"includeAnswer":false}'::jsonb
             WHERE id = @id
             """, db))
@@ -489,13 +489,13 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
             { DateFilter = new(PostSearchDateType.EventDate, monthEnd, monthEnd) }))).Should().Equal(monthwide.Post.Id);
 
         await using var extraction = new NpgsqlCommand("""
-            INSERT INTO harvest_post_extractions(post_id, content_hash, use_case, container_id, revision, role, status,
+            INSERT INTO scfd.post_extractions(post_id, content_hash, use_case, container_id, revision, role, status,
                 answer, created_at, updated_at)
             SELECT p.id, sha256(convert_to(coalesce(p.base->>'title', '') || chr(31) || coalesce(p.base->>'text', ''), 'UTF8')),
                 'extract-event', p.container_id, p.revision, 'announcement', 'done',
                 '{"occurrences":[{"starts":"2026-09-23","certainty":"stated"},
                 {"starts":"2026-10-18","ends":"2026-10-20","certainty":"stated"}]}'::jsonb, now(), now()
-            FROM harvest_posts p WHERE p.id = @id
+            FROM scfd.posts p WHERE p.id = @id
             """, db);
         extraction.Parameters.AddWithValue("id", fallback.Post.Id);
         (await extraction.ExecuteNonQueryAsync()).Should().Be(1);
@@ -728,13 +728,13 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
         await using var db = new NpgsqlConnection(database);
         await db.OpenAsync();
         await using (var update = new NpgsqlCommand("""
-            UPDATE harvest_posts SET revision = revision + 1
-            WHERE id IN (SELECT post_id FROM harvest_search_matches WHERE position = 501)
+            UPDATE scfd.posts SET revision = revision + 1
+            WHERE id IN (SELECT post_id FROM scfd.search_matches WHERE position = 501)
             """, db))
             (await update.ExecuteNonQueryAsync()).Should().Be(1);
         await using (var invalid = new NpgsqlCommand("""
-            UPDATE harvest_post_links SET url = 'https://[invalid]/post'
-            WHERE id IN (SELECT link_id FROM harvest_search_matches WHERE position = 502)
+            UPDATE scfd.post_links SET url = 'https://[invalid]/post'
+            WHERE id IN (SELECT link_id FROM scfd.search_matches WHERE position = 502)
             """, db))
             (await invalid.ExecuteNonQueryAsync()).Should().Be(1);
 
@@ -770,7 +770,7 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
 
         beyond.GetProperty("hits").GetArrayLength().Should().Be(0);
         beyond.GetProperty("hasMore").GetBoolean().Should().BeFalse();
-        await using var expire = new NpgsqlCommand("UPDATE harvest_search_snapshots SET expires_at = TIMESTAMPTZ '2000-01-01 00:00:00Z'", db);
+        await using var expire = new NpgsqlCommand("UPDATE scfd.search_snapshots SET expires_at = TIMESTAMPTZ '2000-01-01 00:00:00Z'", db);
         await expire.ExecuteNonQueryAsync();
 
         (await SearchAsync(client, nextRequest)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -798,14 +798,14 @@ public sealed class PostSearchEndpointTests(HarvestApiFixture fixture)
                 SELECT i, gen_random_uuid() AS post_id, gen_random_uuid() AS link_id, @url || '/' || i AS url
                 FROM generate_series(1, @count) i
             ), posts AS (
-                INSERT INTO harvest_posts (id, container_id, kind, state_since, first_seen_at, last_changed_at, published_at, base, field_prov)
+                INSERT INTO scfd.posts (id, container_id, kind, state_since, first_seen_at, last_changed_at, published_at, base, field_prov)
                 SELECT post_id, @container, 'event', now(), now(), now(), now() + i * interval '1 second',
                     jsonb_build_object('title', 'Catalog result ' || lpad(i::text, 4, '0'), 'text', 'Review this event.',
                         'extraction', jsonb_build_object('normVersion', 'test@1', 'rulesVersion', 'test@1')),
                     jsonb_build_object('title', link_id::text, 'text', link_id::text)
                 FROM sample RETURNING id
             )
-            INSERT INTO harvest_post_links (id, container_id, source_id, post_id, external_key, url, url_key,
+            INSERT INTO scfd.post_links (id, container_id, source_id, post_id, external_key, url, url_key,
                 state_since, first_seen_at, last_changed_at)
             SELECT link_id, @container, @source, post_id, url, url, decode(md5(url), 'hex'), now(), now(), now()
             FROM sample JOIN posts ON id = post_id

@@ -66,7 +66,7 @@ public sealed class SectionImpliedTagsTests
             SELECT status || '|' || entity_type || '|' || (domains->0->>'node') || '|' || (domains->0->>'primary') || '|' || timeframe || '|'
                 || (model IS NULL) || '|' || (prompt_version IS NULL) || '|' || (inference_id IS NULL) || '|' || (title_en IS NULL)
                 || '|' || (topics = '{}') || '|' || prompt_hash || '|' || revision
-            FROM harvest_post_tags WHERE post_id=@post
+            FROM scfd.post_tags WHERE post_id=@post
             """, ("post", post.Id))).Should().Be($"done|listing|real-estate/apartments|true|evergreen|true|true|true|true|true|{Rule}|1");
         (await host.Tags.ProcessDueAsync()).Should().Be(0);
         host.Caller.Requests.Should().BeEmpty("no model is called for the tags");
@@ -129,7 +129,7 @@ public sealed class SectionImpliedTagsTests
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDoff0", Title, Text);
 
         saved.Post.Base.Tags.Should().HaveCount(3, "a rule sends nothing to a model, so the source mode does not keep it away");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
         (await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id)).Should().BeOfType<Result<PostExtractionRunModel>.Failure>();
         host.Caller.Requests.Should().BeEmpty();
     }
@@ -147,7 +147,7 @@ public sealed class SectionImpliedTagsTests
         {
             post.Base.Tags.Should().BeEmpty("the model has not tagged the post yet");
             (await WorkAsync(host, post.Id, "post-tags")).Should().Be(1, "tagging is queued as it was");
-            (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be(0);
+            (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be(0);
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class SectionImpliedTagsTests
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDnotg", Title, Text);
 
         saved.Post.Base.Tags.Should().BeEmpty("with Layer 1 off no tag is written, a rule's included");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class SectionImpliedTagsTests
         edited.Post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
         (await WorkAsync(host, saved.Post.Id, "post-tags")).Should().Be(0);
         (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(1, "the new text has no answer yet");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags WHERE post_id=@post AND prompt_hash=@rule AND status='done'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags WHERE post_id=@post AND prompt_hash=@rule AND status='done'",
             ("post", saved.Post.Id), ("rule", Rule))).Should().Be(2, "one rule row per content");
     }
 
@@ -277,7 +277,7 @@ public sealed class SectionImpliedTagsTests
         delivered[0].Match!.Verdict.Should().Be(SelectorVerdict.Match, "the rule's tags are an answer the selector reads");
         delivered[0].Match!.Clauses.Should().Equal("type:listing");
         Events(await PullAsync(host, events.Id)).Should().BeEmpty("the ad is judged a listing, not an event");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@subscription",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@subscription",
             ("subscription", events.Id))).Should().Be(0);
     }
 
@@ -293,7 +293,7 @@ public sealed class SectionImpliedTagsTests
         saved.Post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules);
         (await WorkAsync(host, saved.Post.Id, "post-tags")).Should().Be(0);
         (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0, "no demand wants listing + real-estate");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
         host.Caller.Requests.Should().BeEmpty();
     }
 
@@ -349,7 +349,7 @@ public sealed class SectionImpliedTagsTests
 
         stored.Revision.Should().Be(1);
         stored.Base.Extras.Keys.Should().NotContain("listingAi", "the answer rides the event; the stored post never holds it");
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_extractions WHERE post_id=@post AND use_case='extract-listing'",
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post AND use_case='extract-listing'",
             ("post", saved.Post.Id))).Should().Be("done");
     }
 
@@ -394,7 +394,7 @@ public sealed class SectionImpliedTagsTests
 
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
-        (await host.ScalarAsync<string>("SELECT status FROM harvest_post_extractions WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be("failed");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be("failed");
         Events(await PullAsync(host, subscription, 1)).Select(item => item.Type).Should().Equal("post.new");
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
     }
@@ -458,7 +458,7 @@ public sealed class SectionImpliedTagsTests
     private static IReadOnlyList<DeliveryEvent> Events(CursorPage<DeliveryEvent> page) => page.Data;
 
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
     /// <summary>One OLX source in the test container: its pipelines are the sections, and a save is a capture of a run on one.</summary>
     private sealed record Olx(TagsHost Host, Guid SourceId)
@@ -474,8 +474,8 @@ public sealed class SectionImpliedTagsTests
             var run = Guid.CreateVersion7(Host.Clock.GetUtcNow());
             await Host.ScalarAsync<long>("""
                 WITH run AS (
-                    INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
-                    SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM harvest_pipelines WHERE id=@pipeline RETURNING 1)
+                    INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                    SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
                 SELECT count(*) FROM run
                 """, ("run", run), ("now", Host.Clock.GetUtcNow()), ("pipeline", pipeline));
             string url = $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html";

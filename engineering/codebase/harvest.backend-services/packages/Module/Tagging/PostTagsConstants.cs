@@ -6,7 +6,7 @@ public static class PostTagsConstants
     /// <summary>The shared AI use case, versioned, whose prompt the operator registers.</summary>
     public const string UseCase = "post-tags";
 
-    /// <summary>The post work kind in <c>harvest_post_work</c>.</summary>
+    /// <summary>The post work kind in <c>scfd.post_work</c>.</summary>
     public const string WorkKind = "post-tags";
 
     /// <summary>The eval subject prefix: <c>harvest:post:{id}@{revision}</c>.</summary>
@@ -34,7 +34,7 @@ public static class PostTagsConstants
     /// as the tags' <c>version</c>.</summary>
     internal const string SectionRule = "section-implied@1";
 
-    /// <summary>The <c>prompt_hash</c> of a <c>harvest_post_tags</c> row a rule wrote, so it reads apart from a model's answer:
+    /// <summary>The <c>prompt_hash</c> of a <c>scfd.post_tags</c> row a rule wrote, so it reads apart from a model's answer:
     /// <c>rule:</c> and the rule. Such a row has no model, prompt version or inference.</summary>
     internal const string RuleHashPrefix = "rule:";
 

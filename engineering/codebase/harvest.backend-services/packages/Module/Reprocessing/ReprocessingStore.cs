@@ -24,15 +24,15 @@ internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Gu
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
 internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 
-/// <summary>Holds the SQL of operator re-runs over <c>harvest_processing_runs</c> and the run's rows in
-/// <c>harvest_post_work</c>, and of eval-set samples; never post text beyond a stored answer.</summary>
+/// <summary>Holds the SQL of operator re-runs over <c>scfd.processing_runs</c> and the run's rows in
+/// <c>scfd.post_work</c>, and of eval-set samples; never post text beyond a stored answer.</summary>
 internal static class ReprocessingStore
 {
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
     internal static async Task<(IReadOnlyList<string> UseCases, bool Named)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid runId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, "SELECT use_cases,scope FROM harvest_processing_runs WHERE id=@run",
+        await using var command = PostSql.Command(connection, transaction, "SELECT use_cases,scope FROM scfd.processing_runs WHERE id=@run",
             ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -43,7 +43,7 @@ internal static class ReprocessingStore
     internal static Task InsertRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, IReadOnlyList<string> useCases,
         RerunScope scope, string? requestedBy, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_processing_runs(id,use_cases,scope,source_ids,post_ids,since,prompt_before,requested_by,created_at)
+            INSERT INTO scfd.processing_runs(id,use_cases,scope,source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
             """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.SourceIds ?? []).ToArray()),
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
@@ -51,7 +51,7 @@ internal static class ReprocessingStore
     /// <summary>Stores the counts a run queued with.</summary>
     internal static Task SaveCountsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
         IReadOnlyDictionary<string, PostRerunCounts> counts, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, "UPDATE harvest_processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
+        PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostTagsStore.Json(counts)));
 
     /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
@@ -79,7 +79,7 @@ internal static class ReprocessingStore
         if (tagging)
         {
             before = $"""
-                AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM harvest_post_tags x
+                AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_tags x
                     WHERE x.post_id=p.id AND x.content_hash={hash} AND x.status='done' AND x.prompt_version<CAST(@before AS integer)))
                 """;
         }
@@ -87,13 +87,13 @@ internal static class ReprocessingStore
         {
             parameters.Add(("entityType", useCase == PostExtractionConstants.EventUseCase
                 ? PostExtractionConstants.EventType : PostExtractionConstants.ListingType));
-            join = $"JOIN harvest_post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType";
+            join = $"JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType";
             before = $"""
-                AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM harvest_post_extractions e WHERE e.post_id=p.id
+                AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id
                     AND e.content_hash={hash} AND e.use_case=@kind AND e.status='done' AND e.prompt_version<CAST(@before AS integer)))
                 """;
             follows = """
-                AND NOT EXISTS(SELECT 1 FROM harvest_post_work w WHERE w.post_id=p.id AND w.kind='post-tags' AND w.run_id=@run)
+                AND NOT EXISTS(SELECT 1 FROM scfd.post_work w WHERE w.post_id=p.id AND w.kind='post-tags' AND w.run_id=@run)
                 """;
             if (!scope.Named)
             {
@@ -109,21 +109,21 @@ internal static class ReprocessingStore
 
         await using var command = PostSql.Command(connection, transaction, $"""
             WITH scope AS (
-                SELECT p.id,p.container_id,{hash} AS hash,{PostTagsStore.ModeSql} AS mode FROM harvest_posts p {join}
+                SELECT p.id,p.container_id,{hash} AS hash,{PostTagsStore.ModeSql} AS mode FROM scfd.posts p {join}
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
-                  AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM harvest_post_links l
+                  AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                        WHERE l.post_id=p.id AND l.source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
             queued AS (
-                INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
+                INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
                 SELECT id,@kind,container_id,hash,@now,@now,@run,@explicit FROM eligible
                 ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                     not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,explicit=EXCLUDED.explicit
-                WHERE harvest_post_work.lease_owner IS NULL OR harvest_post_work.lease_until<@now
+                WHERE scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now
                 RETURNING post_id)
             SELECT (SELECT count(*) FROM queued),(SELECT count(*) FROM eligible),
                 (SELECT count(*) FROM scope WHERE mode='manual' AND NOT @explicit),(SELECT count(*) FROM scope WHERE mode='off'),
@@ -147,7 +147,7 @@ internal static class ReprocessingStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, """
-            SELECT scope,use_cases,since,prompt_before,requested_by,created_at,counts::text FROM harvest_processing_runs WHERE id=@run
+            SELECT scope,use_cases,since,prompt_before,requested_by,created_at,counts::text FROM scfd.processing_runs WHERE id=@run
             """, ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -167,7 +167,7 @@ internal static class ReprocessingStore
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var errors = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
         await using (var command = PostSql.Command(connection, null, """
-                         SELECT kind,last_error,count(*) FROM harvest_post_work
+                         SELECT kind,last_error,count(*) FROM scfd.post_work
                          WHERE run_id=@run AND last_error IS NOT NULL AND (lease_owner IS NULL OR lease_until<@now)
                          GROUP BY 1,2 ORDER BY 3 DESC,2 LIMIT 50
                          """, ("run", runId), ("now", now)))
@@ -185,7 +185,7 @@ internal static class ReprocessingStore
                              count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NULL),
                              count(*) FILTER (WHERE lease_owner IS NOT NULL AND lease_until>=@now),
                              count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NOT NULL)
-                         FROM harvest_post_work WHERE run_id=@run GROUP BY kind
+                         FROM scfd.post_work WHERE run_id=@run GROUP BY kind
                          """, ("run", runId), ("now", now)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
@@ -215,7 +215,7 @@ internal static class ReprocessingStore
         {
             // confidence is numeric(4,3): as a double it reads 0.93, as the model writes it, not 0.930, so the scorer's
             // text comparison matches.
-            join = $"LEFT JOIN harvest_post_tags c ON c.post_id=p.id AND c.content_hash={hash} AND c.status='done'";
+            join = $"LEFT JOIN scfd.post_tags c ON c.post_id=p.id AND c.content_hash={hash} AND c.status='done'";
             expected = """
                 CASE WHEN c.post_id IS NULL THEN NULL ELSE jsonb_build_object('entityType',c.entity_type,'domains',c.domains,
                     'topics',to_jsonb(c.topics),'about',c.about,'timeframe',c.timeframe,'items',c.items,'language',c.language,
@@ -228,8 +228,8 @@ internal static class ReprocessingStore
             parameters.Add(("entityType", useCase == PostExtractionConstants.EventUseCase
                 ? PostExtractionConstants.EventType : PostExtractionConstants.ListingType));
             join = $"""
-                JOIN harvest_post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType
-                LEFT JOIN harvest_post_extractions c ON c.post_id=p.id AND c.content_hash={hash} AND c.use_case=@kind AND c.status='done'
+                JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType
+                LEFT JOIN scfd.post_extractions c ON c.post_id=p.id AND c.content_hash={hash} AND c.use_case=@kind AND c.status='done'
                 """;
             expected = "c.answer::text";
         }
@@ -237,11 +237,11 @@ internal static class ReprocessingStore
         var posts = new List<SampledPost>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, $"""
-            SELECT p.id,p.revision,{expected} FROM harvest_posts p {join}
+            SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND {PostTagsStore.ModeSql}<>'off'
-              AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM harvest_post_links l
+              AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
               {(current ? "AND c.post_id IS NOT NULL" : "")}

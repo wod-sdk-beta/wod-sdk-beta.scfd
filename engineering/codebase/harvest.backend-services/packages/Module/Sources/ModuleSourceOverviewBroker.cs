@@ -192,7 +192,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
                         ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                         THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
-                    LEFT JOIN harvest_source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                    LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                     WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL
                     ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END)) ELSE ARRAY[]::text[] END,
                 coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
@@ -215,31 +215,31 @@ internal sealed partial class ModuleSourceOverviewBroker(
                     WHERE EXISTS (
                         SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) m
-                        JOIN harvest_source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
+                        JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
                         WHERE m->>'kind'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
                 ) ELSE ARRAY[]::text[] END,
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
                     '$.location.mentions[*] ? (@.kind == "venue").text') #>> '{}' END,
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
                     '$.location.mentions[*] ? (@.kind == "city").text') #>> '{}' END,
-                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM harvest_post_links g
+                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                     WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
                     OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
-            FROM harvest_posts p
+            FROM scfd.posts p
             JOIN LATERAL (
-                SELECT l.id,l.url,l.locale,l.url_key FROM harvest_post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+                SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY l.first_seen_at,l.id LIMIT 1
             ) fl ON true
-            LEFT JOIN harvest_link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
+            LEFT JOIN scfd.link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
                 AND reading.link_id=fl.id AND reading.container_id=p.container_id
-            LEFT JOIN harvest_post_duplicates d ON d.container_id=p.container_id AND d.link_id=fl.id
-            LEFT JOIN harvest_post_links dr ON dr.container_id=p.container_id AND dr.id=d.reference_link_id
+            LEFT JOIN scfd.post_duplicates d ON d.container_id=p.container_id AND d.link_id=fl.id
+            LEFT JOIN scfd.post_links dr ON dr.container_id=p.container_id AND dr.id=d.reference_link_id
                 AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
             LEFT JOIN LATERAL (
-                SELECT r.pipeline_id FROM harvest_post_links l
-                JOIN harvest_captures c ON c.container_id=l.container_id AND c.link_id=l.id
-                LEFT JOIN harvest_runs r ON r.id=c.run_id
+                SELECT r.pipeline_id FROM scfd.post_links l
+                JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
+                LEFT JOIN scfd.runs r ON r.id=c.run_id
                 WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
@@ -296,7 +296,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var icons = new Dictionary<Guid, Guid>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT a.source_id,a.id FROM harvest_source_assets a JOIN harvest_sources s ON s.id=a.source_id
+            SELECT a.source_id,a.id FROM scfd.source_assets a JOIN scfd.sources s ON s.id=a.source_id
             WHERE s.container_id=@container AND a.kind='favicon' AND a.file_id IS NOT NULL
             """, ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -311,12 +311,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM harvest_posts WHERE container_id=@container AND id=@post",
+        if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM scfd.posts WHERE container_id=@container AND id=@post",
                 cancellationToken, ("container", containerId), ("post", postId)) is null)
             return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container."));
 
         await using var command = PostSql.Command(connection, null,
-            "SELECT revision,at,changed FROM harvest_post_revisions WHERE container_id=@container AND post_id=@post ORDER BY revision DESC",
+            "SELECT revision,at,changed FROM scfd.post_revisions WHERE container_id=@container AND post_id=@post ORDER BY revision DESC",
             ("container", containerId), ("post", postId));
         var revisions = new List<PostRevisionModel>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -375,7 +375,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var runs = new Dictionary<Guid, RunRow>();
         await using var command = PostSql.Command(connection, null,
-            $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM harvest_runs r WHERE r.container_id=@container ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC",
+            $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM scfd.runs r WHERE r.container_id=@container ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC",
             ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -399,7 +399,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var harvests = new Dictionary<Guid, SourceHarvestModel>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT DISTINCT ON (p.source_id) p.source_id,{RunColumns}
-            FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id
+            FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.container_id=@container AND r.kind=ANY(@kinds)
               AND (NOT @successful OR r.status IN ('completed','partial'))
             ORDER BY p.source_id,r.queued_at DESC,r.id DESC
@@ -423,7 +423,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var sources = new HashSet<Guid>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT DISTINCT p.source_id FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id
+            SELECT DISTINCT p.source_id FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.container_id=@container AND r.status IN ('queued','running','paused')
             """, ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -440,7 +440,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var start = SourceOverviewRules.SeriesStart(now);
         var counts = new Dictionary<Guid, Dictionary<DateOnly, int>>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM harvest_post_links
+            SELECT source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM scfd.post_links
             WHERE container_id=@container AND first_seen_at>=@from AND first_seen_at<@to
             GROUP BY 1,2
             """, ("container", containerId), ("from", start), ("to", start.AddDays(SourceConstants.OverviewDays)));
@@ -463,12 +463,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
         await using var command = PostSql.Command(connection, null, """
             SELECT f.source_id,r.pipeline_id,count(*)::int FROM (
                 SELECT DISTINCT ON (l.post_id,l.source_id) l.post_id,l.source_id,c.run_id
-                FROM harvest_post_links l LEFT JOIN harvest_captures c ON c.container_id=l.container_id AND c.link_id=l.id
+                FROM scfd.post_links l LEFT JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
                 WHERE l.container_id=@container
                 ORDER BY l.post_id,l.source_id,c.captured_at,c.id
             ) f
-            LEFT JOIN harvest_runs r ON r.id=f.run_id
-            JOIN harvest_posts p ON p.container_id=@container AND p.id=f.post_id AND p.merged_into IS NULL
+            LEFT JOIN scfd.runs r ON r.id=f.run_id
+            JOIN scfd.posts p ON p.container_id=@container AND p.id=f.post_id AND p.merged_into IS NULL
             GROUP BY GROUPING SETS ((f.source_id),(r.pipeline_id))
             """, ("container", containerId));
         var sources = new Dictionary<Guid, int>();
@@ -484,14 +484,14 @@ internal sealed partial class ModuleSourceOverviewBroker(
     }
 
     /// <summary>Counts each source's processed posts by the rule the processed list's unfiltered total uses: the source's
-    /// non-merged posts with a completed <c>harvest_post_tags</c> row.</summary>
+    /// non-merged posts with a completed <c>scfd.post_tags</c> row.</summary>
     private static async Task<Dictionary<Guid, int>> ProcessedCountsAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, null, """
             SELECT l.source_id,count(DISTINCT l.post_id)::int
-            FROM harvest_post_links l
-            JOIN harvest_posts p ON p.container_id=@container AND p.id=l.post_id AND p.merged_into IS NULL
-            WHERE l.container_id=@container AND EXISTS (SELECT 1 FROM harvest_post_tags t WHERE t.post_id=l.post_id AND t.status='done')
+            FROM scfd.post_links l
+            JOIN scfd.posts p ON p.container_id=@container AND p.id=l.post_id AND p.merged_into IS NULL
+            WHERE l.container_id=@container AND EXISTS (SELECT 1 FROM scfd.post_tags t WHERE t.post_id=l.post_id AND t.status='done')
             GROUP BY l.source_id
             """, ("container", containerId));
 
@@ -502,7 +502,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     private static async Task<Dictionary<Guid, int>> SubscribersAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, null, """
-            SELECT pipeline_id,count(*)::int FROM harvest_subscriptions
+            SELECT pipeline_id,count(*)::int FROM scfd.subscriptions
             WHERE container_id=@container AND state='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
             """, ("container", containerId));
 

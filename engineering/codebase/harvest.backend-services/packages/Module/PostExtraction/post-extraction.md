@@ -9,7 +9,7 @@ takes only an `extract-event` answer's format, as its classification's kind, and
 |---|---|
 | `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (entity type × domain) pairs) | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
 
-- Owns: `harvest_post_extractions` and the `extract-event` / `extract-listing` kinds of `harvest_post_work` (013).
+- Owns: `scfd.post_extractions` and the `extract-event` / `extract-listing` kinds of `scfd.post_work` (013).
 - Demand: `Harvest:Processing:Extraction:Wanted` lists `{ entityType, domain }` pairs (`event` + `style-fashion`,
   `listing` + `real-estate`). A post qualifies when its done tags have the pair's entity type and any node at or under
   the key (`style-fashion/womens-fashion` is under `style-fashion`; `style-fashion-x` is not). A host that composes the

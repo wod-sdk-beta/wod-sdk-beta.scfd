@@ -28,15 +28,15 @@ internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProces
 /// <summary>Represents one claimed queue row; a re-run's row carries its run and whether an operator named the post.</summary>
 internal sealed record PostTagsClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool Explicit = false);
 
-/// <summary>Holds the pass's SQL over <c>harvest_post_work</c>, <c>harvest_post_tags</c> and <c>harvest_taxonomy_nodes</c>.</summary>
+/// <summary>Holds the pass's SQL over <c>scfd.post_work</c>, <c>scfd.post_tags</c> and <c>scfd.taxonomy_nodes</c>.</summary>
 internal static class PostTagsStore
 {
     /// <summary>The condition, over post alias <c>p</c>, that the links supplying the title and text exist and that
     /// every one of their sources processes automatically (<c>auto</c>): what any queue nobody named needs. A source in
     /// <c>manual</c> or <c>off</c> mode, or one the instance turned off in its source catalog, keeps its words away from automatic work.</summary>
     internal const string AutoSql = $"""
-        EXISTS(SELECT 1 FROM harvest_post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
-        AND NOT EXISTS(SELECT 1 FROM harvest_post_links l JOIN harvest_sources s ON s.id=l.source_id
+        EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
+        AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
             WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
               AND (s.model_processing<>'auto' OR {CatalogGate.SourceOff}))
         """;
@@ -46,7 +46,7 @@ internal static class PostTagsStore
     internal const string ModeSql = $"""
         (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing='off' OR {CatalogGate.SourceOff}) THEN 'off'
                      WHEN bool_or(s.model_processing='manual') THEN 'manual' ELSE 'auto' END
-         FROM harvest_post_links l JOIN harvest_sources s ON s.id=l.source_id
+         FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
          WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         """;
 
@@ -66,7 +66,7 @@ internal static class PostTagsStore
         var lines = new List<string>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null,
-            "SELECT key,label FROM harvest_taxonomy_nodes WHERE active ORDER BY key COLLATE \"C\"");
+            "SELECT key,label FROM scfd.taxonomy_nodes WHERE active ORDER BY key COLLATE \"C\"");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -88,12 +88,12 @@ internal static class PostTagsStore
         Guid? sourceId;
         await using (var command = PostSql.Command(connection, null, $"""
                          SELECT p.container_id,p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.source_id
-                         FROM harvest_posts p
+                         FROM scfd.posts p
                          LEFT JOIN LATERAL (
-                             SELECT pl.name,pl.scope->>'url' AS url,l.source_id FROM harvest_post_links l
-                             JOIN harvest_captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
-                             JOIN harvest_runs r ON r.id=c.run_id
-                             JOIN harvest_pipelines pl ON pl.id=r.pipeline_id
+                             SELECT pl.name,pl.scope->>'url' AS url,l.source_id FROM scfd.post_links l
+                             JOIN scfd.captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
+                             JOIN scfd.runs r ON r.id=c.run_id
+                             JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
                              WHERE l.post_id=p.id AND l.id::text=COALESCE(p.field_prov->>'text',p.field_prov->>'title')
                                AND COALESCE(pl.name,'')<>''
                              LIMIT 1) section ON true
@@ -122,7 +122,7 @@ internal static class PostTagsStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var json = await PostSql.ScalarAsync(connection, null, """
-            SELECT (payload->'base')::text FROM harvest_subscription_event
+            SELECT (payload->'base')::text FROM scfd.subscription_event
             WHERE post_id=@post AND revision=@revision AND payload->'base' IS NOT NULL ORDER BY id LIMIT 1
             """, ct, ("post", postId), ("revision", revision));
 
@@ -136,8 +136,8 @@ internal static class PostTagsStore
         var claims = new List<PostTagsClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, """
-            UPDATE harvest_post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id FROM harvest_post_work
+            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
+            FROM (SELECT post_id FROM scfd.post_work
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
@@ -155,7 +155,7 @@ internal static class PostTagsStore
     internal static async Task DropAsync(NpgsqlDataSource dataSource, Guid postId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await PostSql.ExecuteAsync(connection, null, "DELETE FROM harvest_post_work WHERE post_id=@post AND kind=@kind", ct,
+        await PostSql.ExecuteAsync(connection, null, "DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ct,
             ("post", postId), ("kind", PostTagsConstants.WorkKind));
     }
 
@@ -167,23 +167,23 @@ internal static class PostTagsStore
         string hash = PostTagsContent.SqlHash("p.base");
 
         return await PostSql.ExecuteAsync(connection, null, $"""
-            INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT p.id,@kind,p.container_id,{hash},@now,@now FROM harvest_posts p
+            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
+            SELECT p.id,@kind,p.container_id,{hash},@now,@now FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
-              AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM harvest_post_links l
+              AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.source_id=@source AND l.retired_at IS NULL))
               AND {AutoSql}
-              AND NOT EXISTS(SELECT 1 FROM harvest_post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
             ORDER BY p.last_changed_at DESC,p.id LIMIT @limit
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE harvest_post_work.lease_owner IS NULL
+            WHERE scfd.post_work.lease_owner IS NULL
             """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", sourceId), ("limit", limit));
     }
 
-    /// <summary>The condition, over a <c>harvest_post_tags</c> row, that a model gave the answer: tags a source section implies
+    /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer: tags a source section implies
     /// (<see cref="PostTagsConstants.RuleHashPrefix"/>) are no answer to count against attempts and cost.</summary>
     private const string ModelAnswer = "COALESCE(prompt_hash,'') NOT LIKE 'rule:%'";
 
@@ -192,16 +192,16 @@ internal static class PostTagsStore
     internal static async Task<PostTagsReportModel> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var statuses = await CountByAsync(connection, $"SELECT status,count(*) FROM harvest_post_tags WHERE created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
+        var statuses = await CountByAsync(connection, $"SELECT status,count(*) FROM scfd.post_tags WHERE created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
         var types = await CountByAsync(connection,
-            $"SELECT entity_type,count(*) FROM harvest_post_tags WHERE status='done' AND created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
+            $"SELECT entity_type,count(*) FROM scfd.post_tags WHERE status='done' AND created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
         var domains = await CountByAsync(connection, """
-            SELECT split_part(d->>'node','/',1),count(*) FROM harvest_post_tags t,jsonb_array_elements(t.domains) d
+            SELECT split_part(d->>'node','/',1),count(*) FROM scfd.post_tags t,jsonb_array_elements(t.domains) d
             WHERE t.status='done' AND t.created_at>=@since AND (d->>'primary')::boolean AND COALESCE(t.prompt_hash,'') NOT LIKE 'rule:%' GROUP BY 1
             """, since, ct);
         var flags = new List<PostTagsFlagCount>();
         await using (var command = PostSql.Command(connection, null, """
-                         SELECT f->>'field',f->>'proposed',count(*) FROM harvest_post_tags t,jsonb_array_elements(t.flags) f
+                         SELECT f->>'field',f->>'proposed',count(*) FROM scfd.post_tags t,jsonb_array_elements(t.flags) f
                          WHERE t.status='done' AND t.created_at>=@since AND COALESCE(t.prompt_hash,'') NOT LIKE 'rule:%' GROUP BY 1,2 ORDER BY 3 DESC,1,2 LIMIT 50
                          """, ("since", since)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -210,7 +210,7 @@ internal static class PostTagsStore
                 {
                     Field = reader.GetString(0), Proposed = reader.IsDBNull(1) ? null : reader.GetString(1), Count = reader.GetInt64(2),
                 });
-        var queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM harvest_post_work WHERE kind=@kind", ct,
+        var queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
             ("kind", PostTagsConstants.WorkKind)))!;
 
         return new PostTagsReportModel

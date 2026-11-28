@@ -33,8 +33,8 @@ public sealed class PostMediaRefreshTests
         recovered.Post.FieldSources["media"].Should().Be(first.LinkId);
         recovered.Post.Revision.Should().Be(first.Post.Revision);
         recovered.Post.LastChangedAtUtc.Should().Be(first.Post.LastChangedAtUtc);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public sealed class PostMediaRefreshTests
         refreshed.Post.Base.Media.Should().Equal(Media("fresh"));
         refreshed.Post.Revision.Should().Be(first.Post.Revision);
         refreshed.Post.LastChangedAtUtc.Should().Be(first.Post.LastChangedAtUtc);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
 
         var older = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             capture with { CapturedAtUtc = capture.CapturedAtUtc.AddHours(1) }, envelope));

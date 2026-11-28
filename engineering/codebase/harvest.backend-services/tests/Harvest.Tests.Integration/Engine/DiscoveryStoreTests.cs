@@ -20,18 +20,18 @@ public sealed class DiscoveryStoreTests
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
-        var id = await host.ScalarAsync<Guid>("SELECT id FROM harvest_discoveries");
-        var externalKey = await host.ScalarAsync<string>("SELECT external_key FROM harvest_discoveries");
+        var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
+        var externalKey = await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries");
 
-        (await host.ScalarAsync<long>("SELECT revision FROM harvest_discoveries WHERE id=@id", ("id", id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT revision FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be(1);
 
         PublishCatalog(host, "2026-10-26T09:00:00Z");
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries")).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT external_key FROM harvest_discoveries WHERE id=@id", ("id", id)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
+        (await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be(externalKey);
-        (await host.ScalarAsync<long>("SELECT revision FROM harvest_discoveries WHERE id=@id", ("id", id))).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT revision FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be(2);
     }
 
     [Fact]
@@ -41,15 +41,15 @@ public sealed class DiscoveryStoreTests
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
-        var id = await host.ScalarAsync<Guid>("SELECT id FROM harvest_discoveries");
+        var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
 
-        (await host.ScalarAsync<string>("SELECT detail_state FROM harvest_discoveries WHERE id=@id", ("id", id)))
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("pending");
         host.Fetcher.Set(Detail, string.Empty, status: 410);
 
         await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
 
-        (await host.ScalarAsync<string>("SELECT detail_state FROM harvest_discoveries WHERE id=@id", ("id", id)))
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("gone");
         host.Fetcher.Calls.Should().Equal(Catalog, Detail);
     }
@@ -75,12 +75,12 @@ public sealed class DiscoveryStoreTests
         await RunAsync(host, wholeSource.Id, WorkKind.Discover);
         await RunAsync(host, section.Id, WorkKind.Discover);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
 
         var memberships = await host.ScalarAsync<Guid[]>("""
             SELECT array_agg(scope.pipeline_id)
-            FROM harvest_discovery_scopes scope
-            JOIN harvest_discoveries discovery ON discovery.id=scope.discovery_id
+            FROM scfd.discovery_scopes scope
+            JOIN scfd.discoveries discovery ON discovery.id=scope.discovery_id
             WHERE discovery.url=@detail AND scope.catalog_url=@catalog
             """, ("detail", Detail), ("catalog", Catalog));
 

@@ -37,7 +37,7 @@ internal static class EntitySeedWriter
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO harvest_entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
+                INSERT INTO scfd.entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
                     updated_at)
                 VALUES(@post,@entity,@container,@hash,@useCase,@occurrence,@role,@changes,1,@at,@at)
                 """, connection, transaction);

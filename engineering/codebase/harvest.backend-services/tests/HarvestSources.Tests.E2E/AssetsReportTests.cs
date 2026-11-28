@@ -92,19 +92,19 @@ public sealed partial class SourceAssetsTests
         var gone = await PostAsync(fixture, shop, ("phone", SellerPhone));
         var merged = await PostAsync(fixture, shop, ("phone", SellerPhone));
         var retired = await PostAsync(fixture, shop, ("phone", SellerPhone));
-        await fixture.ExecuteAsync($"UPDATE harvest_posts SET state='gone' WHERE id='{gone}'");
-        await fixture.ExecuteAsync($"UPDATE harvest_posts SET merged_into='{first}' WHERE id='{merged}'");
-        await fixture.ExecuteAsync($"UPDATE harvest_post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.posts SET state='gone' WHERE id='{gone}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.posts SET merged_into='{first}' WHERE id='{merged}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
         await fixture.ExecuteAsync($"""
-            INSERT INTO harvest_post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
             SELECT gen_random_uuid(),container_id,'{otherLane.Source}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
-            FROM harvest_post_links WHERE source_id='{shop.Source}' AND post_id='{shared}'
+            FROM scfd.post_links WHERE source_id='{shop.Source}' AND post_id='{shared}'
             """);
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));
         await PostAsync(fixture, otherLane);
         await PostAsync(fixture, quiet);
 
-        (await fixture.ScalarAsync<int>($"SELECT jsonb_array_length(base->'contacts') FROM harvest_posts WHERE id='{first}'"))
+        (await fixture.ScalarAsync<int>($"SELECT jsonb_array_length(base->'contacts') FROM scfd.posts WHERE id='{first}'"))
             .Should().Be(2, "the report reads the contacts the resolved post carries");
 
         // shop: seven image jobs, four copied (three sized, one from before the release), two due (one failed, one never tried), one deferred
@@ -120,11 +120,11 @@ public sealed partial class SourceAssetsTests
         await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", "now() - interval '1 minute'");
         await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", "now() - interval '1 minute'");
         leaks.Add(await SeedCopyAsync(fixture, paused, "image", "https://paused.example.test/img/1.png", 100, "copied"));
-        await fixture.ExecuteAsync($"UPDATE harvest_sources SET state='paused' WHERE id='{paused.Source}'");
-        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM harvest_source_assets")).Split(','));
-        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(url, ',') FROM harvest_post_links")).Split(','));
-        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(file_id::text, ',') FROM harvest_source_assets")).Split(',').Select(id => id.Replace("-", "")));
-        string before = await fixture.ScalarAsync<string>("SELECT md5(string_agg(a::text, '|' ORDER BY a.id)) FROM harvest_source_assets a");
+        await fixture.ExecuteAsync($"UPDATE scfd.sources SET state='paused' WHERE id='{paused.Source}'");
+        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM scfd.source_assets")).Split(','));
+        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(url, ',') FROM scfd.post_links")).Split(','));
+        leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(file_id::text, ',') FROM scfd.source_assets")).Split(',').Select(id => id.Replace("-", "")));
+        string before = await fixture.ScalarAsync<string>("SELECT md5(string_agg(a::text, '|' ORDER BY a.id)) FROM scfd.source_assets a");
 
         var report = await ReportAsync(fixture, "report");
 
@@ -176,7 +176,7 @@ public sealed partial class SourceAssetsTests
              "bytes":{"sized":1,"unsized":0,"total":500,"min":500,"median":500,"max":500},
              "posts":{"total":4,"withContact":2,"withPhone":2,"withEmail":0}}
             """);
-        (await fixture.ScalarAsync<string>("SELECT md5(string_agg(a::text, '|' ORDER BY a.id)) FROM harvest_source_assets a"))
+        (await fixture.ScalarAsync<string>("SELECT md5(string_agg(a::text, '|' ORDER BY a.id)) FROM scfd.source_assets a"))
             .Should().Be(before, "the report writes nothing");
     }
 
@@ -207,13 +207,13 @@ public sealed partial class SourceAssetsTests
 
     /// <summary>Reads a job's record as <c>outcome|bytes|copied|finished</c>, a dash for a value not recorded.</summary>
     private static Task<string> RecordAsync(Fixture fixture, string where) => fixture.ScalarAsync<string>(
-        $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM harvest_source_assets WHERE {where}");
+        $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
 
     /// <summary>Queues one image job by hand, for an attempt the claim query would not hand out.</summary>
     private static async Task<SourceAsset> JobAsync(Fixture fixture, Lane lane, string url)
     {
         Guid id = Guid.NewGuid();
-        await fixture.ExecuteAsync($"INSERT INTO harvest_source_assets(id,source_id,kind,origin_url) VALUES('{id}','{lane.Source}','image','{url}')");
+        await fixture.ExecuteAsync($"INSERT INTO scfd.source_assets(id,source_id,kind,origin_url) VALUES('{id}','{lane.Source}','image','{url}')");
 
         return new SourceAsset(id, Guid.Parse(lane.Source), false, url, "web.example.test", false);
     }
@@ -232,7 +232,7 @@ public sealed partial class SourceAssetsTests
 
         return await fixture.ScalarAsync<string>($"""
             SELECT concat_ws('|', outcome, COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, abs(round(extract(epoch FROM retry_at-now())/60))::text)
-            FROM harvest_source_assets WHERE id='{asset.Id}'
+            FROM scfd.source_assets WHERE id='{asset.Id}'
             """);
     }
 
@@ -244,7 +244,7 @@ public sealed partial class SourceAssetsTests
         Guid file = Guid.NewGuid();
         string size = bytes?.ToString() ?? "NULL", recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
             VALUES(gen_random_uuid(),'{lane.Source}','{kind}','{url}','{file}',{size},{recorded},{finished})
             """);
 
@@ -256,7 +256,7 @@ public sealed partial class SourceAssetsTests
     {
         string recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
-            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,retry_at,outcome,finished_at)
+            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,retry_at,outcome,finished_at)
             VALUES(gen_random_uuid(),'{lane.Source}','{kind}','{url}',{retry},{recorded},{finished})
             """);
     }
@@ -275,7 +275,7 @@ public sealed partial class SourceAssetsTests
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
         }));
 
-        return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM harvest_post_links WHERE source_id='{lane.Source}' AND external_key='{url}'"));
+        return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM scfd.post_links WHERE source_id='{lane.Source}' AND external_key='{url}'"));
     }
 
     private static async Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments)

@@ -145,7 +145,7 @@ public sealed class PostTagsVerbTests
             answer.RootElement.GetProperty("answer").GetProperty("domains")[0].GetProperty("node").GetString().Should().Be("style-fashion");
         }
 
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_tags")).Should().Be(0);
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
 

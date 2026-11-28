@@ -114,7 +114,7 @@ keeps usage and scope with output retention disabled. The existing processing bu
 Enable embeddings for the container and set `Harvest:Search:EmbeddingModel` to a configured
 `<provider>/<model>` under `Ai:Providers`. The source host uses OpenAI-compatible embedding providers.
 An in-process host may supply `IPostSearchEmbeddings` directly. Indexing is explicit and keeps only the latest
-vector per post in `harvest_post_embeddings`. Searches compare the model identity and the current projection
+vector per post in `scfd.post_embeddings`. Searches compare the model identity and the current projection
 hash before using a vector. AI search can retrieve its shortlist with keywords alone.
 
 The vector lookup uses exact cosine similarity over the scoped candidates on stock PostgreSQL. Query time

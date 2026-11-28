@@ -42,7 +42,7 @@ public sealed class PostClassificationTests
             Classifier = "model:anthropic/claude-haiku-5-5@post-tags:1", Verdict = ClassificationVerdict.Relevant, Confidence = 0.9,
             Reason = "event under style-fashion", Kind = "event",
         });
-        (await host.ScalarAsync<string[]>("SELECT changed FROM harvest_post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
+        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
             .Should().Equal("classification", "extras", "tags");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2", "the tags and their verdict are one revision");
         EventSchemaMapper.Map(tagged.Base)!.Value.GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
@@ -65,7 +65,7 @@ public sealed class PostClassificationTests
         starts.GetProperty("certainty").GetString().Should().Be("estimated");
         starts.GetProperty("value").GetString().Should().Be("2026-12");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2,post.changed:3");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work WHERE post_id=@post", ("post", saved.Post.Id)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be(0, "the revision kept its content hash, so nothing queues again");
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -121,8 +121,8 @@ public sealed class PostClassificationTests
         withAi.Post.Base.Tags.Should().BeEmpty();
         JsonSerializer.Serialize(withAi.Post.Base, JsonOptionsConstants.Default)
             .Should().Be(JsonSerializer.Serialize(without.Post.Base, JsonOptionsConstants.Default));
-        (await off.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work")).Should().Be(0);
-        (await off.ScalarAsync<long>("SELECT count(*) FROM harvest_post_tags")).Should().Be(0);
+        (await off.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
+        (await off.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
         off.Caller.Requests.Should().BeEmpty();
     }
 
@@ -147,6 +147,6 @@ public sealed class PostClassificationTests
 
     /// <summary>Lists a subscription's events in append order: event ids share the fixed clock's millisecond.</summary>
     private static Task<string> EventsAsync(TagsHost host, Guid subscription) => host.ScalarAsync<string>("""
-        SELECT string_agg(type || ':' || revision, ',' ORDER BY id) FROM harvest_subscription_event WHERE subscription_id=@subscription
+        SELECT string_agg(type || ':' || revision, ',' ORDER BY id) FROM scfd.subscription_event WHERE subscription_id=@subscription
         """, ("subscription", subscription));
 }

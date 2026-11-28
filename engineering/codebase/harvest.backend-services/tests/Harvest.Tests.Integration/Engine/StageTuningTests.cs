@@ -38,9 +38,9 @@ public sealed class StageTuningTests
         PageCalls(host).Should().Equal(Pages(5));
 
         (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(1);
 
-        string known = await host.ScalarAsync<string>("SELECT url FROM harvest_discoveries WHERE detail_state='captured'");
+        string known = await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='captured'");
         host.Fetcher.Calls.Clear();
 
         var second = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
@@ -49,9 +49,9 @@ public sealed class StageTuningTests
         second.CompletionReason.Should().Be(RunReason.Exhausted);
         second.Pages.Should().Be(5);
         PageCalls(host).Should().Equal(Pages(5), "the second run starts at the entry page again");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries")).Should().Be(10);
-        (await host.ScalarAsync<string>("SELECT url FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(known);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='pending'")).Should().Be(9);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(10);
+        (await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(known);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='pending'")).Should().Be(9);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class StageTuningTests
         stopped.CompletionReason.Should().Be(RunReason.Exhausted);
         stopped.Pages.Should().Be(2);
         PageCalls(host).Should().Equal(pages.Take(2));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries")).Should().Be(11);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(11);
         host.Fetcher.Calls.Clear();
 
         // Nothing is new anywhere: the first page alone ends the walk.
@@ -145,7 +145,7 @@ public sealed class StageTuningTests
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
 
         (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(10);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(10);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(10);
         host.Fetcher.Calls.Clear();
 
         // Every ad is held and captured, so the first page holds nothing new and the walk ends there.
@@ -160,7 +160,7 @@ public sealed class StageTuningTests
 
         run.Status.Should().Be(RunStatus.Completed);
         PageCalls(host).Should().Equal(pages.Take(2), "page 1 held a changed ad, so page 2 was read; it held nothing new");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='pending'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='pending'")).Should().Be(1);
     }
 
     // ── Budgets ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -195,10 +195,10 @@ public sealed class StageTuningTests
 
         (await engine.QueueDueAsync()).Should().Be(0);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@p", ("p", registration.PipelineId))).Should().Be(0);
-        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@p AND kind='harvest'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId))).Should().Be(0);
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@p AND kind='harvest'",
             ("p", registration.PipelineId))).Should().Be(host.Clock.GetUtcNow().AddSeconds(15));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_schedules WHERE pipeline_id=@p AND last_queued_at IS NOT NULL",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND last_queued_at IS NOT NULL",
             ("p", registration.PipelineId))).Should().Be(0, "no run was queued, so the schedule does not look freshly queued");
 
         // A manual harvest still records that it had nothing to do.
@@ -232,12 +232,12 @@ public sealed class StageTuningTests
         (await engine.QueueDueAsync()).Should().Be(0, "every discovery is captured");
 
         var slots = await host.ScalarAsync<DateTimeOffset[]>(
-            "SELECT array_agg(scheduled_for ORDER BY scheduled_for) FROM harvest_runs WHERE pipeline_id=@p AND kind='harvest' AND trigger='schedule'",
+            "SELECT array_agg(scheduled_for ORDER BY scheduled_for) FROM scfd.runs WHERE pipeline_id=@p AND kind='harvest' AND trigger='schedule'",
             ("p", registration.PipelineId));
 
         slots.Should().HaveCount(2);
         (slots[1] - slots[0]).Should().Be(TimeSpan.FromSeconds(15));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(2);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(2);
     }
 
     // ── Claims ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -276,9 +276,9 @@ public sealed class StageTuningTests
         claims.Select(claim => claim.Item.WorkItemId).Should().OnlyHaveUniqueItems();
         claims.Select(claim => claim.Item.HostKey + "/" + claim.Item.Lane).Distinct().Should().ContainSingle()
             .Which.Should().Be(shared.Item.HostKey + "/" + shared.Item.Lane);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE pipeline_id=@p AND state='running'", ("p", parallel.PipelineId)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE pipeline_id=@p AND state='running'", ("p", parallel.PipelineId)))
             .Should().Be(3);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE pipeline_id=@p AND state='running'", ("p", plain.PipelineId)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE pipeline_id=@p AND state='running'", ("p", plain.PipelineId)))
             .Should().Be(1);
 
         foreach (var claim in claims.Append(shared))
@@ -303,7 +303,7 @@ public sealed class StageTuningTests
         async Task<ResolvedPlan[]> Plans(Guid pipeline, string kind)
         {
             var json = await host.ScalarAsync<string[]>(
-                "SELECT array_agg(w.plan_ref::text) FROM harvest_work_item w JOIN harvest_runs r ON r.id=w.run_id WHERE w.pipeline_id=@p AND r.kind=@kind",
+                "SELECT array_agg(w.plan_ref::text) FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id WHERE w.pipeline_id=@p AND r.kind=@kind",
                 ("p", pipeline), ("kind", kind));
 
             return [.. json.Select(text => JsonSerializer.Deserialize<ResolvedPlan>(text, JsonOptionsConstants.Default)!)];

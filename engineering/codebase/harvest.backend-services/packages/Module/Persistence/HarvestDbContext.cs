@@ -16,6 +16,9 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 /// <param name="options">The context options, configured by <c>AddHarvest</c>.</param>
 internal sealed class HarvestDbContext(DbContextOptions<HarvestDbContext> options) : DbContext(options)
 {
+    /// <summary>Holds the Postgres schema every SCFD table lives in (032-scfd-schema).</summary>
+    public const string Schema = "scfd";
+
     public DbSet<TenantRow> Tenants => Set<TenantRow>();
 
     public DbSet<ApiKeyRow> ApiKeys => Set<ApiKeyRow>();
@@ -37,6 +40,8 @@ internal sealed class HarvestDbContext(DbContextOptions<HarvestDbContext> option
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDefaultSchema(Schema);
+
         var tenant = modelBuilder.Entity<TenantRow>().ToTable(TenantRow.TableName);
         tenant.HasKey(row => row.Id);
         tenant.Property(row => row.State).HasConversion(Text<TenantState>());

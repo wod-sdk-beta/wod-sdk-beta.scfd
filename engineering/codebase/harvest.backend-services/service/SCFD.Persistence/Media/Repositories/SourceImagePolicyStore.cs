@@ -10,7 +10,7 @@ public sealed class SourceImagePolicyStore([FromKeyedServices(HarvestModuleConst
 {
     public async Task<string[]> ReadAsync(CancellationToken ct)
     {
-        await using var command = database.CreateCommand("SELECT post_presets FROM harvest_source_image_policy WHERE singleton");
+        await using var command = database.CreateCommand("SELECT post_presets FROM scfd.source_image_policy WHERE singleton");
 
         return (string[])(await command.ExecuteScalarAsync(ct))!;
     }
@@ -18,7 +18,7 @@ public sealed class SourceImagePolicyStore([FromKeyedServices(HarvestModuleConst
     public async Task<string[]> SaveAsync(string[] presets, CancellationToken ct)
     {
         await using var command = database.CreateCommand("""
-            UPDATE harvest_source_image_policy SET post_presets = @presets WHERE singleton RETURNING post_presets
+            UPDATE scfd.source_image_policy SET post_presets = @presets WHERE singleton RETURNING post_presets
             """);
         command.Parameters.AddWithValue("presets", presets);
 

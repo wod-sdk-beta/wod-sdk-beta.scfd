@@ -112,7 +112,7 @@ public sealed class EntityReadTests
         (postponed.PostId, postponed.OccurrenceId, postponed.Occurrence!.Status, postponed.Previous!.Starts, postponed.Occurrence.Starts)
             .Should().Be((postponer, confirmed.OccurrenceId, "postponed", new DateOnly(2027, 10, 18), new DateOnly(2027, 11, 15)));
         postponed.Changes.Should().Equal("dates", "status");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_events WHERE payload::text LIKE '%evidence%' OR payload::text LIKE '%Kirish%'"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_events WHERE payload::text LIKE '%evidence%' OR payload::text LIKE '%Kirish%'"))
             .Should().Be(0, "events carry no post text");
 
         var pages = new List<CursorPage<EntityEvent>> { (await host.Reads().PullEventsAsync(host.ContainerId, limit: 3)).ValueOrThrow() };

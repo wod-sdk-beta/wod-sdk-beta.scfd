@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>harvest_source_groups</c>.</summary>
+/// <summary>Maps a row of <c>scfd.source_groups</c>.</summary>
 internal sealed class SourceGroupRow
 {
-    public const string TableName = "harvest_source_groups";
+    public const string TableName = "source_groups";
 
     public required Guid Id { get; set; }
 

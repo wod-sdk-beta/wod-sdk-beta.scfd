@@ -31,7 +31,7 @@ internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IR
 /// <param name="Unmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
 internal sealed record SelectorCandidate(Guid PostId, bool Seen, bool Unmatched);
 
-/// <summary>Represents the verdict as <c>harvest_subscription_event.matched</c> stores it.</summary>
+/// <summary>Represents the verdict as <c>scfd.subscription_event.matched</c> stores it.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
 /// <param name="Verdict">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict.</param>
@@ -51,10 +51,10 @@ internal static class SelectorStore
         await using var command = PostSql.Command(connection, transaction, """
             SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'state',
                 COALESCE(revision.type='post.unmatched',false)
-            FROM harvest_subscriptions s
-            LEFT JOIN LATERAL (SELECT e.id,e.payload FROM harvest_subscription_event e
+            FROM scfd.subscriptions s
+            LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
                 WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
-            LEFT JOIN LATERAL (SELECT e.type FROM harvest_subscription_event e
+            LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                 WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
             WHERE s.container_id=@container AND s.kind='selector' AND s.state='active'
@@ -78,10 +78,10 @@ internal static class SelectorStore
         var candidates = new List<SelectorCandidate>();
         await using var command = PostSql.Command(connection, transaction, """
             SELECT p.id,previous.id IS NOT NULL,COALESCE(revision.type='post.unmatched',false)
-            FROM harvest_posts p
-            LEFT JOIN LATERAL (SELECT e.id FROM harvest_subscription_event e
+            FROM scfd.posts p
+            LEFT JOIN LATERAL (SELECT e.id FROM scfd.subscription_event e
                 WHERE e.subscription_id=@subscription AND e.post_id=p.id ORDER BY e.id DESC LIMIT 1) previous ON true
-            LEFT JOIN LATERAL (SELECT e.type FROM harvest_subscription_event e
+            LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                 WHERE e.subscription_id=@subscription AND e.post_id=p.id AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.purged_at IS NULL
@@ -100,7 +100,7 @@ internal static class SelectorStore
         IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var groups = new Dictionary<Guid, Guid?>();
-        await using (var command = PostSql.Command(connection, transaction, "SELECT id,group_id FROM harvest_sources WHERE container_id=@container",
+        await using (var command = PostSql.Command(connection, transaction, "SELECT id,group_id FROM scfd.sources WHERE container_id=@container",
                          ("container", containerId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
@@ -112,7 +112,7 @@ internal static class SelectorStore
         if (pipelines.Length > 0)
         {
             await using var command = PostSql.Command(connection, transaction,
-                "SELECT id,source_id,scope::text FROM harvest_pipelines WHERE container_id=@container AND id=ANY(@ids)",
+                "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE container_id=@container AND id=ANY(@ids)",
                 ("container", containerId), ("ids", pipelines));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -152,7 +152,7 @@ internal static class SelectorStore
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
             await using var command = PostSql.Command(connection, transaction,
-                "SELECT key FROM harvest_taxonomy_nodes WHERE active AND key = ANY(@keys)", ("keys", keys));
+                "SELECT key FROM scfd.taxonomy_nodes WHERE active AND key = ANY(@keys)", ("keys", keys));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));
@@ -164,9 +164,9 @@ internal static class SelectorStore
         var refs = Refs(selector).ToList();
         foreach (var (table, label, ids) in new[]
                  {
-                     ("harvest_source_groups", "Source group", refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value)),
-                     ("harvest_sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
-                     ("harvest_pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
+                     ("scfd.source_groups", "Source group", refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value)),
+                     ("scfd.sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
+                     ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })
         {
             var wanted = ids.Distinct().ToArray();

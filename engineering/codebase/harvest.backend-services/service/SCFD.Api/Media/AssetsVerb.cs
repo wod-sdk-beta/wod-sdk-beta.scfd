@@ -44,10 +44,10 @@ public static class AssetsVerb
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private const string SourcesSql = """
-        SELECT s.id,s.handle,s.family FROM harvest_sources s
+        SELECT s.id,s.handle,s.family FROM scfd.sources s
         WHERE s.state='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
-            AND (EXISTS (SELECT 1 FROM harvest_source_assets a WHERE a.source_id=s.id)
-                OR EXISTS (SELECT 1 FROM harvest_post_links l WHERE l.source_id=s.id))
+            AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.source_id=s.id)
+                OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.source_id=s.id))
         ORDER BY s.family,s.handle,s.id
         """;
 
@@ -65,13 +65,13 @@ public static class AssetsVerb
             percentile_disc(0.5) WITHIN GROUP (ORDER BY a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             max(a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             bool_or(a.file_id IS NOT NULL) FILTER (WHERE a.kind='favicon')
-        FROM harvest_source_assets a WHERE a.source_id=ANY(@sources)
+        FROM scfd.source_assets a WHERE a.source_id=ANY(@sources)
         GROUP BY GROUPING SETS ((a.source_id),())
         """;
 
     private const string OutcomesSql = """
         SELECT o.source_id,o.outcome,count(*)
-        FROM (SELECT a.source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM harvest_source_assets a
+        FROM (SELECT a.source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM scfd.source_assets a
             WHERE a.kind='image' AND a.source_id=ANY(@sources)) o
         GROUP BY GROUPING SETS ((o.source_id,o.outcome),(o.outcome))
         """;
@@ -80,7 +80,7 @@ public static class AssetsVerb
         WITH live AS (
             SELECT l.source_id,p.id AS post_id,
                 CASE WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts' ELSE '[]'::jsonb END AS contacts
-            FROM harvest_post_links l JOIN harvest_posts p ON p.container_id=l.container_id AND p.id=l.post_id
+            FROM scfd.post_links l JOIN scfd.posts p ON p.container_id=l.container_id AND p.id=l.post_id
             WHERE l.source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
         ), flags AS (
             SELECT v.source_id,v.post_id,

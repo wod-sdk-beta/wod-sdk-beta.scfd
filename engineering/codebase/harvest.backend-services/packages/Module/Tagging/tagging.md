@@ -7,12 +7,12 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
 |---|---|
 | `IPostTagsBroker` (this lane's own seam: run, backfill, report, the worker's tick) · `IEvalSubjectSource` for `harvest:post:{id}@{revision}`, resolving `post-tags`, `extract-event` and `extract-listing` inputs | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Posts lane's resolve and the Delivery lane's `post.changed` append |
 
-- Owns: `harvest_taxonomy_nodes` (011), `harvest_post_tags` and `harvest_post_work` (012).
+- Owns: `scfd.taxonomy_nodes` (011), `scfd.post_tags` and `scfd.post_work` (012).
 - Taxonomy: IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0) — its 34 subject domains and their 623 descendants, keyed by
   our slug path (`style-fashion/womens-fashion`), English labels; `Events`, `Genres` and `Sensitive Topics` stay out.
   `tools/iab-taxonomy-seed.py` generates the seed once from the 3.1 TSV; the TSV is not committed. Our own nodes join
   as `extension` rows.
-- Queue: a post write whose title or text has no `done` answer queues `post-tags` in `harvest_post_work`, inside the
+- Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
   write's transaction — only when `Harvest:Processing:Tags:Enabled` is set, the host composes the AI module, and every
   source supplying the title and text is in `auto` mode (`PostTagsStore.AutoSql`). `post-tags backfill` queues stored
   posts the same way. A re-run's row (Reprocessing lane) carries `run_id` and `explicit`; an explicit row (named posts,
@@ -22,7 +22,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
   wants the pair, or when the run asked for the tagged type's use case (over sources, for a pair the demand wants) (`ModulePostBroker.QueueRerunExtractionAsync`).
 - Section-implied tags: when every source supplying the title and text comes from a section that declares
   `SourceSectionDefinition.ImpliedTags` (OLX apartments, houses and daily rent, and the Joymee and BirBir apartment rentals), the post's resolve writes the rule tags in
-  the same write (`ModulePostBroker.WriteImpliedTagsAsync` over `ImpliedTagResolver`): a `harvest_post_tags` row with
+  the same write (`ModulePostBroker.WriteImpliedTagsAsync` over `ImpliedTagResolver`): a `scfd.post_tags` row with
   `prompt_hash` `rule:section-implied@1`, no model and no inference, read back as tier `Rules`, version `Rule`, classifier
   `rule:section-implied@1` (`StoredPostTags.Rule`), and queues no `post-tags` call. No extra revision. A worker that claims a
   `post-tags` row for such a post (a backfill) writes them and drops the row (`ApplyImpliedTagsAsync`); an explicit row still

@@ -25,7 +25,7 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 - A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
   starts collecting anywhere by itself.
 - A group with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
-- A source row links to its entry through `harvest_sources.catalog_key`. A source with no key, registered by hand through
+- A source row links to its entry through `scfd.sources.catalog_key`. A source with no key, registered by hand through
   `POST api/sources`, stays outside the catalog and is listed and run as before.
 
 ## Every source has a group
@@ -63,9 +63,9 @@ Developer, 2026-11-25: every source has a group, a lone source included.
 
 Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires):
 
-- `harvest_catalog_sources`: `key text primary key`, `turned_on boolean not null`, `changed_at timestamptz not null`,
+- `scfd.catalog_sources`: `key text primary key`, `turned_on boolean not null`, `changed_at timestamptz not null`,
   `changed_by text not null` (an Identity subject, `operator-key`, `setup` or `existing`)
-- `harvest_sources.catalog_key text null`, indexed
+- `scfd.sources.catalog_key text null`, indexed
 - the rollback drops both
 
 The record belongs to the instance, not to a tenant or container: Haven's instance and Ocharo's `harvest-dev` each keep
@@ -73,7 +73,7 @@ their own in their own database, and both list every registered entry.
 
 ## What an off source never does
 
-A source is off when `harvest_catalog_sources` holds `turned_on = false` for its `catalog_key`; one SQL fragment states
+A source is off when `scfd.catalog_sources` holds `turned_on = false` for its `catalog_key`; one SQL fragment states
 it, and every gate reads it when it acts, not when the work was queued.
 
 | Work | Gate | An off source |

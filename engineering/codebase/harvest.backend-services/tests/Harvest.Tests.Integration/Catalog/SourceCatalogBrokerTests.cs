@@ -33,7 +33,7 @@ public sealed class SourceCatalogBrokerTests
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var stamped = await SourceOfAsync(scope, registration.PipelineId);
-        await host.ExecuteAsync("UPDATE harvest_sources SET catalog_key=@key WHERE id=@id", ("key", Afisha), ("id", stamped));
+        await host.ExecuteAsync("UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", Afisha), ("id", stamped));
         await CatalogSql.SetAsync(host.ConnectionString, Anons, false);
         var broker = scope.ServiceProvider.GetRequiredService<SourceCatalogBroker>();
 
@@ -70,7 +70,7 @@ public sealed class SourceCatalogBrokerTests
         on.State.Should().Be(CatalogState.On);
         on.ChangedBy.Should().Be("subject-7");
         on.Sources.Should().ContainSingle().Which.SourceId.Should().Be(source);
-        (await host.ScalarAsync<string>("SELECT catalog_key FROM harvest_sources WHERE id=@id", ("id", source))).Should().Be(Caex);
+        (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.sources WHERE id=@id", ("id", source))).Should().Be(Caex);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class SourceCatalogBrokerTests
         failure.Type.Should().Be(AppErrorType.Conflict);
         failure.Message.Should().Be("Select a publisher.");
         unknown.Should().BeOfType<Result<CatalogSourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.NotFound);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_catalog_sources")).Should().Be(0, "a failed set-up leaves the record as it was");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().Be(0, "a failed set-up leaves the record as it was");
         (await broker.ListAsync()).Should().OnlyContain(entry => entry.State == CatalogState.New);
     }
 
@@ -120,7 +120,7 @@ public sealed class SourceCatalogBrokerTests
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var source = await SourceOfAsync(scope, registration.PipelineId);
-        await host.ExecuteAsync("UPDATE harvest_sources SET catalog_key=@key WHERE id=@id", ("key", Anons), ("id", source));
+        await host.ExecuteAsync("UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", Anons), ("id", source));
         await CatalogSql.SetAsync(host.ConnectionString, Anons, false);
         await CatalogSql.SetAsync(host.ConnectionString, Caex, false);
         catalog.SetUp = _ => Result<CatalogSetUp>.Ok(new CatalogSetUp([]));
@@ -151,17 +151,17 @@ public sealed class SourceCatalogBrokerTests
 
         await host.Services.ReconcileHarvestSourceCatalogAsync(CancellationToken.None);
 
-        (await host.ScalarAsync<string>("SELECT string_agg(handle || '=' || coalesce(catalog_key,'-'), ',' ORDER BY handle) FROM harvest_sources"))
+        (await host.ScalarAsync<string>("SELECT string_agg(handle || '=' || coalesce(catalog_key,'-'), ',' ORDER BY handle) FROM scfd.sources"))
             .Should().Be("anons.uz=test.anons,by-hand.example=-,caex.uz=test.caex,mstar.uz=test.afisha");
-        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM harvest_catalog_sources"))
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
             .Should().Be("test.afisha:true:existing,test.anons:false:test,test.caex:true:existing", "an existing record, the off one included, never changes");
 
-        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources");
+        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
         await host.Services.ReconcileHarvestSourceCatalogAsync(CancellationToken.None);
 
-        (await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources")).Should().Be(recorded);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_sources WHERE catalog_key IS NOT NULL")).Should().Be(3);
+        (await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.sources WHERE catalog_key IS NOT NULL")).Should().Be(3);
         using var again = host.Services.CreateScope();
         var list = await again.ServiceProvider.GetRequiredService<SourceCatalogBroker>().ListAsync();
 

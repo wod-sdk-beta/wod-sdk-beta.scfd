@@ -37,7 +37,7 @@ public sealed class ListingRouteTests
     private const string Title = "2 xonali kvartira";
     private const string Text = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.";
     private const string AiEnabled = "Harvest:Processing:Ai:Enabled";
-    private const string Work = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
     public async Task Host_binds_havens_wanted_pair_beside_ocharos()
@@ -73,7 +73,7 @@ public sealed class ListingRouteTests
             post.Base.Extras.Keys.Should().NotContain("postTags");
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "post-tags"))).Should().Be(0, search);
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "extract-listing"))).Should().Be(1, search);
-            (await ScalarAsync<string>(stack, "SELECT status || '|' || (model IS NULL) || '|' || (title_en IS NULL) FROM harvest_post_tags WHERE post_id=@post",
+            (await ScalarAsync<string>(stack, "SELECT status || '|' || (model IS NULL) || '|' || (title_en IS NULL) FROM scfd.post_tags WHERE post_id=@post",
                 ("post", post.Id))).Should().Be("done|true|true");
         }
         stack.Caller.Requests.Should().BeEmpty("no tagging call went to a model");
@@ -110,7 +110,7 @@ public sealed class ListingRouteTests
         home.Select(item => item.Type).Should().Equal("post.new");
         home.Should().HaveCount(1, "the failed answer delivers nothing");
         home.Should().OnlyContain(item => item.PostId == houses.Post.Id);
-        (await ScalarAsync<string>(stack, "SELECT status FROM harvest_post_extractions WHERE post_id=@post", ("post", houses.Post.Id))).Should().Be("failed");
+        (await ScalarAsync<string>(stack, "SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", houses.Post.Id))).Should().Be("failed");
         (await EventsAsync(stack, haven.SubscriptionId("daily-rent"))).Should().BeEmpty("a sibling search never receives the other search's ad");
         await using var read = stack.Host.Services.CreateAsyncScope();
         var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(haven.ContainerId, apartments.Post.Id)).ValueOrThrow();
@@ -130,7 +130,7 @@ public sealed class ListingRouteTests
         var ad = await SaveAdAsync(stack, haven, "apartments-rent", "IDmode");
 
         ad.Post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
-        (await ScalarAsync<long>(stack, "SELECT count(*) FROM harvest_post_work WHERE post_id=@post", ("post", ad.Post.Id))).Should().Be(0);
+        (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", ad.Post.Id))).Should().Be(0);
         await using var scope = stack.Host.Services.CreateAsyncScope();
         (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(0);
         stack.Caller.Requests.Should().BeEmpty();
@@ -142,9 +142,9 @@ public sealed class ListingRouteTests
         await using var stack = await StartAsync();
         var haven = await SetupHavenAsync(stack, "auto");
         var marketplace = haven.SubscriptionId("apartments-rent");
-        (await ScalarAsync<string>(stack, "SELECT filter_key FROM harvest_subscriptions WHERE id=@id", ("id", marketplace))).Should().Be("marketplace-listing-v1");
+        (await ScalarAsync<string>(stack, "SELECT filter_key FROM scfd.subscriptions WHERE id=@id", ("id", marketplace))).Should().Be("marketplace-listing-v1");
         Guid pipeline = haven.Searches["apartments-rent"].GetProperty("pipelineId").GetGuid();
-        Guid tenant = await ScalarAsync<Guid>(stack, "SELECT tenant_id FROM harvest_subscriptions WHERE id=@id", ("id", marketplace));
+        Guid tenant = await ScalarAsync<Guid>(stack, "SELECT tenant_id FROM scfd.subscriptions WHERE id=@id", ("id", marketplace));
         Guid unfiltered;
         await using (var scope = stack.Host.Services.CreateAsyncScope())
             unfiltered = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
@@ -192,7 +192,7 @@ public sealed class ListingRouteTests
 
         saved.Post.Base.Tags.Should().BeEmpty("the model has not tagged it yet");
         (await ScalarAsync<long>(stack, Work, ("post", saved.Post.Id), ("kind", "post-tags"))).Should().Be(1);
-        (await ScalarAsync<long>(stack, "SELECT count(*) FROM harvest_post_tags WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
+        (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
     }
 
     private static async Task<Stack> StartAsync()

@@ -37,7 +37,7 @@ public sealed class SourceRunPagesTests
         // Five runs share each queue time, so ties fall within a pipeline as well as across them. Every seventh run failed;
         // every eleventh stopped partway, at its page limit (no attention) or its request budget (attention).
         await host.ExecuteAsync("""
-            INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
             SELECT gen_random_uuid(), @container, (@pipelines)[1 + n % 3], 'capture', 'schedule',
                    @newest - make_interval(secs => n), @newest - make_interval(secs => n / 5),
                    CASE WHEN n % 7 = 0 THEN 'failed' WHEN n % 11 = 0 THEN 'partial' ELSE 'completed' END,
@@ -45,7 +45,7 @@ public sealed class SourceRunPagesTests
                         WHEN n % 11 = 0 THEN 'request_limit' ELSE 'exhausted' END,
                    @newest - make_interval(secs => n / 5) + interval '30 seconds'
             FROM generate_series(0, @last) AS n;
-            ANALYZE harvest_runs;
+            ANALYZE scfd.runs;
             """, ("container", registration.ContainerId), ("pipelines", pipelines.ToArray()), ("newest", Newest), ("last", RunCount - 1));
         int attention = Enumerable.Range(0, RunCount).Count(n => n % 7 == 0 || n % 11 == 0 && n % 2 != 0);
 
@@ -80,8 +80,8 @@ public sealed class SourceRunPagesTests
                      ("the attention filter", true, middle) })
         {
             var nodes = await PlanAsync(host.ConnectionString, first.SourceId, flag, after);
-            nodes.Should().Contain(node => node.Relation == "harvest_runs" && node.Index == KeysetIndex, label);
-            nodes.Should().NotContain(node => node.Relation == "harvest_runs" && node.Type == "Seq Scan", label);
+            nodes.Should().Contain(node => node.Relation == "runs" && node.Index == KeysetIndex, label);
+            nodes.Should().NotContain(node => node.Relation == "runs" && node.Type == "Seq Scan", label);
         }
     }
 

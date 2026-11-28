@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Sources;
 namespace Harvest.Tests.Conformance.Sources;
 
 /// <summary>Writes a post's seeded AI answers into a PostgreSQL store as the passes leave them: a
-/// <c>harvest_post_tags</c> row and, when seeded, a <c>harvest_post_extractions</c> row whose answer has the use case's
+/// <c>scfd.post_tags</c> row and, when seeded, a <c>scfd.post_extractions</c> row whose answer has the use case's
 /// own shape, both keyed by the post's current title-and-text hash.</summary>
 internal static class ProcessedAnswerSeedWriter
 {
@@ -19,11 +19,11 @@ internal static class ProcessedAnswerSeedWriter
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await using (var tags = new NpgsqlCommand($"""
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
                 timeframe,confidence,title_en,flags,status,error,created_at)
             SELECT p.id,{Hash},p.container_id,p.revision,@prompt,@model,@type,@domains,@topics,@about,@timeframe,@confidence,@titleEn,
                 @flags,@status,@error,@at
-            FROM harvest_posts p WHERE p.id=@post
+            FROM scfd.posts p WHERE p.id=@post
             """, connection, transaction))
         {
             tags.Parameters.AddWithValue("post", seed.PostId);
@@ -49,10 +49,10 @@ internal static class ProcessedAnswerSeedWriter
         if (seed.Extraction is { } extraction)
         {
             await using var extract = new NpgsqlCommand($"""
-                INSERT INTO harvest_post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,model,role,answer,flags,
+                INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,model,role,answer,flags,
                     status,created_at,updated_at)
                 SELECT p.id,{Hash},@useCase,p.container_id,p.revision,@prompt,@model,@role,@answer,@flags,@status,@at,@at
-                FROM harvest_posts p WHERE p.id=@post
+                FROM scfd.posts p WHERE p.id=@post
                 """, connection, transaction);
             extract.Parameters.AddWithValue("post", seed.PostId);
             extract.Parameters.AddWithValue("useCase", extraction.UseCase);

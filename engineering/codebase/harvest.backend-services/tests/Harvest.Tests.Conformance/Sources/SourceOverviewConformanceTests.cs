@@ -138,8 +138,8 @@ internal static class HostPause
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            INSERT INTO harvest_host_state(host_key) VALUES(@host) ON CONFLICT DO NOTHING;
-            INSERT INTO harvest_host_lane(host_key,lane,consecutive_failures,last_challenge_kind,paused_until)
+            INSERT INTO scfd.host_state(host_key) VALUES(@host) ON CONFLICT DO NOTHING;
+            INSERT INTO scfd.host_lane(host_key,lane,consecutive_failures,last_challenge_kind,paused_until)
             VALUES(@host,'default',1,'CaptchaTurnstile',@until)
             ON CONFLICT (host_key,lane) DO UPDATE SET paused_until=EXCLUDED.paused_until
             """, connection);
@@ -156,7 +156,7 @@ internal static class HostPause
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            INSERT INTO harvest_host_state(host_key,consecutive_failures) VALUES(@host,@failures)
+            INSERT INTO scfd.host_state(host_key,consecutive_failures) VALUES(@host,@failures)
             ON CONFLICT (host_key) DO UPDATE SET consecutive_failures=EXCLUDED.consecutive_failures
             """, connection);
         command.Parameters.AddWithValue("host", hostKey);
@@ -175,7 +175,7 @@ internal static class ScheduleDue
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "UPDATE harvest_schedules SET next_due_at=@due WHERE pipeline_id=@pipeline AND kind=@kind", connection);
+            "UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline AND kind=@kind", connection);
         command.Parameters.AddWithValue("due", due);
         command.Parameters.AddWithValue("pipeline", pipelineId);
         command.Parameters.AddWithValue("kind", kind.ToString().ToLowerInvariant());
@@ -192,7 +192,7 @@ internal static class RunFinish
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            UPDATE harvest_runs SET status=@status,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at WHERE id=@id
+            UPDATE scfd.runs SET status=@status,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at WHERE id=@id
             """, connection);
         command.Parameters.AddWithValue("status", status.ToString().ToLowerInvariant());
         command.Parameters.AddWithValue("at", at);
@@ -208,7 +208,7 @@ internal static class RunFinish
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            UPDATE harvest_runs SET status='failed',fetch_outcome=@outcome,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at
+            UPDATE scfd.runs SET status='failed',fetch_outcome=@outcome,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at
             WHERE id=@id
             """, connection);
         command.Parameters.AddWithValue("outcome", string.Concat(outcome.ToString().Select((letter, index) =>

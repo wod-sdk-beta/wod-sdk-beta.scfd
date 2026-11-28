@@ -35,7 +35,7 @@ public sealed class SourceCatalogGateTests
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
         (await engine.QueueDueAsync()).Should().Be(0, "an off source is never a candidate");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
 
@@ -62,7 +62,7 @@ public sealed class SourceCatalogGateTests
             refusal.Type.Should().Be(AppErrorType.Forbidden);
             refusal.Message.Should().StartWith(SourceCatalogConstants.TurnedOffReason);
         }
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(registration.PipelineId))
             .State.Should().Be(PipelineState.Paused, "a refused resume changes nothing");
     }
@@ -81,7 +81,7 @@ public sealed class SourceCatalogGateTests
         (await host.ProcessAsync()).Should().BeFalse("the claim leaves an off source's work alone");
 
         host.Fetcher.Calls.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE state='queued'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE state='queued'")).Should().Be(1);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
 
@@ -105,8 +105,8 @@ public sealed class SourceCatalogGateTests
         var refused = await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "two"), EnvelopeOf("Two"));
 
         refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Subject.Error.Message.Should().StartWith(SourceCatalogConstants.TurnedOffReason);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
 
@@ -159,7 +159,7 @@ public sealed class SourceCatalogGateTests
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
-        await host.ExecuteAsync("UPDATE harvest_sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
+        await host.ExecuteAsync("UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
         var broker = scope.ServiceProvider.GetRequiredService<SourceCatalogBroker>();
 
@@ -194,8 +194,8 @@ public sealed class SourceCatalogGateTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(pipelineId));
         var source = EngineHost.Data(await registry.GetSourceAsync(sourceId));
         string counts = await host.ScalarAsync<string>("""
-            SELECT (SELECT count(*) FROM harvest_sources) || ',' || (SELECT count(*) FROM harvest_pipelines) || ',' || (SELECT count(*) FROM harvest_posts)
-                || ',' || (SELECT count(*) FROM harvest_runs) || ',' || (SELECT count(*) FROM harvest_schedules)
+            SELECT (SELECT count(*) FROM scfd.sources) || ',' || (SELECT count(*) FROM scfd.pipelines) || ',' || (SELECT count(*) FROM scfd.posts)
+                || ',' || (SELECT count(*) FROM scfd.runs) || ',' || (SELECT count(*) FROM scfd.schedules)
             """);
 
         return new Snapshot(source.ModelProcessing, source.State, pipeline.State, pipeline.PauseReason,

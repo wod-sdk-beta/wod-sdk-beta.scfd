@@ -129,7 +129,7 @@ public sealed class SubscriptionOperationsTests
         {
             SubscriptionId = subscription.Id, FilterKey = FilterKey, SinceUtc = host.Clock.GetUtcNow().AddDays(-9),
         })).Posts.Should().Be(9);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscription.Id)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id)))
             .Should().Be(4, "the diff wrote nothing: one post.new per post the selector passes");
     }
 
@@ -277,7 +277,7 @@ public sealed class SubscriptionOperationsTests
         page.Data[1].ItemId.Should().Be(Item(seed.A, 1, DeliveryEventTypes.PostNew, ":s1"));
         page.Data[2].ItemId.Should().Be(Item(seed.B, 1, DeliveryEventTypes.PostUnmatched, ":s1"));
         page.Data[3].ItemId.Should().Be(Item(seed.E, 2, DeliveryEventTypes.PostUnmatched, ":s1"));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.C)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.C)))
             .Should().Be(0, "a post the selector cannot judge yet gets nothing");
     }
 
@@ -331,13 +331,13 @@ public sealed class SubscriptionOperationsTests
         PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
             new LinkObservation { ExternalKey = "b", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
-        (await host.ScalarAsync<string>("SELECT state FROM harvest_posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
+        (await host.ScalarAsync<string>("SELECT state FROM scfd.posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
 
         var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending).Should().Be((4, 1, 1, 1, 1),
             "the deleted marathon is not considered: the old subscription already told Events it is gone");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.B)))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.B)))
             .Should().Be(0, "the selector never learns a deleted post");
 
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 3);
@@ -408,7 +408,7 @@ public sealed class SubscriptionOperationsTests
         scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = into, FromSubscriptionIds = from });
 
     private static Task<long> EventCountAsync(PostHost host, Guid subscriptionId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
 
     private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector) => new()
     {

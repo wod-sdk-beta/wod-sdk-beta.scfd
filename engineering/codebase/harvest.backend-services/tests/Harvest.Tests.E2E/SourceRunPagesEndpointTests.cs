@@ -82,7 +82,7 @@ public sealed class SourceRunPagesEndpointTests(HarvestApiFixture fixture)
         for (int index = 0; index < runs.Length; index++)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
+                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
                 VALUES(gen_random_uuid(),@container,@pipeline,'capture','schedule',@queued,@queued,@status,@reason,@queued)
                 """, connection);
             command.Parameters.AddWithValue("container", Guid.Parse(lane.ContainerId));

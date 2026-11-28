@@ -14,11 +14,11 @@ internal sealed record EntityHit(Guid Id, string EntityType, string Name, string
 internal sealed record EntityCounts(long Occurrences, DateOnly? Predicted, long Posts, long Sources);
 
 /// <summary>Holds the read SQL of <see cref="IEntitiesBroker"/> over the entity layer's tables and the change feed
-/// (<c>harvest_entity_events</c>). A bound post counts while it survives: neither merged into another post nor purged.</summary>
+/// (<c>scfd.entity_events</c>). A bound post counts while it survives: neither merged into another post nor purged.</summary>
 internal static class EntityReadStore
 {
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
-    private const string LivePost = "JOIN harvest_posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
+    private const string LivePost = "JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
 
     /// <summary>The year a relation is about: its occurrence's start year (<c>o</c>, left-joined), else the year the post
     /// says it was posted, else the year it was first seen.</summary>
@@ -36,7 +36,7 @@ internal static class EntityReadStore
 
     /// <summary>Whether the container exists.</summary>
     internal static async Task<bool> ContainerExistsAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct) =>
-        await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM harvest_containers WHERE id=@container", ct, ("container", containerId)) is not null;
+        await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM scfd.containers WHERE id=@container", ct, ("container", containerId)) is not null;
 
     /// <summary>Reads an entity of the container, following merges to the one that stays; null when the container holds
     /// no such entity.</summary>
@@ -63,7 +63,7 @@ internal static class EntityReadStore
                         COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
                         similarity(lower(e.name),lower(CAST(@text AS text))),
                         COALESCE((SELECT max(similarity(lower(a),lower(CAST(@text AS text)))) FROM unnest(e.aliases) a),0)) END AS score
-                FROM harvest_entities e
+                FROM scfd.entities e
                 WHERE e.container_id=@container AND e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.entity_type=@type)
                   AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}) h
             WHERE h.score IS NULL OR h.score>=0.35
@@ -91,10 +91,10 @@ internal static class EntityReadStore
             SELECT entity_id,year,CAST(sum(occurrences) AS bigint),bool_or(predicted),CAST(sum(posts) AS bigint) FROM (
                 SELECT o.entity_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.predicted) AS occurrences,
                     bool_or(o.predicted) AS predicted,CAST(0 AS bigint) AS posts
-                FROM harvest_entity_occurrences o WHERE o.entity_id=ANY(@ids) GROUP BY 1,2
+                FROM scfd.entity_occurrences o WHERE o.entity_id=ANY(@ids) GROUP BY 1,2
                 UNION ALL
                 SELECT r.entity_id,{PostYear},CAST(0 AS bigint),false,count(*)
-                FROM harvest_entity_relations r {LivePost} LEFT JOIN harvest_entity_occurrences o ON o.id=r.occurrence_id
+                FROM scfd.entity_relations r {LivePost} LEFT JOIN scfd.entity_occurrences o ON o.id=r.occurrence_id
                 WHERE r.entity_id=ANY(@ids) GROUP BY 1,2) y
             GROUP BY 1,2 ORDER BY 1,2
             """, ("ids", ids.ToArray()));
@@ -118,11 +118,11 @@ internal static class EntityReadStore
 
         await using var command = PostSql.Command(connection, null, $"""
             SELECT e.id,
-                (SELECT count(*) FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted),
-                (SELECT min(o.starts) FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND o.predicted),
-                (SELECT count(*) FROM harvest_entity_relations r {LivePost} WHERE r.entity_id=e.id),
-                (SELECT count(DISTINCT l.source_id) FROM harvest_entity_relations r {LivePost}
-                    JOIN harvest_post_links l ON l.post_id=r.post_id WHERE r.entity_id=e.id)
+                (SELECT count(*) FROM scfd.entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted),
+                (SELECT min(o.starts) FROM scfd.entity_occurrences o WHERE o.entity_id=e.id AND o.predicted),
+                (SELECT count(*) FROM scfd.entity_relations r {LivePost} WHERE r.entity_id=e.id),
+                (SELECT count(DISTINCT l.source_id) FROM scfd.entity_relations r {LivePost}
+                    JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.entity_id=e.id)
             FROM unnest(CAST(@ids AS uuid[])) e(id)
             """, ("ids", ids.ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -145,12 +145,12 @@ internal static class EntityReadStore
                     COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
-                FROM harvest_entity_relations r {LivePost}
-                LEFT JOIN harvest_entity_occurrences o ON o.id=r.occurrence_id
-                LEFT JOIN LATERAL (SELECT l.source_id,l.url FROM harvest_post_links l WHERE l.post_id=p.id
+                FROM scfd.entity_relations r {LivePost}
+                LEFT JOIN scfd.entity_occurrences o ON o.id=r.occurrence_id
+                LEFT JOIN LATERAL (SELECT l.source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                     ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,
                         l.first_seen_at,l.id LIMIT 1) l ON true
-                LEFT JOIN harvest_sources s ON s.id=l.source_id
+                LEFT JOIN scfd.sources s ON s.id=l.source_id
                 WHERE r.entity_id=@entity AND (CAST(@role AS text) IS NULL OR r.role=@role)) x
             WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))
@@ -176,8 +176,8 @@ internal static class EntityReadStore
         var entries = new List<EntityCalendarEntryModel>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT {OccurrenceColumns},e.id,e.entity_type,e.name,e.primary_domain,e.cadence,
-                (SELECT count(*) FROM harvest_entity_relations r {LivePost} WHERE r.occurrence_id=o.id)
-            FROM harvest_entity_occurrences o JOIN harvest_entities e ON e.id=o.entity_id
+                (SELECT count(*) FROM scfd.entity_relations r {LivePost} WHERE r.occurrence_id=o.id)
+            FROM scfd.entity_occurrences o JOIN scfd.entities e ON e.id=o.entity_id
             WHERE e.container_id=@container AND e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.entity_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
               AND o.starts<=@to
@@ -206,7 +206,7 @@ internal static class EntityReadStore
         var events = new List<(ulong, long, EntityEvent)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT e.tx::text,e.id,e.event_id,e.type,e.occurred_at,e.entity_id,e.entity_type,e.domain,e.occurrence_id,e.post_id,e.payload::text
-            FROM harvest_entity_events e
+            FROM scfd.entity_events e
             WHERE e.container_id=@container AND e.tx < pg_snapshot_xmin(pg_current_snapshot())
               AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
               AND (CAST(@type AS text) IS NULL OR e.entity_type=@type)

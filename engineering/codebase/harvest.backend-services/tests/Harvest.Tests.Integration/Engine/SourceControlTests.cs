@@ -72,7 +72,7 @@ public sealed class SourceControlTests
             ],
         }));
         var now = host.Clock.GetUtcNow();
-        await host.ExecuteAsync("UPDATE harvest_schedules SET next_due_at=@now + every_interval WHERE pipeline_id=@pipeline",
+        await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@now + every_interval WHERE pipeline_id=@pipeline",
             ("now", now), ("pipeline", pipeline.Id));
         var overview = host.Overview;
         var before = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
@@ -106,11 +106,11 @@ public sealed class SourceControlTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).SourceId;
-        await host.ExecuteAsync("UPDATE harvest_sources SET state=@state WHERE id=@id", ("state", state), ("id", source));
+        await host.ExecuteAsync("UPDATE scfd.sources SET state=@state WHERE id=@id", ("state", state), ("id", source));
 
         var result = await registry.UpdateSourceAsync(source, new() { Paused = false });
 
         result.Should().BeOfType<Result<SourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.Conflict);
-        (await host.ScalarAsync<string>("SELECT state FROM harvest_sources WHERE id=@id", ("id", source))).Should().Be(state);
+        (await host.ScalarAsync<string>("SELECT state FROM scfd.sources WHERE id=@id", ("id", source))).Should().Be(state);
     }
 }

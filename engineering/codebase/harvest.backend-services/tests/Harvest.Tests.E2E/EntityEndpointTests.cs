@@ -110,14 +110,14 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            INSERT INTO harvest_entities(id,container_id,entity_type,name,name_key,primary_domain,cadence,first_seen_at,last_seen_at,created_at,updated_at)
+            INSERT INTO scfd.entities(id,container_id,entity_type,name,name_key,primary_domain,cadence,first_seen_at,last_seen_at,created_at,updated_at)
             VALUES(@entity,@container,'event',@name,lower(@name),'style-fashion','annual',now(),now(),now(),now());
-            INSERT INTO harvest_entity_occurrences(id,entity_id,label,starts,ends,precision,certainty,predicted,status,place,created_at,updated_at)
+            INSERT INTO scfd.entity_occurrences(id,entity_id,label,starts,ends,precision,certainty,predicted,status,place,created_at,updated_at)
             VALUES(@held,@entity,'2025','2025-10-20','2025-10-25','day','stated',false,'held','{"city":"Tashkent"}',now(),now()),
                   (@predicted,@entity,'2026','2026-10-19','2026-10-24','day','estimated',true,'scheduled',NULL,now(),now());
-            INSERT INTO harvest_entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,confidence,created_at,updated_at)
+            INSERT INTO scfd.entity_relations(post_id,entity_id,container_id,content_hash,use_case,occurrence_id,role,confidence,created_at,updated_at)
             VALUES(@post,@entity,@container,sha256('seed'),'extract-event',@held,'announcement',1,now(),now());
-            INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,domain,type,occurrence_id,occurred_at,payload)
+            INSERT INTO scfd.entity_events(event_id,container_id,entity_id,entity_type,domain,type,occurrence_id,occurred_at,payload)
             VALUES(gen_random_uuid(),@container,@entity,'event','style-fashion','entity.created',NULL,now(),
                        jsonb_build_object('name',@name,'status','active','cadence','annual')),
                   (gen_random_uuid(),@container,@entity,'event','style-fashion','occurrence.added',@held,now(),

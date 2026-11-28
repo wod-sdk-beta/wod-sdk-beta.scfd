@@ -176,11 +176,11 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var seed = new NpgsqlCommand("""
-            INSERT INTO harvest_step_attempts
+            INSERT INTO scfd.step_attempts
                 (run_id,work_item_id,attempt,started_at,finished_at,outcome,retry_at,http_status)
             SELECT work.run_id,work.id,attempt.number,attempt.started_at,attempt.started_at + interval '1 second',
                 attempt.outcome,attempt.retry_at,attempt.http_status
-            FROM harvest_work_item work
+            FROM scfd.work_item work
             CROSS JOIN (VALUES (1,@started,'rate_limited',@retry,429), (2,@retry,'ok',NULL,200))
                 AS attempt(number,started_at,outcome,retry_at,http_status)
             WHERE work.run_id=@run

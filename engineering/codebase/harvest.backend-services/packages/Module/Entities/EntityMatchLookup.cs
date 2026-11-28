@@ -35,7 +35,7 @@ internal static class EntityMatchLookup
             answer = saved;
             var date = extract.Occurrences?.FirstOrDefault(o => o.Certainty == DateCertainty.Stated);
             string? text = await PostSql.ScalarAsync(connection, null,
-                "SELECT left(base->>'text',@limit) FROM harvest_posts WHERE container_id=@container AND id=@post",
+                "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE container_id=@container AND id=@post",
                 ct, ("limit", EvidenceLimit * 2), ("container", post.ContainerId), ("post", postId)) as string;
             evidence = new(
                 Clip(extract.Name?.En), Clip(extract.Name?.Original), Clip(extract.Organizer), Clip(extract.Place?.Venue),
@@ -112,28 +112,28 @@ internal static class EntityMatchLookup
               ) AS name_score, o.starts, o.ends, o.exact_dates, o.same_venue,
               CAST(@organizer AS text) IS NOT NULL AND lower(trim(e.facts->>'organizer'))=lower(trim(@organizer)) AS same_organizer,
               CAST(@registration AS text) IS NOT NULL AND e.facts->'registration'->>'link'=@registration AS same_registration
-              FROM harvest_entities e
+              FROM scfd.entities e
               LEFT JOIN LATERAL (
                 SELECT o.starts,o.ends,
                   CAST(@start AS date) IS NOT NULL AND o.starts<=CAST(@end AS date)
                     AND COALESCE(o.ends,o.starts)>=CAST(@start AS date) AS exact_dates,
                   CAST(@venue AS text) IS NOT NULL
                     AND lower(trim(COALESCE(o.place->>'venue',e.facts->'place'->>'venue','')))=lower(trim(@venue)) AS same_venue
-                FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted
+                FROM scfd.entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted
                 ORDER BY exact_dates DESC,same_venue DESC,
                   abs(o.starts-COALESCE(CAST(@start AS date),current_date)),o.id LIMIT 1
               ) o ON true
               WHERE e.container_id=@container AND e.entity_type='event' AND e.merged_into IS NULL
                 AND NOT EXISTS (
-                  SELECT 1 FROM harvest_entity_relations b
-                  JOIN harvest_entity_keep_apart k ON k.container_id=b.container_id
+                  SELECT 1 FROM scfd.entity_relations b
+                  JOIN scfd.entity_keep_apart k ON k.container_id=b.container_id
                     AND k.left_entity_id=LEAST(b.entity_id,e.id) AND k.right_entity_id=GREATEST(b.entity_id,e.id)
                   WHERE b.container_id=e.container_id AND b.post_id=@post AND b.use_case='extract-event')
             )
             SELECT q.id,q.name,q.aliases,q.facts->>'organizer',q.facts->'place'->>'venue',
               q.facts->'place'->>'city',q.facts->>'format',q.starts::text,q.ends::text,
               q.updated_at,q.name_score,(
-                SELECT left(p.base->>'text',@limitText) FROM harvest_entity_relations b JOIN harvest_posts p
+                SELECT left(p.base->>'text',@limitText) FROM scfd.entity_relations b JOIN scfd.posts p
                   ON p.container_id=b.container_id AND p.id=b.post_id
                 WHERE b.container_id=q.container_id AND b.entity_id=q.id AND b.post_id<>@post
                   AND p.merged_into IS NULL AND p.purged_at IS NULL

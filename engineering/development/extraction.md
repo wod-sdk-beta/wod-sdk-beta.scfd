@@ -90,7 +90,7 @@ The verb creates the versioned use case with the code schema and `KeepOutputs=tr
 printing only use case, version, content hash and ID. It refuses a draft for the other use case, a draft naming a
 variable the use case does not take, and an existing use case in another prompt mode or without `KeepOutputs`. A stored
 use case whose schema is an older code schema is brought to the current one in place (route and description kept), so a
-schema change such as `extract-listing@2` needs no new use case key: the SQL checks of `harvest_post_extractions`
+schema change such as `extract-listing@2` needs no new use case key: the SQL checks of `scfd.post_extractions`
 and the entity tables name `extract-listing`, and earlier versions of the prompt keep their stored outputs.
 
 ## Answers
@@ -212,7 +212,7 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
 
 ## Results
 
-- `harvest_post_extractions`, keyed by `(post_id, content_hash, use_case)`: revision, prompt version and hash, inference
+- `scfd.post_extractions`, keyed by `(post_id, content_hash, use_case)`: revision, prompt version and hash, inference
   id, model, `role`, `answer` (the validated shape above), `flags`, `status` `done` · `failed` · `unavailable`, `error`,
   `attempts`, `created_at`, `updated_at`. A failed or unavailable answer keeps no answer and never replaces a done one.
 - A done `extract-event` answer about the post's current title and text resolves the post again in its own

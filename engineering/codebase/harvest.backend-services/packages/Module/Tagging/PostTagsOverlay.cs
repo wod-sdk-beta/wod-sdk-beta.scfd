@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 
-/// <summary>Represents the stored answer a post's resolution writes back: a <c>done</c> row of <c>harvest_post_tags</c>,
+/// <summary>Represents the stored answer a post's resolution writes back: a <c>done</c> row of <c>scfd.post_tags</c>,
 /// with the model that gave it, <c>{provider}/{model}</c>, or the rule that wrote it in code instead.</summary>
 /// <remarks><see cref="Rule"/> names that rule (<see cref="PostTagsConstants.SectionRule"/>) for tags a source section implies;
 /// such a row has no model, prompt version, English title or topics, and its tags carry tier

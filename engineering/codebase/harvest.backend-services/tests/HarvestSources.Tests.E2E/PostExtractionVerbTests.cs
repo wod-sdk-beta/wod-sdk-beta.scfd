@@ -273,7 +273,7 @@ public sealed class PostExtractionVerbTests
         })));
         await using (var scope = host.Services.CreateAsyncScope())
             (await scope.ServiceProvider.GetRequiredService<IPostTagsBroker>().ProcessDueAsync()).Should().Be(1);
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_work WHERE kind='extract-event'")).Should().Be(1);
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(1);
         caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
 
         var dry = await RunAsync(host.Services, ["run", "--post", postId.ToString(), "--dry-run"]);
@@ -287,7 +287,7 @@ public sealed class PostExtractionVerbTests
             answer.RootElement.GetProperty("answer").GetProperty("occurrences").GetArrayLength().Should().Be(1);
         }
 
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_extractions")).Should().Be(0);
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
 
@@ -295,7 +295,7 @@ public sealed class PostExtractionVerbTests
         using (var stored = JsonDocument.Parse(run.Output))
             stored.RootElement.GetProperty("stored").GetBoolean().Should().BeTrue();
         caller.Requests.Should().HaveCount(2, "the run reused the dry run's stored answer");
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_work WHERE kind='extract-event'")).Should().Be(0);
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(0);
 
         var backfill = await RunAsync(host.Services, ["backfill", "--since", "2020-01-01", "--limit", "10"]);
 

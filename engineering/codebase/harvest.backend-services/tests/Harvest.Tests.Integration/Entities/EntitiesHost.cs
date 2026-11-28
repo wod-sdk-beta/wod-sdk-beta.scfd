@@ -53,11 +53,11 @@ internal static class EntitiesHost
         string role = JsonDocument.Parse(answer).RootElement.GetProperty("relation").GetProperty("role").GetString()!;
         string hash = PostTagsContent.SqlHash("p.base");
         await host.ExecuteAsync($"""
-            INSERT INTO harvest_post_tags(post_id,content_hash,container_id,revision,entity_type,domains,timeframe,status,created_at)
-            SELECT p.id,{hash},p.container_id,p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',now() FROM harvest_posts p WHERE p.id=@post
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,entity_type,domains,timeframe,status,created_at)
+            SELECT p.id,{hash},p.container_id,p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',now() FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT DO NOTHING;
-            INSERT INTO harvest_post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
-            SELECT p.id,{hash},@useCase,p.container_id,p.revision,@role,CAST(@answer AS jsonb),'done',now(),now() FROM harvest_posts p WHERE p.id=@post
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
+            SELECT p.id,{hash},@useCase,p.container_id,p.revision,@role,CAST(@answer AS jsonb),'done',now(),now() FROM scfd.posts p WHERE p.id=@post
             """, ("type", useCase == "extract-event" ? "event" : "listing"),
             ("domains", JsonSerializer.Serialize(new[] { new { node = domain, primary = true } })), ("post", postId), ("useCase", useCase),
             ("role", role), ("answer", answer));

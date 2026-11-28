@@ -16,7 +16,7 @@ public sealed class SourceCatalogReprocessingTests
 {
     private const string Title = "Tashkent Fashion Week";
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi. Kirish 50 000 so'm.";
-    private const string Work = "SELECT count(*) FROM harvest_post_work WHERE post_id=@post AND kind=@kind";
+    private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
     public async Task Rerun_ShouldQueueNothingAndRefuseAnOffSource_AtEveryScope_AndQueueAgainWhenItsEntryIsOn()

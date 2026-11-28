@@ -128,16 +128,16 @@ public sealed class SubscriptionsVerbTests
             counts.GetProperty("rematched").GetInt32(), counts.GetProperty("pending").GetInt32()).Should().Be((8, 0, 1, 0, 1),
             "the three held posts and every live post in the window are re-judged: the fashion week leaves, the untagged post waits");
         set.Error.Should().Contain("selector changed to v2").And.Contain("1 unmatched");
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(2);
-        (await world.TextAsync("SELECT changed_by FROM harvest_subscription_selectors WHERE subscription_id=@id AND version=2", subscription.Id)).Should().Be("dev-check");
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND reason='resync'", subscription.Id))
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(2);
+        (await world.TextAsync("SELECT changed_by FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2", subscription.Id)).Should().Be("dev-check");
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND reason='resync'", subscription.Id))
             .Should().Be(1);
 
         var unknown = await world.RunAsync("selector", "--subscription", "ocharo-events", "--tenant", "ocharo", "--set",
             Json(changed with { Domains = [new SelectorDomain { Key = "no-such-node" }] }));
 
         unknown.Exit.Should().Be(1, "a taxonomy key the module does not know is refused, not a usage error");
-        (await world.CountAsync("SELECT selector_version FROM harvest_subscriptions WHERE id=@id", subscription.Id)).Should().Be(2);
+        (await world.CountAsync("SELECT selector_version FROM scfd.subscriptions WHERE id=@id", subscription.Id)).Should().Be(2);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class SubscriptionsVerbTests
         await using var world = await World.StartAsync();
         var subscription = await world.SelectorAsync();
         await world.SeedAsync();
-        long events = await world.CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", subscription.Id);
+        long events = await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", subscription.Id);
         string stored = Last((await world.RunAsync("selector", "--subscription", "ocharo-events", "--tenant", "ocharo")).Output).GetProperty("selector").GetRawText();
 
         var same = await world.RunAsync("selector", "--subscription", "ocharo-events", "--tenant", "ocharo", "--set", stored);
@@ -157,8 +157,8 @@ public sealed class SubscriptionsVerbTests
         counts.GetProperty("changed").GetBoolean().Should().BeFalse();
         counts.GetProperty("considered").GetInt32().Should().Be(0);
         same.Error.Should().Contain("selector unchanged at v1");
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(1);
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", subscription.Id)).Should().Be(events);
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(1);
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", subscription.Id)).Should().Be(events);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class SubscriptionsVerbTests
         reactivated.Exit.Should().Be(1);
         reactivated.Error.Should().Contain("stays archived");
         reactivated.Output.Should().BeEmpty();
-        (await world.TextAsync("SELECT state FROM harvest_subscriptions WHERE id=@id", subscription.Id)).Should().Be("archived");
+        (await world.TextAsync("SELECT state FROM scfd.subscriptions WHERE id=@id", subscription.Id)).Should().Be("archived");
         (await world.RunAsync("selector", "--subscription", "ocharo-events", "--tenant", "ocharo", "--set", Json(world.OcharoLike()))).Exit
             .Should().Be(1, "an archived subscription keeps its selector");
 
@@ -328,9 +328,9 @@ public sealed class SubscriptionsVerbTests
         AdoptCounts(real.Output).Should().Be((5, 0, 2, 2, 1, false));
         Last(real.Output).GetProperty("into").GetString().Should().Be("ocharo-events");
         (await world.EventCountAsync(selector.Id)).Should().Be(4);
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND reason='resync'", selector.Id)).Should().Be(2);
-        (await world.CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND type='post.new' AND reason='backfill'", selector.Id)).Should().Be(2);
-        (await world.CountAsync($"SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND post_id IN ('{posts.Build}','{posts.Beauty}')",
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND reason='resync'", selector.Id)).Should().Be(2);
+        (await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.new' AND reason='backfill'", selector.Id)).Should().Be(2);
+        (await world.CountAsync($"SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND post_id IN ('{posts.Build}','{posts.Beauty}')",
             selector.Id)).Should().Be(2, "CAEx Build & Co and the beauty expo leave Ocharo's list");
 
         var second = await world.RunAsync(adopt);
@@ -600,7 +600,7 @@ public sealed class SubscriptionsVerbTests
         }
 
         internal Task<long> EventCountAsync(Guid subscriptionId) =>
-            CountAsync("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", subscriptionId);
+            CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", subscriptionId);
 
         internal async Task<long> CountAsync(string sql, Guid id) => Convert.ToInt64(await ScalarAsync(sql, id));
 

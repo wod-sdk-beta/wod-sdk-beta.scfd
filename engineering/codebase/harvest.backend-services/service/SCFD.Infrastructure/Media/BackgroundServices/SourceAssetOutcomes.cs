@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
 namespace SCFD.Infrastructure.Media.BackgroundServices;
 
-/// <summary>The outcome codes a copy attempt records in <c>harvest_source_assets.outcome</c>, one per way <see cref="SourceAssetWorker"/>'s attempt can end.</summary>
+/// <summary>The outcome codes a copy attempt records in <c>scfd.source_assets.outcome</c>, one per way <see cref="SourceAssetWorker"/>'s attempt can end.</summary>
 internal static class SourceAssetOutcomes
 {
     /// <summary>The bytes were uploaded to Files.</summary>

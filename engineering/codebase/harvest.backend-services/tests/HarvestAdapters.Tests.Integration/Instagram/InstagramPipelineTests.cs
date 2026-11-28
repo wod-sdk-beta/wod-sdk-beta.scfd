@@ -131,7 +131,7 @@ public sealed class InstagramPipelineTests
         health.Should().ContainSingle().Which.PausedUntilUtc.Should().BeAfter(refused.FinishedAtUtc!.Value);
         await using var connection = new NpgsqlConnection(fixture.Database);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT retry_at FROM harvest_step_attempts WHERE run_id=@run", connection);
+        await using var command = new NpgsqlCommand("SELECT retry_at FROM scfd.step_attempts WHERE run_id=@run", connection);
         command.Parameters.AddWithValue("run", refused.Id);
         (await command.ExecuteScalarAsync()).Should().BeOfType<DateTime>();
 
@@ -209,7 +209,7 @@ public sealed class InstagramPipelineTests
             await using var connection = new NpgsqlConnection(fixture.Database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand("""
-                UPDATE harvest_work_item SET plan_ref=plan_ref #- '{requirements,queueAtHostPace}' WHERE run_id=@run
+                UPDATE scfd.work_item SET plan_ref=plan_ref #- '{requirements,queueAtHostPace}' WHERE run_id=@run
                 """, connection);
             command.Parameters.AddWithValue("run", second);
             await command.ExecuteNonQueryAsync();
@@ -566,12 +566,12 @@ public sealed class InstagramPipelineTests
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand("""
                 SELECT concat_ws(' ',request_url,final_url,warnings::text,convert_from(body_inline,'UTF8'))
-                FROM harvest_captures WHERE container_id=@container
+                FROM scfd.captures WHERE container_id=@container
                 UNION ALL
                 SELECT concat_ws(' ',a.message,a.operations::text)
-                FROM harvest_step_attempts a JOIN harvest_runs r ON r.id=a.run_id WHERE r.container_id=@container
+                FROM scfd.step_attempts a JOIN scfd.runs r ON r.id=a.run_id WHERE r.container_id=@container
                 UNION ALL
-                SELECT coalesce(message,'') FROM harvest_runs WHERE container_id=@container
+                SELECT coalesce(message,'') FROM scfd.runs WHERE container_id=@container
                 """, connection);
             command.Parameters.AddWithValue("container", containerId);
             await using var reader = await command.ExecuteReaderAsync();

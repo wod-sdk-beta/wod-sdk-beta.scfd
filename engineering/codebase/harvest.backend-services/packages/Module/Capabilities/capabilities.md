@@ -11,8 +11,8 @@ detection.
 | `Capabilities.Challenges.IChallengeDetector` | the generic detector: challenge, block or rate limit; adapters add their own |
 | `Capabilities.Rendering.IBrowserRenderer` | declared, unbound; a step that needs it reports `capabilityUnavailable` |
 
-- Owns: `harvest_host_state` (pacing, `Retry-After`, the robots cache), `harvest_host_lane` (each lane's pause,
-  failures, last challenge and concurrency), `harvest_fetch_validators` (bounded public response validators and body).
+- Owns: `scfd.host_state` (pacing, `Retry-After`, the robots cache), `scfd.host_lane` (each lane's pause,
+  failures, last challenge and concurrency), `scfd.fetch_validators` (bounded public response validators and body).
   The engine owns lane pause state and request/byte attribution; fetching holds a PostgreSQL session advisory lock
   per IDNA host until each fetch finishes and updates the durable global gate.
 - A request with no `FetchRequest.Pace` holds its host's lock from the permission check through the body it reads (robots and
@@ -58,5 +58,5 @@ detection.
   process that body and normal content hashes suppress unchanged revisions. A cookie jar, authentication, private or
   no-store responses, and varying request headers prevent shared conditional caching.
 - `FetchResponse.Usage` counts transport attempts and bytes actually read from the wire, including robots and redirects: a
-  `gzip` or `br` body counts its compressed length, which is what `harvest_runs.bytes`, `MaxBytes` and `harvest_usage` meter
+  `gzip` or `br` body counts its compressed length, which is what `scfd.runs.bytes`, `MaxBytes` and `scfd.usage` meter
   and what a proxy bills. Replaying a cached 304 adds no network bytes. A paused or disallowed request sends no transport attempt.

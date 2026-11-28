@@ -59,8 +59,8 @@ public sealed class SubscriptionPreviewTests
         sample.Clauses.Should().Equal("type:event", "domain:style-fashion");
         sample.Title.Should().Be("Fashion week");
         sample.TitleEn.Should().Be("Tashkent Fashion Week");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscriptions")).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(0);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class SubscriptionPreviewTests
         await using var host = await PreviewHost.StartAsync();
         var envelope = StoreJson.Write(PreviewHost.Envelope("Bulk", "Bulk text", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), null));
         await host.ExecuteAsync("""
-            INSERT INTO harvest_posts(id,container_id,kind,state,state_since,base,field_prov,first_seen_at,last_changed_at)
+            INSERT INTO scfd.posts(id,container_id,kind,state,state_since,base,field_prov,first_seen_at,last_changed_at)
             SELECT gen_random_uuid(),@container,'event','live',@now,CAST(@base AS jsonb),'{}',@now,@now - make_interval(secs => g)
             FROM generate_series(1,5001) g
             """, ("container", host.ContainerId), ("now", host.Clock.GetUtcNow()), ("base", envelope));

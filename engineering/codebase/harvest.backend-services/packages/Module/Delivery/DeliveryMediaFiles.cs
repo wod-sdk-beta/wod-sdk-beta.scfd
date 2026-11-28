@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
 /// <summary>Fills the <c>fileRef</c> of each image in a rendered event payload's <c>media[]</c> with the id of the Files copy
 /// SCFD holds for that image's source URL. The source <c>url</c> stays beside it as the credit link.</summary>
 /// <remarks>The copy is made by the source-asset worker after the post is stored, so the lookup runs when a page is pulled
-/// and reads <c>harvest_source_assets</c> through the sources the post is linked from; an image with no copy keeps its null.</remarks>
+/// and reads <c>scfd.source_assets</c> through the sources the post is linked from; an image with no copy keeps its null.</remarks>
 internal static class DeliveryMediaFiles
 {
     private const string FileRefKey = "fileRef";
@@ -36,9 +36,9 @@ internal static class DeliveryMediaFiles
 
         await using var command = PostSql.Command(connection, null, """
             SELECT DISTINCT ON (l.post_id,a.origin_url) l.post_id,a.origin_url,a.file_id
-            FROM harvest_subscriptions s
-            JOIN harvest_post_links l ON l.container_id=s.container_id AND l.post_id=ANY(@posts)
-            JOIN harvest_source_assets a ON a.source_id=l.source_id AND a.kind='image' AND a.origin_url=ANY(@urls) AND a.file_id IS NOT NULL
+            FROM scfd.subscriptions s
+            JOIN scfd.post_links l ON l.container_id=s.container_id AND l.post_id=ANY(@posts)
+            JOIN scfd.source_assets a ON a.source_id=l.source_id AND a.kind='image' AND a.origin_url=ANY(@urls) AND a.file_id IS NOT NULL
             WHERE s.id=@subscription
             ORDER BY l.post_id,a.origin_url,a.file_id
             """, ("subscription", subscriptionId), ("posts", posts.ToArray()), ("urls", urls.ToArray()));

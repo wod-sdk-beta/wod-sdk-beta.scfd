@@ -163,22 +163,22 @@ internal sealed class EntityBroker(
             intoRows.Add(row);
         }
         foreach (var (old, replacement) in repoint)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE harvest_entity_relations SET occurrence_id=@to WHERE occurrence_id=@from",
+            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.entity_relations SET occurrence_id=@to WHERE occurrence_id=@from",
                 cancellationToken, ("from", old), ("to", replacement));
 
         int relations = await PostSql.ExecuteAsync(connection, transaction, """
-            DELETE FROM harvest_entity_relations WHERE entity_id=@from AND post_id IN (SELECT post_id FROM harvest_entity_relations WHERE entity_id=@into);
-            UPDATE harvest_entity_relations SET entity_id=@into WHERE entity_id=@from
+            DELETE FROM scfd.entity_relations WHERE entity_id=@from AND post_id IN (SELECT post_id FROM scfd.entity_relations WHERE entity_id=@into);
+            UPDATE scfd.entity_relations SET entity_id=@into WHERE entity_id=@from
             """, cancellationToken, ("from", from.Id), ("into", into.Id));
         await PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE harvest_entity_flags SET candidate_id=@into WHERE candidate_id=@from;
-            INSERT INTO harvest_entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at)
+            UPDATE scfd.entity_flags SET candidate_id=@into WHERE candidate_id=@from;
+            INSERT INTO scfd.entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at)
             SELECT @container,LEAST(@into,other),GREATEST(@into,other),@now FROM (
-                SELECT CASE WHEN left_entity_id=@from THEN right_entity_id ELSE left_entity_id END AS other FROM harvest_entity_keep_apart
+                SELECT CASE WHEN left_entity_id=@from THEN right_entity_id ELSE left_entity_id END AS other FROM scfd.entity_keep_apart
                 WHERE container_id=@container AND (left_entity_id=@from OR right_entity_id=@from)) pairs
             WHERE other<>@into ON CONFLICT DO NOTHING;
-            DELETE FROM harvest_entity_keep_apart WHERE container_id=@container AND (left_entity_id=@from OR right_entity_id=@from);
-            UPDATE harvest_entities SET merged_into=@into,updated_at=@now WHERE container_id=@container AND merged_into=@from
+            DELETE FROM scfd.entity_keep_apart WHERE container_id=@container AND (left_entity_id=@from OR right_entity_id=@from);
+            UPDATE scfd.entities SET merged_into=@into,updated_at=@now WHERE container_id=@container AND merged_into=@from
             """, cancellationToken, ("from", from.Id), ("into", into.Id), ("container", from.ContainerId), ("now", now));
 
         into.AddAlias(from.Name);
@@ -219,7 +219,7 @@ internal sealed class EntityBroker(
 
         var now = time.GetUtcNow();
         int created = await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO harvest_entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at)
+            INSERT INTO scfd.entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at)
             VALUES(@container,LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
             """, cancellationToken, ("container", left.ContainerId), ("left", leftId), ("right", rightId), ("now", now));
         var low = (Guid)(await PostSql.ScalarAsync(connection, transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",

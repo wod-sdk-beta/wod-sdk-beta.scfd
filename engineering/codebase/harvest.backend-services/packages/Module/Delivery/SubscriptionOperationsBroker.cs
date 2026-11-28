@@ -62,7 +62,7 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorDiffModel>("Only a selector subscription can be compared with a filter.");
 
         var windowPosts = (long)(await PostSql.ScalarAsync(connection, transaction, """
-            SELECT count(*) FROM harvest_posts WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since
+            SELECT count(*) FROM scfd.posts WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since
             """, cancellationToken, ("container", subscription.ContainerId), ("since", since)))!;
 
         if (windowPosts > SelectorRules.MaxWindowPosts)
@@ -79,7 +79,7 @@ internal sealed class SubscriptionOperationsBroker(
         var selectorOnlyItems = new List<SelectorDiffItem>();
         var pendingItems = new List<SelectorDiffItem>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT id,base::text,field_prov::text FROM harvest_posts
+                         SELECT id,base::text,field_prov::text FROM scfd.posts
                          WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since ORDER BY id
                          """, ("container", subscription.ContainerId), ("since", since)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
@@ -150,7 +150,7 @@ internal sealed class SubscriptionOperationsBroker(
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, subscription.ContainerId, [selector], cancellationToken);
         var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, subscription.Schema, subscription.Context);
         var newest = await PostSql.ScalarAsync(connection, transaction, $"""
-            SELECT type FROM harvest_subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
+            SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
             ORDER BY id DESC LIMIT 1
             """, cancellationToken, ("subscription", subscriptionId), ("post", postId)) as string;
         await transaction.CommitAsync(cancellationToken);
@@ -178,7 +178,7 @@ internal sealed class SubscriptionOperationsBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, transaction, "SELECT container_id FROM harvest_subscriptions WHERE id=@id", cancellationToken,
+        if (await PostSql.ScalarAsync(connection, transaction, "SELECT container_id FROM scfd.subscriptions WHERE id=@id", cancellationToken,
                 ("id", request.IntoSubscriptionId)) is not Guid containerId)
             return Missing<SelectorAdoptModel>("Subscription not found.");
 
@@ -201,11 +201,11 @@ internal sealed class SubscriptionOperationsBroker(
 
         var candidates = new List<(Guid PostId, bool Held)>();
         await using (var command = PostSql.Command(connection, transaction, $"""
-                         SELECT p.id,EXISTS(SELECT 1 FROM harvest_subscription_event h WHERE h.subscription_id=@into AND h.post_id=p.id)
-                         FROM harvest_posts p
+                         SELECT p.id,EXISTS(SELECT 1 FROM scfd.subscription_event h WHERE h.subscription_id=@into AND h.post_id=p.id)
+                         FROM scfd.posts p
                          WHERE p.container_id=@container AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
                            AND EXISTS(SELECT 1 FROM unnest(CAST(@from AS uuid[])) AS f(id)
-                               CROSS JOIN LATERAL (SELECT e.type FROM harvest_subscription_event e
+                               CROSS JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                                    WHERE e.subscription_id=f.id AND e.post_id=p.id AND e.type IN ({ContentTypes}) ORDER BY e.id DESC LIMIT 1) newest
                                WHERE newest.type<>'post.unmatched')
                          ORDER BY p.first_seen_at,p.id
@@ -314,7 +314,7 @@ internal sealed class SubscriptionOperationsBroker(
         Guid containerId, CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = PostSql.Command(connection, transaction, "SELECT id,family,handle FROM harvest_sources WHERE container_id=@container",
+        await using var command = PostSql.Command(connection, transaction, "SELECT id,family,handle FROM scfd.sources WHERE container_id=@container",
             ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -329,8 +329,8 @@ internal sealed class SubscriptionOperationsBroker(
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT l.post_id,l.id,l.source_id,l.url FROM harvest_post_links l
-            JOIN harvest_posts p ON p.container_id=l.container_id AND p.id=l.post_id
+            SELECT l.post_id,l.id,l.source_id,l.url FROM scfd.post_links l
+            JOIN scfd.posts p ON p.container_id=l.container_id AND p.id=l.post_id
             WHERE l.container_id=@container AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_changed_at>=@since
             ORDER BY l.post_id,l.first_seen_at,l.id
             """, ("container", containerId), ("since", since));
@@ -350,7 +350,7 @@ internal sealed class SubscriptionOperationsBroker(
     {
         await using var command = PostSql.Command(connection, transaction, """
             SELECT id,tenant_id,container_id,kind,state,name,selector::text,selector_version,schema,context::text
-            FROM harvest_subscriptions WHERE id=@id
+            FROM scfd.subscriptions WHERE id=@id
             """, ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
