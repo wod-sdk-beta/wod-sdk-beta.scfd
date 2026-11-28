@@ -134,6 +134,13 @@ its posts per year from every source, the calendar) and the entity change feed `
 | Contact ownership and participation evidence | feature | normalized phones/emails retain raw text; owner, purpose and evidence spans need a richer contract |
 | Source layout guard | feature | later version (developer, 2026-11-29). A reader that cannot find a required field (its CSS selector or parse rule) shuts the whole source down, and a Needs attention row names the source until the reader is fixed, so no half-read posts land. Two triggers: (1) the share of recently harvested posts that carry every required field falls below a threshold; (2) a periodic re-check fetches one or more recent posts that once passed every field: they still pass → false positive, the source keeps running; they fail too → a real layout change (a site's layout change usually breaks old posts as well), the source shuts down. Today pipeline auto-off (`PipelineAutoOff`) stops a pipeline only after 10 failed runs in a row, and an HTTP 200 page with missing fields counts as healthy. |
 
+## Languages
+
+| Item | Type | Notes |
+|---|---|---|
+| Languages SCFD supports | research | developer, 2026-11-29: list every language SCFD needs, plus the languages customers across Central Asia need (start from Uzbek in Latin and Cyrillic, Russian, Kazakh, Kyrgyz, Tajik, Turkmen, Karakalpak and English). Feeds the translation layer below. |
+| Translation layer | feature | after the language list: a translations part in the w2 SDK (shared by every product) and an SCFD translations component, so customers in each country get SCFD in their language. Source labels already carry the source's languages plus English (w2 `reference-data.md`). |
+
 ## Delivery
 
 | Item | Type | Notes |
