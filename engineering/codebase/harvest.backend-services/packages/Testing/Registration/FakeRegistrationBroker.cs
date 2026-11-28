@@ -43,6 +43,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     public Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
     {
         var slug = registration.Slug?.Trim().ToLowerInvariant() ?? string.Empty;
+
         if (slug.Length is 0 or > RegistrationConstants.MaxSlugLength || !SlugPattern().IsMatch(slug))
             return Fail<TenantModel>(RegistrationErrors.Invalid("The slug is malformed."));
         if (Name(registration.Name, RegistrationConstants.MaxNameLength) is not { } name)
@@ -93,6 +94,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.TenantNotFound(tenantId));
 
             var now = Clock.GetUtcNow();
+
             if (Name(issue.Name, ApiKeyConstants.MaxNameLength) is not { } name)
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("The key name is malformed."));
             if (issue.Scopes is not { Count: > 0 } || issue.Scopes.Any(scope => !HarvestScopeConstants.TenantScopes.Contains(scope)))
@@ -134,6 +136,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (tenants.All(tenant => tenant.Id != tenantId))
                 return Fail<IReadOnlyList<ApiKeyModel>>(RegistrationErrors.TenantNotFound(tenantId));
+
             return Ok<IReadOnlyList<ApiKeyModel>>([.. keys.Select(entry => entry.Key).Where(key => key.TenantId == tenantId)]);
         }
     }
@@ -144,10 +147,13 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             var index = keys.FindIndex(entry => entry.Key.Id == keyId && entry.Key.TenantId == tenantId);
+
             if (index < 0)
                 return Fail<ApiKeyModel>(RegistrationErrors.ApiKeyNotFound(keyId));
+
             if (keys[index].Key.State == ApiKeyState.Active)
                 keys[index] = (keys[index].Key with { State = ApiKeyState.Revoked, RevokedAtUtc = Clock.GetUtcNow() }, keys[index].Hash);
+
             return Ok(keys[index].Key);
         }
     }
@@ -157,7 +163,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     {
         if ((registration.Kind == ContainerKind.Pool) != (registration.TenantId is null))
             return Fail<ContainerModel>(RegistrationErrors.Invalid("The pool has no tenant; a private container has one."));
+
         var externalRef = Optional(registration.ExternalRef);
+
         if (externalRef is { Length: > RegistrationConstants.MaxExternalRefLength })
             return Fail<ContainerModel>(RegistrationErrors.Invalid("The external reference is too long."));
 
@@ -203,6 +211,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (tenantId is { } id && tenants.All(tenant => tenant.Id != id))
                 return Fail<IReadOnlyList<ContainerModel>>(RegistrationErrors.TenantNotFound(id));
+
             return Ok<IReadOnlyList<ContainerModel>>([.. containers.Where(container => tenantId is null || container.TenantId == tenantId)]);
         }
     }
@@ -275,6 +284,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (containers.All(container => container.Id != containerId))
                 return Fail<IReadOnlyList<SourceModel>>(RegistrationErrors.ContainerNotFound(containerId));
+
             return Ok<IReadOnlyList<SourceModel>>([.. sources
                 .Where(source => source.ContainerId == containerId)
                 .OrderBy(source => source.Family).ThenBy(source => source.Handle, StringComparer.Ordinal)]);
@@ -286,28 +296,37 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     {
         if (update.ClearGroup && update.GroupId is not null)
             return Fail<SourceModel>(RegistrationErrors.Invalid("Set a group or clear it, not both."));
+
         var (mode, modeConflict) = update.ResolveModelProcessing();
+
         if (modeConflict || mode is { } requested && !Enum.IsDefined(requested))
             return Fail<SourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
+
         // A blank name clears the display name; any other name must fit.
         var displayName = string.IsNullOrWhiteSpace(update.Name) ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
+
         if (!string.IsNullOrWhiteSpace(update.Name) && displayName is null)
             return Fail<SourceModel>(RegistrationErrors.Invalid("The name is malformed."));
 
         lock (gate)
         {
             var index = sources.FindIndex(source => source.Id == sourceId);
+
             if (index < 0)
                 return Fail<SourceModel>(RegistrationErrors.SourceNotFound(sourceId));
+
             var source = sources[index];
+
             if (update.Paused is not null && source.State is not (SourceState.Active or SourceState.Paused))
                 return Fail<SourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+
             if (update.GroupId is { } groupId)
             {
                 if (groups.FirstOrDefault(group => group.Id == groupId) is not { } group)
                     return Fail<SourceModel>(RegistrationErrors.SourceGroupNotFound(groupId));
                 if (group.ContainerId != source.ContainerId)
                     return Fail<SourceModel>(RegistrationErrors.Invalid("A source joins a group of its own container."));
+
                 source = source with { GroupId = groupId };
             }
             else if (update.ClearGroup)
@@ -331,17 +350,33 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     {
         if (Name(declaration.Name, RegistrationConstants.MaxNameLength) is not { } name)
             return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The name is malformed."));
+
         var description = Optional(declaration.Description);
+
         if (description is { Length: > SourceConstants.MaxGroupDescriptionLength })
             return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The description is too long."));
+
+        var shortName = Optional(declaration.ShortName);
+
+        if (shortName is { Length: > SourceConstants.MaxGroupShortNameLength })
+            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The short name is too long."));
 
         lock (gate)
         {
             if (containers.All(container => container.Id != declaration.ContainerId))
                 return Fail<SourceGroupModel>(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
-            if (groups.FirstOrDefault(group => group.ContainerId == declaration.ContainerId
-                    && string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase)) is { } existing)
-                return Ok(existing);
+
+            var index = groups.FindIndex(group => group.ContainerId == declaration.ContainerId
+                && string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase));
+
+            if (index >= 0)
+            {
+                // A declaration fills a missing short name and never replaces a stored one.
+                if (shortName is not null && groups[index].ShortName is null)
+                    groups[index] = groups[index] with { ShortName = shortName };
+
+                return Ok(groups[index]);
+            }
 
             var group = new SourceGroupModel
             {
@@ -349,9 +384,30 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 ContainerId = declaration.ContainerId,
                 Name = name,
                 Description = description,
+                ShortName = shortName,
             };
             groups.Add(group);
             return Ok(group);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default)
+    {
+        var shortName = Optional(update.ShortName);
+
+        if (shortName is { Length: > SourceConstants.MaxGroupShortNameLength })
+            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The short name is too long."));
+
+        lock (gate)
+        {
+            var index = groups.FindIndex(group => group.Id == groupId);
+
+            if (index < 0)
+                return Fail<SourceGroupModel>(RegistrationErrors.SourceGroupNotFound(groupId));
+
+            groups[index] = groups[index] with { ShortName = shortName };
+            return Ok(groups[index]);
         }
     }
 
@@ -362,6 +418,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (containers.All(container => container.Id != containerId))
                 return Fail<IReadOnlyList<SourceGroupModel>>(RegistrationErrors.ContainerNotFound(containerId));
+
             return Ok<IReadOnlyList<SourceGroupModel>>([.. groups
                 .Where(group => group.ContainerId == containerId)
                 .OrderBy(group => group.Name, StringComparer.OrdinalIgnoreCase).ThenBy(group => group.Id)]);
@@ -372,16 +429,20 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
         SourceModel? source;
+
         lock (gate)
         {
             if (containers.All(container => container.Id != declaration.ContainerId))
                 return Fail<PipelineModel>(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
+
             source = sources.FirstOrDefault(candidate => candidate.Id == declaration.SourceId);
         }
 
         if (source is null)
             return Fail<PipelineModel>(RegistrationErrors.SourceNotFound(declaration.SourceId));
+
         var scopeKey = ScopeKey(declaration.Scope);
+
         if (source.ContainerId != declaration.ContainerId || source.Permission == SourcePermission.Denied || scopeKey is null
             || (source.Coverage == SourceCoverage.Filtered && scopeKey == PipelineConstants.WholeScopeKey)
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
@@ -433,11 +494,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             int index = pipelines.FindIndex(candidate => candidate.Id == pipelineId);
+
             if (index < 0)
                 return Fail<PipelineModel>(RegistrationErrors.PipelineNotFound(pipelineId));
+
             var pipeline = pipelines[index];
             var source = sources.Single(candidate => candidate.Id == pipeline.SourceId);
             var scopeKey = ScopeKey(update.Scope);
+
             if (update.Scope is null || update.Schedules is null || scopeKey is null
                 || source.Permission == SourcePermission.Denied
                 || (source.Coverage == SourceCoverage.Filtered && scopeKey == PipelineConstants.WholeScopeKey)
@@ -445,6 +509,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 || !IsValid(update.Schedules)
                 || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
+
             var limits = update.Limits is not { } stated ? pipeline.Limits : pipeline.Limits with
             {
                 PageSize = stated.PageSize ?? pipeline.Limits.PageSize,
@@ -455,11 +520,13 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 MaxDuration = stated.MaxDuration ?? pipeline.Limits.MaxDuration,
                 MaxProbes = stated.MaxProbes ?? pipeline.Limits.MaxProbes,
             };
+
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId && candidate.ContainerId == pipeline.ContainerId
                     && candidate.SourceId == pipeline.SourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
+
             var schedules = pipeline.Schedules.ToDictionary(row => row.Kind);
             foreach (var previous in pipeline.Schedules)
                 if (update.Schedules.All(spec => spec.Kind != previous.Kind))
@@ -497,6 +564,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (containers.All(container => container.Id != containerId))
                 return Fail<IReadOnlyList<PipelineModel>>(RegistrationErrors.ContainerNotFound(containerId));
+
             return Ok<IReadOnlyList<PipelineModel>>([.. pipelines.Where(pipeline => pipeline.ContainerId == containerId)]);
         }
     }
@@ -511,8 +579,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             int index = pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
+
             if (index < 0 || pipelines[index].Schedules.All(row => row.Kind != kind))
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
             pipelines[index] = pipelines[index] with
             {
                 Schedules = [.. pipelines[index].Schedules.Select(row => row.Kind == kind ? row with { NextDueAtUtc = nextDueAtUtc } : row)],
@@ -526,8 +596,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             int index = pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
+
             if (index < 0)
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
             pipelines[index] = pipelines[index] with { State = state, PauseReason = pauseReason };
             return Result<PipelineModel>.Ok(pipelines[index]);
         }
@@ -545,6 +617,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private static string? Handle(SourceFamily family, string? raw)
     {
         var value = raw?.Trim().ToLowerInvariant() ?? string.Empty;
+
         if (value.Length == 0)
             return null;
 
@@ -554,6 +627,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 ? uri.Host
                 : value.Split('/', 2)[0].Split(':', 2)[0];
             host = host.TrimEnd('.');
+
             try
             {
                 host = new IdnMapping().GetAscii(host).ToLowerInvariant();
@@ -589,6 +663,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     {
         var url = scope?.Url?.Trim();
         var parameters = scope?.Parameters ?? new Dictionary<string, string>();
+
         if (scope?.RestrictToPath == true && string.IsNullOrEmpty(url))
             return null;
         if (string.IsNullOrEmpty(url) && parameters.Count == 0)
@@ -599,6 +674,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                 return null;
+
             var query = string.Join('&', uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).OrderBy(pair => pair, StringComparer.Ordinal));
             var normalized = uri.Scheme + "://" + uri.IdnHost.ToLowerInvariant()
                 + (uri.IsDefaultPort ? string.Empty : ":" + uri.Port.ToString(CultureInfo.InvariantCulture))
@@ -610,6 +686,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             if (string.IsNullOrWhiteSpace(name))
                 return null;
+
             parts.Add(Uri.EscapeDataString(name.Trim()) + "=" + Uri.EscapeDataString(value?.Trim() ?? string.Empty));
         }
 

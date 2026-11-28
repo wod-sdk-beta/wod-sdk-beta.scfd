@@ -49,6 +49,7 @@ internal static partial class RegistrationRules
     public static (string? Value, AppError? Error) NormalizeOptional(string? value, string field)
     {
         var trimmed = value?.Trim();
+
         if (string.IsNullOrEmpty(trimmed))
             return (null, null);
 
@@ -91,6 +92,7 @@ internal static partial class RegistrationRules
     public static (string? Handle, AppError? Error) NormalizeHandle(SourceFamily family, string? handle)
     {
         var value = handle?.Trim() ?? string.Empty;
+
         if (value.Length == 0)
             return (null, RegistrationErrors.Invalid("A source needs a handle."));
 
@@ -168,6 +170,7 @@ internal static partial class RegistrationRules
                 return RegistrationErrors.Invalid($"A pipeline holds one schedule row per kind; '{schedule.Kind}' repeats.");
             if (ValidateScheduleSpec(schedule) is { } specError)
                 return specError;
+
             if (schedule.Stage is { } stage)
             {
                 if (stage.CatalogUrl is not null)
@@ -199,10 +202,12 @@ internal static partial class RegistrationRules
                     && (!string.IsNullOrWhiteSpace(stage.Model) || stage.PromptVersion is not null))
                     return RegistrationErrors.Invalid("The saved-reading processor does not use a model; select a model processor.");
             }
+
             if (!TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out _))
                 return RegistrationErrors.Invalid($"'{schedule.TimeZone}' is not a known time zone.");
             if (schedule.Window is { } window && window.Start == window.End)
                 return RegistrationErrors.Invalid("A schedule window must not open and close at the same time.");
+
             if (schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
             {
                 scheduledCapture |= schedule.Kind == WorkKind.Capture;
@@ -273,6 +278,7 @@ internal static partial class RegistrationRules
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
     {
         var trimmed = description?.Trim();
+
         if (string.IsNullOrEmpty(trimmed))
             return (null, null);
 
@@ -281,12 +287,27 @@ internal static partial class RegistrationRules
             : (null, RegistrationErrors.Invalid($"The description must be at most {SourceConstants.MaxGroupDescriptionLength} characters."));
     }
 
+    /// <summary>Normalizes a source group's short name: trimmed, null when blank, within
+    /// <see cref="SourceConstants.MaxGroupShortNameLength"/>.</summary>
+    public static (string? ShortName, AppError? Error) NormalizeGroupShortName(string? shortName)
+    {
+        var trimmed = shortName?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed))
+            return (null, null);
+
+        return trimmed.Length <= SourceConstants.MaxGroupShortNameLength
+            ? (trimmed, null)
+            : (null, RegistrationErrors.Invalid($"The short name must be at most {SourceConstants.MaxGroupShortNameLength} characters."));
+    }
+
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
     /// sorted by name, query-encoded.</summary>
     public static (string? ScopeKey, AppError? Error) CanonicalScopeKey(PipelineScope? scope)
     {
         var url = scope?.Url?.Trim();
         var parameters = scope?.Parameters ?? new Dictionary<string, string>();
+
         if (scope?.RestrictToPath == true && string.IsNullOrEmpty(url))
             return (null, RegistrationErrors.Invalid("A path-restricted scope needs a starting URL."));
         if (string.IsNullOrEmpty(url) && parameters.Count == 0)
@@ -297,6 +318,7 @@ internal static partial class RegistrationRules
         {
             if (NormalizeScopeUrl(url) is not { } normalizedUrl)
                 return (null, RegistrationErrors.Invalid("A pipeline's scope URL must be an absolute http(s) URL."));
+
             parts.Add("url=" + Uri.EscapeDataString(normalizedUrl));
         }
 
@@ -304,6 +326,7 @@ internal static partial class RegistrationRules
         {
             if (string.IsNullOrWhiteSpace(name))
                 return (null, RegistrationErrors.Invalid("A pipeline's scope parameter needs a name."));
+
             parts.Add(Uri.EscapeDataString(name.Trim()) + "=" + Uri.EscapeDataString(value?.Trim() ?? string.Empty));
         }
 
@@ -372,6 +395,7 @@ internal static partial class RegistrationRules
             ? uri.Host
             : value.Split('/', 2)[0].Split(':', 2)[0];
         host = host.Trim().TrimEnd('.');
+
         if (host.Length == 0)
             return null;
 

@@ -186,12 +186,12 @@ public abstract class RegistrationBrokerConformance
         {
             Kind = ContainerKind.Private,
             TenantId = tenant.Id,
-            ExternalRef = " ocharo-fashion ",
+            ExternalRef = " events-fashion ",
         }));
         await PrivateContainerAsync(other);
 
         container.Should().Match<ContainerModel>(model => model.Kind == ContainerKind.Private && model.TenantId == tenant.Id
-            && model.ExternalRef == "ocharo-fashion" && model.State == ContainerState.Active && !model.EmbeddingsEnabled);
+            && model.ExternalRef == "events-fashion" && model.State == ContainerState.Active && !model.EmbeddingsEnabled);
         Value(await Broker.GetContainerAsync(container.Id)).Should().BeEquivalentTo(container);
         Value(await Broker.ListContainersAsync(tenant.Id)).Should().ContainSingle().Which.Id.Should().Be(container.Id);
         Value(await Broker.ListContainersAsync()).Select(model => model.Id).Should().Contain(container.Id);
@@ -463,6 +463,7 @@ public abstract class RegistrationBrokerConformance
     {
         var (container, source) = await SourceAsync(SourceCoverage.Whole);
         var valid = Pipeline(container, source);
+
         ScheduleDeclaration Every(TimeSpan every) => new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = every };
 
         PipelineDeclaration[] malformed =
@@ -491,11 +492,13 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
         var (container, source) = await SourceAsync(SourceCoverage.Whole);
+
         ScheduleDeclaration Harvest(TimeSpan every) => new()
         {
             Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = every,
             Stage = new() { BatchSize = 500, GapMs = 250, Parallel = 4 },
         };
+
         var discover = new ScheduleDeclaration
         {
             Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
@@ -529,6 +532,7 @@ public abstract class RegistrationBrokerConformance
         {
             Scope = declared.Scope, Schedules = [Harvest(TimeSpan.FromSeconds(30))],
         }));
+
         updated.Schedules.Single(row => row.Kind == WorkKind.Harvest).Every.Should().Be(TimeSpan.FromSeconds(30));
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
@@ -558,6 +562,7 @@ public abstract class RegistrationBrokerConformance
             Name = " Saved filter ", Scope = scope,
             Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", Enabled = false }],
         }));
+
         updated.Id.Should().Be(original.Id);
         updated.Pinned.Should().BeTrue();
         updated.SourceId.Should().Be(original.SourceId);
@@ -576,6 +581,7 @@ public abstract class RegistrationBrokerConformance
         var (container, source) = await SourceAsync(SourceCoverage.Whole);
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source)));
         Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Scope = new() { Url = $"https://{source.Handle}/search?a=1&b=2" } }));
+
         Error(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
             Scope = new() { Url = $"https://{source.Handle}/search?b=2&a=1" }, Schedules = [],
@@ -608,9 +614,11 @@ public abstract class RegistrationBrokerConformance
         {
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
         }));
+
         PipelineUpdate Update(PipelineLimits? limits) => new() { Scope = original.Scope, Schedules = [], Limits = limits };
 
         var updated = Value(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate })));
+
         updated.Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
         updated.Limits.MaxItems.Should().Be(100);
         Value(await Broker.UpdatePipelineAsync(original.Id, Update(null))).Limits.Should().BeEquivalentTo(updated.Limits);
@@ -643,6 +651,82 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
     }
 
+    /// <summary>A declaration sets the short name when it creates the group, fills it while the stored one is null and never
+    /// replaces it; the name stays the identity and the group lists with its short name.</summary>
+    [Fact]
+    public async Task DeclareSourceGroup_ShouldSetTheShortNameOnCreationAndFillItOnlyWhileNull()
+    {
+        var container = await PrivateContainerAsync(await TenantAsync());
+
+        var created = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "Afisha Uzbekistan", ShortName = " Afisha Uzb ",
+        }));
+        var replay = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "AFISHA UZBEKISTAN", ShortName = "Something else",
+        }));
+        var omitted = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "afisha uzbekistan" }));
+        var bare = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Uzexpocentre", ShortName = "  " }));
+        var filled = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "uzexpocentre", ShortName = "Uzexpo",
+        }));
+
+        created.Should().Match<SourceGroupModel>(value => value.Name == "Afisha Uzbekistan" && value.ShortName == "Afisha Uzb");
+        replay.Should().BeEquivalentTo(created);
+        omitted.Should().BeEquivalentTo(created);
+        bare.ShortName.Should().BeNull();
+        filled.Should().Match<SourceGroupModel>(value => value.Id == bare.Id && value.Name == "Uzexpocentre" && value.ShortName == "Uzexpo");
+        Value(await Broker.ListSourceGroupsAsync(container.Id)).Select(group => (group.Name, group.ShortName))
+            .Should().Equal(("Afisha Uzbekistan", "Afisha Uzb"), ("Uzexpocentre", "Uzexpo"));
+    }
+
+    /// <summary>The operator sets, trims and clears a group's short name; its name and every other field stay.</summary>
+    [Fact]
+    public async Task UpdateSourceGroup_ShouldSetTrimAndClearTheShortName_AndKeepTheName()
+    {
+        var container = await PrivateContainerAsync(await TenantAsync());
+        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "ANONS Uzbekistan", Description = "Directory",
+        }));
+
+        group.ShortName.Should().BeNull();
+
+        var named = Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "  ANONS Uzb " }));
+
+        named.Should().BeEquivalentTo(group with { ShortName = "ANONS Uzb" });
+        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(named);
+        Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = new string('s', SourceConstants.MaxGroupShortNameLength) }))
+            .ShortName.Should().HaveLength(SourceConstants.MaxGroupShortNameLength);
+
+        Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "   " })).Should().BeEquivalentTo(group);
+        Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "ANONS Uzb" })).ShortName.Should().Be("ANONS Uzb");
+        Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = null })).Should().BeEquivalentTo(group);
+        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
+    }
+
+    /// <summary>An unknown group or a short name over the limit is refused, and the stored short name stays.</summary>
+    [Fact]
+    public async Task UpdateSourceGroup_ShouldFail_WhenTheGroupIsUnknownOrTheShortNameTooLong()
+    {
+        var container = await PrivateContainerAsync(await TenantAsync());
+        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "CAEx Uzbekistan", ShortName = "CAEx Uzb",
+        }));
+
+        Error(await Broker.UpdateSourceGroupAsync(Guid.NewGuid(), new SourceGroupUpdate { ShortName = "Lost" })).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1) }))
+            .Type.Should().Be(AppErrorType.Validation);
+        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        {
+            ContainerId = container.Id, Name = "Long short name", ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1),
+        })).Type.Should().Be(AppErrorType.Validation);
+        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
+    }
+
     /// <summary>A blank name, a long description or an unknown container is refused.</summary>
     [Fact]
     public async Task DeclareSourceGroup_ShouldFail_WhenTheGroupIsMalformedOrItsContainerUnknown()
@@ -669,6 +753,7 @@ public abstract class RegistrationBrokerConformance
         var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Publisher" }));
 
         var named = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = " Afisha.uz ", GroupId = group.Id }));
+
         named.Name.Should().Be("Afisha.uz");
         named.GroupId.Should().Be(group.Id);
         named.Handle.Should().Be(source.Handle);
@@ -676,6 +761,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate())).Should().BeEquivalentTo(named);
 
         var ungrouped = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { ClearGroup = true }));
+
         ungrouped.GroupId.Should().BeNull();
         ungrouped.Name.Should().Be("Afisha.uz");
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "" })).Name.Should().BeNull();
@@ -689,9 +775,12 @@ public abstract class RegistrationBrokerConformance
         var (_, source) = await SourceAsync(SourceCoverage.Whole);
 
         var closed = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { AiAllowed = false }));
+
         closed.AiAllowed.Should().BeFalse();
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "Renamed" })).AiAllowed.Should().BeFalse();
+
         var opened = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { AiAllowed = true }));
+
         opened.AiAllowed.Should().BeTrue();
         opened.Name.Should().Be("Renamed");
         Value(await Broker.GetSourceAsync(source.Id)).AiAllowed.Should().BeTrue();
@@ -703,9 +792,11 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdateSource_ShouldSetTheModelProcessingMode_AndMapTheOlderSwitch()
     {
         var (container, source) = await SourceAsync(SourceCoverage.Whole);
+
         source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a source registers with automatic processing by default");
 
         var manual = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { ModelProcessing = ModelProcessingMode.Manual }));
+
         manual.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
         manual.AiAllowed.Should().BeTrue("a manual source may still reach a model on an operator run");
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "Kept" })).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
@@ -722,6 +813,7 @@ public abstract class RegistrationBrokerConformance
             ContainerId = container.Id, Family = SourceFamily.Site, Handle = "manual.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         }));
+
         registered.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
         Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
@@ -762,6 +854,7 @@ public abstract class RegistrationBrokerConformance
         }));
 
         var paused = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Paused = true }));
+
         paused.State.Should().Be(SourceState.Paused);
         Value(await Broker.GetSourceAsync(source.Id)).State.Should().Be(SourceState.Paused);
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "Renamed" })).State.Should().Be(SourceState.Paused);
@@ -769,6 +862,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
 
         var resumed = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Paused = false }));
+
         resumed.State.Should().Be(SourceState.Active);
         resumed.Permission.Should().Be(source.Permission);
         resumed.Name.Should().Be("Renamed");
@@ -823,6 +917,7 @@ public abstract class RegistrationBrokerConformance
             Coverage = coverage,
             Permission = permission,
         }));
+
         return (container, source);
     }
 

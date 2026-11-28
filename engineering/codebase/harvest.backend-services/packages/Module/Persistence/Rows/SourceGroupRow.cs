@@ -13,5 +13,7 @@ internal sealed class SourceGroupRow
 
     public string? Description { get; set; }
 
+    public string? ShortName { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 }

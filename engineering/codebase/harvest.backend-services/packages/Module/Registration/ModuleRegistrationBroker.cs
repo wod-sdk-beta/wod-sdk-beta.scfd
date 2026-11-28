@@ -43,15 +43,19 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         {
             var old = previous.FirstOrDefault(item => item.Kind == WorkKind.Process)?.Stage;
             var options = schedule.Stage ?? old ?? new PipelineStageOptions();
+
             if ((options.Disabled ?? old?.Disabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
                 continue;
+
             var checkPolicy = source.CheckPolicyId is { } id
                 ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(ct)
                 : null;
+
             if (await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, options), source.ToModel(checkPolicy), options, ct,
                     automatic: true) is { } error)
                 return error;
         }
+
         return null;
     }
 
@@ -66,9 +70,12 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
     {
         var (slug, slugError) = RegistrationRules.NormalizeSlug(registration.Slug);
+
         if (slugError is not null)
             return Result<TenantModel>.Fail(slugError);
+
         var (name, nameError) = RegistrationRules.NormalizeName(registration.Name);
+
         if (nameError is not null)
             return Result<TenantModel>.Fail(nameError);
         if (await db.Tenants.AnyAsync(row => row.Slug == slug, cancellationToken))
@@ -99,6 +106,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<IReadOnlyList<TenantModel>>> ListTenantsAsync(CancellationToken cancellationToken = default)
     {
         var rows = await db.Tenants.AsNoTracking().OrderBy(row => row.Slug).ToListAsync(cancellationToken);
+
         return Result<IReadOnlyList<TenantModel>>.Ok([.. rows.Select(row => row.ToModel())]);
     }
 
@@ -109,6 +117,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return Result<IssuedApiKeyModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
 
         var now = Now();
+
         if (RegistrationRules.ValidateApiKeyIssue(issue, now) is { } error)
             return Result<IssuedApiKeyModel>.Fail(error);
 
@@ -146,6 +155,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             .Where(row => row.TenantId == tenantId)
             .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
+
         return Result<IReadOnlyList<ApiKeyModel>>.Ok([.. rows.Select(row => row.ToModel())]);
     }
 
@@ -153,6 +163,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default)
     {
         var row = await db.ApiKeys.SingleOrDefaultAsync(key => key.Id == keyId && key.TenantId == tenantId, cancellationToken);
+
         if (row is null)
             return Result<ApiKeyModel>.Fail(RegistrationErrors.ApiKeyNotFound(keyId));
 
@@ -170,10 +181,14 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     {
         if (RegistrationRules.ValidateContainerOwner(registration) is { } ownerError)
             return Result<ContainerModel>.Fail(ownerError);
+
         var (externalRef, refError) = RegistrationRules.NormalizeOptional(registration.ExternalRef, "external reference");
+
         if (refError is not null)
             return Result<ContainerModel>.Fail(refError);
+
         var (residency, residencyError) = RegistrationRules.NormalizeOptional(registration.Residency, "residency");
+
         if (residencyError is not null)
             return Result<ContainerModel>.Fail(residencyError);
 
@@ -220,6 +235,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         if (tenantId is not null)
             query = query.Where(row => row.TenantId == tenantId);
         var rows = await query.OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
+
         return Result<IReadOnlyList<ContainerModel>>.Ok([.. rows.Select(row => row.ToModel())]);
     }
 
@@ -230,9 +246,12 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return Result<SourceModel>.Fail(RegistrationErrors.ContainerNotFound(registration.ContainerId));
 
         var (handle, handleError) = RegistrationRules.NormalizeHandle(registration.Family, registration.Handle);
+
         if (handleError is not null)
             return Result<SourceModel>.Fail(handleError);
+
         var (externalRef, refError) = RegistrationRules.NormalizeOptional(registration.ExternalRef, "external reference");
+
         if (refError is not null)
             return Result<SourceModel>.Fail(refError);
         if (RegistrationRules.ValidateSource(registration) is { } sourceError)
@@ -245,6 +264,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         Guid? checkPolicyId = registration.CheckPolicy is { } checkPolicy
             ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
             : null;
+
         if (registration.CheckPolicy is not null && checkPolicyId is null)
             return Result<SourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{registration.CheckPolicy}' is not seeded."));
 
@@ -275,6 +295,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         };
         db.Sources.Add(row);
         await sections.StageAsync(row.ToModel(registration.CheckPolicy), cancellationToken);
+
         return await SaveAsync(() => row.ToModel(registration.CheckPolicy), () => RegistrationErrors.SourceExists(handle!), cancellationToken);
     }
 
@@ -282,12 +303,14 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default)
     {
         var row = await db.Sources.AsNoTracking().SingleOrDefaultAsync(source => source.Id == sourceId, cancellationToken);
+
         if (row is null)
             return Result<SourceModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         var checkPolicy = row.CheckPolicyId is { } id
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
+
         return Result<SourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
     }
 
@@ -305,6 +328,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         var keys = await CheckPolicyKeysAsync(cancellationToken);
         var rows = await db.Sources.AsNoTracking().Where(row => row.ContainerId == containerId).ToListAsync(cancellationToken);
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
+
         return Result<IReadOnlyList<SourceModel>>.Ok([.. rows
             .OrderBy(row => row.Family).ThenBy(row => row.Handle, StringComparer.Ordinal)
             .Select(row => row.ToModel(row.CheckPolicyId is { } id ? keys.GetValueOrDefault(id) : null,
@@ -316,17 +340,22 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     {
         if (update.ClearGroup && update.GroupId is not null)
             return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set a group or clear it, not both."));
+
         var (mode, modeConflict) = update.ResolveModelProcessing();
+
         if (modeConflict)
             return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
         if (mode is { } requested && !Enum.IsDefined(requested))
             return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
+
         string? displayName = null;
         if (update.Name is not null && !string.IsNullOrWhiteSpace(update.Name))
         {
             var (name, nameError) = RegistrationRules.NormalizeName(update.Name);
+
             if (nameError is not null)
                 return Result<SourceModel>.Fail(nameError);
+
             displayName = name;
         }
 
@@ -334,20 +363,26 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (update.Paused is not null || mode is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
-        var row = await db.Sources.FromSqlInterpolated($"SELECT * FROM harvest_sources WHERE id = {sourceId} FOR UPDATE")
+        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM harvest_sources WHERE id = {sourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
+
         if (row is null)
             return Result<SourceModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
         await db.Entry(row).ReloadAsync(cancellationToken);
+
         if (update.Paused is not null && row.State is not (SourceState.Active or SourceState.Paused))
             return Result<SourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+
         if (update.GroupId is { } groupId)
         {
             var group = await db.SourceGroups.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == groupId, cancellationToken);
+
             if (group is null)
                 return Result<SourceModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
             if (group.ContainerId != row.ContainerId)
                 return Result<SourceModel>.Fail(RegistrationErrors.Invalid("A source joins a group of its own container."));
+
             row.GroupId = groupId;
         }
         else if (update.ClearGroup)
@@ -370,6 +405,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         var checkPolicy = row.CheckPolicyId is { } id
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
+
         return Result<SourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
     }
 
@@ -377,16 +413,25 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<SourceGroupModel>> DeclareSourceGroupAsync(SourceGroupDeclaration declaration, CancellationToken cancellationToken = default)
     {
         var (name, nameError) = RegistrationRules.NormalizeName(declaration.Name);
+
         if (nameError is not null)
             return Result<SourceGroupModel>.Fail(nameError);
+
         var (description, descriptionError) = RegistrationRules.NormalizeDescription(declaration.Description);
+
         if (descriptionError is not null)
             return Result<SourceGroupModel>.Fail(descriptionError);
+
+        var (shortName, shortNameError) = RegistrationRules.NormalizeGroupShortName(declaration.ShortName);
+
+        if (shortNameError is not null)
+            return Result<SourceGroupModel>.Fail(shortNameError);
         if (!await db.Containers.AnyAsync(row => row.Id == declaration.ContainerId, cancellationToken))
             return Result<SourceGroupModel>.Fail(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
 
         if (await FindGroupAsync(declaration.ContainerId, name!, cancellationToken) is { } existing)
-            return Result<SourceGroupModel>.Ok(existing.ToModel());
+            return Result<SourceGroupModel>.Ok((await FillShortNameAsync(existing, shortName, cancellationToken)).ToModel());
+
         var now = Now();
         var group = new SourceGroupRow
         {
@@ -394,20 +439,44 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             ContainerId = declaration.ContainerId,
             Name = name!,
             Description = description,
+            ShortName = shortName,
             CreatedAt = now,
         };
         db.SourceGroups.Add(group);
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+
             return Result<SourceGroupModel>.Ok(group.ToModel());
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
         {
             // A concurrent declaration of the same name won the insert; answer with its group.
             db.ChangeTracker.Clear();
-            return Result<SourceGroupModel>.Ok((await FindGroupAsync(declaration.ContainerId, name!, cancellationToken))!.ToModel());
+            var raced = (await FindGroupAsync(declaration.ContainerId, name!, cancellationToken))!;
+
+            return Result<SourceGroupModel>.Ok((await FillShortNameAsync(raced, shortName, cancellationToken)).ToModel());
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default)
+    {
+        var (shortName, shortNameError) = RegistrationRules.NormalizeGroupShortName(update.ShortName);
+
+        if (shortNameError is not null)
+            return Result<SourceGroupModel>.Fail(shortNameError);
+
+        var changed = await db.Database.ExecuteSqlAsync(
+            $"UPDATE harvest_source_groups SET short_name = {shortName} WHERE id = {groupId}", cancellationToken);
+
+        if (changed == 0)
+            return Result<SourceGroupModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
+
+        var row = await db.SourceGroups.AsNoTracking().SingleAsync(candidate => candidate.Id == groupId, cancellationToken);
+
+        return Result<SourceGroupModel>.Ok(row.ToModel());
     }
 
     /// <inheritdoc />
@@ -417,6 +486,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return Result<IReadOnlyList<SourceGroupModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
         var rows = await db.SourceGroups.AsNoTracking().Where(row => row.ContainerId == containerId).ToListAsync(cancellationToken);
+
         return Result<IReadOnlyList<SourceGroupModel>>.Ok([.. rows
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
             .Select(row => row.ToModel())]);
@@ -427,7 +497,9 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     {
         if (!await db.Containers.AnyAsync(row => row.Id == declaration.ContainerId, cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
+
         var source = await db.Sources.AsNoTracking().SingleOrDefaultAsync(row => row.Id == declaration.SourceId, cancellationToken);
+
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.SourceNotFound(declaration.SourceId));
         if (PipelineRules.ValidateSource(declaration, source.ContainerId, source.Permission, source.Coverage) is { } sourceError)
@@ -436,7 +508,9 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             return Result<PipelineModel>.Fail(pipelineError);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
             return Result<PipelineModel>.Fail(processingError);
+
         var (scopeKey, scopeError) = RegistrationRules.CanonicalScopeKey(declaration.Scope);
+
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
         if (await ValidateSourcePipelineAsync(source, declaration.Scope ?? new(), declaration.Limits, cancellationToken)
@@ -492,14 +566,17 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     {
         if (update.Scope is null || update.Schedules is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.Invalid("Scope and schedules are required."));
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
         await db.Database.ExecuteSqlRawAsync(
             "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
-        var pipeline = await db.Pipelines.FromSqlInterpolated(
+        var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM harvest_pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+
         if (pipeline is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
         await db.Entry(pipeline).ReloadAsync(cancellationToken);
         var source = await db.Sources.AsNoTracking().SingleAsync(row => row.Id == pipeline.SourceId, cancellationToken);
         var schedules = await db.Schedules.Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken);
@@ -512,6 +589,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
             ContainerId = pipeline.ContainerId, SourceId = pipeline.SourceId,
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
+
         if ((PipelineRules.ValidateSource(declaration, source.ContainerId, source.Permission, source.Coverage)
             ?? RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
                 disabledStages)) is { } error)
@@ -519,10 +597,14 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         if (await ValidateProcessSchedulesAsync(source, update.Schedules,
             schedules.Select(row => row.ToModel()).ToArray(), cancellationToken) is { } processingError)
             return Result<PipelineModel>.Fail(processingError);
+
         var (scopeKey, scopeError) = RegistrationRules.CanonicalScopeKey(update.Scope);
+
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
+
         var (limits, limitsError) = RegistrationRules.MergeLimits(StoreJson.Read(pipeline.Limits, new PipelineLimits()), update.Limits);
+
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
         if (await ValidateSourcePipelineAsync(source, update.Scope, limits, cancellationToken)
@@ -599,6 +681,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
             await transaction.CommitAsync(cancellationToken);
+
         return result;
     }
 
@@ -606,10 +689,12 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
     public async Task<Result<PipelineModel>> GetPipelineAsync(Guid pipelineId, CancellationToken cancellationToken = default)
     {
         var row = await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(pipeline => pipeline.Id == pipelineId, cancellationToken);
+
         if (row is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         var schedules = await db.Schedules.AsNoTracking().Where(schedule => schedule.PipelineId == pipelineId).ToListAsync(cancellationToken);
+
         return Result<PipelineModel>.Ok(row.ToModel(schedules));
     }
 
@@ -626,6 +711,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         var ids = rows.Select(row => row.Id).ToList();
         var schedules = (await db.Schedules.AsNoTracking().Where(schedule => ids.Contains(schedule.PipelineId)).ToListAsync(cancellationToken))
             .ToLookup(schedule => schedule.PipelineId);
+
         return Result<IReadOnlyList<PipelineModel>>.Ok([.. rows.Select(row => row.ToModel(schedules[row.Id]))]);
     }
 
@@ -637,9 +723,22 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
 
     /// <summary>Finds a container's group by name, whatever its case, with the unique index's own <c>lower</c>.</summary>
     private Task<SourceGroupRow?> FindGroupAsync(Guid containerId, string name, CancellationToken cancellationToken) =>
-        db.SourceGroups.FromSqlInterpolated(
+        RelationalQueryableExtensions.FromSql(db.SourceGroups,
                 $"SELECT * FROM harvest_source_groups WHERE container_id = {containerId} AND lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>Stores a declared short name on a group that has none, never replacing one, and returns the group as stored.</summary>
+    private async Task<SourceGroupRow> FillShortNameAsync(SourceGroupRow group, string? shortName, CancellationToken cancellationToken)
+    {
+        if (shortName is null || group.ShortName is not null)
+            return group;
+
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE harvest_source_groups SET short_name = {shortName} WHERE id = {group.Id} AND short_name IS NULL", cancellationToken);
+
+        return await RelationalQueryableExtensions.FromSql(db.SourceGroups, $"SELECT * FROM harvest_source_groups WHERE id = {group.Id}")
+            .AsNoTracking().SingleAsync(cancellationToken);
+    }
 
     /// <summary>Reads the seeded check policies' keys by identifier.</summary>
     private async Task<Dictionary<Guid, string>> CheckPolicyKeysAsync(CancellationToken cancellationToken) =>
@@ -651,6 +750,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+
             return Result<T>.Ok(model());
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })

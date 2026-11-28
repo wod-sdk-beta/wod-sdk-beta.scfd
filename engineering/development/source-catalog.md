@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-11-21*
+*Last updated: 2026-11-25*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -10,7 +10,7 @@ instance: its rows, posts, captures, runs and settings stay, and it can be turne
 Code: the seam `ISourceCatalog` in `packages/Abstractions/Sources/`; the record, the gate fragment and the broker in
 `packages/Module/Catalog/` (lead doc `catalog.md`); the routes in `packages/Hosting/Sources/`; the catalogs in
 `sources/Module/Ocharo/` and `sources/Module/Marketplace/`; the `sources catalog` verb in
-`service/HarvestSources.Api/Sources/`. Developer, 2026-11-21: "instance itself will be able to configure which sources
+`service/SCFD.Api/Sources/`. Developer, 2026-11-21: "instance itself will be able to configure which sources
 will be ever turned on - saved in db"; "we can remove afisha etc from this one - like disable not completely remove".
 
 ## Entries
@@ -27,6 +27,29 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 - A group with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
 - A source row links to its entry through `harvest_sources.catalog_key`. A source with no key, registered by hand through
   `POST api/sources`, stays outside the catalog and is listed and run as before.
+
+## Every source has a group
+
+Developer, 2026-11-25: every source has a group, a lone source included.
+
+- **Rule.** A source a registry or a profile sets up belongs to a source group. A source that is alone from its publisher
+  is a group of one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
+- **Why.** The console's trail, the source header and the Sources list are built on `group > source`; a source with no
+  group has no first step in them and falls under `Other`.
+- **How a registry or profile declares it.** The Ocharo registry holds each channel in a publisher group
+  (`ocharo-event-sources.json`: `name` required, `shortName` optional); a marketplace profile's search names its
+  `MarketplaceSite`, and the site's `Group` is the group of the source it sets up. A new registry channel or site
+  declares its group in the same record; setup declares the group and puts the source in it on create, and on an existing
+  source whose group is null. A source with a group keeps it, as it keeps its name.
+- **`name` and `shortName`.** The group `name` is the identity key: setup and selectors match groups by it, in any case,
+  and it never changes once declared. `shortName` is the display name only (1-40 characters, null shows `name`); a
+  declaration fills it only while it is null, and `PUT api/groups/{id}` changes it.
+- **Enforced** by `OcharoSourceGroupRuleTests` and `MarketplaceSourceGroupRuleTests` in `HarvestAdapters.Tests.Unit`: they
+  load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
+  source with no group.
+- **`Other`.** The console's `Other` bucket is only a safety net for sources added at runtime, such as a user's feed or a
+  site registered by hand through `POST api/sources`. To group one: `POST api/sources/groups` declares the group, then
+  `PUT api/sources/{id}` with `{ "groupId": "…" }` moves the source in (both operator, `ManageSources`).
 
 ## States
 

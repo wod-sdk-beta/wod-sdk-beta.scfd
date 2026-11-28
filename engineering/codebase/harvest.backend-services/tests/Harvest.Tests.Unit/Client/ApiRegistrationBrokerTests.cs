@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Client;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
+using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 
 namespace Harvest.Tests.Unit.Client;
@@ -65,6 +66,37 @@ public sealed class ApiRegistrationBrokerTests
     }
 
     [Fact]
+    public async Task UpdateSourceGroup_ShouldPutTheShortNameToTheGroupRoute_AndReadTheGroupBack()
+    {
+        var groupId = Guid.NewGuid();
+        var (broker, handler) = Broker(new StubHandler(HttpStatusCode.OK,
+            $$$"""{"data":{"id":"{{{groupId}}}","containerId":"{{{Guid.NewGuid()}}}","name":"ANONS Uzbekistan","shortName":"ANONS Uzb"}}"""));
+
+        var result = await broker.UpdateSourceGroupAsync(groupId, new SourceGroupUpdate { ShortName = "ANONS Uzb" });
+
+        result.Should().BeOfType<Result<SourceGroupModel>.Success>().Which.Value
+            .Should().Match<SourceGroupModel>(group => group.Id == groupId && group.Name == "ANONS Uzbekistan" && group.ShortName == "ANONS Uzb");
+        handler.LastRequest!.Method.Should().Be(HttpMethod.Put);
+        handler.LastRequest.RequestUri!.AbsolutePath.Should().Be($"/api/groups/{groupId}");
+        handler.LastRequest.Headers.GetValues("X-Api-Key").Should().Equal(Key);
+        System.Text.Json.JsonDocument.Parse(handler.LastBody!).RootElement.GetProperty("shortName").GetString().Should().Be("ANONS Uzb");
+    }
+
+    [Fact]
+    public async Task UpdateSourceGroup_ShouldMapAMissingShortNameToNull_AndTheStatusToTheError()
+    {
+        var groupId = Guid.NewGuid();
+        var (broker, _) = Broker(new StubHandler(HttpStatusCode.OK,
+            $$$"""{"data":{"id":"{{{groupId}}}","containerId":"{{{Guid.NewGuid()}}}","name":"Uzexpocentre"}}"""));
+        var (refusing, _) = Broker(new StubHandler(HttpStatusCode.BadRequest, """{"title":"Problem","detail":"The short name must be at most 40 characters."}"""));
+
+        (await broker.UpdateSourceGroupAsync(groupId, new SourceGroupUpdate())).Should().BeOfType<Result<SourceGroupModel>.Success>()
+            .Which.Value.ShortName.Should().BeNull();
+        Error(await refusing.UpdateSourceGroupAsync(groupId, new SourceGroupUpdate { ShortName = new string('s', 41) })).Type
+            .Should().Be(AppErrorType.Validation);
+    }
+
+    [Fact]
     public async Task GetPipeline_ShouldFailAsUnavailable_WhenTheServiceIsUnreachable()
     {
         var (broker, _) = Broker(new ThrowingHandler());
@@ -87,15 +119,19 @@ public sealed class ApiRegistrationBrokerTests
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result.Should().BeOfType<Result<T>.Failure>().Which.Error;
 
-    /// <summary>Answers every request with one canned response and remembers the request.</summary>
+    /// <summary>Answers every request with one canned response and remembers the request and its body.</summary>
     private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
     {
         public HttpRequestMessage? LastRequest { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public string? LastBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             LastRequest = request;
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
 

@@ -47,8 +47,10 @@ public sealed partial record OcharoSourceRegistry
         foreach (CollectionProfile profile in Profiles)
         {
             bool instagram = profile.Family == SourceFamily.Instagram;
+
             if (instagram && !includeInstagram)
                 continue;
+
             // Keep the existing preset order for callers that do not select groups.
             IEnumerable<OcharoSourceGroup> groups = instagram && groupIds is null
                 ? Groups.OrderBy(group => group.Id == "vfw-tashkent" ? 0 : 1) : Groups;
@@ -56,6 +58,7 @@ public sealed partial record OcharoSourceRegistry
             {
                 if (groupIds is not null && !groupIds.Contains(group.Id))
                     continue;
+
                 foreach (OcharoSourceChannel channel in group.Channels)
                     if (channel.AdapterKey == profile.Key && (groupIds is not null || channel.Setup == "default"))
                         yield return new(group, channel, profile);
@@ -86,6 +89,7 @@ public sealed partial record OcharoSourceRegistry
     internal void Validate()
     {
         var groupIds = Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+
         if (Format != "ocharo.event-sources.v1" || Groups.Count == 0 || groupIds.Count != Groups.Count
             || !Groups.Select(group => group.Rank).SequenceEqual(Enumerable.Range(1, Groups.Count)))
             throw new InvalidOperationException("The Ocharo event-source registry format, ranks or group IDs are invalid.");
@@ -94,6 +98,7 @@ public sealed partial record OcharoSourceRegistry
         foreach (OcharoSourceGroup group in Groups)
         {
             if (!Identifier().IsMatch(group.Id) || group.Tier is not ("P1" or "P2" or "P3")
+                || group.ShortName is { } shortName && (shortName.Trim() != shortName || shortName.Length is 0 or > SourceConstants.MaxGroupShortNameLength)
                 || group.Channels.Count(channel => channel.Primary) != 1
                 || group.Channels.Select(channel => channel.Id).Distinct(StringComparer.Ordinal).Count() != group.Channels.Count
                 || group.Aggregates.Any(id => id == group.Id || !groupIds.Contains(id)))
@@ -103,6 +108,7 @@ public sealed partial record OcharoSourceRegistry
             {
                 CollectionProfile? profile = Profiles.SingleOrDefault(item => item.Key == channel.AdapterKey);
                 bool supported = channel.Mode is "harvest" or "provider";
+
                 if (!Identifier().IsMatch(channel.Id) || !PublicUrl(channel.Url)
                     || channel.Relationship is not ("owned" or "related" or "cross-check" or "route")
                     || channel.Mode is not ("harvest" or "provider" or "planned" or "manual" or "reference")
@@ -136,11 +142,13 @@ public sealed partial record OcharoSourceRegistry
             case SourceFamily.Instagram:
                 if (!InstagramPublishers.TryReadProfile(seed, out username, out _))
                     return false;
+
                 handle = username;
                 return true;
             case SourceFamily.Telegram:
                 if (!TelegramChannels.TryReadSeed(seed, out username))
                     return false;
+
                 handle = TelegramChannels.Handle(username);
                 return true;
             default:

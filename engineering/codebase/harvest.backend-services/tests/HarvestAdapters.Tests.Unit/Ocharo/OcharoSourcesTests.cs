@@ -60,17 +60,24 @@ public sealed class OcharoSourcesTests
         var provisioner = new OcharoSourceProvisioner(registry, delivery);
         OcharoSetup first = Value(await provisioner.EnsureAsync());
         OcharoSetup second = Value(await provisioner.EnsureAsync());
+
         second.Should().BeEquivalentTo(first);
         first.Sources.Should().HaveCount(61, "the five default named channels, the 25 Wave 1 generic channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels");
         first.Sources.Select(item => item.SourceId).Distinct().Should().HaveCount(60, "Afisha's two channels share a source");
         first.Sources[0].SourceKey.Should().Be("afisha-uz");
+
         var sources = Value(await registry.ListSourcesAsync(first.ContainerId));
+
         sources.Should().OnlyContain(source => !source.AiAllowed && !source.PoolShareable
             && source.RobotsPolicy == RobotsPolicy.Obey && source.Completeness == SourceCompleteness.Window);
         sources.Single(source => source.ExternalRef == "uzexpocentre-uz").CheckPolicy.Should().Be("none");
+
         var pipelines = Value(await registry.ListPipelinesAsync(first.ContainerId));
+
         pipelines.Should().OnlyContain(pipeline => pipeline.Ai == AiMode.Off && pipeline.Schedules.All(schedule => !schedule.Enabled));
+
         var subscriptions = Value(await delivery.ListSubscriptionsAsync(first.TenantId));
+
         subscriptions.Should().HaveCount(61).And.OnlyContain(item => item.FilterKey == OcharoFashionFilter.FilterKey
             && !item.Context.ContainsKey("review"));
         registry.IssuedSecrets.Should().BeEmpty();
@@ -83,6 +90,7 @@ public sealed class OcharoSourcesTests
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
         OcharoSetup setup = Value(await new OcharoSourceProvisioner(registry, delivery).EnsureAsync(enableSchedules: true));
         var pipelines = Value(await registry.ListPipelinesAsync(setup.ContainerId));
+
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.Enabled));
     }
 
@@ -109,6 +117,7 @@ public sealed class OcharoSourcesTests
         foreach (var route in scheduled.Sources.Where(route => route.GroupId == "teplo"))
         {
             var capture = Value(await registry.GetPipelineAsync(route.PipelineId)).Schedules.Should().ContainSingle().Subject;
+
             (capture.Kind, capture.Mode, capture.Cron, capture.Enabled)
                 .Should().Be((WorkKind.Capture, ScheduleMode.Cron, "0 1,7,13,19 * * *", false), "Instagram capture stays disabled");
         }
@@ -135,8 +144,11 @@ public sealed class OcharoSourcesTests
         Value(await provisioner.EnsureAsync(enableSchedules: true, groupIds: ["afisha"])).Should().BeEquivalentTo(earlier);
 
         var kept = Value(await registry.GetPipelineAsync(sixHours)).Schedules.Single(row => row.Kind == WorkKind.Capture);
+
         (kept.Mode, kept.Every, kept.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
+
         var added = Value(await registry.GetPipelineAsync(bare)).Schedules.Single(row => row.Kind == WorkKind.Capture);
+
         (added.Mode, added.Cron, added.Enabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", true));
     }
 
@@ -162,7 +174,9 @@ public sealed class OcharoSourcesTests
         OcharoSetup scheduled = Value(await provisioner.EnsureAsync(enableSchedules: true, groupIds: ["afisha"]));
 
         scheduled.Should().BeEquivalentTo(manual);
+
         var pipelines = Value(await registry.ListPipelinesAsync(manual.ContainerId));
+
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.Count > 0 && pipeline.Schedules.All(schedule => schedule.Enabled));
         Value(await registry.GetPipelineAsync(tuned.Id)).Schedules.Single(row => row.Kind == WorkKind.Capture).Every
             .Should().Be(TimeSpan.FromHours(12));
@@ -179,14 +193,74 @@ public sealed class OcharoSourcesTests
 
         var source = Value(await registry.GetSourceAsync(setup.Sources[0].SourceId));
         var groups = Value(await registry.ListSourceGroupsAsync(setup.ContainerId));
+
         groups.Should().ContainSingle().Which.Name.Should().Be(OcharoSourceRegistry.Current.Groups.Single(group => group.Id == "afisha").Name);
+        groups[0].ShortName.Should().Be("Afisha Uzb");
         source.GroupId.Should().Be(groups[0].Id);
-        source.Name.Should().Be("afisha.uz");
+        source.Name.Should().Be("Afisha");
 
         Value(await registry.UpdateSourceAsync(source.Id, new() { Name = "Afisha site" }));
         Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
+
         Value(await registry.GetSourceAsync(source.Id)).Name.Should().Be("Afisha site");
         Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Setup_carries_the_short_names_of_groups_and_the_names_of_sources_and_leaves_every_group_name_as_reviewed()
+    {
+        var registry = new FakeRegistrationBroker();
+        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+        var provisioner = new OcharoSourceProvisioner(registry, delivery);
+        string[] ids = ["afisha", "anons", "caex", "uzexpocentre"];
+
+        OcharoSetup setup = Value(await provisioner.EnsureAsync(groupIds: ids));
+
+        Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Select(group => (group.Name, group.ShortName)).Should().Equal(
+            ("Afisha Uzbekistan", "Afisha Uzb"), ("ANONS Uzbekistan", "ANONS Uzb"), ("CAEx Uzbekistan", "CAEx Uzb"), ("Uzexpocentre", null));
+        Value(await registry.ListSourcesAsync(setup.ContainerId)).Select(source => (source.Handle, source.Name)).Should().BeEquivalentTo(
+        [
+            ("www.afisha.uz", "Afisha"), ("anons.uz", "ANONS"), ("caexuzbekistan.com", "CAEx Calendar"),
+            ("caex-barakafriday.com", "CAEx Baraka Friday"), ("www.uzexpocentre.uz", "Uzexpocentre"),
+        ]);
+        OcharoSourceRegistry.Current.Groups.Where(group => group.ShortName is not null).Select(group => group.Id)
+            .Should().Equal("afisha", "anons", "caex");
+    }
+
+    [Fact]
+    public async Task Setup_fills_a_missing_short_name_and_never_overwrites_one_an_operator_set_or_cleared_by_hand()
+    {
+        var registry = new FakeRegistrationBroker();
+        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+        var provisioner = new OcharoSourceProvisioner(registry, delivery);
+        OcharoSetup setup = Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
+        var group = Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Single();
+
+        // A group that predates its short name gets it on the next setup, matched by name.
+        Value(await registry.UpdateSourceGroupAsync(group.Id, new() { ShortName = null }));
+        Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
+
+        Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Should().ContainSingle().Which
+            .Should().Match<SourceGroupModel>(value => value.Id == group.Id && value.Name == "ANONS Uzbekistan" && value.ShortName == "ANONS Uzb");
+
+        Value(await registry.UpdateSourceGroupAsync(group.Id, new() { ShortName = "Anons" }));
+        Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
+
+        Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Should().ContainSingle().Which.ShortName.Should().Be("Anons");
+    }
+
+    [Fact]
+    public void The_registry_shortens_only_the_groups_it_names_and_keeps_every_short_name_within_the_limit()
+    {
+        OcharoSourceRegistry.Current.Groups.Where(group => group.ShortName is not null)
+            .Should().OnlyContain(group => group.ShortName!.Length <= SourceConstants.MaxGroupShortNameLength && group.ShortName != group.Name);
+        var invalid = OcharoSourceRegistry.Current with
+        {
+            Groups = [.. OcharoSourceRegistry.Current.Groups.Select(group => group.Id == "afisha"
+                ? group with { ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1) } : group)],
+        };
+
+        invalid.Invoking(registry => registry.Validate()).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -197,6 +271,7 @@ public sealed class OcharoSourcesTests
         var provisioner = new OcharoSourceProvisioner(registry, delivery);
 
         OcharoSetup manual = Value(await provisioner.EnsureAsync(groupIds: ["afisha"], modelProcessing: ModelProcessingMode.Manual));
+
         Value(await registry.ListSourcesAsync(manual.ContainerId)).Should().ContainSingle().Which.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
 
         Value(await provisioner.EnsureAsync(groupIds: ["afisha"], modelProcessing: ModelProcessingMode.Auto)).Should().BeEquivalentTo(manual);

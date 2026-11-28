@@ -52,8 +52,10 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
             return Invalid("A selector reset needs the selector: ask for both.");
         if (instagramHourly.HasValue && (groupIds is null || enableSchedules))
             return Invalid("Select named publisher groups for Instagram checks and use the Instagram cadence alone.");
+
         OcharoSourceRegistry catalog = OcharoSourceRegistry.Current;
         var selection = groupIds?.ToHashSet(StringComparer.Ordinal);
+
         if (selection is not null && (selection.Count == 0 || selection.Count != groupIds!.Count
             || selection.Any(id => !catalog.Groups.Any(group => group.Id == id))))
             return Invalid("Select one or more distinct publisher IDs from the Ocharo source registry.");
@@ -73,11 +75,13 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         if (selection is not null)
         {
             var unavailable = selection.Except(routes.Select(route => route.Group.Id)).Order(StringComparer.Ordinal).ToArray();
+
             if (unavailable.Length > 0)
                 return Invalid($"No selected collector for {string.Join(", ", unavailable)}. Check the channel mode and provider options in the registry.");
         }
 
         await SetupGate.WaitAsync(cancellationToken);
+
         try
         {
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
@@ -93,6 +97,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 {
                     Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = "ocharo-events", EmbeddingsEnabled = false,
                 }, cancellationToken));
+
             if (container.Kind != ContainerKind.Private || container.TenantId != tenant.Id || container.EmbeddingsEnabled)
                 return Conflict("The existing Ocharo container does not have the registry's private, non-embedded posture.");
 
@@ -107,9 +112,11 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 var uri = new Uri(seed);
                 bool instagram = profile.Family == SourceFamily.Instagram;
                 bool telegram = profile.Family == SourceFamily.Telegram;
+
                 if (!OcharoSourceRegistry.TryReadHandle(profile.Family, seed, out string handle))
                     return Invalid(instagram ? "An Instagram registry channel needs a public publisher profile URL."
                         : "A Telegram registry channel needs the public preview URL of one channel, https://t.me/s/{username}.");
+
                 SourceModel? source = sources.SingleOrDefault(item => item.Family == profile.Family && item.Handle == handle);
                 if (source is null)
                 {
@@ -126,28 +133,40 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     // The registry may have declared the adapter's passive sections with the source.
                     pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken)).ToList();
                 }
+
                 if (source.PoolShareable || source.RobotsPolicy != RobotsPolicy.Obey)
                     return Conflict("An existing source has a different sharing or robots posture. Review it before applying this registry.");
+
                 if (modelProcessing is { } mode && source.ModelProcessing != mode)
                 {
                     int modeIndex = sources.IndexOf(source);
                     source = Value(await registry.UpdateSourceAsync(source.Id, new() { ModelProcessing = mode }, cancellationToken));
                     sources[modeIndex] = source;
                 }
-                if (source.GroupId is null || source.Name is null)
+                bool namesSource = source.GroupId is null || source.Name is null;
+                if (namesSource || group.ShortName is not null)
                 {
                     groups ??= Value(await registry.ListSourceGroupsAsync(container.Id, cancellationToken)).ToList();
-                    SourceGroupModel publisher = groups.FirstOrDefault(item => string.Equals(item.Name, group.Name, StringComparison.OrdinalIgnoreCase))
-                        ?? Value(await registry.DeclareSourceGroupAsync(new() { ContainerId = container.Id, Name = group.Name }, cancellationToken));
-                    if (!groups.Contains(publisher))
-                        groups.Add(publisher);
-                    int index = sources.IndexOf(source);
-                    source = Value(await registry.UpdateSourceAsync(source.Id, new()
+                    // The group is matched by its name, never its short name; a declaration only fills a missing short name.
+                    SourceGroupModel? publisher = groups.FirstOrDefault(item => string.Equals(item.Name, group.Name, StringComparison.OrdinalIgnoreCase));
+                    if (publisher is null || publisher.ShortName is null && group.ShortName is not null)
                     {
-                        Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
-                        GroupId = source.GroupId is null ? publisher.Id : null,
-                    }, cancellationToken));
-                    sources[index] = source;
+                        SourceGroupModel declared = Value(await registry.DeclareSourceGroupAsync(
+                            new() { ContainerId = container.Id, Name = group.Name, ShortName = group.ShortName }, cancellationToken));
+                        if (publisher is not null)
+                            groups.Remove(publisher);
+                        groups.Add(publisher = declared);
+                    }
+                    if (namesSource)
+                    {
+                        int index = sources.IndexOf(source);
+                        source = Value(await registry.UpdateSourceAsync(source.Id, new()
+                        {
+                            Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
+                            GroupId = source.GroupId is null ? publisher.Id : null,
+                        }, cancellationToken));
+                        sources[index] = source;
+                    }
                 }
 
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.SourceId == source.Id && item.Scope.Url == seed);
@@ -188,6 +207,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
+
                 if (pipeline.Ai != AiMode.Off)
                     return Conflict("An existing Ocharo pipeline enables AI. Review it before using this registry.");
 
@@ -223,6 +243,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                         overrideOff: selection is not null, cancellationToken);
             SubscriptionModel? selected = selector ? await EnsureSelectorAsync(tenant, container, subscriptions, selectorReset,
                 instagramHourly.HasValue ? selection : null, cancellationToken) : null;
+
             return Result<OcharoSetup>.Ok(new(tenant.Id, container.Id, rows)
             {
                 SelectorSubscriptionId = selected?.Id, SelectorVersion = selected?.SelectorVersion, Skipped = skipped,
@@ -253,6 +274,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
             }).ToList();
         if (capture.Enabled || !retained.Any(row => row.Kind == WorkKind.Capture))
             retained.Add(capture);
+
         return retained;
     }
 
@@ -266,6 +288,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         SubscriptionSelector resolved = Value(file.Resolve(groups));
         SubscriptionModel? existing = subscriptions.FirstOrDefault(item => item.Kind == SubscriptionKind.Selector
             && item.Name == file.Name && item.State != SubscriptionState.Archived);
+
         if (existing is null)
             return Value(await delivery.SubscribeAsync(new()
             {
@@ -277,12 +300,16 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 new() { Selector = resolved, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
         if (extendGroups is null || existing.Selector is not { Sources.Include.Count: > 0 } selector)
             return existing;
+
         var included = selector.Sources.Include.Select(source => source.GroupId).ToHashSet();
         var newGroups = resolved.Sources.Include.Where(source => source.Context.TryGetValue("sourceGroup", out string? key)
             && extendGroups.Contains(key) && !included.Contains(source.GroupId)).ToArray();
+
         if (newGroups.Length == 0)
             return existing;
+
         var updated = selector with { Sources = selector.Sources with { Include = [.. selector.Sources.Include, .. newGroups] } };
+
         return Value(await delivery.SetSelectorAsync(existing.Id,
             new() { Selector = updated, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
     }
@@ -297,16 +324,20 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     {
         OcharoSourceRegistry catalog = OcharoSourceRegistry.Current;
         var selection = groupIds?.ToHashSet(StringComparer.Ordinal);
+
         if (selection is not null && (selection.Count == 0 || selection.Count != groupIds!.Count
             || selection.Any(id => !catalog.Groups.Any(group => group.Id == id))))
             return Result<OcharoStatus>.Fail(AppErrorFactory.Validation("Select one or more distinct publisher IDs from the Ocharo source registry."));
+
         try
         {
             TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
             ContainerModel? container = tenant is null ? null
                 : Value(await registry.ListContainersAsync(tenant.Id, cancellationToken)).SingleOrDefault(item => item.ExternalRef == "ocharo-events");
+
             if (tenant is null || container is null)
                 return Result<OcharoStatus>.Fail(AppErrorFactory.NotFound($"Tenant {tenantSlug} has no Ocharo container yet; run ocharo setup first."));
+
             var sources = Value(await registry.ListSourcesAsync(container.Id, cancellationToken));
             var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken));
             var routes = catalog.Routes(includeInstagram: true,

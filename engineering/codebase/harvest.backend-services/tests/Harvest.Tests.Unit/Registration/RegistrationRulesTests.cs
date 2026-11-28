@@ -395,6 +395,28 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
+    [InlineData("Afisha Uzb", "Afisha Uzb")]
+    [InlineData("  ANONS Uzb  ", "ANONS Uzb")]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    public void NormalizeGroupShortName_ShouldTrimAndTreatBlankAsNone(string? shortName, string? expected)
+    {
+        var (value, error) = RegistrationRules.NormalizeGroupShortName(shortName);
+
+        value.Should().Be(expected);
+        error.Should().BeNull();
+    }
+
+    [Fact]
+    public void NormalizeGroupShortName_ShouldAcceptTheLimit_AndRefuseOneMore()
+    {
+        RegistrationRules.NormalizeGroupShortName(new string('s', SourceConstants.MaxGroupShortNameLength)).Error.Should().BeNull();
+        RegistrationRules.NormalizeGroupShortName($"  {new string('s', SourceConstants.MaxGroupShortNameLength)}  ").Error.Should().BeNull();
+        RegistrationRules.NormalizeGroupShortName(new string('s', SourceConstants.MaxGroupShortNameLength + 1)).Error.Should().NotBeNull();
+    }
+
+    [Theory]
     [InlineData(SourcePermission.Open, PipelineState.Active)]
     [InlineData(SourcePermission.Granted, PipelineState.Active)]
     [InlineData(SourcePermission.Restricted, PipelineState.PendingApproval)]

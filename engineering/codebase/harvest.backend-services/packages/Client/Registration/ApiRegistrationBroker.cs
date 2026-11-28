@@ -85,6 +85,10 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<SourceGroupModel>(HttpMethod.Post, SourceRouteConstants.Groups, declaration, cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default) =>
+        SendAsync<SourceGroupModel>(HttpMethod.Put, $"{SourceRouteConstants.Group}/{groupId}", update, cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(Guid containerId, CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<SourceGroupModel>>(HttpMethod.Get, ByContainer(SourceRouteConstants.Groups, containerId), null, cancellationToken);
 
@@ -123,6 +127,7 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
             if (response.IsSuccessStatusCode)
             {
                 var envelope = await response.Content.ReadFromJsonAsync<DataEnvelope<T>>(JsonOptionsConstants.Default, cancellationToken);
+
                 return envelope is { Data: { } value }
                     ? Result<T>.Ok(value)
                     : Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data."));

@@ -18,6 +18,9 @@ public static class SourceConstants
     /// <summary>Holds the longest source group description.</summary>
     public const int MaxGroupDescriptionLength = 1000;
 
+    /// <summary>Holds the longest source group short name.</summary>
+    public const int MaxGroupShortNameLength = 40;
+
     /// <summary>Holds the shortest gap between two requests to a host an operator may set, in milliseconds.</summary>
     public const int MinReadingDelayMs = 1000;
 
