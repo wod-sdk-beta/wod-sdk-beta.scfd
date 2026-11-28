@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-11-27*
+*Last updated: 2026-11-29*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -132,6 +132,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 | Versioned source schemas and immutable readings | feature | native `extras.source` snapshots are inspectable; schema enforcement and mapping history remain separate |
 | Availability attempt history and forced per-link checks | feature | link observations are exposed; failed attempts and source-aware HTTP 200/soft-deletion checks remain separate |
 | Contact ownership and participation evidence | feature | normalized phones/emails retain raw text; owner, purpose and evidence spans need a richer contract |
+| Source layout guard | feature | later version (developer, 2026-11-29). A reader that cannot find a required field (its CSS selector or parse rule) shuts the whole source down, and a Needs attention row names the source until the reader is fixed, so no half-read posts land. Two triggers: (1) the share of recently harvested posts that carry every required field falls below a threshold; (2) a periodic re-check fetches one or more recent posts that once passed every field: they still pass → false positive, the source keeps running; they fail too → a real layout change (a site's layout change usually breaks old posts as well), the source shuts down. Today pipeline auto-off (`PipelineAutoOff`) stops a pipeline only after 10 failed runs in a row, and an HTTP 200 page with missing fields counts as healthy. |
 
 ## Delivery
 
