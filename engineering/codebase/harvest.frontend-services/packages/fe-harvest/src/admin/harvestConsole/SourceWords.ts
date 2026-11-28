@@ -166,12 +166,21 @@ export function updatedAtOf(firstSeenAt?: string, lastChangedAt?: string) {
   return first && last && last.getTime() - first.getTime() > 60_000 ? lastChangedAt : undefined;
 }
 
-/** A harvest's next scheduled time, rounded up to the next minute, hour or day. */
+/**
+ * A harvest's next scheduled time, rounded up to the next minute, hour or day. Once it has passed, the compact words
+ * read `due`, and `due · 4 min late` from a minute late on.
+ */
 export function nextHarvestWords(value?: string, now = new Date(), compact = false) {
   const due = instant(value);
   if (!due) return compact ? SourceControlLabels.NotScheduled : 'No harvest scheduled';
   const remaining = due.getTime() - now.getTime();
-  if (remaining <= 0) return compact ? SourceControlLabels.Due : 'Next harvest due';
+  if (remaining <= 0) {
+    if (!compact) return 'Next harvest due';
+    // Late by a minute or more: `due · 4 min late`, in the attention rows' age words.
+    return -remaining < 60_000
+      ? SourceControlLabels.Due
+      : `${SourceControlLabels.Due} · ${attentionAgeOf(value, now)} late`;
+  }
   const minutes = Math.ceil(remaining / 60_000);
   const prefix = compact ? '' : 'Next harvest in ';
   if (minutes < 60) return `${prefix}${minutes} min`;
@@ -547,6 +556,8 @@ export function imageSrcOf(value?: string) {
 export const OverviewWords = {
   NothingNeedsYou: 'Nothing needs you · no failures, pauses or refusals in 7 days',
   WorkerOff: 'The harvest worker is off on this server · queued runs wait',
+  /** The accessible name of the attention rows about the whole source, which carry no heading. */
+  WholeSource: 'Whole source',
   Checking: 'Checking what needs you…',
   SummaryFailed: 'Could not check what needs you.',
   SummaryUnavailable: 'This server does not report what needs you.',
@@ -692,41 +703,25 @@ export function onDemandWords(sections: number) {
   return `No automatic runs · ${plural(sections, 'section')} on demand`;
 }
 
-/** How a stage's last run ended, as the attention row says it. @internal */
-const StoppedWords: Readonly<Record<string, string>> = {
-  failed: 'failed',
-  cancelled: 'was cancelled',
-  interrupted: 'was interrupted',
-  partial: 'stopped short',
-};
-
-/** What an attention row's fact names: its section, its stage, that stage's last status and its backlog. */
+/** What an attention row's fact names: its stage and that stage's backlog. Its section is the group heading. */
 export interface AttentionNames {
-  readonly section?: string;
   readonly stage?: string;
-  readonly status?: SourceHarvestStatus | RunModel['status'];
   readonly pending?: number;
 }
 
 /**
- * One problem in one line: `Discover failed in Concerts · rate limited`, `3 failures in a row`, `The host is paused ·
- * rate limited`. A reason that says the same as the status is dropped.
+ * One problem in one line, without its section, which heads the row's group: `Discover failed · rate limited`,
+ * `3 failures in a row`, `The host is paused · rate limited`. A reason that says the same as the status is dropped.
  */
 export function attentionFact(row: SourceAttentionModel, names: AttentionNames = {}) {
-  const where = names.section ? ` in ${names.section}` : '';
   const stage = names.stage ?? 'A stage';
   const why = (reason?: string) => (reason ? ` · ${reason}` : '');
   const count = row.count ?? 1;
   switch (row.kind) {
-    case 'stageFailed': {
-      const status = names.status ?? (row.severity === 'danger' ? 'failed' : undefined);
-      const verb = (status && StoppedWords[status]) ?? 'stopped';
-      return `${stage} ${verb}${where}${why(status ? distinctReasonWords(status, row.reason) : reasonWords(row.reason))}`;
-    }
-    case 'stageOverdue':
-      return `${stage} is overdue${where}`;
+    case 'stageFailed':
+      return `${stage} failed${why(distinctReasonWords('failed', row.reason))}`;
     case 'backlog':
-      return `${names.stage ?? 'Harvest'} backlog${where} · ${row.count ?? names.pending ?? 0} waiting`;
+      return `${names.stage ?? 'Harvest'} backlog · ${row.count ?? names.pending ?? 0} waiting`;
     case 'consecutiveFailures':
       return `${plural(count, 'failure')} in a row`;
     case 'hostPaused':

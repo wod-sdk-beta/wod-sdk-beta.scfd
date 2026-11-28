@@ -78,7 +78,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     }
 
     /// <summary>Builds a section's available stages from <see cref="StageRunsAsync"/>'s runs, in the console order. The
-    /// summary's sections and the overview's state share it, so a failed or overdue stage means the same in both.</summary>
+    /// summary's sections and the overview's state share it, so a failed stage means the same in both.</summary>
     /// <param name="adapter">The adapter serving the source, or null.</param>
     /// <param name="source">The section's source.</param>
     /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>

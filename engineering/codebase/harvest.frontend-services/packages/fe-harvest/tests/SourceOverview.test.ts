@@ -5,7 +5,7 @@ import { ref, shallowRef } from 'vue';
 import type { HarvestConsole } from '../src/admin/harvestConsole/HarvestConsole';
 import SourceOverviewTab from '../src/admin/harvestConsole/SourceOverviewTab.vue';
 import {
-  attentionRows,
+  attentionGroups,
   onlyOnDemand,
   stageCellOf,
   summarySectionRows,
@@ -74,7 +74,7 @@ function sectionOf(pipelineId: string, ...stages: SourceStageSummaryModel[]): So
   };
 }
 
-const labels: Readonly<Record<string, string>> = { concerts: 'Concerts', theatre: 'Theatre' };
+const labels: Readonly<Record<string, string>> = { concerts: 'Concerts', theatre: 'Theatre', expo: 'Expo' };
 const sectionLabel = (id: string) => labels[id] ?? id;
 
 describe('attention', () => {
@@ -91,6 +91,21 @@ describe('attention', () => {
     { kind: 'hostPaused', severity: 'warning', reason: 'rateLimited' },
     { kind: 'consecutiveFailures', severity: 'danger', count: 3 },
     { kind: 'runsNeedAttention', severity: 'warning', count: 1, at: runOf('failed', 35).at },
+    {
+      kind: 'backlog',
+      severity: 'warning',
+      pipelineId: 'expo',
+      stageKind: 'harvest',
+      count: 4,
+      at: runOf('failed', 5).at,
+    },
+    {
+      kind: 'stageFailed',
+      severity: 'danger',
+      pipelineId: 'theatre',
+      stageKind: 'process',
+      at: runOf('failed', 10).at,
+    },
   ];
   const summary: SourceSummaryModel = {
     sourceId: 'anons',
@@ -109,41 +124,56 @@ describe('attention', () => {
           pending: 12,
         },
       ),
+      { ...sectionOf('theatre', { ...quiet('process'), lastRun: runOf('failed', 10) }), name: 'Theatre' },
+      { ...sectionOf('expo', { ...quiet('harvest'), pending: 4 }), name: 'Expo' },
     ],
     attention,
     days: [],
   };
 
-  it('puts danger before warning, keeps the server order within one, and leads the warnings with the worker row', () => {
-    const rows = attentionRows(summary, { workerOff: true, sectionLabel });
-    expect(rows.map((row) => row.kind)).toEqual([
-      'stageFailed',
-      'consecutiveFailures',
-      'workerOff',
-      'backlog',
-      'hostPaused',
-      'runsNeedAttention',
+  it('leads with the source-wide rows, then one group per section, worst and newest first, its name said once', () => {
+    const groups = attentionGroups(summary, { workerOff: true, sectionLabel });
+    expect(groups.map((group) => group.label)).toEqual([undefined, 'Theatre', 'Concerts', 'Expo']);
+    expect(groups.map((group) => group.rows.map((row) => row.fact))).toEqual([
+      [
+        '3 failures in a row',
+        'The harvest worker is off on this server · queued runs wait',
+        '1 run needs attention',
+        'The host is paused · rate limited',
+      ],
+      ['Process failed'],
+      ['Discover failed · rate limited', 'Harvest backlog · 12 waiting'],
+      ['Harvest backlog · 4 waiting'],
     ]);
-    expect(rows.map((row) => row.fact)).toEqual([
-      'Discover failed in Concerts · rate limited',
-      '3 failures in a row',
-      'The harvest worker is off on this server · queued runs wait',
-      'Harvest backlog in Concerts · 12 waiting',
-      'The host is paused · rate limited',
-      '1 run needs attention',
-    ]);
-    expect(rows.map((row) => row.tab)).toEqual([
-      'pipelines',
+    expect(groups.flatMap((group) => group.rows.map((row) => row.tab))).toEqual([
       'activity',
       'activity',
-      'pipelines',
+      'activity',
       'settings',
-      'activity',
+      'pipelines',
+      'pipelines',
+      'pipelines',
+      'pipelines',
     ]);
-    expect(rows[0]!.pipelineId).toBe('concerts');
-    expect(attentionRows(summary, { workerOff: false, sectionLabel }).some((row) => row.kind === 'workerOff')).toBe(
-      false,
-    );
+    expect(groups[2]!.pipelineId).toBe('concerts');
+    expect(groups[2]!.rows.every((row) => row.pipelineId === 'concerts')).toBe(true);
+    const quietWorker = attentionGroups(summary, { workerOff: false, sectionLabel });
+    expect(quietWorker.flatMap((group) => group.rows).some((row) => row.kind === 'workerOff')).toBe(false);
+  });
+
+  it('keeps a source-wide kind out of a section group even when the server names a section', () => {
+    const named: SourceSummaryModel = {
+      ...summary,
+      attention: [
+        { kind: 'refusal', severity: 'danger', pipelineId: 'concerts', at: runOf('failed', 1).at, reason: 'challenge' },
+        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'harvest', count: 12 },
+      ],
+    };
+    const groups = attentionGroups(named, { workerOff: false, sectionLabel });
+    expect(groups.map((group) => [group.label, group.rows.map((row) => row.kind)])).toEqual([
+      [undefined, ['refusal']],
+      ['Concerts', ['backlog']],
+    ]);
   });
 
   it('says one muted line when nothing needs the operator, and the worker row instead when the worker is off', async () => {
@@ -162,16 +192,32 @@ describe('attention', () => {
 
   it('draws each row with its severity glyph, age and the tab that owns it, and opens Pipelines on the section', async () => {
     const wrapper = await mountOverview(summary);
-    const rows = wrapper.findAll('[data-attention]');
+    const panel = wrapper.get('[aria-label="Attention"]');
+    expect(panel.findAll('[data-attention-group]').map((group) => group.attributes('data-attention-group'))).toEqual([
+      'source',
+      'theatre',
+      'concerts',
+      'expo',
+    ]);
+    expect(panel.find('[data-attention-group="source"] [data-attention-heading]').exists()).toBe(false);
+    const headings = panel.findAll('h3[data-attention-heading]');
+    expect(headings.map((heading) => heading.text())).toEqual(['Theatre', 'Concerts', 'Expo']);
+    const concerts = panel.get('[data-attention-group="concerts"]');
+    expect(concerts.get('ul').attributes('aria-label')).toBe('Concerts');
+    expect(concerts.text().match(/Concerts/g)).toHaveLength(1);
+    const rows = panel.findAll('[data-attention]');
     expect(rows.map((row) => row.attributes('data-severity'))).toEqual([
       'danger',
-      'danger',
       'warning',
+      'warning',
+      'danger',
+      'danger',
       'warning',
       'warning',
     ]);
-    const failed = rows[0]!;
+    const failed = concerts.get('[data-attention="stageFailed"]');
     expect(failed.get('svg[role="img"]').attributes('aria-label')).toBe('Problem');
+    expect(failed.text()).toContain('Discover failed · rate limited');
     expect(failed.text()).toContain('35 min');
     const link = failed.get('a');
     // A finger reaches 44px around the link; the row's 12px padding holds that reach.
@@ -180,7 +226,7 @@ describe('attention', () => {
     await link.trigger('click');
     expect(session.focusedPipelineId.value).toBe('concerts');
     expect(session.navigation.value?.go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'pipelines' });
-    expect(rows[3]!.get('a').attributes('href')).toBe('/sources/anons/settings');
+    expect(panel.get('[data-attention="hostPaused"] a').attributes('href')).toBe('/sources/anons/settings');
   });
 });
 
@@ -293,10 +339,10 @@ describe('reasons', () => {
     expect(stageTipLines('Process', cancelled)[2]).toEqual({ text: 'Cancelled', tone: 'warning' });
     expect(
       attentionFact(
-        { kind: 'stageFailed', severity: 'warning', pipelineId: 'concerts', stageKind: 'process', reason: 'cancelled' },
-        { section: 'Concerts', stage: 'Process', status: 'cancelled' },
+        { kind: 'stageFailed', severity: 'danger', pipelineId: 'concerts', stageKind: 'process', reason: 'failed' },
+        { stage: 'Process' },
       ),
-    ).toBe('Process was cancelled in Concerts');
+    ).toBe('Process failed');
   });
 });
 

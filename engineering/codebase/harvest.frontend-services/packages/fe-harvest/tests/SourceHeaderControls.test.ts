@@ -375,12 +375,12 @@ describe('the run control', () => {
     expect(tooltipOf(wrapper, control)).toMatch(/^Next harvest\ntoday \d\d:\d\d\nRun the configured harvest now$/);
   });
 
-  it('keeps the plain track and the solid knob once the next run is due, its words saying so', () => {
-    const { wrapper } = mountHeader({ shown: { nextHarvestAt: '2026-11-10T11:00:00Z' } });
+  it('keeps the plain track and the solid knob once the next run is due, its words saying how late', () => {
+    const { wrapper } = mountHeader({ shown: { nextHarvestAt: '2026-11-10T11:56:00Z' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
     expect(control.find('[data-knob-words] svg').exists()).toBe(true);
-    expect(control.text()).toContain('due');
+    expect(control.get('[data-knob-words]').text()).toBe('next scheduled run due · 4 min late');
   });
 
   it('reads "run now", with no clock, while nothing is scheduled', () => {

@@ -47,7 +47,7 @@ import {
  * until the run ends or is stopped. A change the server refuses keeps the switch where it was and turns it red for 4 seconds, an alert on its knob, announced.
  *
  * The run control runs a harvest — one per harvested section. Idle, its knob sits at the start with a fast-forward
- * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due. It spins while the harvest starts, then moves
+ * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on. It spins while the harvest starts, then moves
  * to the end with a stop square by "running" ("queued" while every run waits); a press there stops every run of the
  * source and the knob slides back. A start the server refuses turns the control red, "couldn't start", announced; the
  * next press tries again. A stop the server refuses keeps the knob at the end, red with an alert, "couldn't stop",
@@ -173,7 +173,7 @@ const nextStage = computed(() => {
 const nextAt = computed(() =>
   readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextHarvestAt) : undefined,
 );
-/** The next run is due or overdue, as `nextHarvestWords` calls it. */
+/** The next run's time has passed; `nextHarvestWords` then reads `due · 4 min late`, the late minutes ticking. */
 const due = computed(() => !!nextAt.value && Date.parse(nextAt.value) <= now.value.getTime());
 const scheduled = computed(
   () => readingActive.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),

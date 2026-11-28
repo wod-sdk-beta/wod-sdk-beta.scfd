@@ -288,15 +288,16 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
     expect(rows()[0]!.attributes('data-severity')).toBe('danger');
     expect(rows().map((row) => row.attributes('data-attention'))).toEqual(
-      expect.arrayContaining([
-        'stageFailed',
-        'stageOverdue',
-        'backlog',
-        'hostPaused',
-        'refusal',
-        'consecutiveFailures',
-      ]),
+      expect.arrayContaining(['stageFailed', 'backlog', 'hostPaused', 'refusal', 'consecutiveFailures']),
     );
+    // Source-wide rows lead without a heading; each section's rows follow under its name, said once.
+    const groups = anons.wrapper.findAll('[aria-label="Attention"] [data-attention-group]');
+    expect(groups[0]!.attributes('data-attention-group')).toBe('source');
+    expect(groups[0]!.find('[data-attention-heading]').exists()).toBe(false);
+    expect(
+      anons.wrapper.findAll('[aria-label="Attention"] [data-attention-heading]').map((heading) => heading.text()),
+    ).toContain('Concerts');
+    expect(rows().every((row) => !row.text().includes(' in Concerts'))).toBe(true);
     const pipelines = anons.wrapper.get('[aria-label="Pipelines now and next"]');
     expect(pipelines.text()).toContain('Concerts');
     expect(pipelines.text()).toContain('running');

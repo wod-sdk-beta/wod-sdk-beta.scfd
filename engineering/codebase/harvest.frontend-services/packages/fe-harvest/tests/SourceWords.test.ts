@@ -89,6 +89,15 @@ describe('source words', () => {
     expect(nextHarvestWords('2026-11-12T12:00:00Z', now)).toBe('Next harvest due');
   });
 
+  it('says how late a passed run is in the compact words, from a minute on, in the attention rows age', () => {
+    const now = new Date('2026-11-12T12:00:00Z');
+    expect(nextHarvestWords('2026-11-12T12:05:00Z', now, true)).toBe('5 min');
+    expect(nextHarvestWords('2026-11-12T11:59:30Z', now, true)).toBe('due');
+    expect(nextHarvestWords('2026-11-12T11:56:00Z', now, true)).toBe('due · 4 min late');
+    expect(nextHarvestWords('2026-11-12T09:00:00Z', now, true)).toBe('due · 3 h late');
+    expect(nextHarvestWords('2026-11-09T12:00:00Z', now, true)).toBe('due · 3 d late');
+  });
+
   it('counts how long ago something happened, rounding down', () => {
     const now = new Date('2026-11-12T12:00:00Z');
     const ago = (value: string) => agoOf(value, now);

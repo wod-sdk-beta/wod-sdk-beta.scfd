@@ -268,13 +268,13 @@ public abstract class SourceOverviewBrokerConformance
         await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
 
         Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
-            .Be(SourceHarvestState.Healthy, "the harvest stage succeeded since, and a cancelled discovery is only a warning");
+            .Be(SourceHarvestState.Healthy, "the harvest stage succeeded since, and a cancelled discovery resolves itself");
     }
 
-    /// <summary>A scheduled stage more than one interval late makes its source need attention, as the summary's
-    /// <c>stageOverdue</c> item does; one due but less late does not.</summary>
+    /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item; the console's
+    /// header shows the lateness.</summary>
     [Fact]
-    public async Task ListOverview_ShouldNeedAttention_WhenAScheduledStageIsOverdue()
+    public async Task ListOverview_ShouldStayHealthy_WhenAScheduledStageIsOverdue()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
@@ -287,9 +287,8 @@ public abstract class SourceOverviewBrokerConformance
         await SetNextDueAsync(pipeline, WorkKind.Harvest, Clock.GetUtcNow().AddHours(-2));
 
         Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
-            .Be(SourceHarvestState.NeedsAttention, "the hourly harvest stage is more than an hour late");
-        Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().ContainSingle()
-            .Which.Kind.Should().Be(SourceAttentionKind.StageOverdue);
+            .Be(SourceHarvestState.Healthy, "a late schedule shows in the header, not as attention");
+        Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().BeEmpty();
     }
 
     /// <summary>Today's new links, the posts a section first captured and its active subscribers are counted.</summary>
@@ -810,10 +809,10 @@ public abstract class SourceOverviewBrokerConformance
         Error(await Overview.GetSummaryAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>A stage whose last run failed is danger and one whose last run was cancelled a warning; the failed run also
-    /// counts among the runs needing attention, and a queued run is the stage's active run.</summary>
+    /// <summary>A stage whose last run failed is danger and one whose last run was cancelled raises nothing; the failed run
+    /// also counts among the runs needing attention, and a queued run is the stage's active run.</summary>
     [Fact]
-    public async Task GetSummary_ShouldReportAFailedStageAsDanger_AndACancelledOneAsAWarning()
+    public async Task GetSummary_ShouldReportAFailedStageAsDanger_AndLeaveACancelledOneOut()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
@@ -840,17 +839,17 @@ public abstract class SourceOverviewBrokerConformance
             && stage.LastRun != null && stage.LastRun.RunId == discover.Id && stage.LastRun.Status == RunStatus.Cancelled);
         summary.Attention.Select(item => (item.Kind, item.Severity, item.StageKind)).Should().Equal(
             (SourceAttentionKind.StageFailed, SourceAttentionSeverity.Danger, WorkKind.Harvest),
-            (SourceAttentionKind.StageFailed, SourceAttentionSeverity.Warning, WorkKind.Discover),
             (SourceAttentionKind.RunsNeedAttention, SourceAttentionSeverity.Warning, (WorkKind?)null));
         summary.Attention[0].PipelineId.Should().Be(pipeline.Id);
         summary.Attention[0].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
-        summary.Attention[2].Should().Match<SourceAttentionModel>(item => item.Count == 1 && item.PipelineId == null);
-        summary.Attention[2].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
+        summary.Attention[1].Should().Match<SourceAttentionModel>(item => item.Count == 1 && item.PipelineId == null);
+        summary.Attention[1].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
     }
 
-    /// <summary>A scheduled stage is overdue only once its next run is due more than one interval ago.</summary>
+    /// <summary>A scheduled stage is overdue only once its next run is due more than one interval ago, and an overdue stage
+    /// raises no attention item.</summary>
     [Fact]
-    public async Task GetSummary_ShouldReportAnOverdueSchedule_OnceItIsMoreThanAnIntervalLate()
+    public async Task GetSummary_ShouldMarkALateStage_OnceItIsMoreThanAnIntervalLate_WithoutAnAttentionItem()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
@@ -870,11 +869,10 @@ public abstract class SourceOverviewBrokerConformance
         await SetNextDueAsync(pipeline, WorkKind.Harvest, overdueAt);
         var overdue = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
-        overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.Harvest).Overdue.Should().BeTrue();
-        var item = overdue.Attention.Should().ContainSingle().Subject;
-        item.Should().Match<SourceAttentionModel>(value => value.Kind == SourceAttentionKind.StageOverdue
-            && value.Severity == SourceAttentionSeverity.Warning && value.PipelineId == pipeline.Id && value.StageKind == WorkKind.Harvest);
-        item.At.Should().BeCloseTo(overdueAt, TimeSpan.FromMilliseconds(1));
+        var stale = overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.Harvest);
+        stale.Overdue.Should().BeTrue();
+        stale.NextDueAt.Should().BeCloseTo(overdueAt, TimeSpan.FromMilliseconds(1));
+        overdue.Attention.Should().BeEmpty();
     }
 
     /// <summary>One host failure in a row is a warning; three are danger.</summary>

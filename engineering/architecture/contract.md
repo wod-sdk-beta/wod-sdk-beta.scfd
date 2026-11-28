@@ -528,8 +528,8 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   even with a run queued behind the pause; else `harvesting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
   needs attention as the summary judges it (`SourceSummaryRules.NeedsAttention`): the stage's `lastRun` failed — the
-  danger `stageFailed` item; a cancelled or interrupted one does not count — or the stage is `overdue` — the
-  `stageOverdue` item; else `healthy` when a section has automatic work; else `idle`. The module reads every listed
+  `stageFailed` item; a cancelled or interrupted run and an `overdue` stage do not count; else `healthy` when a
+  section has automatic work; else `idle`. The module reads every listed
   source's stage runs in one query, the summary's own. A master-paused source is
   `idle`; another unreadable source needs attention. `sourceState` and `permission` distinguish these causes without
   inferring enablement from operational health.
@@ -566,11 +566,10 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
     its queued, running or paused run. `pending` (harvest only) is the stage list's count of pending or failed
     discoveries. A section's `name` is the pipeline's name, else its URL, else the source's name or handle.
-  - `attention`, danger before warning, then newest `at` first (none last); ties keep sections first, in stage
-    order, then the host and runs:
-    - `stageFailed`: the stage's `lastRun` failed (danger), or was cancelled or interrupted (warning); `at` is when it
-      finished.
-    - `stageOverdue`: the stage is overdue (warning); `at` is `nextDueAt`.
+  - `attention` holds only problems that need action, danger before warning, then newest `at` first (none last);
+    ties keep sections first, in stage order, then the host and runs. A cancelled or interrupted run resolves itself
+    and a late schedule shows in the console's header, so neither raises an item:
+    - `stageFailed`: the stage's `lastRun` failed (danger); `at` is when it finished.
     - `backlog`: a harvest stage has `pending` > 0 and its `lastRun` is not completed or partial (warning); `count`
       is the pending items.
     - `consecutiveFailures`: `health.consecutiveFailures` from 1 (warning) and from 3 (danger); `count` is the

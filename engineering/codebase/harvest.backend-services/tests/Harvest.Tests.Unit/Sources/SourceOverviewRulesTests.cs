@@ -58,14 +58,14 @@ public sealed class SourceOverviewRulesTests
     }
 
     [Fact]
-    public void State_ShouldNeedAttention_WhenAStageFailedOrIsOverdue_ButNotWhenItWasCancelledOrInterrupted()
+    public void State_ShouldNeedAttention_WhenAStageFailed_ButNotWhenItWasCancelledInterruptedOrIsOverdue()
     {
         var partial = Harvest(RunStatus.Partial);
 
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Completed), Stage(RunStatus.Failed)])
             .Should().Be(SourceHarvestState.NeedsAttention);
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(null, overdue: true)])
-            .Should().Be(SourceHarvestState.NeedsAttention);
+            .Should().Be(SourceHarvestState.Healthy);
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Cancelled), Stage(RunStatus.Interrupted), Stage(null)])
             .Should().Be(SourceHarvestState.Healthy);
     }

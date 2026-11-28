@@ -74,7 +74,7 @@ public static class SourceSummaryRules
     }
 
     /// <summary>Tells whether a stage's newest finished run failed, the danger <see cref="SourceAttentionKind.StageFailed"/>
-    /// item; a cancelled or interrupted run is a warning only and does not count.</summary>
+    /// item; a cancelled or interrupted run resolves itself and does not count.</summary>
     /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
     public static bool HasFailed(SourceStageSummaryModel stage)
     {
@@ -84,11 +84,11 @@ public static class SourceSummaryRules
     }
 
     /// <summary>Tells whether a stage makes its source need attention: its newest finished run failed
-    /// (<see cref="HasFailed"/>) or it is <see cref="SourceStageSummaryModel.Overdue"/> — the danger
-    /// <see cref="SourceAttentionKind.StageFailed"/> and the <see cref="SourceAttentionKind.StageOverdue"/> items. The
-    /// overview's <see cref="SourceOverviewModel.State"/> weighs it, so the two reads agree.</summary>
+    /// (<see cref="HasFailed"/>), the <see cref="SourceAttentionKind.StageFailed"/> item. A late schedule does not count;
+    /// the console's header shows it. The overview's <see cref="SourceOverviewModel.State"/> weighs it, so the two reads
+    /// agree.</summary>
     /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
-    public static bool NeedsAttention(SourceStageSummaryModel stage) => HasFailed(stage) || stage.Overdue;
+    public static bool NeedsAttention(SourceStageSummaryModel stage) => HasFailed(stage);
 
     /// <summary>Finds what on a source needs the operator, most severe first, then newest <c>at</c> first (an item without
     /// one last); items that tie keep the order found: each section's stages, then the source's host and runs.</summary>
@@ -101,9 +101,8 @@ public static class SourceSummaryRules
     /// <param name="lastNeedingAttentionAt">When the newest of those runs finished.</param>
     /// <param name="now">The clock's time.</param>
     /// <returns>The items: <list type="bullet">
-    /// <item><see cref="SourceAttentionKind.StageFailed"/> — a stage's last run failed (danger) or was cancelled or
-    /// interrupted (warning); <c>at</c> is when it finished.</item>
-    /// <item><see cref="SourceAttentionKind.StageOverdue"/> — a scheduled stage is overdue (warning); <c>at</c> is its due time.</item>
+    /// <item><see cref="SourceAttentionKind.StageFailed"/> — a stage's last run failed (danger); <c>at</c> is when it
+    /// finished. A cancelled or interrupted run raises none, nor does a late schedule.</item>
     /// <item><see cref="SourceAttentionKind.Backlog"/> — a harvest stage has pending items and its last run is not completed
     /// or partial (warning); <c>count</c> is the pending items, <c>at</c> the last run's.</item>
     /// <item><see cref="SourceAttentionKind.ConsecutiveFailures"/> — the host failed in a row: a warning from 1, danger from
@@ -125,18 +124,11 @@ public static class SourceSummaryRules
         {
             foreach (var stage in section.Stages)
             {
-                if (stage.LastRun is { Status: RunStatus.Failed or RunStatus.Cancelled or RunStatus.Interrupted } last)
+                if (HasFailed(stage))
                     found.Add(new SourceAttentionModel
                     {
-                        Kind = SourceAttentionKind.StageFailed,
-                        Severity = HasFailed(stage) ? SourceAttentionSeverity.Danger : SourceAttentionSeverity.Warning,
-                        PipelineId = section.PipelineId, StageKind = stage.Kind, At = last.At,
-                    });
-                if (stage.Overdue)
-                    found.Add(new SourceAttentionModel
-                    {
-                        Kind = SourceAttentionKind.StageOverdue, Severity = SourceAttentionSeverity.Warning,
-                        PipelineId = section.PipelineId, StageKind = stage.Kind, At = stage.NextDueAt,
+                        Kind = SourceAttentionKind.StageFailed, Severity = SourceAttentionSeverity.Danger,
+                        PipelineId = section.PipelineId, StageKind = stage.Kind, At = stage.LastRun!.At,
                     });
                 if (stage.Kind == WorkKind.Harvest && stage.Pending is > 0 and var pending
                     && stage.LastRun?.Status is not (RunStatus.Completed or RunStatus.Partial))

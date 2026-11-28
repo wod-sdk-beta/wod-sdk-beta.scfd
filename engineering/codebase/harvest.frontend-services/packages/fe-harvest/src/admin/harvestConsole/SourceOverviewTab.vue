@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-vue-next';
 import { Icon, SeverityIconClasses, SeverityIcons } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Heading } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel, SourceSummaryModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
@@ -13,7 +14,13 @@ import SourceStageCell from './SourceStageCell.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { WorkLabels } from './PipelineActivity';
 import { isAutomaticSchedule } from './PipelineSchedule';
-import { attentionRows, onlyOnDemand, summarySectionRows, SummaryStageKinds, type AttentionTab } from './SourceSummary';
+import {
+  attentionGroups,
+  onlyOnDemand,
+  summarySectionRows,
+  SummaryStageKinds,
+  type AttentionTab,
+} from './SourceSummary';
 import {
   AttentionTabWords,
   attentionAgeOf,
@@ -27,8 +34,9 @@ import {
 } from './SourceWords';
 
 /**
- * A source's Overview answers "is this source healthy, and does it need me?" in three panels. Attention lists each
- * problem, most severe first, with the tab that owns it, or one muted line when nothing needs the operator. Pipelines
+ * A source's Overview answers "is this source healthy, and does it need me?" in three panels. Attention lists only
+ * the problems that need action, each with the tab that owns it: the source-wide ones first, then one group per
+ * section under its name, worst first; or one muted line when nothing needs the operator. Pipelines
  * shows each section's Discover, Harvest and Process now and next: the last result, the cadence and the next run.
  * Activity draws the summary's days as a day grid; a day opens the Activity tab on it (`SourceActivityGrid`).
  * The summary is read only while this tab is open, and again whenever a section's last run changes.
@@ -116,8 +124,8 @@ function labelOf(pipelineId: string) {
     : (summary.value?.sections.find((row) => row.pipelineId === pipelineId)?.name ?? session.sectionLabel(pipelineId));
 }
 
-const rows = computed(() =>
-  attentionRows(summary.value, { workerOff: session.localWorkerEnabled.value === false, sectionLabel: labelOf }),
+const groups = computed(() =>
+  attentionGroups(summary.value, { workerOff: session.localWorkerEnabled.value === false, sectionLabel: labelOf }),
 );
 
 const sections = computed(() => summary.value?.sections ?? []);
@@ -149,38 +157,52 @@ function focusSection(pipelineId?: string) {
       v-bind="{ 'data-overview-panel': 'attention' }"
     >
       <h2 class="sr-only">Attention</h2>
-      <ul v-if="rows.length" class="divide-y divide-border" aria-label="What needs you">
-        <li
-          v-for="row in rows"
-          :key="row.key"
-          class="flex items-start gap-3 px-4 py-3 text-sm sm:px-6"
-          v-bind="{ 'data-attention': row.kind, 'data-severity': row.severity }"
-        >
-          <Icon
-            :icon="SeverityIcons[row.severity]!"
-            :size="16"
-            class="mt-0.5 shrink-0"
-            :class="SeverityIconClasses[row.severity]"
-            :aria-label="SeverityWords[row.severity]"
-          />
-          <p class="min-w-0 flex-1 wrap-anywhere">{{ row.fact }}</p>
-          <Tooltip v-if="attentionAgeOf(row.at, now)" :content="dateTimeOf(row.at)" :open-delay="200">
-            <span class="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground" v-bind="{ tabindex: 0 }">
-              {{ attentionAgeOf(row.at, now) }}
-            </span>
-          </Tooltip>
-          <span v-if="tabShown(row.tab)" class="shrink-0" @click="focusSection(row.pipelineId)">
-            <ConsoleLink
-              :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
-              class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
-              :class="CoarseHitArea.After"
+      <div v-if="groups.length" class="divide-y divide-border">
+        <div v-for="group in groups" :key="group.key" v-bind="{ 'data-attention-group': group.pipelineId ?? 'source' }">
+          <Heading
+            v-if="group.label"
+            :level="3"
+            size="xs"
+            weight="semibold"
+            class="truncate px-4 pt-3 text-muted-foreground sm:px-6"
+            v-bind="{ title: group.label, 'data-attention-heading': '' }"
+          >
+            {{ group.label }}
+          </Heading>
+          <ul class="divide-y divide-border" :aria-label="group.label ?? OverviewWords.WholeSource">
+            <li
+              v-for="row in group.rows"
+              :key="row.key"
+              class="flex items-start gap-3 px-4 py-3 text-sm sm:px-6"
+              v-bind="{ 'data-attention': row.kind, 'data-severity': row.severity }"
             >
-              {{ AttentionTabWords[row.tab] }}
-              <PillIcon name="arrowRight" :size="12" />
-            </ConsoleLink>
-          </span>
-        </li>
-      </ul>
+              <Icon
+                :icon="SeverityIcons[row.severity]!"
+                :size="16"
+                class="mt-0.5 shrink-0"
+                :class="SeverityIconClasses[row.severity]"
+                :aria-label="SeverityWords[row.severity]"
+              />
+              <p class="min-w-0 flex-1 wrap-anywhere">{{ row.fact }}</p>
+              <Tooltip v-if="attentionAgeOf(row.at, now)" :content="dateTimeOf(row.at)" :open-delay="200">
+                <span class="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground" v-bind="{ tabindex: 0 }">
+                  {{ attentionAgeOf(row.at, now) }}
+                </span>
+              </Tooltip>
+              <span v-if="tabShown(row.tab)" class="shrink-0" @click="focusSection(row.pipelineId)">
+                <ConsoleLink
+                  :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
+                  class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
+                  :class="CoarseHitArea.After"
+                >
+                  {{ AttentionTabWords[row.tab] }}
+                  <PillIcon name="arrowRight" :size="12" />
+                </ConsoleLink>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
       <p v-if="state === 'loading'" class="px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
         {{ OverviewWords.Checking }}
       </p>
@@ -196,7 +218,7 @@ function focusSection(pipelineId?: string) {
         {{ OverviewWords.SummaryUnavailable }}
       </p>
       <p
-        v-else-if="!rows.length"
+        v-else-if="!groups.length"
         class="px-4 py-3 text-sm text-muted-foreground sm:px-6"
         v-bind="{ 'data-attention-healthy': '' }"
       >

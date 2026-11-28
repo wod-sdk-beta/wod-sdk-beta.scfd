@@ -3,11 +3,8 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 /// <summary>Refers to what on a source needs the operator, as the source summary reports it.</summary>
 public enum SourceAttentionKind
 {
-    /// <summary>A stage's last run failed (danger), or was cancelled or interrupted (warning).</summary>
+    /// <summary>A stage's last run failed (danger); a cancelled or interrupted run raises none.</summary>
     StageFailed,
-
-    /// <summary>A scheduled stage's next run is due more than one interval ago (warning).</summary>
-    StageOverdue,
 
     /// <summary>A harvest stage has discovered items waiting and its last run did not complete (warning).</summary>
     Backlog,

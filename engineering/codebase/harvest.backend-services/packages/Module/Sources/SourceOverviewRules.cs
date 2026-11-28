@@ -21,9 +21,9 @@ internal static class SourceOverviewRules
     /// <summary>Decides a source's state: needing attention while its host is paused, even with a run queued, since that
     /// run waits for the pause to end; else harvesting while a run is queued or running; else needing attention when its
     /// host has failed <see cref="AttentionFailures"/> or more times in a row, its last harvest failed, or a section stage
-    /// needs attention (<see cref="SourceSummaryRules.NeedsAttention"/>: the stage's newest finished run failed, or it is
-    /// scheduled and overdue — the summary's danger <c>stageFailed</c> and its <c>stageOverdue</c> items); else healthy
-    /// when a section is harvesting; else idle.</summary>
+    /// needs attention (<see cref="SourceSummaryRules.NeedsAttention"/>: the stage's newest finished run failed — the
+    /// summary's <c>stageFailed</c> item; a late schedule does not count); else healthy when a section is harvesting; else
+    /// idle.</summary>
     /// <param name="runActive">Whether any of the source's runs is queued or running.</param>
     /// <param name="health">The source's host health; a pause in it is current.</param>
     /// <param name="lastHarvest">The source's newest collection or processing run.</param>

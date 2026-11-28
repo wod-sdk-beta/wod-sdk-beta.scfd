@@ -1046,20 +1046,14 @@ export function createDemoHarvestClient(): HarvestClient {
         const where = { pipelineId: section.pipelineId, stageKind: stage.kind };
         const last = stage.lastRun;
         const ended = last?.status as RunModel['status'] | undefined;
-        if (last && (ended === 'failed' || ended === 'cancelled' || ended === 'interrupted'))
+        // A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is attention.
+        if (last && ended === 'failed')
           attention.push({
             kind: 'stageFailed',
-            severity: ended === 'failed' ? 'danger' : 'warning',
+            severity: 'danger',
             ...where,
             at: last.at,
             ...(last.reason ? { reason: last.reason } : {}),
-          });
-        if (stage.overdue)
-          attention.push({
-            kind: 'stageOverdue',
-            severity: 'warning',
-            ...where,
-            ...(stage.nextDueAt ? { at: stage.nextDueAt } : {}),
           });
         if (stage.kind === 'harvest' && (stage.pending ?? 0) > 0 && ended !== 'completed' && ended !== 'partial')
           attention.push({ kind: 'backlog', severity: 'warning', ...where, count: stage.pending! });

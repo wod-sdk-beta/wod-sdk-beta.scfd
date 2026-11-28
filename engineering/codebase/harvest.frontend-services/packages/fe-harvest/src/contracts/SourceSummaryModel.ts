@@ -42,10 +42,8 @@ export interface SourceStageSummaryModel {
 
 /** What a row of the Overview's attention list is about. */
 export type SourceAttentionKind =
-  /** A stage's lastRun failed (danger) or was cancelled / interrupted (warning). */
+  /** A stage's lastRun failed (danger); a cancelled or interrupted run raises none. */
   | 'stageFailed'
-  /** A scheduled stage is overdue (warning). */
-  | 'stageOverdue'
   /** A harvest stage has pending > 0 and its lastRun is not completed/partial (warning). */
   | 'backlog'
   /** `health.consecutiveFailures`: warning from 1, danger from 3. */
