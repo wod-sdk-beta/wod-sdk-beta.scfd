@@ -894,9 +894,7 @@ describe('source review behavior', () => {
       expect(read).toHaveLength(1);
       expect(wrapper.find('[data-overview-panel="pipelines"]').exists()).toBe(false);
       expect(wrapper.find('[data-stage-cell]').exists()).toBe(false);
-      expect(wrapper.get('[aria-label="Attention"]').text()).toContain(
-        'Nothing needs you · no failures, pauses or refusals in 7 days',
-      );
+      expect(wrapper.get('[aria-label="Attention"]').text()).toContain('Nothing needs attention');
       expect(wrapper.text()).not.toContain('This source is disabled');
       expect(wrapper.find('[aria-label="Health"]').exists()).toBe(false);
       expect(wrapper.find('[aria-label="New posts"]').exists()).toBe(false);

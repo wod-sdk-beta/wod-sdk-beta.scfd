@@ -553,7 +553,7 @@ export function imageSrcOf(value?: string) {
 
 /** The Overview's lines that stand alone: the healthy attention line, the worker row and the load states. */
 export const OverviewWords = {
-  NothingNeedsYou: 'Nothing needs you · no failures, pauses or refusals in 7 days',
+  NothingNeedsAttention: 'Nothing needs attention',
   WorkerOff: 'The harvest worker is off on this server · queued runs wait',
   /** The accessible name of the attention rows about the whole source, which carry no heading. */
   WholeSource: 'Whole source',
@@ -567,6 +567,15 @@ export const OverviewWords = {
   FewerNewPosts: 'Fewer new posts',
   MoreNewPosts: 'More',
   FailedRun: 'A run failed',
+} as const;
+
+/** The Overview's Categories panel: its heading and the lines it shows in place of its tiles. */
+export const CategoryWords = {
+  Heading: 'Categories',
+  Reading: 'Reading this source’s categories…',
+  Failed: 'Could not read this source’s categories.',
+  Retry: 'Retry',
+  None: 'This source lists no categories.',
 } as const;
 
 /** The name a severity glyph reads to a screen reader. */

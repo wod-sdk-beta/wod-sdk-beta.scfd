@@ -167,9 +167,8 @@ describe('attention', () => {
   it('says one muted line when nothing needs the operator, and the worker row instead when the worker is off', async () => {
     const healthy = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
     const panel = healthy.get('[aria-label="Attention"]');
-    expect(panel.get('[data-attention-healthy]').text()).toBe(
-      'Nothing needs you · no failures, pauses or refusals in 7 days',
-    );
+    expect(panel.get('[data-attention-healthy]').text()).toBe('Nothing needs attention');
+    expect(panel.findAll('p').map((line) => line.text())).toEqual(['Nothing needs attention']);
     expect(panel.find('[data-attention]').exists()).toBe(false);
 
     const workerOff = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] }, false);
@@ -215,6 +214,38 @@ describe('attention', () => {
     expect(session.focusedPipelineId.value).toBe('concerts');
     expect(session.navigation.value?.go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'pipelines' });
     expect(panel.get('[data-attention="hostPaused"] a').attributes('href')).toBe('/sources/anons/settings');
+  });
+});
+
+describe('layout', () => {
+  it('opens with Attention then Categories in one row, two equal columns from 54rem, Activity full width below', async () => {
+    const wrapper = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
+    const root = wrapper.get('[data-overview-row]').element.parentElement!;
+    expect(root.classList).toContain('@container/overview');
+    const row = wrapper.get('[data-overview-row]');
+    // Below the breakpoint the row is one column, so the panels stack in their order, Attention first.
+    expect(row.classes()).toEqual(expect.arrayContaining(['grid', '@min-[54rem]/overview:grid-cols-2']));
+    expect(row.classes().some((name) => /^(sm|md|lg|xl|2xl):grid-cols|^grid-cols-/.test(name))).toBe(false);
+    expect(Array.from(row.element.children).map((panel) => panel.getAttribute('data-overview-panel'))).toEqual([
+      'attention',
+      'categories',
+    ]);
+    expect(row.get('[data-overview-panel="categories"] h2').text()).toBe('Categories');
+    // Activity is the root's next child, outside the row, so it spans the full width.
+    expect(row.element.nextElementSibling?.getAttribute('data-overview-panel')).toBe('activity');
+    expect(wrapper.findAll('[data-overview-panel]').map((panel) => panel.attributes('data-overview-panel'))).toEqual([
+      'attention',
+      'categories',
+      'activity',
+    ]);
+  });
+
+  it('turns a category on through the session from its tile', async () => {
+    const wrapper = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
+    const theatre = wrapper.get('[data-overview-panel="categories"] [data-tile="https://anons.uz/theatre"]');
+    expect(theatre.attributes('aria-pressed')).toBe('false');
+    await theatre.trigger('click');
+    expect(session.setSectionHarvest).toHaveBeenCalledWith('anons', listed[1], true);
   });
 });
 
@@ -293,6 +324,12 @@ const source: SourceOverviewModel = {
   health: { hostKey: 'anons.uz', minDelayMs: 5000, consecutiveFailures: 0 },
 };
 
+/** The sections the source's reader lists, for the Categories panel; none has a pipeline yet. */
+const listed = [
+  { url: 'https://anons.uz/concerts', label: 'Concerts' },
+  { url: 'https://anons.uz/theatre', label: 'Theatre' },
+];
+
 /** Mounts the Overview over a session whose client answers `summary`; `worker` is the session's worker flag. */
 async function mountOverview(summary: SourceSummaryModel, worker?: boolean) {
   session = {
@@ -307,6 +344,15 @@ async function mountOverview(summary: SourceSummaryModel, worker?: boolean) {
     focusedPipelineId: ref(''),
     pipelineOf: () => undefined,
     sectionLabel,
+    pending: ref(false),
+    pipelines: shallowRef([]),
+    sectionsOf: () => listed,
+    capabilities: shallowRef({ anons: { workKinds: ['capture'] } }),
+    capabilityErrors: shallowRef({}),
+    canCapture: () => true,
+    sourceOf: () => undefined,
+    setSectionHarvest: vi.fn(async () => true),
+    setPipelineHarvest: vi.fn(async () => true),
     navigation: ref({
       href: (place: { kind: string; id?: string; tab?: string }) => `/sources/${place.id}/${place.tab ?? ''}`,
       go: vi.fn(),

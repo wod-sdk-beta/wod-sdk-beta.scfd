@@ -13,7 +13,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from '@wow-two-beta/fe/presentation/overlays';
-import type { ModelProcessingMode, PipelineModel, SourceOverviewModel } from '../../contracts';
+import type { ModelProcessingMode, SourceOverviewModel } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
@@ -21,7 +21,13 @@ import SourceProfilePipelines from './SourceProfilePipelines.vue';
 import { sourceProfileSchema } from './SourceProfileSchema';
 import { useHarvestConsole, type SectionCheck } from './HarvestConsole';
 import { ModelProcessingChoices, useSourceModelProcessing } from './UseSourceModelProcessing';
-import { sameSection, type SourceSection } from './SourceSections';
+import {
+  isHarvested,
+  isHarvestedByStages,
+  scheduleOf,
+  useSourceSectionRows,
+  type SectionRow,
+} from './UseSourceSectionRows';
 import { sourcePauseReason, sourceStateLabel } from './SourcePresentation';
 import { checkChoiceOf, hoursOf, intervalWords, paceWords, plural } from './SourceWords';
 
@@ -49,43 +55,12 @@ const canManageSource = computed(() => session.canOperate.value && session.canWr
 const canManagePipelines = computed(() => session.canOperate.value && session.canWrite('pipelines:manage'));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
 
-interface SectionRow {
-  readonly key: string;
-  readonly label: string;
-  readonly section?: SourceSection;
-  readonly pipeline?: PipelineModel;
-}
-
-const pipelines = computed(() => session.pipelines.value.filter((item) => item.sourceId === props.source.sourceId));
-const rows = computed<SectionRow[]>(() => {
-  const listed = session.sectionsOf(props.source.sourceId).map((section) => ({
-    key: section.url,
-    label: section.label,
-    section,
-    pipeline: pipelines.value.find((item) => !!item.scope.url && sameSection(item.scope.url, section.url)),
-  }));
-  const extra = pipelines.value
-    .filter((pipeline) => !listed.some((row) => row.pipeline?.id === pipeline.id))
-    .map((pipeline) => ({ key: pipeline.id, label: session.sectionLabel(pipeline.id), pipeline }));
-  return [...listed, ...extra];
-});
+const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
 const metadata = computed(() => capabilities.value[props.source.sourceId]);
 const profileSchema = computed(() => sourceProfileSchema(metadata.value?.configuration.scopeSchema));
 const canCapture = computed(() => session.canCapture(props.source.sourceId));
 const canCheck = computed(() => metadata.value?.workKinds.includes('check') ?? false);
 
-function scheduleOf(pipeline: PipelineModel | undefined, kind: 'capture' | 'check') {
-  return pipeline?.schedules.find((row) => row.kind === kind);
-}
-function isHarvested(row: SectionRow) {
-  return !!row.pipeline && row.pipeline.state !== 'paused' && !!scheduleOf(row.pipeline, 'capture')?.enabled;
-}
-/** Whether the section's Discover or Harvest stage is on; those stages replace the capture schedule. */
-function isHarvestedByStages(row: SectionRow) {
-  return row.pipeline?.schedules.some(
-    (schedule) => (schedule.kind === 'discover' || schedule.kind === 'harvest') && schedule.stage?.disabled !== true,
-  );
-}
 function everyOf(row: SectionRow) {
   return String(hoursOf(scheduleOf(row.pipeline, 'capture')?.every) ?? 6);
 }
@@ -114,11 +89,6 @@ const checkChoices = [
   { value: 'daily', label: 'daily' },
   { value: 'weekly', label: 'weekly' },
 ];
-
-function toggle(row: SectionRow, on: boolean) {
-  if (row.section) void session.setSectionHarvest(props.source.sourceId, row.section, on);
-  else if (row.pipeline) void session.setPipelineHarvest(row.pipeline.id, on);
-}
 
 /* The source master pause leaves each section's own schedule and pause unchanged. */
 const sourceModel = computed(() => session.sourceOf(props.source.sourceId));
@@ -289,7 +259,7 @@ function saveName() {
                   :model-value="isHarvested(row)"
                   :is-disabled="pending || (!row.pipeline && !canCapture)"
                   v-bind="{ 'aria-label': `Harvest ${row.label}` }"
-                  @update:model-value="(on: boolean) => toggle(row, on)"
+                  @update:model-value="(on: boolean) => void toggle(row, on)"
                 />
               </td>
               <template v-if="row.pipeline">
