@@ -1,3 +1,6 @@
+import type { ListingSpaceSummary } from './ListingModels';
+import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
+
 /** Mirrors `ClassificationVerdict`: a classification step's relevance verdict on a post. */
 export type ClassificationVerdict = 'relevant' | 'irrelevant' | 'uncertain';
 
@@ -16,6 +19,8 @@ export interface PostClassificationModel {
 
 /** Mirrors `ProcessedAnswerModel`: who answered, with which prompt, at what cost, how fast and with how many tokens. */
 export interface ProcessedAnswerModel {
+  /** The stored rule key when code produced this answer. */
+  readonly rule?: string;
   /** `anthropic`, `openai` or another provider; absent when no model answered. */
   readonly provider?: string;
   /** The model id, such as `claude-haiku-5-5`. */
@@ -83,6 +88,7 @@ export interface ProcessedPriceModel {
   readonly amount?: number;
   readonly currency?: string;
   readonly label?: string;
+  readonly basis?: string;
 }
 
 /** Mirrors `ProcessedEventSummary`: the parts of an `extract-event` answer a card shows. */
@@ -107,11 +113,17 @@ export interface ProcessedEventSummary {
 export interface ProcessedListingSummary {
   /** `sale`, `rent`, `service` or `unsure`. */
   readonly offerType?: string;
+  readonly propertyKind?: string;
+  readonly space?: ListingSpaceSummary;
   readonly price?: ProcessedPriceModel;
   readonly rooms?: number;
   readonly areaM2?: number;
+  readonly floor?: number;
+  readonly buildingFloors?: number;
   readonly district?: string;
   readonly city?: string;
+  /** The stated move-in day for an apartment rental, as a calendar date. */
+  readonly availableFrom?: string;
 }
 
 /** Mirrors `ProcessedExtractionModel`: a post's extraction answer about the same content as its tags. */
@@ -189,24 +201,14 @@ export interface SourceProcessedPostDetailsModel {
   readonly passes: readonly ProcessedPassModel[];
 }
 
-/** Mirrors `SourceProcessedQuery`: the filters and page of `GET api/sources/{id}/processed`. */
-export interface SourceProcessedQuery {
-  readonly entityType?: ProcessedEntityType;
-  readonly verdict?: ClassificationVerdict;
-  /** Whether a done extraction answer must exist (`true`) or must not (`false`). */
-  readonly extracted?: boolean;
-  /** 1 to 90; the server's default is 30. */
-  readonly limit?: number;
-  readonly cursor?: string;
-}
+/**
+ * Mirrors `SourceProcessedQuery`: the general query of `POST api/sources/{id}/processed/query`, the posts query's
+ * shape without its one-post narrowing. `limit` is 1 to 90; the server's default is 30.
+ */
+export type SourceProcessedQuery = Omit<SourcePostQuery, 'postId'>;
 
-/** Mirrors `SourceProcessedPage`. */
-export interface SourceProcessedPage {
-  readonly items: readonly SourceProcessedPostModel[];
-  readonly nextCursor?: string;
-  /** How many processed posts match the filters, across every page. */
-  readonly total: number;
-}
+/** Mirrors `SourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */
+export type SourceProcessedPage = SourceFilteredPage<SourceProcessedPostModel>;
 
 /** Mirrors the processed route's page sizes. */
 export const SourceProcessedLimits = { default: 30, max: 90 } as const;

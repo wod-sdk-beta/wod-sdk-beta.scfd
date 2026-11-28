@@ -1,27 +1,74 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
-import type { SourceOverviewModel, SourcePostModel, SourcePostPage, SourcePostQuery, SourcePostSort } from '../../contracts';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  watch,
+  type ComponentPublicInstance,
+  type MaybeRefOrGetter,
+} from 'vue';
+import {
+  cursorPaging,
+  LoadMoreState,
+  useLoadMore,
+  type LoadMoreSnapshot,
+} from '@wow-two-beta/fe/foundation/virtualization';
+import type {
+  SourceOverviewModel,
+  SourcePostFilters,
+  SourcePostModel,
+  SourcePostPage,
+  SourcePostSort,
+} from '../../contracts';
 import { useHarvestConsole, type HarvestConsole } from './HarvestConsole';
 
 interface PostSelection {
-  filters: Readonly<Record<string, string>>;
+  filters: SourcePostFilters;
   sort: SourcePostSort;
+}
+
+/** The selection without empty lists, so the same choice always reads as the same query. */
+export function withoutEmptyFilters(filters: SourcePostFilters): SourcePostFilters {
+  return Object.fromEntries(Object.entries(filters).filter(([, values]) => values && values.length > 0));
+}
+
+/** Whether two selections choose the same values, whatever their order. */
+export function sameFilters(a: SourcePostFilters, b: SourcePostFilters): boolean {
+  const keyed = (filters: SourcePostFilters) =>
+    JSON.stringify(
+      Object.entries(withoutEmptyFilters(filters))
+        .map(([key, values]) => [key, [...(values ?? [])].sort()] as const)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  return keyed(a) === keyed(b);
+}
+
+/** A page's facts without its posts — facets, totals, page sizes. Kept across a reset so the chips stay. */
+export type SourcePostFacts = Omit<SourcePostPage, 'items' | 'nextCursor'>;
+
+/** What the list shows: one object, so a source switch or a filter change resets the loader once. */
+interface PostView extends PostSelection {
+  connection: number;
+  containerId: string | null | undefined;
+  sourceId: string;
+  search: string;
 }
 
 interface BrowseSnapshot extends PostSelection {
   search: string;
-  displayedFilters: Readonly<Record<string, string>>;
-  posts: readonly SourcePostModel[];
-  page?: SourcePostPage;
-  browsing: boolean;
-  scrollTop: number;
-  loadedSelection: string;
-  head: string;
-  harvest: string;
-  updatesAvailable: boolean;
+  displayedFilters: SourcePostFilters;
+  loader?: LoadMoreSnapshot<SourcePostModel, string, SourcePostFacts>;
 }
+
+const SearchDelayMs = 250;
 
 // View data never outlives its console/client, and containers cannot share a source's remembered results.
 const snapshots = new WeakMap<HarvestConsole, WeakMap<object, Map<string, BrowseSnapshot>>>();
+// A connection's number joins the query, so a new client reloads even when the source and filters match.
+const connections = new WeakMap<object, number>();
+let connectionCount = 0;
 
 function storeFor(session: HarvestConsole) {
   const client = session.client.value;
@@ -33,297 +80,191 @@ function storeFor(session: HarvestConsole) {
   return store;
 }
 
-/** A revision-aware comparison ignores rotating media URLs while detecting new, removed and changed posts. */
-function headOf(page: SourcePostPage) {
-  return JSON.stringify([
-    page.total,
-    page.searchTotal,
-    page.items.map((post) => [post.postId, post.revision, post.lastChangedAt, post.state, post.eventTiming]),
-  ]);
+function connectionOf(client: object | null) {
+  if (!client) return 0;
+  let id = connections.get(client);
+  if (id === undefined) connections.set(client, (id = ++connectionCount));
+  return id;
 }
 
-/** Keeps results stable during updates and remembers browsing when a post or another source tab is opened. */
-export function useSourcePostPages(source: () => SourceOverviewModel, list?: Ref<HTMLElement | null>) {
+/**
+ * A source's posts through `useLoadMore`: search (250 ms debounce), the general multi-value filters and the sort select
+ * the collection, and a change resets it. Browsing is remembered per source when a post or another tab opens and comes back on return; the
+ * head refreshes on that return, on tab focus and when the source's last harvest changes — never on a timer.
+ */
+export function useSourcePostPages(
+  source: () => SourceOverviewModel,
+  list: MaybeRefOrGetter<Element | ComponentPublicInstance | null | undefined>,
+  layout: () => 'list' | 'grid' = () => 'list',
+) {
   const session = useHarvestConsole();
   const search = ref('');
-  const selected = shallowRef<PostSelection>({ filters: {}, sort: 'newest' });
-  const filters = computed(() => selected.value.filters);
+  const selected = shallowRef<PostSelection>({ filters: {}, sort: 'posted' });
+  /** Key → the values chosen; a new selection with the same values leaves the list as it is. */
+  const filters = computed({
+    get: () => selected.value.filters,
+    set: (value: SourcePostFilters) => {
+      if (!sameFilters(value, selected.value.filters))
+        selected.value = { ...selected.value, filters: withoutEmptyFilters(value) };
+    },
+  });
   const sort = computed({
     get: () => selected.value.sort,
     set: (value: SourcePostSort) => {
       if (value !== selected.value.sort) selected.value = { ...selected.value, sort: value };
     },
   });
-  const posts = shallowRef<readonly SourcePostModel[]>([]);
-  const page = shallowRef<SourcePostPage>();
-  const state = ref<'loading' | 'ready' | 'unavailable'>('loading');
-  const browsing = ref(false);
-  const updating = ref(false);
-  const refreshFailed = ref(false);
-  const updatesAvailable = ref(false);
-  const appending = ref(false);
-  const appendFailed = ref(false);
-  const displayedFilters = shallowRef<Readonly<Record<string, string>>>({});
-  const restoreVersion = ref(0);
+  /** The filters of the posts on screen, which trail `filters` until the new first page lands. */
+  const displayedFilters = shallowRef<SourcePostFilters>({});
+  /** The last page's facts; kept while a reset loads, so the chips and counts never blank out. */
+  const page = shallowRef<SourcePostFacts>();
   const term = computed(() => search.value.trim());
-  const canAppend = computed(
-    () =>
-      state.value === 'ready' &&
-      !!page.value?.nextCursor &&
-      !appending.value &&
-      !updating.value &&
-      !refreshFailed.value,
-  );
-  let request: AbortController | undefined;
-  let probe: AbortController | undefined;
-  let delay: ReturnType<typeof setTimeout> | undefined;
-  let mediaTimer: ReturnType<typeof setInterval> | undefined;
+  const view = shallowRef<PostView>(viewOf());
   let store: Map<string, BrowseSnapshot> | undefined;
   let key = '';
   let restoring = false;
-  let restoreScroll = false;
-  let scrollTop = 0;
-  let loadedSelection = '';
-  let head = '';
-  let harvest = '';
-  let readScroll: (() => number) | undefined;
+  let delay: ReturnType<typeof setTimeout> | undefined;
 
-  const harvestStamp = () => `${source().lastHarvest?.runId ?? ''}/${source().lastHarvest?.status ?? ''}`;
-  function selection(): SourcePostQuery {
-    return { search: term.value, ...selected.value };
+  function viewOf(): PostView {
+    return {
+      connection: connectionOf(session.client.value),
+      containerId: session.containerId.value,
+      sourceId: source().sourceId,
+      search: term.value,
+      ...selected.value,
+    };
   }
-  const selectionKey = () => JSON.stringify(selection());
-
-  function cancel() {
+  function apply() {
     clearTimeout(delay);
-    request?.abort();
-    probe?.abort();
-    probe = undefined;
+    view.value = viewOf();
   }
+
+  /** Takes the remembered search, filters and facts of the current source before the loader reads its key. */
+  function restore() {
+    store = storeFor(session);
+    key = `${session.containerId.value}/${source().sourceId}`;
+    const saved = store.get(key);
+    restoring = true;
+    search.value = saved?.search ?? '';
+    selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? 'posted' };
+    displayedFilters.value = saved?.displayedFilters ?? {};
+    page.value = saved?.loader?.meta;
+    restoring = false;
+    apply();
+    return saved?.loader;
+  }
+  const initial = restore();
+
+  const loader = useLoadMore<SourcePostModel, string, SourcePostFacts>({
+    source: cursorPaging(async ({ cursor, limit, signal }) => {
+      const shown = view.value;
+      const result = await session.querySourcePosts(
+        shown.sourceId,
+        { search: shown.search, filters: shown.filters, sort: shown.sort, ...(cursor ? { cursor } : {}), limit },
+        signal,
+      );
+      if (!result.ok) return result;
+      if (cursor === null && !signal.aborted) displayedFilters.value = shown.filters;
+      const { items, nextCursor, ...facts } = result.value;
+      return { ok: true as const, value: { items, next: nextCursor ?? null, total: facts.matched, meta: facts } };
+    }),
+    key: (post) => post.postId,
+    list,
+    query: () => view.value,
+    isEnabled: () => Boolean(session.client.value),
+    pageSizes: () => ({ minimum: page.value?.defaultPageSize ?? 30, maximum: page.value?.maxPageSize ?? 90 }),
+    layout,
+    estimatedRowHeight: 64,
+    cardAspectRatio: 4 / 5,
+    // Rotating media URLs are ignored: only a new revision or a state change replaces a post on screen.
+    isSameItem: (current, next) =>
+      current.revision === next.revision &&
+      current.lastChangedAt === next.lastChangedAt &&
+      current.state === next.state &&
+      current.eventTiming === next.eventTiming,
+    focusTarget: (element) => element.querySelector<HTMLElement>('[data-post-link]'),
+    onFailure: (failure, phase) =>
+      session.reportReadFailure(
+        phase === 'next'
+          ? 'Could not load more posts.'
+          : phase === 'head'
+            ? 'Could not update posts.'
+            : "Could not load this source's posts.",
+        failure,
+      ),
+    ...(initial ? { initial } : {}),
+  });
+
+  watch(loader.meta, (meta) => {
+    if (meta) page.value = meta;
+  });
+  watch(
+    term,
+    (text) => {
+      if (restoring) return;
+      clearTimeout(delay);
+      if (text !== view.value.search) delay = setTimeout(apply, SearchDelayMs);
+    },
+    { flush: 'sync' },
+  );
+  watch(
+    selected,
+    () => {
+      if (!restoring) apply();
+    },
+    { flush: 'sync' },
+  );
 
   function remember() {
     if (!store || !key) return;
+    const state = loader.state.value;
+    const settled = state !== LoadMoreState.FirstLoad && state !== LoadMoreState.Unavailable;
     store.set(key, {
       search: search.value,
       ...selected.value,
       displayedFilters: displayedFilters.value,
-      posts: posts.value,
-      page: page.value,
-      browsing: browsing.value,
-      scrollTop: readScroll?.() ?? scrollTop,
-      loadedSelection,
-      head,
-      harvest,
-      updatesAvailable: updatesAvailable.value,
+      ...(settled ? { loader: loader.snapshot() } : {}),
     });
   }
-
-  async function firstPage(quiet = false) {
-    const controller = new AbortController();
-    request = controller;
-    const query = selection();
-    const queryKey = selectionKey();
-    const stamp = harvestStamp();
-    const result = await session.querySourcePosts(source().sourceId, query, controller.signal);
-    if (controller.signal.aborted) return;
-    updating.value = false;
-    if (result.ok) {
-      page.value = result.value;
-      posts.value = result.value.items;
-      displayedFilters.value = query.filters ?? {};
-      loadedSelection = queryKey;
-      head = headOf(result.value);
-      harvest = stamp;
-      state.value = 'ready';
-      browsing.value = false;
-      refreshFailed.value = false;
-      updatesAvailable.value = false;
-      appendFailed.value = false;
-    } else if (page.value) {
-      refreshFailed.value = true;
-    } else if (!quiet) {
-      state.value = 'unavailable';
-    }
-  }
-
-  async function checkForUpdates() {
-    if (appending.value || updating.value || probe) return;
-    const controller = new AbortController();
-    probe = controller;
-    const result = await session.querySourcePosts(source().sourceId, selection(), controller.signal);
-    if (controller.signal.aborted) return;
-    probe = undefined;
-    if (result.ok) {
-      updatesAvailable.value = headOf(result.value) !== head;
-      refreshFailed.value = false;
-    } else {
-      refreshFailed.value = true;
-    }
-  }
-
-  function refresh() {
-    if (state.value !== 'ready' || updating.value || appending.value) return;
-    if (browsing.value) void checkForUpdates();
-    else {
-      cancel();
-      void firstPage(true);
-    }
-  }
-
-  function retry() {
-    cancel();
-    refreshFailed.value = false;
-    updating.value = !!page.value;
-    if (!page.value) state.value = 'loading';
-    void firstPage();
-  }
-
   // Getters, not the client's shallow ref: a shallow ref in the sources makes the watcher run on every change of
-  // `source()`, so each overview refresh would replay this switch — aborting loads and re-applying an older offset.
+  // `source()`, so each overview refresh would replay this switch and reset the list.
   watch(
     [() => source().sourceId, () => session.client.value, () => session.containerId.value],
     () => {
       remember();
-      cancel();
-      store = storeFor(session);
-      key = `${session.containerId.value}/${source().sourceId}`;
-      const saved = store.get(key);
-      restoring = true;
-      search.value = saved?.search ?? '';
-      selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? 'newest' };
-      posts.value = saved?.posts ?? [];
-      page.value = saved?.page;
-      browsing.value = saved?.browsing ?? false;
-      scrollTop = saved?.scrollTop ?? 0;
-      loadedSelection = saved?.loadedSelection ?? '';
-      displayedFilters.value = saved?.displayedFilters ?? {};
-      head = saved?.head ?? '';
-      harvest = saved?.harvest ?? '';
-      updatesAvailable.value = saved?.updatesAvailable ?? false;
-      appending.value = false;
-      appendFailed.value = false;
-      refreshFailed.value = false;
-      updating.value = false;
-      state.value = page.value ? 'ready' : 'loading';
-      restoreScroll = !!saved;
-      restoreVersion.value++;
-      restoring = false;
-      if (!saved?.page || loadedSelection !== selectionKey()) retry();
-      else if (harvest !== harvestStamp()) updatesAvailable.value = true;
-    },
-    { immediate: true, flush: 'sync' },
-  );
-  watch(
-    [term, selected],
-    ([text], previous) => {
-      if (restoring) return;
-      cancel();
-      updating.value = !!page.value;
-      refreshFailed.value = false;
-      appending.value = false;
-      appendFailed.value = false;
-      updatesAvailable.value = false;
-      if (!page.value) state.value = 'loading';
-      if (previous && previous[0] !== text) delay = setTimeout(() => void firstPage(), 250);
-      else void firstPage();
+      restore();
     },
     { flush: 'sync' },
   );
-  watch([() => source().lastHarvest?.runId, () => source().lastHarvest?.status], refresh);
-
-  if (list) {
-    watch(
-      [list, restoreVersion],
-      async ([element], _previous, onCleanup) => {
-        if (!element) return;
-        const win = element.ownerDocument.defaultView;
-        if (!win) return;
-        let parent = element.parentElement;
-        while (parent && !/^(auto|scroll|overlay)$/.test(win.getComputedStyle(parent).overflowY))
-          parent = parent.parentElement;
-        const scroller = parent ?? element.ownerDocument.scrollingElement;
-        if (!scroller) return;
-        let attached = true;
-        readScroll = () => scroller.scrollTop;
-        onCleanup(() => {
-          attached = false;
-          readScroll = undefined;
-        });
-        if (restoreScroll) {
-          await nextTick();
-          if (!attached) return;
-          scroller.scrollTop = scrollTop;
-          restoreScroll = false;
-        }
-      },
-      { flush: 'post' },
-    );
-  }
+  // Until run events arrive over SignalR, a new or finished run refreshes the head: the source's last harvest, or any
+  // section's last run of any kind, so a finished process run refreshes the Processed tab too. The section key is one
+  // string, since a new array on each overview poll would fire every time.
+  watch(
+    [
+      () => source().lastHarvest?.runId,
+      () => source().lastHarvest?.status,
+      () =>
+        source()
+          .sections.map((section) => `${section.lastRun?.runId ?? ''}:${section.lastRun?.status ?? ''}`)
+          .join('|'),
+    ],
+    () => void loader.refreshHead(),
+  );
+  // A restored list was read before the reader left; reading its head again is the refresh on open.
   onMounted(() => {
-    mediaTimer = setInterval(refresh, 60_000);
+    if (loader.state.value !== LoadMoreState.FirstLoad) void loader.refreshHead();
   });
   onBeforeUnmount(remember);
-  onScopeDispose(() => {
-    cancel();
-    clearInterval(mediaTimer);
-  });
+  onScopeDispose(() => clearTimeout(delay));
 
-  function setFilter(key: string, value: string | null) {
-    if ((filters.value[key] ?? null) === value) return;
-    const next = { ...filters.value };
-    if (value) next[key] = value;
-    else delete next[key];
-    selected.value = { filters: next, sort: key === 'eventTiming' && value ? 'eventDate' : sort.value };
+  /** Chooses a key's values; an empty list removes the key. */
+  function setFilter(key: string, values: readonly string[]) {
+    filters.value = { ...filters.value, [key]: values };
   }
 
   function clearFilters() {
     if (Object.keys(filters.value).length) selected.value = { ...selected.value, filters: {} };
   }
 
-  async function loadMore(limit?: number, manually = false): Promise<boolean> {
-    const cursor = page.value?.nextCursor;
-    if (!cursor || !canAppend.value || (appendFailed.value && !manually)) return false;
-    cancel();
-    const controller = new AbortController();
-    request = controller;
-    browsing.value = true;
-    appending.value = true;
-    appendFailed.value = false;
-    const result = await session.querySourcePosts(
-      source().sourceId,
-      { ...selection(), cursor, ...(limit ? { limit } : {}) },
-      controller.signal,
-    );
-    if (controller.signal.aborted) return false;
-    appending.value = false;
-    if (!result.ok) {
-      appendFailed.value = true;
-      return false;
-    }
-    const known = new Set(posts.value.map((post) => post.postId));
-    posts.value = [...posts.value, ...result.value.items.filter((post) => !known.has(post.postId))];
-    page.value = result.value;
-    return true;
-  }
-
-  return {
-    search,
-    filters,
-    sort,
-    displayedFilters,
-    posts,
-    page,
-    state,
-    browsing,
-    updating,
-    refreshFailed,
-    updatesAvailable,
-    appending,
-    appendFailed,
-    canAppend,
-    setFilter,
-    clearFilters,
-    loadMore,
-    retry,
-  };
+  return { search, filters, sort, displayedFilters, page, loader, setFilter, clearFilters };
 }

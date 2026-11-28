@@ -9,14 +9,20 @@ import type {
   PostRevisionModel,
   RunModel,
   ScheduleModel,
+  SourceAttentionModel,
   SourceFamily,
   SourceGroupModel,
   SourceHealthModel,
   SourceModel,
   SourceOverviewModel,
+  SourcePostModel,
   SourcePostQuery,
   SourceSectionOverviewModel,
+  SourceStageSummaryModel,
+  SourceSummaryModel,
+  SourceSummarySectionModel,
 } from '@wow-two-beta/fe-harvest/contracts';
+import { SourceRunLimits } from '@wow-two-beta/fe-harvest/contracts';
 import { demoEntities, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 
 /** One synthetic source: its group, how it is read, the sections its reader lists and its earlier daily posts. */
@@ -176,6 +182,13 @@ const DemoGroups: readonly { readonly name: string; readonly description: string
   { name: 'CAEx', description: 'Exhibition venue calendar.' },
   { name: 'OLX', description: 'Classified listings.' },
 ];
+
+/**
+ * The runs that capture post details, as the service's `SourceHarvestSelection.DetailsKinds`: only they cover a
+ * source's posts, so a source's last harvest is the newest of them. Discovery pages through the listing without the
+ * details, and processing works on stored posts.
+ */
+const DemoDetailsKinds: ReadonlySet<RunModel['kind']> = new Set(['capture', 'harvest']);
 
 /** A synthetic poster as an inline SVG, so the demo draws a post's images without reaching the network. */
 function poster(from: string, to: string, label: string) {
@@ -358,6 +371,7 @@ export function createDemoHarvestClient(): HarvestClient {
     containerId,
     pipelineId: pipeline.id,
     kind: 'capture',
+    trigger: 'schedule',
     status,
     queuedAtUtc: ago(minutesAgo + 2),
     startedAtUtc: ago(minutesAgo + 1),
@@ -418,7 +432,7 @@ export function createDemoHarvestClient(): HarvestClient {
       lastChangedAtUtc: ago(minutesAgo),
     };
   };
-  const posts: { post: PostModel; pipelineId: string; startsAt?: string; endsAt?: string }[] = [
+  const posts: { post: PostModel; pipelineId: string; startsAt?: string; endsAt?: string; goneAt?: string }[] = [
     {
       post: post(
         fashion,
@@ -429,7 +443,8 @@ export function createDemoHarvestClient(): HarvestClient {
           dates: [{ role: 'start', value: '2026-11-21T12:00:00Z', precision: 'minute' }],
           location: {
             mentions: [
-              { text: 'Дворец творчества молодёжи, Ташкент', kind: 'venue' },
+              { text: 'Дворец творчества молодёжи', kind: 'venue' },
+              { text: 'Ташкент', kind: 'city' },
               { text: 'просп. Мустакиллик, 2', kind: 'address' },
             ],
           },
@@ -504,6 +519,67 @@ export function createDemoHarvestClient(): HarvestClient {
       endsAt,
     })),
   );
+  /** Gone at the source `goneMinutesAgo`: the post stays saved, marked gone, and sorts by that time under Deleted. */
+  const gone = (entry: (typeof posts)[number], goneMinutesAgo: number): (typeof posts)[number] => ({
+    ...entry,
+    post: {
+      ...entry.post,
+      state: 'gone',
+      links: entry.post.links.map((link) => ({ ...link, state: 'gone' })),
+      lastChangedAtUtc: ago(goneMinutesAgo),
+    },
+    goneAt: ago(goneMinutesAgo),
+  });
+  // News and listing posts, an Uzbek one, and a few gone posts, so every general filter and sort shows something.
+  posts.push(
+    {
+      post: post(fashion, 'Tashkent Fashion Week dates announced', 'news', 30, {
+        text: 'The spring week runs over five days at Humo Arena.',
+        postedAt: { value: ago(60 * 26).slice(0, 10), precision: 'day' },
+      }),
+      pipelineId: fashion.id,
+    },
+    gone(
+      {
+        post: post(fashion, 'Showroom space for rent in Yunusabad', 'listing', 60 * 24 * 4, {
+          text: 'A 120 m² ground-floor showroom, monthly lease.',
+          ...images(poster('#4a3b2d', '#c9a36f', 'Showroom')),
+        }),
+        pipelineId: fashion.id,
+      },
+      60 * 3,
+    ),
+    {
+      post: post(exhibitions, 'Gallery hall available for private exhibitions', 'listing', 60 * 24 * 2, {
+        text: 'Two connected halls near Amir Temur square, by the day or the week.',
+      }),
+      pipelineId: exhibitions.id,
+    },
+    gone(
+      {
+        post: post(exhibitions, 'Музей искусств продлил часы работы', 'news', 60 * 24 * 6, {
+          text: 'По пятницам музей открыт до 21:00.',
+        }),
+        pipelineId: exhibitions.id,
+      },
+      60 * 24,
+    ),
+    {
+      post: post(exhibitions, "Toshkentda yangi ko'rgazma ochildi", 'news', 60 * 5, {
+        language: { code: 'uz', mixed: false },
+        text: "Ko'rgazma bir oy davom etadi.",
+      }),
+      pipelineId: exhibitions.id,
+    },
+  );
+  posts.splice(
+    posts.findIndex((entry) => entry.post.base.title === 'A guide to the season’s fabrics'),
+    1,
+    gone(
+      posts.find((entry) => entry.post.base.title === 'A guide to the season’s fabrics')!,
+      60 * 24 * 2 + 30,
+    ),
+  );
   const revisions = new Map<string, PostRevisionModel[]>(
     posts.map(({ post: row }) => [
       row.id,
@@ -539,6 +615,190 @@ export function createDemoHarvestClient(): HarvestClient {
   }));
   const stages = new Map<string, number>();
 
+  /**
+   * Three more sources run by stages, so every state the Overview reads shows somewhere. Anons.uz needs the operator:
+   * its host is paused after three refusals in a row, Concerts' discovery failed, its processing was cancelled and
+   * 12 found links wait for a harvest, Exhibitions' discovery is overdue and its processing is running.
+   * uzexpocentre.uz failed once. caex.uz is healthy.
+   */
+  const sourceByHandle = (handle: string) => sources.find((source) => source.handle === handle)!;
+  const [anons, uzexpo, caex] = [
+    sourceByHandle('anons.uz'),
+    sourceByHandle('uzexpocentre.uz'),
+    sourceByHandle('caex.uz'),
+  ];
+  const StageDefaults = {
+    discover: { batchSize: 5, walk: 'new' as const },
+    harvest: { batchSize: 20, gapMs: 250, parallel: 4 },
+    process: { batchSize: 20 },
+  };
+  /** An enabled stage schedule; a stored next time stands in for a scheduler that has not caught up. */
+  const stageSchedule = (kind: keyof typeof StageDefaults, every: string, nextDueAtUtc?: string): ScheduleModel => ({
+    ...schedule(kind, every),
+    stage: StageDefaults[kind],
+    ...(nextDueAtUtc ? { nextDueAtUtc } : {}),
+  });
+  const stagePipeline = (
+    source: SourceModel,
+    at: number,
+    label: string,
+    path: string,
+    schedules: ScheduleModel[],
+  ): PipelineModel => ({
+    id: fixed(at),
+    containerId,
+    sourceId: source.id,
+    name: `${source.name ?? source.handle} · ${label}`,
+    state: 'active',
+    pinned: true,
+    ai: 'off',
+    scopeKey: path,
+    scope: { url: `https://${source.handle}${path}`, restrictToPath: true, parameters: {} },
+    limits: { maxPages: 5 },
+    steps: {},
+    schedules,
+    createdAtUtc: ago(60 * 24 * 14),
+  });
+  const concerts = stagePipeline(anons, 7, 'Concerts', '/concerts', [stageSchedule('discover', 'PT15M')]);
+  const anonsExhibitions = stagePipeline(anons, 8, 'Exhibitions', '/exhibitions', [
+    stageSchedule('discover', 'PT6H', ago(60 * 24 * 3)),
+    stageSchedule('process', 'PT5M'),
+  ]);
+  const halls = stagePipeline(uzexpo, 9, 'Exhibitions', '/en/exhibitions', [
+    stageSchedule('discover', 'PT2H'),
+    stageSchedule('process', 'P1D'),
+  ]);
+  const calendar = stagePipeline(caex, 10, 'Calendar', '/calendar', [
+    stageSchedule('discover', 'PT1H'),
+    stageSchedule('process', 'PT6H'),
+  ]);
+  pipelines.push(concerts, anonsExhibitions, halls, calendar);
+  const refused = {
+    kind: 'discover' as const,
+    failed: 1,
+    fetchOutcome: 'rateLimited',
+    completionReason: 'rate_limited',
+    message: 'the host answered 429 Too Many Requests',
+  };
+  /** The run the demo keeps in progress: it never advances, so the Overview always has a running stage to show. */
+  const processing: RunModel = {
+    ...run(anonsExhibitions, 0, 'running', { kind: 'process', captured: 6 }),
+    finishedAtUtc: undefined,
+  };
+  const heldRuns = new Set([processing.id]);
+  runs.push(
+    run(concerts, 35, 'failed', refused),
+    run(concerts, 50, 'failed', refused),
+    run(concerts, 65, 'failed', refused),
+    run(concerts, 120, 'cancelled', { kind: 'process', completionReason: 'cancelled', captured: 2 }),
+    processing,
+    run(anonsExhibitions, 7, 'completed', { kind: 'process', captured: 5, unchanged: 1 }),
+    run(anonsExhibitions, 60 * 24 * 3 + 60 * 6, 'completed', { kind: 'discover', discovered: 18, pages: 2 }),
+    run(halls, 25, 'failed', {
+      kind: 'discover',
+      failed: 1,
+      fetchOutcome: 'timeout',
+      completionReason: 'timeout',
+      message: 'the site did not answer within 30 seconds',
+    }),
+    run(halls, 145, 'completed', { kind: 'discover', discovered: 9, pages: 1 }),
+    run(halls, 60 * 5, 'completed', { kind: 'process', captured: 4 }),
+    run(calendar, 20, 'completed', { kind: 'discover', discovered: 14, pages: 2 }),
+    run(calendar, 60, 'completed', { kind: 'process', captured: 3, unchanged: 11 }),
+    run(calendar, 80, 'completed', { kind: 'discover', discovered: 3, pages: 1 }),
+  );
+  health.set(anons.id, {
+    ...health.get(anons.id)!,
+    pausedUntil: ago(-100),
+    pauseReason: 'rateLimited',
+    consecutiveFailures: 3,
+    lastRefusal: { at: ago(35), outcome: 'rateLimited', message: 'The host answered 429 Too Many Requests.' },
+  });
+  health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
+  /** Found links waiting for a details capture, per section, as the harvest stage counts them. */
+  const backlog = new Map([[concerts.id, 12]]);
+
+  /** Mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or item limit. */
+  const needsAttention = (row: RunModel) =>
+    row.status === 'failed' ||
+    row.status === 'interrupted' ||
+    (row.status === 'partial' && row.completionReason !== 'page_limit' && row.completionReason !== 'item_limit');
+  /** Writes the opaque token after a run: base64url of its queue time and id, as the service's keyset tokens are. */
+  const runToken = (row: RunModel) =>
+    btoa(JSON.stringify([row.queuedAtUtc, row.id]))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  /** Reads a token back to the queue time and id it continues after; `undefined` for one no page answered with. */
+  const readRunToken = (token: string): readonly [string, string] | undefined => {
+    try {
+      const keys: unknown = JSON.parse(atob(token.replace(/-/g, '+').replace(/_/g, '/')));
+      return Array.isArray(keys) &&
+        keys.length === 2 &&
+        typeof keys[0] === 'string' &&
+        !Number.isNaN(Date.parse(keys[0])) &&
+        typeof keys[1] === 'string'
+        ? [keys[0], keys[1]]
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  /**
+   * Pages a source's synthetic runs as `GET api/sources/{id}/runs` does: newest queued first, the id breaking a tie,
+   * filtered by pipeline and attention, with the source's counts per pipeline over the whole history.
+   */
+  const sourceRuns = (sourceId: string, params: URLSearchParams): Response => {
+    if (!sources.some((source) => source.id === sourceId))
+      return Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
+    const token = params.get('pageToken');
+    const after = token ? readRunToken(token) : undefined;
+    if (token && !after)
+      return Response.json(
+        { title: 'The page token is not valid; start again from the first page.', messageKey: 'PageTokenInvalid' },
+        { status: 400 },
+      );
+    const asked = params.has('pageSize') ? Number(params.get('pageSize')) : SourceRunLimits.default;
+    const size = Number.isFinite(asked)
+      ? Math.min(SourceRunLimits.max, Math.max(1, Math.trunc(asked)))
+      : SourceRunLimits.default;
+    const own = pipelines
+      .filter((pipeline) => pipeline.sourceId === sourceId)
+      .map((pipeline) => pipeline.id)
+      .sort();
+    const history = runs
+      .filter((row) => own.includes(row.pipelineId))
+      .map((row) => ({ ...row, needsAttention: needsAttention(row) }))
+      .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
+    const counted = own.map((pipelineId) => {
+      const rows = history.filter((row) => row.pipelineId === pipelineId);
+      return { pipelineId, all: rows.length, needsAttention: rows.filter((row) => row.needsAttention).length };
+    });
+    const pipelineId = params.get('pipelineId');
+    const attention = params.get('needsAttention');
+    const matching = history.filter(
+      (row) =>
+        (!pipelineId || row.pipelineId === pipelineId) &&
+        (attention === null || row.needsAttention === (attention === 'true')),
+    );
+    const rest = after
+      ? matching.filter((row) => row.queuedAtUtc < after[0] || (row.queuedAtUtc === after[0] && row.id < after[1]))
+      : matching;
+    const items = rest.slice(0, size);
+    const last = items[items.length - 1];
+    return reply({
+      items,
+      pageSize: size,
+      ...(rest.length > size && last ? { nextPageToken: runToken(last) } : {}),
+      totalCount: matching.length,
+      counts: {
+        all: history.length,
+        needsAttention: history.filter((row) => row.needsAttention).length,
+        pipelines: counted,
+      },
+    });
+  };
+
   /** Minutes in an ISO-8601 interval, for the next harvest. @internal */
   const minutesOf = (every?: string) => {
     const match = every?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
@@ -551,6 +811,7 @@ export function createDemoHarvestClient(): HarvestClient {
     runId: row.id,
     pipelineId: row.pipelineId,
     kind: row.kind,
+    ...(row.trigger ? { trigger: row.trigger } : {}),
     at: runAt(row),
     status: row.status as 'completed',
     ...(row.completionReason ? { reason: row.completionReason } : {}),
@@ -599,20 +860,24 @@ export function createDemoHarvestClient(): HarvestClient {
         subscribers: subscriptions.filter((row) => row.pipelineId === pipeline.id && row.state === 'active').length,
       };
     });
-    const lastHarvest = ownRuns.find((row) => row.kind === 'capture');
+    const details = ownRuns.filter((row) => DemoDetailsKinds.has(row.kind));
+    const lastHarvest = details[0];
+    const lastSuccessfulHarvest = details.find((row) => row.status === 'completed' || row.status === 'partial');
     const nextHarvestAt = sectionRows
       .map((row) => row.nextDueAt)
       .filter((value): value is string => !!value)
       .sort()[0];
     const host = health.get(source.id)!;
     const paused = !!host.pausedUntil && new Date(host.pausedUntil) > new Date();
-    const state = ownRuns.some((row) => row.status === 'queued' || row.status === 'running')
-      ? 'harvesting'
-      : paused || host.consecutiveFailures >= 3 || lastHarvest?.status === 'failed'
-        ? 'needsAttention'
-        : sectionRows.some((row) => row.harvesting)
-          ? 'healthy'
-          : 'idle';
+    const state = paused
+      ? 'needsAttention'
+      : ownRuns.some((row) => row.status === 'queued' || row.status === 'running')
+        ? 'harvesting'
+        : host.consecutiveFailures >= 3 || lastHarvest?.status === 'failed'
+          ? 'needsAttention'
+          : sectionRows.some((row) => row.harvesting)
+            ? 'healthy'
+            : 'idle';
     const today = new Date().toDateString();
     const fresh = posts.filter(
       (row) =>
@@ -630,6 +895,7 @@ export function createDemoHarvestClient(): HarvestClient {
       sourceState: source.state,
       permission: source.permission,
       ...(lastHarvest ? { lastHarvest: harvestOf(lastHarvest) } : {}),
+      ...(lastSuccessfulHarvest ? { lastSuccessfulHarvest: harvestOf(lastSuccessfulHarvest) } : {}),
       ...(nextHarvestAt ? { nextHarvestAt } : {}),
       processedCount: demoProcessedCount(sourcePosts(source.id)),
       newPostsDaily: [...(demo.history ?? Array.from({ length: 13 }, () => 0)), fresh],
@@ -638,10 +904,163 @@ export function createDemoHarvestClient(): HarvestClient {
     };
   };
 
+  const StageKinds = ['discover', 'harvest', 'process'] as const;
+  const FinishedStatuses: readonly RunModel['status'][] = [
+    'completed',
+    'partial',
+    'failed',
+    'cancelled',
+    'interrupted',
+  ];
+  const ActiveStatuses: readonly RunModel['status'][] = ['queued', 'running', 'paused'];
+  const demoStarted = Date.now();
+  const isAutomatic = (row: ScheduleModel) => row.enabled && row.mode !== 'manual' && row.stage?.disabled !== true;
+  /** When a stage schedule comes due: its stored time, else rolled forward from its newest run by its interval. */
+  const stageNextDue = (row: ScheduleModel, newest?: RunModel) => {
+    if (row.nextDueAtUtc) return row.nextDueAtUtc;
+    const every = minutesOf(row.every) * 60_000;
+    if (!every) return undefined;
+    const base = newest ? new Date(runAt(newest)).getTime() : demoStarted;
+    return new Date(base + Math.max(1, Math.ceil((Date.now() - base) / every)) * every).toISOString();
+  };
+  const SeverityOrder = { danger: 0, warning: 1 } as const;
+
+  /**
+   * Builds `GET api/sources/{id}/summary` from the demo's own runs, schedules, backlog and host health, as the service
+   * does: each available section's three stages, what needs the operator, and the days with any run or new post.
+   */
+  const summaryOf = (source: SourceModel): SourceSummaryModel => {
+    const own = pipelines.filter((pipeline) => pipeline.sourceId === source.id);
+    const ownRuns = runs
+      .filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId))
+      .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
+    const sections: SourceSummarySectionModel[] = own
+      .filter((pipeline) => source.state === 'active' && pipeline.state === 'active')
+      .map((pipeline) => ({
+        pipelineId: pipeline.id,
+        name: pipeline.name ?? source.handle,
+        ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
+        subscribers: subscriptions.filter((row) => row.pipelineId === pipeline.id && row.state === 'active').length,
+        stages: StageKinds.map((kind): SourceStageSummaryModel => {
+          const stageRuns = ownRuns.filter((row) => row.pipelineId === pipeline.id && row.kind === kind);
+          const last = stageRuns.find((row) => FinishedStatuses.includes(row.status));
+          const active = stageRuns.find((row) => ActiveStatuses.includes(row.status));
+          const driver = pipeline.schedules.find((row) => row.kind === kind && isAutomatic(row));
+          const nextDueAt = driver ? stageNextDue(driver, stageRuns[0]) : undefined;
+          const every = minutesOf(driver?.every) * 60_000;
+          return {
+            kind,
+            mode: driver ? 'scheduled' : 'onDemand',
+            ...(driver?.every ? { every: driver.every } : {}),
+            ...(last ? { lastRun: harvestOf(last) } : {}),
+            ...(active ? { activeRun: harvestOf(active) } : {}),
+            ...(nextDueAt ? { nextDueAt } : {}),
+            overdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
+            ...(kind === 'harvest' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
+          };
+        }),
+      }));
+
+    const attention: SourceAttentionModel[] = [];
+    for (const section of sections)
+      for (const stage of section.stages) {
+        const where = { pipelineId: section.pipelineId, stageKind: stage.kind };
+        const last = stage.lastRun;
+        const ended = last?.status as RunModel['status'] | undefined;
+        if (last && (ended === 'failed' || ended === 'cancelled' || ended === 'interrupted'))
+          attention.push({
+            kind: 'stageFailed',
+            severity: ended === 'failed' ? 'danger' : 'warning',
+            ...where,
+            at: last.at,
+            ...(last.reason ? { reason: last.reason } : {}),
+          });
+        if (stage.overdue)
+          attention.push({
+            kind: 'stageOverdue',
+            severity: 'warning',
+            ...where,
+            ...(stage.nextDueAt ? { at: stage.nextDueAt } : {}),
+          });
+        if (stage.kind === 'harvest' && (stage.pending ?? 0) > 0 && ended !== 'completed' && ended !== 'partial')
+          attention.push({ kind: 'backlog', severity: 'warning', ...where, count: stage.pending! });
+      }
+    const host = health.get(source.id)!;
+    const failedRuns = ownRuns.filter((row) => row.status === 'failed');
+    if (host.consecutiveFailures > 0)
+      attention.push({
+        kind: 'consecutiveFailures',
+        severity: host.consecutiveFailures >= 3 ? 'danger' : 'warning',
+        count: host.consecutiveFailures,
+        ...(failedRuns[0] ? { at: runAt(failedRuns[0]) } : {}),
+      });
+    if (host.pausedUntil && new Date(host.pausedUntil) > new Date())
+      attention.push({
+        kind: 'hostPaused',
+        severity: 'warning',
+        ...(host.pauseReason ? { reason: host.pauseReason } : {}),
+      });
+    const success = ownRuns.find(
+      (row) => DemoDetailsKinds.has(row.kind) && (row.status === 'completed' || row.status === 'partial'),
+    );
+    if (host.lastRefusal && (!success || host.lastRefusal.at > runAt(success)))
+      attention.push({
+        kind: 'refusal',
+        severity: 'danger',
+        at: host.lastRefusal.at,
+        reason: host.lastRefusal.outcome,
+      });
+    const week = Date.now() - 7 * 86_400_000;
+    const flagged = ownRuns.filter((row) => needsAttention(row) && new Date(runAt(row)).getTime() >= week);
+    if (flagged.length)
+      attention.push({ kind: 'runsNeedAttention', severity: 'warning', count: flagged.length, at: runAt(flagged[0]!) });
+    const ordered = attention
+      .map((row, index) => ({ row, index }))
+      .sort(
+        (a, b) =>
+          SeverityOrder[a.row.severity] - SeverityOrder[b.row.severity] ||
+          (b.row.at ?? '').localeCompare(a.row.at ?? '') ||
+          a.index - b.index,
+      )
+      .map(({ row }) => row);
+
+    const since = Date.now() - 371 * 86_400_000;
+    const days = new Map<
+      string,
+      { runs: Partial<Record<(typeof StageKinds)[number], number>>; failed: number; newPosts: number }
+    >();
+    const dayOf = (value: string) => {
+      const key = new Date(value).toISOString().slice(0, 10);
+      let entry = days.get(key);
+      if (!entry) days.set(key, (entry = { runs: {}, failed: 0, newPosts: 0 }));
+      return entry;
+    };
+    for (const row of ownRuns) {
+      if (!row.finishedAtUtc || new Date(row.finishedAtUtc).getTime() < since) continue;
+      const entry = dayOf(row.finishedAtUtc);
+      const kind = StageKinds.find((stage) => stage === row.kind);
+      if (kind) entry.runs[kind] = (entry.runs[kind] ?? 0) + 1;
+      if (row.status === 'failed') entry.failed += 1;
+    }
+    for (const row of posts)
+      if (
+        own.some((pipeline) => pipeline.id === row.pipelineId) &&
+        new Date(row.post.firstSeenAtUtc).getTime() >= since
+      )
+        dayOf(row.post.firstSeenAtUtc).newPosts += 1;
+
+    return {
+      sourceId: source.id,
+      sections,
+      attention: ordered,
+      days: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, entry]) => ({ day, ...entry })),
+    };
+  };
+
   const sourcePosts = (itemId: string) =>
     posts
       .filter((row) => pipelines.some((pipeline) => pipeline.id === row.pipelineId && pipeline.sourceId === itemId))
-      .map(({ post: row, pipelineId, startsAt, endsAt }) => ({
+      .map(({ post: row, pipelineId, startsAt, endsAt, goneAt }) => ({
         postId: row.id,
         title: row.base.title,
         kind: row.base.kind ?? 'post',
@@ -654,73 +1073,176 @@ export function createDemoHarvestClient(): HarvestClient {
         ...(endsAt ? { endsAt } : {}),
         ...(row.base.postedAt ? { postedAt: row.base.postedAt.value } : {}),
         ...(row.base.language ? { language: row.base.language.code } : {}),
+        venue: row.base.location?.mentions.find((mention) => mention.kind === 'venue')?.text,
+        city: row.base.location?.mentions.find((mention) => mention.kind === 'city')?.text,
         url: row.links[0]?.url,
-        ...(row.base.media?.some((item) => item.kind === 'image')
-          ? { imageUrl: row.base.media.find((item) => item.kind === 'image')!.url }
-          : {}),
+        imageUrl: row.base.media?.find((item) => item.kind === 'image')?.url,
+        imageUrls: row.base.media?.filter((item) => item.kind === 'image').map((item) => item.url),
+        text: row.base.text,
+        goneAt,
       }));
 
-  function queryPosts(sourceId: string, query: SourcePostQuery) {
-    const search = query.search?.trim().toLowerCase() ?? '';
-    const active = Object.entries(query.filters ?? {});
-    const searched = sourcePosts(sourceId).filter(
-      (post) => (!query.postId || post.postId === query.postId) && (post.title ?? '').toLowerCase().includes(search),
-    );
-    const ageDays = (firstSeenAt: string) => (Date.now() - Date.parse(firstSeenAt)) / 86_400_000;
-    const choices = [
-      {
-        key: 'section',
-        label: 'Harvest section',
-        options: pipelines
-          .filter((p) => p.sourceId === sourceId)
-          .map((p) => ({ value: p.id, label: p.name ?? 'Section' })),
-      },
-      {
-        key: 'kind',
-        label: 'Post type',
-        options: [...new Set(searched.map((post) => post.kind))].map((kind) => ({
-          value: kind,
-          label: kind === 'event' ? 'Events' : 'Others',
-        })),
-      },
-      {
-        key: 'harvested',
-        label: 'First harvested',
-        options: [
-          { value: '1', label: 'Last 24 hours' },
-          { value: '7', label: 'Last 7 days' },
-          { value: '30', label: 'Last 30 days' },
-        ],
-      },
-    ];
-    function match(post: (typeof searched)[number], key: string, value: string) {
-      if (key === 'section') return post.pipelineId === value;
-      if (key === 'kind') return post.kind === value;
-      return key === 'harvested' && ageDays(post.firstSeenAt) <= Number(value);
+  /** The general filter facts of a source's post: what `type`, `section`, `language` and `availability` read. */
+  interface FilterRow {
+    postId: string;
+    title: string;
+    text: string;
+    type: string;
+    section?: string;
+    language?: string;
+    availability: 'live' | 'gone';
+    postedAt?: string;
+    firstSeenAt: string;
+    goneAt?: string;
+  }
+  const filterRowOf = (post: ReturnType<typeof sourcePosts>[number]): FilterRow => ({
+    postId: post.postId,
+    title: post.title ?? '',
+    text: post.text ?? '',
+    type: post.kind,
+    section: post.pipelineId,
+    language: post.language,
+    availability: post.state === 'gone' ? 'gone' : 'live',
+    postedAt: post.postedAt,
+    firstSeenAt: post.firstSeenAt,
+    goneAt: post.goneAt,
+  });
+  /** One value list for both tabs, in a fixed order; a kind outside it follows. */
+  const typeLabels: Readonly<Record<string, string>> = {
+    event: 'Event',
+    listing: 'Listing',
+    news: 'News',
+    article: 'Article',
+    post: 'Post',
+  };
+  const languageLabel = (code: string) => {
+    try {
+      return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+    } catch {
+      return code;
     }
-    const hits = searched.filter((post) => active.every(([key, value]) => match(post, key, value)));
+  };
+
+  /**
+   * The contract's general query over synthetic rows: search over title and text, OR within a key and AND across keys,
+   * the three sorts, and facets that count the search and every selection but their own, zero counts kept.
+   */
+  function filterQuery<Item>(
+    sourceId: string,
+    entries: readonly { row: FilterRow; item: Item }[],
+    query: SourcePostQuery,
+  ) {
+    const search = query.search?.trim().toLowerCase().slice(0, 200) ?? '';
+    const known = ['type', 'section', 'language', 'availability'] as const;
+    const chosen = Object.entries(query.filters ?? {}).filter(
+      (entry): entry is [string, readonly string[]] => Array.isArray(entry[1]) && entry[1].length > 0,
+    );
+    const ignored = chosen.map(([key]) => key).filter((key) => !(known as readonly string[]).includes(key));
+    const active = chosen.filter(([key]) => (known as readonly string[]).includes(key));
+    const valueOf = (row: FilterRow, key: string) =>
+      key === 'type'
+        ? row.type
+        : key === 'section'
+          ? row.section
+          : key === 'language'
+            ? row.language
+            : row.availability;
+    const searched = entries.filter(
+      ({ row }) =>
+        (!query.postId || row.postId === query.postId) &&
+        (search === '' || `${row.title}\n${row.text}`.toLowerCase().includes(search)),
+    );
+    const passes = (row: FilterRow, skip?: string) =>
+      active.every(([key, values]) => key === skip || values.includes(valueOf(row, key) ?? ''));
+    const hits = searched.filter(({ row }) => passes(row));
+    const time = (value?: string) => (value ? Date.parse(value) : NaN);
+    const posted = (row: FilterRow) => {
+      const at = time(row.postedAt);
+      return Number.isFinite(at) ? at : time(row.firstSeenAt);
+    };
+    const sort = query.sort ?? 'posted';
+    hits.sort(({ row: a }, { row: b }) => {
+      if (sort === 'harvested') return time(b.firstSeenAt) - time(a.firstSeenAt);
+      if (sort === 'deleted') {
+        const goneA = a.availability === 'gone' ? time(a.goneAt) || 0 : -Infinity;
+        const goneB = b.availability === 'gone' ? time(b.goneAt) || 0 : -Infinity;
+        if (goneA !== goneB) return goneB > goneA ? 1 : -1;
+      }
+      return posted(b) - posted(a);
+    });
+    const rows = entries.map(({ row }) => row);
+    const selectedOf = (key: string) => active.find(([chosenKey]) => chosenKey === key)?.[1] ?? [];
+    const withSelected = (key: string, options: { value: string; label: string }[]) => [
+      ...options,
+      ...selectedOf(key)
+        .filter((value) => !options.some((option) => option.value === value))
+        .map((value) => ({ value, label: value })),
+    ];
+    const optionsOf: Record<(typeof known)[number], { value: string; label: string }[]> = {
+      type: [
+        ...Object.entries(typeLabels).map(([value, label]) => ({ value, label })),
+        ...[...new Set(rows.map((row) => row.type))]
+          .filter((value) => !(value in typeLabels))
+          .map((value) => ({ value, label: value })),
+      ],
+      section: pipelines
+        .filter((pipeline) => pipeline.sourceId === sourceId)
+        .map((pipeline) => ({ value: pipeline.id, label: pipeline.name ?? 'Section' })),
+      language: [...new Set(rows.flatMap((row) => (row.language ? [row.language] : [])))]
+        .sort()
+        .map((value) => ({ value, label: languageLabel(value) })),
+      availability: [
+        { value: 'live', label: 'Live' },
+        { value: 'gone', label: 'Gone' },
+      ],
+    };
     const offset = Number(query.cursor ?? 0);
     const limit = query.limit ?? 30;
     const end = offset + limit;
     return {
-      items: hits.slice(offset, end),
+      items: hits.slice(offset, end).map(({ item }) => item),
       nextCursor: end < hits.length ? String(end) : null,
-      total: hits.length,
-      searchTotal: searched.length,
+      matched: hits.length,
+      total: entries.length,
+      ignored,
       defaultPageSize: 30,
       maxPageSize: 90,
-      facets: choices.map((facet) => ({
-        ...facet,
-        options: facet.options.map((option) => ({
+      facets: known.map((key) => ({
+        key,
+        options: withSelected(key, optionsOf[key]).map((option) => ({
           ...option,
-          count: searched.filter(
-            (post) =>
-              match(post, facet.key, option.value) &&
-              active.every(([key, value]) => key === facet.key || match(post, key, value)),
-          ).length,
+          count: searched.filter(({ row }) => valueOf(row, key) === option.value && passes(row, key)).length,
         })),
       })),
     };
+  }
+
+  function queryPosts(sourceId: string, query: SourcePostQuery) {
+    return filterQuery(
+      sourceId,
+      sourcePosts(sourceId).map((post) => {
+        const item: Partial<typeof post> = { ...post };
+        delete item.text;
+        delete item.goneAt;
+        return { row: filterRowOf(post), item: item as SourcePostModel };
+      }),
+      query,
+    );
+  }
+
+  /** The processed posts under the same general query; each reads its filter facts from its saved post. */
+  function queryProcessed(sourceId: string, query: SourcePostQuery) {
+    const saved = sourcePosts(sourceId);
+    const rowsById = new Map(saved.map((post) => [post.postId, filterRowOf(post)]));
+    const processed = demoProcessedPage(saved, new URLSearchParams({ limit: String(saved.length + 1) })).items;
+    return filterQuery(
+      sourceId,
+      processed.flatMap((item) => {
+        const row = rowsById.get(item.postId);
+        return row ? [{ row, item }] : [];
+      }),
+      query,
+    );
   }
 
   /** The AI's synthetic reading of Afisha.uz and the entities it found, built on first use. */
@@ -753,8 +1275,11 @@ export function createDemoHarvestClient(): HarvestClient {
         const details = demoProcessedPost(sourcePosts(itemId), path[4]);
         return details ? reply(details) : missing();
       }
-      if (resource === 'sources' && itemId && path[3] === 'processed')
-        return reply(demoProcessedPage(sourcePosts(itemId), url.searchParams));
+      if (resource === 'sources' && itemId && path[3] === 'runs') return sourceRuns(itemId, url.searchParams);
+      if (resource === 'sources' && itemId && path[3] === 'summary') {
+        const source = sources.find((row) => row.id === itemId);
+        return source ? reply(summaryOf(source)) : missing();
+      }
       if (resource === 'entities') {
         if (!inContainer) return missing();
         const data = entitiesOf();
@@ -820,6 +1345,7 @@ export function createDemoHarvestClient(): HarvestClient {
                   process: { batchSize: 20 },
                 }[kind],
               operationKeys: operations[kind],
+              ...(kind === 'harvest' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
               ...(kind === 'process'
                 ? {
                     processorKeys: ['saved-reading@1', 'rental-terms@1'],
@@ -851,7 +1377,7 @@ export function createDemoHarvestClient(): HarvestClient {
         }
         const visible = runs.filter((row) => row.pipelineId === url.searchParams.get('pipelineId'));
         for (const row of visible) {
-          if (!['queued', 'running'].includes(row.status)) continue;
+          if (!['queued', 'running'].includes(row.status) || heldRuns.has(row.id)) continue;
           const stage = (stages.get(row.id) ?? 0) + 1;
           stages.set(row.id, stage);
           Object.assign(
@@ -861,7 +1387,11 @@ export function createDemoHarvestClient(): HarvestClient {
               : { status: 'completed', finishedAtUtc: now(), captured: 0, discovered: 12, unchanged: 12, pages: 2 },
           );
         }
-        return reply(visible);
+        const limit = Number(url.searchParams.get('limit') ?? 50);
+        const before = url.searchParams.get('before');
+        visible.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
+        const cursor = before ? visible.findIndex((run) => run.id === before) : -1;
+        return reply(visible.slice(cursor + 1, cursor + 1 + limit));
       }
       if (resource === 'subscriptions' && itemId && path[3] === 'events') {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();
@@ -876,6 +1406,8 @@ export function createDemoHarvestClient(): HarvestClient {
     }
     if (method === 'POST' && resource === 'sources' && itemId && path[3] === 'posts' && path[4] === 'query')
       return demoOf(itemId) ? reply(queryPosts(itemId, body)) : missing();
+    if (method === 'POST' && resource === 'sources' && itemId && path[3] === 'processed' && path[4] === 'query')
+      return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
     if (method === 'POST' && resource === 'sources' && itemId === 'groups') {
       const name = String(body.name ?? '').trim();
       const existing = groups.find((group) => group.name.toLowerCase() === name.toLowerCase());
@@ -1004,6 +1536,7 @@ export function createDemoHarvestClient(): HarvestClient {
         containerId: pipeline.containerId,
         pipelineId: pipeline.id,
         kind: (body.kind ?? 'capture') as RunModel['kind'],
+        trigger: 'manual',
         status: 'queued',
         queuedAtUtc: now(),
         captured: 0,

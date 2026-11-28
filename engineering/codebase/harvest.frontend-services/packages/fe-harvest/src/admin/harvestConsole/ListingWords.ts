@@ -1,6 +1,44 @@
 import type { ListingMoney, ListingProjection, SourceListingSummary } from '../../contracts';
 
 const NumberOf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+/** Every stated decimal, thousands always grouped: a card price is never rounded. */
+const AmountOf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 20, useGrouping: true });
+const CurrencyNames = new Intl.DisplayNames(undefined, { type: 'currency', fallback: 'code' });
+/** OLX states USD prices in its own `UYE` (у.е.) code; its JSON-LD names the same amount USD. */
+const CurrencyAliases: Readonly<Record<string, string>> = { UYE: 'USD' };
+/** The suffixes a district name carries, which a card pill drops: Russian `район`, Uzbek `tumani`. */
+const DistrictSuffix = /\s+(?:район|tumani)$/i;
+
+/** The card's word for a price the source states with no number. */
+export const NegotiableWord = 'Negotiable';
+
+/**
+ * The general category a Posts card labels a listing with, in place of its offer: listing summaries exist only for
+ * housing, and publishers do not get the category wrong as they do rent or sale.
+ */
+export const ListingCategoryWord = 'Real estate';
+
+/** The price a listing card can state exactly, or the word for a price stated with no number. */
+export type CardPrice =
+  | {
+      readonly kind: 'amount';
+      /** The ISO code, with OLX's `UYE` read as the USD it stands for. */
+      readonly currency: string;
+      /** The amount with grouped thousands and every stated decimal. */
+      readonly amount: string;
+      /** The basis and period after the amount, such as `m² / month`. */
+      readonly per?: string;
+      /** The whole price on one line, for the pill's `title`. */
+      readonly title: string;
+    }
+  | { readonly kind: 'negotiable'; readonly title: string };
+
+/** One place pill on a card: the short text it shows and the full name it carries in `title`. */
+export interface PlacePill {
+  readonly key: 'district' | 'city';
+  readonly text: string;
+  readonly title: string;
+}
 
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -25,7 +63,42 @@ export function listPriceOf(value?: ListingMoney, period?: string) {
     else if (isNumber(value.min) && !isNumber(value.max)) text = `From ${withCurrency(value.min)}`;
     else if (isNumber(value.max) && !isNumber(value.min)) text = `Up to ${withCurrency(value.max)}`;
   }
-  return text && period ? `${text} / ${period}` : text;
+  return text && [text, priceBasisOf(value.basis), period].filter(Boolean).join(' / ');
+}
+
+/**
+ * The card's price: one stated amount with a known currency, or `Negotiable` for a price with no number. A range or a
+ * "from" price, and an amount with no currency, stay off the card; the post page keeps them.
+ */
+export function cardPriceOf(value?: ListingMoney, period?: string): CardPrice | undefined {
+  if (!value) return undefined;
+  if (!isNumber(value.amount))
+    return isNumber(value.min) || isNumber(value.max) ? undefined : { kind: 'negotiable', title: NegotiableWord };
+  const currency = currencyCodeOf(value.currency);
+  if (!currency) return undefined;
+  const amount = AmountOf.format(value.amount);
+  const per = [priceBasisOf(value.basis), period].filter(Boolean).join(' / ') || undefined;
+  return { kind: 'amount', currency, amount, per, title: [`${amount} ${currency}`, per].filter(Boolean).join(' / ') };
+}
+
+/** The upper-case ISO code of a stated currency, with a provider alias read as the code it stands for. */
+export function currencyCodeOf(currency?: string) {
+  const code = currency?.trim().toUpperCase();
+  return code ? (CurrencyAliases[code] ?? code) : undefined;
+}
+
+/** The currency's name in the reader's language, such as `US Dollar`; an unknown code names itself. */
+export function currencyNameOf(currency: string) {
+  const code = currencyCodeOf(currency) ?? currency;
+  try {
+    return CurrencyNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export function priceBasisOf(basis?: string) {
+  return basis === 'per-square-meter' ? 'm²' : undefined;
 }
 
 export function floorOf(floor?: number, floors?: number) {
@@ -38,15 +111,58 @@ export function areaOf(value?: number) {
 }
 
 export function factsOf(listing: SourceListingSummary) {
+  const { floor, buildingFloors, space } = listing;
+  const floorConflict = isNumber(floor) && isNumber(buildingFloors) && floor > buildingFloors;
+  const subtype = commercialKindOf(space?.commercialKind);
   return [
+    space?.use === 'commercial' && subtype ? undefined : spaceUseOf(space?.use),
+    subtype,
     isNumber(listing.rooms) ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}` : undefined,
     areaOf(listing.totalAreaM2),
-    floorOf(listing.floor, listing.buildingFloors),
+    wordOf(space?.level) ?? (floorConflict ? 'Check floor' : floorOf(floor, buildingFloors)),
   ].filter((item): item is string => !!item);
+}
+
+export function spaceUseOf(use?: string) {
+  return use === 'mixed' ? 'Mixed use' : wordOf(use);
+}
+
+export function commercialKindOf(kind?: string) {
+  return kind === 'food-service' ? 'Food service' : wordOf(kind);
+}
+
+export function listingOfferOf(transaction?: string) {
+  switch (transaction) {
+    case 'rent':
+      return 'For rent';
+    case 'sale':
+      return 'For sale';
+    case 'exchange':
+      return 'For exchange';
+    case 'rent-or-sale':
+      return 'Rent or sale';
+    case 'rent-to-own':
+      return 'Rent to own';
+  }
 }
 
 export function placeOfListing(listing: Pick<SourceListingSummary, 'city' | 'district'>) {
   return [...new Set([listing.district, listing.city].filter(Boolean))].join(' · ');
+}
+
+/** A district without its `район` / `tumani` suffix: `Мирабадский район` reads `Мирабадский`. */
+export function districtNameOf(district?: string) {
+  return district?.trim().replace(DistrictSuffix, '').trim() || undefined;
+}
+
+/** The district and the city as two pills, each only when stated, and the city once when both name the same place. */
+export function placePillsOf(listing: Pick<SourceListingSummary, 'city' | 'district'>): PlacePill[] {
+  const district = districtNameOf(listing.district);
+  const city = listing.city?.trim() || undefined;
+  return [
+    district ? { key: 'district' as const, text: district, title: listing.district!.trim() } : undefined,
+    city && city !== district ? { key: 'city' as const, text: city, title: city } : undefined,
+  ].filter((pill): pill is PlacePill => !!pill);
 }
 
 export function wordOf(value?: string) {

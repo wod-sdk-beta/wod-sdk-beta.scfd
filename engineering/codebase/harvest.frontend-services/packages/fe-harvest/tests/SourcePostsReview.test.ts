@@ -50,18 +50,21 @@ const post = (id: string, extra: Partial<SourcePostModel> = {}): SourcePostModel
 });
 const page = (items: SourcePostModel[], extra: Partial<SourcePostPage> = {}): SourcePostPage => ({
   items,
+  matched: items.length,
   total: items.length,
-  searchTotal: items.length,
   nextCursor: null,
   defaultPageSize: 2,
   maxPageSize: 6,
   facets: [
-    { key: 'kind', label: 'Kind', options: [{ value: 'event', label: 'Events', count: items.length }] },
-    { key: 'language', label: 'Language', options: [{ value: 'ru', label: 'Russian', count: items.length }] },
+    { key: 'type', options: [{ value: 'event', label: 'Event', count: items.length }] },
+    { key: 'section', options: [{ value: 'concerts', label: 'Concerts', count: items.length }] },
+    { key: 'language', options: [{ value: 'ru', label: 'Russian', count: items.length }] },
     {
-      key: 'eventTiming',
-      label: 'Event timing',
-      options: [{ value: 'upcoming', label: 'Upcoming', count: items.length }],
+      key: 'availability',
+      options: [
+        { value: 'live', label: 'Live', count: items.length },
+        { value: 'gone', label: 'Gone', count: 0 },
+      ],
     },
   ],
   ...extra,
@@ -74,6 +77,7 @@ beforeEach(() => {
     client: shallowRef({}),
     containerId: ref('container-1'),
     querySourcePosts: vi.fn().mockResolvedValue(ok(page([post('one')]))),
+    reportReadFailure: vi.fn(),
     navigation: shallowRef({ href: () => '/post', go: vi.fn() }),
     sectionLabel: () => 'Concerts',
     sectionParts: () => ({ name: 'Concerts', locale: 'ru' }),
@@ -82,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) if (wrapper.exists()) wrapper.unmount();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function mountPages(current = shallowRef(source())) {
@@ -95,7 +100,9 @@ function mountPages(current = shallowRef(source())) {
           h(
             'div',
             { ref: list },
-            result.posts.value.map((item) => h('p', { key: item.postId }, item.title)),
+            result.loader.rows.value.map((row) =>
+              h('p', { key: row.key, ...result.loader.itemAttrs(row.index) }, row.item?.title),
+            ),
           ),
         ]);
     },
@@ -104,6 +111,7 @@ function mountPages(current = shallowRef(source())) {
   wrappers.push(wrapper);
   return { wrapper, result, current };
 }
+const idsOf = (result: ReturnType<typeof useSourcePostPages>) => result.loader.items.value.map((item) => item.postId);
 
 describe('remembered post browsing', () => {
   it('isolates source-gallery browsing when a different connection opens the same container', () => {
@@ -117,13 +125,19 @@ describe('remembered post browsing', () => {
     expect(saved.value.collapsed.size).toBe(0);
   });
 
-  it('restores filters, search, loaded posts and scroll after leaving the post list', async () => {
+  it('restores filters, search, loaded posts and scroll after leaving the post list, then refreshes the head', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // The list's top follows its scroller, so the loader can read how far the reader scrolled.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const scroller = this.parentElement?.tagName === 'SECTION' ? this.parentElement : undefined;
+      const top = scroller ? -scroller.scrollTop : 0;
+      return { top, bottom: top + 1000, height: 1000, left: 0, right: 0, width: 0, x: 0, y: top } as DOMRect;
+    });
     query().mockImplementation(async (_id, selection) =>
       ok(
         page([post(selection.cursor ? 'two' : 'one')], {
+          matched: 2,
           total: 2,
-          searchTotal: 2,
           nextCursor: selection.cursor ? null : 'next',
         }),
       ),
@@ -133,26 +147,31 @@ describe('remembered post browsing', () => {
     first.result.search.value = 'Concert';
     await vi.advanceTimersByTimeAsync(250);
     await flushPromises();
-    first.result.setFilter('eventTiming', 'upcoming');
+    first.result.setFilter('availability', ['live']);
     await flushPromises();
-    await first.result.loadMore(undefined, true);
+    await first.result.loader.showMore();
     first.wrapper.element.scrollTop = 285;
+    first.wrapper.element.dispatchEvent(new Event('scroll'));
+    await vi.waitFor(() => expect(first.result.loader.snapshot().scrollOffset).toBe(285));
     first.wrapper.unmount();
     const count = query().mock.calls.length;
     const second = mountPages();
     await flushPromises();
-    expect(query()).toHaveBeenCalledTimes(count);
     expect(second.result.search.value).toBe('Concert');
-    expect(second.result.filters.value).toEqual({ eventTiming: 'upcoming' });
-    expect(second.result.posts.value.map((item) => item.postId)).toEqual(['one', 'two']);
-    expect(second.result.browsing.value).toBe(true);
+    expect(second.result.filters.value).toEqual({ availability: ['live'] });
+    expect(idsOf(second.result)).toEqual(['one', 'two']);
+    expect(second.result.loader.state.value).toBe('end');
     expect(second.wrapper.element.scrollTop).toBe(285);
+    // The return is the refresh on open: one head read, no continuation and no first-page reload.
+    expect(query()).toHaveBeenCalledTimes(count + 1);
+    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Concert', filters: { availability: ['live'] } });
+    expect(query().mock.calls.at(-1)?.[1].cursor).toBeUndefined();
   });
 
   it('isolates remembered results by source, container and connection', async () => {
     const first = mountPages();
     await flushPromises();
-    first.result.setFilter('kind', 'event');
+    first.result.setFilter('type', ['event']);
     await flushPromises();
     first.wrapper.unmount();
 
@@ -174,52 +193,77 @@ describe('remembered post browsing', () => {
     expect(otherConnection.result.filters.value).toEqual({});
   });
 
-  it('keeps the grid during search and recovers a failed update without losing results', async () => {
+  it('waits out the search debounce, settles a failed search unavailable with one notice, and a refresh recovers', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { result } = mountPages();
     await flushPromises();
-    query().mockResolvedValueOnce(ResultExtensions.fail(ApiFailureFactory.create('transport')));
+    const failure = ApiFailureFactory.create('transport');
+    query().mockResolvedValueOnce(ResultExtensions.fail(failure));
     result.search.value = 'Missing';
-    expect(result.state.value).toBe('ready');
-    expect(result.updating.value).toBe(true);
-    expect(result.posts.value[0]?.postId).toBe('one');
+    expect(idsOf(result)).toEqual(['one']);
     await vi.advanceTimersByTimeAsync(250);
     await flushPromises();
-    expect(result.refreshFailed.value).toBe(true);
-    expect(result.state.value).toBe('ready');
-    expect(result.posts.value[0]?.postId).toBe('one');
+    expect(result.loader.state.value).toBe('unavailable');
+    expect(result.loader.region.value.error).not.toBeNull();
+    expect(session.reportReadFailure).toHaveBeenCalledTimes(1);
+    expect(session.reportReadFailure).toHaveBeenCalledWith("Could not load this source's posts.", failure);
     query().mockResolvedValueOnce(ok(page([post('updated')])));
-    result.retry();
-    await flushPromises();
-    expect(result.refreshFailed.value).toBe(false);
-    expect(result.updating.value).toBe(false);
-    expect(result.posts.value[0]?.postId).toBe('updated');
+    await result.loader.refresh();
+    expect(result.loader.state.value).toBe('end');
+    expect(idsOf(result)).toEqual(['updated']);
+    expect(query().mock.calls.at(-1)?.[1].search).toBe('Missing');
   });
 
-  it('announces updates after continuation without replacing the loaded results', async () => {
-    query().mockResolvedValueOnce(ok(page([post('one')], { total: 2, nextCursor: 'next' })));
-    query().mockResolvedValueOnce(ok(page([post('two')], { total: 2 })));
+  it('refreshes the head on a new harvest and keeps the continued pages, holding the arrival behind the pill', async () => {
+    query().mockResolvedValueOnce(ok(page([post('one')], { matched: 2, total: 2, nextCursor: 'next' })));
+    query().mockResolvedValueOnce(ok(page([post('two')], { matched: 2, total: 2 })));
     const { result, current } = mountPages();
     await flushPromises();
-    await result.loadMore(undefined, true);
-    query().mockResolvedValueOnce(ok(page([post('new'), post('one')], { total: 3 })));
+    await result.loader.showMore();
+    query().mockResolvedValueOnce(ok(page([post('new'), post('one')], { matched: 3, total: 3 })));
     current.value = source('source-1', 'run-2');
     await flushPromises();
-    expect(result.updatesAvailable.value).toBe(true);
-    expect(result.posts.value.map((item) => item.postId)).toEqual(['one', 'two']);
-    query().mockResolvedValueOnce(ok(page([post('new'), post('one')], { total: 3 })));
-    result.retry();
+    expect(query().mock.calls.at(-1)?.[1].cursor).toBeUndefined();
+    expect(idsOf(result)).toEqual(['one', 'two']);
+    expect(result.loader.pendingCount.value).toBe(1);
+    expect(result.loader.total.value).toBe(3);
+    await result.loader.showPending();
+    expect(idsOf(result)).toEqual(['new', 'one', 'two']);
+  });
+
+  it('refreshes the head when a section’s last run moves to a finished process run, not on an unchanged refresh', async () => {
+    const run = (runId: string, status: 'running' | 'completed') => ({
+      runId,
+      pipelineId: 'pipeline-1',
+      kind: 'process',
+      status,
+      at: '2026-11-17T00:00:00Z',
+      newPosts: 0,
+      found: 0,
+    });
+    const withRun = (runId: string, status: 'running' | 'completed') =>
+      ({
+        ...source(),
+        sections: [{ pipelineId: 'pipeline-1', lastRun: run(runId, status) }],
+      }) as unknown as SourceOverviewModel;
+    const { current } = mountPages(shallowRef(withRun('process-1', 'completed')));
     await flushPromises();
-    expect(result.updatesAvailable.value).toBe(false);
-    expect(result.posts.value.map((item) => item.postId)).toEqual(['new', 'one']);
+    const calls = query().mock.calls.length;
+    current.value = withRun('process-1', 'completed');
+    await flushPromises();
+    expect(query()).toHaveBeenCalledTimes(calls);
+    current.value = withRun('process-2', 'completed');
+    await flushPromises();
+    expect(query()).toHaveBeenCalledTimes(calls + 1);
+    expect(query().mock.calls.at(-1)?.[1].cursor).toBeUndefined();
   });
 
   it('keeps the offset and the load in flight when a refresh replaces the same source', async () => {
-    query().mockResolvedValueOnce(ok(page([post('one')], { total: 2, nextCursor: 'next' })));
+    query().mockResolvedValueOnce(ok(page([post('one')], { matched: 2, total: 2, nextCursor: 'next' })));
     const { wrapper, result, current } = mountPages();
     await flushPromises();
     query().mockImplementationOnce(() => new Promise(() => undefined));
-    void result.loadMore(undefined, true);
+    void result.loader.showMore();
     const signal = query().mock.calls.at(-1)?.[2];
     wrapper.element.scrollTop = 120;
     // The console's periodic refresh hands the tab a new overview object for the same source.
@@ -227,7 +271,8 @@ describe('remembered post browsing', () => {
     wrapper.element.scrollTop = 150;
     await flushPromises();
     expect(signal?.aborted).toBe(false);
-    expect(result.appending.value).toBe(true);
+    expect(result.loader.isLoadingNext.value).toBe(true);
+    expect(query()).toHaveBeenCalledTimes(2);
     expect(wrapper.element.scrollTop).toBe(150);
   });
 
@@ -241,50 +286,88 @@ describe('remembered post browsing', () => {
           finish = resolve;
         }),
     );
-    result.setFilter('kind', 'event');
+    result.setFilter('type', ['event']);
     const signal = query().mock.calls.at(-1)?.[2];
     query().mockResolvedValueOnce(ok(page([post('current')])));
-    result.setFilter('eventTiming', 'upcoming');
+    result.setFilter('availability', ['live']);
     await flushPromises();
     expect(signal?.aborted).toBe(true);
     finish(ok(page([post('obsolete')])));
     await flushPromises();
-    expect(result.posts.value[0]?.postId).toBe('current');
-    expect(result.displayedFilters.value).toEqual({ kind: 'event', eventTiming: 'upcoming' });
+    expect(idsOf(result)).toEqual(['current']);
+    expect(result.displayedFilters.value).toEqual({ type: ['event'], availability: ['live'] });
   });
 });
 
 describe('post list review refinements', () => {
-  it('shows removable advanced constraints, the matched count pill and the single language', async () => {
+  /** The summary's count as a wide container reads it; the compact `1 / 4` sits beside it, hidden by a query. */
+  const countOf = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.get('[data-filter-summary-count] > span > span').text();
+
+  it('ends the filter bar with the summary: the match count, the advanced filters button and removable chips', async () => {
+    query().mockResolvedValue(ok(page([post('one')], { total: 4 })));
     const wrapper = mount(SourcePostsTab, {
       props: { source: { ...source(), postCount: 4 }, view: 'cards' },
       attachTo: document.body,
     });
     wrappers.push(wrapper);
     await flushPromises();
-    const vm = wrapper.vm as unknown as { setFilter(key: string, value: string | null): void };
-    vm.setFilter('eventTiming', 'upcoming');
+    const bar = wrapper.get('[data-source-filter-bar]');
+    const row = bar.get('[role="group"][aria-label="Filter posts"]');
+    expect(row.element.lastElementChild?.lastElementChild).toBe(wrapper.get('[data-filter-summary]').element);
+    expect(bar.classes()).toContain('@container');
+    await wrapper.get('[data-filter-summary-filters]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('[role="status"]').text()).toBe('1 of 4');
+    await wrapper.get('[data-filter-option="live"]').trigger('click');
+    await flushPromises();
+    expect(query().mock.calls.at(-1)?.[1].filters).toEqual({ availability: ['live'] });
+    expect(countOf(wrapper)).toBe('1 of 4');
+    expect(wrapper.get('[data-filter-summary-filters]').attributes('aria-label')).toBe('Filters (1)');
     expect(wrapper.text()).not.toContain('1 post ·');
-    const remove = wrapper.get('button[aria-label="Remove Event timing: Upcoming filter"]');
+    const remove = wrapper.get('button[aria-label="Remove Availability: Live filter"]');
     await remove.trigger('click');
     await flushPromises();
     expect(query().mock.calls.at(-1)?.[1].filters).toEqual({});
+    expect(wrapper.find('button[aria-label="Remove Availability: Live filter"]').exists()).toBe(false);
     expect(wrapper.find('ul[aria-label="Posts"] [aria-label="Russian"]').exists()).toBe(false);
-    expect(wrapper.find('button[aria-label="Language"]').exists()).toBe(false);
   });
 
-  it('shows no count pill while nothing narrows the list, and `Updating…` while a filter reloads', async () => {
+  it('opens the advanced filters from the summary and badges the panel values in effect, the type and search apart', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const wrapper = mount(SourcePostsTab, {
       props: { source: { ...source(), postCount: 4 }, view: 'cards' },
       attachTo: document.body,
     });
     wrappers.push(wrapper);
     await flushPromises();
-    const status = () => wrapper.get('span[role="status"][aria-live="polite"]');
-    expect(status().text()).toBe('');
-    expect(wrapper.text()).not.toMatch(/\d+ posts?\b/);
+    await wrapper.get('[data-filter-summary-filters]').trigger('click');
+    await flushPromises();
+    for (const name of ['Section', 'Availability'])
+      expect(wrapper.find(`[role="group"][aria-label="${name}"]`).exists()).toBe(true);
+    await wrapper.get('[data-filter-option="event"]').trigger('click');
+    await wrapper.get('[data-filter-option="concerts"]').trigger('click');
+    await wrapper.get('[data-filter-option="live"]').trigger('click');
+    await wrapper.get('input[aria-label="Search posts"]').setValue('concert');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({
+      search: 'concert',
+      filters: { type: ['event'], section: ['concerts'], availability: ['live'] },
+    });
+    expect(wrapper.get('[data-filter-summary-badge]').text()).toBe('2');
+  });
+
+  it('counts the posts with nothing narrowing them, holds a placeholder while a filter reloads, and clears it all', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const wrapper = mount(SourcePostsTab, {
+      props: { source: { ...source(), postCount: 4 }, view: 'cards' },
+      attachTo: document.body,
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const clear = () => wrapper.get('[data-filter-summary-clear]');
+    expect(countOf(wrapper)).toBe('1 of 1');
+    expect(clear().attributes('disabled')).toBeDefined();
     let finish!: (value: ReturnType<typeof ok>) => void;
     query().mockImplementationOnce(
       () =>
@@ -292,39 +375,53 @@ describe('post list review refinements', () => {
           finish = resolve;
         }),
     );
-    const vm = wrapper.vm as unknown as { setFilter(key: string, value: string | null): void };
-    vm.setFilter('eventTiming', 'upcoming');
+    await wrapper.get('[data-filter-option="event"]').trigger('click');
     await nextTick();
-    expect(status().text()).toBe('Updating…');
-    finish(ok(page([post('one')])));
+    expect(wrapper.get('[data-filter-summary-count]').attributes('aria-busy')).toBe('true');
+    finish(ok(page([post('one')], { total: 4 })));
     await flushPromises();
-    expect(status().text()).toBe('1 of 4');
-    vm.setFilter('eventTiming', null);
+    expect(countOf(wrapper)).toBe('1 of 4');
+    await wrapper.get('input[aria-label="Search posts"]').setValue('concert');
+    await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(status().text()).toBe('');
+    await wrapper.get('[data-filter-option="harvested"]').trigger('click');
+    await clear().trigger('click');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: '', filters: {}, sort: 'harvested' });
+    expect((wrapper.get('input[aria-label="Search posts"]').element as HTMLInputElement).value).toBe('');
+    expect(clear().attributes('disabled')).toBeDefined();
   });
 
-  it('counts a search against the source total, and falls back to the sections when the host sends none', async () => {
+  it('counts the matches against the query total, and against the sections until the first page lands', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let finish!: (value: ReturnType<typeof ok>) => void;
+    query().mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     const unsent = { ...source(), sections: [{ posts: 3 }, { posts: 2 }] } as unknown as SourceOverviewModel;
     const wrapper = mount(SourcePostsTab, { props: { source: unsent, view: 'cards' }, attachTo: document.body });
     wrappers.push(wrapper);
     await flushPromises();
+    expect(wrapper.getComponent({ name: 'FilterSummary' }).props('total')).toBe(5);
+    finish(ok(page([post('one'), post('two')], { total: 7 })));
+    await flushPromises();
+    query().mockResolvedValue(ok(page([post('one')], { total: 7 })));
     await wrapper.get('input[aria-label="Search posts"]').setValue('concert');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(wrapper.get('span[role="status"][aria-live="polite"]').text()).toBe('1 of 5');
+    expect(countOf(wrapper)).toBe('1 of 7');
   });
 
-  it('names the language of a one-language source in a pill after the filters, and drops it once several exist', async () => {
+  it('keeps the language dropdown in the panel, and drops the cards’ language pill while every match shares one', async () => {
     const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
     wrappers.push(wrapper);
     await flushPromises();
-    const group = wrapper.get('[role="group"][aria-label="Filter posts"]');
-    const pill = group.get('[data-tone="outline"]');
-    expect(pill.text()).toBe('Russian');
-    expect(group.element.lastElementChild?.contains(pill.element)).toBe(true);
-    expect(wrapper.find('[role="group"][aria-label="Language"]').exists()).toBe(false);
+    expect(wrapper.find('[role="group"][aria-label="Filter posts"] [aria-label="Russian"]').exists()).toBe(false);
+    expect(wrapper.find('ul[aria-label="Posts"] [data-post-language]').exists()).toBe(false);
 
     query().mockResolvedValue(
       ok(
@@ -332,7 +429,6 @@ describe('post list review refinements', () => {
           facets: [
             {
               key: 'language',
-              label: 'Language',
               options: [
                 { value: 'ru', label: 'Russian', count: 1 },
                 { value: 'uz', label: 'Uzbek', count: 1 },
@@ -348,8 +444,12 @@ describe('post list review refinements', () => {
     });
     wrappers.push(several);
     await flushPromises();
-    expect(several.get('[role="group"][aria-label="Filter posts"]').find('[data-tone="outline"]').exists()).toBe(false);
-    expect(several.find('[role="group"][aria-label="Language"]').exists()).toBe(true);
+    expect(several.findAll('ul[aria-label="Posts"] [data-post-language]')).toHaveLength(2);
+    await several.get('[data-filter-summary-filters]').trigger('click');
+    await flushPromises();
+    const language = several.getComponent({ name: 'ChipSelect' });
+    expect(language.props('label')).toBe('Language');
+    expect(language.props('options')).toHaveLength(2);
   });
 
   it('shows posted and harvested ages on cards and event timing in rows', async () => {
@@ -377,13 +477,38 @@ describe('post list review refinements', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-file-up-icon');
+    expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
     expect(harvested!.text()).toBe('8 h');
     expect(harvested!.attributes('aria-label')).toBe('Harvested 8 hours ago');
     expect(harvested!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(harvested!.get('svg').classes()).toContain('lucide-import-icon');
+    expect(harvested!.get('svg').classes()).toContain('lucide-folder-down-icon');
     expect(wrapper.get('[role="img"][aria-label="Removed from the source"]').attributes('tabindex')).toBe('0');
     expect(wrapper.find('[title]').exists()).toBe(false);
+  });
+
+  it('shows the updated pill only when the post changed more than a minute after it was first seen', async () => {
+    const now = Date.now();
+    const firstSeenAt = new Date(now - 8 * 60 * 60_000).toISOString();
+    const lastChangedAt = new Date(now - 2 * 60 * 60_000).toISOString();
+    query().mockResolvedValue(
+      ok(
+        page([
+          post('changed', { firstSeenAt, lastChangedAt }),
+          post('same', { firstSeenAt, lastChangedAt: firstSeenAt }),
+        ]),
+      ),
+    );
+    const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const [changed, same] = wrapper.findAll('ul[aria-label="Posts"] > li');
+    const updated = changed!.get('[data-post-age="updated"]');
+    expect(updated.text()).toBe('2 h');
+    expect(updated.attributes('aria-label')).toBe('Updated 2 hours ago');
+    expect(updated.get('time').attributes('datetime')).toBe(lastChangedAt);
+    expect(updated.get('svg').classes()).toContain('lucide-folder-sync-icon');
+    expect(same!.find('[data-post-age="harvested"]').exists()).toBe(true);
+    expect(same!.find('[data-post-age="updated"]').exists()).toBe(false);
   });
 
   it('anchors the card blur to the content block at the foot: a child of it, feathered 2rem above its top edge', async () => {
@@ -417,7 +542,7 @@ describe('post list review refinements', () => {
     }
   });
 
-  it('shows listing offers and dated facts while keeping the title as the link name', async () => {
+  it('labels listings Real estate, without their place or offer, and shows dated facts while keeping the title as the link name', async () => {
     const firstSeenAt = '2026-11-20T10:00:00Z';
     const postedAt = '2026-11-19';
     const availableFrom = '2026-12-01';
@@ -426,27 +551,103 @@ describe('post list review refinements', () => {
       title: 'A two-room apartment',
       firstSeenAt,
       postedAt,
-      listing: { propertyKind: 'apartment', transaction: 'rent', rooms: 2, availableFrom },
+      listing: {
+        propertyKind: 'apartment',
+        transaction: 'rent',
+        rooms: 2,
+        availableFrom,
+        district: 'Chilonzor tumani',
+        city: 'Toshkent shahri',
+      },
     });
     const sale = post('sale', {
       kind: 'listing',
       listing: { propertyKind: 'apartment', transaction: 'sale', availableFrom },
     });
-    query().mockResolvedValue(ok(page([rent, sale])));
+    const unstated = post('unstated', { kind: 'listing', listing: { rooms: 1 } });
+    query().mockResolvedValue(ok(page([rent, sale, unstated])));
     const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
     wrappers.push(wrapper);
     await flushPromises();
-    const [rental, forSale] = wrapper.findAll('ul[aria-label="Posts"] > li');
+    const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
+    const [rental, forSale] = cards;
     const link = rental!.get('a[data-post-link]');
     expect(link.text()).toBe('');
     expect(link.attributes('aria-label')).toBe(rent.title);
-    expect(rental!.get('[data-media-card-top="start"] [data-listing-offer]').text()).toBe('For rent');
+    for (const card of cards) {
+      const category = card.get('[data-media-card-top="start"] [data-listing-category]');
+      expect(category.text()).toBe('Real estate');
+      expect(category.get('svg').classes()).toContain('lucide-house-icon');
+      expect(card.find('[data-listing-offer]').exists()).toBe(false);
+      expect(card.find('[data-listing-place]').exists()).toBe(false);
+    }
+    expect(rental!.text()).not.toMatch(/Chilonzor|Toshkent|For rent/);
     expect(rental!.findAll('[data-post-age] time').map((time) => time.attributes('datetime'))).toEqual([
       postedAt,
       firstSeenAt,
       availableFrom,
     ]);
     expect(forSale!.find('[data-post-age="available"]').exists()).toBe(false);
+  });
+
+  it('labels a listing row Real estate in the row’s tone, without its place or offer', async () => {
+    const flat = post('flat', {
+      kind: 'listing',
+      listing: {
+        transaction: 'rent',
+        district: 'Chilonzor tumani',
+        city: 'Toshkent shahri',
+        price: { amount: 400, currency: 'USD' },
+      },
+    });
+    query().mockResolvedValue(ok(page([flat])));
+    const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'rows' }, attachTo: document.body });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const row = wrapper.get('[role="rowgroup"] > [role="row"]');
+    const category = row.get('[data-listing-preview] [data-listing-category]');
+    expect(category.text()).toBe('Real estate');
+    expect(category.attributes('data-tone')).toBe('outline');
+    expect(row.find('[data-listing-offer]').exists()).toBe(false);
+    expect(row.find('[data-listing-place]').exists()).toBe(false);
+    expect(row.text()).not.toMatch(/Chilonzor|Toshkent|For rent/);
+  });
+
+  it('tints a card’s pills by where they sit: glass on the photo, frost on the blurred panel', async () => {
+    const flat = post('flat', {
+      kind: 'listing',
+      postedAt: '2026-11-19',
+      listing: { propertyKind: 'apartment', transaction: 'rent', rooms: 2, price: { amount: 400, currency: 'USD' } },
+      duplicate: {
+        groupId: 'g',
+        referencePostId: 'one',
+        referenceUrl: 'https://afisha.uz/one',
+        match: 'exact',
+        similarity: 1,
+      },
+    });
+    query().mockResolvedValue(ok(page([flat, post('event')])));
+    const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
+    const category = cards[0]!.get('[data-media-card-top="start"] [data-listing-category]');
+    expect(category.attributes('data-tone')).toBe('glass');
+    expect(category.classes()).toEqual(
+      expect.arrayContaining(['border-white/20', 'bg-black/45', 'text-white', 'backdrop-blur-md']),
+    );
+    expect(category.classes()).not.toContain('bg-black/60');
+    for (const card of cards) {
+      const panel = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
+      const pills = [...panel.querySelectorAll('[data-tone]')];
+      expect(pills.length).toBeGreaterThan(0);
+      for (const pill of pills) {
+        expect(pill.getAttribute('data-tone')).toBe('frost');
+        expect([...pill.classList]).toEqual(expect.arrayContaining(['border-white/15', 'bg-white/10', 'text-white']));
+        expect([...pill.classList].some((name) => name.startsWith('backdrop-blur'))).toBe(false);
+      }
+    }
+    expect(cards[0]!.get('[data-media-card-panel]').text()).toContain('duplicate');
   });
 
   it('keeps the title first when a mixed-language card has a keyboard tooltip', async () => {

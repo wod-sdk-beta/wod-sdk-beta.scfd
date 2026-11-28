@@ -22,7 +22,7 @@ describe('post pill glyphs', () => {
   });
 
   it('has a drawn path for every glyph name', () => {
-    for (const name of [kindGlyphOf('event'), sectionGlyphOf('Fashion'), 'language', 'history'] as const)
+    for (const name of [kindGlyphOf('event'), sectionGlyphOf('Fashion'), 'language', 'history', 'harvested', 'posted', 'deleted'] as const)
       expect(Glyphs[name]).toMatch(/^M/);
   });
 });

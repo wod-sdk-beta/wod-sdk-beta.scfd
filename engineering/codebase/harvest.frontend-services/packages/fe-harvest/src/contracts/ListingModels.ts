@@ -1,6 +1,7 @@
 /** Housing fields shipped with a source's post list. */
 export interface SourceListingSummary {
   readonly propertyKind?: string;
+  readonly space?: ListingSpaceSummary;
   readonly rooms?: number;
   readonly totalAreaM2?: number;
   readonly floor?: number;
@@ -10,6 +11,15 @@ export interface SourceListingSummary {
   readonly transaction?: string;
   readonly period?: string;
   readonly price?: ListingMoney;
+  /** The stated move-in day for an apartment rental, as a calendar date. */
+  readonly availableFrom?: string;
+}
+
+/** Advertised use, physical level and commercial subtype of the offered space. */
+export interface ListingSpaceSummary {
+  readonly use?: string;
+  readonly level?: string;
+  readonly commercialKind?: string;
 }
 
 /** Decimal amounts use the source's stated currency and price basis. */
@@ -19,6 +29,7 @@ export interface ListingMoney {
   readonly max?: number;
   readonly currency?: string;
   readonly raw?: string;
+  readonly basis?: string;
 }
 
 /** The versioned housing extra of a resolved post. */

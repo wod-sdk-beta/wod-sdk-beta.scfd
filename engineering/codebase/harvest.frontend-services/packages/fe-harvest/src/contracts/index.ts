@@ -6,8 +6,20 @@ export type { ApiKeyModel, TenantModel } from './TenantModel';
 export type { ContainerModel } from './ContainerModel';
 export type { SourceModel } from './SourceModel';
 export type { SourceCapabilitiesModel } from './SourceCapabilitiesModel';
-export type { SourcePostFacet, SourcePostFilterDefinition, SourcePostPage, SourcePostQuery } from './SourcePostQuery';
+export type {
+  SourceFilteredPage,
+  SourcePostFacet,
+  SourcePostFacetOption,
+  SourcePostFilterDefinition,
+  SourcePostFilterKey,
+  SourcePostFilters,
+  SourcePostPage,
+  SourcePostQuery,
+  SourcePostSort,
+} from './SourcePostQuery';
+export { SourcePostFilterKeys, SourcePostSearchMaxLength, SourcePostSorts } from './SourcePostQuery';
 export type * from './SourceOverviewModel';
+export type * from './SourceSummaryModel';
 export type * from './CatalogSourceModel';
 export type {
   PipelineModel,
@@ -32,3 +44,5 @@ export type * from './ProcessedModels';
 export { SourceProcessedLimits } from './ProcessedModels';
 export type * from './EntityModels';
 export { EntityRouteConstants } from './EntityModels';
+export type * from './SourceRunModels';
+export { SourceRunLimits } from './SourceRunModels';

@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
+import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import type { ConsolePlace } from './HarvestConsole';
 import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
+import ListingCardFacts from './ListingCardFacts.vue';
+import ListingOfferPill from './ListingOfferPill.vue';
+import { listingOfferOf } from './ListingWords';
 import PhotoGallery from './PhotoGallery.vue';
 import PillIcon from './PillIcon.vue';
-import PostAgePill from './PostAgePill.vue';
+import PostCardDates from './PostCardDates.vue';
 import { postCardAspectClass } from './PostGalleryStyles';
 import PostLanguagePill from './PostLanguagePill.vue';
 import ProviderMark from './ProviderMark.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceImage from './SourceImage.vue';
 import { kindGlyphOf } from './PostGlyphs';
-import { cardModel, cardProvider, entityTypeWords, provenanceLines } from './ProcessedWords';
+import { cardAnswer, entityTypeWords, provenanceLines } from './ProcessedWords';
 import { languageName } from './SourceSections';
 import { imageSrcOf, webUrlOf } from './SourceWords';
 
 /**
- * The Processed gallery uses the Posts card ratio for the image or source tile and links from the processed title.
+ * The Processed gallery uses the Posts card ratio for the image or source tile and links across the card.
  * The detail page keeps the photo gallery in a bounded frame above the title.
  */
 defineOptions({ name: 'ProcessedPostHeader' });
@@ -31,12 +34,16 @@ const props = withDefaults(
     imageUrls?: readonly string[];
     /** Where the title links, stretched over the card; omitted, the title is the page heading. */
     to?: ConsolePlace;
+    /** The facts to show on a listing's card. */
+    listing?: SourceListingSummary;
   }>(),
-  { imageUrls: undefined, to: undefined },
+  { imageUrls: undefined, to: undefined, listing: undefined },
 );
+defineSlots<{ listingStatus?(): unknown }>();
 
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
+const answer = computed(() => cardAnswer(tags.value, extraction.value));
 const failedImage = ref(false);
 const image = computed(() => (failedImage.value ? undefined : imageSrcOf(props.post.imageUrl)));
 const photos = computed(() => {
@@ -55,6 +62,7 @@ const processedTitle = computed(
     tags.value.about?.trim() ||
     tags.value.titleEn?.trim() ||
     extraction.value?.event?.name?.trim() ||
+    (tags.value.answer.rule ? props.post.title : undefined) ||
     'Untitled processed post',
 );
 const postLanguage = computed(() => (props.post.language !== 'und' ? props.post.language : undefined));
@@ -70,6 +78,9 @@ const removed = computed(() => props.post.state === 'gone');
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
 const cover = computed(() => !!props.to && !!image.value);
 const tone = computed(() => (cover.value ? 'glass' : 'outline'));
+/** The dates and `removed` rest on the cover's blurred panel, so they take its `frost` tint. */
+const panelTone = computed(() => (cover.value ? 'frost' : 'outline'));
+const offer = computed(() => listingOfferOf(props.listing?.transaction));
 </script>
 
 <template>
@@ -86,9 +97,12 @@ const tone = computed(() => (cover.value ? 'glass' : 'outline'));
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
-      :aria-label="props.to ? 'Processed post badges' : 'Entity type and AI provider'"
+      :aria-label="props.to ? 'Processed post badges' : 'Entity type and processing method'"
     >
-      <li class="min-w-0">
+      <li v-if="offer">
+        <ListingOfferPill :transaction="props.listing?.transaction" :tone="tone" />
+      </li>
+      <li v-else class="min-w-0">
         <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
           <HarvestPill :tone="tone" class="max-w-full" v-bind="{ tabindex: entityHelp ? 0 : undefined }">
             <PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" class="shrink-0" />
@@ -96,19 +110,21 @@ const tone = computed(() => (cover.value ? 'glass' : 'outline'));
           </HarvestPill>
         </Tooltip>
       </li>
-      <li v-if="props.to && postLanguage" class="shrink-0">
+      <li v-if="props.to && postLanguage && !props.listing" class="shrink-0">
         <PostLanguagePill :language="postLanguage" :tone="tone" compact />
       </li>
       <li class="shrink-0">
         <ProviderMark
-          :provider="cardProvider(tags, extraction)"
-          :model="cardModel(tags, extraction)"
+          :provider="answer.provider"
+          :model="answer.model"
+          :rule="answer.rule"
           :lines="lines"
           :on-image="cover"
           pill
           placement="bottom-start"
         />
       </li>
+      <slot name="listingStatus" />
     </ul>
     <SourceImage
       v-if="props.to && image"
@@ -136,19 +152,28 @@ const tone = computed(() => (cover.value ? 'glass' : 'outline'));
       <ConsoleLink
         v-if="props.to"
         :to="props.to"
-        class="line-clamp-2 text-start text-[15px] leading-snug font-semibold outline-none after:absolute after:-inset-[100rem] after:content-['']"
-        v-bind="{ 'data-processed-link': '' }"
+        class="outline-none after:absolute after:-inset-[100rem] after:content-['']"
+        :class="props.listing ? 'block h-0' : 'line-clamp-2 text-start text-sm font-semibold'"
+        v-bind="{
+          'data-processed-link': '',
+          'aria-label': props.listing ? props.post.title || 'Open listing' : undefined,
+        }"
       >
-        {{ processedTitle }}
+        <template v-if="!props.listing">{{ processedTitle }}</template>
       </ConsoleLink>
-      <h1 v-else class="text-xl leading-snug font-semibold tracking-tight md:text-2xl">{{ props.post.title }}</h1>
-      <p v-if="!props.to && titleEn" class="text-[13px] leading-5 text-muted-foreground">{{ titleEn }}</p>
+      <h1 v-else class="text-2xl font-semibold tracking-tight">{{ props.post.title }}</h1>
+      <p v-if="!props.to && titleEn" class="text-sm text-muted-foreground">{{ titleEn }}</p>
+      <ListingCardFacts v-if="props.listing" :listing="props.listing" on-image processed />
       <div
-        class="flex flex-wrap items-center gap-1.5 text-[13px] leading-5 text-muted-foreground"
+        class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
         v-bind="{ 'data-post-metadata': '' }"
       >
-        <PostAgePill v-if="props.post.postedAt" :at="props.post.postedAt" kind="posted" :tone="tone" />
-        <PostAgePill :at="props.post.firstSeenAt" kind="harvested" :tone="tone" />
+        <PostCardDates
+          :posted-at="props.post.postedAt"
+          :harvested-at="props.post.firstSeenAt"
+          :listing="props.listing"
+          :tone="panelTone"
+        />
         <span
           v-if="!props.to && postLanguage"
           class="inline-flex items-center gap-1"
@@ -157,8 +182,8 @@ const tone = computed(() => (cover.value ? 'glass' : 'outline'));
           <PillIcon name="language" />
           Post language · {{ languageName(postLanguage) }}
         </span>
-        <HarvestPill v-if="removed" :tone="tone" v-bind="{ 'data-post-removed': '' }">
-          <PillIcon name="unlink" />
+        <HarvestPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
+          <PillIcon name="deleted" />
           removed
         </HarvestPill>
       </div>

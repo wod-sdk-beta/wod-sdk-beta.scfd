@@ -125,9 +125,9 @@ function sourceLabel(path: string) {
     </div>
     <section v-if="propertyFacts.length" aria-label="Property" class="rounded-2xl border border-border bg-card p-5">
       <h2 class="text-lg font-semibold">Property</h2>
-      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-4">
+      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 text-sm sm:grid-cols-3 xl:grid-cols-4">
         <div v-for="fact in propertyFacts" :key="fact.label" class="min-w-0">
-          <dt class="text-[13px] text-muted-foreground">{{ fact.label }}</dt>
+          <dt class="text-xs text-muted-foreground">{{ fact.label }}</dt>
           <dd class="mt-0.5 font-medium break-words">{{ fact.value }}</dd>
         </div>
       </dl>
@@ -145,7 +145,7 @@ function sourceLabel(path: string) {
     </section>
     <section v-if="description?.trim()" aria-label="Description" class="rounded-2xl border border-border bg-card p-5">
       <h2 class="text-lg font-semibold">Description</h2>
-      <p class="mt-2 max-w-prose text-[15px] leading-6 wrap-anywhere whitespace-pre-line">{{ description }}</p>
+      <p class="mt-2 max-w-prose text-base wrap-anywhere whitespace-pre-line">{{ description }}</p>
     </section>
     <details v-if="flags.length || unknown.length" class="rounded-2xl border border-border bg-card text-sm">
       <summary class="cursor-pointer rounded-2xl px-5 py-3 font-semibold">Source values needing review</summary>

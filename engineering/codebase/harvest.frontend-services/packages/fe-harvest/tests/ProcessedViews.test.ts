@@ -2,10 +2,15 @@ import { defineComponent, h, nextTick, ref, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
 import type { HarvestConsole } from '../src/admin/harvestConsole/HarvestConsole';
-import type { SourceOverviewModel, SourceProcessedPage, SourceProcessedPostModel } from '../src/contracts';
+import type {
+  SourceOverviewModel,
+  SourceProcessedPage,
+  SourceProcessedPostModel,
+  SourceProcessedQuery,
+} from '../src/contracts';
 import { createHarvestClient } from '../src/kit';
-import ChoicePicker from '../src/admin/harvestConsole/ChoicePicker.vue';
 import SourceProcessedTab from '../src/admin/harvestConsole/SourceProcessedTab.vue';
 import ProcessedPostCard from '../src/admin/harvestConsole/ProcessedPostCard.vue';
 import ProcessedPostPanel from '../src/admin/harvestConsole/ProcessedPostPanel.vue';
@@ -33,6 +38,16 @@ vi.mock('../src/admin/harvestConsole/HarvestConsole', async (importOriginal) => 
   ...(await importOriginal<typeof import('../src/admin/harvestConsole/HarvestConsole')>()),
   useHarvestConsole: () => session,
 }));
+/** The SDK's own `useLoadMore`, watched so a test can read the options a tab passes it. */
+vi.mock('@wow-two-beta/fe/foundation/virtualization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@wow-two-beta/fe/foundation/virtualization')>();
+  return { ...actual, useLoadMore: vi.fn(actual.useLoadMore) };
+});
+const loadMoreOptions = () => vi.mocked(useLoadMore).mock.calls.at(-1)![0];
+/** A console session that answers processed reads with `query` and records each read failure it is told of. */
+function sessionOf(query: ReturnType<typeof vi.fn>) {
+  return { querySourceProcessed: query, reportReadFailure: vi.fn() } as unknown as HarvestConsole;
+}
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
@@ -217,9 +232,13 @@ const flat: SourceProcessedPostModel = {
     role: 'mention',
     listing: {
       offerType: 'rent',
+      propertyKind: 'apartment',
       price: { amount: 500, currency: 'USD', label: 'month' },
       rooms: 2,
       areaM2: 54,
+      floor: 3,
+      buildingFloors: 9,
+      availableFrom: '2026-12-01',
       district: 'Chilonzor',
       city: 'Tashkent',
     },
@@ -228,9 +247,27 @@ const flat: SourceProcessedPostModel = {
   },
 };
 
+/** The facets each processed page in these tests returns: the shared type pills. */
+const facets: SourceProcessedPage['facets'] = [
+  {
+    key: 'type',
+    options: [
+      { value: 'event', label: 'Event', count: 1 },
+      { value: 'listing', label: 'Listing', count: 1 },
+      { value: 'news', label: 'News', count: 0 },
+    ],
+  },
+];
+/** The tab's first read with nothing chosen: no search, no filter, the default sort. */
+const firstRead = { filters: {}, sort: 'posted', limit: 30 };
+/** Chooses filters as the shared bar does when a pill or a dropdown changes. */
+function choose(wrapper: ReturnType<typeof mount>, filters: Record<string, readonly string[]>) {
+  wrapper.getComponent({ name: 'SourceFilterBar' }).vm.$emit('update:filters', filters);
+}
+
 function show(pages: SourceProcessedPage[]) {
-  const query = vi.fn(async () => ResultExtensions.ok(pages.shift() ?? { items: [], total: 0 }));
-  session = { querySourceProcessed: query } as unknown as HarvestConsole;
+  const query = vi.fn(async () => ResultExtensions.ok(pages.shift() ?? { items: [], matched: 0, total: 0, facets }));
+  session = sessionOf(query);
   const wrapper = mount(SourceProcessedTab, {
     props: { source },
     global: { stubs: { ConsoleLink: LinkStub } },
@@ -326,6 +363,7 @@ describe('processed words', () => {
     ]);
     expect(rows.map((row) => [row.label, row.value])).toEqual([
       ['Offer', 'rent'],
+      ['Property', 'Apartment'],
       ['Price', '500 USD/month'],
       ['Rooms', '2'],
       ['Area', '54 m²'],
@@ -333,8 +371,11 @@ describe('processed words', () => {
       ['Deposit', '500 USD'],
       ['Utilities', 'absent'],
     ]);
-    expect(rows[1]!.quotes).toEqual(['500 USD per month']);
-    expect(rows[5]).toMatchObject({ certainty: 'present', quotes: ['deposit 500 USD'] });
+    expect(rows.find((row) => row.key === 'price')?.quotes).toEqual(['500 USD per month']);
+    expect(rows.find((row) => row.key === 'rentalTerms.deposit')).toMatchObject({
+      certainty: 'present',
+      quotes: ['deposit 500 USD'],
+    });
     const failed = extractionRows(showroom.extraction!, []);
     expect(failed.rows).toEqual([]);
     expect(certaintyTone('estimated')).toBe('warning');
@@ -369,10 +410,10 @@ describe('processed words', () => {
 
 describe('processed tab', () => {
   it('shows the processed title, type, extraction summary and answering brand in the gallery', async () => {
-    const { wrapper, query } = show([{ items: [runway, essay], total: 2 }]);
+    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
     await flushPromises();
 
-    expect(query).toHaveBeenCalledWith('afisha', { limit: 30 }, expect.any(AbortSignal));
+    expect(query).toHaveBeenCalledWith('afisha', firstRead, expect.any(AbortSignal));
     expect(wrapper.text()).not.toContain('processed posts');
     const card = wrapper.get('article:first-child');
     expect(card.get('header [data-processed-link]').text()).toBe(runway.tags.about);
@@ -402,106 +443,242 @@ describe('processed tab', () => {
     expect(other.find('[aria-label="Event extraction"]').exists()).toBe(false);
   });
 
-  it('keeps the filter row free of a count while nothing narrows the list', async () => {
-    const { wrapper } = show([{ items: [runway, essay], total: 2 }]);
+  /** The summary's count as a wide container reads it; the compact `1 / 8` sits beside it, hidden by a query. */
+  const countOf = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.get('[data-filter-summary-count] > span > span').text();
+
+  it('renders the Posts tab’s filter bar, ending in the summary that counts every processed post at rest', async () => {
+    const { wrapper } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
     await flushPromises();
-    const filters = wrapper.get('[role="group"][aria-label="Filter processed posts"]');
-    const status = filters.get('[role="status"][aria-live="polite"]');
-    expect(status.text()).toBe('');
-    expect(filters.element.firstElementChild).toBe(status.element);
+    const bar = wrapper.get('[data-source-filter-bar]');
+    const filters = bar.get('[role="group"][aria-label="Filter processed posts"]');
+    const summary = filters.get('[data-filter-summary]');
+    expect(filters.element.lastElementChild?.lastElementChild).toBe(summary.element);
+    expect(bar.classes()).toContain('@container');
+    expect(filters.find('input[aria-label="Search processed posts"]').exists()).toBe(true);
+    expect(filters.findAll('[data-filter-option]').map((pill) => pill.attributes('data-filter-option'))).toEqual([
+      'event',
+      'listing',
+      'news',
+      'posted',
+      'harvested',
+      'deleted',
+    ]);
+    expect(countOf(wrapper)).toBe('2 of 2');
+    expect(summary.get('[data-filter-summary-clear]').attributes('disabled')).toBeDefined();
+    // The advanced panel (section, language, availability) opens from the summary's filters button.
+    expect(summary.find('[data-filter-summary-filters]').exists()).toBe(true);
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Clear filters')).toBe(false);
   });
 
-  it('reads `x of y` first in the filter row while a filter narrows the list, `Updating…` while it reloads', async () => {
+  it('counts the match against the query’s total, holds a placeholder while it reloads, and clears the filters', async () => {
     let finish!: (page: SourceProcessedPage) => void;
     const query = vi
       .fn()
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], total: 8 }))
+      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }))
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], total: 8 }));
-    session = { querySourceProcessed: query } as unknown as HarvestConsole;
+      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }));
+    session = sessionOf(query);
     const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
-    const status = () => wrapper.get('[role="group"] [role="status"][aria-live="polite"]');
-    expect(status().text()).toBe('');
+    expect(countOf(wrapper)).toBe('8 of 8');
 
-    wrapper.findAllComponents(ChoicePicker)[1]!.vm.$emit('update:modelValue', 'relevant');
+    await wrapper.get('[data-filter-option="event"]').trigger('click');
     await nextTick();
-    expect(status().text()).toBe('Updating…');
-    finish({ items: [runway], total: 1 });
+    expect(query.mock.calls.at(-1)?.[1]).toMatchObject({ filters: { type: ['event'] } });
+    expect(wrapper.get('[data-filter-summary-count]').attributes('aria-busy')).toBe('true');
+    finish({ items: [runway], matched: 1, total: 8, facets });
     await flushPromises();
-    expect(status().text()).toBe('1 of 8');
+    expect(countOf(wrapper)).toBe('1 of 8');
 
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Clear filters')!
-      .trigger('click');
+    await wrapper.get('[data-filter-summary-clear]').trigger('click');
     await flushPromises();
-    expect(status().text()).toBe('');
+    expect(query.mock.calls.at(-1)?.[1]).toMatchObject({ filters: {}, sort: 'posted' });
+    expect(countOf(wrapper)).toBe('8 of 8');
   });
 
-  it('reads only the match count when the host sends no source total', async () => {
-    const query = vi.fn().mockResolvedValue(ResultExtensions.ok({ items: [runway], total: 1 }));
-    session = { querySourceProcessed: query } as unknown as HarvestConsole;
-    const wrapper = mount(SourceProcessedTab, {
-      props: { source: { ...source, processedCount: undefined } },
-      global: { stubs: { ConsoleLink: LinkStub } },
-    });
+  it('counts against the overview’s processed count until the first page lands, then the query’s total', async () => {
+    let finish!: (page: SourceProcessedPage) => void;
+    const query = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
+      .mockResolvedValue(ResultExtensions.ok({ items: [runway], matched: 1, total: 5, facets }));
+    session = sessionOf(query);
+    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
-    wrapper.findAllComponents(ChoicePicker)[0]!.vm.$emit('update:modelValue', 'event');
+    expect(wrapper.getComponent({ name: 'FilterSummary' }).props('total')).toBe(8);
+    finish({ items: [runway, essay], matched: 2, total: 5, facets });
     await flushPromises();
-    expect(wrapper.get('[role="group"] [role="status"]').text()).toBe('1 matching');
+    expect(countOf(wrapper)).toBe('2 of 5');
+    choose(wrapper, { type: ['event'] });
+    await flushPromises();
+    expect(countOf(wrapper)).toBe('1 of 5');
   });
 
-  it('filters by type, verdict and extraction, and pages on with the cursor', async () => {
-    const { wrapper, query } = show([
-      { items: [runway], nextCursor: 'next', total: 2 },
-      { items: [runway], nextCursor: 'more', total: 2 },
-      { items: [essay], total: 2 },
+  /** Mounts the tab over a read that answers by the cursor it is asked for: `pages[cursor ?? '']`. */
+  function paged(
+    pages: Record<string, () => ReturnType<typeof ResultExtensions.ok> | ReturnType<typeof ResultExtensions.fail>>,
+  ) {
+    const query = vi.fn(async (_sourceId: string, request: SourceProcessedQuery) => pages[request.cursor ?? '']!());
+    session = sessionOf(query);
+    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    wrappers.push(wrapper);
+    return { wrapper, query };
+  }
+  const button = (wrapper: ReturnType<typeof mount>, text: string) =>
+    wrapper.findAll('button').find((item) => item.text() === text);
+  const titles = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.findAll('article [data-processed-link]').map((link) => link.text());
+
+  it('asks the SDK for a grid of 30 to 90 cards a page, keyed by post, each card an item of the window', async () => {
+    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
+    await flushPromises();
+    expect(loadMoreOptions()).toMatchObject({ pageSizes: { minimum: 30, maximum: 90 }, layout: 'grid' });
+    expect(loadMoreOptions().key(runway)).toBe('runway');
+    expect(query).toHaveBeenCalledWith('afisha', firstRead, expect.any(AbortSignal));
+    const cards = wrapper.findAll('[data-load-more-index]');
+    expect(cards.map((card) => [card.element.tagName, card.attributes('data-load-more-index')])).toEqual([
+      ['ARTICLE', '0'],
+      ['ARTICLE', '1'],
     ]);
-    await flushPromises();
-    const [type, verdict, extracted] = wrapper.findAllComponents(ChoicePicker);
-    type!.vm.$emit('update:modelValue', 'event');
-    verdict!.vm.$emit('update:modelValue', 'relevant');
-    extracted!.vm.$emit('update:modelValue', 'yes');
-    await flushPromises();
-    expect(query).toHaveBeenLastCalledWith(
-      'afisha',
-      { entityType: 'event', verdict: 'relevant', extracted: true, limit: 30 },
-      expect.any(AbortSignal),
-    );
-    const more = wrapper.findAll('button').find((button) => button.text() === 'Show more')!;
-    await more.trigger('click');
-    await flushPromises();
-    expect(query).toHaveBeenLastCalledWith(
-      'afisha',
-      { entityType: 'event', verdict: 'relevant', extracted: true, limit: 30, cursor: 'more' },
-      expect.any(AbortSignal),
-    );
-    expect(wrapper.findAll('article [data-processed-link]').map((link) => link.text())).toEqual([
-      runway.tags.about,
-      'Untitled processed post',
-    ]);
-    expect(wrapper.findAll('button').some((button) => button.text() === 'Show more')).toBe(false);
+    expect(cards[0]!.element.parentElement).toBe(cards[1]!.element.parentElement);
   });
 
-  it('says when nothing is processed, and offers a retry when the read fails', async () => {
+  it('holds card stand-ins while the first page loads, then the empty copy, and its filtered form', async () => {
+    let finish!: (page: SourceProcessedPage) => void;
+    const query = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
+      .mockResolvedValue(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
+    session = sessionOf(query);
+    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const standIns = wrapper.findAll('[data-load-more-index]');
+    expect(standIns).toHaveLength(30);
+    expect(standIns.every((item) => item.attributes('aria-hidden') === 'true')).toBe(true);
+    expect(wrapper.find('article').exists()).toBe(false);
+
+    finish({ items: [], matched: 0, total: 0, facets });
+    await flushPromises();
+    expect(wrapper.text()).toContain('No processed posts yet');
+    expect(wrapper.text()).toContain('Posts appear here once tags are ready.');
+    expect(wrapper.find('[data-load-more-index]').exists()).toBe(false);
+
+    choose(wrapper, { type: ['listing'] });
+    await flushPromises();
+    expect(wrapper.text()).toContain('No processed post matches');
+    expect(wrapper.text()).not.toContain('Posts appear here once tags are ready.');
+  });
+
+  it('reads the search, filters and sort on the server, and pages the grid on with the cursor behind Show more', async () => {
+    const { wrapper, query } = paged({
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, facets }),
+      more: () => ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
+    });
+    await flushPromises();
+    const asked = { search: 'runway', filters: { type: ['event'], language: ['ru'] }, sort: 'harvested', limit: 30 };
+    choose(wrapper, asked.filters);
+    await wrapper.get('[data-filter-option="harvested"]').trigger('click');
+    await wrapper.get('input[aria-label="Search processed posts"]').setValue('runway');
+    await vi.waitFor(() => expect(query).toHaveBeenLastCalledWith('afisha', asked, expect.any(AbortSignal)));
+    await flushPromises();
+    expect(titles(wrapper)).toEqual([runway.tags.about]);
+    expect(button(wrapper, 'Show more')!.element.closest('.sr-only')).toBeNull();
+
+    await button(wrapper, 'Show more')!.trigger('click');
+    await flushPromises();
+    expect(query).toHaveBeenLastCalledWith('afisha', { ...asked, cursor: 'more' }, expect.any(AbortSignal));
+    expect(titles(wrapper)).toEqual([runway.tags.about, 'Untitled processed post']);
+    expect(button(wrapper, 'Show more')).toBeUndefined();
+    expect(wrapper.text()).toContain('All 2 posts loaded');
+  });
+
+  it('stays automatic after one Show more when a filter changes: the next first page asks no press', async () => {
+    const { wrapper } = paged({
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 3, total: 3, facets }),
+      more: () => ResultExtensions.ok({ items: [essay], nextCursor: 'last', matched: 3, total: 3, facets }),
+      last: () => ResultExtensions.ok({ items: [flat], matched: 3, total: 3, facets }),
+    });
+    await flushPromises();
+    await button(wrapper, 'Show more')!.trigger('click');
+    await flushPromises();
+    expect(titles(wrapper)).toHaveLength(2);
+
+    choose(wrapper, { availability: ['live'] });
+    await flushPromises();
+    expect(titles(wrapper)[0]).toBe(runway.tags.about);
+    const kept = button(wrapper, 'Show more');
+    expect(kept).toBeDefined();
+    expect(kept!.element.closest('.sr-only')).not.toBeNull();
+  });
+
+  it('tells the console toast of a failed next page once, keeps the cards and offers Show more again', async () => {
+    let failing = true;
+    const { wrapper } = paged({
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, facets }),
+      more: () =>
+        failing
+          ? ResultExtensions.fail({ kind: 'offline' })
+          : ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
+    });
+    await flushPromises();
+    await button(wrapper, 'Show more')!.trigger('click');
+    await flushPromises();
+    expect(session.reportReadFailure).toHaveBeenCalledTimes(1);
+    expect(session.reportReadFailure).toHaveBeenCalledWith('Could not load more processed posts.', { kind: 'offline' });
+    expect(titles(wrapper)).toEqual([runway.tags.about]);
+    expect(wrapper.text()).not.toContain('Could not load');
+    expect(button(wrapper, 'Show more')!.element.closest('.sr-only')).toBeNull();
+
+    failing = false;
+    await button(wrapper, 'Show more')!.trigger('click');
+    await flushPromises();
+    expect(titles(wrapper)).toEqual([runway.tags.about, 'Untitled processed post']);
+    expect(session.reportReadFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles a failed first load into plain copy and a toast, and Retry reads again', async () => {
     const query = vi
       .fn()
       .mockResolvedValueOnce(ResultExtensions.fail({ kind: 'offline' }))
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [], total: 0 }));
-    session = { querySourceProcessed: query } as unknown as HarvestConsole;
+      .mockResolvedValueOnce(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
+    session = sessionOf(query);
     const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
-    expect(wrapper.text()).toContain("Could not load this source's processed posts.");
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Retry')!
-      .trigger('click');
+    expect(wrapper.text()).toContain('Could not load processed posts');
+    expect(session.reportReadFailure).toHaveBeenCalledWith('Could not load processed posts.', { kind: 'offline' });
+    await button(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain('No processed posts yet.');
+    expect(wrapper.text()).toContain('No processed posts yet');
+    expect(wrapper.text()).not.toContain('Could not load processed posts');
+  });
+
+  it('reads the head again on Refresh and when the browser tab regains focus, and never polls', async () => {
+    const interval = vi.spyOn(globalThis, 'setInterval');
+    const { wrapper, query } = show([
+      { items: [runway], matched: 1, total: 1, facets },
+      { items: [essay, runway], matched: 2, total: 2, facets },
+      { items: [flat, essay, runway], matched: 3, total: 3, facets },
+    ]);
+    await flushPromises();
+    expect(query).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenLastCalledWith('afisha', firstRead, expect.any(AbortSignal));
+    expect(titles(wrapper)).toEqual(['Untitled processed post', runway.tags.about]);
+
+    await button(wrapper, 'Refresh processed')!.trigger('click');
+    await flushPromises();
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(titles(wrapper)).toHaveLength(3);
+    expect(interval).not.toHaveBeenCalled();
+    interval.mockRestore();
   });
 });
 
@@ -539,11 +716,48 @@ describe('processed card', () => {
     expect(header.get('img').attributes('alt')).toBe('');
     const pills = header.get('ul[aria-label="Processed post badges"]').findAll('[data-tone="glass"]');
     expect(pills.map((pill) => pill.text())).toEqual(['event', 'ru']);
-    for (const pill of pills) expect(pill.classes()).toContain('bg-black/60');
+    for (const pill of pills) expect(pill.classes()).toContain('bg-black/45');
     expect(header.find('[data-tone="glassSuccess"]').exists()).toBe(false);
     expect(header.get('a[data-to]').text()).toBe(runway.tags.about);
     expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
     expect(wrapper.find('[data-read-method]').exists()).toBe(false);
+  });
+
+  it('shows the section rule on a rule-only listing and the model once extraction answers', () => {
+    const listing: SourceProcessedPostModel = {
+      ...runway,
+      title: 'Two-room Tashkent apartment',
+      tags: {
+        ...runway.tags,
+        entityType: 'listing',
+        about: undefined,
+        titleEn: undefined,
+        flags: [],
+        answer: { rule: 'section-implied@1', answeredAt: runway.tags.answer.answeredAt },
+      },
+      extraction: undefined,
+    };
+    const ruleCard = card(listing);
+    expect(ruleCard.get('[data-processed-link]').text()).toBe('');
+    expect(ruleCard.get('[data-processed-link]').attributes('aria-label')).toBe(listing.title);
+    const mark = ruleCard.get('[role="img"][aria-label="Section rule"]');
+    expect(mark.find('[data-ai-brand]').exists()).toBe(false);
+    expect(ruleCard.getComponent(ProviderMark).props('lines')[0]).toBe('tags Section rule');
+
+    const extracted = card({
+      ...listing,
+      extraction: {
+        useCase: 'extract-listing',
+        status: 'done',
+        flags: [],
+        listing: { offerType: 'rent', price: { amount: 500, currency: 'USD', label: 'month' }, rooms: 2 },
+        answer: { model: 'claude-haiku-5-5', answeredAt: listing.tags.answer.answeredAt },
+      },
+    });
+    expect(extracted.find('[role="img"][aria-label="Claude Haiku 5.5"]').exists()).toBe(true);
+    expect(extracted.get('header [data-listing-preview] [data-listing-price]').attributes('title')).toBe(
+      '500 USD / month',
+    );
   });
 
   it('anchors the blur to the title block: a child of it, feathered 2rem above its top edge, no share of the header', () => {
@@ -639,10 +853,10 @@ describe('processed card', () => {
     expect(mark.attributes('aria-label')).toBe('Claude Haiku 5.5');
     expect(mark.classes()).toEqual(
       expect.arrayContaining([
-        'size-6',
+        'size-7',
         'rounded-full',
         'border-white/20',
-        'bg-black/60',
+        'bg-black/45',
         'text-white',
         'backdrop-blur-md',
       ]),
@@ -666,14 +880,17 @@ describe('processed card', () => {
     expect(document.body.textContent).toMatch(/answered .+ ago/);
   });
 
-  it('names the extraction by its role alone: no Event or Listing word, no done', () => {
+  it('keeps event roles in the summary and shows listing facts on the cover', () => {
     const event = card(runway).get('[aria-label="Event extraction"] p');
     expect(event.get('span').text()).toBe('announcement');
     expect(event.text()).not.toMatch(/Event|done/);
-    const listing = card(flat).get('[aria-label="Listing extraction"]');
-    expect(listing.get('p').text()).toBe('mention');
-    expect(listing.text()).not.toMatch(/Listing|done/);
-    expect(listing.get('[data-line="offer"]').text()).toBe('rent · 500 USD/month');
+    const listing = card(flat);
+    expect(listing.find('[aria-label="Listing extraction"]').exists()).toBe(false);
+    expect(listing.get('header [data-listing-offer]').text()).toBe('For rent');
+    const facts = listing.get('header [data-listing-preview]');
+    expect(facts.get('[data-listing-price]').attributes('title')).toBe('500 USD / month');
+    expect(facts.text()).toContain('Floor 3 of 9');
+    expect(listing.get('[data-post-age="available"] time').attributes('datetime')).toBe('2026-12-01');
     const failed = card(showroom).get('[aria-label="Event extraction"] p');
     expect(failed.get('[data-tone="warning"]').text()).toBe('failed');
     expect(failed.text()).toContain('no date found');
@@ -684,6 +901,27 @@ describe('processed card', () => {
       extraction: { ...runway.extraction!, role: undefined, event: undefined, flags: [] },
     });
     expect(bare.find('[aria-label="Event extraction"]').exists()).toBe(false);
+  });
+
+  it('tints a listing cover’s pills by where they sit: glass on the photo, frost on the blurred panel', () => {
+    const header = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' }).get('header');
+    const offer = header.get('ul[aria-label="Processed post badges"] [data-listing-offer]');
+    expect(offer.attributes('data-tone')).toBe('glass');
+    expect(offer.classes()).toEqual(
+      expect.arrayContaining(['border-white/20', 'bg-black/45', 'text-white', 'backdrop-blur-md']),
+    );
+    const facts = header.get('[data-listing-preview]').findAll('[data-tone]');
+    expect(facts.map((pill) => pill.attributes('title'))).toContain('500 USD / month');
+    const metadata = header.get('[data-post-metadata]').findAll('[data-tone]');
+    expect(metadata.map((pill) => pill.attributes('data-post-age') ?? pill.text())).toEqual([
+      'harvested',
+      'available',
+      'removed',
+    ]);
+    for (const pill of [...facts, ...metadata]) {
+      expect(pill.attributes('data-tone')).toBe('frost');
+      expect(pill.classes()).toEqual(expect.arrayContaining(['border-white/15', 'bg-white/10', 'text-white']));
+    }
   });
 
   it('puts Yandex and Google links after the place line, searching the full place text, and none without a place', () => {
@@ -745,11 +983,11 @@ describe('processed card', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-file-up-icon');
+    expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
     expect(harvested!.text()).toBe('8 h');
     expect(harvested!.attributes('aria-label')).toBe('Harvested 8 hours ago');
     expect(harvested!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(harvested!.get('svg').classes()).toContain('lucide-import-icon');
+    expect(harvested!.get('svg').classes()).toContain('lucide-folder-down-icon');
     expect(metadata.find('[data-post-language]').exists()).toBe(false);
     expect(wrapper.get('[data-line="dates"] svg').classes()).toContain('lucide-calendar-icon');
     expect(wrapper.get('[data-line="languages"]').text()).toBe('Event language · Uzbek, English');
@@ -857,6 +1095,22 @@ describe('processed card', () => {
     expect(card(showroom).find('[aria-label*="unsure"]').exists()).toBe(false);
   });
 
+  it('puts the complete multi-year event date on a wrapping line', () => {
+    const post = {
+      ...runway,
+      extraction: {
+        ...runway.extraction!,
+        event: {
+          ...runway.extraction!.event!,
+          occurrences: [{ starts: '2026-03-05', ends: '2027-06-10', precision: 'day', certainty: 'stated' }],
+        },
+      },
+    } satisfies SourceProcessedPostModel;
+    const dates = card(post).get('[data-line="dates"]');
+    expect(dates.text()).toContain('5 Mar 2026 – 10 Jun 2027');
+    expect(dates.find('.truncate').exists()).toBe(false);
+  });
+
   it('lists the model, cost, latency, tokens and prompt in the mark tooltip', async () => {
     const mark = mount(ProviderMark, {
       props: { provider: 'google', model: 'gemini-2.5-flash', lines: ['tags gemini-2.5-flash · $0.0005 · p2'] },
@@ -876,7 +1130,7 @@ describe('processed post kind icons', () => {
       overviewOf: () => source,
       pageTitle: ref<string>(),
       readSourceProcessedPost: async () => ResultExtensions.ok({ post, evidence: [], passes: [] }),
-      querySourcePosts: async () => ResultExtensions.ok({ items: [], total: 0 }),
+      querySourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }),
     } as unknown as HarvestConsole;
     const wrapper = mount(ProcessedPostPanel, {
       props: { sourceId: source.sourceId, postId: post.postId },
@@ -913,11 +1167,11 @@ describe('processed post kind icons', () => {
 });
 
 describe('processed and entity routes', () => {
-  it('reads processed posts and every entity route with their query strings', async () => {
+  it('posts the processed query as its body, and reads every entity route with its query string', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
       const path = new URL(String(input), 'https://console.example/').pathname;
-      const data = path.endsWith('/processed')
-        ? { items: [runway], total: 1, nextCursor: 'c2' }
+      const data = path.endsWith('/processed/query')
+        ? { items: [runway], matched: 1, total: 4, nextCursor: 'c2', facets: [] }
         : path.endsWith('/posts') || path.endsWith('/events')
           ? { data: [], next: 'n', hasMore: false }
           : path.endsWith('/calendar')
@@ -928,14 +1182,10 @@ describe('processed and entity routes', () => {
       return Response.json({ data });
     });
     const api = createHarvestClient({ fetch });
-    const page = await api.querySourceProcessed!('s', {
-      entityType: 'event',
-      verdict: 'relevant',
-      extracted: false,
-      limit: 30,
-      cursor: 'c1',
-    });
+    const query = { filters: { type: ['event'] }, sort: 'harvested', limit: 30, cursor: 'c1' } as const;
+    const page = await api.querySourceProcessed!('s', query);
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
+    expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);
     const entities = api.entities!;
     expect((await entities.search('c', { q: ' visa ', type: 'event', limit: 100 })).ok).toBe(true);
     expect((await entities.get('c', 'e')).ok).toBe(true);
@@ -947,13 +1197,16 @@ describe('processed and entity routes', () => {
       return `${address.pathname}${address.search}`;
     });
     expect(calls).toEqual([
-      '/api/sources/s/processed?entityType=event&verdict=relevant&extracted=false&limit=30&cursor=c1',
+      '/api/sources/s/processed/query',
       '/api/entities?containerId=c&q=visa&type=event&limit=100',
       '/api/entities/e?containerId=c',
       '/api/entities/e/posts?containerId=c&year=2025&limit=200&cursor=x',
       '/api/entities/calendar?containerId=c&from=2026-11-19&to=2027-11-19&type=event',
       '/api/entities/events?containerId=c&limit=10',
     ]);
+    const [, init] = fetch.mock.calls[0]!;
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual(query);
   });
 
   it('rejects a processed page without its tags, and an entity page without its cursor', async () => {
@@ -961,7 +1214,7 @@ describe('processed and entity routes', () => {
       fetch: async (input) =>
         Response.json({
           data: String(input).includes('/processed')
-            ? { items: [{ postId: 'p', title: 't' }], total: 1 }
+            ? { items: [{ postId: 'p', title: 't' }], matched: 1, total: 1, facets: [] }
             : { data: [{ postId: 'p' }], hasMore: false },
         }),
     });

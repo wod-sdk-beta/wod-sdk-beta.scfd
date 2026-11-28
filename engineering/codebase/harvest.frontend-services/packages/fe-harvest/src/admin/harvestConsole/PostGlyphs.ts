@@ -5,7 +5,6 @@ export const Glyphs = {
   event: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   article: 'M5 4h11v16H7a2 2 0 0 1-2-2z M16 8h3v10a2 2 0 0 1-2 2 M8 8h5 M8 12h5 M8 16h3',
   other: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5',
-  unlink: 'M7 17 17 7M8 7h9v9M4 4l16 16',
   offer: 'M3 12 12 3h8v8l-9 9z M16 8h.01',
   exhibition: 'M4 5h16v14H4z M9 10a1.5 1.5 0 1 0 0 .01 M20 16l-5-5-8 8',
   fashion: 'M12 8V6.5a2 2 0 1 0-2-2 M12 8 3.5 14.5A1.5 1.5 0 0 0 4.5 17h15a1.5 1.5 0 0 0 1-2.5z',
@@ -14,6 +13,12 @@ export const Glyphs = {
   section: 'M4 7h6l2 2h8v10H4z',
   language: 'M4 5h9 M8.5 3v2 M6 5c.5 3 2.5 6 6 7.5 M12 5c-.5 3-2.5 6-6 7.5 M13 21l4-9 4 9 M14.5 18h5',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7.5V12l3 2',
+  harvested:
+    'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z M12 10v6 M15 13l-3 3-3-3',
+  posted:
+    'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M9 15h6 M12 18v-6',
+  deleted:
+    'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M14.5 12.5l-5 5 M9.5 12.5l5 5',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',
   all: 'M5 6h14M5 12h14M5 18h14',
   active: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M8 12l2.5 2.5L16 9',

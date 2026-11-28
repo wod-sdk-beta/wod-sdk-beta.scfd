@@ -274,7 +274,10 @@ function processedPostsOf(posts: readonly DemoPost[]): SourceProcessedPostModel[
 }
 
 /** Answers `GET api/sources/{id}/processed` over the demo posts: filters, then a cursor page of the given size. */
-export function demoProcessedPage(posts: readonly DemoPost[], params: URLSearchParams): SourceProcessedPage {
+export function demoProcessedPage(
+  posts: readonly DemoPost[],
+  params: URLSearchParams,
+): Pick<SourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
   const items = processedPostsOf(posts);
   const type = params.get('entityType');
   const verdict = params.get('verdict');

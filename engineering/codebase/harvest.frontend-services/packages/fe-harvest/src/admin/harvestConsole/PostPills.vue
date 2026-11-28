@@ -10,7 +10,7 @@ import { readMethodOf } from './SourceWords';
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
- * `onImage` draws them in glass for a card's blurred panel. `compact` writes the language as its code. A card keeps
+ * `onImage` draws them in frost for a card's blurred panel. `compact` writes the language as its code. A card keeps
  * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
  * and source pills down to their padding. A label with no text draws no pill.
  */
@@ -62,7 +62,7 @@ const language = computed(() => {
 });
 const removed = computed(() => props.removed && shows('removed'));
 const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
-const tone = computed(() => (props.onImage ? 'glass' : 'outline'));
+const tone = computed(() => (props.onImage ? 'frost' : 'outline'));
 </script>
 
 <template>
@@ -85,7 +85,7 @@ const tone = computed(() => (props.onImage ? 'glass' : 'outline'));
       <span class="truncate">{{ sourceLabel.toLowerCase() }}</span>
     </HarvestPill>
     <HarvestPill v-if="removed" :tone="tone">
-      <PillIcon name="unlink" />
+      <PillIcon name="deleted" />
       removed
     </HarvestPill>
   </div>

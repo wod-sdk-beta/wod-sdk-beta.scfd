@@ -178,7 +178,7 @@ describe('processed post page', () => {
       'Classification',
       'Tags',
       'Event extraction',
-      'AI passes',
+      'Processing passes',
       'Links',
     ]);
     const header = wrapper.get('header');
@@ -187,7 +187,7 @@ describe('processed post page', () => {
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
     expect(header.get('img').classes()).toContain('object-contain');
     expect(header.getComponent(PhotoGallery).props('fixedHeight')).toBe(true);
-    expect(header.get('ul[aria-label="Entity type and AI provider"]').text()).toBe('event');
+    expect(header.get('ul[aria-label="Entity type and processing method"]').text()).toBe('event');
     expect(header.get('p').text()).toBe('Fashion show: The Fashion Show Line 2026');
     expect(header.get('[data-post-language]').text()).toBe('Post language · Russian');
     expect(header.get('a[target="_blank"]').attributes('href')).toBe('https://www.afisha.uz/ru/fashion/1');
@@ -293,7 +293,7 @@ describe('processed post page', () => {
   it('lists each AI pass with its brand mark, model, cost, time, tokens in and out, answer time and run', async () => {
     const { wrapper } = open(runwayDetails);
     await flushPromises();
-    const passes = wrapper.findAll('[aria-label="AI passes"] li[data-pass]');
+    const passes = wrapper.findAll('[aria-label="Processing passes"] li[data-pass]');
     expect(passes.map((pass) => pass.attributes('data-pass'))).toEqual(['post-tags', 'extract-event']);
     const tags = passes[0]!;
     expect(tags.get('[data-pass-brand] [data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
@@ -311,6 +311,21 @@ describe('processed post page', () => {
     expect(event.text()).toContain('Cost$0.0011');
     expect(event.text()).toContain('Tokens2,380 in · 412 out');
     expect(event.text()).not.toContain('Run');
+  });
+
+  it('labels recorded rules separately from the model that extracted the record', async () => {
+    const [tags, extraction] = runwayDetails.passes;
+    const { wrapper } = open({
+      ...runwayDetails,
+      passes: [{ ...tags!, answer: { rule: 'section-implied@1', answeredAt: Answered } }, extraction!],
+    });
+    await flushPromises();
+    const passes = wrapper.get('[aria-label="Processing passes"]');
+    const rule = passes.get('[data-pass="post-tags"]');
+    expect(rule.text()).toContain('Section rule');
+    expect(rule.text()).not.toContain('Unknown provider');
+    expect(rule.find('[data-ai-brand]').exists()).toBe(false);
+    expect(passes.get('[data-pass="extract-event"]').text()).toContain('Claude Haiku 5.5');
   });
 
   it('links the captured post and the original', async () => {
@@ -334,7 +349,7 @@ describe('processed post page', () => {
   it('hides a section the post has no data for: no verdict, no extraction, no original, no later pass', async () => {
     const { wrapper } = open(bare);
     await flushPromises();
-    expect(sectionNames(wrapper)).toEqual(['Tags', 'AI passes', 'Links']);
+    expect(sectionNames(wrapper)).toEqual(['Tags', 'Processing passes', 'Links']);
     expect(wrapper.find('[aria-label="Classification"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label$="extraction"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Links"] a[target="_blank"]').exists()).toBe(false);
@@ -348,7 +363,7 @@ describe('processed post page', () => {
 
     const none = open({ ...bare, passes: [] });
     await flushPromises();
-    expect(none.wrapper.find('[aria-label="AI passes"]').exists()).toBe(false);
+    expect(none.wrapper.find('[aria-label="Processing passes"]').exists()).toBe(false);
   });
 
   it('puts two map links after the Place row value, carrying the encoded place text', async () => {

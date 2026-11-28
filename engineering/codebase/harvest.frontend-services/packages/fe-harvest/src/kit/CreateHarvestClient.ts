@@ -26,9 +26,14 @@ import type {
   SourcePostQuery,
   PostRevisionModel,
   PostProcessingModel,
+  SourceFilteredPage,
   SourceProcessedPage,
+  SourceProcessedPostModel,
   SourceProcessedPostDetailsModel,
   SourceProcessedQuery,
+  SourceRunPage,
+  SourceRunQuery,
+  SourceSummaryModel,
 } from '../contracts';
 import { createEntitiesClient, type EntitiesClient } from './CreateEntitiesClient';
 import { createRegistryClient, type RegistryClient, type RegistryClientOptions } from './CreateRegistryClient';
@@ -103,6 +108,20 @@ export interface HarvestClient extends RegistryClient {
   startRun(pipelineId: string, kind?: WorkKind, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   cancelRun(id: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   listRuns(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
+  /**
+   * Reads one keyset page of a source's runs across its pipelines, newest queued first, filtered on the server, with
+   * the source's whole-history counts per pipeline. Absent on a client that predates the read.
+   */
+  listSourceRuns?(
+    sourceId: string,
+    query: SourceRunQuery,
+    signal?: AbortSignal,
+  ): Promise<Result<SourceRunPage, ApiFailure>>;
+  /**
+   * Reads what a source's Overview shows: each section's stages now and next, what needs the operator, and its days of
+   * activity. Absent on a client that predates the read.
+   */
+  getSourceSummary?(sourceId: string, signal?: AbortSignal): Promise<Result<SourceSummaryModel, ApiFailure>>;
   listHosts(containerId: string, signal?: AbortSignal): Promise<Result<readonly HostHealthModel[], ApiFailure>>;
   listPosts(containerId: string, signal?: AbortSignal): Promise<Result<readonly PostModel[], ApiFailure>>;
   listSubscriptions(signal?: AbortSignal): Promise<Result<readonly SubscriptionModel[], ApiFailure>>;
@@ -149,7 +168,7 @@ export interface HarvestClient extends RegistryClient {
     limit?: number,
     signal?: AbortSignal,
   ): Promise<Result<readonly SourcePostModel[], ApiFailure>>;
-  /** Searches saved posts before paging, with counts over the entire matching source. */
+  /** Searches, filters and sorts saved posts before paging, with facets and counts over the whole source. */
   querySourcePosts(
     sourceId: string,
     query: SourcePostQuery,
@@ -159,7 +178,7 @@ export interface HarvestClient extends RegistryClient {
   getPost(postId: string, containerId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
   /** Reads a post's revisions, newest first; empty for a post older than revision tracking. */
   listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
-  /** Reads one page of a source's processed posts: tags, verdict and extraction summary, newest first seen first. */
+  /** Reads one page of a source's processed posts under the general query: search, filters, sort and facets. */
   querySourceProcessed?(
     sourceId: string,
     query: SourceProcessedQuery,
@@ -278,61 +297,60 @@ function sourceCapabilities(value: unknown): Result<SourceCapabilitiesModel, Api
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
-function postPage(value: unknown): Result<SourcePostPage, ApiFailure> {
-  const page = value as Partial<SourcePostPage> | null;
-  const countOf = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-  const valid =
-    page &&
-    keyed<SourcePostModel>('postId')(page.items).ok &&
-    (page.nextCursor == null || typeof page.nextCursor === 'string') &&
-    countOf(page.total) &&
-    countOf(page.searchTotal) &&
-    countOf(page.defaultPageSize) &&
-    page.defaultPageSize > 0 &&
-    countOf(page.maxPageSize) &&
-    page.maxPageSize >= page.defaultPageSize &&
-    Array.isArray(page.facets) &&
-    page.facets.every(
-      (facet) =>
-        facet &&
-        typeof facet.key === 'string' &&
-        typeof facet.label === 'string' &&
-        Array.isArray(facet.options) &&
-        facet.options.every(
-          (option: { value?: unknown; label?: unknown; count?: unknown }) =>
-            option && typeof option.value === 'string' && typeof option.label === 'string' && countOf(option.count),
-        ),
-    );
-  return valid
-    ? ResultExtensions.ok(page as SourcePostPage)
-    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+/** Validates a general query's page: its items, counts and facets, before the filter bar reads them. */
+function filteredPage<Item>(isItem: (item: unknown) => boolean) {
+  return (value: unknown): Result<SourceFilteredPage<Item>, ApiFailure> => {
+    const page = value as Partial<SourceFilteredPage<Item>> | null;
+    const countOf = (value: unknown): value is number =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+    const valid =
+      page &&
+      Array.isArray(page.items) &&
+      page.items.every(isItem) &&
+      (page.nextCursor == null || typeof page.nextCursor === 'string') &&
+      countOf(page.matched) &&
+      countOf(page.total) &&
+      (page.ignored === undefined ||
+        (Array.isArray(page.ignored) && page.ignored.every((key) => typeof key === 'string'))) &&
+      (page.defaultPageSize === undefined || (countOf(page.defaultPageSize) && page.defaultPageSize > 0)) &&
+      (page.maxPageSize === undefined || countOf(page.maxPageSize)) &&
+      Array.isArray(page.facets) &&
+      page.facets.every(
+        (facet) =>
+          facet &&
+          typeof facet.key === 'string' &&
+          (facet.label === undefined || typeof facet.label === 'string') &&
+          Array.isArray(facet.options) &&
+          facet.options.every(
+            (option: { value?: unknown; label?: unknown; count?: unknown }) =>
+              option && typeof option.value === 'string' && typeof option.label === 'string' && countOf(option.count),
+          ),
+      );
+    return valid
+      ? ResultExtensions.ok({ ...page, ignored: page.ignored ?? [] } as SourceFilteredPage<Item>)
+      : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+  };
 }
 
-/** Validates a processed page's items and counts before a card reads them. */
-function processedPage(value: unknown): Result<SourceProcessedPage, ApiFailure> {
-  const page = value as Partial<SourceProcessedPage> | null;
-  const valid =
-    page &&
-    Array.isArray(page.items) &&
-    page.items.every(
-      (item) =>
-        item &&
-        typeof item.postId === 'string' &&
-        typeof item.title === 'string' &&
-        item.tags !== null &&
-        typeof item.tags === 'object' &&
-        typeof item.tags.status === 'string' &&
-        Array.isArray(item.tags.domains),
-    ) &&
-    (page.nextCursor == null || typeof page.nextCursor === 'string') &&
-    typeof page.total === 'number' &&
-    Number.isSafeInteger(page.total) &&
-    page.total >= 0;
-  return valid
-    ? ResultExtensions.ok(page as SourceProcessedPage)
-    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
-}
+/** Validates a posts query's page: each post keyed by `postId`. */
+const postPage = filteredPage<SourcePostModel>(
+  (item) => item !== null && typeof item === 'object' && typeof (item as SourcePostModel).postId === 'string',
+);
+
+/** Validates a processed page: each item with its title and tags, before a card reads them. */
+const processedPage = filteredPage<SourceProcessedPostModel>((value) => {
+  const item = value as SourceProcessedPostModel | null;
+  return (
+    item !== null &&
+    typeof item === 'object' &&
+    typeof item.postId === 'string' &&
+    typeof item.title === 'string' &&
+    item.tags !== null &&
+    typeof item.tags === 'object' &&
+    typeof item.tags.status === 'string' &&
+    Array.isArray(item.tags.domains)
+  );
+});
 
 /** Validates a processed post's details before the page reads them. */
 function processedDetails(value: unknown): Result<SourceProcessedPostDetailsModel, ApiFailure> {
@@ -353,17 +371,81 @@ function processedDetails(value: unknown): Result<SourceProcessedPostDetailsMode
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
-/** Writes a processed query as the route's query string, leaving out what the caller did not set. */
-function processedQuery(query: SourceProcessedQuery): Record<string, string> {
+/** Writes a source runs query as the route's query string, leaving out what the caller did not set. */
+function sourceRunQuery(query: SourceRunQuery): Record<string, string> {
   return Object.fromEntries(
     Object.entries({
-      entityType: query.entityType,
-      verdict: query.verdict,
-      extracted: query.extracted === undefined ? undefined : String(query.extracted),
-      limit: query.limit === undefined ? undefined : String(query.limit),
-      cursor: query.cursor,
+      pipelineId: query.pipelineId,
+      needsAttention: query.needsAttention === undefined ? undefined : String(query.needsAttention),
+      pageToken: query.pageToken,
+      pageSize: query.pageSize === undefined ? undefined : String(query.pageSize),
     }).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ''),
   );
+}
+
+/** Validates a source runs page's rows, token, total and counts before Activity reads them. */
+function sourceRunPage(value: unknown): Result<SourceRunPage, ApiFailure> {
+  const page = value as Partial<SourceRunPage> | null;
+  const countOf = (count: unknown): count is number =>
+    typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
+  const counts = page?.counts;
+  const valid =
+    page &&
+    typeof page === 'object' &&
+    keyed<RunModel>('id')(page.items).ok &&
+    countOf(page.pageSize) &&
+    (page.nextPageToken == null || typeof page.nextPageToken === 'string') &&
+    countOf(page.totalCount) &&
+    counts !== null &&
+    typeof counts === 'object' &&
+    countOf(counts.all) &&
+    countOf(counts.needsAttention) &&
+    Array.isArray(counts.pipelines) &&
+    counts.pipelines.every(
+      (row) => row && typeof row.pipelineId === 'string' && countOf(row.all) && countOf(row.needsAttention),
+    );
+  return valid
+    ? ResultExtensions.ok(page as SourceRunPage)
+    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+}
+
+/** Validates a source summary's sections, stages, attention rows and days before the Overview reads them. */
+function sourceSummary(value: unknown): Result<SourceSummaryModel, ApiFailure> {
+  const summary = value as Partial<SourceSummaryModel> | null;
+  const isObject = (item: unknown): item is Record<string, unknown> =>
+    item !== null && typeof item === 'object' && !Array.isArray(item);
+  const stageKinds: readonly unknown[] = ['discover', 'harvest', 'process'];
+  const valid =
+    isObject(summary) &&
+    typeof summary.sourceId === 'string' &&
+    Array.isArray(summary.sections) &&
+    summary.sections.every(
+      (section) =>
+        isObject(section) &&
+        typeof section.pipelineId === 'string' &&
+        typeof section.name === 'string' &&
+        typeof section.subscribers === 'number' &&
+        Array.isArray(section.stages) &&
+        section.stages.every(
+          (stage) =>
+            isObject(stage) &&
+            stageKinds.includes(stage.kind) &&
+            (stage.mode === 'scheduled' || stage.mode === 'onDemand') &&
+            typeof stage.overdue === 'boolean' &&
+            (stage.lastRun === undefined || isObject(stage.lastRun)) &&
+            (stage.activeRun === undefined || isObject(stage.activeRun)),
+        ),
+    ) &&
+    Array.isArray(summary.attention) &&
+    summary.attention.every(
+      (row) =>
+        isObject(row) && typeof row.kind === 'string' && (row.severity === 'warning' || row.severity === 'danger'),
+    ) &&
+    Array.isArray(summary.days) &&
+    summary.days.every((day) => isObject(day) && typeof day.day === 'string');
+  return valid
+    ? ResultExtensions.ok(summary as SourceSummaryModel)
+    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Builds an authenticated, form-agnostic console client. Credentials stay only in the caller's memory. */
@@ -458,6 +540,17 @@ export function createHarvestClient(options: RegistryClientOptions = {}): Harves
       api.post(`/api/runs/${encodeURIComponent(id)}/cancel`, { ...signalOf(signal), decode: object<RunModel> }),
     listRuns: (pipelineId, signal) =>
       api.get('/api/runs', { query: { pipelineId }, ...signalOf(signal), decode: list<RunModel> }),
+    listSourceRuns: (sourceId, query, signal) =>
+      api.get(`/api/sources/${encodeURIComponent(sourceId)}/runs`, {
+        query: sourceRunQuery(query),
+        ...signalOf(signal),
+        decode: sourceRunPage,
+      }),
+    getSourceSummary: (sourceId, signal) =>
+      api.get(`/api/sources/${encodeURIComponent(sourceId)}/summary`, {
+        ...signalOf(signal),
+        decode: sourceSummary,
+      }),
     listHosts: (containerId, signal) =>
       api.get('/api/hosts', { query: { containerId }, ...signalOf(signal), decode: list<HostHealthModel> }),
     listPosts: (containerId, signal) =>
@@ -533,9 +626,9 @@ export function createHarvestClient(options: RegistryClientOptions = {}): Harves
         ...signalOf(signal),
         decode: list<PostRevisionModel>,
       }),
-    querySourceProcessed: (sourceId, query, signal) =>
-      api.get(`/api/sources/${encodeURIComponent(sourceId)}/processed`, {
-        query: processedQuery(query),
+    querySourceProcessed: (sourceId, body, signal) =>
+      api.post(`/api/sources/${encodeURIComponent(sourceId)}/processed/query`, {
+        body,
         ...signalOf(signal),
         decode: processedPage,
       }),

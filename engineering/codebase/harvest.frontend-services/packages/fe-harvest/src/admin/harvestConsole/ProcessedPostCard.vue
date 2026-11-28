@@ -4,17 +4,17 @@ import { Calendar, MapPin } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
+import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
 import HarvestPill from './HarvestPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import type { GlyphName } from './PostGlyphs';
-import { eventLines, listingLines, unsureFlags } from './ProcessedWords';
+import { eventLines, unsureFlags } from './ProcessedWords';
 
 /**
- * Shows the processed title over the post's media and the extraction beneath it. The title links to the processed
- * detail across the card. The details page carries the post's tags and evidence.
+ * Opens the processed detail from the whole card. Listings show property facts on the cover, and other posts show
+ * their title and extraction summary. The details page carries the post's tags and evidence.
  */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
@@ -27,11 +27,28 @@ const extraction = computed(() => props.post.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
+const listing = computed<SourceListingSummary | undefined>(() => {
+  const value = extraction.value?.status === 'done' ? extraction.value.listing : undefined;
+  if (!value && tags.value.entityType !== 'listing' && props.post.kind !== 'listing') return undefined;
+  return {
+    propertyKind: value?.propertyKind,
+    space: value?.space,
+    transaction: value?.offerType,
+    price: value?.price,
+    period: value?.price?.label,
+    rooms: value?.rooms,
+    totalAreaM2: value?.areaM2,
+    floor: value?.floor,
+    buildingFloors: value?.buildingFloors,
+    district: value?.district,
+    city: value?.city,
+    availableFrom: value?.availableFrom,
+  };
+});
 const summary = computed(() => {
   const value = extraction.value;
   if (!value || value.status !== 'done') return [];
   if (value.event) return eventLines(value.event);
-  if (value.listing) return listingLines(value.listing);
   return [];
 });
 const place = computed(() => ({ kind: 'source', id: props.source.sourceId, processed: props.post.postId }) as const);
@@ -54,11 +71,28 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
   <article
     class="isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card hover:border-primary/40 has-[a[data-processed-link]:focus-visible]:outline-2 has-[a[data-processed-link]:focus-visible]:outline-offset-2 has-[a[data-processed-link]:focus-visible]:outline-ring"
   >
-    <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" />
+    <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" :listing="listing">
+      <template v-if="listing" #listingStatus>
+        <li v-if="extraction && extraction.status !== 'done'">
+          <Tooltip :content="extraction.error ?? extraction.status" :open-delay="150">
+            <HarvestPill tone="glass" v-bind="{ tabindex: 0 }">{{ extraction.status }}</HarvestPill>
+          </Tooltip>
+        </li>
+        <li v-else-if="flags.length">
+          <Tooltip :content="flagNames" :open-delay="150">
+            <HarvestPill tone="glass" v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }">
+              ? {{ flags.length }}
+            </HarvestPill>
+          </Tooltip>
+        </li>
+      </template>
+    </ProcessedPostHeader>
 
     <section
-      v-if="extraction && (extraction.role || extraction.status !== 'done' || flags.length || summary.length)"
-      class="m-4 grid gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5 text-[13px]"
+      v-if="
+        !listing && extraction && (extraction.role || extraction.status !== 'done' || flags.length || summary.length)
+      "
+      class="m-4 grid gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5 text-xs"
       :aria-label="extractionLabel"
     >
       <p
@@ -97,25 +131,37 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
         class="flex min-w-0 items-center gap-1.5"
         v-bind="{ 'data-line': line.key }"
       >
-        <Icon
-          v-if="line.key === 'terms' && formatIcon"
-          :icon="formatIcon"
-          :size="13"
-          class="shrink-0 text-muted-foreground"
-        />
-        <Calendar
-          v-else-if="line.key === 'dates'"
-          :size="12"
-          class="shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <MapPin v-else-if="LineGlyphs[line.key] === 'place'" :size="13" class="shrink-0 text-muted-foreground" />
-        <PillIcon
-          v-else-if="LineGlyphs[line.key]"
-          :name="LineGlyphs[line.key] as GlyphName"
-          class="text-muted-foreground"
-        />
-        <span class="min-w-0" :class="line.key === 'languages' ? 'break-words' : 'truncate'">{{ line.text }}</span>
+        <component
+          :is="extraction.listing ? HarvestPill : 'span'"
+          class="inline-flex min-w-0 items-center gap-1.5"
+          v-bind="extraction.listing ? { tone: 'outline', shrinkable: true, title: line.text } : {}"
+        >
+          <Icon
+            v-if="line.key === 'terms' && formatIcon"
+            :icon="formatIcon"
+            :size="13"
+            class="shrink-0 text-muted-foreground"
+          />
+          <Calendar
+            v-else-if="line.key === 'dates'"
+            :size="12"
+            class="shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <MapPin v-else-if="LineGlyphs[line.key] === 'place'" :size="13" class="shrink-0 text-muted-foreground" />
+          <PillIcon
+            v-else-if="LineGlyphs[line.key]"
+            :name="LineGlyphs[line.key] as GlyphName"
+            class="text-muted-foreground"
+          />
+          <span
+            class="min-w-0"
+            :class="line.key === 'dates' || line.key === 'languages' ? 'break-words' : 'truncate'"
+            :title="line.text"
+          >
+            {{ line.text }}
+          </span>
+        </component>
         <MapLinks v-if="line.key === 'place'" :query="line.text" class="shrink-0" />
       </p>
     </section>

@@ -11,6 +11,7 @@ import type {
   ProcessedPriceModel,
   ProcessedTagsModel,
 } from '../../contracts';
+import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
 import { languageName } from './SourceSections';
 import { agoOf, eventDatesOf, type PillTone } from './SourceWords';
 
@@ -26,7 +27,8 @@ export function modelLabel(model?: string) {
 }
 
 /** What names an answer's mark: the model label led by the brand unless it already starts with it (`OpenAI GPT-5 mini`). */
-export function markLabel(provider?: string, model?: string) {
+export function markLabel(provider?: string, model?: string, rule?: string) {
+  if (rule) return rule === 'section-implied@1' ? 'Section rule' : 'Rule-based';
   const brand = providerName(provider, model);
   const label = modelLabel(model);
   if (!label) return brand;
@@ -81,6 +83,7 @@ export function tokensDetail(answer: ProcessedAnswerModel) {
 
 /** One answer's provenance in one line: `haiku-5-5 · $0.0003 · 1.8s · 1.4k tok · p2`. */
 export function answerLine(answer: ProcessedAnswerModel) {
+  if (answer.rule) return markLabel(undefined, undefined, answer.rule);
   return [
     shortModel(answer.model) ?? 'no model',
     costText(answer.costMicroUsd),
@@ -113,14 +116,11 @@ export function provenanceLines(tags: ProcessedTagsModel, extraction?: Processed
   return lines;
 }
 
-/** The provider a card shows: the tags answer's, else the extraction's. */
-export function cardProvider(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel) {
-  return tags.answer.provider ?? extraction?.answer.provider;
-}
-
-/** The model of the answer `cardProvider` names. */
-export function cardModel(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel) {
-  return tags.answer.provider ? tags.answer.model : extraction?.answer.model;
+/** Shows the model that tagged or extracted the post, or the stored rule for a rule-only card. */
+export function cardAnswer(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel) {
+  if (tags.answer.provider || tags.answer.model) return tags.answer;
+  const extracted = extraction?.answer;
+  return extracted?.provider || extracted?.model ? extracted : tags.answer;
 }
 
 /** The words of a verdict. */
@@ -171,7 +171,7 @@ export function priceText(price?: ProcessedPriceModel, period = false) {
       : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(price.amount);
   const value = [amount, price.currency].filter(Boolean).join(' ');
   if (!value) return price.label;
-  return period && price.label ? `${value}/${price.label}` : value;
+  return [value, priceBasisOf(price.basis), period ? price.label : undefined].filter(Boolean).join('/');
 }
 
 /** An occurrence's dates with how they are known: `21–23 Nov 2026 · stated`. */
@@ -303,6 +303,10 @@ export function extractionRows(
   const listing = extraction.status === 'done' ? extraction.listing : undefined;
   if (listing) {
     add('offerType', 'Offer', listing.offerType);
+    add('propertyKind', 'Property', wordOf(listing.propertyKind));
+    add('space.use', 'Advertised use', spaceUseOf(listing.space?.use));
+    add('space.commercialKind', 'Commercial type', commercialKindOf(listing.space?.commercialKind));
+    add('space.level', 'Level', wordOf(listing.space?.level));
     add('price', 'Price', priceText(listing.price, listing.offerType === 'rent'));
     if (listing.rooms !== undefined && listing.rooms !== null) add('item.rooms', 'Rooms', String(listing.rooms));
     if (listing.areaM2 !== undefined && listing.areaM2 !== null) add('item.areaM2', 'Area', `${listing.areaM2} m²`);

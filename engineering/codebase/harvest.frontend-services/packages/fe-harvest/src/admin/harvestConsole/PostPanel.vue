@@ -5,12 +5,24 @@ import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
+import ListingPostFacts from './ListingPostFacts.vue';
+import { listingOf, placeOfListing } from './ListingWords';
 import PhotoGallery from './PhotoGallery.vue';
+import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import PostProcessingPanel from './PostProcessingPanel.vue';
 import { useHarvestConsole, type PostDetails } from './HarvestConsole';
 import type { SourcePostModel } from '../../contracts';
-import { ageOf, changedWords, dateTimeOf, imageSrcOf, sourcePostPlace, webUrlOf, whenOf } from './SourceWords';
+import {
+  ageOf,
+  changedWords,
+  dateTimeOf,
+  imageSrcOf,
+  sourcePostPlace,
+  updatedAtOf,
+  webUrlOf,
+  whenOf,
+} from './SourceWords';
 
 /**
  * The captured post, with shared provenance and the evidence sections selected by its source registry.
@@ -49,7 +61,23 @@ watch(
 
 const post = computed(() => details.value?.post);
 const base = computed(() => post.value?.base);
-const place = computed(() => sourcePostPlace(listed.value?.venue, listed.value?.city));
+/** The listing facts parsed from the post (rooms, m², floor, price), present on listing posts only. */
+const listing = computed(() => listingOf(base.value?.extras?.listing));
+/**
+ * The facts without their place: `ListingPostFacts` links its place to the maps, and a parsed place is not precise
+ * enough for map links, so the Place section below states it as text instead.
+ */
+const listingFacts = computed(() => listing.value && { ...listing.value, place: undefined });
+const listingPlace = computed(() => {
+  const location = listing.value?.place;
+  if (!location) return [];
+  return [...new Set([placeOfListing(location), location.address].filter((line): line is string => !!line))];
+});
+const place = computed(() => {
+  if (listingPlace.value.length) return listingPlace.value;
+  const venue = sourcePostPlace(listed.value?.venue, listed.value?.city);
+  return venue && !listed.value?.listing ? [venue] : [];
+});
 const sourceLink = computed(() => {
   const links = post.value?.links.filter((link) => link.sourceId === props.sourceId) ?? [];
   return links.find((link) => link.role === 'primary') ?? links[0];
@@ -67,6 +95,13 @@ const timestamps = computed(() => {
     { label: 'Last checked', value: link?.lastCheckedAtUtc },
   ].filter((timestamp): timestamp is { label: string; value: string } => !!timestamp.value);
 });
+/** When SCFD last updated its stored copy, shown beside the first-seen date when it came over a minute later. */
+const updatedAt = computed(() =>
+  updatedAtOf(
+    listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc,
+    listed.value?.lastChangedAt ?? post.value?.lastChangedAtUtc,
+  ),
+);
 /** The source's image list prefers private copies, including when the post's captured URL is older. */
 const images = computed(() => {
   const originals = (base.value?.media ?? []).filter((item) => item.kind === 'image').map((item) => item.url);
@@ -170,42 +205,43 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
 
       <PhotoGallery v-if="view?.showPhotos !== false" :images="images" :is-muted="gone" />
 
+      <ListingPostFacts v-if="listingFacts" :listing="listingFacts" />
+
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section
-          v-if="place && !listed?.listing"
-          aria-label="Place"
-          class="min-w-0 rounded-2xl border border-border bg-card p-5"
-        >
-          <h2 class="text-[15px] font-semibold">Place</h2>
-          <p class="mt-2 break-words text-sm text-muted-foreground">{{ place }}</p>
+        <section v-if="place.length" aria-label="Place" class="min-w-0 rounded-2xl border border-border bg-card p-5">
+          <h2 class="text-lg font-semibold">Place</h2>
+          <p v-for="line in place" :key="line" class="mt-2 break-words text-sm text-muted-foreground">{{ line }}</p>
         </section>
         <section
           v-if="sourceLink?.externalKey || timestamps.length || flags.length"
           aria-label="Capture"
           class="min-w-0 rounded-2xl border border-border bg-card p-5"
         >
-          <h2 class="text-[15px] font-semibold">Capture</h2>
-          <dl v-if="sourceLink?.externalKey" class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 text-[15px]">
+          <h2 class="text-lg font-semibold">Capture</h2>
+          <dl v-if="sourceLink?.externalKey" class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 text-sm">
             <dt class="text-muted-foreground">Original post ID</dt>
             <dd class="break-words font-semibold">{{ sourceLink.externalKey }}</dd>
           </dl>
           <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
-            <Tooltip
-              v-for="timestamp in timestamps"
-              :key="timestamp.label"
-              :content="dateTimeOf(timestamp.value)"
-              :open-delay="200"
-            >
-              <HarvestPill
+            <template v-for="timestamp in timestamps" :key="timestamp.label">
+              <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
+                <HarvestPill
+                  tone="outline"
+                  size="md"
+                  v-bind="{ tabindex: 0 }"
+                  class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span class="text-muted-foreground">{{ timestamp.label }}</span>
+                  <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
+                </HarvestPill>
+              </Tooltip>
+              <PostAgePill
+                v-if="timestamp.label === 'First seen' && updatedAt"
+                :at="updatedAt"
+                kind="updated"
                 tone="outline"
-                size="md"
-                v-bind="{ tabindex: 0 }"
-                class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <span class="text-muted-foreground">{{ timestamp.label }}</span>
-                <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
-              </HarvestPill>
-            </Tooltip>
+              />
+            </template>
           </div>
           <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
             <HarvestPill v-if="photoIssue" tone="warning">{{ photoIssue }}</HarvestPill>
@@ -223,12 +259,12 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
           </div>
         </section>
         <section aria-label="Revisions" class="min-w-0 rounded-2xl border border-border bg-card p-5">
-          <h2 class="text-[15px] font-semibold">Revisions</h2>
+          <h2 class="text-lg font-semibold">Revisions</h2>
           <ul v-if="details?.revisions.length" class="mt-3 divide-y divide-border">
             <li
               v-for="revision in details.revisions"
               :key="revision.revision"
-              class="grid grid-cols-1 gap-x-3 gap-y-0.5 py-2.5 text-[15px] sm:grid-cols-[7rem_8rem_minmax(0,1fr)]"
+              class="grid grid-cols-1 gap-x-3 gap-y-0.5 py-2.5 text-sm sm:grid-cols-[7rem_8rem_minmax(0,1fr)]"
             >
               <span class="font-semibold">Revision {{ revision.revision }}</span>
               <span>{{ whenOf(revision.at) }}</span>
@@ -245,8 +281,8 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
         aria-label="Captured text"
         class="rounded-2xl border border-border bg-card p-5"
       >
-        <h2 class="text-[15px] font-semibold">Captured text</h2>
-        <p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ base.text }}</p>
+        <h2 class="text-lg font-semibold">Captured text</h2>
+        <p class="mt-3 whitespace-pre-wrap break-words text-base">{{ base.text }}</p>
       </section>
       <PostProcessingPanel v-if="session.canReadPostProcessing.value" :source-id="sourceId" :post-id="postId" />
     </template>

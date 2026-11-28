@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CalendarCheck, FileUp, Import } from 'lucide-vue-next';
+import { CalendarCheck, FilePlus, FolderDown, FolderSync } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import HarvestPill from './HarvestPill.vue';
 import { ageOf, agoOf, eventDatesOf, type PillTone } from './SourceWords';
-import { touchTargetClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 const PostDates = {
-  posted: { label: 'Posted', icon: FileUp },
-  harvested: { label: 'Harvested', icon: Import },
+  posted: { label: 'Posted', icon: FilePlus },
+  harvested: { label: 'Harvested', icon: FolderDown },
+  updated: { label: 'Updated', icon: FolderSync },
   available: { label: 'Available from', icon: CalendarCheck },
 } as const;
 
@@ -31,7 +32,7 @@ const age = computed(() => {
     <HarvestPill
       :tone="props.tone"
       class="relative z-10 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="touchTargetClass"
+      :class="CoarseHitArea.After"
       v-bind="{ tabindex: 0, 'aria-label': age.hint, 'data-post-age': props.kind }"
     >
       <Icon :icon="presentation.icon" :size="12" class="shrink-0" />

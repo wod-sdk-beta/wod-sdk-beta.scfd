@@ -9,6 +9,7 @@ import type { ProcessedPassModel, SourcePostModel, SourceProcessedPostDetailsMod
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
 import HarvestPill from './HarvestPill.vue';
+import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import {
@@ -164,8 +165,8 @@ const LinkClass =
 
       <div class="grid gap-5 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
         <section v-if="classification" aria-label="Classification" :class="SectionClass">
-          <h2 class="text-[15px] font-semibold">Classification</h2>
-          <dl class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 text-[15px]">
+          <h2 class="text-lg font-semibold">Classification</h2>
+          <dl class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 text-sm">
             <dt class="text-muted-foreground">Verdict</dt>
             <dd>
               <HarvestPill :tone="verdictTone(classification.verdict)">
@@ -188,18 +189,18 @@ const LinkClass =
               </dd>
             </template>
             <dt class="text-muted-foreground">Classifier</dt>
-            <dd class="font-mono text-[13px] leading-5 break-all">{{ classification.classifier }}</dd>
+            <dd class="font-mono text-xs break-all">{{ classification.classifier }}</dd>
           </dl>
         </section>
 
         <section aria-label="Tags" :class="SectionClass">
-          <h2 class="text-[15px] font-semibold">Tags</h2>
+          <h2 class="text-lg font-semibold">Tags</h2>
           <p v-if="tags.status !== 'done'" class="mt-3 text-sm text-destructive" role="status">
             Tagging {{ tags.status }}
             <template v-if="tags.error">· {{ tags.error }}</template>
           </p>
           <template v-else>
-            <dl class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 text-[15px]">
+            <dl class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 text-sm">
               <dt class="text-muted-foreground">Entity type</dt>
               <dd>
                 <HarvestPill tone="info">{{ entityTypeWords(tags.entityType) }}</HarvestPill>
@@ -250,7 +251,7 @@ const LinkClass =
               <HarvestPill tone="warning">tags from an earlier text</HarvestPill>
             </p>
             <ul v-if="tags.flags.length" class="mt-3 grid gap-1.5" aria-label="Unsure tags">
-              <li v-for="flag in tags.flags" :key="flag.field" class="flex flex-wrap items-center gap-2 text-[13px]">
+              <li v-for="flag in tags.flags" :key="flag.field" class="flex flex-wrap items-center gap-2 text-xs">
                 <HarvestPill tone="warning">? {{ tagFlagLabel(flag.field) }}</HarvestPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
@@ -264,7 +265,7 @@ const LinkClass =
 
       <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-[15px] font-semibold">Extraction</h2>
+          <h2 class="text-lg font-semibold">Extraction</h2>
           <HarvestPill v-if="extraction.role" tone="neutral" v-bind="{ 'data-role': '' }">
             {{ extraction.role }}
           </HarvestPill>
@@ -282,7 +283,7 @@ const LinkClass =
           >
             <span class="text-sm text-muted-foreground">{{ row.label }}</span>
             <div class="grid min-w-0 gap-1.5">
-              <p class="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+              <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <Icon v-if="row.key === 'format' && formatIcon" :icon="formatIcon" :size="13" class="shrink-0" />
                 <span class="min-w-0 break-words">{{ row.value }}</span>
                 <MapLinks v-if="row.key === 'place' || row.key === 'location'" :query="row.value" />
@@ -297,7 +298,7 @@ const LinkClass =
               <p
                 v-for="flag in row.flags"
                 :key="flag.field"
-                class="flex flex-wrap items-center gap-2 text-[13px]"
+                class="flex flex-wrap items-center gap-2 text-xs"
                 v-bind="{ 'data-flag': flag.field }"
               >
                 <HarvestPill tone="warning">? unsure</HarvestPill>
@@ -309,7 +310,7 @@ const LinkClass =
               <blockquote
                 v-for="quote in row.quotes"
                 :key="quote"
-                class="border-s-2 border-border ps-3 text-[13px] leading-5 break-words text-muted-foreground italic"
+                class="border-s-2 border-border ps-3 text-sm break-words text-muted-foreground italic"
                 v-bind="{ 'data-evidence': '' }"
               >
                 “{{ quote }}”
@@ -321,7 +322,7 @@ const LinkClass =
           <li
             v-for="flag in extracted.strayFlags"
             :key="flag.field"
-            class="flex flex-wrap items-center gap-2 text-[13px]"
+            class="flex flex-wrap items-center gap-2 text-xs"
           >
             <HarvestPill tone="warning">? {{ flag.field }}</HarvestPill>
             <span class="min-w-0 break-words">
@@ -332,8 +333,8 @@ const LinkClass =
         </ul>
       </section>
 
-      <section v-if="details?.passes.length" aria-label="AI passes" :class="SectionClass">
-        <h2 class="text-[15px] font-semibold">AI passes</h2>
+      <section v-if="details?.passes.length" aria-label="Processing passes" :class="SectionClass">
+        <h2 class="text-lg font-semibold">Processing passes</h2>
         <ul class="mt-2 divide-y divide-border">
           <li
             v-for="pass in details.passes"
@@ -346,18 +347,19 @@ const LinkClass =
                 class="inline-grid size-7 shrink-0 place-items-center rounded-full border border-border bg-card"
                 v-bind="{ 'data-pass-brand': '' }"
               >
-                <AiBrandMark :provider="pass.answer.provider" :model="pass.answer.model" :size="16" />
+                <PillIcon v-if="pass.answer.rule" name="branch" :size="16" />
+                <AiBrandMark v-else :provider="pass.answer.provider" :model="pass.answer.model" :size="16" />
               </span>
-              <span class="text-[15px] font-semibold">{{ PassWords[pass.pass] ?? pass.pass }}</span>
+              <span class="text-sm font-semibold">{{ PassWords[pass.pass] ?? pass.pass }}</span>
               <span class="text-sm text-muted-foreground">
-                {{ markLabel(pass.answer.provider, pass.answer.model) }}
+                {{ markLabel(pass.answer.provider, pass.answer.model, pass.answer.rule) }}
               </span>
               <template v-if="pass.status !== 'done'">
                 <HarvestPill tone="warning">{{ pass.status }}</HarvestPill>
                 <span v-if="pass.error" class="text-sm text-muted-foreground">{{ pass.error }}</span>
               </template>
             </div>
-            <dl class="flex flex-wrap gap-x-6 gap-y-1 ps-9 text-[13px]">
+            <dl class="flex flex-wrap gap-x-6 gap-y-1 ps-9 text-xs">
               <div v-for="figure in figuresOf(pass)" :key="figure.label" class="flex gap-1.5">
                 <dt class="text-muted-foreground">{{ figure.label }}</dt>
                 <dd class="font-semibold" :title="figure.title">{{ figure.value }}</dd>
@@ -368,7 +370,7 @@ const LinkClass =
       </section>
 
       <section aria-label="Links" :class="SectionClass">
-        <h2 class="text-[15px] font-semibold">Links</h2>
+        <h2 class="text-lg font-semibold">Links</h2>
         <div class="mt-3 flex flex-wrap items-center gap-3">
           <ConsoleLink
             :to="{ kind: 'source', id: props.sourceId, tab: 'posts', post: props.postId }"
