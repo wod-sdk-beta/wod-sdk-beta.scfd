@@ -8,7 +8,7 @@ import {
 import type { SourceDayActivityModel } from '../../contracts';
 import { WorkLabels } from './PipelineActivity';
 import { SummaryStageKinds } from './SourceSummary';
-import { plural, utcDayOf } from './SourceWords';
+import { utcDayOf } from './SourceWords';
 
 /**
  * The Overview's activity grid rules: one cell per UTC day of the summary's window, which the SDK grid draws as is.
@@ -141,7 +141,23 @@ export function activityCellsOf(
   return cells;
 }
 
-/** The window's totals for the panel's heading line: `84 runs · 2 failed · 312 new posts in 53 weeks`. */
+/** Counts as the source header prints them, with thousands grouped: `1,901`. */
+const Counts = new Intl.NumberFormat('en-GB');
+
+/** A count and its noun, the count grouped: `1,901 new posts`, `1 run`. @internal */
+function countWords(count: number, word: string) {
+  return `${Counts.format(count)} ${count === 1 ? word : `${word}s`}`;
+}
+
+/** How many whole weeks the window spans, rounded: 371 days read `53 weeks`. */
+export function activityWeeksOf(window: ActivityWindow): number {
+  return Math.round((window.from.until(window.to).days + 1) / 7);
+}
+
+/**
+ * The window's totals for the panel's heading line, the window first since every count covers it:
+ * `53 weeks · 442 runs · 15 failed · 1,901 new posts`. A window without a failed run leaves out the failed count.
+ */
 export function activityTotalsWords(days: readonly SourceDayActivityModel[], window: ActivityWindow): string {
   const first = window.from.toString();
   const last = window.to.toString();
@@ -155,8 +171,8 @@ export function activityTotalsWords(days: readonly SourceDayActivityModel[], win
       }),
       { runs: 0, failed: 0, newPosts: 0 },
     );
-  const parts = [plural(totals.runs, 'run')];
-  if (totals.failed > 0) parts.push(`${totals.failed} failed`);
-  parts.push(plural(totals.newPosts, 'new post'));
-  return `${parts.join(' · ')} in ${Math.round(SourceActivityDays / 7)} weeks`;
+  const parts = [countWords(activityWeeksOf(window), 'week'), countWords(totals.runs, 'run')];
+  if (totals.failed > 0) parts.push(`${Counts.format(totals.failed)} failed`);
+  parts.push(countWords(totals.newPosts, 'new post'));
+  return parts.join(' · ');
 }

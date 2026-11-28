@@ -6,7 +6,6 @@ import type {
   SourceHarvestStatus,
   SourceOverviewModel,
   SourceOverviewState,
-  SourceStageSummaryModel,
 } from '../../contracts';
 
 /**
@@ -562,12 +561,6 @@ export const OverviewWords = {
   SummaryFailed: 'Could not check what needs you.',
   SummaryUnavailable: 'This server does not report what needs you.',
   Retry: 'Retry',
-  LoadingSections: 'Loading sections…',
-  SectionsFailed: 'Could not load the sections.',
-  NoSections: 'No section has a stage to run',
-  NotRunYet: 'Not run yet',
-  OpenInPipelines: 'Open in Pipelines',
-  ShowFewer: 'Show fewer',
   Activity: 'Activity',
   LoadingActivity: 'Loading activity…',
   ActivityFailed: 'Could not load the activity.',
@@ -581,11 +574,6 @@ export const SeverityWords = { danger: 'Problem', warning: 'Warning' } as const;
 
 /** The link an attention row ends with: the tab that owns the problem. */
 export const AttentionTabWords = { pipelines: 'Pipelines', activity: 'Activity', settings: 'Settings' } as const;
-
-/** The fold under the Pipelines panel's first rows: `2 more`. */
-export function moreSectionsWords(count: number) {
-  return `${count} more`;
-}
 
 /** A span in compact units: `5 min`, `2 h 10 min`, `3 d`; whole days drop their hours. @internal */
 function spanWords(minutes: number, withMinutes = true) {
@@ -612,43 +600,6 @@ export function dueInWords(value?: string, now = new Date()) {
   return `in ${spanWords(Math.max(1, Math.ceil((date.getTime() - now.getTime()) / 60_000)))}`;
 }
 
-/** A schedule's interval, compact: `PT5M` reads `5 min`, `PT90M` `1 h 30 min`, `P1D` `1 d`; nothing for none. */
-export function cadenceWords(every?: string) {
-  const minutes = minutesOf(every);
-  if (!minutes) return undefined;
-  if (minutes < 1) return `${Math.round(minutes * 60)} s`;
-  const whole = Math.round(minutes);
-  const days = Math.floor(whole / 1440);
-  const hours = Math.floor((whole % 1440) / 60);
-  const rest = whole % 60;
-  return [days ? `${days} d` : '', hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
-}
-
-/** A stage's next run as its cell reads it, and the tone it takes. */
-export interface StageNextWords {
-  readonly text: string;
-  readonly tone: 'default' | 'muted' | 'warning';
-}
-
-/**
- * When a stage runs next: `in 2 h 10 min`; `overdue 3 d` in the warning tone; `due now` once its time has come;
- * `on demand`, muted, without a schedule. A past time is never shown as a bare clock.
- */
-export function stageNextWords(
-  stage: Pick<SourceStageSummaryModel, 'mode' | 'nextDueAt' | 'overdue'>,
-  now = new Date(),
-): StageNextWords {
-  if (stage.mode !== 'scheduled') return { text: 'on demand', tone: 'muted' };
-  const due = instant(stage.nextDueAt);
-  if (stage.overdue) {
-    const late = due ? Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000)) : 0;
-    return { text: late ? `overdue ${spanWords(late, false)}` : 'overdue', tone: 'warning' };
-  }
-  if (!due) return { text: SourceControlLabels.Scheduled, tone: 'muted' };
-  if (due.getTime() <= now.getTime()) return { text: 'due now', tone: 'default' };
-  return { text: dueInWords(stage.nextDueAt, now)!, tone: 'default' };
-}
-
 /**
  * Why a run stopped, only when that says more than its status: a `cancelled` run's `cancelled` reason is dropped, and
  * a `partial` run's `page_limit` reads `page limit`.
@@ -656,51 +607,6 @@ export function stageNextWords(
 export function distinctReasonWords(status: SourceHarvestStatus | RunModel['status'], reason?: string) {
   const words = reasonWords(reason);
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
-}
-
-/** What a stage's run found, in its own terms: links found, new posts of those found, or posts processed. @internal */
-function stageFoundWords(kind: SourceStageSummaryModel['kind'] | undefined, run: SourceHarvestModel) {
-  if (kind === 'discover') return `${run.found} found`;
-  if (kind === 'process') return `${run.newPosts} processed`;
-  return `${run.newPosts} new · ${run.found} found`;
-}
-
-/**
- * A stage cell's stacked tooltip, one fact per line: the stage, the full date of its active or last run, how that
- * ended and what it found, the harvest backlog, then the action hint in muted text.
- */
-export function stageTipLines(label: string, stage: SourceStageSummaryModel | undefined, hint?: string): TipLine[] {
-  const run = stage?.activeRun ?? stage?.lastRun;
-  const lines: TipLine[] = [{ text: label }];
-  if (!run) lines.push({ text: OverviewWords.NotRunYet });
-  else {
-    const reason = distinctReasonWords(run.status, run.reason);
-    const status = statusWords(run.status);
-    lines.push({ text: dateTimeOf(run.at) });
-    lines.push({
-      text: [status.charAt(0).toUpperCase() + status.slice(1), reason].filter(Boolean).join(' · '),
-      ...(run.status === 'failed'
-        ? { tone: 'danger' as const }
-        : ['cancelled', 'interrupted'].includes(run.status)
-          ? { tone: 'warning' as const }
-          : {}),
-    });
-    if (!stage?.activeRun && (run.status === 'completed' || run.status === 'partial' || run.newPosts || run.found))
-      lines.push({ text: stageFoundWords(stage?.kind, run) });
-  }
-  if (stage?.pending) lines.push({ text: `${stage.pending} waiting for a harvest` });
-  if (hint) lines.push({ text: hint, tone: 'muted' });
-  return lines;
-}
-
-/** What a section's followers read: `2 subscribers`. */
-export function followerWords(count: number) {
-  return plural(count, 'subscriber');
-}
-
-/** The Pipelines panel's line for a source whose every stage waits for an operator. */
-export function onDemandWords(sections: number) {
-  return `No automatic runs · ${plural(sections, 'section')} on demand`;
 }
 
 /** What an attention row's fact names: its stage and that stage's backlog. Its section is the group heading. */

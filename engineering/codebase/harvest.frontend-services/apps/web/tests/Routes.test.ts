@@ -298,10 +298,7 @@ describe('console routes', () => {
       anons.wrapper.findAll('[aria-label="Attention"] [data-attention-heading]').map((heading) => heading.text()),
     ).toContain('Concerts');
     expect(rows().every((row) => !row.text().includes(' in Concerts'))).toBe(true);
-    const pipelines = anons.wrapper.get('[aria-label="Pipelines now and next"]');
-    expect(pipelines.text()).toContain('Concerts');
-    expect(pipelines.text()).toContain('running');
-    expect(pipelines.text()).toContain('overdue 3 d');
+    expect(anons.wrapper.find('[data-overview-panel="pipelines"]').exists()).toBe(false);
     anons.wrapper.unmount();
     wrappers.splice(wrappers.indexOf(anons.wrapper), 1);
 
@@ -309,7 +306,6 @@ describe('console routes', () => {
     await vi.waitFor(() =>
       expect(caex.wrapper.find('[aria-label="Attention"] [data-attention-healthy]').exists()).toBe(true),
     );
-    expect(caex.wrapper.get('[aria-label="Pipelines now and next"]').text()).toContain('Calendar');
   });
 
   it('opens a grid day on the Activity tab at `?day=`, and removing the day clears it', async () => {

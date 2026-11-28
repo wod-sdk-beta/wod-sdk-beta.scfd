@@ -892,10 +892,8 @@ describe('source review behavior', () => {
       tab.value = 'overview';
       await flushPromises();
       expect(read).toHaveLength(1);
-      const pipelines = wrapper.get('[aria-label="Pipelines now and next"] table');
-      expect(pipelines.text()).toContain('Fashion');
-      expect(pipelines.get('[data-stage-cell="discover"]').text()).toContain('in 2 h 10 min');
-      expect(pipelines.get('[data-stage-cell="harvest"]').text()).toContain('on demand');
+      expect(wrapper.find('[data-overview-panel="pipelines"]').exists()).toBe(false);
+      expect(wrapper.find('[data-stage-cell]').exists()).toBe(false);
       expect(wrapper.get('[aria-label="Attention"]').text()).toContain(
         'Nothing needs you · no failures, pauses or refusals in 7 days',
       );
@@ -1026,33 +1024,6 @@ async function mountSettings(schedules: (capture: ScheduleModel) => ScheduleMode
 }
 
 describe('a source', () => {
-  it('reads a section’s stages on the Overview, its cadence, next run and followers, with no Posts column', async () => {
-    const base = fixtureFetch();
-    const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/summary'
-        ? Promise.resolve(Response.json({ data: summary }))
-        : base(input, init);
-    const wrapper = mountConsole({
-      options: { client: createHarvestClient({ fetch }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1' }),
-    });
-    await flushPromises();
-    const panel = wrapper.get('[aria-label="Pipelines now and next"]');
-    expect(panel.findAll('th[scope="col"]').map((cell) => cell.text())).toEqual([
-      'Section',
-      'Discover',
-      'Harvest',
-      'Process',
-    ]);
-    const discover = panel.get('[data-stage-cell="discover"]');
-    expect(discover.text()).toContain('partial');
-    expect(discover.text()).toContain('3 h');
-    expect(discover.text()).toContain('2 h');
-    expect(panel.get('[data-followers]').text()).toBe('1 subscriber');
-    expect(panel.text()).not.toContain('No automatic runs');
-    expect(wrapper.find('details[data-folded-sections]').exists()).toBe(false);
-  });
-
   it('splits a failed run into its kind as a label and its message as a sentence', async () => {
     const wrapper = mountConsole({
       options: { client: createHarvestClient({ fetch: fixtureFetch() }) },

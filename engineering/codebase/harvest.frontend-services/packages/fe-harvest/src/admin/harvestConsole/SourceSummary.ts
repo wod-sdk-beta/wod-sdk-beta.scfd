@@ -1,30 +1,10 @@
-import type {
-  RunModel,
-  SourceAttentionKind,
-  SourceStageSummaryModel,
-  SourceSummaryModel,
-  SourceSummarySectionModel,
-} from '../../contracts';
+import type { SourceAttentionKind, SourceSummaryModel } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
-import { RunTones, WorkLabels } from './PipelineActivity';
-import {
-  attentionFact,
-  cadenceWords,
-  OverviewWords,
-  shortAgeOf,
-  stageNextWords,
-  stageTipLines,
-  statusWords,
-  type PillTone,
-  type StageNextWords,
-  type TipLine,
-} from './SourceWords';
+import { WorkLabels } from './PipelineActivity';
+import { attentionFact, OverviewWords } from './SourceWords';
 
-/** The three stages a section runs, in the order the Pipelines panel draws them. */
+/** The three stages a section runs, in the order a day's runs are counted and named. */
 export const SummaryStageKinds: readonly PipelineStageKind[] = ['discover', 'harvest', 'process'];
-
-/** How many sections the Pipelines panel shows before the rest fold behind `N more`. */
-export const SummaryVisibleSections = 3;
 
 /** What an attention row is about: a server problem, or the session's worker being off. */
 export type AttentionRowKind = SourceAttentionKind | 'workerOff';
@@ -154,85 +134,4 @@ export function attentionGroups(
       rows: sorted.map(({ row }) => row),
     })),
   ];
-}
-
-/** Why a stage puts its section first: a run in flight, a failed last run, or a schedule that is overdue or due. */
-export type StageLook = 'running' | 'failed' | 'overdue' | 'due';
-
-/** What a stage needs a look for, or nothing when it is quiet. */
-export function stageLookOf(stage: SourceStageSummaryModel, now = new Date()): StageLook | undefined {
-  if (stage.activeRun) return 'running';
-  if (stage.lastRun?.status === 'failed' || (stage.lastRun?.status as string | undefined) === 'interrupted')
-    return 'failed';
-  if (stage.mode !== 'scheduled') return undefined;
-  if (stage.overdue) return 'overdue';
-  const due = stage.nextDueAt ? new Date(stage.nextDueAt).getTime() : Number.NaN;
-  return due <= now.getTime() ? 'due' : undefined;
-}
-
-/**
- * The sections in the panel's order: those with a running, failed, overdue or due stage first, the rest after, in the
- * server's order. The first `visible` show (more when more need a look); the rest fold behind `N more`.
- */
-export function summarySectionRows(
-  sections: readonly SourceSummarySectionModel[],
-  now = new Date(),
-  visible = SummaryVisibleSections,
-) {
-  const needsLook = (section: SourceSummarySectionModel) =>
-    section.stages.some((stage) => stageLookOf(stage, now) !== undefined);
-  const first = sections.filter(needsLook);
-  const ordered = [...first, ...sections.filter((section) => !needsLook(section))];
-  const count = Math.max(visible, first.length);
-  return { shown: ordered.slice(0, count), folded: ordered.slice(count) };
-}
-
-/** Whether every stage of every section waits for an operator, with at least one section. */
-export function onlyOnDemand(sections: readonly SourceSummarySectionModel[]) {
-  return (
-    sections.length > 0 && sections.every((section) => section.stages.every((stage) => stage.mode !== 'scheduled'))
-  );
-}
-
-/** One stage cell: the active or last run as a pill with its age, the next run, the cadence and the stacked tooltip. */
-export interface StageCell {
-  readonly kind: PipelineStageKind;
-  readonly label: string;
-  /** Absent when the section does not offer the stage. */
-  readonly stage?: SourceStageSummaryModel;
-  readonly result?: { readonly status: string; readonly tone: PillTone; readonly age: string };
-  readonly next?: StageNextWords;
-  readonly cadence?: string;
-  readonly tip: TipLine[];
-}
-
-/** Draws one stage of a section: a running stage shows its active run, any other its last finished one. */
-export function stageCellOf(
-  section: SourceSummarySectionModel,
-  kind: PipelineStageKind,
-  now = new Date(),
-  hint?: string,
-): StageCell {
-  const label = WorkLabels[kind];
-  const stage = section.stages.find((item) => item.kind === kind);
-  if (!stage) return { kind, label, tip: [{ text: label }, { text: 'Not offered for this section' }] };
-  const run = stage.activeRun ?? stage.lastRun;
-  const cadence = stage.mode === 'scheduled' ? cadenceWords(stage.every) : undefined;
-  return {
-    kind,
-    label,
-    stage,
-    ...(run
-      ? {
-          result: {
-            status: statusWords(run.status),
-            tone: RunTones[run.status as RunModel['status']] ?? 'neutral',
-            age: shortAgeOf(run.at, now),
-          },
-        }
-      : {}),
-    next: stageNextWords(stage, now),
-    ...(cadence ? { cadence } : {}),
-    tip: stageTipLines(label, stage, hint),
-  };
 }

@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { HeatmapCalendarGrid, HeatmapCalendarGridFills } from '@wow-two-beta/fe/presentation/display';
 import type { SourceSummaryModel } from '../../contracts';
-import ConsoleLink from './ConsoleLink.vue';
-import PillIcon from './PillIcon.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import {
   activityCellsOf,
@@ -59,16 +56,7 @@ function open(date: ActivityDate | null) {
     v-bind="{ 'data-overview-panel': 'activity' }"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-5 pb-3 sm:px-6">
-      <h2 class="text-lg font-semibold">
-        <ConsoleLink
-          :to="{ kind: 'source', id: props.sourceId, tab: 'activity' }"
-          class="relative inline-flex items-center gap-1 rounded underline-offset-4 hover:text-primary hover:underline"
-          :class="CoarseHitArea.After"
-        >
-          {{ OverviewWords.Activity }}
-          <PillIcon name="arrowRight" :size="14" />
-        </ConsoleLink>
-      </h2>
+      <h2 class="text-lg font-semibold">{{ OverviewWords.Activity }}</h2>
       <p v-if="props.summary" class="text-sm text-muted-foreground" v-bind="{ 'data-activity-totals': '' }">
         {{ totals }}
       </p>

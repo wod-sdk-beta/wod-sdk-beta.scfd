@@ -120,7 +120,14 @@ describe('the cells', () => {
       [dayOf('2026-11-27', { discover: 2, process: 1 }, 1, 12), dayOf('2026-11-28', { harvest: 1 }, 0, 1)],
       window,
     );
-    expect(words).toBe('4 runs · 1 failed · 13 new posts in 53 weeks');
-    expect(activityTotalsWords([], window)).toBe('0 runs · 0 new posts in 53 weeks');
+    expect(words).toBe('53 weeks · 4 runs · 1 failed · 13 new posts');
+    expect(activityTotalsWords([], window)).toBe('53 weeks · 0 runs · 0 new posts');
+    const busy = activityTotalsWords(
+      [dayOf('2026-11-27', { harvest: 1200 }, 1500, 1901), dayOf('2026-11-28', { process: 1 }, 0, 1)],
+      window,
+    );
+    expect(busy).toBe('53 weeks · 1,201 runs · 1,500 failed · 1,902 new posts');
+    const fortnight = { from: window.to.subtract({ days: 13 }), to: window.to };
+    expect(activityTotalsWords([], fortnight)).toBe('2 weeks · 0 runs · 0 new posts');
   });
 });

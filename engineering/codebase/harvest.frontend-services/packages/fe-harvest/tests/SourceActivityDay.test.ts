@@ -64,18 +64,22 @@ describe('the Overview’s activity grid', () => {
     return { wrapper, go };
   }
 
-  it('sits after Pipelines, names each day and totals the window', async () => {
+  it('sits after Attention under a plain heading, names each day and totals the window, window first', async () => {
     const { wrapper } = await mountOverview();
     const panels = wrapper.findAll('[data-overview-panel]').map((panel) => panel.attributes('data-overview-panel'));
-    expect(panels).toEqual(['attention', 'pipelines', 'activity']);
+    expect(panels).toEqual(['attention', 'activity']);
     const grid = wrapper.get('[data-overview-panel="activity"]');
+    const heading = grid.get('h2');
+    expect(heading.text()).toBe('Activity');
+    expect(heading.find('a').exists()).toBe(false);
+    expect(heading.find('svg').exists()).toBe(false);
     expect(grid.get('[data-date="2026-11-20"]').attributes('aria-label')).toBe(
       '20 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new',
     );
     expect(grid.find('[data-date="2026-11-20"] [data-mark="cross"]').exists()).toBe(true);
     expect(grid.get('[data-date="2026-11-28"]').attributes('aria-current')).toBe('date');
     expect(grid.findAll('button[data-date]')).toHaveLength(371);
-    expect(grid.get('[data-activity-totals]').text()).toBe('20 runs · 1 failed · 44 new posts in 53 weeks');
+    expect(grid.get('[data-activity-totals]').text()).toBe('53 weeks · 20 runs · 1 failed · 44 new posts');
   });
 
   it('opens the Activity tab on the chosen day', async () => {
