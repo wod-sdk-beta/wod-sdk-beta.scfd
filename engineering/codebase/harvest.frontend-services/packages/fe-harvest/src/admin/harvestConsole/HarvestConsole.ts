@@ -75,6 +75,8 @@ export type ConsolePlace =
       /** A processed post's page: what the AI passes made of the post; `post` opens the captured post itself. */
       readonly processed?: string;
       readonly run?: string;
+      /** The Activity tab narrowed to one UTC day, `YYYY-MM-DD` (`?day=`); other tabs ignore it. */
+      readonly day?: string;
     }
   | { readonly kind: 'pipelines' }
   | {

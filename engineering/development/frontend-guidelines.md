@@ -24,6 +24,9 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - The console counts a run as needing attention -- Home's failed count, Activity's "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `page_limit` or `item_limit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
+- The Overview's activity grid (`SourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
+  else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
+  toneless day draws empty). A day opens Activity at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
 - Routes live in `src/bootstrap/router/Routes.ts` on the fe sdk router (`createAppRouter`, `lazyPage`); a new hosted
   page is one route there, its path a constant in `fe-harvest/contracts`, its props decoded from the route.

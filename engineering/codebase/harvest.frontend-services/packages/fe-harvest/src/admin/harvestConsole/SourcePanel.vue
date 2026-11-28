@@ -47,10 +47,16 @@ import type { GalleryView } from './SourceWords';
  * as their scroller. On a phone the page scrolls in main: the banner scrolls away and the tabs and filters stick.
  */
 defineOptions({ name: 'SourcePanel' });
-const props = withDefaults(defineProps<{ sourceId: string; tab?: SourceTab; view?: GalleryView }>(), {
-  tab: 'overview',
-  view: 'rows',
-});
+const props = withDefaults(
+  defineProps<{
+    sourceId: string;
+    tab?: SourceTab;
+    view?: GalleryView;
+    /** The UTC day, `YYYY-MM-DD`, the Activity tab narrows its runs to. */
+    day?: string;
+  }>(),
+  { tab: 'overview', view: 'rows', day: undefined },
+);
 const session = useHarvestConsole();
 const { overviewState, navigation, canOperate, canWrite } = session;
 
@@ -169,7 +175,7 @@ function choose(value: string) {
         <SourcePostsTab v-else-if="props.tab === 'posts'" :source="source" :view="props.view" />
         <SourceProcessedTab v-else-if="props.tab === 'processed'" :source="source" />
         <SourcePipelinesTab v-else-if="props.tab === 'pipelines'" :source="source" />
-        <SourceActivityTab v-else-if="props.tab === 'activity'" :source="source" />
+        <SourceActivityTab v-else-if="props.tab === 'activity'" :source="source" :day="props.day" />
         <SourceSettingsTab v-else-if="props.tab === 'settings' && canSet" :source="source" />
         <div v-else class="rounded-2xl border border-border bg-card p-2">
           <EmptyState

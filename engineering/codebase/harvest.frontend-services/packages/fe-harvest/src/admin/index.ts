@@ -38,6 +38,7 @@ export { default as HarvestPill } from './harvestConsole/HarvestPill.vue';
 export { default as SourceIcon } from './harvestConsole/SourceIcon.vue';
 export { default as PillIcon } from './harvestConsole/PillIcon.vue';
 export { default as NewPostsBars } from './harvestConsole/NewPostsBars.vue';
+export { default as SourceActivityGrid } from './harvestConsole/SourceActivityGrid.vue';
 export { default as HomePanel } from './harvestConsole/HomePanel.vue';
 export { default as SourcesGallery } from './harvestConsole/SourcesGallery.vue';
 export type { SourcesGalleryState } from './harvestConsole/UseSourcesView';

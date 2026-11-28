@@ -31,6 +31,12 @@ const Locale = 'en-GB';
 const time = new Intl.DateTimeFormat(Locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayMonth = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short' });
 const trendDayMonth = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const trendFullDate = new Intl.DateTimeFormat(Locale, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 const fullDate = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The lowercase labels in a source's reading and harvest controls. */
@@ -252,6 +258,13 @@ export function trendDayOf(index: number, length: number, now = new Date()) {
 /** The first date of a 14-day trend: `28 Oct`. */
 export function trendStartOf(length: number, now = new Date()) {
   return trendDayMonth.format(trendDayOf(0, length, now));
+}
+
+/** A UTC calendar day (`2026-11-28`) as the trend reads it, `28 Nov`, or with its year, `28 Nov 2026`. */
+export function utcDayOf(day: string, withYear = false) {
+  const date = instant(`${day}T00:00:00Z`);
+  if (!date) return day;
+  return (withYear ? trendFullDate : trendDayMonth).format(date);
 }
 
 /** Reads an ISO-8601 duration (`PT6H`, `P1D`, `PT90M`) as minutes; nothing for an unreadable one. */
@@ -544,6 +557,12 @@ export const OverviewWords = {
   NotRunYet: 'Not run yet',
   OpenInPipelines: 'Open in Pipelines',
   ShowFewer: 'Show fewer',
+  Activity: 'Activity',
+  LoadingActivity: 'Loading activity…',
+  ActivityFailed: 'Could not load the activity.',
+  FewerNewPosts: 'Fewer new posts',
+  MoreNewPosts: 'More',
+  FailedRun: 'A run failed',
 } as const;
 
 /** The name a severity glyph reads to a screen reader. */

@@ -10,7 +10,7 @@ function groupOfHash(route: RouteLocationNormalizedLoaded) {
   return match ? decodeURIComponent(match[1]!) : undefined;
 }
 
-/** One source's page on a tab: its own path, its props from the route. @internal */
+/** One source's page on a tab: its own path, its props from the route; Activity takes its `?day=` too. @internal */
 function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
   return {
     path,
@@ -18,7 +18,11 @@ function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
     handle: { title },
     lazy: lazyPage(
       () => import('../../presentation/console/pages/SourcePage.vue'),
-      (route) => ({ sourceId: String(route.params['id'] ?? ''), tab }),
+      (route) => ({
+        sourceId: String(route.params['id'] ?? ''),
+        tab,
+        ...(tab === 'activity' && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
+      }),
     ),
   };
 }

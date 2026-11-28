@@ -1,0 +1,162 @@
+import { TemporalCodecs } from '@wow-two-beta/fe/foundation/datetime';
+import {
+  HeatmapCalendarGridMark,
+  HeatmapCalendarGridTone,
+  type HeatmapCalendarGridCell,
+  type HeatmapCalendarGridLevel,
+} from '@wow-two-beta/fe/presentation/display';
+import type { SourceDayActivityModel } from '../../contracts';
+import { WorkLabels } from './PipelineActivity';
+import { SummaryStageKinds } from './SourceSummary';
+import { plural, utcDayOf } from './SourceWords';
+
+/**
+ * The Overview's activity grid rules: one cell per UTC day of the summary's window, which the SDK grid draws as is.
+ * A day with a failed run is danger and carries a cross; a day whose runs all succeeded is success. The fill steps
+ * follow the day's new posts: none on an empty day, the first step for runs without new posts, then the second to
+ * fourth by the new-post terciles of the window's days with new posts. A day with new posts but no finished stage run
+ * takes the first success step: the grid draws a toneless day empty, so it could not show that day at all otherwise.
+ */
+
+/** A calendar day as the SDK grid takes it. */
+export type ActivityDate = HeatmapCalendarGridCell['date'];
+
+/** The UTC days the summary's `days` cover, today included: 53 weeks (`SourceSummaryRules.Days`). */
+export const SourceActivityDays = 371;
+
+/** The grid's window: the summary's first day to today. */
+export interface ActivityWindow {
+  readonly from: ActivityDate;
+  readonly to: ActivityDate;
+}
+
+/** The two new-post counts that close the first and second terciles; a day above the second is in the third. */
+export interface ActivityTerciles {
+  readonly first: number;
+  readonly second: number;
+}
+
+/** Reads a `YYYY-MM-DD` day, or nothing for a malformed or impossible one (`2026-02-30`). */
+export function activityDateOf(day: string | undefined): ActivityDate | undefined {
+  if (!day) return undefined;
+  const result = TemporalCodecs.plainDate.decode(day);
+  return result.ok && result.value.toString() === day ? result.value : undefined;
+}
+
+/** Today as a UTC calendar day, the day the summary buckets runs and posts by. */
+export function utcTodayOf(now: Date): ActivityDate {
+  return activityDateOf(now.toISOString().slice(0, 10))!;
+}
+
+/** The summary's window ending `today`: `SourceActivityDays` days, both ends included. */
+export function activityWindowOf(today: ActivityDate): ActivityWindow {
+  return { from: today.subtract({ days: SourceActivityDays - 1 }), to: today };
+}
+
+/** A UTC day's bounds as the half-open `[from, to)` instants the source runs read takes. */
+export function activityDayRangeOf(
+  day: string | undefined,
+): { readonly from: string; readonly to: string } | undefined {
+  const date = activityDateOf(day);
+  if (!date) return undefined;
+  return { from: `${date.toString()}T00:00:00Z`, to: `${date.add({ days: 1 }).toString()}T00:00:00Z` };
+}
+
+/** The finished stage runs of a day, every kind together. */
+function runsOf(day: SourceDayActivityModel): number {
+  return SummaryStageKinds.reduce((sum, kind) => sum + (day.runs[kind] ?? 0), 0);
+}
+
+/**
+ * The new-post terciles over the days that have new posts: the counts at one third and two thirds of them, smallest
+ * first. Nothing when no day has a new post.
+ */
+export function activityTercilesOf(days: readonly SourceDayActivityModel[]): ActivityTerciles | undefined {
+  const counts = days
+    .map((day) => day.newPosts)
+    .filter((count) => count > 0)
+    .sort((a, b) => a - b);
+  if (!counts.length) return undefined;
+  const at = (part: number) => counts[Math.max(0, Math.ceil((counts.length * part) / 3) - 1)]!;
+  return { first: at(1), second: at(2) };
+}
+
+/** A day's fill step: 0 empty, 1 for runs without new posts, 2-4 by the new-post terciles. */
+export function activityLevelOf(
+  day: SourceDayActivityModel,
+  terciles: ActivityTerciles | undefined,
+): HeatmapCalendarGridLevel {
+  const runs = runsOf(day);
+  if (day.newPosts <= 0) return runs > 0 || day.failed > 0 ? 1 : 0;
+  if (runs === 0 && day.failed === 0) return 1;
+  if (!terciles || day.newPosts <= terciles.first) return 2;
+  return day.newPosts <= terciles.second ? 3 : 4;
+}
+
+/** A day's tooltip and accessible name: `28 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new`. */
+export function activityLabelOf(day: SourceDayActivityModel): string {
+  const parts = [utcDayOf(day.day)];
+  for (const kind of SummaryStageKinds) {
+    const count = day.runs[kind] ?? 0;
+    if (count > 0) parts.push(`${count} ${WorkLabels[kind].toLowerCase()}`);
+  }
+  if (day.failed > 0) parts.push(`${day.failed} failed`);
+  if (day.newPosts > 0) parts.push(`+${day.newPosts} new`);
+  return parts.join(' · ');
+}
+
+/** A day of the summary as a grid cell. */
+export function activityCellOf(
+  date: ActivityDate,
+  day: SourceDayActivityModel,
+  terciles: ActivityTerciles | undefined,
+): HeatmapCalendarGridCell {
+  const level = activityLevelOf(day, terciles);
+  const label = activityLabelOf(day);
+  if (level === 0) return { date, level, label };
+  if (day.failed > 0)
+    return { date, tone: HeatmapCalendarGridTone.Danger, level, mark: HeatmapCalendarGridMark.Cross, label };
+  return { date, tone: HeatmapCalendarGridTone.Success, level, label };
+}
+
+/**
+ * Every day of the window as a cell, oldest first: a day the summary omits is empty and named by its date alone, so
+ * every day reads the same way. A summary day outside the window or with a malformed date is left out.
+ */
+export function activityCellsOf(
+  days: readonly SourceDayActivityModel[],
+  window: ActivityWindow,
+): HeatmapCalendarGridCell[] {
+  const first = window.from.toString();
+  const last = window.to.toString();
+  const shown = days.filter((day) => day.day >= first && day.day <= last && activityDateOf(day.day));
+  const terciles = activityTercilesOf(shown);
+  const byDay = new Map(shown.map((day) => [day.day, day]));
+  const cells: HeatmapCalendarGridCell[] = [];
+  for (let date = window.from; date.toString() <= last; date = date.add({ days: 1 })) {
+    const key = date.toString();
+    const day = byDay.get(key) ?? { day: key, runs: {}, failed: 0, newPosts: 0 };
+    cells.push(activityCellOf(date, day, terciles));
+  }
+  return cells;
+}
+
+/** The window's totals for the panel's heading line: `84 runs · 2 failed · 312 new posts in 53 weeks`. */
+export function activityTotalsWords(days: readonly SourceDayActivityModel[], window: ActivityWindow): string {
+  const first = window.from.toString();
+  const last = window.to.toString();
+  const totals = days
+    .filter((day) => day.day >= first && day.day <= last)
+    .reduce(
+      (sum, day) => ({
+        runs: sum.runs + runsOf(day),
+        failed: sum.failed + day.failed,
+        newPosts: sum.newPosts + day.newPosts,
+      }),
+      { runs: 0, failed: 0, newPosts: 0 },
+    );
+  const parts = [plural(totals.runs, 'run')];
+  if (totals.failed > 0) parts.push(`${totals.failed} failed`);
+  parts.push(plural(totals.newPosts, 'new post'));
+  return `${parts.join(' · ')} in ${Math.round(SourceActivityDays / 7)} weeks`;
+}

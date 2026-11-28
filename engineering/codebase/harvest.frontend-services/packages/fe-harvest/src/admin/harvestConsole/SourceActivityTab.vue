@@ -7,6 +7,7 @@ import {
   useLoadMore,
 } from '@wow-two-beta/fe/foundation/virtualization';
 import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
+import { Tag } from '@wow-two-beta/fe/presentation/display';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { FilterSummary } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
@@ -20,23 +21,28 @@ import {
 } from '../../contracts';
 import FilterToggleGroup from './FilterToggleGroup.vue';
 import HarvestPill from './HarvestPill.vue';
+import PillIcon from './PillIcon.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { sectionGlyphOf } from './PostGlyphs';
+import { activityDayRangeOf } from './SourceActivityCells';
 import {
   SourceFilterBarAttribute,
   sourceFilterBarClass,
   sourceFilterSummaryLabels,
   sourceNewItemsClass,
 } from './SourceHeadStyles';
-import { ageOf, dateTimeOf, runFoundWords, runKindWords, runProblem, statusWords } from './SourceWords';
+import { ageOf, dateTimeOf, runFoundWords, runKindWords, runProblem, statusWords, utcDayOf } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A source's runs, newest first: when, which section, what ran, how it ended and what it found. A failure's kind is a
  * small label and its message its own sentence. Chips narrow the list on the server to the runs that need attention or
  * one section, and count the source's whole history. The filter summary counts the runs the chip matches against all
- * of them and clears the chip back to All; the tab has no advanced filters, so it shows no filters button. Pages load
+ * of them and clears the chip back to All; the tab has no advanced filters, so it shows no filters button. A `day`
+ * (`?day=YYYY-MM-DD`, from the Overview's activity grid) narrows the read to the runs that finished on that UTC day, on
+ * top of the chip, and shows as a removable tag beside the summary; removing it, or clearing, drops it from the
+ * address. Pages load
  * through `useLoadMore`; a run that starts or changes state in the console's session refreshes the head, and new runs
  * wait behind the `N new` pill while the reader is away from the top.
  *
@@ -46,9 +52,24 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * full 44px.
  */
 defineOptions({ name: 'SourceActivityTab' });
-const props = defineProps<{ source: SourceOverviewModel }>();
+const props = defineProps<{
+  source: SourceOverviewModel;
+  /** The UTC day, `YYYY-MM-DD`, the runs are narrowed to; a malformed one is ignored. */
+  day?: string;
+}>();
 const session = useHarvestConsole();
 const filter = ref<string>('all');
+/** The day's `[from, to)` bounds, by the time a run finished. */
+const dayRange = computed(() => activityDayRangeOf(props.day));
+/** Drops the day from the address; the tab stays where it is. */
+function clearDay() {
+  session.navigation.value?.go({ kind: 'source', id: props.source.sourceId, tab: 'activity' });
+}
+/** Clears the chip back to All and the day with it. */
+function clearAll() {
+  filter.value = 'all';
+  if (dayRange.value) clearDay();
+}
 const expanded = ref<string>();
 const table = useTemplateRef<HTMLTableElement>('table');
 /** A run's targets: the full 44px reach in the table layout, the card layout's 4px gap split between neighbours. */
@@ -66,9 +87,15 @@ const pipelineIds = computed(
       ...session.pipelines.value.filter((item) => item.sourceId === props.source.sourceId).map((item) => item.id),
     ]),
 );
-const selection = computed<SourceRunQuery>(() =>
-  filter.value === 'all' ? {} : filter.value === 'attention' ? { needsAttention: true } : { pipelineId: filter.value },
-);
+const selection = computed<SourceRunQuery>(() => ({
+  ...(filter.value === 'all'
+    ? {}
+    : filter.value === 'attention'
+      ? { needsAttention: true }
+      : { pipelineId: filter.value }),
+  ...(dayRange.value ?? {}),
+}));
+const isFiltered = computed(() => filter.value !== 'all' || dayRange.value !== undefined);
 
 const loader = useLoadMore<RunModel, string, SourceRunCounts>({
   source: cursorPaging(async ({ cursor, limit, signal }) => {
@@ -85,7 +112,7 @@ const loader = useLoadMore<RunModel, string, SourceRunCounts>({
   }),
   key: (run) => run.id,
   list: table,
-  query: () => [props.source.sourceId, filter.value],
+  query: () => [props.source.sourceId, filter.value, dayRange.value?.from ?? ''],
   isEnabled: () => Boolean(session.client.value?.listSourceRuns),
   pageSizes: { minimum: SourceRunLimits.default, maximum: SourceRunLimits.max },
   estimatedRowHeight: 48,
@@ -168,15 +195,28 @@ const countingRuns = computed(
   <div class="@container/filters flex min-w-0 flex-col gap-4">
     <div class="flex flex-col gap-4" :class="sourceFilterBarClass" v-bind="{ [SourceFilterBarAttribute]: '' }">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <FilterSummary
-          :matched="matchedRuns"
-          :total="allRuns"
-          :is-filtered="filter !== 'all'"
-          :is-counting="countingRuns"
-          :labels="sourceFilterSummaryLabels"
-          :has-filters="false"
-          @clear="filter = 'all'"
-        />
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <FilterSummary
+            :matched="matchedRuns"
+            :total="allRuns"
+            :is-filtered="isFiltered"
+            :is-counting="countingRuns"
+            :labels="sourceFilterSummaryLabels"
+            :has-filters="false"
+            @clear="clearAll"
+          />
+          <Tag
+            v-if="dayRange"
+            variant="brand"
+            class="h-8 rounded-full px-3 text-sm"
+            :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
+            v-bind="{ 'data-activity-day': props.day }"
+            @close="clearDay"
+          >
+            <PillIcon name="event" :size="13" />
+            {{ utcDayOf(props.day!, true) }}
+          </Tag>
+        </div>
         <Button variant="outline" :is-loading="refreshing" @click="refresh">Refresh activity</Button>
       </div>
       <div>
@@ -192,8 +232,8 @@ const countingRuns = computed(
     <WorkerOffNotice />
     <DataRegion
       v-bind="loader.region.value"
-      :empty-title="filter === 'all' ? 'No harvests yet' : 'No run matches'"
-      :empty-description="filter === 'all' ? 'They appear here as soon as one is queued.' : undefined"
+      :empty-title="isFiltered ? 'No run matches' : 'No harvests yet'"
+      :empty-description="isFiltered ? undefined : 'They appear here as soon as one is queued.'"
       unavailable-title="Could not load activity"
       @retry="refresh"
     >

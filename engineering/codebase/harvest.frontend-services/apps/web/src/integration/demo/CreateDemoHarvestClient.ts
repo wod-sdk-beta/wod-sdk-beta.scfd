@@ -707,6 +707,73 @@ export function createDemoHarvestClient(): HarvestClient {
     run(calendar, 60, 'completed', { kind: 'process', captured: 3, unchanged: 11 }),
     run(calendar, 80, 'completed', { kind: 'discover', discovered: 3, pages: 1 }),
   );
+  /**
+   * New posts per UTC day the demo keeps no post for, by source, so the Overview's activity grid has a history:
+   * a source's 13-day `history`, and caex.uz's earlier weeks below.
+   */
+  const pastNewPosts = new Map<string, Map<string, number>>();
+  const utcDayAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const addPastNewPosts = (sourceId: string, day: string, count: number) => {
+    if (count <= 0) return;
+    const days = pastNewPosts.get(sourceId) ?? new Map<string, number>();
+    days.set(day, (days.get(day) ?? 0) + count);
+    pastNewPosts.set(sourceId, days);
+  };
+  sources.forEach((source, index) =>
+    demoSources[index]?.history?.forEach((count, at, history) =>
+      addPastNewPosts(source.id, utcDayAgo(history.length - at), count),
+    ),
+  );
+  /**
+   * caex.uz's Calendar over 22 earlier weeks, from 9 days back so its last week stays healthy: discover runs most days,
+   * processing on three days in four, new posts that vary from none to dozens, two days with a failed discovery and two
+   * with new posts but no run. Its ids sit apart from the demo's sequence, so every later id stays put.
+   */
+  let pastSequence = 0;
+  const NewPostsPattern = [0, 2, 5, 1, 9, 0, 14, 3, 7, 26, 4, 0, 11];
+  for (let daysAgo = 9; daysAgo <= 9 + 7 * 22; daysAgo += 1) {
+    const day = utcDayAgo(daysAgo);
+    const newPosts = NewPostsPattern[daysAgo % NewPostsPattern.length]!;
+    if (daysAgo % 9 === 4) continue;
+    if (daysAgo === 12 || daysAgo === 41) {
+      addPastNewPosts(caex.id, day, 6);
+      continue;
+    }
+    addPastNewPosts(caex.id, day, newPosts);
+    const kinds: RunModel['kind'][] = [
+      ...Array.from({ length: 1 + (daysAgo % 3) }, () => 'discover' as const),
+      ...Array.from({ length: daysAgo % 4 === 0 ? 0 : 1 + (daysAgo % 2) }, () => 'process' as const),
+    ];
+    kinds.forEach((kind, at) => {
+      const finished = new Date(`${day}T${String(9 + at).padStart(2, '0')}:30:00Z`).getTime();
+      const failed = kind === 'discover' && at === 0 && (daysAgo === 23 || daysAgo === 61);
+      runs.push({
+        id: `00000000-0000-4000-8001-${String((pastSequence += 1)).padStart(12, '0')}`,
+        containerId,
+        pipelineId: calendar.id,
+        kind,
+        trigger: 'schedule',
+        status: failed ? 'failed' : 'completed',
+        queuedAtUtc: new Date(finished - 120_000).toISOString(),
+        startedAtUtc: new Date(finished - 60_000).toISOString(),
+        finishedAtUtc: new Date(finished).toISOString(),
+        captured: kind === 'process' ? newPosts : 0,
+        unchanged: kind === 'process' ? 6 : 0,
+        discovered: kind === 'discover' ? newPosts + 8 : 0,
+        failed: failed ? 1 : 0,
+        pages: 1,
+        requests: 1,
+        bytes: 2048,
+        ...(failed
+          ? {
+              fetchOutcome: 'timeout',
+              completionReason: 'timeout',
+              message: 'the site did not answer within 30 seconds',
+            }
+          : {}),
+      });
+    });
+  }
   health.set(anons.id, {
     ...health.get(anons.id)!,
     pausedUntil: ago(-100),
@@ -746,7 +813,8 @@ export function createDemoHarvestClient(): HarvestClient {
   };
   /**
    * Pages a source's synthetic runs as `GET api/sources/{id}/runs` does: newest queued first, the id breaking a tie,
-   * filtered by pipeline and attention, with the source's counts per pipeline over the whole history.
+   * filtered by pipeline, attention and a finished-time range, with the source's counts per pipeline over the whole
+   * history.
    */
   const sourceRuns = (sourceId: string, params: URLSearchParams): Response => {
     if (!sources.some((source) => source.id === sourceId))
@@ -776,10 +844,21 @@ export function createDemoHarvestClient(): HarvestClient {
     });
     const pipelineId = params.get('pipelineId');
     const attention = params.get('needsAttention');
+    const from = params.has('from') ? Date.parse(params.get('from')!) : undefined;
+    const to = params.has('to') ? Date.parse(params.get('to')!) : undefined;
+    if (Number.isNaN(from) || Number.isNaN(to) || (from !== undefined && to !== undefined && from >= to))
+      return Response.json({ title: 'The range is not valid.', messageKey: 'Validation' }, { status: 400 });
+    /** A range keeps the runs that finished inside `[from, to)`, so it drops the active ones. */
+    const inRange = (row: RunModel) => {
+      if (from === undefined && to === undefined) return true;
+      const finished = row.finishedAtUtc ? Date.parse(row.finishedAtUtc) : Number.NaN;
+      return !Number.isNaN(finished) && (from === undefined || finished >= from) && (to === undefined || finished < to);
+    };
     const matching = history.filter(
       (row) =>
         (!pipelineId || row.pipelineId === pipelineId) &&
-        (attention === null || row.needsAttention === (attention === 'true')),
+        (attention === null || row.needsAttention === (attention === 'true')) &&
+        inRange(row),
     );
     const rest = after
       ? matching.filter((row) => row.queuedAtUtc < after[0] || (row.queuedAtUtc === after[0] && row.id < after[1]))
@@ -1048,6 +1127,8 @@ export function createDemoHarvestClient(): HarvestClient {
         new Date(row.post.firstSeenAtUtc).getTime() >= since
       )
         dayOf(row.post.firstSeenAtUtc).newPosts += 1;
+    for (const [day, count] of pastNewPosts.get(source.id) ?? [])
+      if (new Date(`${day}T00:00:00Z`).getTime() >= since) dayOf(`${day}T00:00:00Z`).newPosts += count;
 
     return {
       sourceId: source.id,

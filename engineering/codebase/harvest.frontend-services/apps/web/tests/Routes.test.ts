@@ -311,6 +311,24 @@ describe('console routes', () => {
     expect(caex.wrapper.get('[aria-label="Pipelines now and next"]').text()).toContain('Calendar');
   });
 
+  it('opens a grid day on the Activity tab at `?day=`, and removing the day clears it', async () => {
+    const path = '/sources/00000000-0000-4000-8000-000000000210';
+    const { router, wrapper } = await renderAt(path);
+    const failed = () => wrapper.find('[data-overview-panel="activity"] button[data-date]:has([data-mark="cross"])');
+    await vi.waitFor(() => expect(failed().exists()).toBe(true));
+    const day = failed().attributes('data-date')!;
+    await failed().trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/activity?day=${day}`));
+    const tag = () => wrapper.find(`[data-activity-day="${day}"]`);
+    await vi.waitFor(() => expect(tag().exists()).toBe(true));
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[aria-label="Runs"] [role="row"][aria-rowindex]').length).toBeGreaterThan(0),
+    );
+    await tag().get('button').trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/activity`));
+    await vi.waitFor(() => expect(tag().exists()).toBe(false));
+  });
+
   it('starts a stage from its source card without leaving the source page', async () => {
     const path = `${Afisha}/pipelines`;
     const { router, wrapper } = await renderAt(path);

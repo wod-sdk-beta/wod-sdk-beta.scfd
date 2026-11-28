@@ -8,6 +8,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel, SourceSummaryModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
+import SourceActivityGrid from './SourceActivityGrid.vue';
 import SourceStageCell from './SourceStageCell.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { WorkLabels } from './PipelineActivity';
@@ -26,9 +27,10 @@ import {
 } from './SourceWords';
 
 /**
- * A source's Overview answers "is this source healthy, and does it need me?" in two panels. Attention lists each
+ * A source's Overview answers "is this source healthy, and does it need me?" in three panels. Attention lists each
  * problem, most severe first, with the tab that owns it, or one muted line when nothing needs the operator. Pipelines
  * shows each section's Discover, Harvest and Process now and next: the last result, the cadence and the next run.
+ * Activity draws the summary's days as a day grid; a day opens the Activity tab on it (`SourceActivityGrid`).
  * The summary is read only while this tab is open, and again whenever a section's last run changes.
  */
 defineOptions({ name: 'SourceOverviewTab' });
@@ -323,5 +325,7 @@ function focusSection(pipelineId?: string) {
         </button>
       </template>
     </section>
+
+    <SourceActivityGrid :source-id="props.source.sourceId" :summary="summary" :state="state" :now="now" />
   </div>
 </template>

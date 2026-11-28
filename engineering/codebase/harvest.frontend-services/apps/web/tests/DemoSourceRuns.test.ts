@@ -72,4 +72,28 @@ describe('demo source runs', () => {
     expect((await api.listSourceRuns!(sourceId, { pageToken: 'not-a-token' })).ok).toBe(false);
     expect((await api.listSourceRuns!('00000000-0000-4000-8000-999999999999', {})).ok).toBe(false);
   });
+
+  it('draws caex.uz’s days with a failed one and varied new posts, and lists a grid day’s runs by their finish', async () => {
+    const api = createDemoHarvestClient();
+    const caex = '00000000-0000-4000-8000-000000000210';
+    const summary = await api.getSourceSummary!(caex);
+    if (!summary.ok) throw new Error('Demo summary missing');
+    const days = summary.value.days;
+    expect(days.some((day) => day.failed > 0)).toBe(true);
+    expect(new Set(days.map((day) => day.newPosts)).size).toBeGreaterThan(4);
+    expect(days.some((day) => day.newPosts > 0 && Object.keys(day.runs).length === 0)).toBe(true);
+    expect(days.map((day) => day.day)).toEqual(days.map((day) => day.day).sort());
+
+    const failedDay = days.find((day) => day.failed > 0)!;
+    const next = new Date(Date.parse(`${failedDay.day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const page = await api.listSourceRuns!(caex, { from: `${failedDay.day}T00:00:00Z`, to: `${next}T00:00:00Z` });
+    if (!page.ok) throw new Error('Demo day runs missing');
+    const stageRuns = Object.values(failedDay.runs).reduce((sum, count) => sum + (count ?? 0), 0);
+    expect(page.value.totalCount).toBe(stageRuns);
+    expect(page.value.items.filter((run) => run.status === 'failed')).toHaveLength(failedDay.failed);
+    expect(page.value.counts.all).toBeGreaterThan(page.value.totalCount);
+    expect((await api.listSourceRuns!(caex, { from: `${next}T00:00:00Z`, to: `${failedDay.day}T00:00:00Z` })).ok).toBe(
+      false,
+    );
+  });
 });
