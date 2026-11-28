@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-11-21*
+*Last updated: 2026-11-27*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -15,17 +15,23 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Afisha publisher category coverage | feature | review categories beyond Fashion, Exhibitions and Concerts against saved publisher evidence. Keep publisher category, event timing and harvest section available as facets. |
 | Manual source-image refresh | feature | operator action for selected sources or all sources. Check previously collected posts for missing, unavailable or outdated media. Respect source pacing, keep stable file references, and report checked, updated and failed counts. Run on demand. |
 | Listing Posts filters | feature | extend the OLX room-count pilot with rent or sale, property type, district and price. Price comparisons use a known currency and billing period. The listing integration lane owns those additions. |
+| Listing price conversion | feature | Start with a minimal USD conversion API using Haven's exchange-rate approach. Return the source amount, source currency, USD estimate and rate timestamp. Persist the original price and billing period for display and review. |
+| Stated apartment availability | feature | Capture or extract the explicit move-in day and quote the supporting wording. Expose it to both listing galleries when present. Keep publication and first harvest in their own fields. |
 | Extract shared pipeline tooling to the SDKs | engineering | validate the stage and run contracts with SCFD and Haven. Move common scheduling, queue and audit contracts into the backend SDK. Move the stage flow, live run monitor and history into the frontend SDK. Keep adapter plans and settings in the apps. |
 | Extract the photo gallery to the frontend SDK | engineering | move the preview grid and overflow tile alongside the shared lightbox after reviewing SCFD and Haven together. |
 | Adopt the fe `0.0.51` lifts in the console | engineering | `MediaCard`, `Button` `isUnavailable`, `MetaInlineItem`, `Grid` `minColumnWidth` and `Badge` `isShrinkable` (events-integration F05-F10) are pinned with 0 uses |
 | Full Activity history | feature | Activity shows the latest 50 runs per pipeline |
 | Browsing state in the URL | feature | search, filters, collapse and scroll live in the console session only, so a link or reload loses them |
+| Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no harvest yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid gets sort and filters that surface sources never harvested and sources with no schedule, where sources are compared |
 | Custom source-group glyph | feature | the shared Group glyph is provisional |
 | Pipelines in the sidebar or the operator menu | decision | the console lists Pipelines in the sidebar; console decision #42 puts it in the operator menu · needs the developer |
 | Map pins for processed places | feature | a processed event's or listing's place opens as a Yandex Maps pin and a Google Maps pin; a place neither search resolves is flagged on the card and queued for the custom locations list; resolution comes from the shared WoW2 Locations domain (wow-two-ws `docs/platform-apps.md` #18), never a console-only geocoder · the links shipped 2026-11-20 as the fe sdk `domain/maps` `MapLinks` (a search on the place text, no geocoding); the links now show in the console beside every place; the unresolved flag and the custom list wait for Locations |
 | Evidence for every extracted field | feature | the processed post page quotes evidence only for dates, prices, registration and a listing's price and terms; the extraction answer stores none for name, place, format, access and status, so their rows show no quote. Add evidence spans to those fields in both extraction prompts, then the page shows them |
 | Console cards in light theme and at phone width | engineering | the 2026-11-20 card round (content-anchored blur, md pills, ↗ on Processed cards, the provider pill, the processed post page) was checked in dark theme at desktop width, and the page also at 390 px over the demo client; light theme and the dev host remain |
 | Available page lead | fix | the page shows its route description and the panel's own lead line, two lines saying the same; keep one |
+| Pipeline run notifications over SignalR | feature | push run start, progress and finish to the console so the header's run control flips without polling, show when a running run may finish (ETA) next to "Running", and make delivery reliable (reconnect, catch-up of missed events) |
+| Run progress on the run switch | feature | the source header's run switch says only "Running" while a run lasts; add a timer of the elapsed time or a progress bar of the pipeline's progress (steps done of planned) to that switch (developer, 2026-11-27) · live updates ride on the SignalR notifications above |
+| Run page | feature | a routed page per run (`/runs/{id}`): the whole log of what happened, each pipeline run in it with its steps, counts and failures, live over SignalR while it runs; the Activity tab and the run switch link to it (developer, 2026-11-27) |
 
 ## Events integration
 
@@ -143,6 +149,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 
 | Item | Type | Notes |
 |---|---|---|
+| Rename the SCFD library and repository | engineering | Align the GitHub repository, NuGet and npm names, namespaces and consumer references with SCFD's source collection and feed delivery scope. Coordinate registry publication, release paths and the consumer migration. The read client now uses `AddScfdClient` and `IScfdReadBroker`. |
 | Redesign the SCFD logo | product | Deferred. The user rejected the draft on 2026-11-09. Review new concepts before replacing the logo and its icon exports. |
 
 ## One product
@@ -151,7 +158,7 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 
 | Item | Type | Notes |
 |---|---|---|
-| Names of the source projects | engineering | the readers keep `WoW.Two.Sdk.Beta.Be.HarvestAdapters.*` and the host `HarvestSources.Api`, so the merge renamed nothing; one rename to `Harvest.Sources.*`, with the host and Hosting's `Harvest.Api.*` namespaces, is a later, mechanical pass |
+| Names of the source projects | engineering | The merge kept `WoW.Two.Sdk.Beta.Be.HarvestAdapters.*` for the readers. Coordinate the reader namespace rename with the SCFD library and repository rename. |
 | One test project per tier | engineering | `HarvestAdapters.Tests.{Unit,Integration}` and `HarvestSources.Tests.E2E` sit beside `Harvest.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `HarvestSources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
 | Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.15 pin (GHSA-wr8v-9x5q-ggcm) is redundant: the pinned be sdk `10.0.113-beta` brings 10.0.15 itself |

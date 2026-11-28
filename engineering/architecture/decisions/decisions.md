@@ -12,3 +12,9 @@ that span capabilities live in wow-two-ws/docs/platform-decisions.md. Dated prod
   source origin, never a rotating pool past a site's limits.
 - Ocharo setup preserves operator choices and starts no schedule unless asked; candidates go to Events, which
   classifies them (events-integration #53).
+- AI processing is an operator switch, not subscriber demand (2026-11-28; decided, not built). "scfd handles what is
+  turned on, what's not, and this doesn't depend on subscribers, so operators handle it, if subscribers subscribe to
+  source that's not turned on- it's still ok". Operators alone turn sources, categories and AI processing (tagging,
+  extraction) on or off; a subscription switches nothing on, and one to a source or category that is off is valid
+  and delivers nothing until an operator turns it on. Changes later: extraction demand from selectors and
+  `Harvest:Processing:Extraction:Wanted` go away.

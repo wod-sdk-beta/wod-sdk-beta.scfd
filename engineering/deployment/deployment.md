@@ -1,8 +1,8 @@
 # SCFD deployment
 
-*Last updated: 2026-11-21*
+*Last updated: 2026-11-25*
 
-One image, one host: `HarvestSources.Api` runs the capture and delivery API, the worker and the source readers, and
+One image, one host: `SCFD.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
 the dev SCFD runs this image.
 
@@ -36,6 +36,25 @@ curl --fail http://127.0.0.1:8397/api/system/status
 | `HARVEST_INTEGRATIONS_ENABLED` | `false` | `HarvestIntegrations:Enabled` |
 | `HARVEST_OLX_PROXY_PROFILE` · `HARVEST_PROXY_PROFILES_JSON` | empty | `HarvestIntegrations:{OlxProxyProfile,ProxyProfilesJson}` |
 | `HARVEST_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `HarvestIntegrations:OlxProxy:*`, the inline alternative to a profile |
+
+## Local lanes
+
+Two local instances that keep running side by side, both from ONE image, `harvest:master-local`, built from the working
+tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.md`):
+
+| Lane | Project | URL | Env file | Data |
+|---|---|---|---|---|
+| Ocharo (Afisha, ANONS, CAEx, Uzexpocentre) | `scfd-lane-ocharo` | `http://127.0.0.1:18451/` | `local-lanes/ocharo/.env` | live: worker on, no schedule, one bounded capture per pipeline from `ocharo setup … --run`; model processing `off` |
+| Haven (listings) | `scfd-lane-haven` | `http://127.0.0.1:18452/` | `local-lanes/haven/.env` | a SNAPSHOT of the `harvest-haven-olx` database, taken once; worker off always, no AI key |
+
+- `engineering/scripts/lanes.sh rebuild` after any change builds the image and recreates both lanes (volumes kept);
+  `build`, `up`, `status` (health, URL, each console's `version` and `sourceRevision`), `down` and `logs <ocharo|haven>`
+  run the parts. `APP_VERSION` is the newest version-track folder plus `-local.<short sha>`.
+- Caveat: the console is built on the host from the working tree's own `node_modules` and copied in
+  (`local-lanes/Dockerfile.local`), because the pinned `@wow-two-beta/fe` lacks exports the tree's console uses. When the
+  SDK publishes them and the pin moves, switch back to the main `Dockerfile`.
+- The env files are ignored, each with its own database password and operator key; the console's sign-in asks for the
+  lane's key. The Haven snapshot carries live OLX, Joymee and BirBir schedules, so its worker stays off.
 
 ## Shared API access
 
@@ -129,7 +148,7 @@ database, API audience and operator credentials.
 
 ## Provisioning Ocharo on a target
 
-`dotnet HarvestSources.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
+`dotnet SCFD.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo`, the private container `ocharo-events`, one pipeline per harvest channel of each
@@ -176,7 +195,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   `ocharo setup --group afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
 
-`dotnet HarvestSources.Api.dll ocharo status [--group afisha]` writes nothing. Its last stdout line names the tenant
+`dotnet SCFD.Api.dll ocharo status [--group afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
@@ -213,7 +232,7 @@ the destination policy refuses it); `fetch_<outcome>` (the fetch did not return 
 `unsupported_type`, `empty` and `too_large` (the content checks); and `files_declined` (Files refused the upload; the job
 retries in 15 minutes). A copy made before the migration keeps no size or outcome: it reads as unsized and `unrecorded`.
 
-`dotnet HarvestSources.Api.dll assets report [--sources <id,id>]` reads those records through Wheelhouse Run, with no
+`dotnet SCFD.Api.dll assets report [--sources <id,id>]` reads those records through Wheelhouse Run, with no
 database access, listener or operator token. It writes nothing, prints one JSON line and exits `0` (`1` the store could not be
 read, `2` usage). It prints counts only, never an origin URL, file id, contact value or post text; an error names the failing
 argument. The line holds:
@@ -232,7 +251,7 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 
 ## Provisioning Haven on a target
 
-`dotnet HarvestSources.Api.dll marketplace setup --profile haven [--schedules] [--run] [--model-processing off|manual|auto] [--issue-key]` applies the
+`dotnet SCFD.Api.dll marketplace setup --profile haven [--schedules] [--run] [--model-processing off|manual|auto] [--issue-key]` applies the
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
@@ -286,7 +305,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   source-wide, so a lifecycle event can arrive on a sibling search's subscription too: apply it by `externalKey`,
   idempotently (rehearsed locally on 2026-11-14 with two direct 404s: `suspect`, then `gone`, on all three).
 
-`dotnet HarvestSources.Api.dll marketplace status --profile haven` writes nothing; its last stdout line gives the active
+`dotnet SCFD.Api.dll marketplace status --profile haven` writes nothing; its last stdout line gives the active
 key count and, per search, each schedule's cadence, next due time, latest run and the events its subscription's first
 pull page holds (`events 5`, `events 100+`), so the deployed host proves delivery with no consumer key.
 
@@ -409,7 +428,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 ## Wheelhouse
 
 - `Dockerfile` builds the console in a Node stage (`pnpm --filter "@harvest/web..." build`, fe-harvest first) into the
-  image's `wwwroot`, and publishes `service/HarvestSources.Api` from `engineering/codebase`. The image is
+  image's `wwwroot`, and publishes `service/SCFD.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.15.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
   builds the release bundle. Wheelhouse v0.12+ runs migration, configuration check, rollout and verification.
 - The descriptor exposes `/` and `/api` on the `app` site, and a change under `harvest.frontend-services` rebuilds the
@@ -417,10 +436,10 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 - Target settings in `/app/appsettings.Target.json` include `DatabaseSettings:ConnectionString`, the service access
   settings above, `HarvestSources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
   `Deployment:TrustedNetworks`.
-- PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet HarvestSources.Api.dll migrate sets --json` lists the `harvest`
+- PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet SCFD.Api.dll migrate sets --json` lists the `harvest`
   set; `migrate check` checks rollback eligibility. Local boot applies migrations; deployed boot checks the schema
   level.
-- `dotnet HarvestSources.Api.dll config check` validates target settings, service access and source options included.
+- `dotnet SCFD.Api.dll config check` validates target settings, service access and source options included.
   The dev probe checks `/health` and `/api/system/status` with `Host: localhost`; the status response reports the image
   version and source revision.
 - Moving the dev SCFD from the former `harvestadapters` product to `harvest` keeps its database and Events'

@@ -1,18 +1,19 @@
 # SCFD architecture
 
-*Last updated: 2026-11-19*
+*Last updated: 2026-11-25*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
 
 ```
 product Domain / Application ──► Abstractions (contract: registry broker, step and capability seams, envelope)
+Abstractions ──► Domain (shared search business types)
 product composition root ──► Module (Form 1)  or  Client (Forms 2/3)
-service/HarvestSources.Api ──► Hosting ──► Module ──► PostgreSQL (harvest_ tables, migration set harvest)
+service/SCFD.Api ──► Hosting ──► Module ──► PostgreSQL (harvest_ tables, migration set harvest)
                            ──► sources/Module ──► Ocharo: Afisha, Anons, Caex, Craftfair, Uzexpocentre, Telegram
                                               ──► Marketplace: Olx
                            ──► sources/Instagram (opt-in) · sources/Integrations (opt-in: leased routes, supplied sessions, solver client)
-Client ──HTTP + token or X-Api-Key──► service/HarvestSources.Api
+Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
 ```
 
 | Form | Registration | Store owner |
@@ -23,15 +24,20 @@ Client ──HTTP + token or X-Api-Key──► service/HarvestSources.Api
 
 | Project | Responsibility |
 |---|---|
+| `packages/Domain` | provider-free search ranking and date enums shared by the SDK and host |
 | `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wow2.post.v1`, delivery types, the entity reads `IEntitiesBroker`; no DI, options or I/O |
 | `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; lane folders `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Tagging/` · `PostExtraction/` · `Entities/` |
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
-| `packages/Hosting` | shared ASP.NET startup, access policies and HTTP controllers both hosts compose |
+| `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
 | `packages/Testing` | registry, run, post, delivery and entity-read fakes and their shared conformance suites |
 | `sources/{Afisha,Anons,Caex,Craftfair,Olx,Telegram,Uzexpocentre}` | one adapter and capture reader per named source over `Abstractions` and AngleSharp; no network I/O |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
 | `sources/Module` | composition over `packages/Module`: the Ocharo registry, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace (OLX) |
-| `service/HarvestSources.Api` | the one host, deployed and booted by the E2E and Conformance tiers: Hosting, the source composition, the Ocharo routes and the `ocharo` host verb |
+| `service/SCFD.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
+| `service/SCFD.Domain` | host-owned source asset and media rule models |
+| `service/SCFD.Application` | private host messages and ports for source media |
+| `service/SCFD.Infrastructure` | private host handlers, matching advisor and source media worker |
+| `service/SCFD.Persistence` | PostgreSQL repositories for the source image queue and image policy |
 | `fe-harvest` | the TypeScript contract mirror, registry and console clients (`./kit`), reusable management screens (`./admin`) |
 | `apps/web` | standalone demo using the `fe-harvest/admin` export |
 
@@ -57,7 +63,12 @@ Client ──HTTP + token or X-Api-Key──► service/HarvestSources.Api
 
 ## Source host
 
-- `HarvestSources.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
+- HTTP controllers map wire parameters and their caller to typed mediator requests. The Harvest module handles generic
+  operations, the named-source module handles marketplace and Ocharo operations, and the host infrastructure handles
+  media and processing. Host infrastructure depends on application ports, with repository implementations bound in
+  the API composition root.
+
+- `SCFD.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
   readers. `AddHarvestWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine and gives
   its reader precedence. No reader makes network calls or executes page scripts.
 - `HarvestSources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the

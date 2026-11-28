@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.harvest — Contract
 
-*Last updated: 2026-11-21*
+*Last updated: 2026-11-28*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
@@ -26,6 +26,7 @@
 | `UpdateSourceAsync(id, SourceUpdate)` | `SourceModel` with its display `name`, `groupId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearGroup` ungroups | `NotFound` source, group · `Validation` name over 200, a group of another container, a group with `clearGroup`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `DeclareSourceGroupAsync(SourceGroupDeclaration)` | `SourceGroupModel`; a name the container holds in any case returns that group unchanged | `NotFound` container · `Validation` blank or long name, description over 1000 |
 | `ListSourceGroupsAsync(containerId)` | the container's groups, by name | `NotFound` |
+| `SourceGroupModel.shortName` | nullable display name, 1-40 characters, omitted when null; the group `name` stays the identity key that setup and selectors match on | `Validation` over 40 characters |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` container, source · `Validation` source of another container, denied source, filtered source without scope, schedules, step overrides, limits · `Conflict` same `(container, source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync(containerId)` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
@@ -34,16 +35,22 @@
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `poolShareable`, `robotsPolicy` obey); a
   ban or a takedown is one row's update. `posture` is required and gates nothing.
+- A source's `groupId` is optional here, but the registries always declare a group per source, a lone one included
+  (`../development/source-catalog.md` § Every source has a group).
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Process stage started by hand may; `auto` also queues on
   every write and lets scheduled Process stages run. `SourceModel.aiAllowed` stays on the wire, true unless the mode is
   `off`; on a registration or an update `aiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `paused: true` persists `SourceState.Paused`; `false` resumes an active/paused source without changing permission,
-  individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing
-  prevents new manual/scheduled runs and claims of queued work; an already executing request may finish. Display-name
-  and group changes with `paused` omitted preserve the source state. The existing source-management route and access
-  policy apply; this is not a pipeline bulk-enable operation.
+  individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
+  accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
+  of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
+  `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
+  cancels it. A challenge, block or rate limit pauses the host or its lane (`harvest_host_state`,
+  `harvest_host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
+  ends. Display-name and group changes with `paused` omitted preserve the source state. The existing
+  source-management route and access policy apply; this is not a pipeline bulk-enable operation.
 - Schedules: one row per kind of `capture` · `discover` · `refresh` · `check` · `metrics` (a sweep is three rows);
   `interval` ≥ 5 min, `cron` five or six fields, `adaptive` min and max, IANA zone (default `Asia/Tashkent`), optional
   daily window. `nextDueAtUtc` stays null until the scheduler computes it.
@@ -73,9 +80,12 @@
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
 | `POST api/sources/groups` · `PUT api/sources/{id}` · `PUT api/sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
-| `GET api/sources/overview` · `GET api/sources/groups` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
-| `GET api/sources/{id}/posts` · `GET api/sources/{id}/processed` · `GET api/sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
+| `PUT api/groups/{id}` | `harvest:manage-sources`, as the source rename; body `{ "shortName": string\|null }`, answers `{ "data": <group> }` | nothing: 400 over 40 characters, 404 unknown group, 403 non-operator key, 401 no key |
+| `GET api/sources/overview` · `GET api/sources/groups` · `GET api/sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
+| `GET api/sources/{id}/posts` · `POST api/sources/{id}/processed/query` · `GET api/sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/entities` · `api/entities/{id}` · `api/entities/{id}/posts` · `api/entities/calendar` · `api/entities/events` | `posts:read` (no `entities:read` exists) | entities of the pool and its own tenant's containers; another tenant's container, or an entity of another container, is 404 |
+| `GET api/sources/available?containerId` | `posts:read` | available registered sources and their groups from one visible container |
+| `GET api/posts/{postId}?containerId` | `posts:read` | the canonical post and its links within a visible container |
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions and containers (a preview names the caller's own tenant); another tenant's subscription or container is 404 |
 
 - Keys: Identity.Auth `Identity/ApiKeys` (`ApiKey` scheme, no local pass); `/api/system/status` stays open.
@@ -89,6 +99,7 @@
 - Cookie writes require the session-bound `X-Csrf-Token`. An explicit service credential selects API-key auth even
   when invalid; a cookie cannot rescue an invalid key. API calls return 401/403 rather than an HTML sign-in redirect.
 - The anonymous `/api/console/access` probe describes mode and authorized visibility without returning credentials.
+- Post search requests, evidence and provider setup are described in [Search](../codebase/harvest.backend-services/packages/Module/Search/search.md).
 
 ---
 
@@ -129,6 +140,7 @@ the step contract. Every type references the BCL and the kernel only.
   and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (entities,
   occurrences, relations, keep-apart pairs, unsure flags and the `entity-resolve` queue kind) and `015-entity-events`
   (the entity change feed). Each lane maps the tables its folder's lead doc names.
+- `028-group-short-name` adds the nullable `shortName` to source groups. `POST api/sources/groups` accepts an optional `shortName`, set on create or when the stored one is null, and never overwrites a non-null one. `PostSearchSourceGroup(Id, Name)` does not carry `shortName` yet.
 - `Capture.ContentProjection` drives the content hash; a capture row exists only when it changes.
 - Source readers can retain their versioned native field envelope in page metadata's `sourceFields`; extraction
   preserves it under `PostEnvelope.Extras["source"]`. Original publisher labels use `SourceTags`, independently
@@ -162,10 +174,23 @@ the step contract. Every type references the BCL and the kernel only.
 
 ## Runs, posts and pull delivery
 
-- `IRunBroker`: `StartAsync`, `GetAsync`, `ListAsync`, `CancelAsync`, `SetPausedAsync`, `HostsAsync`,
-  `SetReadingPaceAsync(sourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its `SourceHealthModel`).
-  Routes: `api/runs`, `api/runs/{id}/cancel`, `api/pipelines/{id}/pause`, `api/hosts?containerId`,
-  `PUT api/sources/{id}/reading`.
+- `IRunBroker`: `StartAsync`, `GetAsync`, `ListAsync`, `ListBySourceAsync`, `CancelAsync`, `SetPausedAsync`,
+  `HostsAsync`, `SetReadingPaceAsync(sourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its
+  `SourceHealthModel`). Routes: `api/runs`, `GET api/sources/{id}/runs`, `api/runs/{id}/cancel`,
+  `api/pipelines/{id}/pause`, `api/hosts?containerId`, `PUT api/sources/{id}/reading`.
+- `ListAsync` (`GET api/runs?pipelineId&limit`) returns one pipeline's newest runs (default 50) and takes no `before`
+  cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
+  `ListBySourceAsync`.
+- `ListBySourceAsync` (`GET api/sources/{id}/runs`) pages a source's runs across its pipelines, newest queued first
+  (the run id breaks a tie). Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, clamped
+  to 1–100). `SourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last page), `totalCount` for
+  the filter and `counts` over the source's whole history (`all`, `needsAttention`, and per pipeline). A changed token
+  is 400 `PageTokenInvalid`; a source the caller cannot read is 404. `RunModel.needsAttention` is
+  `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
+- `RunModel.trigger` (`harvest_runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's harvest
+  now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
+  a service that predates the field reads as `manual`. The source overview's `lastHarvest` and each section's
+  `lastRun` carry the same `trigger`.
 - `IPostBroker`: `SaveCaptureAsync`, `ObserveLinkAsync`, `GetPostAsync`, `ListPostsAsync`, `MergeAsync`, `UnmergeAsync`.
   Routes: `api/posts`, operator-only `captures`/`observations`, `api/post-merges`.
 - `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `ListSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
@@ -210,9 +235,14 @@ the step contract. Every type references the BCL and the kernel only.
 - a transaction committed late therefore cannot be skipped by an identity-only cursor; an old cursor replays stable event IDs
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
-`AddHarvestClient` registers the registry. `Client.Runs.AddHarvestRunClient`, `Client.Delivery.AddHarvestDataClient`
-and `Client.Sources.AddHarvestSourceClient` explicitly add the other HTTP brokers under its configured endpoint and key.
+`AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllSources` and `GetPostById`.
+`Client.Runs.AddHarvestRunClient`, `Client.Delivery.AddHarvestDataClient` and
+`Client.Sources.AddHarvestSourceClient` add operational HTTP brokers under the same endpoint and credential.
 The module's `Module.*` registration extensions likewise opt each capability in separately.
+
+`AddScfdRealEstateClient` registers `IRealEstateSearchBroker` against the separate
+[real-estate search host](../codebase/harvest.backend-services/packages/Module/Search/search.md). Each category
+route requires `posts:read` and scopes search pages to that category, container and tenant.
 
 ---
 
@@ -417,7 +447,7 @@ Access is as for subscribing: an active tenant, and the pool or the tenant's own
 
 ### The `subscriptions` host verb
 
-`dotnet HarvestSources.Api.dll subscriptions …` on the source host: the report on stderr, the last stdout line one JSON
+`dotnet SCFD.Api.dll subscriptions …` on the source host: the report on stderr, the last stdout line one JSON
 object; exit 0 done, 1 refused or not found, 2 usage. `--subscription` takes an id or a name (a name needs
 `--tenant <slug>` when two tenants hold it).
 
@@ -480,10 +510,11 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync(containerId)` | one `SourceOverviewModel` per registered source, by name: operational `state`, persisted `sourceState`, `permission`, `lastHarvest` with its work `kind`, `nextHarvestAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | `NotFound` container |
+| `ListOverviewAsync(containerId)` | one `SourceOverviewModel` per registered source, by name: operational `state`, persisted `sourceState`, `permission`, `lastHarvest` with its work `kind` and `lastSuccessfulHarvest` (both details runs only, below), `nextHarvestAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | `NotFound` container |
+| `GetSummaryAsync(sourceId)` | `SourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListSourcePostsAsync(sourceId, limit = 200)` | `SourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
-| `QuerySourcePostsAsync(sourceId, query)` | `SourcePostPage` with matching items, an optional continuation cursor, counts and facets over the full query | `NotFound` source · `Validation` unsupported filters, limits or cursor |
-| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage` newest first seen first: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, read as the Posts list reads them), its `ProcessedTagsModel` (entity type, domains with labels, topics, about, timeframe, English title, flags), its `classification`, the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log); `nextCursor`, `total` | `NotFound` source · `Validation` entity type, limit outside 1–90, a cursor of another source or filters (`SourceProcessedQueryRules`) |
+| `QuerySourcePostsAsync(sourceId, query)` | `SourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' entity type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (entity type, domains with labels, topics, about, timeframe, English title, flags), its `classification`, the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `GetSourceProcessedPostAsync(sourceId, postId)` | `SourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `SourceProcessedPostModel`, with every tag, the verdict's reason and confidence and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`SourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(containerId, postId)` | `PostRevisionModel` newest first: `revision`, `at`, `changed`; empty for a post from before `006` | `NotFound` post in the container |
 
@@ -495,7 +526,12 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   inferring enablement from operational health.
 - A section's `harvesting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Discover, Harvest or Process schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
-  earliest such due schedule. `lastHarvest.kind` identifies the latest source collection/processing run.
+  earliest such due schedule.
+- `lastHarvest` is the source's newest details run, a `capture` or a `harvest` (`SourceHarvestSelection.DetailsKinds`),
+  whatever its outcome, and `lastHarvest.kind` says which; `lastSuccessfulHarvest` is the newest of them that completed
+  or ended partial, even with 0 new posts. Only a details run covers the source's posts: a `discover` run pages
+  through the listing without the details and a `process` run works on stored posts, so neither moves the two fields,
+  while `state` still weighs them.
 - `sections[].harvestKind` selects the available manual action: enabled legacy Capture, then a configured,
   non-disabled Harvest, Discover or Process stage. Stage automation may be off while manual execution remains
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
@@ -510,8 +546,40 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   summaries leave out the evidence quotes. The details read returns them (`evidence`): the answer stores a quote only
   behind a date, a price, a registration date and a rental term, so no other field has one; `inferenceId` is the stored
   `inference_id` of each answer, present with or without the inference log, absent in the fake.
-- Routes: `GET api/sources/overview?containerId`, `GET api/sources/{id}/posts?limit`,
-  `GET api/sources/{id}/processed?entityType&verdict&extracted&limit&cursor`,
+- Summary (`GetSummaryAsync`, `SourceSummaryRules`, shared by every form):
+  - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
+    steps, a discovery catalog for Discover), less a stage turned off (`stage.disabled`). Stages keep the console order
+    discover, harvest, process; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
+    capture, check and refresh runs belong to none.
+  - A stage's `mode` is `scheduled` when an enabled, non-manual, non-disabled row of its kind drives it, else
+    `onDemand`. `every` is that row's interval (none on a cron) and `nextDueAt` its due time. `overdue` holds when
+    `nextDueAt` lies more than one `every` in the past.
+  - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
+    its queued, running or paused run. `pending` (harvest only) is the stage list's count of pending or failed
+    discoveries. A section's `name` is the pipeline's name, else its URL, else the source's name or handle.
+  - `attention`, danger before warning, then newest `at` first (none last); ties keep sections first, in stage
+    order, then the host and runs:
+    - `stageFailed`: the stage's `lastRun` failed (danger), or was cancelled or interrupted (warning); `at` is when it
+      finished.
+    - `stageOverdue`: the stage is overdue (warning); `at` is `nextDueAt`.
+    - `backlog`: a harvest stage has `pending` > 0 and its `lastRun` is not completed or partial (warning); `count`
+      is the pending items.
+    - `consecutiveFailures`: `health.consecutiveFailures` from 1 (warning) and from 3 (danger); `count` is the
+      failures.
+    - `hostPaused`: `health.pausedUntil` is in the future (warning); `reason` is the pause reason, and there is no `at`.
+    - `refusal`: `health.lastRefusal` is newer than `lastSuccessfulHarvest.at`, or there is no successful harvest
+      (danger); `reason` is the fetch outcome (`challenge`).
+    - `runsNeedAttention`: the source's runs of any kind that finished in the last 7 days and match
+      `RunAttention.Matches` (warning); `count` is those runs, `at` the newest.
+  - The worker being off is the console's own fact (`localWorkerEnabled`); the server adds no row for it.
+  - `days`: UTC days of the last 371 (53 weeks), oldest first, that have a finished stage run or a new link. `runs`
+    counts the stage runs by the day they finished, keyed by stage, a stage with none left out; `failed` counts those
+    that failed; `newPosts` counts the source's links first seen that day (`harvest_post_links.first_seen_at`).
+  - Module: the registry's source and pipelines, then four queries whatever the section count — each stage's last
+    and active run, each section's pending and subscribers, the attention runs with the last successful harvest, and
+    the days. The overview's two health reads follow, and `031-run-finished-index` serves the finished-time ranges.
+- Routes: `GET api/sources/overview?containerId`, `GET api/sources/{id}/summary`, `GET api/sources/{id}/posts?limit`,
+  `POST api/sources/{id}/processed/query` (the Posts query's body, `SourceProcessedQuery`),
   `GET api/sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions` (`containerId` optional; without it the caller's visible containers are searched),
   and the registry's `GET`/`POST api/sources/groups`, `PUT api/sources/{id}`.
@@ -525,7 +593,9 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 
 - Conformance: `SourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
   (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); groups, names and `maxPages` join
-  `RegistrationBrokerConformance`, the reading pace `RunBrokerConformance`.
+  `RegistrationBrokerConformance`, the reading pace `RunBrokerConformance`. The summary cases finish, refuse and
+  schedule through store hooks (`FinishRunAsync`, `RefuseRunAsync`, `SetNextDueAsync`, `FailHostAsync`). The fake
+  stands in the generic adapters' stages and seeds what it has no store for (`SeedPending`, `SeedHostFailures`).
 
 ### Stages, discoveries and Posts queries
 
@@ -537,17 +607,38 @@ the standard `data` envelope.
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` and container read | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Process, the registered processor keys with their console labels (`processorLabels`) |
 | `PUT /api/pipelines/{id}/stages` | `pipelines:manage` and container write, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Discover, Harvest or Process. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` and container read | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
+| `GET /api/sources/{id}/runs` | `pipelines:read` and container read | Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, maximum 100). `SourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` and the run's container read | Optional `offset`, `limit` (default 100, maximum 200) and `newestFirst`. Returns `RunAttemptModel[]` with outcomes, retry times, HTTP statuses and recorded operations |
-| `POST /api/sources/{id}/posts/query` | `posts:read` and container read | `SourcePostQuery` accepts title search, facet selections, optional post ID, cursor and limit (default 30, maximum 90). `SourcePostPage` returns items, `nextCursor`, `total`, `searchTotal`, counted facets and page size bounds |
+| `POST /api/sources/{id}/posts/query` | `posts:read` and container read | `SourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `SourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
+| `POST /api/sources/{id}/processed/query` | `posts:read` and container read | `SourceProcessedQuery`, the same body without the post ID. `SourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 
-Search, filter and count operations run before pagination. A cursor continues the same source, search and filter
-selection. Facet counts apply the search and all selections except the facet being counted.
+The general filter set (`SourcePostQuerySelection`, `SourceProcessedQuerySelection`) is one set for every source and
+both tabs. Source- or domain-specific filters (rooms, price, event timing, verdict, extraction) belong to a product's
+thin wrapper, not SCFD.
+
+- `search` (200 characters at most) finds text in the title (the link when untitled) or the post text, case-insensitively.
+- `filters` maps a key to a list: values in one key are any-of, keys combine with AND; an empty list or a missing key
+  is no filter. Keys (`SourcePostFilterKeys`): `type` (the post kind on Posts: `event`, `listing`, `offer`, `news`,
+  `promo`, `discussion`, `other`; the tags' entity type on Processed, which adds `none` and `unsure`), `section` (the
+  harvest section, or the publisher category where the adapter declares `publisherCategory`), `language`,
+  `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
+  ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
+- `sort` (`SourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
+  harvested; `harvested` is first harvested; `deleted` is when the post went gone (the latest `harvest_post_links.gone_at`
+  of the source's links), then gone posts without a time, then live posts by `posted`. Dates without an offset use the
+  adapter's time zone, with Asia/Tashkent as the default.
+- `matched` counts the search and the filters; `total` counts the source's posts (or processed posts) with no search
+  and no filter. Facets come for `type`, `section`, `language` and `availability`, in that order; each counts the
+  search and every selection but its own. Known options keep a fixed order, zero counts included, then options seen
+  or selected beyond them, sorted; a selected option is always present.
+- Search, filter and count run before pagination. A cursor continues the same tab, source, search, sorted filter lists
+  and sort, and pins the reference time across pages.
 
 ---
 
 ## Source host
 
-`HarvestSources.Api` serves every route above through Hosting, with the same policies and `{ data }` envelopes, plus
+`SCFD.Api` serves every route above through Hosting, with the same policies and `{ data }` envelopes, plus
 operator setup (`HarvestSources:Audience` `internal` only):
 
 | Method | Route | Policy | Result |

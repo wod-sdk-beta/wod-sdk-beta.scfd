@@ -1,12 +1,21 @@
 # WoW2 SCFD
 
-SCFD (Source Collection and Feed Delivery) captures and deduplicates posts from web, feed and named sources, checks
-for deletions and delivers updates to subscribing products. Afisha, ANONS, CAEx, Craftfair/Hunarmand and
-Uzexpocentre supply event candidates for Ocharo; OLX supplies listings; Instagram is an opt-in source.
-[Brand and integration names](product/brand/brand.md)
+SCFD (Source Collection and Feed Delivery) collects posts and records from websites and social channels. It normalizes
+and deduplicates records, checks source links, exposes search and delivers updates to subscribers. Products use it for
+work such as Ocharo's event discovery and Haven's rental listings. [Brand and integration names](product/brand/brand.md)
 
 Sourcing serves the subscribing products' internal use only, and every item credits its source by the external link to
 the original (events-integration #50).
+
+## Sources
+
+| Source | Collection |
+|---|---|
+| Websites | Pages, sitemaps, structured data, RSS/Atom, ICS and dedicated publisher or marketplace readers |
+| Telegram | Public channel previews and their dated messages |
+| Instagram | Media from configured publisher profiles through Meta Business Discovery |
+
+See [Source inventory](engineering/sources.md) for named website readers, publisher accounts and catalog references.
 
 ## Artifacts
 
@@ -31,30 +40,34 @@ services.AddHarvestFetching();
 services.AddHarvestReaders();
 services.AddHarvestExtraction();
 services.AddHarvestPosts();
+services.AddHarvestPostSearch();
 services.AddHarvestDelivery();
 services.AddHarvestEngine();
 services.AddHarvestWorker(); // explicit opt-in to background schedules
 await app.Services.MigrateHarvestOnStartupAsync();
 
 // Forms 2 and 3 use an SCFD service with an API key or a client-credentials token.
-services.AddHarvestClient(options =>
+services.AddScfdClient(options =>
 {
     options.BaseAddress = new Uri("https://harvest.example.com/");
     options.ApiKey = "hv_…";
 });
+// IScfdReadBroker provides GetAllSources and GetPostById.
 services.AddHarvestDataClient(); // IPostBroker and IDeliveryBroker
 services.AddHarvestRunClient();  // IRunBroker
 ```
 
 The registration extensions live in `Module.Capabilities`, `Module.Readers`, `Module.Extraction`, `Module.Posts`,
-`Module.Delivery`, `Module.Engine`, `Client.Delivery` and `Client.Runs`, under `WoW.Two.Sdk.Beta.Be.Harvest`.
+`Module.Search`, `Module.Delivery`, `Module.Engine`, `Client.Delivery` and `Client.Runs`, under `WoW.Two.Sdk.Beta.Be.Harvest`.
+
+The separate [real-estate search API](engineering/codebase/harvest.backend-services/packages/Module/Search/search.md)
+uses `AddScfdRealEstateClient` and `IRealEstateSearchBroker` for its category routes.
 
 ## Harvesting
 
-Generic readers cover sitemaps, JSON-LD events, RSS/Atom, ICS and ordinary pages. The named source readers add
-Afisha, ANONS, CAEx, Craftfair, Uzexpocentre, OLX and Instagram. Extraction is deterministic; captures are immutable
-with field provenance; duplicates merge; known links are checked; delivery is resumable pull. The API manages
-sources, pipelines, runs and subscriptions and exposes posts and host health.
+Readers collect source evidence, and optional model passes tag and extract structured records. Captures are immutable,
+posts preserve field provenance, and subscriber delivery uses resumable pull. The API manages sources, pipelines, runs
+and subscriptions and exposes posts and host health.
 
 Fetching uses the host's own connection, a transparent Harvest user agent, `robots.txt`, per-host pacing and
 conditional requests. Challenges, blocks and rate limits become recorded outcomes and persistent pauses. Proxy/IP,
@@ -87,13 +100,13 @@ engineering/             ← the how: architecture (contract, package registry),
 ## Run it (dev)
 
 ```bash
-# Detached local stack: PostgreSQL and HarvestSources.Api on http://127.0.0.1:8397. First copy .env.example to .env
+# Detached local stack: PostgreSQL and SCFD.Api on http://127.0.0.1:8397. First copy .env.example to .env
 # beside it and fill the database password and an operator key (hv_ + 32 letters and digits).
 cd engineering/deployment && docker compose up -d --build --wait
 
 # Source host from an IDE shell (the https launch profile sets LOCAL_SETTINGS=true, so appsettings.Local.json applies:
 # DatabaseSettings:ConnectionString and Harvest:Operator:ApiKey); https://localhost:8400
-cd engineering/codebase/harvest.backend-services && dotnet run --project service/HarvestSources.Api --launch-profile https
+cd engineering/codebase/harvest.backend-services && dotnet run --project service/SCFD.Api --launch-profile https
 ```
 
 `pnpm dev:demo` in the frontend workspace opens a standalone demo with synthetic pipelines; `pnpm dev:http` with
