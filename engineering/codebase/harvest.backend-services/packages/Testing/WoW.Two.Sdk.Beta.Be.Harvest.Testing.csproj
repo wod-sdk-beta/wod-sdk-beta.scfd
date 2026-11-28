@@ -8,6 +8,8 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+    <!-- The fakes page in memory with the be SDK's keyset paging, as the module pages over SQL. -->
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
   </ItemGroup>
 
   <ItemGroup>

@@ -202,4 +202,47 @@ describe('Harvest console client', () => {
     const result = await api.pull('subscription');
     expect(result.ok).toBe(false);
   });
+
+  it('reads a source’s runs a token page at a time with its filters, and has no older-runs read left', async () => {
+    const page = {
+      items: [{ id: 'run-2', pipelineId: 'fashion', status: 'failed' }],
+      pageSize: 30,
+      nextPageToken: 'token-2',
+      totalCount: 31,
+      counts: { all: 31, needsAttention: 1, pipelines: [{ pipelineId: 'fashion', all: 31, needsAttention: 1 }] },
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: page }));
+    const api = createHarvestClient({ fetch });
+    expect('listOlderRuns' in api).toBe(false);
+    expect(Object.keys(api).filter((name) => /older/i.test(name))).toEqual([]);
+
+    const result = await api.listSourceRuns!('source 1', {
+      pipelineId: 'fashion',
+      needsAttention: true,
+      pageToken: 'token-1',
+      pageSize: 30,
+    });
+    expect(result.ok && result.value).toEqual(page);
+    const first = new URL(String(fetch.mock.calls[0]![0]), 'https://console.example/sources/one');
+    expect(first.pathname).toBe('/api/sources/source%201/runs');
+    expect(Object.fromEntries(first.searchParams)).toEqual({
+      pipelineId: 'fashion',
+      needsAttention: 'true',
+      pageToken: 'token-1',
+      pageSize: '30',
+    });
+    const last = await api.listSourceRuns!('s', {});
+    expect(last.ok).toBe(true);
+    expect(new URL(String(fetch.mock.calls[1]![0]), 'https://console.example/').search).toBe('');
+
+    for (const broken of [
+      { ...page, counts: undefined },
+      { ...page, nextPageToken: 7 },
+      { ...page, totalCount: -1 },
+      { ...page, items: [{ status: 'failed' }] },
+    ]) {
+      const client = createHarvestClient({ fetch: vi.fn(async () => Response.json({ data: broken })) });
+      expect((await client.listSourceRuns!('s', {})).ok).toBe(false);
+    }
+  });
 });

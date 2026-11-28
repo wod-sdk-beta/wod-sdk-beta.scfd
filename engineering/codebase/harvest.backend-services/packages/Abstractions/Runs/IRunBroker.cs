@@ -13,6 +13,14 @@ public interface IRunBroker
     Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Lists the most recent executions of a pipeline.</summary>
     Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50, CancellationToken cancellationToken = default);
+    /// <summary>Reads one keyset page of the runs of every pipeline of a source, newest queued first, with the source's run
+    /// counts over its whole history.</summary>
+    /// <param name="sourceId">The source whose pipelines' runs to read.</param>
+    /// <param name="query">The pipeline and attention filters, the page token and the page size.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The page; <c>NotFound</c> for an unknown source, <c>Validation</c> (<c>messageKey</c>
+    /// <see cref="RunErrors.PageTokenInvalidKey"/>) for a token no page answered with.</returns>
+    Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default);
     /// <summary>Requests cancellation and fences outstanding work.</summary>
     Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Pauses or resumes a pipeline without discarding its history.</summary>

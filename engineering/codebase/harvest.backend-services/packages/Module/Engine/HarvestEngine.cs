@@ -85,9 +85,11 @@ public sealed class HarvestEngine(
             if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
                 || await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
                 continue;
+
             ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);
             DateTimeOffset? due;
             DateTimeOffset? next;
+
             try
             {
                 due = storedDue ?? ScheduleCalculator.Next(schedule, now, first: true);
@@ -100,6 +102,7 @@ public sealed class HarvestEngine(
                     "UPDATE harvest_schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
                 continue;
             }
+
             var outcome = new RunPlanner.QueueOutcome();
             if (due <= now)
             {
@@ -117,6 +120,7 @@ public sealed class HarvestEngine(
                 turnedOff.Add(pipelineId);
         }
         await transaction.CommitAsync(cancellationToken);
+
         return queued;
     }
 
@@ -125,9 +129,12 @@ public sealed class HarvestEngine(
     public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default)
     {
         WorkClaim? claim = await ClaimAsync(ClaimPool.Shared, cancellationToken) ?? await ClaimAsync(ClaimPool.Parallel, cancellationToken);
+
         if (claim is null)
             return false;
+
         await ExecuteAsync(claim, cancellationToken);
+
         return true;
     }
 
@@ -137,11 +144,13 @@ public sealed class HarvestEngine(
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         lifetime.CancelAfter(options.Value.LeaseDuration - TimeSpan.FromSeconds(5));
         var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
+
         if (claim.Frozen.Kind == WorkKind.Process)
         {
             await ProcessSavedCaptureAsync(claim, trace, lifetime.Token, cancellationToken);
             return;
         }
+
         using HttpClient http = clients.CreateClient();
         var context = new EngineStepContext(claim.Plan, claim.Frozen.Source, http, challenges, clock,
             renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
@@ -152,6 +161,7 @@ public sealed class HarvestEngine(
         StepResult result;
         bool resumableCapture = false;
         var readings = new List<(Capture Capture, PostEnvelope Envelope)>();
+
         try
         {
             IStepBroker? broker = brokers.LastOrDefault(candidate => candidate.AdapterKey == claim.Frozen.AdapterKey
@@ -194,6 +204,7 @@ public sealed class HarvestEngine(
                         else
                             throw new InvalidOperationException(((Result<PostEnvelope>.Failure)extraction).Error.Message);
                     }
+
                     return readings.Count;
                 }, count => new(Input: captures.Count, Output: count));
             }
@@ -213,6 +224,7 @@ public sealed class HarvestEngine(
             logger.LogError(error, "Harvest step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
             result = new StepResult { Outcome = FetchOutcome.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
+
         int? httpStatus = result.Outcome is FetchOutcome.NetworkError or FetchOutcome.FetchTimeout
             ? null : context.Signals.LastOrDefault()?.HttpStatus;
         bool failed = await CompleteTracedAsync(claim, result, readings, null, httpStatus, trace, cancellationToken,
@@ -226,6 +238,7 @@ public sealed class HarvestEngine(
     private async Task ProcessSavedCaptureAsync(WorkClaim claim, StepTrace trace, CancellationToken stepToken, CancellationToken ct)
     {
         CaptureProcessResult processed;
+
         try
         {
             processed = await ProcessingStore.ProcessAsync(database, services, claim.Frozen, claim.Item, trace, stepToken);
@@ -245,6 +258,7 @@ public sealed class HarvestEngine(
             processed = new(new StepResult { Outcome = FetchOutcome.UnexpectedContent, Message = "The processing result could not be read." },
                 Retryable: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.RequiresAi is not true);
         }
+
         await CompleteTracedAsync(claim, processed.StepResult, [], processed.Output, null, trace, ct, processed.Retryable);
     }
 
@@ -261,6 +275,7 @@ public sealed class HarvestEngine(
             _ => readings.Count > 0 ? "save-capture" : null,
         } : null;
         int? index = operation is null ? null : await trace.BeginAsync(operation);
+
         try
         {
             return await CompleteAsync(claim, result, readings, processingOutput, httpStatus, trace, index, ct, retryProcessing,
@@ -277,7 +292,8 @@ public sealed class HarvestEngine(
     /// <summary>Claims one due item from a pool, or returns null when no lane of that pool can currently work.</summary>
     /// <remarks>The shared pool holds the runs that fetch one item at a time, and keeps one running item per host lane across
     /// them. The parallel pool holds the runs whose harvest stage sets <c>parallel</c> above 1, and lets such a run hold as many
-    /// running items as it states, on one host lane. Both pools skip locked rows and keep the host and lane pauses.</remarks>
+    /// running items as it states, on one host lane. Both pools skip locked rows and keep the host and lane pauses. An
+    /// operator-paused source holds its runs that have not started, while a run that already started finishes its work.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPool pool, CancellationToken ct)
     {
         DateTimeOffset now = clock.GetUtcNow();
@@ -307,7 +323,8 @@ public sealed class HarvestEngine(
               AND w.due_at<=@now AND w.not_before<=@now
               AND (r.status IN ('queued','running') OR (r.status='paused' AND r.kind IN ('capture','sweep')
                 AND r.fetch_outcome='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
-              AND NOT r.cancellation_requested AND p.state='active' AND s.state='active' AND s.permission IN ('open','granted')
+              AND NOT r.cancellation_requested AND p.state='active' AND s.permission IN ('open','granted')
+              AND (s.state='active' OR (s.state='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.SourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
               AND (r.kind='process' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
@@ -320,6 +337,7 @@ public sealed class HarvestEngine(
         {
             if (!await reader.ReadAsync(ct))
                 return null;
+
             FrozenRun frozen = JsonSerializer.Deserialize<FrozenRun>(reader.GetString(11), JsonOptionsConstants.Default)!;
             var item = new StepItem
             {
@@ -331,6 +349,7 @@ public sealed class HarvestEngine(
             ResolvedPlan plan = JsonSerializer.Deserialize<ResolvedPlan>(reader.GetString(10), JsonOptionsConstants.Default)!;
             claim = new WorkClaim(item, frozen, plan, Guid.NewGuid().ToString("N"));
         }
+
         await EngineSql.ExecuteAsync(connection, transaction,
             """
             UPDATE harvest_work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
@@ -344,6 +363,7 @@ public sealed class HarvestEngine(
             """, ct, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("until", now + options.Value.LeaseDuration),
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1));
         await transaction.CommitAsync(ct);
+
         return claim;
     }
 
@@ -371,6 +391,7 @@ public sealed class HarvestEngine(
             if (await fence.ExecuteScalarAsync(ct) is not Guid)
                 return false;
         }
+
         await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
             """
             SELECT id FROM harvest_work_item WHERE id=@id AND state='running' AND lease_owner=@owner
@@ -399,8 +420,10 @@ public sealed class HarvestEngine(
             {
                 Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.ContainerId, claim.Item.SourceId,
                     claim.Item.RunId, capture, envelope, ct);
+
                 if (saved is Result<CaptureSaveResult>.Failure failure)
                     throw new InvalidOperationException(failure.Error.Message);
+
                 var captureResult = ((Result<CaptureSaveResult>.Success)saved).Value;
                 detailLink ??= captureResult.LinkId;
                 if (captureResult.Created)
@@ -424,8 +447,10 @@ public sealed class HarvestEngine(
                     continue;
                 if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.Harvest))
                     continue;
+
                 Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContainerId, claim.Item.SourceId,
                     observation, claim.Item.RunId, ct);
+
                 if (observed is Result<PostModel>.Failure failure)
                     throw new InvalidOperationException(failure.Error.Message);
             }
@@ -471,6 +496,7 @@ public sealed class HarvestEngine(
                         ("id", claim.Item.RunId));
                     break;
                 }
+
                 RunPlanner.EnqueueResult queued = await RunPlanner.EnqueueAsync(connection, transaction, claim.Frozen,
                     claim.Item.RunId, target, now, ct);
                 pageLimit |= queued == RunPlanner.EnqueueResult.PageLimit;
@@ -543,6 +569,7 @@ public sealed class HarvestEngine(
         {
             if (units <= 0)
                 continue;
+
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
                 INSERT INTO harvest_usage(id,at,container_id,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
@@ -559,6 +586,7 @@ public sealed class HarvestEngine(
             if (await pending.ExecuteScalarAsync(ct) is true)
                 limit ??= await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
         }
+
         // The run's verdict comes back with its terminal write, so a run is judged once, by the transaction that finished it.
         string? verdict;
         if (stopForHost || limit is not null)
@@ -597,6 +625,7 @@ public sealed class HarvestEngine(
             verdict = await finish.ExecuteScalarAsync(ct) as string;
         }
         await transaction.CommitAsync(ct);
+
         return verdict == "failed";
     }
 
@@ -621,6 +650,7 @@ public sealed class HarvestEngine(
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
         PipelineLimits limits = claim.Frozen.Pipeline.Limits;
+
         if (claim.Frozen.Kind is not (WorkKind.Discover or WorkKind.Process)
             && reader.GetInt32(0) >= (limits.MaxItems ?? options.Value.MaxItems))
             return RunReason.ItemLimit;
@@ -630,6 +660,7 @@ public sealed class HarvestEngine(
             return RunReason.ByteLimit;
         if (reader.GetFieldValue<TimeSpan>(3) >= (limits.MaxDuration ?? options.Value.MaxDuration))
             return RunReason.TimeLimit;
+
         return null;
     }
 
@@ -645,8 +676,10 @@ public sealed class HarvestEngine(
             """, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("item", claim.Item.WorkItemId),
             ("retry", delay is { } wait ? now + wait : null), ("limit", MaxRateLimitResumesPerItem), ("gated", gated));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct) || reader.IsDBNull(0))
             return null;
+
         DateTimeOffset until = reader.GetFieldValue<DateTimeOffset>(0);
         return until > now ? until : null;
     }

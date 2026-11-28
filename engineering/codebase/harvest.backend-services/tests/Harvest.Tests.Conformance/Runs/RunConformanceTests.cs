@@ -8,10 +8,18 @@ namespace Harvest.Tests.Conformance.Runs;
 
 public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixture<RunModuleFixture>, IDisposable
 {
+    private readonly RunModuleFixture fixture;
     private readonly AsyncServiceScope scope;
-    public ModuleRunConformanceTests(RunModuleFixture fixture) => scope = fixture.Services.CreateAsyncScope();
+
+    public ModuleRunConformanceTests(RunModuleFixture fixture)
+    {
+        this.fixture = fixture;
+        scope = fixture.Services.CreateAsyncScope();
+    }
+
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
     public void Dispose() => scope.Dispose();
 }
 
@@ -19,6 +27,7 @@ public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBro
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
 }
 
 public sealed class FakeRunConformanceTests : RunBrokerConformance
@@ -27,4 +36,10 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
     private FakeRunBroker? runs;
     protected override IRegistrationBroker Registry => registry;
     protected override IRunBroker Runs => runs ??= new FakeRunBroker(registry);
+
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
+    {
+        ((FakeRunBroker)Runs).SeedRuns(runs);
+        return Task.CompletedTask;
+    }
 }

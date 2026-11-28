@@ -1,4 +1,4 @@
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 using Harvest.Tests.Conformance.Registration;
 using Harvest.Tests.Shared;
 using Microsoft.Extensions.Configuration;
@@ -15,10 +15,12 @@ public sealed class RunClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;
     public ServiceProvider Services { get; private set; } = null!;
+    /// <summary>Gets the service's database, where the history cases seed runs.</summary>
+    public string ConnectionString { get; private set; } = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        string connectionString = (await PostgresServer.SharedAsync()).NewDatabase("run_client_conformance");
+        string connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("run_client_conformance");
         host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>

@@ -1,33 +1,63 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import {
+  cursorPaging,
+  LoadMorePageExtensions,
+  LoadMoreState,
+  useLoadMore,
+} from '@wow-two-beta/fe/foundation/virtualization';
+import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
+import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
+import { FilterSummary } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import ConsoleLink from './ConsoleLink.vue';
-import type { RunModel, SourceOverviewModel } from '../../contracts';
+import {
+  SourceRunLimits,
+  type RunModel,
+  type SourceOverviewModel,
+  type SourceRunCounts,
+  type SourceRunQuery,
+} from '../../contracts';
 import FilterToggleGroup from './FilterToggleGroup.vue';
 import HarvestPill from './HarvestPill.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
-import { isFailedRun } from './ConsoleFormat';
 import { useHarvestConsole } from './HarvestConsole';
 import { sectionGlyphOf } from './PostGlyphs';
+import {
+  SourceFilterBarAttribute,
+  sourceFilterBarClass,
+  sourceFilterSummaryLabels,
+  sourceNewItemsClass,
+} from './SourceHeadStyles';
 import { ageOf, dateTimeOf, runFoundWords, runKindWords, runProblem, statusWords } from './SourceWords';
-import { touchLineClass, touchLinkClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A source's runs, newest first: when, which section, what ran, how it ended and what it found. A failure's kind is a
- * small label and its message its own sentence. Chips narrow the list to the runs that need attention or one section.
+ * small label and its message its own sentence. Chips narrow the list on the server to the runs that need attention or
+ * one section, and count the source's whole history. The filter summary counts the runs the chip matches against all
+ * of them and clears the chip back to All; the tab has no advanced filters, so it shows no filters button. Pages load
+ * through `useLoadMore`; a run that starts or changes state in the console's session refreshes the head, and new runs
+ * wait behind the `N new` pill while the reader is away from the top.
+ *
+ * Touch: the runs table is a dense list (`data-touch-change="dense"`). In the card layout, below 46rem, a run's link,
+ * section and finding sit 4px apart, too close for 44px each; every hit area grows by half the gap only, so neighbours
+ * never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table layout's 48px rows leave room for the
+ * full 44px.
  */
 defineOptions({ name: 'SourceActivityTab' });
 const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useHarvestConsole();
-const filter = ref<string | null>('all');
+const filter = ref<string>('all');
 const expanded = ref<string>();
-const older = shallowRef<Readonly<Record<string, readonly RunModel[]>>>({});
-const exhausted = shallowRef<ReadonlySet<string>>(new Set());
-const readingOlder = ref(false);
-const olderUnavailable = ref(false);
-const RunPageSize = 50;
-let olderRequest: AbortController | undefined;
+const table = useTemplateRef<HTMLTableElement>('table');
+/** A run's targets: the full 44px reach in the table layout, the card layout's 4px gap split between neighbours. */
+const denseHitArea = `relative ${CoarseHitArea.After} @max-[46rem]:pointer-coarse:after:min-h-0! @max-[46rem]:pointer-coarse:after:h-[calc(100%+4px)]!`;
+/**
+ * The last counts the server sent; kept across a filter change so the chips stay while the new page loads. Until the
+ * first counts land the chips show a stand-in, not a zero.
+ */
+const counts = shallowRef<SourceRunCounts>();
 
 const pipelineIds = computed(
   () =>
@@ -36,224 +66,279 @@ const pipelineIds = computed(
       ...session.pipelines.value.filter((item) => item.sourceId === props.source.sourceId).map((item) => item.id),
     ]),
 );
-const states = computed(() => [...pipelineIds.value].map((id) => session.runStateOf(id)));
-const loading = computed(() => states.value.some((state) => state === 'loading'));
-const unavailable = computed(() => states.value.some((state) => state === 'unavailable'));
-const stale = computed(() => states.value.some((state) => state === 'stale'));
-const runs = computed(() => {
-  const byId = new Map<string, RunModel>();
-  for (const id of pipelineIds.value) {
-    for (const run of older.value[id] ?? []) byId.set(run.id, run);
-    for (const run of session.runsOf(id)) byId.set(run.id, run);
-  }
-  return [...byId.values()].sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
-});
-const nextPages = computed(() =>
-  [...pipelineIds.value].flatMap((id) => {
-    if (exhausted.value.has(id) || session.runsOf(id).length < RunPageSize) return [];
-    if (filter.value && filter.value !== 'all' && filter.value !== 'attention' && filter.value !== id) return [];
-    const before = (older.value[id] ?? session.runsOf(id)).at(-1)?.id;
-    return before ? [{ id, before }] : [];
-  }),
+const selection = computed<SourceRunQuery>(() =>
+  filter.value === 'all' ? {} : filter.value === 'attention' ? { needsAttention: true } : { pipelineId: filter.value },
 );
-const sections = computed(() =>
-  [...new Set(runs.value.map((run) => run.pipelineId))].map((id) => ({
-    key: id,
-    label: session.sectionLabel(id),
-    icon: sectionGlyphOf(session.sectionParts(id).name),
-    count: runs.value.filter((run) => run.pipelineId === id).length,
+
+const loader = useLoadMore<RunModel, string, SourceRunCounts>({
+  source: cursorPaging(async ({ cursor, limit, signal }) => {
+    const result = await session.client.value!.listSourceRuns!(
+      props.source.sourceId,
+      { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
+      signal,
+    );
+    if (!result.ok) return result;
+    return {
+      ok: true as const,
+      value: { ...LoadMorePageExtensions.fromTokenPage(result.value), meta: result.value.counts },
+    };
+  }),
+  key: (run) => run.id,
+  list: table,
+  query: () => [props.source.sourceId, filter.value],
+  isEnabled: () => Boolean(session.client.value?.listSourceRuns),
+  pageSizes: { minimum: SourceRunLimits.default, maximum: SourceRunLimits.max },
+  estimatedRowHeight: 48,
+  isSameItem: (current, next) =>
+    current.status === next.status &&
+    current.finishedAtUtc === next.finishedAtUtc &&
+    current.completionReason === next.completionReason &&
+    current.needsAttention === next.needsAttention,
+  onFailure: (failure, phase) =>
+    session.reportReadFailure(phase === 'next' ? 'Could not load older runs.' : 'Could not load activity.', failure),
+});
+// `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
+const refreshing = ref(false);
+async function refresh() {
+  refreshing.value = true;
+  try {
+    await loader.refresh();
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+watch(loader.meta, (meta) => {
+  if (meta) counts.value = meta;
+});
+watch(
+  () => props.source.sourceId,
+  () => {
+    counts.value = undefined;
+    filter.value = 'all';
+  },
+);
+// Until run events arrive over SignalR, a run the session sees start or change state refreshes the head.
+const runSignature = computed(() =>
+  [...pipelineIds.value]
+    .flatMap((id) => session.runsOf(id).map((run) => `${run.id}:${run.status}`))
+    .sort()
+    .join(','),
+);
+watch(runSignature, () => void loader.refreshHead());
+
+const filters = computed(() => {
+  const known = counts.value;
+  const sections = (known?.pipelines ?? [])
+    .filter((pipeline) => pipeline.all > 0 || pipeline.pipelineId === filter.value)
+    .map((pipeline) => ({
+      key: pipeline.pipelineId,
+      label: session.sectionLabel(pipeline.pipelineId),
+      icon: sectionGlyphOf(session.sectionParts(pipeline.pipelineId).name),
+      count: pipeline.all,
+    }));
+  return [
+    { key: 'all', label: 'All', count: known?.all, icon: 'all' as const },
+    { key: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: 'attention' as const },
+    ...sections,
+  ];
+});
+const rows = computed(() =>
+  loader.rows.value.map((row) => ({
+    ...row,
+    problem: row.item ? runProblem(row.item) : undefined,
+    found: row.item ? runFoundWords(row.item) : '',
   })),
 );
-const attention = computed(() => runs.value.filter(isFailedRun));
-const filters = computed(() => [
-  { key: 'all', label: 'All', count: runs.value.length, icon: 'all' as const },
-  { key: 'attention', label: 'Needs attention', count: attention.value.length, icon: 'attention' as const },
-  ...sections.value,
-]);
-const shown = computed(() =>
-  !filter.value || filter.value === 'all'
-    ? runs.value
-    : filter.value === 'attention'
-      ? attention.value
-      : runs.value.filter((run) => run.pipelineId === filter.value),
+/** The runs the chip matches, as the read counts them. */
+const matchedRuns = computed(() => loader.total.value ?? 0);
+/** Every run of the source, from the server's chip counts. */
+const allRuns = computed(() => Math.max(counts.value?.all ?? matchedRuns.value, matchedRuns.value));
+/** The count is pending until both counts land, while a chip's first page loads, and after a failed read. */
+const countingRuns = computed(
+  () =>
+    loader.total.value === undefined ||
+    !counts.value ||
+    loader.state.value === LoadMoreState.FirstLoad ||
+    loader.state.value === LoadMoreState.Unavailable,
 );
-const rows = computed(() => shown.value.map((run) => ({ run, problem: runProblem(run), found: runFoundWords(run) })));
-
-// Getters only: the client's shallow ref would make every overview refresh drop the older runs read so far.
-watch([() => props.source.sourceId, () => session.client.value, () => session.containerId.value], () => {
-  olderRequest?.abort();
-  readingOlder.value = false;
-  olderUnavailable.value = false;
-  older.value = {};
-  exhausted.value = new Set();
-});
-onScopeDispose(() => olderRequest?.abort());
-
-async function loadOlder() {
-  const client = session.client.value;
-  const listOlderRuns = client?.listOlderRuns?.bind(client);
-  if (!listOlderRuns || readingOlder.value) return;
-  const controller = new AbortController();
-  olderRequest = controller;
-  readingOlder.value = true;
-  olderUnavailable.value = false;
-  const pages = nextPages.value;
-  const snapshots = pages.map(({ id }) => runs.value.filter((run) => run.pipelineId === id));
-  const results = await Promise.allSettled(pages.map(({ id, before }) => listOlderRuns(id, before, controller.signal)));
-  if (controller.signal.aborted) return;
-  const accumulated = { ...older.value };
-  const ended = new Set(exhausted.value);
-  for (const [index, result] of results.entries()) {
-    const { id } = pages[index]!;
-    if (result.status === 'rejected' || !result.value.ok) {
-      olderUnavailable.value = true;
-      continue;
-    }
-    const known = new Map(snapshots[index]!.map((run) => [run.id, run]));
-    const extra = result.value.value.filter((run) => run.pipelineId === id && !known.has(run.id));
-    accumulated[id] = [...known.values(), ...extra];
-    if (extra.length < RunPageSize) ended.add(id);
-  }
-  older.value = accumulated;
-  exhausted.value = ended;
-  olderRequest = undefined;
-  readingOlder.value = false;
-}
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-4">
+  <div class="@container/filters flex min-w-0 flex-col gap-4">
+    <div class="flex flex-col gap-4" :class="sourceFilterBarClass" v-bind="{ [SourceFilterBarAttribute]: '' }">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <FilterSummary
+          :matched="matchedRuns"
+          :total="allRuns"
+          :is-filtered="filter !== 'all'"
+          :is-counting="countingRuns"
+          :labels="sourceFilterSummaryLabels"
+          :has-filters="false"
+          @clear="filter = 'all'"
+        />
+        <Button variant="outline" :is-loading="refreshing" @click="refresh">Refresh activity</Button>
+      </div>
+      <div>
+        <FilterToggleGroup
+          :model-value="filter"
+          label="Filter runs"
+          :items="filters"
+          :is-counting="!counts && loader.region.value.isFirstLoad"
+          @update:model-value="filter = $event ?? 'all'"
+        />
+      </div>
+    </div>
     <WorkerOffNotice />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-sm text-muted-foreground">{{ runs.length }} runs loaded</p>
-      <Button v-if="unavailable || stale" variant="outline" @click="session.retryRuns([...pipelineIds])">
-        Retry activity
-      </Button>
-    </div>
-    <p v-if="unavailable || stale" class="text-sm text-muted-foreground" role="status">
-      Some activity could not be refreshed. Previously loaded runs remain visible.
-    </p>
-    <p v-if="loading && !runs.length" class="text-sm text-muted-foreground" role="status">Loading activity…</p>
-    <FilterToggleGroup
-      :model-value="filter"
-      label="Filter runs"
-      :items="filters"
-      @update:model-value="filter = $event ?? 'all'"
-    />
-    <p
-      v-if="!shown.length && !loading && !unavailable"
-      class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+    <DataRegion
+      v-bind="loader.region.value"
+      :empty-title="filter === 'all' ? 'No harvests yet' : 'No run matches'"
+      :empty-description="filter === 'all' ? 'They appear here as soon as one is queued.' : undefined"
+      unavailable-title="Could not load activity"
+      @retry="refresh"
     >
-      {{ runs.length ? 'No run matches.' : 'No harvests yet. They appear here as soon as one is queued.' }}
-    </p>
-    <div v-if="shown.length" class="@container rounded-2xl border border-border bg-card">
-      <table class="w-full text-sm @max-[46rem]:block @min-[46rem]:table-fixed" role="table" aria-label="Runs">
-        <thead class="@max-[46rem]:sr-only" role="rowgroup">
-          <tr class="border-b border-border text-left text-[13px] text-muted-foreground">
-            <th class="w-[9rem] px-4 py-2.5 font-semibold">When</th>
-            <th class="w-[24%] px-3 py-2.5 font-semibold">Section</th>
-            <th class="w-[5.5rem] px-3 py-2.5 font-semibold">Run</th>
-            <th class="w-[7rem] px-3 py-2.5 font-semibold">Result</th>
-            <th class="px-3 py-2.5 pe-5 font-semibold">What it found</th>
-          </tr>
-        </thead>
-        <tbody class="@max-[46rem]:block" role="rowgroup">
-          <template v-for="{ run, problem, found } in rows" :key="run.id">
-            <tr
-              class="border-b border-border align-middle last:border-b-0 @min-[46rem]:h-12 @max-[46rem]:grid @max-[46rem]:grid-cols-[minmax(0,1fr)_auto] @max-[46rem]:items-center @max-[46rem]:gap-x-3 @max-[46rem]:gap-y-1 @max-[46rem]:p-3"
-              role="row"
-            >
-              <td
-                class="whitespace-nowrap @min-[46rem]:px-4 @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
-                role="cell"
+      <NewItemsButton
+        :loader="loader"
+        :label="(count: number) => `${count} new ${count === 1 ? 'run' : 'runs'}`"
+        :class="sourceNewItemsClass"
+      />
+      <div class="@container rounded-2xl border border-border bg-card">
+        <table
+          ref="table"
+          class="relative w-full text-sm @max-[46rem]:block @min-[46rem]:table-fixed"
+          v-bind="{ 'data-touch-change': 'dense' }"
+          role="table"
+          aria-label="Runs"
+          :aria-rowcount="loader.total.value === undefined ? undefined : loader.total.value + 1"
+          :aria-busy="loader.listAttrs.value['aria-busy']"
+        >
+          <thead class="@max-[46rem]:sr-only" role="rowgroup">
+            <tr class="border-b border-border text-left text-xs text-muted-foreground" aria-rowindex="1">
+              <th class="w-[9rem] px-4 py-2.5 font-semibold">When</th>
+              <th class="w-[24%] px-3 py-2.5 font-semibold">Section</th>
+              <th class="w-[5.5rem] px-3 py-2.5 font-semibold">Run</th>
+              <th class="w-[7rem] px-3 py-2.5 font-semibold">Result</th>
+              <th class="px-3 py-2.5 pe-5 font-semibold">What it found</th>
+            </tr>
+          </thead>
+          <tbody v-if="loader.window.value.paddingStart" aria-hidden="true" class="@max-[46rem]:block">
+            <tr><td colspan="5" :style="{ height: `${loader.window.value.paddingStart}px` }"></td></tr>
+          </tbody>
+          <tbody
+            v-for="{ item: run, index, key, problem, found } in rows"
+            :key="key"
+            class="border-b border-border last:border-b-0 @max-[46rem]:block"
+            role="rowgroup"
+            v-bind="loader.itemAttrs(index)"
+          >
+            <tr v-if="!run" class="@min-[46rem]:h-12" aria-hidden="true">
+              <td colspan="5" class="px-4 py-3">
+                <div class="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none"></div>
+              </td>
+            </tr>
+            <template v-else>
+              <tr
+                class="align-middle @min-[46rem]:h-12 @max-[46rem]:grid @max-[46rem]:grid-cols-[minmax(0,1fr)_auto] @max-[46rem]:items-center @max-[46rem]:gap-x-3 @max-[46rem]:gap-y-1 @max-[46rem]:p-3"
+                role="row"
+                :aria-rowindex="index + 2"
               >
-                <Tooltip :content="dateTimeOf(run.finishedAtUtc ?? run.queuedAtUtc)" :open-delay="200">
-                  <ConsoleLink
-                    :to="{ kind: 'source', id: props.source.sourceId, run: run.id }"
-                    class="rounded-full font-medium text-primary underline-offset-2 hover:underline"
-                    :class="touchLinkClass"
-                    v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
-                  >
-                    <HarvestPill tone="outline">
-                      <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
-                        {{ ageOf(run.finishedAtUtc ?? run.queuedAtUtc, undefined, true) }}
-                      </time>
-                    </HarvestPill>
-                  </ConsoleLink>
-                </Tooltip>
-              </td>
-              <td class="min-w-0 truncate font-semibold @min-[46rem]:px-3 @max-[46rem]:order-3" role="cell">
-                <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
-                  <ConsoleLink
-                    :to="{ kind: 'pipeline', id: run.pipelineId }"
-                    class="block truncate rounded hover:text-primary hover:underline"
-                    :class="touchLineClass"
-                  >
-                    {{ session.sectionLabel(run.pipelineId) }}
-                  </ConsoleLink>
-                </Tooltip>
-              </td>
-              <td
-                class="@min-[46rem]:px-3 @max-[46rem]:order-4 @max-[46rem]:text-end @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
-                role="cell"
-              >
-                {{ runKindWords(run.kind) }}
-              </td>
-              <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
-                <HarvestPill>{{ statusWords(run.status) }}</HarvestPill>
-              </td>
-              <td
-                class="min-w-0 @min-[46rem]:px-3 @min-[46rem]:pe-5 @max-[46rem]:order-5 @max-[46rem]:col-span-full"
-                role="cell"
-              >
-                <button
-                  v-if="problem?.sentence"
-                  type="button"
-                  class="inline-flex max-w-full items-center gap-1.5 rounded py-1 text-start font-medium text-primary hover:underline"
-                  :aria-expanded="expanded === run.id"
-                  :aria-controls="`run-detail-${run.id}`"
-                  @click="expanded = expanded === run.id ? undefined : run.id"
+                <td
+                  class="whitespace-nowrap @min-[46rem]:px-4 @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
+                  role="cell"
                 >
-                  <span class="truncate">{{ problem.label }}</span>
-                  <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
-                </button>
-                <Tooltip v-else :content="found" :open-delay="200">
-                  <span
-                    tabindex="0"
-                    class="block truncate rounded focus-visible:outline-2 focus-visible:outline-ring"
-                    :class="touchLineClass"
+                  <Tooltip :content="dateTimeOf(run.finishedAtUtc ?? run.queuedAtUtc)" :open-delay="200">
+                    <ConsoleLink
+                      :to="{ kind: 'source', id: props.source.sourceId, run: run.id }"
+                      class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline"
+                      :class="denseHitArea"
+                      v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
+                    >
+                      <HarvestPill tone="outline">
+                        <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
+                          {{ ageOf(run.finishedAtUtc ?? run.queuedAtUtc, undefined, true) }}
+                        </time>
+                      </HarvestPill>
+                    </ConsoleLink>
+                  </Tooltip>
+                </td>
+                <td class="min-w-0 truncate font-semibold @min-[46rem]:px-3 @max-[46rem]:order-3" role="cell">
+                  <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
+                    <ConsoleLink
+                      :to="{ kind: 'pipeline', id: run.pipelineId }"
+                      class="block rounded hover:text-primary hover:underline"
+                      :class="denseHitArea"
+                    >
+                      <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
+                    </ConsoleLink>
+                  </Tooltip>
+                </td>
+                <td
+                  class="@min-[46rem]:px-3 @max-[46rem]:order-4 @max-[46rem]:text-end @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
+                  role="cell"
+                >
+                  {{ runKindWords(run.kind) }}
+                </td>
+                <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
+                  <HarvestPill>{{ statusWords(run.status) }}</HarvestPill>
+                </td>
+                <td
+                  class="min-w-0 @min-[46rem]:px-3 @min-[46rem]:pe-5 @max-[46rem]:order-5 @max-[46rem]:col-span-full"
+                  role="cell"
+                >
+                  <button
+                    v-if="problem?.sentence"
+                    type="button"
+                    class="inline-flex max-w-full items-center gap-1.5 rounded py-1 text-start font-medium text-primary hover:underline"
+                    :class="denseHitArea"
+                    :aria-expanded="expanded === run.id"
+                    :aria-controls="`run-detail-${run.id}`"
+                    @click="expanded = expanded === run.id ? undefined : run.id"
                   >
-                    {{ problem?.label ?? found }}
-                  </span>
-                </Tooltip>
-              </td>
-            </tr>
-            <tr
-              v-if="problem?.sentence"
-              v-show="expanded === run.id"
-              class="border-b border-border bg-muted/40 last:border-b-0 @max-[46rem]:block"
-              role="row"
-            >
-              <td :id="`run-detail-${run.id}`" colspan="5" class="px-4 py-3 @max-[46rem]:block" role="cell">
-                <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm" v-bind="{ 'data-run-problem': '' }">
-                  <span class="font-semibold" v-bind="{ 'data-problem-label': '' }">{{ problem.label }}</span>
-                  <span class="min-w-0 wrap-anywhere text-muted-foreground" v-bind="{ 'data-problem-sentence': '' }">
-                    {{ problem.sentence }}
-                  </span>
-                </p>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
-    <div v-if="session.client.value?.listOlderRuns && nextPages.length" class="flex flex-wrap items-center gap-3">
-      <Button variant="outline" :is-disabled="readingOlder" @click="loadOlder">
-        {{ readingOlder ? 'Loading older runs…' : olderUnavailable ? 'Retry older runs' : 'Load older runs' }}
-      </Button>
-      <p v-if="olderUnavailable" role="status" class="text-sm text-muted-foreground">
-        Some older runs could not be loaded.
-      </p>
-    </div>
+                    <span class="truncate">{{ problem.label }}</span>
+                    <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
+                  </button>
+                  <Tooltip v-else :content="found" :open-delay="200">
+                    <span
+                      tabindex="0"
+                      class="block rounded focus-visible:outline-2 focus-visible:outline-ring"
+                      :class="denseHitArea"
+                    >
+                      <span class="block truncate">{{ problem?.label ?? found }}</span>
+                    </span>
+                  </Tooltip>
+                </td>
+              </tr>
+              <tr
+                v-if="problem?.sentence"
+                v-show="expanded === run.id"
+                class="border-t border-border bg-muted/40 @max-[46rem]:block"
+                role="row"
+              >
+                <td :id="`run-detail-${run.id}`" colspan="5" class="px-4 py-3 @max-[46rem]:block" role="cell">
+                  <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm" v-bind="{ 'data-run-problem': '' }">
+                    <span class="font-semibold" v-bind="{ 'data-problem-label': '' }">{{ problem.label }}</span>
+                    <span class="min-w-0 wrap-anywhere text-muted-foreground" v-bind="{ 'data-problem-sentence': '' }">
+                      {{ problem.sentence }}
+                    </span>
+                  </p>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+          <tbody v-if="loader.window.value.paddingEnd" aria-hidden="true" class="@max-[46rem]:block">
+            <tr><td colspan="5" :style="{ height: `${loader.window.value.paddingEnd}px` }"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <LoadMoreButton
+        :loader="loader"
+        label="Show older runs"
+        :announce-loaded="
+          (added: number, loaded: number, total?: number) =>
+            total === undefined ? `${added} older runs loaded` : `${added} older runs loaded, ${loaded} of ${total}`
+        "
+        :announce-end="(loaded: number) => `All ${loaded} runs loaded`"
+      />
+    </DataRegion>
   </div>
 </template>

@@ -60,8 +60,11 @@ describe('standalone demo client', () => {
     expect(groups.ok && groups.value.map((group) => group.name)).toContain('Teplo');
     const posts = await api.listSourcePosts(afisha.sourceId);
     if (!posts.ok) throw new Error('Demo posts missing');
-    expect(posts.value).toHaveLength(10);
-    expect(posts.value.filter((row) => row.imageUrl)).toHaveLength(6);
+    expect(posts.value).toHaveLength(15);
+    // News, listing and gone posts give every general filter and the Deleted sort something to show.
+    expect(new Set(posts.value.map((post) => post.kind))).toEqual(new Set(['event', 'article', 'news', 'listing']));
+    expect(posts.value.filter((post) => post.state === 'gone')).toHaveLength(3);
+    expect(posts.value.filter((row) => row.imageUrl)).toHaveLength(7);
     expect(posts.value.slice(0, 2)).toMatchObject([
       { kind: 'event', startsAt: '2025-11-18', endsAt: '2025-11-18', postedAt: '2025-11-01' },
       { kind: 'event', startsAt: '2026-03-05', endsAt: '2027-06-10', postedAt: '2026-07-21' },
@@ -140,6 +143,65 @@ describe('standalone demo client', () => {
     expect(!missing.ok && missing.failure.status).toBe(404);
   });
 
+  it('pages a source’s runs with tokens, newest first, filtered on the server and counted over its whole history', async () => {
+    const api = createDemoHarvestClient();
+    const containers = await api.listContainers();
+    if (!containers.ok) throw new Error('Demo container missing');
+    const overview = await api.listSourceOverview(containers.value[0]!.id);
+    if (!overview.ok) throw new Error('Demo overview missing');
+    const afisha = overview.value[0]!.sourceId;
+    const read = async (query: Parameters<NonNullable<typeof api.listSourceRuns>>[1]) => {
+      const page = await api.listSourceRuns!(afisha, query);
+      if (!page.ok) throw new Error('Demo source runs missing');
+      return page.value;
+    };
+
+    const whole = await read({});
+    expect(whole.items.length).toBeGreaterThan(2);
+    expect(whole.items).toHaveLength(whole.totalCount);
+    expect(whole.nextPageToken).toBeUndefined();
+    const queued = whole.items.map((run) => run.queuedAtUtc);
+    expect(queued).toEqual([...queued].sort().reverse());
+
+    const walked: string[] = [];
+    let token: string | undefined;
+    do {
+      const page = await read({ pageSize: 2, ...(token ? { pageToken: token } : {}) });
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      expect(page.pageSize).toBe(2);
+      expect(page.totalCount).toBe(whole.totalCount);
+      walked.push(...page.items.map((run) => run.id));
+      token = page.nextPageToken ?? undefined;
+    } while (token);
+    expect(walked).toEqual(whole.items.map((run) => run.id));
+    expect((await read({ pageSize: 1000 })).pageSize).toBe(100);
+
+    expect(whole.counts.all).toBe(whole.totalCount);
+    expect(whole.counts.pipelines.reduce((sum, pipeline) => sum + pipeline.all, 0)).toBe(whole.counts.all);
+    expect(whole.items.find((run) => run.completionReason === 'page_limit')?.needsAttention).toBe(false);
+    const attention = await read({ needsAttention: true });
+    expect(attention.items.length).toBeGreaterThan(0);
+    expect(attention.items.every((run) => run.needsAttention && run.status === 'failed')).toBe(true);
+    expect(attention.totalCount).toBe(whole.counts.needsAttention);
+    expect(attention.counts).toEqual(whole.counts);
+    const section = whole.counts.pipelines[0]!;
+    const own = await read({ pipelineId: section.pipelineId });
+    expect(own.totalCount).toBe(section.all);
+    expect(own.items.every((run) => run.pipelineId === section.pipelineId)).toBe(true);
+
+    const altered = await api.listSourceRuns!(afisha, { pageToken: 'not-a-page-token' });
+    expect(!altered.ok && altered.failure.status).toBe(400);
+    const elsewhere = await api.listSourceRuns!('unknown-source', {});
+    expect(!elsewhere.ok && elsewhere.failure.status).toBe(404);
+
+    const started = await api.startRun(section.pipelineId);
+    if (!started.ok) throw new Error('Demo run did not start');
+    const head = await read({ pageSize: 1 });
+    expect(head.items.map((run) => run.id)).toEqual([started.value.id]);
+    expect(head.totalCount).toBe(whole.totalCount + 1);
+    expect(head.nextPageToken).toBeTruthy();
+  });
+
   it('keeps changes local to one demo instance and honours cancellation', async () => {
     const first = createDemoHarvestClient();
     const second = createDemoHarvestClient();
@@ -176,13 +238,18 @@ describe('standalone demo client', () => {
     expect(flash?.tags.answer).toMatchObject({ model: 'gemini-2.5-flash' });
     expect(typeof flash?.tags.answer.inputTokens).toBe('number');
     expect(typeof flash?.tags.answer.outputTokens).toBe('number');
-    expect(processed.value.items.every((post) => post.state === 'live' && !!post.kind && !!post.pipelineId)).toBe(true);
+    expect(processed.value.items.every((post) => !!post.state && !!post.kind && !!post.pipelineId)).toBe(true);
     expect(new Set(processed.value.items.map((post) => post.language))).toEqual(new Set(['ru', 'en']));
     const show = processed.value.items.find((post) => post.title.startsWith('Показ мод'));
     expect(show).toMatchObject({ kind: 'event', language: 'ru', postedAt: '2026-10-14T09:00:00Z' });
     expect(show?.imageUrl).toBeTruthy();
-    const relevant = await api.querySourceProcessed!(afisha, { verdict: 'relevant', extracted: true });
-    expect(relevant.ok && relevant.value.items.every((post) => post.extraction?.status === 'done')).toBe(true);
+    const events = await api.querySourceProcessed!(afisha, { filters: { type: ['event'] }, sort: 'harvested' });
+    if (!events.ok) throw new Error('Demo processed query failed');
+    expect(events.value.items.length).toBeGreaterThan(0);
+    expect(events.value.items.every((post) => post.kind === 'event')).toBe(true);
+    expect(events.value.matched).toBe(events.value.items.length);
+    expect(events.value.total).toBe(processed.value.total);
+    expect(events.value.facets.map((facet) => facet.key)).toEqual(['type', 'section', 'language', 'availability']);
     const paged = await api.querySourceProcessed!(afisha, { limit: 2 });
     expect(paged.ok && paged.value.nextCursor).toBeTruthy();
 

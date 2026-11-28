@@ -1,11 +1,16 @@
 import type { WorkKind } from './RegistrationEnums';
 
+/** Mirrors `RunTrigger`: what queued a run — a person (`manual`, the console's "run now") or a schedule row. */
+export type RunTrigger = 'manual' | 'schedule' | 'continuation' | 'join' | 'intake' | 'link';
+
 /** Mirrors a durable execution and its progress counters. */
 export interface RunModel {
   readonly id: string;
   readonly containerId: string;
   readonly pipelineId: string;
   readonly kind: WorkKind;
+  /** What queued the run; a server that predates the field leaves it out, and the console then counts the run as manual. */
+  readonly trigger?: RunTrigger;
   readonly status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'interrupted' | 'paused';
   readonly queuedAtUtc: string;
   readonly startedAtUtc?: string;
@@ -21,6 +26,11 @@ export interface RunModel {
   readonly fetchOutcome?: string;
   readonly completionReason?: string;
   readonly message?: string;
+  /**
+   * Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`): failed, interrupted, or partial for a reason other than
+   * `page_limit` / `item_limit`. A server that predates the field leaves it out.
+   */
+  readonly needsAttention?: boolean;
 }
 
 /** Mirrors the queue and refusal state of one source host lane. */

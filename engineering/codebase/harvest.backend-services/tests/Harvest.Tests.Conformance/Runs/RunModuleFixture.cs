@@ -15,10 +15,12 @@ public sealed class RunModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
+    /// <summary>Gets the fixture database, where the history cases seed runs.</summary>
+    public string ConnectionString { get; private set; } = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        string connectionString = (await PostgresServer.SharedAsync()).NewDatabase("run_conformance");
+        string connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("run_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddHarvest().Configure(options => options.ConnectionString = connectionString);
         services.AddHarvestFetching();

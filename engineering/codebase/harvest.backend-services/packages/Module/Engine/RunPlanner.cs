@@ -44,6 +44,7 @@ internal static class RunPlanner
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         var stage = StageOptions(pipeline, kind);
+
         if (stage?.Disabled is true)
             return Result<Guid>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
         if (kind == WorkKind.Process
@@ -61,26 +62,32 @@ internal static class RunPlanner
 
         ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
         AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
+
         if (SourceAddress.Resolve(source, descriptor) is null)
             return Result<Guid>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+
         var steps = StageSteps(descriptor, kind);
         if (kind == WorkKind.Process)
             descriptor = descriptor with { Steps = [.. descriptor.Steps, new StepDescriptor { Key = ProcessingStore.Step, Role = StepRole.Extract }] };
         var catalog = kind == WorkKind.Discover ? DiscoverySection(adapter, source, pipeline.Scope) : null;
         bool available = steps.Count > 0 && (kind != WorkKind.Discover || catalog is not null);
+
         // A scheduled harvest slot with nothing due queues no run, so a 15 s cadence does not fill a pipeline's run lists with
         // no_items runs; the scheduler passes the slot without stamping it. A harvest that fails at queue time still records its
         // failure, and a manual harvest still records no_items.
         if (kind == WorkKind.Harvest && scheduleId is not null && available
             && !await DiscoveryStore.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to harvest."));
+
         string? initialTarget = null;
         if (available && kind is not (WorkKind.Check or WorkKind.Refresh or WorkKind.Harvest or WorkKind.Process))
         {
             initialTarget = catalog?.Url ?? pipeline.Scope.Url
                 ?? descriptor.SourceUrl ?? $"https://{source.Handle}/{(steps[0] == "enumerate" ? "sitemap.xml" : "")}";
+
             if (!InScope(initialTarget, source, pipeline.Scope, descriptor))
                 return Result<Guid>.Fail(AppErrorFactory.Validation("The pipeline URL must remain on its registered source host."));
+
             if (pipeline.Scope.Parameters.Count > 0)
             {
                 var url = new UriBuilder(initialTarget);
@@ -105,8 +112,10 @@ internal static class RunPlanner
         };
         if (adapter is ISourceRunLimitsResolver resolver)
             limits = resolver.ResolveRunLimits(source, limits, kind);
+
         if (RegistrationRules.ValidateLimits(limits) is { } limitError)
             return Result<Guid>.Fail(limitError);
+
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
             Kind = kind, Stage = stage,
@@ -122,7 +131,7 @@ internal static class RunPlanner
             ON CONFLICT (pipeline_id,kind,scheduled_for) DO NOTHING
             """, ct,
             ("id", runId), ("container", pipeline.ContainerId), ("pipeline", pipeline.Id), ("schedule", scheduleId),
-            ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("trigger", scheduleId is null ? "manual" : "schedule"),
+            ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("trigger", SnakeCaseEnum<RunTrigger>.ToText(scheduleId is null ? RunTrigger.Manual : RunTrigger.Schedule)),
             ("slot", scheduledFor ?? now), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
             ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
             ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
@@ -140,6 +149,7 @@ internal static class RunPlanner
         {
             runId = (Guid)(await actual.ExecuteScalarAsync(ct))!;
         }
+
         if (!available)
             return Result<Guid>.Ok(runId);
 
@@ -173,10 +183,12 @@ internal static class RunPlanner
                 while (await reader.ReadAsync(ct))
                     links.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
             }
+
             foreach ((Guid linkId, string url, string externalKey) in links)
             {
                 if (!InScope(url, source, pipeline.Scope, descriptor))
                     continue;
+
                 await EnqueueAsync(connection, transaction, frozen, runId,
                     new StepTarget { StepKey = steps[0], Target = url, Payload = JsonSerializer.SerializeToElement(new { linkId, externalKey }) }, now, ct);
             }
@@ -191,6 +203,7 @@ internal static class RunPlanner
             UPDATE harvest_runs SET status='completed',completion_reason='no_items',finished_at=@now
             WHERE id=@id AND NOT EXISTS(SELECT 1 FROM harvest_work_item WHERE run_id=@id)
             """, ct, ("id", runId), ("now", now));
+
         return Result<Guid>.Ok(runId);
     }
 
@@ -218,10 +231,13 @@ internal static class RunPlanner
     {
         if (adapter is not ISourceSectionCatalog registry || scope.Parameters.Count != 0)
             return null;
+
         var descriptor = adapter.Describe(source);
         var sections = registry.Sections(source).Where(section => InScope(section.Url, source, scope, descriptor)).ToArray();
+
         if (scope.Url is null)
             return sections.Length == 1 ? sections[0] : null;
+
         var (key, _) = RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = scope.Url });
         return key is null ? null : sections.FirstOrDefault(section =>
             RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
@@ -234,6 +250,7 @@ internal static class RunPlanner
             return false;
         if (Uri.TryCreate(scope.Url, UriKind.Absolute, out Uri? root))
             return address.IncludesOrigin(root) && uri.Scheme == root.Scheme && uri.Port == root.Port && scope.IncludesUrl(target);
+
         return !scope.RestrictToPath && uri.IsDefaultPort;
     }
 
@@ -248,12 +265,16 @@ internal static class RunPlanner
     {
         StepDescriptor? step = frozen.Adapter.Steps.SingleOrDefault(candidate => candidate.Key == target.StepKey);
         var sourceAddress = SourceAddress.Resolve(frozen.Source, frozen.Adapter);
+
         if (step is null || sourceAddress is null
             || (frozen.Kind != WorkKind.Process && !InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter)))
             return EnqueueResult.Skipped;
+
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
+
         if (step.Optional && change?.Enabled != true)
             return EnqueueResult.Skipped;
+
         string address = frozen.Kind == WorkKind.Process ? target.Target : DiscoveryStore.Address(target.Target);
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
@@ -265,6 +286,7 @@ internal static class RunPlanner
                     THEN -1 ELSE (SELECT count(*)::int FROM harvest_work_item WHERE run_id=@run AND step=ANY(@pages)) END
                 """, ("run", runId), ("step", step.Key), ("target", address), ("pages", pageSteps));
             int admitted = (int)(await count.ExecuteScalarAsync(ct))!;
+
             if (admitted < 0)
                 return EnqueueResult.Skipped;
             if (admitted >= pageLimit)
@@ -296,6 +318,7 @@ internal static class RunPlanner
             ("pipeline", frozen.Pipeline.Id), ("host", plan.HostKey), ("step", step.Key), ("lane", lane),
             ("plan", StoreJson.Write(plan)), ("target", address),
             ("payload", target.Payload?.GetRawText()), ("priority", (short)(target.Priority ?? WorkPriority.Fresh)), ("now", now));
+
         return added == 0 ? EnqueueResult.Skipped : EnqueueResult.Enqueued;
     }
 
@@ -338,20 +361,24 @@ internal static class RunPlanner
     {
         if (targets.Count < 2)
             return targets;
+
         var detailSteps = frozen.Adapter.Steps.Where(step => step.Role == StepRole.Detail).Select(step => step.Key)
             .ToHashSet(StringComparer.Ordinal);
         string?[] addresses = [.. targets.Select(target => detailSteps.Contains(target.StepKey) ? TryAddress(target.Target) : null)];
+
         if (!addresses.Any(address => address is not null))
             return targets;
 
         Dictionary<string, DateTimeOffset?> known = await ReadKnownDetailsAsync(connection, transaction, frozen,
             [.. addresses.OfType<string>().Distinct(StringComparer.Ordinal)], ct);
         DateTimeOffset staleBefore = now - RecentReadWindow(frozen, now);
+
         int Group(int index) => !detailSteps.Contains(targets[index].StepKey) ? 1
             : addresses[index] is not { } address || !known.TryGetValue(address, out DateTimeOffset? lastRead) ? 0
             : lastRead is { } read && read >= staleBefore ? 3 : 2;
         DateTimeOffset LastRead(int index) => Group(index) == 2 && addresses[index] is { } address
             ? known[address] ?? DateTimeOffset.MinValue : DateTimeOffset.MinValue;
+
         return [.. Enumerable.Range(0, targets.Count).OrderBy(Group).ThenBy(LastRead).Select(index => targets[index])];
     }
 
@@ -363,6 +390,7 @@ internal static class RunPlanner
     {
         ScheduleModel? schedule = frozen.Pipeline.Schedules.FirstOrDefault(row => row.Kind == frozen.Kind)
             ?? frozen.Pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture);
+
         if (schedule is null)
             return DefaultRecentRead;
         if (schedule.Mode == ScheduleMode.Cron)
@@ -370,6 +398,7 @@ internal static class RunPlanner
             try
             {
                 var live = schedule with { Enabled = true, Window = null };
+
                 if (ScheduleCalculator.Next(live, now) is { } first && ScheduleCalculator.Next(live, first) is { } second && second > first)
                     return second - first;
             }
@@ -377,8 +406,10 @@ internal static class RunPlanner
             {
                 return DefaultRecentRead;
             }
+
             return DefaultRecentRead;
         }
+
         return schedule.Every is { } every && every > TimeSpan.Zero ? every : DefaultRecentRead;
     }
 
@@ -426,6 +457,7 @@ internal static class RunPlanner
                 known[address] = known.TryGetValue(address, out DateTimeOffset? earlier) && (seen is null || earlier > seen)
                     ? earlier : seen;
         }
+
         return known;
     }
 

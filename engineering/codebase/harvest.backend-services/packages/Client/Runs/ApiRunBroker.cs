@@ -27,6 +27,27 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         HarvestDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{Runs}?pipelineId={pipelineId}&limit={limit}", null, cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var parameters = new List<string>(4);
+        if (query.PipelineId is { } pipelineId)
+            parameters.Add($"pipelineId={pipelineId:D}");
+        if (query.NeedsAttention is { } needsAttention)
+            parameters.Add(needsAttention ? "needsAttention=true" : "needsAttention=false");
+        if (!string.IsNullOrWhiteSpace(query.PageToken))
+            parameters.Add("pageToken=" + Uri.EscapeDataString(query.PageToken));
+        if (query.PageSize is { } pageSize)
+            parameters.Add("pageSize=" + pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        string path = $"{RegistrationRouteConstants.Sources}/{sourceId:D}/{SourceRouteConstants.Runs}";
+
+        return HarvestDataHttp.SendAsync<SourceRunPage>(http, HttpMethod.Get,
+            parameters.Count == 0 ? path : path + "?" + string.Join('&', parameters), null, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default) =>
         HarvestDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{Runs}/{runId}/cancel", null, cancellationToken);
 

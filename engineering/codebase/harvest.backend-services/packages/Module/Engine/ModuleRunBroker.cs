@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 
@@ -24,19 +25,25 @@ internal sealed class ModuleRunBroker(
     {
         if (!Enum.IsDefined(kind))
             return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));
+
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await EngineSql.ExecuteAsync(connection, transaction,
             "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
+
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         if (await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<RunModel>.Fail(RegistrationErrors.SourceNotFound(pipeline.SourceId));
+
         Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
             clock.GetUtcNow(), null, null, cancellationToken);
+
         if (queued is Result<Guid>.Failure failure)
             return Result<RunModel>.Fail(failure.Error);
+
         await transaction.CommitAsync(cancellationToken);
+
         return await GetAsync(((Result<Guid>.Success)queued).Value, cancellationToken);
     }
 
@@ -46,25 +53,114 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
             $"SELECT {EngineSql.RunColumns} FROM harvest_runs WHERE id=@id", ("id", runId));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Result<RunModel>.Ok(EngineSql.Run(reader))
             : Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
     }
 
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50,
+        CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 200)
             return Result<IReadOnlyList<RunModel>>.Fail(AppErrorFactory.Validation("Limit must be between 1 and 200."));
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
             return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
-            $"SELECT {EngineSql.RunColumns} FROM harvest_runs WHERE pipeline_id=@id ORDER BY queued_at DESC,id DESC LIMIT @limit",
+            $"""
+            SELECT {EngineSql.RunColumns}
+            FROM harvest_runs
+            WHERE pipeline_id=@id
+            ORDER BY queued_at DESC,id DESC
+            LIMIT @limit
+            """,
             ("id", pipelineId), ("limit", limit));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         var runs = new List<RunModel>();
         while (await reader.ReadAsync(cancellationToken))
             runs.Add(EngineSql.Run(reader));
+
         return Result<IReadOnlyList<RunModel>>.Ok(runs);
+    }
+
+    /// <summary>Holds one keyset page of a source's runs, one more than <c>@take</c> asked for so the extra row tells a next
+    /// page exists. Each pipeline reads its own newest runs through <c>ix_harvest_runs_pipeline_keyset</c>, so a page costs
+    /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
+    internal const string SourceRunPageSql = $"""
+        SELECT r.*
+        FROM harvest_pipelines p
+        CROSS JOIN LATERAL (
+            SELECT {EngineSql.RunColumns}
+            FROM harvest_runs
+            WHERE pipeline_id = p.id
+              AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)
+              AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
+            ORDER BY queued_at DESC, id DESC
+            LIMIT @take) r
+        WHERE p.source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        ORDER BY r.queued_at DESC, r.id DESC
+        LIMIT @take
+        """;
+
+    /// <summary>Holds the source's runs counted per pipeline over the whole history; a pipeline without runs counts zero.</summary>
+    internal const string SourceRunCountsSql = $"""
+        SELECT p.id, c.total, c.attention
+        FROM harvest_pipelines p
+        CROSS JOIN LATERAL (
+            SELECT count(*)::int AS total, (count(*) FILTER (WHERE {EngineSql.RunNeedsAttention}))::int AS attention
+            FROM harvest_runs WHERE pipeline_id = p.id) c
+        WHERE p.source_id = @source
+        ORDER BY p.id
+        """;
+
+    public async Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success)
+            return Result<SourceRunPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
+        (DateTimeOffset QueuedAt, Guid Id)? after = null;
+        if (!string.IsNullOrWhiteSpace(query.PageToken))
+        {
+            if (!PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
+                || keys[0] is not DateTimeOffset queuedAt || keys[1] is not Guid runId)
+                return Result<SourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+
+            after = (queuedAt.ToUniversalTime(), runId);
+        }
+
+        int size = PageSizeMapper.Clamp(query.PageSize ?? SourceRunQuery.DefaultPageSize, SourceRunQuery.MaxPageSize);
+        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        var pipelines = new List<SourceRunPipelineCount>();
+        await using (NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunCountsSql, ("source", sourceId)))
+        await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+                pipelines.Add(new SourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
+        }
+
+        var runs = new List<RunModel>(size + 1);
+        await using (NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunPageSql,
+            ("source", sourceId), ("pipeline", query.PipelineId), ("attention", query.NeedsAttention),
+            ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1)))
+        await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+                runs.Add(EngineSql.Run(reader));
+        }
+
+        string? next = null;
+        if (runs.Count > size)
+        {
+            runs.RemoveAt(size);
+            next = PageTokenMapper.Encode([runs[^1].QueuedAtUtc, runs[^1].Id]);
+        }
+
+        var counts = SourceRunCounts.Of(pipelines);
+
+        return Result<SourceRunPage>.Ok(new SourceRunPage(runs, size, next, counts.Matching(query.PipelineId, query.NeedsAttention), counts));
     }
 
     public async Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)
@@ -81,6 +177,7 @@ internal sealed class ModuleRunBroker(
             WHERE run_id=@id AND finished_at IS NULL
             """, cancellationToken, ("id", runId), ("now", clock.GetUtcNow()));
         await transaction.CommitAsync(cancellationToken);
+
         return await GetAsync(runId, cancellationToken);
     }
 
@@ -91,6 +188,7 @@ internal sealed class ModuleRunBroker(
         // A resume of a section whose source the instance turned off is refused, as a manual run is.
         if (!paused && await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is Result<SourceModel>.Success { Value.TurnedOn: false })
             return Result<PipelineModel>.Fail(SourceCatalogConstants.TurnedOff());
+
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         int changed = await EngineSql.ExecuteAsync(connection, null,
             $"""
@@ -100,8 +198,10 @@ internal sealed class ModuleRunBroker(
               AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.SourceOff}))
             """, cancellationToken, ("id", pipelineId), ("paused", paused), ("state", paused ? "paused" : "active"),
             ("reason", paused ? "operator" : null), ("now", clock.GetUtcNow()));
+
         if (changed == 0)
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
+
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }
 
@@ -109,6 +209,7 @@ internal sealed class ModuleRunBroker(
     {
         if (await registry.GetContainerAsync(containerId, cancellationToken) is not Result<WoW.Two.Sdk.Beta.Be.Harvest.Containers.ContainerModel>.Success)
             return Result<IReadOnlyList<HostHealthModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
             """
@@ -127,6 +228,7 @@ internal sealed class ModuleRunBroker(
                 ConsecutiveFailures = reader.GetInt32(3), LastChallengeKind = reader.IsDBNull(4) ? null : reader.GetString(4),
                 Queued = reader.GetInt32(5), Running = reader.GetInt32(6),
             });
+
         return Result<IReadOnlyList<HostHealthModel>>.Ok(hosts);
     }
 
@@ -137,9 +239,12 @@ internal sealed class ModuleRunBroker(
                 $"The reading pace must be {SourceConstants.MinReadingDelayMs}–{SourceConstants.MaxReadingDelayMs} ms."));
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<SourceHealthModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
         var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
+
         if (SourceAddress.Resolve(source, descriptor) is not { } address)
             return Result<SourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.GetUtcNow();
         // The host's row is shared by every source and container on the host; the planner creates it the same way.
@@ -150,6 +255,7 @@ internal sealed class ModuleRunBroker(
             """, cancellationToken, ("host", address.HostKey), ("delay", minDelayMs), ("now", now));
         var hosts = await SourceHealthSql.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
         var refusals = await SourceHealthSql.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
+
         return Result<SourceHealthModel>.Ok(SourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
             refusals.GetValueOrDefault(source.Id), now));
     }

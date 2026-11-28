@@ -10,7 +10,13 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 internal static class EngineSql
 {
     internal const string RunColumns = "id, container_id, pipeline_id, kind, status, queued_at, started_at, "
-        + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts";
+        + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts, "
+        + "trigger";
+
+    /// <summary>Holds <see cref="RunAttention.Matches"/> over a <c>harvest_runs</c> row, unqualified: failed, interrupted, or
+    /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
+    internal const string RunNeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
+        + "coalesce(completion_reason,'') NOT IN ('page_limit','item_limit')))";
 
     internal static NpgsqlCommand Command(
         NpgsqlConnection connection,
@@ -21,6 +27,7 @@ internal static class EngineSql
         var command = new NpgsqlCommand(sql, connection, transaction);
         foreach ((string name, object? value) in parameters)
             command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+
         return command;
     }
 
@@ -32,6 +39,7 @@ internal static class EngineSql
         params (string Name, object? Value)[] parameters)
     {
         await using NpgsqlCommand command = Command(connection, transaction, sql, parameters);
+
         return await command.ExecuteNonQueryAsync(ct);
     }
 
@@ -51,6 +59,7 @@ internal static class EngineSql
             CompletionReason = reader.IsDBNull(16) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(16)),
             Message = reader.IsDBNull(17) ? null : reader.GetString(17),
             NewPosts = reader.IsDBNull(18) ? null : reader.GetInt32(18),
+            Trigger = SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(19)),
         };
     }
 }

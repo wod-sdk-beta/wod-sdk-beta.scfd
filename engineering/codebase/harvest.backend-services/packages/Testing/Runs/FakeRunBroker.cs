@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Runs;
 
@@ -42,19 +43,24 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         {
             var existing = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Kind == kind
                 && run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Paused);
+
             if (existing is not null)
                 return Result<RunModel>.Ok(existing);
+
             var now = Clock.GetUtcNow();
             var sameSlot = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Kind == kind && run.QueuedAtUtc == now);
+
             if (sameSlot is not null)
                 return Result<RunModel>.Ok(sameSlot);
+
             bool available = source.Family is SourceFamily.Site or SourceFamily.Page or SourceFamily.Structured or SourceFamily.Feed or SourceFamily.Link
                 && kind is WorkKind.Capture or WorkKind.Discover or WorkKind.Refresh or WorkKind.Sweep or WorkKind.Check or WorkKind.Link;
             bool empty = kind is WorkKind.Check or WorkKind.Refresh;
             var run = new RunModel
             {
                 Id = Guid.CreateVersion7(now), ContainerId = pipeline.ContainerId, PipelineId = pipelineId, Kind = kind,
-                Status = !available ? RunStatus.Failed : empty ? RunStatus.Completed : RunStatus.Queued, QueuedAtUtc = now,
+                Trigger = RunTrigger.Manual,
+                Status =!available ? RunStatus.Failed : empty ? RunStatus.Completed : RunStatus.Queued, QueuedAtUtc = now,
                 FinishedAtUtc = !available || empty ? now : null,
                 FetchOutcome = available ? null : FetchOutcome.CapabilityUnavailable,
                 CompletionReason = !available ? RunReason.SourceOutcome : empty ? RunReason.NoItems : null,
@@ -63,6 +69,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             runs[run.Id] = run;
             if (available && !empty)
                 hosts[run.Id] = source.Handle;
+
             return Result<RunModel>.Ok(run);
         }
     }
@@ -71,33 +78,90 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     public Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (gate)
             return Task.FromResult(runs.TryGetValue(runId, out var run) ? Result<RunModel>.Ok(run) : Missing());
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (limit is < 1 or > 200)
             return Result<IReadOnlyList<RunModel>>.Fail(AppErrorFactory.Validation("Limit must be between 1 and 200."));
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
             return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
         lock (gate)
-            return Result<IReadOnlyList<RunModel>>.Ok(runs.Values.Where(run => run.PipelineId == pipelineId)
-                .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit).ToArray());
+        {
+            IEnumerable<RunModel> history = runs.Values.Where(run => run.PipelineId == pipelineId)
+                .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id);
+
+            return Result<IReadOnlyList<RunModel>>.Ok(history.Take(limit).ToArray());
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(query);
+        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
+            return Result<SourceRunPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+        if (!string.IsNullOrWhiteSpace(query.PageToken)
+            && !PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out _))
+            return Result<SourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+
+        Guid[] pipelines = await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
+            ? [.. all.Where(pipeline => pipeline.SourceId == sourceId).Select(pipeline => pipeline.Id).Order()]
+            : [];
+        RunModel[] history;
+        lock (gate)
+            history = [.. runs.Values.Where(run => pipelines.Contains(run.PipelineId))];
+
+        var counts = SourceRunCounts.Of([.. pipelines.Select(pipeline => new SourceRunPipelineCount(pipeline,
+            history.Count(run => run.PipelineId == pipeline), history.Count(run => run.PipelineId == pipeline && run.NeedsAttention)))]);
+        var matching = history.Where(run => (query.PipelineId is not { } pipelineId || run.PipelineId == pipelineId)
+            && (query.NeedsAttention is not { } needsAttention || run.NeedsAttention == needsAttention));
+        var request = new TokenPageApiRequest
+        {
+            PageToken = query.PageToken,
+            PageSize = PageSizeMapper.Clamp(query.PageSize ?? SourceRunQuery.DefaultPageSize, SourceRunQuery.MaxPageSize),
+        };
+        var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: SourceRunQuery.MaxPageSize);
+
+        return Result<SourceRunPage>.Ok(new SourceRunPage(page.Items, page.PageSize, page.NextPageToken,
+            counts.Matching(query.PipelineId, query.NeedsAttention), counts));
+    }
+
+    /// <summary>Adds runs to the history as a worker would have left them — finished, failed or partial, at their own queue
+    /// times — so a consumer can test history reads without running work. A run with an id the fake holds replaces it.</summary>
+    /// <param name="history">The runs to add; each names a pipeline of the registry fake.</param>
+    public void SeedRuns(IEnumerable<RunModel> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+
+        lock (gate)
+        {
+            foreach (var run in history)
+                runs[run.Id] = run;
+        }
     }
 
     /// <inheritdoc />
     public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (gate)
         {
             if (!runs.TryGetValue(runId, out var run))
                 return Task.FromResult(Missing());
+
             if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Paused)
                 runs[runId] = run = run with { Status = RunStatus.Cancelled, FinishedAtUtc = Clock.GetUtcNow(), CompletionReason = RunReason.Cancelled };
+
             return Task.FromResult(Result<RunModel>.Ok(run));
         }
     }
@@ -108,13 +172,16 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         cancellationToken.ThrowIfCancellationRequested();
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
         var source = await registry.GetSourceAsync(pipeline.SourceId, cancellationToken);
+
         if (!paused && source is Result<SourceModel>.Success { Value.TurnedOn: false })
             return Result<PipelineModel>.Fail(SourceCatalogConstants.TurnedOff());
         if (pipeline.State is not (PipelineState.Active or PipelineState.Paused)
             || pipeline.State == PipelineState.Paused && pipeline.PauseReason != PipelinePauseReason.Operator
             || !paused && source is not Result<SourceModel>.Success { Value: { State: SourceState.Active, Permission: SourcePermission.Open or SourcePermission.Granted } })
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
+
         return registry.SetPipelineState(pipelineId, paused ? PipelineState.Paused : PipelineState.Active,
             paused ? PipelinePauseReason.Operator : null);
     }
@@ -125,6 +192,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         cancellationToken.ThrowIfCancellationRequested();
         if (await registry.GetContainerAsync(containerId, cancellationToken) is not Result<ContainerModel>.Success)
             return Result<IReadOnlyList<HostHealthModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         lock (gate)
             return Result<IReadOnlyList<HostHealthModel>>.Ok(runs.Values
                 .Where(run => run.ContainerId == containerId && hosts.ContainsKey(run.Id)).GroupBy(run => hosts[run.Id])
@@ -144,8 +212,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 $"The reading pace must be {SourceConstants.MinReadingDelayMs}–{SourceConstants.MaxReadingDelayMs} ms."));
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<SourceHealthModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
         lock (gate)
             paces[source.Handle] = minDelayMs;
+
         return Result<SourceHealthModel>.Ok(await HealthAsync(source, cancellationToken));
     }
 
@@ -163,6 +233,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         var pipelines = await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? all.Where(pipeline => pipeline.SourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()
             : [];
+
         lock (gate)
         {
             var refused = runs.Values
