@@ -1,39 +1,77 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { ToggleGroup, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { CircleAlert, Clock, FastForward, Plug, Square } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel } from '../../contracts';
-import ConsoleLink from './ConsoleLink.vue';
+import type { RunTrigger, SourceOverviewModel } from '../../contracts';
 import { groupLabel } from './GroupLabel';
-import HarvestPill from './HarvestPill.vue';
+import KnobButton from './KnobButton.vue';
+import LastHarvestIcon from './LastHarvestIcon.vue';
+import NewPostsBars from './NewPostsBars.vue';
 import { WorkLabels } from './PipelineActivity';
 import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
 import PillIcon from './PillIcon.vue';
-import SourceIcon from './SourceIcon.vue';
+import SlashedPlugIcon from './SlashedPlugIcon.vue';
+import SourceAvatar from './SourceAvatar.vue';
 import { sourcePauseReason, sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
 import { useHarvestConsole } from './HarvestConsole';
 import { sourceProfileSchema } from './SourceProfileSchema';
 import {
+  SourceControlLabels,
   ageOf,
   lastHarvestNote,
   lastHarvestTone,
   nextHarvestWords,
   readMethodOf,
   siteUrlOf,
+  tipText,
+  TipLineClass,
   webUrlOf,
   whenOf,
+  type TipLine,
 } from './SourceWords';
 
 /**
- * Names the source above its tabs, as Wheelhouse's product header does: how it is read, its name and state, the last
- * and next harvest, its group, and actions. "Harvest now" queues one harvest per harvested section, for operators only.
+ * Names the source above its tabs in one compact strip at every width: a 40px brand avatar — a website's own favicon,
+ * else that of a website in the same group, else the initial of the group's name, with no badge — the name trimmed to
+ * one line (its title holds the full name) with the state as words under it, the 7-day trend, and two toggle-shaped
+ * controls, each a pill with a round knob that slides, its words on the side the knob is not on, explained by a tooltip.
  *
- * It lays itself out by its own width (`@container/source`), so a split pane narrows it the way a phone does. Below the
- * width at which the three actions fit one row (34rem) the type and group pills share a row, the group name truncating,
- * the icon steps down, and the actions take two rows: the Enabled/Disabled switch across the full width, then
- * "Harvest now" beside an icon-only link to the source. The group pill is for the phone class (`not-phone:hidden`):
- * on a tablet or desktop the breadcrumb names the group, and a landscape phone has no breadcrumb either.
+ * The reading switch shows the action on its knob. On, the slashed plug at the end lets the user pause reading. The
+ * words show a run in flight ("running", "queued"), else the age of the last successful — completed or partial — run
+ * ("3 h"), red if the latest run failed, or "on" before the first success; the tooltip adds the latest run when it did
+ * not succeed. Off, the plain plug
+ * at the start lets the user resume reading. While a run-now harvest of the source — a run queued by hand, or one whose server names no trigger —
+ * is queued or running, or while the run control starts or stops one, it is disabled: stop that run before pausing. A
+ * scheduled run does not hold it: pausing is allowed, and the run control keeps showing that run, its stop knob live,
+ * until the run ends or is stopped. A change the server refuses keeps the switch where it was and turns it red for 4 seconds, an alert on its knob, announced.
+ *
+ * The run control runs a harvest — one per harvested section. Idle, its knob sits at the start with a fast-forward
+ * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due. It spins while the harvest starts, then moves
+ * to the end with a stop square by "running" ("queued" while every run waits); a press there stops every run of the
+ * source and the knob slides back. A start the server refuses turns the control red, "couldn't start", announced; the
+ * next press tries again. A stop the server refuses keeps the knob at the end, red with an alert, "couldn't stop",
+ * announced, for 4 seconds. Neither control sends a notice of its own: the outcome shows on the control, and only a
+ * started run that later fails is reported by the session. A paused source shows "off" and a dimmed knob in both
+ * controls — the plain plug on the switch, the fast-forward on the run control — and disables the run control unless
+ * a run still goes on. Without permission to change or run the source, each control still shows
+ * the last or next run.
+ *
+ * Its inset is even on all four sides: 16px, 12px below a 20rem width and 24px from a 30rem width, except from
+ * 34rem up — the one-row band (tablets) and the desktop strip — which keeps 24px left and right but 16px top and bottom. The avatar links to the source's home page and, on hover or keyboard
+ * focus, shows an open-external icon over a tinted tile. Touch: the tile stays hidden, since a tap on the avatar
+ * opens the page at once; the avatar reaches 48px through its own `after:-inset-1`. There is no type or group pill and no type watermark: the
+ * breadcrumb shows the type's icon and names the group, and screen readers get the type from the state line. It lays
+ * itself out by its own width (`@container/source`), so a split pane narrows it the way a phone does: below 34rem the
+ * identity sits top-left with the trend under it and the two controls stack in a right column, equal in width, at
+ * least 148px (120px below 20rem, where a control's words trim to one line with the full words in their title); from
+ * 34rem everything sits on one row with no second row: identity, the trend 32px after it, free space, then the two
+ * controls still stacked at the end; from 48rem the row keeps identity, the trend 32px after it and free space, and
+ * the two controls sit side by side at the end. The
+ * trend is the last 7 days of new posts as bars (tap or hover reads a day) with the 7-day total over "last 7 days"
+ * beside them, centred against the bars the way the name and state sit beside the avatar; it hides below 14rem. The
+ * bars are as tall as the avatar (40px), so the tallest spans its height and, sharing a row, their baseline is level
+ * with its bottom.
  */
 defineOptions({ name: 'SourceHeader' });
 const props = defineProps<{ source: SourceOverviewModel }>();
@@ -45,9 +83,34 @@ onMounted(() => {
   timer = setInterval(() => (now.value = new Date()), 15_000);
 });
 onUnmounted(() => clearInterval(timer));
+/** The drawn size of SourceAvatar's `md` tile (`size-10`); the trend's bars take it as their height. */
+const AvatarSize = 40;
+const SourcePlugIconSize = 20;
+/** How long a refused change or stop stays red on its control. */
+const FailureShownMs = 4000;
+/** @internal The action name shared by the active harvest control and its tooltip. */
+const StopHarvestLabel = 'Stop the harvest';
+let readingFailedTimer: ReturnType<typeof setTimeout> | undefined;
+let stopFailedTimer: ReturnType<typeof setTimeout> | undefined;
+onUnmounted(() => {
+  clearTimeout(readingFailedTimer);
+  clearTimeout(stopFailedTimer);
+});
 
 const group = computed(() => session.groupOf(props.source.groupId));
 const groupText = computed(() => (group.value ? groupLabel(group.value) : ''));
+/** A group carries no picture of its own: its brand is the stored favicon of a website among its sources. */
+const brandFavicon = computed(() => {
+  const groupId = props.source.groupId;
+  if (!groupId) return undefined;
+  return session.overviews.value.find((item) => item.groupId === groupId && item.family === 'site' && item.faviconUrl)
+    ?.faviconUrl;
+});
+const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
+const weekTotal = computed(() =>
+  new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
+);
+const needsAttention = computed(() => props.source.state === 'needsAttention');
 const method = computed(() => readMethodOf(props.source.family));
 const openLabel = computed(() => (method.value === 'site' ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
@@ -64,20 +127,37 @@ const site = computed(() => {
   const url = webUrlOf(siteUrlOf(props.source.family, props.source.handle));
   return url && props.source.family === 'site' ? new URL('/', url).href : url;
 });
+/** The newest run, whatever its outcome. */
 const last = computed(() => props.source.lastHarvest);
+/** A run in flight: the knob shows it live instead of the last successful run. */
+const live = computed(() => last.value?.status === 'running' || last.value?.status === 'queued');
+/** The newest completed or partial run: the knob's age, when the source last gave posts. */
+const success = computed(() => props.source.lastSuccessfulHarvest);
+const lastFailed = computed(() => last.value?.status === 'failed' || lastHarvestTone(last.value) === 'danger');
 const lastText = computed(() => {
-  if (!last.value) return 'No harvest yet';
-  if (last.value.status === 'running') return 'Running';
-  if (last.value.status === 'queued') return 'Queued';
-  return ageOf(last.value.at, now.value, true);
+  if (last.value?.status === 'running') return SourceControlLabels.Running;
+  if (last.value?.status === 'queued') return SourceControlLabels.Queued;
+  return success.value ? ageOf(success.value.at, now.value, true) : SourceControlLabels.On;
 });
-const lastHint = computed(() => {
+/**
+ * The runs, one fact per line: a run in flight; else the last successful harvest, when and what it gave, then the
+ * latest run when it did not succeed, how it ended in warning text, or destructive for a failure.
+ */
+const lastHint = computed<TipLine[]>(() => {
   const harvest = last.value;
-  if (!harvest) return 'No harvest yet';
-  const when = whenOf(harvest.at, now.value);
-  if (harvest.status === 'running') return `Harvesting now · queued ${when}`;
-  if (harvest.status === 'queued') return `Harvest queued ${when}`;
-  return [`Last harvest ${when}`, lastHarvestNote(harvest)].filter(Boolean).join(' · ');
+  if (harvest?.status === 'running')
+    return [{ text: 'Harvesting now' }, { text: `queued ${whenOf(harvest.at, now.value)}` }];
+  if (harvest?.status === 'queued') return [{ text: 'Harvest queued' }, { text: whenOf(harvest.at, now.value) }];
+  const good = success.value;
+  const lines: TipLine[] = good
+    ? [{ text: 'Last successful harvest' }, { text: `${whenOf(good.at, now.value)} · ${good.newPosts} new` }]
+    : [{ text: SourceControlLabels.NoHarvestYet }];
+  if (harvest && harvest.status !== 'completed' && harvest.status !== 'partial')
+    lines.push({
+      text: [`Latest run ${whenOf(harvest.at, now.value)}`, lastHarvestNote(harvest)].filter(Boolean).join(' · '),
+      tone: harvest.status === 'failed' ? 'danger' : 'warning',
+    });
+  return lines;
 });
 const stageSchedules = computed(() =>
   pipelines.value
@@ -93,18 +173,23 @@ const nextStage = computed(() => {
 const nextAt = computed(() =>
   readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextHarvestAt) : undefined,
 );
+/** The next run is due or overdue, as `nextHarvestWords` calls it. */
+const due = computed(() => !!nextAt.value && Date.parse(nextAt.value) <= now.value.getTime());
 const scheduled = computed(
   () => readingActive.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),
 );
+/** Nothing is scheduled: the idle run control reads "run now", with no clock. */
+const unscheduled = computed(() => !scheduled.value && !nextAt.value);
 const nextText = computed(() =>
-  scheduled.value && !nextAt.value ? 'Scheduled' : nextHarvestWords(nextAt.value, now.value, true),
+  scheduled.value && !nextAt.value ? SourceControlLabels.Scheduled : nextHarvestWords(nextAt.value, now.value, true),
 );
-const nextHint = computed(() => {
-  if (!readingActive.value) return 'Automatic runs are paused. Each section’s schedule is preserved.';
+/** The next run, one fact per line: which run, then when. */
+const nextHint = computed<TipLine[]>(() => {
+  if (!readingActive.value) return [{ text: 'Automatic runs are off. Each section’s schedule is preserved.' }];
   const next = nextAt.value;
-  if (!next) return scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled';
+  if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
   const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next harvest';
-  return `${label} · ${whenOf(next, now.value)}`;
+  return [{ text: label }, { text: whenOf(next, now.value) }];
 });
 const fixedPublisher = computed(
   () => sourceProfileSchema(session.capabilities.value[props.source.sourceId]?.configuration.scopeSchema)?.fixedUrl,
@@ -126,153 +211,350 @@ const harvestReason = computed(() => {
   return '';
 });
 
-/** On a narrow header the link gives up its words beside "Harvest now"; alone or beside the switch it keeps them. */
-const openIconOnly = computed(() => canHarvest.value);
+function isActive(status: string) {
+  return status === 'queued' || status === 'running';
+}
+/**
+ * The source's queued and running runs, each with its status and what queued it: those loaded for its sections, and
+ * its last harvest while it is active and the loaded runs do not hold it.
+ */
+const activeRuns = computed(() => {
+  const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
+  const active: { status: string; trigger?: RunTrigger }[] = session.runs.value
+    .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
+    .map(({ status, trigger }) => ({ status, trigger }));
+  const harvest = last.value;
+  if (harvest && isActive(harvest.status) && !session.runs.value.some((run) => run.id === harvest.runId))
+    active.push({ status: harvest.status, trigger: harvest.trigger });
+  return active;
+});
+const running = computed(() => activeRuns.value.length > 0);
+/** A run-now harvest is queued or running; a run whose server names no trigger counts as one, to stay safe. */
+const manualRunning = computed(() => activeRuns.value.some(({ trigger }) => (trigger ?? 'manual') === 'manual'));
+const runWords = computed(() =>
+  activeRuns.value.every(({ status }) => status === 'queued')
+    ? SourceControlLabels.Queued
+    : SourceControlLabels.Running,
+);
+/** What a press of the run control is doing; the runs themselves come from the session's data. */
+const phase = ref<'idle' | 'starting' | 'failed' | 'stopping' | 'stopFailed'>('idle');
+/** A pause or resume the server refused, shown on the reading switch for a moment. */
+const readingFailed = ref(false);
+watch(
+  () => props.source.sourceId,
+  () => {
+    phase.value = 'idle';
+    readingFailed.value = false;
+  },
+);
+watch(running, (active) => {
+  if ((active && phase.value === 'failed') || (!active && phase.value === 'stopping')) phase.value = 'idle';
+  if (!active && phase.value === 'stopFailed') phase.value = 'idle';
+});
+/** A stop the server refused while the runs still go on. */
+const stopFailed = computed(() => phase.value === 'stopFailed' && running.value);
+const runState = computed<'due' | 'scheduled' | 'starting' | 'failed' | 'running' | 'stopping' | 'disabled'>(() => {
+  if (phase.value === 'starting' || phase.value === 'stopping') return phase.value;
+  if (stopFailed.value) return 'failed';
+  if (running.value) return 'running';
+  if (harvestReason.value) return 'disabled';
+  if (phase.value === 'failed') return 'failed';
+  return due.value ? 'due' : 'scheduled';
+});
+const runActive = computed(() => runState.value === 'running' || runState.value === 'stopping' || stopFailed.value);
+const runOff = computed(() => runState.value === 'disabled' && !readingActive.value);
+const runWhy = computed(() => (canHarvest.value && runState.value === 'disabled' ? harvestReason.value : ''));
+/** The idle run switch can be pressed: its knob is the lit button that starts a harvest. */
+const runPressable = computed(() => canHarvest.value && !runWhy.value && !runOff.value);
+const runLook = computed(() => {
+  if (stopFailed.value) return { side: 'end', tone: 'danger', knob: 'danger' } as const;
+  if (runActive.value) return { side: 'end', tone: 'on', knob: 'stop' } as const;
+  if (runState.value === 'failed') return { side: 'start', tone: 'danger', knob: 'danger' } as const;
+  if (runPressable.value) return { side: 'start', tone: 'off', knob: 'solid' } as const;
+  return { side: 'start', tone: 'off', knob: 'off' } as const;
+});
+const runAttrs = computed(() => ({
+  'aria-label': canHarvest.value ? (runActive.value ? StopHarvestLabel : 'Harvest now') : undefined,
+  'data-source-run': '',
+  'data-state': runState.value,
+}));
+const runTip = computed<TipLine[]>(() => {
+  if (stopFailed.value && canHarvest.value) return [{ text: 'The harvest could not stop. Press to try again.' }];
+  if (runActive.value) return canHarvest.value ? [{ text: StopHarvestLabel }] : lastHint.value;
+  if (!canHarvest.value) return nextHint.value;
+  if (runWhy.value) return [{ text: runWhy.value }];
+  if (runState.value === 'failed') return [{ text: 'The harvest could not start. Press to try again.' }];
+  return [...nextHint.value, { text: 'Run the configured harvest now', tone: 'muted' }];
+});
 
-function setReading(value: unknown) {
-  if (!canSetReading.value || pending.value || readingReason.value) return;
-  if ((value === 'enabled' || value === 'disabled') && (value === 'enabled') !== readingActive.value) {
-    void session.setSourcePaused(props.source.sourceId, value === 'disabled');
+/**
+ * A run-now harvest holds the switch until it is stopped, and so does a start or stop in flight; a scheduled run does
+ * not: the source pauses while the run control keeps that run until it ends or is stopped.
+ */
+const readingWhy = computed(() => {
+  if (!canSetReading.value) return '';
+  if (readingReason.value) return readingReason.value;
+  return readingActive.value && (manualRunning.value || phase.value === 'starting' || phase.value === 'stopping')
+    ? 'Stop the run-now harvest before pausing this source'
+    : '';
+});
+const readingState = computed<'on' | 'off' | 'failed' | 'disabled'>(() => {
+  if (canSetReading.value && (pending.value || readingWhy.value)) return 'disabled';
+  if (readingFailed.value) return 'failed';
+  return readingActive.value ? 'on' : 'off';
+});
+const readingLook = computed(() => {
+  if (readingState.value === 'failed') return { tone: 'danger', knob: 'danger' } as const;
+  if (readingActive.value)
+    return readingState.value === 'disabled'
+      ? ({ tone: 'on', knob: 'off' } as const)
+      : ({ tone: 'on', knob: 'soft' } as const);
+  return canSetReading.value && readingState.value !== 'disabled'
+    ? ({ tone: 'off', knob: 'solid' } as const)
+    : ({ tone: 'off', knob: 'off' } as const);
+});
+const readingAttrs = computed(() => ({
+  role: 'switch',
+  'aria-checked': readingActive.value ? 'true' : 'false',
+  'aria-label': `Read ${props.source.name}`,
+  'aria-readonly': canSetReading.value ? undefined : 'true',
+  'data-source-reading': '',
+  'data-state': readingState.value,
+}));
+/** The reading switch's tooltip, one fact per line, its action last and muted: `Pause source` or `Resume source`. */
+const readingTip = computed<TipLine[]>(() => {
+  if (readingWhy.value) return [{ text: readingWhy.value }];
+  if (readingState.value === 'failed') return [{ text: 'The source could not be changed. Press to try again.' }];
+  const facts = readingActive.value ? lastHint.value : [{ text: SourceControlLabels.Off }];
+  if (!canSetReading.value) return facts;
+  return [...facts, { text: readingActive.value ? 'Pause source' : 'Resume source', tone: 'muted' }];
+});
+
+async function setReading(enabled: boolean) {
+  if (!canSetReading.value || pending.value || readingWhy.value || enabled === readingActive.value) return;
+  const sourceId = props.source.sourceId;
+  clearTimeout(readingFailedTimer);
+  readingFailed.value = false;
+  const changed = await session.setSourcePaused(sourceId, !enabled, { quiet: true });
+  if (changed || props.source.sourceId !== sourceId) return;
+  readingFailed.value = true;
+  readingFailedTimer = setTimeout(() => (readingFailed.value = false), FailureShownMs);
+}
+
+async function startHarvest() {
+  phase.value = 'starting';
+  const started = await session.harvestNow(props.source.sourceId, { quiet: true });
+  if (phase.value === 'starting') phase.value = started ? 'idle' : 'failed';
+}
+
+async function stopHarvest() {
+  clearTimeout(stopFailedTimer);
+  phase.value = 'stopping';
+  const stopped = await session.stopSourceRuns(props.source.sourceId, { quiet: true });
+  if (phase.value !== 'stopping') return;
+  if (stopped && running.value) return;
+  if (stopped || !running.value) {
+    phase.value = 'idle';
+    return;
   }
+  phase.value = 'stopFailed';
+  stopFailedTimer = setTimeout(() => {
+    if (phase.value === 'stopFailed') phase.value = 'idle';
+  }, FailureShownMs);
+}
+
+/** What the live region announces: a refused change, start or stop. */
+const announcement = computed(() =>
+  [
+    readingState.value === 'failed' ? "Couldn't change the source" : '',
+    stopFailed.value ? "Couldn't stop the harvest" : runState.value === 'failed' ? "Couldn't start the harvest" : '',
+  ]
+    .filter(Boolean)
+    .join(' · '),
+);
+
+function pressRun() {
+  if (!canHarvest.value || pending.value || runState.value === 'disabled') return;
+  if (runState.value === 'running' || stopFailed.value) void stopHarvest();
+  else if (runState.value !== 'starting' && runState.value !== 'stopping') void startHarvest();
 }
 </script>
 
 <template>
-  <header class="@container/source rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Source">
+  <header class="@container/source rounded-2xl border border-border bg-card" aria-label="Source">
     <div
-      class="grid min-w-0 items-center gap-x-6 gap-y-4 @max-[34rem]/source:gap-y-3 @min-[54rem]/source:grid-cols-[minmax(0,1fr)_auto]"
+      class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 @max-[20rem]/source:p-3 @min-[30rem]/source:p-6 @min-[34rem]/source:py-4 @min-[34rem]/source:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] @min-[34rem]/source:gap-x-8 @min-[48rem]/source:grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto] @min-[48rem]/source:gap-x-4"
     >
-      <div
-        class="flex min-w-0 items-center gap-4 @max-[34rem]/source:gap-3 @max-[34rem]/source:[&_[data-read-method]]:size-10"
-      >
-        <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="lg" decorative />
-        <h1 class="flex min-w-0 flex-wrap items-center gap-2.5 text-2xl font-semibold tracking-tight">
-          <span class="min-w-0 wrap-anywhere">{{ props.source.name }}</span>
-          <HarvestPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
-            {{ stateLabel }}
-          </HarvestPill>
-        </h1>
-      </div>
-      <div
-        v-if="site || canSetReading || canHarvest"
-        class="flex min-w-0 flex-wrap items-center gap-2.5 @max-[54rem]/source:row-start-3 @min-[54rem]/source:justify-end"
-        role="group"
-        aria-label="Source actions"
-      >
-        <Button
-          v-if="site"
-          as-child
-          variant="outline"
-          class="@max-[34rem]/source:order-3"
-          :class="
-            openIconOnly && '@max-[34rem]/source:aspect-square @max-[34rem]/source:shrink-0 @max-[34rem]/source:px-0!'
-          "
-        >
-          <a :href="site" target="_blank" rel="noopener noreferrer" :aria-label="openLabel">
-            <span :class="openIconOnly && '@max-[34rem]/source:sr-only'">{{ openLabel }}</span>
-            <PillIcon name="external" :class="openIconOnly && '@max-[34rem]/source:size-4'" />
+      <div class="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
+        <Tooltip v-if="site" :content="openLabel" :open-delay="200">
+          <a
+            :href="site"
+            target="_blank"
+            rel="noopener noreferrer"
+            :aria-label="openLabel"
+            class="group/avatar relative inline-flex shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:-inset-1 after:content-['']"
+            v-bind="{ 'data-source-home': '' }"
+          >
+            <SourceAvatar
+              :family="props.source.family"
+              :favicon-url="props.source.faviconUrl"
+              :brand-favicon-url="brandFavicon"
+              :name="groupText || props.source.name"
+              size="md"
+            >
+              <span
+                class="absolute inset-0 flex items-center justify-center bg-primary/80 text-primary-foreground opacity-0 transition-opacity group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
+                v-bind="{ 'data-source-home-overlay': '' }"
+              >
+                <PillIcon name="external" :size="16" />
+              </span>
+            </SourceAvatar>
           </a>
-        </Button>
-        <Tooltip
-          v-if="canSetReading"
-          :content="readingReason || 'Pause this source while preserving each section’s settings'"
-          :open-delay="200"
-        >
-          <span
-            :tabindex="readingReason ? 0 : undefined"
-            :aria-label="readingReason || undefined"
-            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring @max-[34rem]/source:order-1 @max-[34rem]/source:w-full"
-          >
-            <ToggleGroup
-              variant="segmented"
-              type="single"
-              class="shrink-0 @max-[34rem]/source:flex @max-[34rem]/source:w-full"
-              :aria-label="`Read ${props.source.name}`"
-              :model-value="readingReason ? undefined : readingActive ? 'enabled' : 'disabled'"
-              @update:model-value="setReading"
-            >
-              <ToggleInput
-                value="enabled"
-                variant="soft"
-                size="sm"
-                class="@max-[34rem]/source:flex-1"
-                :is-disabled="pending || !!readingReason"
-              >
-                Enabled
-              </ToggleInput>
-              <ToggleInput
-                value="disabled"
-                variant="soft"
-                size="sm"
-                class="@max-[34rem]/source:flex-1"
-                :is-disabled="pending || !!readingReason"
-              >
-                Disabled
-              </ToggleInput>
-            </ToggleGroup>
-          </span>
         </Tooltip>
-        <Tooltip v-if="canHarvest" :content="harvestReason || 'Run the configured harvest now'" :open-delay="200">
-          <span
-            :tabindex="harvestReason ? 0 : undefined"
-            class="rounded-md focus-visible:outline-2 focus-visible:outline-ring @max-[34rem]/source:order-2 @max-[34rem]/source:min-w-0 @max-[34rem]/source:flex-1"
+        <SourceAvatar
+          v-else
+          :family="props.source.family"
+          :favicon-url="props.source.faviconUrl"
+          :brand-favicon-url="brandFavicon"
+          :name="groupText || props.source.name"
+          size="md"
+        />
+        <div class="flex min-w-0 flex-1 flex-col">
+          <h1 class="truncate text-lg leading-6 font-semibold tracking-tight" :title="props.source.name">
+            {{ props.source.name }}
+          </h1>
+          <p
+            class="truncate text-xs font-medium"
+            :class="needsAttention ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
+            v-bind="{ 'data-source-state': '' }"
           >
-            <Button
-              class="@max-[34rem]/source:w-full"
-              :is-loading="pending"
-              :is-disabled="!!harvestReason"
-              @click="session.harvestNow(props.source.sourceId)"
-            >
-              Harvest now
-            </Button>
-          </span>
-        </Tooltip>
+            <span class="sr-only">{{ sourceTypeLabel(props.source.family) }} ·</span>
+            {{ stateLabel }}
+          </p>
+        </div>
       </div>
       <div
-        class="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3"
-        v-bind="{ 'data-source-metadata': '' }"
+        v-if="weekTrend.length"
+        class="col-start-1 row-start-2 flex shrink-0 items-center gap-2 self-end justify-self-start @max-[14rem]/source:hidden @min-[34rem]/source:col-start-2 @min-[34rem]/source:row-start-1 @min-[34rem]/source:self-center @min-[48rem]/source:col-start-2 @min-[48rem]/source:row-start-1 @min-[48rem]/source:ms-4 @min-[48rem]/source:self-center"
+        v-bind="{ 'data-source-trend': '' }"
       >
-        <div class="flex min-w-0 items-center gap-2">
-          <HarvestPill tone="outline" size="md">
-            <PillIcon :name="method" />
-            {{ sourceTypeLabel(props.source.family) }}
-          </HarvestPill>
-          <Tooltip v-if="group" :content="`All sources of ${groupText}`" :open-delay="200">
-            <ConsoleLink
-              :to="{ kind: 'sources', group: group.id }"
-              class="inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground not-phone:hidden"
+        <NewPostsBars :values="weekTrend" :height="AvatarSize" />
+        <span class="flex flex-col whitespace-nowrap" aria-hidden="true" v-bind="{ 'data-source-trend-label': '' }">
+          <span class="text-sm font-semibold tabular-nums">{{ weekTotal }}</span>
+          <span class="text-xs text-muted-foreground">last 7 days</span>
+        </span>
+      </div>
+      <div
+        class="col-start-2 row-start-1 row-span-2 flex min-w-[148px] flex-col items-stretch gap-2 @max-[20rem]/source:min-w-[120px] @min-[34rem]/source:col-start-3 @min-[34rem]/source:row-start-1 @min-[34rem]/source:row-span-1 @min-[48rem]/source:col-start-4 @min-[48rem]/source:row-span-1 @min-[48rem]/source:row-start-1 @min-[48rem]/source:min-w-0 @min-[48rem]/source:flex-row"
+        v-bind="{ 'data-source-strip': '' }"
+      >
+        <Tooltip :content="tipText(readingTip)" :open-delay="200">
+          <template #content>
+            <span
+              v-for="(line, index) in readingTip"
+              :key="index"
+              class="block"
+              :class="line.tone && TipLineClass[line.tone]"
             >
-              <PillIcon name="group" />
-              <span class="truncate">{{ groupText }}</span>
-            </ConsoleLink>
-          </Tooltip>
-        </div>
-        <div class="flex flex-wrap items-center gap-2" aria-label="Harvest timing">
-          <Tooltip :content="lastHint" :open-delay="200">
-            <HarvestPill
-              :tone="lastHarvestTone(last)"
-              size="md"
-              v-bind="{ tabindex: 0 }"
-              class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              {{ line.text }}
+            </span>
+          </template>
+          <span
+            :tabindex="readingWhy ? 0 : undefined"
+            :aria-label="readingWhy || undefined"
+            class="flex min-w-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[48rem]/source:w-40"
+          >
+            <KnobButton
+              :knob-side="readingActive ? 'end' : 'start'"
+              :tone="readingLook.tone"
+              :knob-tone="readingLook.knob"
+              :is-disabled="readingState === 'disabled'"
+              :readonly="!canSetReading"
+              v-bind="readingAttrs"
+              @click="setReading(!readingActive)"
             >
-              <PillIcon name="history" />
-              <span v-if="last" class="sr-only">Last harvest</span>
-              {{ lastText }}
-            </HarvestPill>
-          </Tooltip>
-          <Tooltip :content="nextHint" :open-delay="200">
-            <HarvestPill
-              :tone="scheduled ? 'outline' : 'dashed'"
-              size="md"
-              v-bind="{ tabindex: 0 }"
-              class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              <template #knob>
+                <CircleAlert v-if="readingState === 'failed'" :size="16" aria-hidden="true" />
+                <SlashedPlugIcon v-else-if="readingActive" :size="SourcePlugIconSize" />
+                <Plug v-else :size="SourcePlugIconSize" class="rotate-45" fill="currentColor" aria-hidden="true" />
+              </template>
+              <span v-if="readingState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.ChangeFailed">
+                {{ SourceControlLabels.ChangeFailed }}
+              </span>
+              <span
+                v-else-if="readingActive"
+                class="flex min-w-0 items-center gap-1.5"
+                :class="lastFailed && 'text-destructive'"
+              >
+                <LastHarvestIcon v-if="live || success" :status="live ? last?.status : undefined" />
+                <span class="min-w-0 truncate" :title="lastText">
+                  <span v-if="success && !live" class="sr-only">{{ SourceControlLabels.LastSuccessfulHarvest }}</span>
+                  {{ lastText }}
+                </span>
+              </span>
+              <span v-else class="min-w-0 truncate" :title="SourceControlLabels.Off">
+                {{ SourceControlLabels.Off }}
+              </span>
+            </KnobButton>
+          </span>
+        </Tooltip>
+        <Tooltip :content="tipText(runTip)" :open-delay="200">
+          <template #content>
+            <span
+              v-for="(line, index) in runTip"
+              :key="index"
+              class="block"
+              :class="line.tone && TipLineClass[line.tone]"
             >
-              <PillIcon name="clock" />
-              <span class="sr-only">Next scheduled run</span>
-              {{ !readingActive ? 'Disabled' : nextText }}
-            </HarvestPill>
-          </Tooltip>
-        </div>
+              {{ line.text }}
+            </span>
+          </template>
+          <span
+            :tabindex="runWhy ? 0 : undefined"
+            :aria-label="runWhy || undefined"
+            class="flex min-w-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[48rem]/source:w-40"
+          >
+            <KnobButton
+              :knob-side="runLook.side"
+              :tone="runLook.tone"
+              :knob-tone="runLook.knob"
+              :is-disabled="!!runWhy || runOff"
+              :is-loading="runState === 'starting' || runState === 'stopping'"
+              :readonly="!canHarvest"
+              v-bind="runAttrs"
+              @click="pressRun"
+            >
+              <template #knob>
+                <CircleAlert v-if="runState === 'failed'" :size="16" aria-hidden="true" />
+                <Square v-else-if="runActive" :size="12" fill="currentColor" aria-hidden="true" />
+                <FastForward v-else :size="16" fill="currentColor" aria-hidden="true" />
+              </template>
+              <span v-if="stopFailed" class="min-w-0 truncate" :title="SourceControlLabels.StopFailed">
+                {{ SourceControlLabels.StopFailed }}
+              </span>
+              <span v-else-if="runActive" class="min-w-0 truncate" :title="runWords">{{ runWords }}</span>
+              <span v-else-if="runState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.StartFailed">
+                {{ SourceControlLabels.StartFailed }}
+              </span>
+              <span v-else-if="runOff" class="min-w-0 truncate" :title="SourceControlLabels.Off">
+                {{ SourceControlLabels.Off }}
+              </span>
+              <span v-else-if="unscheduled" class="min-w-0 truncate" :title="SourceControlLabels.RunNow">
+                {{ SourceControlLabels.RunNow }}
+              </span>
+              <template v-else>
+                <Icon :icon="Clock" :size="14" class="shrink-0" />
+                <span class="min-w-0 truncate" :title="nextText">
+                  <span class="sr-only">{{ SourceControlLabels.NextScheduledRun }}</span>
+                  {{ nextText }}
+                </span>
+              </template>
+            </KnobButton>
+          </span>
+        </Tooltip>
+        <span class="sr-only" role="status" aria-live="polite">
+          {{ announcement }}
+        </span>
       </div>
     </div>
   </header>

@@ -132,6 +132,8 @@ describe('source words', () => {
     expect(lastHarvestText(harvest({ status: 'failed' }), now)).toBe('3 hours ago · +4 new · 23 found · failed');
     expect(lastHarvestNote(harvest({ status: 'partial', reason: 'page_limit' }))).toBe('partial · page limit');
     expect(lastHarvestNote(harvest({}))).toBe('');
+    expect(lastHarvestNote(harvest({ status: 'cancelled', reason: 'Cancelled' }))).toBe('cancelled');
+    expect(lastHarvestNote(harvest({ status: 'failed', reason: 'timeout' }))).toBe('failed · timeout');
     expect(lastHarvestText(harvest({ status: 'running' }), now)).toBe('harvesting now');
   });
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import {
   EmptyState,
@@ -8,6 +9,7 @@ import {
   TabsGroupPanel,
   TabsGroupTab,
 } from '@wow-two-beta/fe/presentation/display';
+import { LockedHeadLayout } from '@wow-two-beta/fe/presentation/layout';
 import ConsoleLink from './ConsoleLink.vue';
 import SourceActivityTab from './SourceActivityTab.vue';
 import SourceHeader from './SourceHeader.vue';
@@ -17,16 +19,32 @@ import SourcePostsTab from './SourcePostsTab.vue';
 import SourceProcessedTab from './SourceProcessedTab.vue';
 import SourceSettingsTab from './SourceSettingsTab.vue';
 import { useHarvestConsole, type SourceTab } from './HarvestConsole';
+import {
+  SourceFilterBarAttribute,
+  SourceFilterHeightVar,
+  SourceTabsHeightVar,
+  sourceBodyClass,
+  sourceHeadClass,
+  sourceLayoutClass,
+  sourcePageClass,
+  sourceRegionClass,
+  sourceTabsHeadClass,
+} from './SourceHeadStyles';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
 import type { GalleryView } from './SourceWords';
 
 /**
  * One source on its own page, as Wheelhouse opens a product: the header card over its tabs — Overview, Posts (what the
  * source gave), Processed (what the AI made of it, on a client that reads it), Activity and, for operators, Settings.
- * Posts and Processed carry the source's totals in their labels; the panels beneath show only matches. Each tab is its
- * own place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router. The strip scrolls sideways on a
+ * A tab's label carries no count: each tab counts in its own filter row, in its filter summary. Each tab is its own
+ * place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router. The strip scrolls sideways on a
  * narrow screen: it brings the open tab into view by moving its own scroll position, never the page's, and fades the
- * edge that has more tabs beyond it.
+ * edge that has more tabs beyond it. On a phone its labels are one step smaller (`text-xs`), so more of the six show.
+ *
+ * From tablets up the head is locked by the fe sdk's `LockedHeadLayout`: the page fills the frame's main region, so main
+ * never scrolls, and the open tab scrolls in the layout's body under the banner and the tabs, its filter bar stuck at
+ * the top. The body is a scroll region while locked, so the router restores it per tab, and the tabs' loaders find it
+ * as their scroller. On a phone the page scrolls in main: the banner scrolls away and the tabs and filters stick.
  */
 defineOptions({ name: 'SourcePanel' });
 const props = withDefaults(defineProps<{ sourceId: string; tab?: SourceTab; view?: GalleryView }>(), {
@@ -43,15 +61,10 @@ const turnedOff = computed(() => {
   return registered?.turnedOn === false ? registered : undefined;
 });
 const canSet = computed(() => canOperate.value && (canWrite('pipelines:manage') || canWrite('sources:manage')));
-const postCount = computed(
-  () => source.value?.postCount ?? source.value?.sections.reduce((sum, section) => sum + section.posts, 0) ?? 0,
-);
 const tabs = computed(() => [
   { value: 'overview' as const, label: 'Overview' },
-  { value: 'posts' as const, label: 'Posts', count: postCount.value },
-  ...(session.canReadProcessed.value
-    ? [{ value: 'processed' as const, label: 'Processed', count: source.value?.processedCount }]
-    : []),
+  { value: 'posts' as const, label: 'Posts' },
+  ...(session.canReadProcessed.value ? [{ value: 'processed' as const, label: 'Processed' }] : []),
   ...(source.value?.family === 'instagram' || session.client.value?.pipelineStages
     ? [{ value: 'pipelines' as const, label: 'Pipelines' }]
     : []),
@@ -79,6 +92,31 @@ function revealOpenTab() {
   if (next !== strip.scrollLeft) strip.scrollLeft = next;
 }
 watch([listElement, () => props.tab, tabKeys], revealOpenTab, { flush: 'post', immediate: true });
+// Centre it again when the strip changes width (a turned phone, a scrollbar coming or going): the offset set at mount
+// was measured against the old width, and an end tab such as Activity was left up to that change off its place.
+useResizeObserver(listElement, revealOpenTab);
+
+/**
+ * The drawn heights of the tab row, which a phone's filter bar sticks under, and of the open tab's filter bar, which
+ * the `N new` pill sticks under. A part with no box measures 0 and sets no variable.
+ */
+const tabRow = useTemplateRef<HTMLElement>('tab-row');
+const region = useTemplateRef<InstanceType<typeof TabsGroupPanel>>('region');
+const regionElement = computed(() => (region.value?.el as HTMLElement | null | undefined) ?? null);
+const filterBar = shallowRef<HTMLElement | null>(null);
+const tabRowHeight = ref(0);
+const filterHeight = ref(0);
+useResizeObserver(tabRow, (entry) => (tabRowHeight.value = entry.target.getBoundingClientRect().height));
+useResizeObserver(filterBar, (entry) => (filterHeight.value = entry.target.getBoundingClientRect().height));
+watch(
+  [regionElement, () => props.tab],
+  () => (filterBar.value = regionElement.value?.querySelector<HTMLElement>(`[${SourceFilterBarAttribute}]`) ?? null),
+  { flush: 'post', immediate: true },
+);
+const headOffsets = computed(() => ({
+  ...(tabRowHeight.value ? { [SourceTabsHeightVar]: `${tabRowHeight.value}px` } : {}),
+  ...(filterHeight.value ? { [SourceFilterHeightVar]: `${filterHeight.value}px` } : {}),
+}));
 
 function choose(value: string) {
   if (value === props.tab) return;
@@ -88,31 +126,45 @@ function choose(value: string) {
 </script>
 
 <template>
-  <div v-if="source" class="flex min-w-0 flex-col gap-5">
-    <div
-      v-if="overviewState === 'stale'"
-      class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-      role="status"
-    >
-      <p>Showing the last source details. The latest refresh failed.</p>
-      <Button variant="outline" @click="session.refresh">Retry source</Button>
-    </div>
-    <SourceHeader :source="source" />
-    <TabsGroup :model-value="props.tab" activation-mode="manual" class="min-w-0 gap-5" @update:model-value="choose">
-      <TabsGroupList
-        ref="list"
-        v-bind="{ 'aria-label': 'Source sections' }"
-        class="relative flex w-full max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        :style="{ maskImage: edgeFade }"
-      >
-        <TabsGroupTab v-for="entry in tabs" :key="entry.value" :value="entry.value" class="shrink-0 whitespace-nowrap">
-          {{ entry.label }}
-          <span v-if="entry.count !== undefined" class="ms-0.5 text-xs tabular-nums text-muted-foreground">
-            {{ entry.count }}
-          </span>
-        </TabsGroupTab>
-      </TabsGroupList>
-      <TabsGroupPanel :value="props.tab" class="min-w-0">
+  <TabsGroup
+    v-if="source"
+    :model-value="props.tab"
+    activation-mode="manual"
+    :class="sourcePageClass"
+    :style="headOffsets"
+    v-bind="{ 'data-source-page': '' }"
+    @update:model-value="choose"
+  >
+    <LockedHeadLayout :class="sourceLayoutClass" :head-class="sourceHeadClass" :body-class="sourceBodyClass">
+      <template #head>
+        <div
+          v-if="overviewState === 'stale'"
+          class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+          role="status"
+        >
+          <p>Showing the last source details. The latest refresh failed.</p>
+          <Button variant="outline" @click="session.refresh">Retry source</Button>
+        </div>
+        <SourceHeader :source="source" />
+        <div ref="tab-row" class="min-w-0" :class="sourceTabsHeadClass" v-bind="{ 'data-source-tab-row': '' }">
+          <TabsGroupList
+            ref="list"
+            v-bind="{ 'aria-label': 'Source sections' }"
+            class="relative flex w-full max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            :style="{ maskImage: edgeFade }"
+          >
+            <TabsGroupTab
+              v-for="entry in tabs"
+              :key="entry.value"
+              :value="entry.value"
+              class="shrink-0 whitespace-nowrap phone:text-xs"
+            >
+              {{ entry.label }}
+            </TabsGroupTab>
+          </TabsGroupList>
+        </div>
+      </template>
+      <TabsGroupPanel ref="region" :value="props.tab" :class="sourceRegionClass" v-bind="{ 'data-source-region': '' }">
         <SourceOverviewTab v-if="props.tab === 'overview'" :source="source" />
         <SourcePostsTab v-else-if="props.tab === 'posts'" :source="source" :view="props.view" />
         <SourceProcessedTab v-else-if="props.tab === 'processed'" :source="source" />
@@ -126,8 +178,8 @@ function choose(value: string) {
           />
         </div>
       </TabsGroupPanel>
-    </TabsGroup>
-  </div>
+    </LockedHeadLayout>
+  </TabsGroup>
   <p v-else-if="overviewState === 'loading'" class="text-sm text-muted-foreground" role="status">Loading the source…</p>
   <div
     v-else-if="overviewState === 'unavailable' || overviewState === 'stale'"

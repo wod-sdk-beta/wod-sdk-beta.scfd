@@ -1,162 +1,266 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
+import { Icon, SeverityIconClasses, SeverityIcons } from '@wow-two-beta/fe/foundation/icons';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
-import type { SourceOverviewModel, SourceSectionOverviewModel } from '../../contracts';
-import ChoicePicker from './ChoicePicker.vue';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import type { SourceOverviewModel, SourceSummaryModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
-import NewPostsBars from './NewPostsBars.vue';
 import PillIcon from './PillIcon.vue';
-import { WorkLabels } from './PipelineActivity';
-import { isAutomaticSchedule, scheduleWords } from './PipelineSchedule';
+import SourceStageCell from './SourceStageCell.vue';
 import { useHarvestConsole } from './HarvestConsole';
-import { sameSection } from './SourceSections';
+import { WorkLabels } from './PipelineActivity';
+import { isAutomaticSchedule } from './PipelineSchedule';
+import { attentionRows, onlyOnDemand, summarySectionRows, SummaryStageKinds, type AttentionTab } from './SourceSummary';
 import {
-  checkWords,
-  clockOf,
-  harvestWords,
-  outcomeWords,
-  paceWords,
-  plural,
-  reasonWords,
-  statusWords,
-  trendStartOf,
+  AttentionTabWords,
+  attentionAgeOf,
+  dateTimeOf,
+  followerWords,
+  moreSectionsWords,
+  onDemandWords,
+  OverviewWords,
+  SeverityWords,
   webUrlOf,
-  whenOf,
 } from './SourceWords';
 
 /**
- * A source's Overview: the sections being harvested — how often, the last harvest and the next, their posts and who
- * follows them — with every other section the adapter lists folded into one closed line; then the source's health
- * (reading pace, pause, failures in a row, last refusal) and the chart of new posts.
+ * A source's Overview answers "is this source healthy, and does it need me?" in two panels. Attention lists each
+ * problem, most severe first, with the tab that owns it, or one muted line when nothing needs the operator. Pipelines
+ * shows each section's Discover, Harvest and Process now and next: the last result, the cadence and the next run.
+ * The summary is read only while this tab is open, and again whenever a section's last run changes.
  */
 defineOptions({ name: 'SourceOverviewTab' });
 const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useHarvestConsole();
-const periods = [
-  { value: '7', label: 'Last 7 days' },
-  { value: '14', label: 'Last 14 days' },
-] as const;
-const period = ref<'7' | '14'>('7');
-const trend = computed(() => props.source.newPostsDaily.slice(-Number(period.value)));
 
-const sourcePaused = computed(
-  () => (props.source.sourceState ?? session.sourceOf(props.source.sourceId)?.state) === 'paused',
-);
-function collectionSchedules(section: SourceSectionOverviewModel) {
-  return (session.pipelineOf(section.pipelineId)?.schedules ?? []).filter((schedule) =>
-    schedule.kind === 'capture'
-      ? schedule.enabled
-      : (schedule.kind === 'discover' || schedule.kind === 'harvest' || schedule.kind === 'process') &&
-        schedule.stage?.disabled !== true,
-  );
+const summary = shallowRef<SourceSummaryModel>();
+const state = ref<'loading' | 'ready' | 'failed' | 'unavailable'>('loading');
+const now = ref(new Date());
+const expanded = ref(false);
+let read: AbortController | null = null;
+let clock: ReturnType<typeof setInterval> | undefined;
+
+/** Reads the summary; a failed refresh keeps the last one on screen. */
+async function load() {
+  read?.abort();
+  const client = session.client.value;
+  if (!client?.getSourceSummary) {
+    read = null;
+    summary.value = undefined;
+    state.value = 'unavailable';
+    return;
+  }
+  const controller = new AbortController();
+  read = controller;
+  if (!summary.value) state.value = 'loading';
+  const result = await client.getSourceSummary(props.source.sourceId, controller.signal);
+  if (read !== controller || controller.signal.aborted) return;
+  read = null;
+  now.value = new Date();
+  if (result.ok) {
+    summary.value = result.value;
+    state.value = 'ready';
+  } else if (!summary.value) state.value = 'failed';
 }
-const harvested = computed(() =>
-  props.source.sections.filter((section) => {
-    const pipeline = session.pipelineOf(section.pipelineId);
-    return (
-      !section.paused &&
-      (!pipeline || pipeline.state === 'active') &&
-      (section.harvestKind || section.harvesting || collectionSchedules(section).length > 0)
-    );
-  }),
+
+watch(
+  [() => props.source.sourceId, () => session.client.value, () => session.containerId.value],
+  () => {
+    summary.value = undefined;
+    expanded.value = false;
+    void load();
+  },
+  { immediate: true },
 );
-const activeSections = computed(() => harvested.value.map((section) => ({ section, last: section.lastRun })));
-function sectionCadence(section: SourceSectionOverviewModel) {
-  const automatic = collectionSchedules(section).filter(isAutomaticSchedule);
-  if (automatic.length)
-    return automatic.map((schedule) =>
-      schedule.kind === 'capture' && schedule.mode === 'interval'
-        ? harvestWords(schedule.every)
-        : `${WorkLabels[schedule.kind]} · ${scheduleWords(schedule)}`,
-    );
-  // Older hosts may supply overview rows without the registered schedules.
-  if (section.harvesting) return [section.captureEvery ? harvestWords(section.captureEvery) : 'Scheduled'];
-  return ['Manual'];
+// Until run events arrive over SignalR, a new or finished run reads the summary again: the source's last harvest, or
+// any section's last run of any kind. The section key is one string, since a new array on each overview poll would
+// fire every time.
+watch(
+  [
+    () => props.source.lastHarvest?.runId,
+    () => props.source.lastHarvest?.status,
+    () =>
+      props.source.sections
+        .map((section) => `${section.lastRun?.runId ?? ''}:${section.lastRun?.status ?? ''}`)
+        .join('|'),
+  ],
+  () => void load(),
+);
+onMounted(() => {
+  clock = setInterval(() => (now.value = new Date()), 30_000);
+});
+onBeforeUnmount(() => {
+  read?.abort();
+  if (clock) clearInterval(clock);
+});
+
+const hasPipelinesTab = computed(
+  () => props.source.family === 'instagram' || session.client.value?.pipelineStages !== undefined,
+);
+const hasSettingsTab = computed(
+  () => session.canOperate.value && (session.canWrite('pipelines:manage') || session.canWrite('sources:manage')),
+);
+function tabShown(tab: AttentionTab) {
+  return tab === 'pipelines' ? hasPipelinesTab.value : tab === 'settings' ? hasSettingsTab.value : true;
 }
-/** The adapter's sections nobody harvests, and sections whose harvest is off, as one folded list. */
-const others = computed(() => {
-  const adapter = session.sectionsOf(props.source.sourceId);
-  const inAdapter = (url?: string) => !!url && adapter.some((section) => sameSection(url, section.url));
-  const pipelineOf = (url: string) =>
-    props.source.sections.find((section) => section.url && sameSection(section.url, url));
-  return [
-    ...adapter
-      .filter((section) => !harvested.value.some((row) => row.url && sameSection(row.url, section.url)))
-      .map((section) => {
-        const existing = pipelineOf(section.url);
-        return {
-          key: section.url,
-          label: section.label,
-          url: webUrlOf(section.url),
-          pipelineId: existing?.pipelineId,
-          subscribers: existing?.subscribers ?? 0,
-          note: existing?.paused ? 'paused' : existing ? 'harvest off' : 'not harvested',
-        };
-      }),
-    ...props.source.sections
-      .filter((section) => !harvested.value.includes(section) && !inAdapter(section.url))
-      .map((section) => ({
-        key: section.pipelineId,
-        label: session.sectionLabel(section.pipelineId),
-        url: webUrlOf(section.url),
-        pipelineId: section.pipelineId,
-        subscribers: section.subscribers,
-        note: section.paused ? 'paused' : 'harvest off',
-      })),
-  ];
-});
-const paused = computed(() => {
-  const until = props.source.health.pausedUntil;
-  if (!until || new Date(until).getTime() <= Date.now()) return 'no';
-  const reason = props.source.health.pauseReason;
-  return `until ${clockOf(until)}${reason ? ` · ${outcomeWords(reason)}` : ''}`;
-});
-const refusal = computed(() => {
-  const last = props.source.health.lastRefusal;
-  return last ? `${whenOf(last.at)} · ${outcomeWords(last.outcome)}` : 'none';
-});
+
+/** A section's name as the console names it, else the summary's. */
+function labelOf(pipelineId: string) {
+  const known = session.pipelineOf(pipelineId) || props.source.sections.some((row) => row.pipelineId === pipelineId);
+  return known
+    ? session.sectionLabel(pipelineId)
+    : (summary.value?.sections.find((row) => row.pipelineId === pipelineId)?.name ?? session.sectionLabel(pipelineId));
+}
+
+const rows = computed(() =>
+  attentionRows(summary.value, { workerOff: session.localWorkerEnabled.value === false, sectionLabel: labelOf }),
+);
+
+const sections = computed(() => summary.value?.sections ?? []);
+const ordered = computed(() => summarySectionRows(sections.value, now.value));
+const shownSections = computed(() =>
+  expanded.value ? [...ordered.value.shown, ...ordered.value.folded] : ordered.value.shown,
+);
+/** A section whose full harvest runs on its own schedule is not on demand, though none of its stages is scheduled. */
+const capturesOnSchedule = computed(() =>
+  sections.value.some((section) =>
+    (session.pipelineOf(section.pipelineId)?.schedules ?? []).some(
+      (schedule) => schedule.kind === 'capture' && isAutomaticSchedule(schedule),
+    ),
+  ),
+);
+const allOnDemand = computed(() => onlyOnDemand(sections.value) && !capturesOnSchedule.value);
+
+/** Pipelines opens on the section a problem belongs to. */
+function focusSection(pipelineId?: string) {
+  if (pipelineId) session.focusedPipelineId.value = pipelineId;
+}
 </script>
 
 <template>
-  <div class="@container/overview">
-    <div
-      v-if="session.capabilityErrors.value[props.source.sourceId]"
-      class="mb-4 flex flex-wrap items-center gap-3 text-sm"
-      role="status"
+  <div class="grid min-w-0 gap-5">
+    <section
+      class="min-w-0 rounded-2xl border border-border bg-card"
+      aria-label="Attention"
+      v-bind="{ 'data-overview-panel': 'attention' }"
     >
-      <p>{{ session.capabilityErrors.value[props.source.sourceId] }}</p>
-      <Button variant="outline" @click="session.retryCapabilities(props.source.sourceId)">Retry sections</Button>
-    </div>
-    <div class="grid min-w-0 gap-5 @min-[67rem]/overview:grid-cols-[minmax(0,1fr)_minmax(18rem,30%)]">
-      <section
-        class="@container/sections min-w-0 self-start rounded-2xl border border-border bg-card"
-        aria-label="Sections being harvested"
+      <h2 class="sr-only">Attention</h2>
+      <ul v-if="rows.length" class="divide-y divide-border" aria-label="What needs you">
+        <li
+          v-for="row in rows"
+          :key="row.key"
+          class="flex items-start gap-3 px-4 py-3 text-sm sm:px-6"
+          v-bind="{ 'data-attention': row.kind, 'data-severity': row.severity }"
+        >
+          <Icon
+            :icon="SeverityIcons[row.severity]!"
+            :size="16"
+            class="mt-0.5 shrink-0"
+            :class="SeverityIconClasses[row.severity]"
+            :aria-label="SeverityWords[row.severity]"
+          />
+          <p class="min-w-0 flex-1 wrap-anywhere">{{ row.fact }}</p>
+          <Tooltip v-if="attentionAgeOf(row.at, now)" :content="dateTimeOf(row.at)" :open-delay="200">
+            <span class="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground" v-bind="{ tabindex: 0 }">
+              {{ attentionAgeOf(row.at, now) }}
+            </span>
+          </Tooltip>
+          <span v-if="tabShown(row.tab)" class="shrink-0" @click="focusSection(row.pipelineId)">
+            <ConsoleLink
+              :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
+              class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
+              :class="CoarseHitArea.After"
+            >
+              {{ AttentionTabWords[row.tab] }}
+              <PillIcon name="arrowRight" :size="12" />
+            </ConsoleLink>
+          </span>
+        </li>
+      </ul>
+      <p v-if="state === 'loading'" class="px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
+        {{ OverviewWords.Checking }}
+      </p>
+      <div
+        v-else-if="state === 'failed'"
+        class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-6"
+        role="status"
       >
-        <h2 class="px-4 pt-5 pb-3 text-lg font-semibold sm:px-6">Configured sections</h2>
-        <p v-if="sourcePaused" class="px-4 pb-3 text-sm text-muted-foreground sm:px-6" role="status">
-          This source is disabled. These section settings are preserved.
+        <p>{{ OverviewWords.SummaryFailed }}</p>
+        <Button variant="outline" size="sm" @click="load">{{ OverviewWords.Retry }}</Button>
+      </div>
+      <p v-else-if="state === 'unavailable'" class="px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
+        {{ OverviewWords.SummaryUnavailable }}
+      </p>
+      <p
+        v-else-if="!rows.length"
+        class="px-4 py-3 text-sm text-muted-foreground sm:px-6"
+        v-bind="{ 'data-attention-healthy': '' }"
+      >
+        {{ OverviewWords.NothingNeedsYou }}
+      </p>
+    </section>
+
+    <section
+      class="min-w-0 rounded-2xl border border-border bg-card"
+      aria-label="Pipelines now and next"
+      v-bind="{ 'data-overview-panel': 'pipelines' }"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-5 pb-3 sm:px-6">
+        <h2 class="text-lg font-semibold">
+          <ConsoleLink
+            v-if="hasPipelinesTab"
+            :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
+            class="relative inline-flex items-center gap-1 rounded underline-offset-4 hover:text-primary hover:underline"
+            :class="CoarseHitArea.After"
+          >
+            Pipelines
+            <PillIcon name="arrowRight" :size="14" />
+          </ConsoleLink>
+          <template v-else>Pipelines</template>
+        </h2>
+        <p v-if="allOnDemand" class="text-sm text-muted-foreground" v-bind="{ 'data-on-demand': '' }">
+          {{ onDemandWords(sections.length) }}
         </p>
-        <table class="block w-full text-sm @min-[43rem]/sections:table" role="table">
-          <thead class="@max-[43rem]/sections:sr-only" role="rowgroup">
-            <tr class="border-b border-border text-left text-[13px] text-muted-foreground">
-              <th class="px-6 py-2.5 font-semibold">Section</th>
-              <th class="px-3 py-2.5 font-semibold">Harvests</th>
-              <th class="px-3 py-2.5 font-semibold">Last</th>
-              <th class="px-3 py-2.5 font-semibold">Next</th>
-              <th class="px-3 py-2.5 font-semibold">Posts</th>
-              <th class="px-3 py-2.5 pe-6 font-semibold">Followed by</th>
+      </div>
+      <p v-if="!summary && state === 'loading'" class="px-4 pb-5 text-sm text-muted-foreground sm:px-6">
+        {{ OverviewWords.LoadingSections }}
+      </p>
+      <p v-else-if="!summary" class="px-4 pb-5 text-sm text-muted-foreground sm:px-6">
+        {{ OverviewWords.SectionsFailed }}
+      </p>
+      <p v-else-if="!sections.length" class="px-4 pb-5 text-sm text-muted-foreground sm:px-6">
+        {{ OverviewWords.NoSections }}
+      </p>
+      <template v-else>
+        <!-- Below `md` each section stacks as a card, one line per stage. `relative` anchors the head that turns sr-only
+             there; unanchored, it sits against the page root and makes the whole document scroll. -->
+        <table class="relative block w-full text-sm md:table md:table-fixed" role="table">
+          <thead class="max-md:sr-only" role="rowgroup">
+            <tr class="border-t border-border text-left text-xs text-muted-foreground" role="row">
+              <th class="px-6 py-2.5 font-semibold md:w-[28%]" scope="col" role="columnheader">Section</th>
+              <th
+                v-for="kind in SummaryStageKinds"
+                :key="kind"
+                class="px-3 py-2.5 font-semibold last:pe-6"
+                scope="col"
+                role="columnheader"
+              >
+                {{ WorkLabels[kind] }}
+              </th>
             </tr>
           </thead>
-          <tbody class="@max-[43rem]/sections:block" role="rowgroup">
+          <tbody class="block md:table-row-group" role="rowgroup">
             <tr
-              v-for="{ section, last } in activeSections"
+              v-for="section in shownSections"
               :key="section.pipelineId"
-              class="border-b border-border @max-[43rem]/sections:grid @max-[43rem]/sections:grid-cols-[repeat(2,minmax(0,1fr))] @max-[43rem]/sections:gap-x-4 @max-[43rem]/sections:gap-y-3 @max-[43rem]/sections:px-4 @max-[43rem]/sections:py-4"
+              class="block border-t border-border px-4 py-3 md:table-row md:h-14 md:p-0"
               role="row"
+              v-bind="{ 'data-section': section.pipelineId }"
             >
               <th
-                class="text-left font-semibold @max-[43rem]/sections:col-span-full @min-[43rem]/sections:px-6 @min-[43rem]/sections:py-3.5"
+                class="block pb-1 text-left font-semibold md:table-cell md:px-6 md:py-1.5 md:align-middle"
                 scope="row"
                 role="rowheader"
               >
@@ -165,170 +269,59 @@ const refusal = computed(() => {
                   :href="webUrlOf(section.url)"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1 rounded hover:text-primary hover:underline"
+                  class="inline-flex max-w-full items-center gap-1 rounded hover:text-primary hover:underline"
                 >
-                  {{ session.sectionLabel(section.pipelineId) }}
+                  <span class="truncate">{{ labelOf(section.pipelineId) }}</span>
                   <PillIcon name="external" />
                 </a>
-                <span v-else>{{ session.sectionLabel(section.pipelineId) }}</span>
+                <span v-else class="block truncate">{{ labelOf(section.pipelineId) }}</span>
+                <span
+                  v-if="section.subscribers > 0"
+                  class="block text-xs font-normal text-muted-foreground"
+                  v-bind="{ 'data-followers': '' }"
+                >
+                  <ConsoleLink
+                    v-if="session.canOperate.value"
+                    :to="{ kind: 'subscribers', section: section.pipelineId }"
+                    class="underline-offset-2 hover:text-primary hover:underline"
+                  >
+                    {{ followerWords(section.subscribers) }}
+                  </ConsoleLink>
+                  <template v-else>{{ followerWords(section.subscribers) }}</template>
+                </span>
               </th>
-              <td class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3.5" role="cell">
-                <span aria-hidden="true" class="block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Harvests
-                </span>
-                <span v-for="cadence in sectionCadence(section)" :key="cadence" class="block">{{ cadence }}</span>
-                <span v-if="checkWords(section.checkEvery)" class="block text-[13px] text-muted-foreground">
-                  {{ checkWords(section.checkEvery) }}
-                </span>
-              </td>
-              <td class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3.5" role="cell">
-                <span aria-hidden="true" class="block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Last harvest
-                </span>
-                <template v-if="last">
-                  <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    {{ clockOf(last.at) }}
-                    <HarvestPill>
-                      {{ statusWords(last.status) }}
-                    </HarvestPill>
-                  </span>
-                  <span
-                    v-if="last.status === 'completed' || last.status === 'partial'"
-                    class="block text-[13px] tabular-nums text-muted-foreground"
-                  >
-                    {{ last.newPosts }} new · {{ last.found }} found
-                  </span>
-                  <span
-                    v-if="reasonWords(last.reason, section.maxPages)"
-                    class="block text-[13px] text-muted-foreground"
-                  >
-                    {{ reasonWords(last.reason, section.maxPages) }}
-                  </span>
-                </template>
-                <span v-else class="text-muted-foreground">not yet</span>
-              </td>
-              <td class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3.5" role="cell">
-                <span aria-hidden="true" class="block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Next harvest
-                </span>
-                {{ section.nextDueAt ? clockOf(section.nextDueAt) : '—' }}
-              </td>
-              <td class="tabular-nums @min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3.5" role="cell">
-                <span aria-hidden="true" class="block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Posts
-                </span>
-                {{ section.posts }}
-              </td>
               <td
-                class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3.5 @min-[43rem]/sections:pe-6"
+                v-for="kind in SummaryStageKinds"
+                :key="kind"
+                class="flex min-w-0 items-center gap-2 md:table-cell md:px-3 md:py-1.5 md:align-middle md:last:pe-6"
                 role="cell"
               >
-                <span aria-hidden="true" class="block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Followed by
+                <span aria-hidden="true" class="w-16 shrink-0 text-xs text-muted-foreground md:hidden">
+                  {{ WorkLabels[kind] }}
                 </span>
-                <ConsoleLink
-                  v-if="section.subscribers && session.canOperate.value"
-                  :to="{ kind: 'subscribers', section: section.pipelineId }"
-                  class="font-medium text-primary underline decoration-primary/50 underline-offset-2 hover:decoration-primary"
-                >
-                  {{ plural(section.subscribers, 'subscriber') }}
-                </ConsoleLink>
-                <span v-else>{{ section.subscribers ? plural(section.subscribers, 'subscriber') : 'Nobody' }}</span>
-              </td>
-            </tr>
-            <tr v-if="!harvested.length" class="border-b border-border">
-              <td colspan="6" class="px-4 py-4 text-muted-foreground sm:px-6">
-                No section has a harvest action enabled. An operator can configure one in Settings.
+                <SourceStageCell
+                  :section="section"
+                  :kind="kind"
+                  :source-id="props.source.sourceId"
+                  :now="now"
+                  :linkable="hasPipelinesTab"
+                />
               </td>
             </tr>
           </tbody>
         </table>
-        <details v-if="others.length" class="group rounded-b-2xl bg-muted/40" v-bind="{ 'data-folded-sections': '' }">
-          <summary
-            class="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"
-          >
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              class="transition-transform group-open:rotate-90"
-              aria-hidden="true"
-            >
-              <path d="M8 4l10 8-10 8z" fill="currentColor" />
-            </svg>
-            {{ others.length }} more {{ others.length === 1 ? 'section' : 'sections' }}
-          </summary>
-          <ul class="divide-y divide-border border-t border-border" aria-label="Sections not harvested">
-            <li
-              v-for="item in others"
-              :key="item.key"
-              class="flex items-center justify-between gap-3 px-6 py-2.5 text-sm"
-            >
-              <a
-                v-if="item.url"
-                :href="item.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 rounded font-medium hover:text-primary hover:underline"
-              >
-                {{ item.label }}
-                <PillIcon name="external" />
-              </a>
-              <span v-else class="font-medium">{{ item.label }}</span>
-              <div class="flex flex-wrap items-center justify-end gap-x-3 text-end text-[13px] text-muted-foreground">
-                <ConsoleLink
-                  v-if="item.pipelineId && item.subscribers && session.canOperate.value"
-                  :to="{ kind: 'subscribers', section: item.pipelineId }"
-                  class="font-medium text-primary underline decoration-primary/50 underline-offset-2 hover:decoration-primary"
-                >
-                  {{ plural(item.subscribers, 'subscriber') }}
-                </ConsoleLink>
-                <span v-else-if="item.subscribers">{{ plural(item.subscribers, 'subscriber') }}</span>
-                <span>{{ item.note }}</span>
-              </div>
-            </li>
-          </ul>
-        </details>
-      </section>
-
-      <div class="grid min-w-0 gap-5 @min-[43rem]/overview:grid-cols-2 @min-[67rem]/overview:grid-cols-1">
-        <section class="rounded-2xl border border-border bg-card p-6" aria-label="Health">
-          <h2 class="text-lg font-semibold">Health</h2>
-          <dl class="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm sm:gap-x-6">
-            <dt class="text-muted-foreground">Reading pace</dt>
-            <dd class="font-semibold">{{ paceWords(props.source.health.minDelayMs) }}</dd>
-            <dt class="text-muted-foreground">Host pause</dt>
-            <dd class="font-semibold">{{ paused }}</dd>
-            <dt class="text-muted-foreground">Failures in a row</dt>
-            <dd class="font-semibold tabular-nums">{{ props.source.health.consecutiveFailures }}</dd>
-            <dt class="text-muted-foreground">Last refusal</dt>
-            <dd class="min-w-0 wrap-anywhere font-semibold">
-              {{ refusal }}
-              <span
-                v-if="props.source.health.lastRefusal?.message"
-                class="mt-1 block text-sm font-normal text-muted-foreground"
-              >
-                {{ props.source.health.lastRefusal.message }}
-              </span>
-            </dd>
-          </dl>
-        </section>
-        <section class="min-w-0 rounded-2xl border border-border bg-card p-6" aria-label="New posts">
-          <div class="flex flex-wrap items-center justify-between gap-2.5">
-            <h2 class="text-lg font-semibold">New posts</h2>
-            <div class="w-36 max-w-full">
-              <ChoicePicker v-model="period" :choices="periods" label="New posts period" />
-            </div>
-          </div>
-          <div class="mt-4">
-            <NewPostsBars :key="period" :values="trend" :height="96" :bar-width="8" fill show-readout />
-          </div>
-          <div class="mt-2 flex justify-between text-[13px] text-muted-foreground">
-            <span>{{ trendStartOf(trend.length || Number(period)) }}</span>
-            <span>today</span>
-          </div>
-        </section>
-      </div>
-    </div>
+        <button
+          v-if="ordered.folded.length"
+          type="button"
+          class="relative flex w-full items-center gap-2 rounded-b-2xl border-t border-border px-4 py-3 text-left text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
+          :aria-expanded="expanded"
+          v-bind="{ 'data-more-sections': '' }"
+          @click="expanded = !expanded"
+        >
+          <ChevronRight :size="14" class="transition-transform" :class="expanded && 'rotate-90'" aria-hidden="true" />
+          {{ expanded ? OverviewWords.ShowFewer : moreSectionsWords(ordered.folded.length) }}
+        </button>
+      </template>
+    </section>
   </div>
 </template>

@@ -28,6 +28,7 @@ import { createHarvestClient } from '../src/kit';
 import { continuationSize } from '@wow-two-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/harvestConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/harvestConsole/ConsoleFormat';
+import { statusWords } from '../src/admin/harvestConsole/SourceWords';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 /** The fixture's harvests are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
@@ -59,6 +60,15 @@ const harvested = {
   state: 'healthy',
   sourceState: 'active',
   lastHarvest: {
+    runId: 'run-1',
+    pipelineId: 'pipeline-1',
+    at: '2026-11-10T08:12:00Z',
+    status: 'partial',
+    reason: 'page_limit',
+    newPosts: 4,
+    found: 23,
+  },
+  lastSuccessfulHarvest: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
@@ -112,238 +122,302 @@ const idle = {
   health: { hostKey: 't.me', minDelayMs: 5000, consecutiveFailures: 0 },
 };
 
+/** Afisha.uz's Overview summary: Fashion discovers every two hours and stopped at its page limit at 08:12. */
+const summary = {
+  sourceId: 'source-1',
+  sections: [
+    {
+      pipelineId: 'pipeline-1',
+      name: 'Afisha · Ocharo',
+      url: 'https://www.afisha.uz/ru/fashion',
+      subscribers: 1,
+      stages: [
+        {
+          kind: 'discover',
+          mode: 'scheduled',
+          every: 'PT2H',
+          nextDueAt: '2026-11-10T14:10:00Z',
+          overdue: false,
+          lastRun: {
+            runId: 'run-1',
+            pipelineId: 'pipeline-1',
+            at: '2026-11-10T08:12:00Z',
+            status: 'partial',
+            reason: 'page_limit',
+            newPosts: 4,
+            found: 23,
+          },
+        },
+        { kind: 'harvest', mode: 'onDemand', overdue: false, pending: 0 },
+        { kind: 'process', mode: 'onDemand', overdue: false },
+      ],
+    },
+  ],
+  attention: [],
+  days: [],
+};
+
+/**
+ * Serves `GET /api/sources/{id}/runs` from the same service's `GET /api/runs`, as the server pages it: newest queued
+ * first (id breaks a tie), the `pipelineId` and `needsAttention` filters, a run's index as the page token, the total
+ * per filter and the source's whole-history counts. `pages` records each page's query string.
+ */
+function withSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[] = []): typeof globalThis.fetch {
+  return async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+    if (method !== 'GET' || !/^\/api\/sources\/[^/]+\/runs$/.test(url.pathname)) return fetch(input, init);
+    pages.push(url.searchParams);
+    const listed = await fetch('/api/runs');
+    if (!listed.ok) return listed;
+    const attention = (run: RunModel) => run.needsAttention ?? isFailedRun(run);
+    const runs = ((await listed.json()) as { data: RunModel[] }).data
+      .map((run) => ({ ...run, needsAttention: attention(run) }))
+      .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
+    const pipelineId = url.searchParams.get('pipelineId');
+    const needsAttention = url.searchParams.get('needsAttention');
+    const matching = runs.filter(
+      (run) =>
+        (!pipelineId || run.pipelineId === pipelineId) &&
+        (needsAttention === null || run.needsAttention === (needsAttention === 'true')),
+    );
+    const start = Number(url.searchParams.get('pageToken') ?? 0);
+    const size = Number(url.searchParams.get('pageSize') ?? 30);
+    const pipelines = [...new Set(runs.map((run) => run.pipelineId))].sort().map((id) => ({
+      pipelineId: id,
+      all: runs.filter((run) => run.pipelineId === id).length,
+      needsAttention: runs.filter((run) => run.pipelineId === id && run.needsAttention).length,
+    }));
+    return Response.json({
+      data: {
+        items: matching.slice(start, start + size),
+        pageSize: size,
+        ...(start + size < matching.length ? { nextPageToken: String(start + size) } : {}),
+        totalCount: matching.length,
+        counts: { all: runs.length, needsAttention: runs.filter((run) => run.needsAttention).length, pipelines },
+      },
+    });
+  };
+}
+
 /** Replies as a small complete service, with no real network; `calls` records every write. */
 /** `groups: 2` files the idle Telegram source under a second group, so the page shows group tiles. */
 function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; restrictIdle?: boolean } = {}) {
-  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
-    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
-    const queryingPosts = url.pathname === '/api/sources/source-1/posts/query';
-    const path = queryingPosts ? '/api/sources/source-1/posts' : url.pathname;
-    if (path.endsWith('/capabilities'))
-      return Response.json({
-        data: {
-          sourceId: 'source-1',
-          adapterKey: 'afisha-uz',
-          supportsPathScope: true,
-          workKinds: ['capture', 'check'],
-          configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
-        },
-      });
-    if (path === '/api/pipelines' && method === 'POST')
-      return Response.json({
-        data: {
-          id: 'pipeline-2',
-          name: 'Afisha.uz · Theatre',
-          state: 'active',
-          sourceId: 'source-1',
-          scope: {},
-          schedules: [],
-        },
-      });
-    if (path === '/api/runs' && method === 'POST') return Response.json({ data: { id: 'run-9', status: 'queued' } });
-    const body =
-      path === '/api/containers'
-        ? [{ id: 'container-1', kind: 'pool' }]
-        : path === '/api/sources'
-          ? [
-              {
-                id: 'source-1',
-                handle: 'www.afisha.uz',
-                family: 'site',
-                state: 'active',
-                coverage: 'filtered',
-                permission: 'open',
-              },
-              {
-                id: 'source-2',
-                handle: 't.me',
-                family: 'telegram',
-                state: 'active',
-                permission: restrictIdle ? 'restricted' : 'open',
-              },
-            ]
-          : path === '/api/sources/overview'
-            ? [harvested, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
-            : path === '/api/sources/groups'
-              ? [
-                  { id: 'group-1', containerId: 'container-1', name: 'Afisha', description: 'Event listings.' },
-                  ...(groups === 2 ? [{ id: 'group-2', containerId: 'container-1', name: 'Telegram channels' }] : []),
-                ]
-              : path === '/api/pipelines'
+  return vi.fn(
+    withSourceRuns(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+      const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+      const queryingPosts = url.pathname === '/api/sources/source-1/posts/query';
+      const path = queryingPosts ? '/api/sources/source-1/posts' : url.pathname;
+      if (path.endsWith('/capabilities'))
+        return Response.json({
+          data: {
+            sourceId: 'source-1',
+            adapterKey: 'afisha-uz',
+            supportsPathScope: true,
+            workKinds: ['capture', 'check'],
+            configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
+          },
+        });
+      if (path === '/api/pipelines' && method === 'POST')
+        return Response.json({
+          data: {
+            id: 'pipeline-2',
+            name: 'Afisha.uz · Theatre',
+            state: 'active',
+            sourceId: 'source-1',
+            scope: {},
+            schedules: [],
+          },
+        });
+      if (path === '/api/runs' && method === 'POST') return Response.json({ data: { id: 'run-9', status: 'queued' } });
+      const body =
+        path === '/api/containers'
+          ? [{ id: 'container-1', kind: 'pool' }]
+          : path === '/api/sources'
+            ? [
+                {
+                  id: 'source-1',
+                  handle: 'www.afisha.uz',
+                  family: 'site',
+                  state: 'active',
+                  coverage: 'filtered',
+                  permission: 'open',
+                },
+                {
+                  id: 'source-2',
+                  handle: 't.me',
+                  family: 'telegram',
+                  state: 'active',
+                  permission: restrictIdle ? 'restricted' : 'open',
+                },
+              ]
+            : path === '/api/sources/overview'
+              ? [harvested, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
+              : path === '/api/sources/groups'
                 ? [
-                    {
-                      id: 'pipeline-1',
-                      name: 'Afisha · Ocharo',
-                      state: 'active',
-                      sourceId: 'source-1',
-                      scope: { url: 'https://www.afisha.uz/ru/fashion', restrictToPath: true, parameters: {} },
-                      limits: { maxPages: 5 },
-                      steps: {},
-                      schedules: [
-                        {
-                          id: 's-1',
-                          kind: 'capture',
-                          mode: 'interval',
-                          every: 'PT6H',
-                          enabled: true,
-                          timeZone: 'Asia/Tashkent',
-                        },
-                      ],
-                    },
+                    { id: 'group-1', containerId: 'container-1', name: 'Afisha', description: 'Event listings.' },
+                    ...(groups === 2 ? [{ id: 'group-2', containerId: 'container-1', name: 'Telegram channels' }] : []),
                   ]
-                : path === '/api/runs'
+                : path === '/api/pipelines'
                   ? [
                       {
-                        id: 'run-1',
-                        pipelineId: 'pipeline-1',
-                        kind: 'capture',
-                        status: 'failed',
-                        captured: 0,
-                        unchanged: 0,
-                        discovered: 0,
-                        failed: 1,
-                        fetchOutcome: 'timeout',
-                        message: 'the host did not answer within 30 seconds',
-                        queuedAtUtc: '2026-11-10T08:00:00Z',
+                        id: 'pipeline-1',
+                        name: 'Afisha · Ocharo',
+                        state: 'active',
+                        sourceId: 'source-1',
+                        scope: { url: 'https://www.afisha.uz/ru/fashion', restrictToPath: true, parameters: {} },
+                        limits: { maxPages: 5 },
+                        steps: {},
+                        schedules: [
+                          {
+                            id: 's-1',
+                            kind: 'capture',
+                            mode: 'interval',
+                            every: 'PT6H',
+                            enabled: true,
+                            timeZone: 'Asia/Tashkent',
+                          },
+                        ],
                       },
                     ]
-                  : path === '/api/sources/source-1/posts'
+                  : path === '/api/runs'
                     ? [
                         {
-                          postId: 'post-1',
-                          title: 'Fashion Show Line 2026',
-                          kind: 'event',
-                          state: 'live',
-                          revision: 2,
-                          firstSeenAt: '2026-11-10T08:11:00Z',
-                          lastChangedAt: '2026-11-10T08:11:00Z',
+                          id: 'run-1',
                           pipelineId: 'pipeline-1',
-                          startsAt: '2099-11-21T12:00:00Z',
-                          eventTiming: 'upcoming',
-                          venue: 'Youth Creativity Palace',
-                          city: 'Tashkent',
-                          url: 'https://www.afisha.uz/ru/fashion/show',
-                          imageUrl: 'https://www.afisha.uz/media/show-1.jpg',
-                          imageUrls: [
-                            'https://www.afisha.uz/media/show-1.jpg',
-                            'https://www.afisha.uz/media/show-2.jpg',
-                          ],
-                        },
-                        {
-                          postId: 'post-2',
-                          title: 'A guide to the season’s fabrics',
-                          kind: 'article',
-                          state: 'live',
-                          revision: 1,
-                          firstSeenAt: '2026-11-10T08:12:00Z',
-                          lastChangedAt: '2026-11-10T08:12:00Z',
-                          pipelineId: 'pipeline-1',
+                          kind: 'capture',
+                          status: 'failed',
+                          captured: 0,
+                          unchanged: 0,
+                          discovered: 0,
+                          failed: 1,
+                          fetchOutcome: 'timeout',
+                          message: 'the host did not answer within 30 seconds',
+                          queuedAtUtc: '2026-11-10T08:00:00Z',
                         },
                       ]
-                    : path === '/api/posts/post-1'
-                      ? {
-                          id: 'post-1',
-                          containerId: 'container-1',
-                          state: 'live',
-                          revision: 2,
-                          base: {
-                            schema: 'wow2.post.v1',
-                            kind: 'event',
+                    : path === '/api/sources/source-1/posts'
+                      ? [
+                          {
+                            postId: 'post-1',
                             title: 'Fashion Show Line 2026',
-                            media: [
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
-                              { kind: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
-                              { kind: 'image', url: 'javascript:alert(1)' },
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
+                            kind: 'event',
+                            state: 'live',
+                            revision: 2,
+                            firstSeenAt: '2026-11-10T08:11:00Z',
+                            lastChangedAt: '2026-11-10T08:11:00Z',
+                            pipelineId: 'pipeline-1',
+                            startsAt: '2099-11-21T12:00:00Z',
+                            eventTiming: 'upcoming',
+                            venue: 'Youth Creativity Palace',
+                            city: 'Tashkent',
+                            url: 'https://www.afisha.uz/ru/fashion/show',
+                            imageUrl: 'https://www.afisha.uz/media/show-1.jpg',
+                            imageUrls: [
+                              'https://www.afisha.uz/media/show-1.jpg',
+                              'https://www.afisha.uz/media/show-2.jpg',
                             ],
                           },
-                          links: [
-                            {
-                              id: 'link-1',
-                              sourceId: 'source-1',
-                              externalKey: 'show',
-                              url: 'https://www.afisha.uz/ru/fashion/show',
-                              state: 'live',
-                              role: 'primary',
-                            },
-                          ],
-                          fieldSources: {},
-                          firstSeenAtUtc: '2026-11-10T08:11:00Z',
-                          lastChangedAtUtc: '2026-11-10T08:11:00Z',
-                        }
-                      : path === '/api/posts/post-2'
-                        ? {
-                            id: 'post-2',
-                            containerId: 'container-1',
+                          {
+                            postId: 'post-2',
+                            title: 'A guide to the season’s fabrics',
+                            kind: 'article',
                             state: 'live',
                             revision: 1,
+                            firstSeenAt: '2026-11-10T08:12:00Z',
+                            lastChangedAt: '2026-11-10T08:12:00Z',
+                            pipelineId: 'pipeline-1',
+                          },
+                        ]
+                      : path === '/api/posts/post-1'
+                        ? {
+                            id: 'post-1',
+                            containerId: 'container-1',
+                            state: 'live',
+                            revision: 2,
                             base: {
                               schema: 'wow2.post.v1',
-                              kind: 'article',
-                              title: 'A guide to the season’s fabrics',
-                              media: [],
+                              kind: 'event',
+                              title: 'Fashion Show Line 2026',
+                              media: [
+                                { kind: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
+                                { kind: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
+                                { kind: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
+                                { kind: 'image', url: 'javascript:alert(1)' },
+                                { kind: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
+                              ],
                             },
-                            links: [],
+                            links: [
+                              {
+                                id: 'link-1',
+                                sourceId: 'source-1',
+                                externalKey: 'show',
+                                url: 'https://www.afisha.uz/ru/fashion/show',
+                                state: 'live',
+                                role: 'primary',
+                              },
+                            ],
                             fieldSources: {},
-                            firstSeenAtUtc: '2026-11-10T08:12:00Z',
-                            lastChangedAtUtc: '2026-11-10T08:12:00Z',
+                            firstSeenAtUtc: '2026-11-10T08:11:00Z',
+                            lastChangedAtUtc: '2026-11-10T08:11:00Z',
                           }
-                        : path === '/api/posts/post-1/revisions'
-                          ? [
-                              { revision: 2, at: '2026-11-10T08:11:00Z', changed: ['location'] },
-                              { revision: 1, at: '2026-11-10T00:20:00Z', changed: ['created'] },
-                            ]
-                          : [];
-    if (queryingPosts) {
-      const query = JSON.parse(String(init?.body ?? '{}')) as SourcePostQuery;
-      const search = query.search?.toLowerCase() ?? '';
-      const searched = (body as SourcePostModel[]).filter(
-        (post) => (!query.postId || query.postId === post.postId) && post.title?.toLowerCase().includes(search),
-      );
-      const items = searched.filter(
-        (post) =>
-          (!query.filters?.kind || post.kind === query.filters.kind) &&
-          (!query.filters?.eventTiming || post.eventTiming === query.filters.eventTiming),
-      );
-      return Response.json({
-        data: {
-          items,
-          total: items.length,
-          searchTotal: searched.length,
-          facets: [
-            {
-              key: 'kind',
-              label: 'Post type',
-              options: [
-                { value: 'event', label: 'Events', count: searched.filter((post) => post.kind === 'event').length },
-                {
-                  value: 'article',
-                  label: 'Articles',
-                  count: searched.filter((post) => post.kind === 'article').length,
-                },
-              ],
-            },
-            {
-              key: 'eventTiming',
-              label: 'Event timing',
-              options: [
-                {
-                  value: 'upcoming',
-                  label: 'Upcoming',
-                  count: searched.filter((post) => post.eventTiming === 'upcoming').length,
-                },
-              ],
-            },
-          ],
-          defaultPageSize: 30,
-          maxPageSize: 90,
-        },
-      });
-    }
-    return Response.json({ data: body });
-  });
+                        : path === '/api/posts/post-2'
+                          ? {
+                              id: 'post-2',
+                              containerId: 'container-1',
+                              state: 'live',
+                              revision: 1,
+                              base: {
+                                schema: 'wow2.post.v1',
+                                kind: 'article',
+                                title: 'A guide to the season’s fabrics',
+                                media: [],
+                              },
+                              links: [],
+                              fieldSources: {},
+                              firstSeenAtUtc: '2026-11-10T08:12:00Z',
+                              lastChangedAtUtc: '2026-11-10T08:12:00Z',
+                            }
+                          : path === '/api/posts/post-1/revisions'
+                            ? [
+                                { revision: 2, at: '2026-11-10T08:11:00Z', changed: ['location'] },
+                                { revision: 1, at: '2026-11-10T00:20:00Z', changed: ['created'] },
+                              ]
+                            : [];
+      if (queryingPosts) {
+        const query = JSON.parse(String(init?.body ?? '{}')) as SourcePostQuery;
+        const search = query.search?.toLowerCase() ?? '';
+        const all = (body as SourcePostModel[]).filter((post) => !query.postId || query.postId === post.postId);
+        const searched = all.filter((post) => post.title?.toLowerCase().includes(search));
+        const types = query.filters?.type ?? [];
+        const items = searched.filter((post) => !types.length || types.includes(post.kind));
+        return Response.json({
+          data: {
+            items,
+            matched: items.length,
+            total: all.length,
+            facets: [
+              {
+                key: 'type',
+                options: [
+                  { value: 'event', label: 'Event', count: searched.filter((post) => post.kind === 'event').length },
+                  {
+                    value: 'article',
+                    label: 'Article',
+                    count: searched.filter((post) => post.kind === 'article').length,
+                  },
+                ],
+              },
+            ],
+            defaultPageSize: 30,
+            maxPageSize: 90,
+          },
+        });
+      }
+      return Response.json({ data: body });
+    }),
+  );
 }
 
 interface Harness {
@@ -439,17 +513,25 @@ describe('SCFD console session', () => {
     feedback.subscribe(notices);
     const listSources = api.listSources;
     const unavailable = ResultExtensions.fail(ApiFailureFactory.create('transport'));
+    let current!: HarvestConsole;
     const wrapper = mountConsole({
       options: { client: api, feedback, refreshIntervalMs: 60000 },
-      panels: (session) => [
-        h(SourcePanel, { sourceId: 'source-1' }),
-        h('button', { type: 'button', onClick: session.refresh }, 'Refresh'),
-      ],
+      panels: (session) => {
+        current = session;
+        return [
+          h(SourcePanel, { sourceId: 'source-1' }),
+          h('button', { type: 'button', onClick: session.refresh }, 'Refresh'),
+        ];
+      },
     });
     await flushPromises();
 
     api.startRun = async () => unavailable;
-    await button(wrapper, 'Harvest now')!.trigger('click');
+    // The header's run control shows its failure inline, with no notice.
+    await wrapper.get('[data-source-strip] button[aria-label="Harvest now"]').trigger('click');
+    await flushPromises();
+    expect(notices).not.toHaveBeenCalled();
+    await current.harvestNow('source-1');
     await flushPromises();
     expect(notices).toHaveBeenCalledWith(
       expect.objectContaining({ tone: NoticeTone.Danger, title: 'The operation is unavailable.' }),
@@ -715,10 +797,12 @@ describe('source review behavior', () => {
     await flushPromises();
     const header = wrapper.get('header[aria-label="Source"]');
     expect(header.find('[aria-label="Source enablement is unavailable on this server version."]').exists()).toBe(true);
-    for (const control of header.get('[aria-label="Read Afisha.uz"]').findAll('button')) {
-      expect(control.attributes('disabled')).toBeDefined();
-      await control.trigger('click');
-    }
+    const check = header.get('[role="switch"][aria-label="Read Afisha.uz"]');
+    expect(check.attributes('disabled')).toBeDefined();
+    expect(check.attributes('aria-checked')).toBe('true');
+    await check.trigger('click');
+    await flushPromises();
+    expect(check.attributes('aria-checked')).toBe('true');
     const reading = wrapper.get('[aria-label="Reading"]');
     expect(reading.get('input[type="checkbox"], [role="switch"]').attributes('disabled')).toBeDefined();
     expect(reading.text()).toContain('Source enablement is unavailable on this server version.');
@@ -768,12 +852,12 @@ describe('source review behavior', () => {
         panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'settings' }),
       });
       await flushPromises();
-      const controls = wrapper.get('header[aria-label="Source"] [aria-label="Read Afisha.uz"]').findAll('button');
-      for (const control of controls) {
-        expect(control.attributes('disabled')).toBeDefined();
-        expect(control.attributes('aria-pressed')).toBe('false');
-        await control.trigger('click');
-      }
+      const check = wrapper.get('header[aria-label="Source"] [role="switch"][aria-label="Read Afisha.uz"]');
+      expect(check.attributes('disabled')).toBeDefined();
+      expect(check.attributes('aria-checked')).toBe('true');
+      await check.trigger('click');
+      await flushPromises();
+      expect(check.attributes('aria-checked')).toBe('true');
       const reading = wrapper.get('[aria-label="Reading"]');
       const toggle = reading.get('input[type="checkbox"], [role="switch"]');
       expect(toggle.attributes('disabled')).toBeDefined();
@@ -783,53 +867,46 @@ describe('source review behavior', () => {
     },
   );
 
-  it.each([false, true])('shows configured stage cadences with master pause %s', async (paused) => {
-    const api = createHarvestClient({ fetch: fixtureFetch() });
-    const listed = await api.listPipelines('container-1');
-    if (!listed.ok) throw new Error('Fixture pipelines unavailable');
-    const pipeline = listed.value[0]!;
-    const capture = pipeline.schedules[0]!;
-    vi.spyOn(api, 'listPipelines').mockResolvedValue(
-      ResultExtensions.ok([
-        {
-          ...pipeline,
-          schedules: [
-            { ...capture, kind: 'discover', every: 'PT2H' },
-            { ...capture, id: 'harvest-schedule', kind: 'harvest', mode: 'manual', enabled: false },
-          ],
-        },
-      ]),
-    );
-    vi.spyOn(api, 'listSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([
-        {
-          ...harvested,
-          sourceState: paused ? 'paused' : 'active',
-          sections: [
-            {
-              ...harvested.sections[0],
-              captureEvery: undefined,
-              harvesting: !paused,
-              harvestKind: paused ? undefined : 'harvest',
-              nextWorkKind: paused ? undefined : 'discover',
-              nextDueAt: paused ? undefined : harvested.nextHarvestAt,
-            },
-          ],
-        } as SourceOverviewModel,
-      ]),
-    );
-    const wrapper = mountConsole({
-      options: { client: api },
-      panels: () => h(SourcePanel, { sourceId: 'source-1' }),
-    });
-    await flushPromises();
-    const configured = wrapper.get('[aria-label="Sections being harvested"] table');
-    expect(configured.text()).toContain('Fashion');
-    expect(configured.text()).toContain('Discover · Every 2 hours');
-    expect(configured.text()).not.toContain('on demand');
-    expect(configured.text()).not.toContain('No section');
-    if (paused) expect(wrapper.text()).toContain('This source is disabled. These section settings are preserved.');
-  });
+  it.each([false, true])(
+    'reads the summary only while the Overview is open, without the disabled notice, with master pause %s',
+    async (paused) => {
+      const base = fixtureFetch();
+      const read: string[] = [];
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        const { pathname } = new URL(String(input), 'https://harvest.example.test');
+        if (pathname !== '/api/sources/source-1/summary') return base(input, init);
+        read.push(pathname);
+        return Promise.resolve(Response.json({ data: summary }));
+      };
+      const api = createHarvestClient({ fetch });
+      vi.spyOn(api, 'listSourceOverview').mockResolvedValue(
+        ResultExtensions.ok([{ ...harvested, sourceState: paused ? 'paused' : 'active' } as SourceOverviewModel]),
+      );
+      const tab = shallowRef<'overview' | 'posts'>('posts');
+      const wrapper = mountConsole({
+        options: { client: api },
+        panels: () => h(SourcePanel, { sourceId: 'source-1', tab: tab.value }),
+      });
+      await flushPromises();
+      expect(read).toEqual([]);
+      tab.value = 'overview';
+      await flushPromises();
+      expect(read).toHaveLength(1);
+      const pipelines = wrapper.get('[aria-label="Pipelines now and next"] table');
+      expect(pipelines.text()).toContain('Fashion');
+      expect(pipelines.get('[data-stage-cell="discover"]').text()).toContain('in 2 h 10 min');
+      expect(pipelines.get('[data-stage-cell="harvest"]').text()).toContain('on demand');
+      expect(wrapper.get('[aria-label="Attention"]').text()).toContain(
+        'Nothing needs you · no failures, pauses or refusals in 7 days',
+      );
+      expect(wrapper.text()).not.toContain('This source is disabled');
+      expect(wrapper.find('[aria-label="Health"]').exists()).toBe(false);
+      expect(wrapper.find('[aria-label="New posts"]').exists()).toBe(false);
+      tab.value = 'posts';
+      await flushPromises();
+      expect(read).toHaveLength(1);
+    },
+  );
 
   it('remembers the source query, group collapse and scroll while opening a detail', async () => {
     const page = shallowRef('sources');
@@ -901,8 +978,9 @@ describe('source review behavior', () => {
 
   it('shows unavailable activity with retry instead of No harvests yet', async () => {
     const base = fixtureFetch();
+    let failing = true;
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://harvest.example.test').pathname === '/api/runs'
+      failing && new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/runs'
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -910,9 +988,14 @@ describe('source review behavior', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
     });
     await flushPromises();
-    expect(wrapper.text()).toContain('Some activity could not be refreshed');
+    expect(wrapper.text()).toContain('Could not load activity');
     expect(wrapper.text()).not.toContain('No harvests yet');
-    expect(button(wrapper, 'Retry activity')).toBeDefined();
+    expect(wrapper.find('table[aria-label="Runs"]').exists()).toBe(false);
+    failing = false;
+    await button(wrapper, 'Refresh activity')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Could not load activity');
+    expect(wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]').length).toBeGreaterThan(0);
   });
 });
 
@@ -943,24 +1026,31 @@ async function mountSettings(schedules: (capture: ScheduleModel) => ScheduleMode
 }
 
 describe('a source', () => {
-  it('folds the sections nobody harvests into one closed line', async () => {
+  it('reads a section’s stages on the Overview, its cadence, next run and followers, with no Posts column', async () => {
+    const base = fixtureFetch();
+    const fetch: typeof globalThis.fetch = (input, init) =>
+      new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/summary'
+        ? Promise.resolve(Response.json({ data: summary }))
+        : base(input, init);
     const wrapper = mountConsole({
-      options: { client: createHarvestClient({ fetch: fixtureFetch() }) },
+      options: { client: createHarvestClient({ fetch }) },
       panels: () => h(SourcePanel, { sourceId: 'source-1' }),
     });
     await flushPromises();
-    const harvestedTable = wrapper.get('[aria-label="Sections being harvested"]');
-    expect(harvestedTable.text()).toContain('Fashion');
-    expect(harvestedTable.text()).toContain('every 6 hours');
-    expect(harvestedTable.text()).toContain('checks daily');
-    expect(harvestedTable.text()).toContain('5-page limit');
-    expect(harvestedTable.text()).toContain('1 subscriber');
-    const fold = wrapper.get('details[data-folded-sections]');
-    expect(fold.attributes('open')).toBeUndefined();
-    expect(fold.get('summary').text()).toBe('2 more sections');
-    expect(fold.text()).toContain('Theatre');
-    expect(fold.text()).toContain('Concerts');
-    expect(wrapper.get('[aria-label="Health"]').text()).toContain('a page every 5 s');
+    const panel = wrapper.get('[aria-label="Pipelines now and next"]');
+    expect(panel.findAll('th[scope="col"]').map((cell) => cell.text())).toEqual([
+      'Section',
+      'Discover',
+      'Harvest',
+      'Process',
+    ]);
+    const discover = panel.get('[data-stage-cell="discover"]');
+    expect(discover.text()).toContain('partial');
+    expect(discover.text()).toContain('3 h');
+    expect(discover.text()).toContain('2 h');
+    expect(panel.get('[data-followers]').text()).toBe('1 subscriber');
+    expect(panel.text()).not.toContain('No automatic runs');
+    expect(wrapper.find('details[data-folded-sections]').exists()).toBe(false);
   });
 
   it('splits a failed run into its kind as a label and its message as a sentence', async () => {
@@ -1013,12 +1103,12 @@ describe('a source', () => {
     await flushPromises();
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
       'Overview',
-      'Posts 4',
-      'Processed 3',
+      'Posts',
+      'Processed',
       'Pipelines',
       'Activity',
     ]);
-    expect(button(wrapper, 'Harvest now')).toBeUndefined();
+    expect(wrapper.find('[data-source-strip] button[aria-label="Harvest now"]').exists()).toBe(false);
   });
 
   it('queues one harvest for every harvested section', async () => {
@@ -1028,7 +1118,7 @@ describe('a source', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1' }),
     });
     await flushPromises();
-    await button(wrapper, 'Harvest now')!.trigger('click');
+    await wrapper.get('[data-source-strip] button[aria-label="Harvest now"]').trigger('click');
     await flushPromises();
     const runs = fetch.mock.calls.filter(
       ([input, init]) =>
@@ -1061,33 +1151,76 @@ describe('a source', () => {
     });
     await flushPromises();
     const header = wrapper.get('header[aria-label="Source"]');
-    const [last, next] = header.findAll('[aria-label="Harvest timing"] [tabindex="0"]');
-    expect(header.findAll('[data-tone="outline"]').some((pill) => pill.text() === 'Website')).toBe(true);
+    const last = header.get('[data-source-reading]');
+    const next = header.get('[data-source-run]');
+    expect(header.get('[data-source-state] .sr-only').text()).toBe('Website ·');
+    expect(header.findAll('[data-tone="outline"]').some((pill) => pill.text() === 'Website')).toBe(false);
     expect(last?.text()).toMatch(/3 h$/);
     expect(next?.text()).toMatch(/2 h 12 min$/);
-    await last!.trigger('focus');
+    last.element.parentElement!.dispatchEvent(new PointerEvent('pointerenter'));
     await vi.waitFor(() =>
-      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last harvest'),
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last successful harvest'),
     );
-    const reading = header.get('[aria-label="Source actions"] [aria-label="Read Afisha.uz"]');
-    const [enabled, disabled] = reading.findAll('button');
-    expect(enabled?.text()).toBe('Enabled');
-    expect(disabled?.text()).toBe('Disabled');
-    expect(enabled?.attributes('aria-pressed')).toBe('true');
-    expect(disabled?.attributes('aria-pressed')).toBe('false');
-    await enabled!.trigger('click');
-    await disabled!.trigger('click');
+    const lines = [...document.body.querySelectorAll('[role="tooltip"] span.block')];
+    expect(lines.map((line) => line.textContent?.trim())).toEqual([
+      'Last successful harvest',
+      expect.stringMatching(/ · 4 new$/),
+      'Pause source',
+    ]);
+    expect(lines[2]!.classList.contains('text-muted-foreground')).toBe(true);
+    const check = () => header.get('[data-source-strip] [role="switch"][aria-label="Read Afisha.uz"]');
+    expect(check().attributes('aria-checked')).toBe('true');
+    await check().trigger('click');
     await vi.waitFor(() => expect(source.state).toBe('paused'));
     await flushPromises();
-    expect(enabled?.attributes('aria-pressed')).toBe('false');
-    expect(disabled?.attributes('aria-pressed')).toBe('true');
-    await enabled!.trigger('click');
+    expect(check().attributes('aria-checked')).toBe('false');
+    await check().trigger('click');
     await vi.waitFor(() => expect(source.state).toBe('active'));
     await flushPromises();
-    expect(enabled?.attributes('aria-pressed')).toBe('true');
-    expect(disabled?.attributes('aria-pressed')).toBe('false');
+    expect(check().attributes('aria-checked')).toBe('true');
     const changes = fetch.mock.calls.filter(([input]) => String(input).endsWith('/api/sources/source-1'));
     expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ paused: true }, { paused: false }]);
+  });
+
+  it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now harvest does', async () => {
+    for (const trigger of ['schedule', 'manual'] as const) {
+      const base = fixtureFetch();
+      const listed = (await (await base('/api/sources')).json()) as { data: { state: string }[] };
+      const running = { ...harvested.lastHarvest, runId: 'run-7', status: 'running', trigger };
+      const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname } = new URL(String(input), 'https://harvest.example.test');
+        if (pathname === '/api/sources/source-1' && init?.method === 'PUT')
+          return Response.json({ data: { ...listed.data[0]!, state: 'paused' } });
+        if (pathname === '/api/sources/overview')
+          return Response.json({ data: [{ ...harvested, state: 'harvesting', lastHarvest: running }, idle] });
+        return base(input, init);
+      });
+      const wrapper = mountConsole({
+        options: { client: createHarvestClient({ fetch }), isOperator: true },
+        panels: () => h(SourcePanel, { sourceId: 'source-1' }),
+      });
+      await flushPromises();
+      const header = wrapper.get('header[aria-label="Source"]');
+      const reading = header.get('[data-source-reading]');
+      expect(header.get('[data-source-run]').attributes('data-state')).toBe('running');
+      await reading.trigger('click');
+      await flushPromises();
+      const changes = fetch.mock.calls.filter(
+        ([input, init]) => String(input).endsWith('/api/sources/source-1') && init?.method === 'PUT',
+      );
+      if (trigger === 'schedule') {
+        expect(reading.attributes('data-state')).not.toBe('disabled');
+        expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ paused: true }]);
+      } else {
+        expect(reading.attributes('data-state')).toBe('disabled');
+        expect(reading.element.parentElement!.getAttribute('aria-label')).toBe(
+          'Stop the run-now harvest before pausing this source',
+        );
+        expect(changes).toEqual([]);
+      }
+      wrapper.unmount();
+      wrappers.splice(wrappers.indexOf(wrapper), 1);
+    }
   });
 
   it('says a section is harvested by stages, and links it to its pipelines, when Discover or Harvest is on', async () => {
@@ -1146,7 +1279,7 @@ describe('a source', () => {
     });
     await flushPromises();
     expect(wrapper.get('header[aria-label="Source"]').text()).toContain('Manual');
-    const harvest = button(wrapper, 'Harvest now')!;
+    const harvest = wrapper.get('[data-source-strip] button[aria-label="Harvest now"]');
     expect(harvest.attributes('disabled')).toBeUndefined();
     await harvest.trigger('click');
     await flushPromises();
@@ -1188,7 +1321,7 @@ describe('a source', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1' }),
     });
     await vi.waitFor(() =>
-      expect(wrapper.get('header[aria-label="Source"]').text()).toContain('Next scheduled run 20 min'),
+      expect(wrapper.get('header[aria-label="Source"]').text()).toContain('next scheduled run 20 min'),
     );
   });
 
@@ -1373,12 +1506,12 @@ describe('post page and cards', () => {
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       expect(card.findAll('[data-post-age]').map((pill) => pill.attributes('data-post-age'))).toEqual(['harvested']);
-      expect(card.get('[data-post-age="harvested"] svg').classes()).toContain('lucide-import-icon');
+      expect(card.get('[data-post-age="harvested"] svg').classes()).toContain('lucide-folder-down-icon');
     }
     expect(cards[0]!.text()).not.toContain('21 Nov 2099');
   });
 
-  it('filters by source kind without labeling raw cards by kind', async () => {
+  it('filters by type without labeling raw cards by kind', async () => {
     const wrapper = mountConsole({
       options: { client: createHarvestClient({ fetch: fixtureFetch() }) },
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'posts', view: 'cards' }),
@@ -1387,12 +1520,10 @@ describe('post page and cards', () => {
     const cardPills = () => wrapper.findAll('ul[aria-label="Posts"] > li [data-tone]').map((pill) => pill.text());
     expect(cardPills()).not.toContain('event');
     expect(cardPills()).not.toContain('article');
-    const events = wrapper.get('button[aria-label^="Events "]');
-    const label = events.attributes('aria-label');
-    await events.trigger('pointerenter');
-    await vi.waitFor(() => expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(label));
+    const events = wrapper.get('[data-filter-option="event"]');
+    // Every pill shows its label as text under a mouse and under touch alike, so no tooltip stands in for it.
+    expect(events.text()).toContain('Event');
     expect(events.attributes('aria-pressed')).toBe('false');
-    await events.trigger('pointerleave');
     await events.trigger('click');
     await flushPromises();
     expect(wrapper.findAll('ul[aria-label="Posts"] > li')).toHaveLength(1);
@@ -1419,10 +1550,10 @@ describe('post page and cards', () => {
     expect(queries()[1]).toMatchObject({ search: 'Fashion', filters: {} });
     await flushPromises();
     expect(wrapper.findAll('ul[aria-label="Posts"] > li')).toHaveLength(1);
-    expect(wrapper.find('[aria-label="All 1"]').exists()).toBe(true);
+    expect(wrapper.get('[data-filter-summary-count]').text()).toContain('1 of 2');
   });
 
-  it('uses event-date order for a timing facet and retains the facet on a manual sort change', async () => {
+  it('orders the posts by the Posted, Harvested and Deleted pills, and keeps the type filter across a sort change', async () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createHarvestClient({ fetch }) },
@@ -1432,24 +1563,22 @@ describe('post page and cards', () => {
       fetch.mock.calls
         .filter(([url]) => String(url).endsWith('/posts/query'))
         .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as SourcePostQuery);
-    const choose = async (trigger: HTMLElement, name: string) => {
-      trigger.click();
-      await flushPromises();
-      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
-        el.textContent?.includes(name),
-      );
-      expect(option).toBeDefined();
-      option!.click();
-      await flushPromises();
-    };
     await flushPromises();
-    expect(queries().at(-1)).toMatchObject({ sort: 'newest' });
-    await button(wrapper, 'Filters')!.trigger('click');
+    expect(queries().at(-1)).toMatchObject({ sort: 'posted' });
+    const sorts = wrapper.get('[role="group"][aria-label="Sort posts"]');
+    expect(sorts.findAll('[data-filter-option]').map((pill) => pill.text())).toEqual([
+      'Posted',
+      'Harvested',
+      'Deleted',
+    ]);
+    await wrapper.get('[data-filter-option="event"]').trigger('click');
     await flushPromises();
-    await choose(document.querySelector<HTMLElement>('[aria-label="Event timing"]')!, 'Upcoming');
-    expect(queries().at(-1)).toMatchObject({ sort: 'eventDate', filters: { eventTiming: 'upcoming' } });
-    await choose(wrapper.get<HTMLElement>('[aria-label="Sort posts"]').element, 'Newest posted');
-    expect(queries().at(-1)).toMatchObject({ sort: 'newest', filters: { eventTiming: 'upcoming' } });
+    await sorts.get('[data-filter-option="deleted"]').trigger('click');
+    await flushPromises();
+    expect(queries().at(-1)).toMatchObject({ sort: 'deleted', filters: { type: ['event'] } });
+    await sorts.get('[data-filter-option="harvested"]').trigger('click');
+    await flushPromises();
+    expect(queries().at(-1)).toMatchObject({ sort: 'harvested', filters: { type: ['event'] } });
   });
 
   it('starts continuation after Show more and keeps the page through an unchanged workspace refresh', async () => {
@@ -1467,7 +1596,7 @@ describe('post page and cards', () => {
         postId: `page-${query.cursor ?? 'first'}-${index}`,
       }));
       return Response.json({
-        data: { ...payload.data, total: 34, searchTotal: 34, items, nextCursor: query.cursor ? null : 'next-page' },
+        data: { ...payload.data, matched: 34, total: 34, items, nextCursor: query.cursor ? null : 'next-page' },
       });
     };
     const source = shallowRef(harvested as SourceOverviewModel);
@@ -1504,7 +1633,7 @@ describe('post page and cards', () => {
       const pills = card.findAll('[data-tone]');
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect(pill.attributes('data-tone')).toBe('glass');
+        expect(pill.attributes('data-tone')).toBe('frost');
         expect(pill.text()).toBe(pill.text().toLowerCase());
       }
       expect(card.text()).not.toContain('seen');
@@ -1606,14 +1735,14 @@ function runOf(id: string, status: RunModel['status'], completionReason?: string
   } as RunModel;
 }
 
-/** The fixture service with `runs` as the Fashion pipeline's recent runs. */
-function fetchWithRuns(runs: RunModel[]) {
+/** The fixture service with `runs` as the Fashion pipeline's runs; `pages` records each Activity page's query. */
+function fetchWithRuns(runs: RunModel[], pages: URLSearchParams[] = []) {
   const base = fixtureFetch();
   const fetch: typeof globalThis.fetch = (input, init) =>
     new URL(String(input), 'https://harvest.example.test').pathname === '/api/runs'
       ? Promise.resolve(Response.json({ data: runs }))
       : base(input, init);
-  return fetch;
+  return withSourceRuns(fetch, pages);
 }
 
 /** The number a Home health card shows under its label. */
@@ -1634,43 +1763,30 @@ const mixedRuns = [
 ];
 
 describe('runs that need attention', () => {
-  it('continues Activity beyond its first 50 runs and uses the last run as the cursor', async () => {
-    const first = Array.from({ length: 50 }, (_, index) => runOf(`run-${100 - index}`, 'completed', 'exhausted'));
-    const next = runOf('run-50', 'completed', 'exhausted');
-    const cursors: string[] = [];
-    const fetch: typeof globalThis.fetch = (input, init) => {
-      const url = new URL(String(input), 'https://harvest.example.test');
-      const before = url.searchParams.get('before');
-      if (url.pathname === '/api/runs' && before) {
-        cursors.push(before);
-        return Promise.resolve(Response.json({ data: [next] }));
-      }
-      return fetchWithRuns(first)(input, init);
-    };
+  it('continues Activity past its first page with the server page token and the total it counts', async () => {
+    const runs = Array.from({ length: 31 }, (_, index) => runOf(`run-${index}`, 'completed', 'exhausted'));
+    const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
-      options: { client: createHarvestClient({ fetch }) },
+      options: { client: createHarvestClient({ fetch: fetchWithRuns(runs, pages) }) },
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
     });
-    const olderButton = () => wrapper.findAll('button').find((button) => button.text() === 'Load older runs');
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
     await flushPromises();
-    expect(rows()).toHaveLength(50);
-    await olderButton()!.trigger('click');
+    expect(rows()).toHaveLength(30);
+    expect(wrapper.get('[data-filter-summary-count] > span > span').text()).toBe('31 of 31');
+    expect(pages.every((page) => page.get('pageSize') === '30' && !page.has('before'))).toBe(true);
+    await button(wrapper, 'Show older runs')!.trigger('click');
     await flushPromises();
-    expect(cursors).toEqual(['run-51']);
-    expect(rows()).toHaveLength(51);
-    expect(olderButton()).toBeUndefined();
+    expect(pages.filter((page) => page.has('pageToken')).map((page) => page.get('pageToken'))).toEqual(['30']);
+    expect(rows()).toHaveLength(31);
+    expect(button(wrapper, 'Show older runs')).toBeUndefined();
   });
 
   it('keeps the older Activity runs through a console refresh of the same source', async () => {
-    const first = Array.from({ length: 50 }, (_, index) => runOf(`run-${100 - index}`, 'completed', 'exhausted'));
-    const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://harvest.example.test').searchParams.get('before')
-        ? Promise.resolve(Response.json({ data: [runOf('run-50', 'completed', 'exhausted')] }))
-        : fetchWithRuns(first)(input, init);
+    const runs = Array.from({ length: 31 }, (_, index) => runOf(`run-${index}`, 'completed', 'exhausted'));
     let session!: HarvestConsole;
     const wrapper = mountConsole({
-      options: { client: createHarvestClient({ fetch }) },
+      options: { client: createHarvestClient({ fetch: fetchWithRuns(runs) }) },
       panels: (current) => {
         session = current;
         return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
@@ -1678,12 +1794,12 @@ describe('runs that need attention', () => {
     });
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
     await flushPromises();
-    await button(wrapper, 'Load older runs')!.trigger('click');
+    await button(wrapper, 'Show older runs')!.trigger('click');
     await flushPromises();
-    expect(rows()).toHaveLength(51);
+    expect(rows()).toHaveLength(31);
     await session.refresh();
     await flushPromises();
-    expect(rows()).toHaveLength(51);
+    expect(rows()).toHaveLength(31);
   });
 
   it('counts a failed, interrupted or otherwise partial run, and not a normal stop at a page or item limit', () => {
@@ -1720,9 +1836,53 @@ describe('runs that need attention', () => {
     expect(healthValue(wrapper, 'Failed harvests')).toBe('0');
   });
 
-  it('keeps a page-limit run out of the Activity "Needs attention" chip and lists a failed run in it', async () => {
+  it('shows a stand-in on the Activity chips until the server counts land, then upserts a changed run', async () => {
+    const runs = [runOf('run-live', 'running'), ...mixedRuns];
+    const pages: URLSearchParams[] = [];
+    const served = fetchWithRuns(runs, pages);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      if (new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/runs') await held;
+      return served(input, init);
+    };
+    let session!: HarvestConsole;
     const wrapper = mountConsole({
-      options: { client: createHarvestClient({ fetch: fetchWithRuns(mixedRuns) }) },
+      options: { client: createHarvestClient({ fetch }) },
+      panels: (current) => {
+        session = current;
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+      },
+    });
+    const chips = () =>
+      wrapper
+        .get('[aria-label="Filter runs"]')
+        .findAll('button')
+        .map((chip) => chip.attributes('aria-label'));
+    const shown = () => wrapper.get('table[aria-label="Runs"]').text();
+    await flushPromises();
+    expect(chips()).toEqual(expect.arrayContaining(['All', 'Needs attention']));
+    expect(wrapper.findAll('[aria-label="Filter runs"] [data-count-stand-in]')).toHaveLength(2);
+    release();
+    await flushPromises();
+    expect(chips()).toEqual(expect.arrayContaining(['All 8', 'Needs attention 4']));
+    expect(wrapper.find('[data-count-stand-in]').exists()).toBe(false);
+    expect(shown()).toContain(statusWords('running'));
+    const heads = pages.length;
+    runs[0] = runOf('run-live', 'failed', 'source_outcome');
+    await session.refresh();
+    await flushPromises();
+    expect(pages.length).toBeGreaterThan(heads);
+    expect(pages.at(-1)?.has('pageToken')).toBe(false);
+    expect(shown()).not.toContain(statusWords('running'));
+    expect(chips()).toContain('Needs attention 5');
+    expect(wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]')).toHaveLength(8);
+  });
+
+  it('keeps a page-limit run out of the Activity "Needs attention" chip and lists a failed run in it', async () => {
+    const pages: URLSearchParams[] = [];
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
     });
     await flushPromises();
@@ -1735,11 +1895,155 @@ describe('runs that need attention', () => {
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
     expect(rows()).toHaveLength(7);
     await wrapper.get('[aria-label="Filter runs"] button[aria-label="Needs attention 4"]').trigger('click');
+    await flushPromises();
+    expect(pages.at(-1)?.get('needsAttention')).toBe('true');
     expect(rows()).toHaveLength(4);
     const shown = rows()
       .map((row) => row.text())
       .join(' ');
     expect(shown).toContain('failed');
     expect(shown).not.toContain('page limit');
+  });
+
+  it('counts the runs a chip matches against all of them in the Activity summary, and clears back to All', async () => {
+    const pages: URLSearchParams[] = [];
+    const wrapper = mountConsole({
+      options: { client: createHarvestClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+    });
+    await flushPromises();
+    const count = () => wrapper.get('[data-filter-summary-count] > span > span').text();
+    const clear = () => wrapper.get('[data-filter-summary-clear]');
+    expect(count()).toBe('7 of 7');
+    expect(clear().attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-filter-summary] [data-filter-summary-filters]').exists()).toBe(false);
+    await wrapper.get('[aria-label="Filter runs"] button[aria-label="Needs attention 4"]').trigger('click');
+    await flushPromises();
+    expect(count()).toBe('4 of 7');
+    await clear().trigger('click');
+    await flushPromises();
+    expect(pages.at(-1)?.has('needsAttention')).toBe(false);
+    expect(count()).toBe('7 of 7');
+    expect(clear().attributes('disabled')).toBeDefined();
+  });
+});
+
+describe('stopping a source', () => {
+  it("cancels every queued and running run of the source's pipelines through the client", async () => {
+    const runs = [runOf('run-a', 'running'), runOf('run-b', 'queued'), runOf('run-c', 'completed', 'exhausted')];
+    const cancelled: string[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      const url = new URL(String(input), 'https://harvest.example.test');
+      const cancel = /^\/api\/runs\/([^/]+)\/cancel$/.exec(url.pathname);
+      if (cancel && init?.method === 'POST') {
+        const id = decodeURIComponent(cancel[1]!);
+        cancelled.push(id);
+        return Promise.resolve(Response.json({ data: { ...runOf(id, 'cancelled') } }));
+      }
+      return fetchWithRuns(runs)(input, init);
+    };
+    let session!: HarvestConsole;
+    mountConsole({
+      options: { client: createHarvestClient({ fetch }) },
+      panels: (current) => {
+        session = current;
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+      },
+    });
+    await flushPromises();
+    expect(session.runs.value.map((run) => run.id)).toEqual(expect.arrayContaining(['run-a', 'run-b', 'run-c']));
+
+    const stopped = await session.stopSourceRuns('source-1');
+    await flushPromises();
+    expect(stopped).toBe(true);
+    expect(cancelled).toEqual(['run-a', 'run-b']);
+    expect(await session.stopSourceRuns('source-9')).toBe(false);
+  });
+});
+
+describe('quiet actions and watched runs', () => {
+  /** A session over the fixture whose Fashion runs are `listed`; a start queues `run-new`, unless `refuse` is set. */
+  function mountWatched(options: { refuse?: boolean } = {}) {
+    let listed: RunModel[] = [];
+    const base = fetchWithRuns([]);
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      const url = new URL(String(input), 'https://harvest.example.test');
+      if (url.pathname === '/api/runs' && init?.method === 'POST')
+        return Promise.resolve(
+          options.refuse
+            ? Response.json({ title: 'Unavailable', status: 503 }, { status: 503 })
+            : Response.json({ data: runOf('run-new', 'queued') }),
+        );
+      if (url.pathname === '/api/runs') return Promise.resolve(Response.json({ data: listed }));
+      return base(input, init);
+    };
+    const feedback = createFeedbackBus();
+    const notices = vi.fn();
+    feedback.subscribe(notices);
+    let session!: HarvestConsole;
+    mountConsole({
+      options: { client: createHarvestClient({ fetch }), feedback, isOperator: true, refreshIntervalMs: 60000 },
+      panels: (current) => {
+        session = current;
+        return h('div');
+      },
+    });
+    return {
+      notices,
+      session: () => session,
+      list: (runs: RunModel[]) => (listed = runs),
+    };
+  }
+
+  it('sends no success notice and no failure notice for a quiet action', async () => {
+    const { notices, session } = mountWatched();
+    await flushPromises();
+    expect(await session().harvestNow('source-1', { quiet: true })).toBe(true);
+    await flushPromises();
+    expect(notices).not.toHaveBeenCalled();
+    expect(session().notice.value).toBeNull();
+
+    const refused = mountWatched({ refuse: true });
+    await flushPromises();
+    expect(await refused.session().harvestNow('source-1', { quiet: true })).toBe(false);
+    await flushPromises();
+    expect(refused.notices).not.toHaveBeenCalled();
+    expect(refused.session().failure.value).toBeNull();
+    expect(await refused.session().harvestNow('source-1')).toBe(false);
+    expect(refused.notices).toHaveBeenCalledWith(expect.objectContaining({ tone: NoticeTone.Danger }));
+  });
+
+  it('reports a started run that later fails once, by the source name', async () => {
+    const { notices, session, list } = mountWatched();
+    await flushPromises();
+    await session().harvestNow('source-1', { quiet: true });
+    list([runOf('run-new', 'running')]);
+    await session().refresh();
+    expect(notices).not.toHaveBeenCalled();
+
+    list([{ ...runOf('run-new', 'failed'), message: 'the site refused the request' }]);
+    await session().refresh();
+    await session().refresh();
+    expect(notices).toHaveBeenCalledTimes(1);
+    expect(notices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: NoticeTone.Danger,
+        title: 'Afisha.uz harvest failed',
+        description: 'The site refused the request.',
+      }),
+    );
+  });
+
+  it('forgets a started run that ends cancelled or completed without a notice', async () => {
+    for (const status of ['cancelled', 'completed'] as const) {
+      const { notices, session, list } = mountWatched();
+      await flushPromises();
+      await session().harvestNow('source-1', { quiet: true });
+      list([runOf('run-new', status)]);
+      await session().refresh();
+      list([runOf('run-new', 'failed')]);
+      await session().refresh();
+      expect(notices).not.toHaveBeenCalled();
+    }
   });
 });

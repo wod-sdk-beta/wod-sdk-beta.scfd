@@ -1,4 +1,4 @@
-import type { PostDuplicateModel } from './EngineModels';
+import type { PostDuplicateModel, RunTrigger } from './EngineModels';
 import type { SourceListingSummary } from './ListingModels';
 import type { ModelProcessingMode, SourcePermission, SourceFamily, SourceState, WorkKind } from './RegistrationEnums';
 
@@ -14,6 +14,8 @@ export interface SourceHarvestModel {
   readonly pipelineId: string;
   /** The run's kind; present on a section's last run. */
   readonly kind?: WorkKind;
+  /** What queued the run; absent from a server that predates the field, which the console counts as manual. */
+  readonly trigger?: RunTrigger;
   /** `finishedAt`, else `queuedAt` (UTC ISO-8601). */
   readonly at: string;
   readonly status: SourceHarvestStatus;
@@ -87,6 +89,8 @@ export interface SourceOverviewModel {
   readonly permission?: SourcePermission;
   /** The newest capture run across the source's sections; omitted when none ran. */
   readonly lastHarvest?: SourceHarvestModel;
+  /** The newest of those runs that succeeded, completed or partial; omitted before the first one or by an older host. */
+  readonly lastSuccessfulHarvest?: SourceHarvestModel;
   /** The earliest next capture among enabled schedules of unpaused sections. */
   readonly nextHarvestAt?: string;
   readonly postCount?: number;

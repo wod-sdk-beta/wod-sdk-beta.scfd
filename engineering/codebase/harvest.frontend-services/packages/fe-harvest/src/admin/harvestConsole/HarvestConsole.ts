@@ -47,6 +47,13 @@ import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createHarvestClient, type HarvestClient } from '../../kit';
 import { sameSection, sourceSections, type SourceSection } from './SourceSections';
 import { sourcePauseReason } from './SourcePresentation';
+import { runProblem } from './SourceWords';
+
+/** How an action reports its outcome. */
+export interface ActionOptions {
+  /** No success or failure notice: the caller shows the outcome inline. */
+  readonly quiet?: boolean;
+}
 
 /** The tabs of a source's page, each its own place: Posts shows what the source gave, Processed what the AI made of it. */
 export type SourceTab = 'overview' | 'posts' | 'processed' | 'pipelines' | 'activity' | 'settings';
@@ -164,6 +171,8 @@ const CheckEvery: Record<Exclude<SectionCheck, 'off'>, string> = { daily: 'P1D',
 
 const ConnectionKey = 'scfd.console.connection';
 const DefaultRefreshMs = 5000;
+/** A watched run the loaded runs lack this long is forgotten. @internal */
+const WatchMissingMs = 10 * 60_000;
 
 /** Presents access failures without losing the server's actionable message. @internal */
 function message(error: ApiFailure) {
@@ -231,6 +240,8 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
   let refreshFailed = false;
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  /** The runs `harvestNow` started, by id, watched until they end: their source, and since when they are not loaded. */
+  const watchedRuns = new Map<string, { sourceId: string; missingSince?: number }>();
 
   const container = computed(() => containers.value.find((item) => item.id === containerId.value));
   /** Every loaded run of the open container, newest first. */
@@ -363,6 +374,47 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
     });
   }
 
+  /**
+   * Reports a failed tab read (a next page, a head refresh) as a danger notice. The tab's loader calls it once per
+   * failure episode; a 401 and a cancellation never notify. Without a feedback bus the message lands in `failure`.
+   */
+  function reportReadFailure(title: string, error: ApiFailure) {
+    if (error.status === 401 || error.code === 'cancelled') return;
+    if (options.feedback) options.feedback.notify({ tone: NoticeTone.Danger, title, description: error.message });
+    else failure.value = message(error);
+  }
+
+  /**
+   * Reports each watched run that ended failed or interrupted once, and forgets every run that ended, or that the
+   * loaded runs have lacked for `WatchMissingMs`.
+   */
+  function reportWatchedRuns() {
+    if (!watchedRuns.size) return;
+    const now = Date.now();
+    const loadedRuns = new Map(runs.value.map((run) => [run.id, run]));
+    for (const [id, watched] of watchedRuns) {
+      const run = loadedRuns.get(id);
+      if (!run) {
+        watched.missingSince ??= now;
+        if (now - watched.missingSince >= WatchMissingMs) watchedRuns.delete(id);
+        continue;
+      }
+      watched.missingSince = undefined;
+      if (run.status === 'completed' || run.status === 'partial' || run.status === 'cancelled') {
+        watchedRuns.delete(id);
+        continue;
+      }
+      if (run.status !== 'failed' && run.status !== 'interrupted') continue;
+      watchedRuns.delete(id);
+      const title = `${sourceName(watched.sourceId)} harvest failed`;
+      const problem = runProblem(run);
+      const description = problem ? problem.sentence || problem.label : undefined;
+      if (options.feedback)
+        options.feedback.notify({ tone: NoticeTone.Danger, title, ...(description ? { description } : {}) });
+      else failure.value = title;
+    }
+  }
+
   /** Reads each source's adapter metadata once per container. */
   async function loadCapabilities(onlySourceId?: string) {
     const api = client.value;
@@ -463,6 +515,7 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
       const failedRead = [sourceResult, pipelineResult].find((result) => !result.ok);
       const overviewFailure = options.feedback && !overviewResult.ok ? overviewResult.failure : undefined;
       reportRefreshFailure(failedRead?.failure ?? overviewFailure);
+      reportWatchedRuns();
       loaded.value = true;
       void loadCapabilities();
       // The sidebar counts the available sources, so an operator's session reads the catalog once, outside the poll.
@@ -634,12 +687,17 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
     failure.value = null;
     connecting.value = false;
     pending.value = false;
+    watchedRuns.clear();
   }
 
-  /** Runs one explicit mutation; repeat clicks cannot issue duplicate requests. Resolves `true` on success. */
+  /**
+   * Runs one explicit mutation; repeat clicks cannot issue duplicate requests. Resolves `true` on success. `quiet`
+   * sends no success or failure notice, so the caller shows the outcome inline.
+   */
   async function mutate<T>(
     operation: (api: HarvestClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
     success: string,
+    { quiet = false }: ActionOptions = {},
   ): Promise<boolean> {
     if (!client.value || pending.value) return false;
     const api = client.value;
@@ -653,13 +711,17 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
       const result = await operation(api, controller.signal);
       if (disposed || controller.signal.aborted || client.value !== api) return false;
       if (!result.ok) {
-        if (options.feedback) feedbackQueryErrors(options.feedback)(result.failure);
+        if (quiet) {
+          // The caller shows the failure inline.
+        } else if (options.feedback) feedbackQueryErrors(options.feedback)(result.failure);
         else failure.value = message(result.failure);
         // A multi-request action or a lost response may already have changed server state.
         await refresh();
         return false;
       }
-      if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: success });
+      if (quiet) {
+        // The caller shows the change inline.
+      } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: success });
       else notice.value = success;
       await refresh();
       return true;
@@ -885,8 +947,11 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
     );
   }
 
-  /** Queues the configured entry stage for each enabled section, including legacy capture. */
-  function harvestNow(sourceId: string) {
+  /**
+   * Queues the configured entry stage for each enabled section, including legacy capture. The session watches each
+   * run it starts and reports one that later ends failed.
+   */
+  function harvestNow(sourceId: string, options?: ActionOptions) {
     const source = sourceOf(sourceId);
     if (source && source.state !== 'active') return Promise.resolve(false);
     const sections = overviewOf(sourceId)
@@ -899,24 +964,55 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
         for (const section of sections) {
           last = await api.startRun(section.id, section.kind, signal);
           if (!last.ok) return last;
+          watchedRuns.set(last.value.id, { sourceId });
         }
         return last!;
       },
       sections.length === 1 ? 'Source run queued.' : `${sections.length} source runs queued.`,
+      options,
+    );
+  }
+
+  /**
+   * Cancels each queued or running run of a source's sections, one after another, as one action: the loaded runs of
+   * its pipelines, and its last harvest while that is active and not among them. Resolves `true` once all stopped.
+   */
+  function stopSourceRuns(sourceId: string, options?: ActionOptions) {
+    const active = (status: string) => status === 'queued' || status === 'running';
+    const ids = pipelines.value
+      .filter((pipeline) => pipeline.sourceId === sourceId)
+      .flatMap((pipeline) => runsOf(pipeline.id))
+      .filter((run) => active(run.status))
+      .map((run) => run.id);
+    const last = overviewOf(sourceId)?.lastHarvest;
+    if (last && active(last.status) && !runs.value.some((run) => run.id === last.runId)) ids.push(last.runId);
+    if (!ids.length) return Promise.resolve(false);
+    return mutate(
+      async (api, signal) => {
+        let result: Result<RunModel, ApiFailure> | undefined;
+        for (const id of ids) {
+          result = await api.cancelRun(id, signal);
+          if (!result.ok) return result;
+        }
+        return result!;
+      },
+      'Harvest stopped.',
+      options,
     );
   }
 
   /** Changes the source's master gate while preserving every section's individual settings. */
-  function setSourcePaused(sourceId: string, paused: boolean) {
+  function setSourcePaused(sourceId: string, paused: boolean, options?: ActionOptions) {
     const overview = overviewOf(sourceId);
     const reason = sourcePauseReason(overview?.sourceState, overview?.sourceState !== undefined);
     if (reason) {
-      failure.value = reason;
+      if (!options?.quiet) failure.value = reason;
       return Promise.resolve(false);
     }
     return mutate(
       (api, signal) => api.updateSource(sourceId, { paused }, signal),
       paused ? `${sourceName(sourceId)} is disabled.` : `${sourceName(sourceId)} is enabled.`,
+      options,
     );
   }
 
@@ -1169,6 +1265,7 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
     runsOf,
     runStateOf,
     retryRuns,
+    reportReadFailure,
     retryCapabilities,
     sectionsOf,
     overviewOf,
@@ -1198,6 +1295,7 @@ export function createHarvestConsole(options: HarvestConsoleOptions) {
     setPipelineHarvest,
     saveSectionSchedule,
     harvestNow,
+    stopSourceRuns,
     setSourcePaused,
     setCatalogSourceTurnedOn,
     setReadingPace,

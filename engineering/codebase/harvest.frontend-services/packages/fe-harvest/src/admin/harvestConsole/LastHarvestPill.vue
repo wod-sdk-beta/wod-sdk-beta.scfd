@@ -4,9 +4,9 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceHarvestModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
-import PillIcon from './PillIcon.vue';
-import { ageOf, dateTimeOf, lastHarvestNote, lastHarvestTone, statusWords } from './SourceWords';
-import { touchLinkClass, touchTargetClass } from './TouchStyles';
+import LastHarvestIcon from './LastHarvestIcon.vue';
+import { ageOf, dateTimeOf, lastHarvestNote, lastHarvestTone, statusWords, tipText, type TipLine } from './SourceWords';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /** Compact last-harvest age and result, with exact timing and an audit link for incomplete runs. */
 defineOptions({ name: 'LastHarvestPill' });
@@ -23,21 +23,28 @@ const text = computed(() => {
   if (run.status === 'queued') return 'Queued';
   return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
 });
-const hint = computed(() => {
+/** The last run, one fact per line: what it is, when and how it ended, then what it found. */
+const hint = computed<TipLine[]>(() => {
   const run = props.harvest;
-  return run
-    ? [`Last harvest ${dateTimeOf(run.at)}`, `${run.found} found`, lastHarvestNote(run)].filter(Boolean).join(' · ')
-    : 'This source has not been harvested yet';
+  if (!run) return [{ text: 'This source has not been harvested yet' }];
+  return [
+    { text: 'Last harvest' },
+    { text: [dateTimeOf(run.at), lastHarvestNote(run)].filter(Boolean).join(' · ') },
+    { text: `${run.found} found` },
+  ];
 });
 </script>
 
 <template>
-  <Tooltip :content="hint" :open-delay="200">
+  <Tooltip :content="tipText(hint)" :open-delay="200">
+    <template #content>
+      <span v-for="(line, index) in hint" :key="index" class="block">{{ line.text }}</span>
+    </template>
     <ConsoleLink
       v-if="incomplete && props.sourceId && props.harvest"
       :to="{ kind: 'source', id: props.sourceId, run: props.harvest.runId }"
       class="relative z-10 max-w-full rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="touchLinkClass"
+      :class="CoarseHitArea.After"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"
     >
       <HarvestPill
@@ -46,7 +53,7 @@ const hint = computed(() => {
         wrap
         v-bind="{ 'data-pill': 'last-harvest' }"
       >
-        <PillIcon name="history" />
+        <LastHarvestIcon :status="props.harvest.status" />
         <span>{{ text }}</span>
       </HarvestPill>
     </ConsoleLink>
@@ -56,10 +63,10 @@ const hint = computed(() => {
       :size="props.size"
       wrap
       class="relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="touchTargetClass"
+      :class="CoarseHitArea.After"
       v-bind="{ 'data-pill': 'last-harvest', tabindex: 0 }"
     >
-      <PillIcon name="history" />
+      <LastHarvestIcon :status="props.harvest?.status" />
       <span>{{ text }}</span>
     </HarvestPill>
   </Tooltip>

@@ -6,7 +6,7 @@ import HarvestPill from './HarvestPill.vue';
 import LastHarvestPill from './LastHarvestPill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
-import PillIcon from './PillIcon.vue';
+import SourceMethodIcon from './SourceMethodIcon.vue';
 import { sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
 import { readMethodOf } from './SourceWords';
 
@@ -34,7 +34,7 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
     </HarvestPill>
     <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:col-start-2">
       <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <PillIcon :name="readMethodOf(props.source.family)" />
+        <SourceMethodIcon :method="readMethodOf(props.source.family)" />
         {{ sourceTypeLabel(props.source.family) }}
       </span>
       <LastHarvestPill :harvest="props.source.lastHarvest" :source-id="props.source.sourceId" />

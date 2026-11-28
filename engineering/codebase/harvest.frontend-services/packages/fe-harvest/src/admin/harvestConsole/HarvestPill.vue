@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { badgeVariants, BadgeVariant } from '@wow-two-beta/fe/presentation/display';
-import { imagePillTintClass } from './PostGalleryStyles';
+import { Badge, badgeVariants, BadgeVariant } from '@wow-two-beta/fe/presentation/display';
+import { imagePillTintClass, panelPillTintClass } from './PostGalleryStyles';
 import type { PillTone } from './SourceWords';
 
 /**
  * One rounded pill: a state, what the last harvest found, a kind or a section. A dashed border marks an absence,
- * such as `no harvest yet`, and longer summaries can wrap.
+ * such as `no harvest yet`, and longer summaries can wrap. On a card the tint follows where the pill sits: `glass` on
+ * the photo, `frost` on the blurred panel.
  */
 defineOptions({ name: 'HarvestPill' });
 const props = withDefaults(
@@ -26,21 +27,28 @@ const ToneClass: Record<PillTone, string> = {
   outline: 'border-border bg-card text-foreground',
   glass: badgeVariants({ variant: BadgeVariant.Glass, isOutlined: true, class: `h-auto gap-1 ${imagePillTintClass}` }),
   glassSuccess: badgeVariants({ variant: BadgeVariant.GlassSuccess, isOutlined: true, class: 'h-auto gap-1' }),
+  frost: panelPillTintClass,
 };
-const sizeClass = computed(() => (props.size === 'md' ? 'min-h-7 px-3 text-[13px]' : 'min-h-6 px-2.5 text-xs'));
+const sizeClass = computed(() => [
+  props.size === 'md' || props.tone === 'glass' || props.tone === 'glassSuccess' || props.tone === 'frost'
+    ? 'min-h-7'
+    : 'min-h-6',
+  props.size === 'md' ? 'px-3 text-xs' : 'px-2.5 text-xs',
+]);
 </script>
 
 <template>
-  <span
-    class="inline-flex max-w-full items-center gap-1 rounded-full border font-semibold"
+  <Badge
+    :is-shrinkable="props.shrinkable && !props.wrap"
+    class="inline-flex h-auto max-w-full items-center gap-1 rounded-full border font-semibold"
     :class="[
       ToneClass[props.tone],
       sizeClass,
-      props.shrinkable ? 'min-w-0 shrink' : 'shrink-0',
+      !props.shrinkable && 'shrink-0',
       props.wrap ? 'py-0.5 whitespace-normal' : 'truncate whitespace-nowrap',
     ]"
     v-bind="{ 'data-tone': props.tone }"
   >
     <slot></slot>
-  </span>
+  </Badge>
 </template>

@@ -1,10 +1,12 @@
 import { differenceInMonths } from '@wow-two-beta/fe/foundation/datetime';
 import type {
   RunModel,
+  SourceAttentionModel,
   SourceHarvestModel,
   SourceHarvestStatus,
   SourceOverviewModel,
   SourceOverviewState,
+  SourceStageSummaryModel,
 } from '../../contracts';
 
 /**
@@ -12,9 +14,12 @@ import type {
  * lane, tenant, container, scope names — is turned into one of these before it reaches the screen.
  */
 
-/** The tint of a pill or badge; `glass` and `glassSuccess` sit on a blurred panel over an image. */
+/**
+ * The tint of a pill or badge. On a card it follows where the pill sits: `glass` and `glassSuccess` on the photo,
+ * `frost` on the blurred panel.
+ */
 export type PillTone =
-  'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'dashed' | 'outline' | 'glass' | 'glassSuccess';
+  'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'dashed' | 'outline' | 'glass' | 'glassSuccess' | 'frost';
 
 /** How a source is read, as its icon shows it. */
 export type ReadMethod = 'site' | 'telegram' | 'instagram' | 'social' | 'branch';
@@ -27,6 +32,44 @@ const time = new Intl.DateTimeFormat(Locale, { hour: '2-digit', minute: '2-digit
 const dayMonth = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short' });
 const trendDayMonth = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** The lowercase labels in a source's reading and harvest controls. */
+export const SourceControlLabels = {
+  Off: 'off',
+  On: 'on',
+  RunNow: 'run now',
+  LastHarvest: 'last harvest',
+  LastSuccessfulHarvest: 'last successful harvest',
+  NextScheduledRun: 'next scheduled run',
+  NoHarvestYet: 'no harvest yet',
+  NotScheduled: 'not scheduled',
+  Scheduled: 'scheduled',
+  Due: 'due',
+  Queued: 'queued',
+  Running: 'running',
+  ChangeFailed: "couldn't change",
+  StartFailed: "couldn't start",
+  StopFailed: "couldn't stop",
+} as const;
+
+/** One fact of a stacked tooltip, one per line: a `muted` line names the control's action, a `warning` or `danger` one a
+ * run that did not succeed. */
+export interface TipLine {
+  text: string;
+  tone?: 'muted' | 'warning' | 'danger';
+}
+
+/** Each tooltip line tone's text colour. */
+export const TipLineClass: Record<NonNullable<TipLine['tone']>, string> = {
+  muted: 'text-muted-foreground',
+  warning: 'text-warning',
+  danger: 'text-destructive',
+};
+
+/** A stacked tooltip as plain text, one fact per line: its `content`, which the `content` slot draws as lines. */
+export function tipText(lines: readonly TipLine[]) {
+  return lines.map(({ text }) => text).join('\n');
+}
 
 /** Parses an instant, or nothing for a missing or unreadable one. @internal */
 function instant(value?: string) {
@@ -43,6 +86,11 @@ function sameDay(a: Date, b: Date) {
 /** Counts a noun: `1 source`, `3 sources`. */
 export function plural(count: number, word: string, many = `${word}s`) {
   return `${count} ${count === 1 ? word : many}`;
+}
+
+/** The venue and city stated in a harvested post. */
+export function sourcePostPlace(venue?: string, city?: string) {
+  return [...new Set([venue?.trim(), city?.trim()].filter(Boolean))].join(' · ');
 }
 
 /** A time of day for today (`13:12`), else the day and time (`9 Nov 13:12`). */
@@ -105,12 +153,19 @@ export function agoOf(value?: string, now = new Date()) {
   return age === 'just now' || age === '—' ? age : `${age} ago`;
 }
 
+/** When SCFD last updated its stored copy of a post, only when that came more than a minute after it first took it. */
+export function updatedAtOf(firstSeenAt?: string, lastChangedAt?: string) {
+  const first = instant(firstSeenAt);
+  const last = instant(lastChangedAt);
+  return first && last && last.getTime() - first.getTime() > 60_000 ? lastChangedAt : undefined;
+}
+
 /** A harvest's next scheduled time, rounded up to the next minute, hour or day. */
 export function nextHarvestWords(value?: string, now = new Date(), compact = false) {
   const due = instant(value);
-  if (!due) return compact ? 'Not scheduled' : 'No harvest scheduled';
+  if (!due) return compact ? SourceControlLabels.NotScheduled : 'No harvest scheduled';
   const remaining = due.getTime() - now.getTime();
-  if (remaining <= 0) return compact ? 'Due' : 'Next harvest due';
+  if (remaining <= 0) return compact ? SourceControlLabels.Due : 'Next harvest due';
   const minutes = Math.ceil(remaining / 60_000);
   const prefix = compact ? '' : 'Next harvest in ';
   if (minutes < 60) return `${prefix}${minutes} min`;
@@ -291,18 +346,23 @@ export function statusWords(status: SourceHarvestStatus | RunModel['status']) {
  * outcomes such as `partial` or `failed`.
  */
 export function lastHarvestText(harvest?: SourceHarvestModel, now = new Date()) {
-  if (!harvest) return 'no harvest yet';
+  if (!harvest) return SourceControlLabels.NoHarvestYet;
   if (harvest.status === 'running') return 'harvesting now';
   if (harvest.status === 'queued') return 'harvest queued';
   const found = `${agoOf(harvest.at, now)} · ${harvest.newPosts ? `+${harvest.newPosts}` : '0'} new · ${harvest.found} found`;
   return harvest.status === 'completed' ? found : `${found} · ${statusWords(harvest.status)}`;
 }
 
-/** How the last harvest ended, when it stopped short: `partial · page limit`; nothing for a clean one. */
+/**
+ * How the last harvest ended, when it stopped short: `partial · page limit`; nothing for a clean one. A reason that
+ * says the same as the status (`cancelled · cancelled`) is dropped.
+ */
 export function lastHarvestNote(harvest?: SourceHarvestModel) {
   if (!harvest || harvest.status === 'completed' || harvest.status === 'running' || harvest.status === 'queued')
     return '';
-  return [statusWords(harvest.status), harvest.reason ? codeWords(harvest.reason) : ''].filter(Boolean).join(' · ');
+  const status = statusWords(harvest.status);
+  const reason = harvest.reason ? codeWords(harvest.reason) : '';
+  return [status, reason.toLowerCase() === status.toLowerCase() ? '' : reason].filter(Boolean).join(' · ');
 }
 
 /** The last-harvest pill uses a dashed border when nothing was harvested yet. */
@@ -468,4 +528,202 @@ export function imageSrcOf(value?: string) {
   } catch {
     return undefined;
   }
+}
+
+/** The Overview's lines that stand alone: the healthy attention line, the worker row and the load states. */
+export const OverviewWords = {
+  NothingNeedsYou: 'Nothing needs you · no failures, pauses or refusals in 7 days',
+  WorkerOff: 'The harvest worker is off on this server · queued runs wait',
+  Checking: 'Checking what needs you…',
+  SummaryFailed: 'Could not check what needs you.',
+  SummaryUnavailable: 'This server does not report what needs you.',
+  Retry: 'Retry',
+  LoadingSections: 'Loading sections…',
+  SectionsFailed: 'Could not load the sections.',
+  NoSections: 'No section has a stage to run',
+  NotRunYet: 'Not run yet',
+  OpenInPipelines: 'Open in Pipelines',
+  ShowFewer: 'Show fewer',
+} as const;
+
+/** The name a severity glyph reads to a screen reader. */
+export const SeverityWords = { danger: 'Problem', warning: 'Warning' } as const;
+
+/** The link an attention row ends with: the tab that owns the problem. */
+export const AttentionTabWords = { pipelines: 'Pipelines', activity: 'Activity', settings: 'Settings' } as const;
+
+/** The fold under the Pipelines panel's first rows: `2 more`. */
+export function moreSectionsWords(count: number) {
+  return `${count} more`;
+}
+
+/** A span in compact units: `5 min`, `2 h 10 min`, `3 d`; whole days drop their hours. @internal */
+function spanWords(minutes: number, withMinutes = true) {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) {
+    const rest = minutes % 60;
+    return `${Math.floor(minutes / 60)} h${withMinutes && rest ? ` ${rest} min` : ''}`;
+  }
+  return `${Math.floor(minutes / 1440)} d`;
+}
+
+/** How long ago something was, compact: `just now`, `5 min`, `3 h`, `2 d`. */
+export function shortAgeOf(value?: string, now = new Date()) {
+  const date = instant(value);
+  if (!date) return '—';
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  return minutes < 1 ? 'just now' : spanWords(minutes, false);
+}
+
+/** How long until something is due, rounded up to the next minute: `in 5 min`, `in 2 h 10 min`, `in 3 d`. */
+export function dueInWords(value?: string, now = new Date()) {
+  const date = instant(value);
+  if (!date) return undefined;
+  return `in ${spanWords(Math.max(1, Math.ceil((date.getTime() - now.getTime()) / 60_000)))}`;
+}
+
+/** A schedule's interval, compact: `PT5M` reads `5 min`, `PT90M` `1 h 30 min`, `P1D` `1 d`; nothing for none. */
+export function cadenceWords(every?: string) {
+  const minutes = minutesOf(every);
+  if (!minutes) return undefined;
+  if (minutes < 1) return `${Math.round(minutes * 60)} s`;
+  const whole = Math.round(minutes);
+  const days = Math.floor(whole / 1440);
+  const hours = Math.floor((whole % 1440) / 60);
+  const rest = whole % 60;
+  return [days ? `${days} d` : '', hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
+}
+
+/** A stage's next run as its cell reads it, and the tone it takes. */
+export interface StageNextWords {
+  readonly text: string;
+  readonly tone: 'default' | 'muted' | 'warning';
+}
+
+/**
+ * When a stage runs next: `in 2 h 10 min`; `overdue 3 d` in the warning tone; `due now` once its time has come;
+ * `on demand`, muted, without a schedule. A past time is never shown as a bare clock.
+ */
+export function stageNextWords(
+  stage: Pick<SourceStageSummaryModel, 'mode' | 'nextDueAt' | 'overdue'>,
+  now = new Date(),
+): StageNextWords {
+  if (stage.mode !== 'scheduled') return { text: 'on demand', tone: 'muted' };
+  const due = instant(stage.nextDueAt);
+  if (stage.overdue) {
+    const late = due ? Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000)) : 0;
+    return { text: late ? `overdue ${spanWords(late, false)}` : 'overdue', tone: 'warning' };
+  }
+  if (!due) return { text: SourceControlLabels.Scheduled, tone: 'muted' };
+  if (due.getTime() <= now.getTime()) return { text: 'due now', tone: 'default' };
+  return { text: dueInWords(stage.nextDueAt, now)!, tone: 'default' };
+}
+
+/**
+ * Why a run stopped, only when that says more than its status: a `cancelled` run's `cancelled` reason is dropped, and
+ * a `partial` run's `page_limit` reads `page limit`.
+ */
+export function distinctReasonWords(status: SourceHarvestStatus | RunModel['status'], reason?: string) {
+  const words = reasonWords(reason);
+  return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
+}
+
+/** What a stage's run found, in its own terms: links found, new posts of those found, or posts processed. @internal */
+function stageFoundWords(kind: SourceStageSummaryModel['kind'] | undefined, run: SourceHarvestModel) {
+  if (kind === 'discover') return `${run.found} found`;
+  if (kind === 'process') return `${run.newPosts} processed`;
+  return `${run.newPosts} new · ${run.found} found`;
+}
+
+/**
+ * A stage cell's stacked tooltip, one fact per line: the stage, the full date of its active or last run, how that
+ * ended and what it found, the harvest backlog, then the action hint in muted text.
+ */
+export function stageTipLines(label: string, stage: SourceStageSummaryModel | undefined, hint?: string): TipLine[] {
+  const run = stage?.activeRun ?? stage?.lastRun;
+  const lines: TipLine[] = [{ text: label }];
+  if (!run) lines.push({ text: OverviewWords.NotRunYet });
+  else {
+    const reason = distinctReasonWords(run.status, run.reason);
+    const status = statusWords(run.status);
+    lines.push({ text: dateTimeOf(run.at) });
+    lines.push({
+      text: [status.charAt(0).toUpperCase() + status.slice(1), reason].filter(Boolean).join(' · '),
+      ...(run.status === 'failed'
+        ? { tone: 'danger' as const }
+        : ['cancelled', 'interrupted'].includes(run.status)
+          ? { tone: 'warning' as const }
+          : {}),
+    });
+    if (!stage?.activeRun && (run.status === 'completed' || run.status === 'partial' || run.newPosts || run.found))
+      lines.push({ text: stageFoundWords(stage?.kind, run) });
+  }
+  if (stage?.pending) lines.push({ text: `${stage.pending} waiting for a harvest` });
+  if (hint) lines.push({ text: hint, tone: 'muted' });
+  return lines;
+}
+
+/** What a section's followers read: `2 subscribers`. */
+export function followerWords(count: number) {
+  return plural(count, 'subscriber');
+}
+
+/** The Pipelines panel's line for a source whose every stage waits for an operator. */
+export function onDemandWords(sections: number) {
+  return `No automatic runs · ${plural(sections, 'section')} on demand`;
+}
+
+/** How a stage's last run ended, as the attention row says it. @internal */
+const StoppedWords: Readonly<Record<string, string>> = {
+  failed: 'failed',
+  cancelled: 'was cancelled',
+  interrupted: 'was interrupted',
+  partial: 'stopped short',
+};
+
+/** What an attention row's fact names: its section, its stage, that stage's last status and its backlog. */
+export interface AttentionNames {
+  readonly section?: string;
+  readonly stage?: string;
+  readonly status?: SourceHarvestStatus | RunModel['status'];
+  readonly pending?: number;
+}
+
+/**
+ * One problem in one line: `Discover failed in Concerts · rate limited`, `3 failures in a row`, `The host is paused ·
+ * rate limited`. A reason that says the same as the status is dropped.
+ */
+export function attentionFact(row: SourceAttentionModel, names: AttentionNames = {}) {
+  const where = names.section ? ` in ${names.section}` : '';
+  const stage = names.stage ?? 'A stage';
+  const why = (reason?: string) => (reason ? ` · ${reason}` : '');
+  const count = row.count ?? 1;
+  switch (row.kind) {
+    case 'stageFailed': {
+      const status = names.status ?? (row.severity === 'danger' ? 'failed' : undefined);
+      const verb = (status && StoppedWords[status]) ?? 'stopped';
+      return `${stage} ${verb}${where}${why(status ? distinctReasonWords(status, row.reason) : reasonWords(row.reason))}`;
+    }
+    case 'stageOverdue':
+      return `${stage} is overdue${where}`;
+    case 'backlog':
+      return `${names.stage ?? 'Harvest'} backlog${where} · ${row.count ?? names.pending ?? 0} waiting`;
+    case 'consecutiveFailures':
+      return `${plural(count, 'failure')} in a row`;
+    case 'hostPaused':
+      return `The host is paused${why(row.reason && outcomeWords(row.reason))}`;
+    case 'refusal':
+      return `The host refused a read${why(row.reason && outcomeWords(row.reason))}`;
+    case 'runsNeedAttention':
+      return `${plural(count, 'run')} ${count === 1 ? 'needs' : 'need'} attention`;
+    default:
+      return codeWords(String(row.kind));
+  }
+}
+
+/** An attention row's age: `3 h` ago, or `for 1 h 40 min` while a pause lasts; nothing without a time. */
+export function attentionAgeOf(value?: string, now = new Date()) {
+  const date = instant(value);
+  if (!date) return undefined;
+  return date.getTime() > now.getTime() ? `for ${dueInWords(value, now)!.slice(3)}` : shortAgeOf(value, now);
 }

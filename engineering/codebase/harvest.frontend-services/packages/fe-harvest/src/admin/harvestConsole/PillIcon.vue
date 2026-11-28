@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { Group } from 'lucide-vue-next';
 import { Glyphs, type GlyphName } from './PostGlyphs';
 
 /** A line glyph at the start of a pill; decorative, as the pill's text names what it shows. */
 defineOptions({ name: 'PillIcon' });
 const props = withDefaults(defineProps<{ name: GlyphName | 'group'; size?: number }>(), { size: 13 });
+const sourceGroupGlyph = 'M8 3h8v6H8zM2 15h8v6H2zM14 15h8v6h-8zM12 9v3M6 15v-3h12v3';
 </script>
 
 <template>
-  <Group v-if="props.name === 'group'" :size="props.size" class="shrink-0" aria-hidden="true" />
   <svg
-    v-else
     :width="props.size"
     :height="props.size"
     viewBox="0 0 24 24"
@@ -22,6 +20,6 @@ const props = withDefaults(defineProps<{ name: GlyphName | 'group'; size?: numbe
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path :d="Glyphs[props.name]" />
+    <path :d="props.name === 'group' ? sourceGroupGlyph : Glyphs[props.name]" />
   </svg>
 </template>

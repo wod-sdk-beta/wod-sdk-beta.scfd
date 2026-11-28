@@ -6,7 +6,7 @@ import HarvestPill from './HarvestPill.vue';
 import LastHarvestPill from './LastHarvestPill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
-import PillIcon from './PillIcon.vue';
+import SourceMethodIcon from './SourceMethodIcon.vue';
 import { sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
 import { readMethodOf } from './SourceWords';
 
@@ -29,7 +29,7 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
       <Tooltip :content="props.source.name" :open-delay="200">
         <ConsoleLink
           :to="{ kind: 'source', id: props.source.sourceId }"
-          class="min-w-0 flex-1 truncate text-[15px] font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+          class="min-w-0 flex-1 truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
         >
           {{ props.source.name }}
         </ConsoleLink>
@@ -40,7 +40,7 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">
-        <PillIcon :name="readMethodOf(props.source.family)" />
+        <SourceMethodIcon :method="readMethodOf(props.source.family)" />
         {{ sourceTypeLabel(props.source.family) }}
       </span>
       <span v-if="props.source.handle !== props.source.name" class="min-w-0 truncate">{{ props.source.handle }}</span>
