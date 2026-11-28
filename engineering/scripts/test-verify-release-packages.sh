@@ -8,17 +8,17 @@ trap 'rm -rf "$fixture"' EXIT
 repo="$fixture/repo"
 artifacts="$fixture/artifacts"
 content="$fixture/content"
-version=10.0.5-beta
-core=10.0.113-beta
+version=11.0.1-beta
+core=11.0.1-beta
 commit=0123456789012345678901234567890123456789
 assembly=WoW.Two.Sdk.Beta.Be.Harvest.Module
 id=WoW2.Sdk.Beta.Be.Harvest.Module
-mkdir -p "$repo/engineering/codebase/harvest.backend-services/packages/Module" "$artifacts" "$content/lib/net10.0"
+mkdir -p "$repo/engineering/codebase/harvest.backend-services/packages/Module" "$artifacts" "$content/lib/net11.0"
 git -C "$repo" init -q
 touch "$repo/engineering/codebase/harvest.backend-services/packages/Module/$assembly.csproj"
 printf '<Project><BackendSdkVersion>%s</BackendSdkVersion></Project>\n' "$core" \
   > "$repo/engineering/codebase/harvest.backend-services/Directory.Packages.props"
-touch "$content/README.md" "$content/lib/net10.0/$assembly.dll" "$artifacts/$id.$version.snupkg"
+touch "$content/README.md" "$content/lib/net11.0/$assembly.dll" "$artifacts/$id.$version.snupkg"
 
 pack() { # pack <core-version> <family-version>
   cat > "$content/$id.nuspec" <<XML
@@ -27,10 +27,10 @@ pack() { # pack <core-version> <family-version>
   <id>$id</id><version>$version</version>
   <license type="expression">MIT</license>
   <repository type="git" commit="$commit" />
-  <dependencies><group targetFramework="net10.0">
+  <dependencies><group targetFramework="net11.0">
     <dependency id="WoW2.Sdk.Beta.Be" version="$1" />
     <dependency id="WoW2.Sdk.Beta.Be.Harvest.Abstractions" version="$2" />
-    <dependency id="WoW2.Sdk.Beta.Be.Identity.Auth" version="10.0.30-beta" />
+    <dependency id="WoW2.Sdk.Beta.Be.Identity.Auth" version="11.0.0-beta" />
   </group></dependencies>
 </metadata></package>
 XML
@@ -45,7 +45,7 @@ pack "$core" "$version"
 verify > "$fixture/result" 2>&1 || { cat "$fixture/result"; exit 1; }
 echo 'ok   independent Identity.Auth version is not a Harvest family dependency'
 
-pack "$core" 10.0.4-beta
+pack "$core" 11.0.0-beta
 if verify > "$fixture/result" 2>&1; then
   echo 'FAIL mismatched Harvest family dependency was accepted' >&2
   exit 1
@@ -53,7 +53,7 @@ fi
 grep -Fq "a family dependency is not at $version" "$fixture/result"
 echo 'ok   mismatched Harvest family dependency is rejected'
 
-pack 10.0.112-beta "$version"
+pack 11.0.0-beta "$version"
 if verify > "$fixture/result" 2>&1; then
   echo 'FAIL mismatched core dependency was accepted' >&2
   exit 1

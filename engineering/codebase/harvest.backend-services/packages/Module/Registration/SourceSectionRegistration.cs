@@ -17,6 +17,7 @@ internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable
     {
         if (!adapters.Any(adapter => adapter is ISourceSectionCatalog))
             return;
+
         // A source the instance turned off is skipped: staging adds dormant pipelines to it, and nothing of it changes while it is off.
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(ct);
         var sources = await db.Sources.AsNoTracking().Where(row => row.State == SourceState.Active
@@ -25,8 +26,9 @@ internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable
         {
             if (PassiveSections(row.ToModel(null)).Count == 0)
                 continue;
+
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            SourceRow? current = await db.Sources.FromSqlInterpolated(
+            SourceRow? current = await RelationalQueryableExtensions.FromSql(db.Sources,
                 $"SELECT * FROM harvest_sources WHERE id = {row.Id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
             if (current is { State: SourceState.Active })
                 await StageAsync(current.ToModel(null), ct);
@@ -40,9 +42,12 @@ internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable
     {
         if (source.Permission == SourcePermission.Denied)
             return;
+
         var sections = PassiveSections(source);
+
         if (sections.Count == 0)
             return;
+
         var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
         var address = SourceAddress.Resolve(source, descriptor)
             ?? throw new InvalidOperationException("The adapter's source address is invalid.");
@@ -59,10 +64,13 @@ internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable
                 throw new InvalidOperationException("The adapter's section must be on the registered source host.");
             if (!urls.Add(section.Url.TrimEnd('/')))
                 continue;
+
             var scope = new PipelineScope { Url = section.Url, RestrictToPath = section.RestrictToPath };
             var (key, error) = RegistrationRules.CanonicalScopeKey(scope);
+
             if (error is not null)
                 throw new InvalidOperationException(error.Message);
+
             db.Pipelines.Add(new PipelineRow
             {
                 Id = Guid.CreateVersion7(now), ContainerId = source.ContainerId, SourceId = source.Id,
