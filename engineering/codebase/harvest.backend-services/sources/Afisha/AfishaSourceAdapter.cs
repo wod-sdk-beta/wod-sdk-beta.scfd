@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
@@ -10,8 +9,6 @@ namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha;
 /// <summary>Declares Afisha's public category, article and known-link check steps.</summary>
 public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
 {
-    private static readonly TimeZoneInfo LocalTime = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
-
     /// <inheritdoc />
     public SourceConfigurationModel DescribeConfiguration(SourceModel source)
     {
@@ -25,9 +22,6 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationPr
             [
                 new(SourcePostFilterKeys.PublisherCategory, "Publisher category",
                     [.. AfishaUrls.Sections.Select(section => new SourcePostFilterOption(section.Key, section.Value))]),
-                new(SourcePostFilterKeys.EventTiming, "Event timing",
-                    [new("upcoming", "Upcoming"), new("ongoing", "Ongoing"), new("finished", "Finished"),
-                        new("endUnknown", "End unknown"), new("undated", "Undated")]),
             ],
         };
     }
@@ -52,35 +46,8 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationPr
             string category = url.Segments[2].TrimEnd('/');
             return AfishaUrls.Sections.ContainsKey(category) ? category : null;
         }
-        if (key != SourcePostFilterKeys.EventTiming || post.Kind != PostKind.Event)
-            return null;
-        var end = CalendarBoundary(post.EndsAt, end: true);
-        if (end <= asOf)
-            return "finished";
-        if (CalendarBoundary(post.StartsAt, end: false) is not { } start)
-            return "undated";
-        if (start > asOf)
-            return "upcoming";
-        return end is null ? "endUnknown" : "ongoing";
-    }
 
-    private static DateTimeOffset? CalendarBoundary(string? value, bool end)
-    {
-        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-        {
-            if (date.Year is 1 or 9999) return null;
-            if (end) date = date.AddDays(1);
-            var midnight = date.ToDateTime(TimeOnly.MinValue);
-            return new DateTimeOffset(midnight, LocalTime.GetUtcOffset(midnight));
-        }
-        if (value is not { Length: >= 16 } || value[10] != 'T')
-            return null;
-        var time = value[11..];
-        if (time.EndsWith("Z", StringComparison.OrdinalIgnoreCase) || time.Contains('+') || time.Contains('-'))
-            return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant) ? instant : null;
-        if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local) || local.Year is 1 or 9999)
-            return null;
-        return new DateTimeOffset(local, LocalTime.GetUtcOffset(local));
+        return null;
     }
 
     /// <inheritdoc />
@@ -99,6 +66,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationPr
     public AdapterDescriptor Describe(SourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
+
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(2) };
         return new AdapterDescriptor
         {

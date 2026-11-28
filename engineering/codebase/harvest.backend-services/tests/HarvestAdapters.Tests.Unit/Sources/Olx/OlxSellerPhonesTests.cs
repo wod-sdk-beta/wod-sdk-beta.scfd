@@ -42,6 +42,37 @@ public sealed class OlxSellerPhonesTests
 
         post.Contacts.Should().BeEmpty();
         post.FieldSources.Should().NotContainKey("contacts");
+        capture.Warnings.Should().NotContain("phone_reveal_required");
+    }
+
+    [Fact]
+    public async Task Read_ShouldKeepTheListing_WhenThePhoneRequiresManualReveal()
+    {
+        const string sellerPanel = """
+            <div data-testid="phones-container"><button data-testid="show-phone">Показать</button></div>
+            """;
+        Capture capture = Value(await new OlxCaptureReader().ReadAsync(
+            Document(Page("Rustam", "", "A listing with a gated phone.", sellerPanel)))).Captures.Single();
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+
+        post.Title.Should().Be("Oak desk");
+        post.Contacts.Should().BeEmpty();
+        post.Flags.Should().Contain("source_warning:phone_reveal_required");
+    }
+
+    [Fact]
+    public async Task Read_ShouldKeepAPublishedPhoneFromTheSellerPanel()
+    {
+        const string sellerPanel = """
+            <div data-testid="phones-container"><a href="tel:+998901234567">Call</a></div>
+            <footer><a href="tel:+998937654321">Support</a></footer>
+            """;
+        Capture capture = Value(await new OlxCaptureReader().ReadAsync(
+            Document(Page("Rustam", "", "A listing with a public phone.", sellerPanel)))).Captures.Single();
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+
+        post.Contacts.Should().ContainSingle().Which.Value.Should().Be("+998901234567");
+        capture.Warnings.Should().NotContain("phone_reveal_required");
     }
 
     [Theory]
@@ -56,11 +87,11 @@ public sealed class OlxSellerPhonesTests
         updated.ContentProjection.Should().NotBe(original.ContentProjection);
     }
 
-    private static string Page(string seller, string parameters, string description) =>
+    private static string Page(string seller, string parameters, string description, string sellerPanel = "") =>
         "<html lang='ru'><div data-testid='offer_title'><h4>Oak desk</h4></div>"
         + "<div data-testid='ad_description'><h3>Description</h3><div>" + description + "</div></div>"
         + "<div data-testid='ad-price-container'><h3>700 USD</h3></div><h4 data-testid='user-profile-user-name'>" + seller + "</h4>"
-        + "<div data-testid='ad-parameters-container'>" + parameters + "</div></html>";
+        + "<div data-testid='ad-parameters-container'>" + parameters + "</div>" + sellerPanel + "</html>";
 
     private static FetchedDocument Document(string html) => new()
     {

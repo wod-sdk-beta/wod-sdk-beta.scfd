@@ -15,6 +15,11 @@ internal sealed class ApiSourceOverviewBroker(HttpClient http) : ISourceOverview
             $"{SourceRouteConstants.Overview}?{RegistrationRouteConstants.ContainerIdParameter}={containerId}", null, cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default) =>
+        HarvestDataHttp.SendAsync<SourceSummaryModel>(http, HttpMethod.Get,
+            $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.Summary}", null, cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<SourcePostModel>>> ListSourcePostsAsync(Guid sourceId, int limit = SourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default) =>
         HarvestDataHttp.SendAsync<IReadOnlyList<SourcePostModel>>(http, HttpMethod.Get,
             $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.Posts}?{SourceRouteConstants.LimitParameter}={limit}", null, cancellationToken);
@@ -28,17 +33,9 @@ internal sealed class ApiSourceOverviewBroker(HttpClient http) : ISourceOverview
     public Task<Result<SourceProcessedPage>> QuerySourceProcessedAsync(Guid sourceId, SourceProcessedQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var parameters = new List<string> { $"{SourceRouteConstants.LimitParameter}={query.Limit}" };
-        if (query.EntityType is { } type)
-            parameters.Add($"{SourceRouteConstants.EntityTypeParameter}={Uri.EscapeDataString(type)}");
-        if (query.Verdict is { } verdict)
-            parameters.Add($"{SourceRouteConstants.VerdictParameter}={verdict.ToString().ToLowerInvariant()}");
-        if (query.Extracted is { } extracted)
-            parameters.Add($"{SourceRouteConstants.ExtractedParameter}={(extracted ? "true" : "false")}");
-        if (query.Cursor is { } cursor)
-            parameters.Add($"{SourceRouteConstants.CursorParameter}={Uri.EscapeDataString(cursor)}");
-        return HarvestDataHttp.SendAsync<SourceProcessedPage>(http, HttpMethod.Get,
-            $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.Processed}?{string.Join('&', parameters)}", null, cancellationToken);
+
+        return HarvestDataHttp.SendAsync<SourceProcessedPage>(http, HttpMethod.Post,
+            $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.ProcessedQuery}", query, cancellationToken);
     }
 
     /// <inheritdoc />

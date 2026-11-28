@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
@@ -26,17 +27,26 @@ internal sealed partial class ModuleSourceOverviewBroker
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (SourceProcessedQueryRules.Check(sourceId, query, out var after) is { } invalid)
-            return Result<SourceProcessedPage>.Fail(invalid);
-        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
+        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
+            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourceProcessedPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
-        var (rows, total) = await ReadProcessedRowsAsync(source, query, after, null, query.Limit + 1, cancellationToken);
-        var page = rows.Take(query.Limit).ToList();
-        var attempts = await AttemptsAsync(page, cancellationToken);
-        var items = page.Select(row => Priced(row, attempts)).ToList();
-        var next = rows.Count > query.Limit ? SourceProcessedQueryRules.Cursor(sourceId, query, items[^1]) : null;
-        return Result<SourceProcessedPage>.Ok(new SourceProcessedPage(items, next, total));
+        var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source)) as ISourceConfigurationProvider;
+        var started = SourceProcessedQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
+
+        if (started is Result<SourceProcessedQuerySelection>.Failure { Error: var error })
+            return Result<SourceProcessedPage>.Fail(error);
+
+        var selection = ((Result<SourceProcessedQuerySelection>.Success)started).Value;
+        var rows = await ReadProcessedRowsAsync(source, null, query.Search?.Trim() ?? "", cancellationToken);
+        foreach (var (row, hit) in rows)
+            selection.Add(row.Post, hit);
+
+        var page = selection.Complete();
+        var byId = rows.ToDictionary(entry => entry.Row.Post.PostId, entry => entry.Row);
+        var shown = page.Items.Select(post => byId[post.PostId]).ToList();
+        var attempts = await AttemptsAsync(shown, cancellationToken);
+        return Result<SourceProcessedPage>.Ok(page with { Items = [.. shown.Select(row => Priced(row, attempts))] });
     }
 
     /// <inheritdoc />
@@ -46,11 +56,13 @@ internal sealed partial class ModuleSourceOverviewBroker
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<SourceProcessedPostDetailsModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
-        var (rows, _) = await ReadProcessedRowsAsync(source, new SourceProcessedQuery(), null, postId, 1, cancellationToken);
+        var rows = await ReadProcessedRowsAsync(source, postId, "", cancellationToken);
+
         if (rows.Count == 0)
             return Result<SourceProcessedPostDetailsModel>.Fail(SourceProcessedQueryRules.PostNotFound(sourceId, postId));
-        var row = rows[0];
-        var post = Priced(row, await AttemptsAsync(rows, cancellationToken));
+
+        var row = rows[0].Row;
+        var post = Priced(row, await AttemptsAsync([row], cancellationToken));
         var passes = new List<ProcessedPassModel>
         {
             new()
@@ -65,36 +77,30 @@ internal sealed partial class ModuleSourceOverviewBroker
                 Pass = extraction.UseCase, Status = extraction.Status, Error = extraction.Error,
                 InferenceId = row.ExtractionInference?.InferenceId, Answer = extraction.Answer,
             });
+
         return Result<SourceProcessedPostDetailsModel>.Ok(new SourceProcessedPostDetailsModel
         {
             Post = post, Evidence = EvidenceOf(post.Extraction?.UseCase, row.ExtractionAnswer), Passes = passes,
         });
     }
 
-    /// <summary>Runs <see cref="ProcessedSql"/> for a source: the filtered, paged posts, or the one post named, and the
-    /// total over the filters.</summary>
-    private async Task<(List<ProcessedRow> Rows, int Total)> ReadProcessedRowsAsync(SourceModel source, SourceProcessedQuery query,
-        (DateTimeOffset At, Guid PostId)? after, Guid? only, int limit, CancellationToken cancellationToken)
+    /// <summary>Runs <see cref="ProcessedSql"/> for a source: every processed post, or the one post named, each with
+    /// whether its title or text holds the search. The general filter set pages them.</summary>
+    private async Task<List<(ProcessedRow Row, bool Hit)>> ReadProcessedRowsAsync(SourceModel source, Guid? only, string search,
+        CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = PostSql.Command(connection, null, ProcessedSql,
-            ("source", source.Id), ("container", source.ContainerId), ("type", query.EntityType ?? ""),
-            ("verdict", query.Verdict?.ToString().ToLowerInvariant() ?? ""), ("extracted", (object?)query.Extracted),
-            ("after", after.HasValue), ("at", after?.At ?? DateTimeOffset.MinValue), ("post", after?.PostId ?? Guid.Empty),
-            ("only", (object?)only), ("limit", limit), ("tagsCase", PostTagsConstants.UseCase),
+            ("source", source.Id), ("container", source.ContainerId), ("search", search),
+            ("only", (object?)only), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"));
-        command.Parameters["extracted"].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Boolean;
         command.Parameters["only"].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid;
-        var rows = new List<ProcessedRow>();
-        var total = 0;
+        var rows = new List<(ProcessedRow, bool)>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-        {
-            total = reader.GetInt32(39);
-            if (!reader.IsDBNull(0))
-                rows.Add(ReadProcessed(reader));
-        }
-        return (rows, total);
+            rows.Add((ReadProcessed(reader), reader.GetBoolean(41)));
+
+        return rows;
     }
 
     /// <summary>Returns the row's post with each answer priced from the inference log.</summary>
@@ -109,7 +115,7 @@ internal sealed partial class ModuleSourceOverviewBroker
 
     /// <summary>Selects the source's surviving posts with a completed tags answer: the answer about the current title
     /// and text, else the newest completed one; and the extraction of
-    /// the tagged type about that answer's content. The total row (all nulls but the count) comes last.</summary>
+    /// the tagged type about that answer's content, newest first seen first.</summary>
     private static readonly string ProcessedSql = $"""
         WITH candidates AS (
             SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,
@@ -120,7 +126,11 @@ internal sealed partial class ModuleSourceOverviewBroker
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
                      WITH ORDINALITY m(value,position)
                  LEFT JOIN harvest_source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
-                 WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url
+                 WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
+                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM harvest_post_links g
+                    WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END AS gone_at,
+                (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
+                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0) AS hit
             FROM harvest_posts p
             JOIN LATERAL (
                 SELECT l.url,l.locale FROM harvest_post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
@@ -143,6 +153,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                  LEFT JOIN harvest_taxonomy_nodes n ON n.key=d->>'node')::text AS t_domains,
                 t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
                 t.prompt_version AS t_prompt,t.inference_id AS t_inference,t.created_at AS t_at,t.revision AS t_revision,
+                t.prompt_hash AS t_prompt_hash,
                 e.use_case,e.status AS e_status,e.error AS e_error,e.role,e.answer::text AS e_answer,e.flags::text AS e_flags,
                 e.model AS e_model,e.prompt_version AS e_prompt,e.inference_id AS e_inference,e.updated_at AS e_at,
                 e.revision AS e_revision
@@ -156,21 +167,12 @@ internal sealed partial class ModuleSourceOverviewBroker
                     AND e.use_case=CASE t.entity_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
                 ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
             ) e ON true
-            WHERE (@type='' OR t.entity_type=@type)
-                AND (@verdict='' OR lower(c.classification->>'verdict')=@verdict)
-                AND (@extracted IS NULL OR (e.status IS NOT DISTINCT FROM 'done')=@extracted)
         )
-        SELECT * FROM (
-            SELECT id,revision,first_seen_at,title,url,classification::text,t_status,t_error,t_current,entity_type,t_domains,
-                topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
-                use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
-                kind,state,posted_at,language,pipeline_id,image_url,(SELECT count(*) FROM processed)::int
-            FROM processed WHERE NOT @after OR (first_seen_at,id)<(@at,@post)
-            ORDER BY first_seen_at DESC,id DESC LIMIT @limit
-        ) page
-        UNION ALL
-        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,
-            NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,(SELECT count(*) FROM processed)::int
+        SELECT id,revision,first_seen_at,title,url,classification::text,t_status,t_error,t_current,entity_type,t_domains,
+            topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
+            use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
+            kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash,hit
+        FROM processed ORDER BY first_seen_at DESC,id DESC
         """;
 
     private static ProcessedRow ReadProcessed(NpgsqlDataReader reader)
@@ -179,6 +181,8 @@ internal sealed partial class ModuleSourceOverviewBroker
         int? Number(int index) => reader.IsDBNull(index) ? null : reader.GetInt32(index);
         Guid? Id(int index) => reader.IsDBNull(index) ? null : reader.GetGuid(index);
 
+        var rule = Text(40) is { } hash && hash.StartsWith(PostTagsConstants.RuleHashPrefix, StringComparison.Ordinal)
+            ? hash[PostTagsConstants.RuleHashPrefix.Length..] : null;
         var tags = new ProcessedTagsModel
         {
             Status = reader.GetString(6),
@@ -192,7 +196,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             TitleEn = Text(14),
             Confidence = reader.IsDBNull(15) ? null : reader.GetDecimal(15),
             Flags = Flags(reader.GetString(16)),
-            Answer = Answer(Text(17), Number(18), reader.GetFieldValue<DateTimeOffset>(20)),
+            Answer = Answer(Text(17), Number(18), reader.GetFieldValue<DateTimeOffset>(20)) with { Rule = rule },
         };
         ProcessedExtractionModel? extraction = null;
         if (Text(22) is { } useCase)
@@ -223,6 +227,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             Language = Text(36),
             PipelineId = Id(37),
             ImageUrl = Text(38),
+            GoneAt = reader.IsDBNull(39) ? null : reader.GetFieldValue<DateTimeOffset>(39),
             Classification = Text(5) is { } classification
                 ? JsonSerializer.Deserialize<PostClassification>(classification, JsonOptionsConstants.Default)
                 : null,
@@ -237,8 +242,10 @@ internal sealed partial class ModuleSourceOverviewBroker
     private async Task<IReadOnlyDictionary<Guid, InferenceModel>> AttemptsAsync(IReadOnlyList<ProcessedRow> rows, CancellationToken ct)
     {
         var found = new Dictionary<Guid, InferenceModel>();
+
         if (services.GetService<IInferencesBroker>() is not { } inferences)
             return found;
+
         var wanted = rows.SelectMany(row => new[] { row.TagsInference, row.ExtractionInference }).OfType<AttemptKey>()
             .GroupBy(key => key.Subject);
         foreach (var subject in wanted)
@@ -249,6 +256,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                 foreach (var attempt in attempts.Where(attempt => ids.Contains(attempt.Id)))
                     found[attempt.Id] = attempt;
         }
+
         return found;
     }
 
@@ -313,16 +321,25 @@ internal sealed partial class ModuleSourceOverviewBroker
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
         var price = Child(answer, "price");
+        var space = Child(answer, "space");
         var item = Child(answer, "item");
         var location = Child(answer, "location");
         return new ProcessedListingSummary
         {
             OfferType = Str(answer, "offerType"),
+            PropertyKind = Str(answer, "propertyKind"),
+            Space = space.ValueKind == JsonValueKind.Object
+                ? new ProcessedListingSpace(Str(space, "use"), Str(space, "level"), Str(space, "commercialKind")) : null,
             Price = price.ValueKind == JsonValueKind.Object
                 ? new ProcessedPriceModel(Dec(price, "amount"), Currency(Str(price, "currency")), Period(Str(price, "period")))
+                {
+                    Basis = Str(price, "basis"),
+                }
                 : null,
             Rooms = Dec(item, "rooms") is { } rooms ? (int)rooms : null,
             AreaM2 = Child(item, "areaM2") is { ValueKind: JsonValueKind.Object } areas ? Dec(areas, "total") : Dec(item, "areaM2"),
+            Floor = Int(item, "floor"),
+            BuildingFloors = Int(item, "floors"),
             District = Str(location, "district"),
             City = Str(location, "city"),
         };
@@ -344,6 +361,9 @@ internal sealed partial class ModuleSourceOverviewBroker
 
     private static string? Str(JsonElement parent, string name) =>
         Child(parent, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+
+    private static int? Int(JsonElement parent, string name) =>
+        Child(parent, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out int number) ? number : null;
 
     private static decimal? Dec(JsonElement parent, string name) =>
         Child(parent, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetDecimal(out var number) ? number

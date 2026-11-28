@@ -123,6 +123,7 @@ public sealed class OlxCaptureReaderTests
         var reader = new OlxCaptureReader();
 
         (await reader.ReadAsync(Document("<h1>Site updated</h1>", Search))).IsSuccess.Should().BeFalse();
+
         CaptureReadResult empty = Value(await reader.ReadAsync(Document("<div data-testid='no-results'>No results</div><div data-testid='listing-grid'><a href='" + Ad + "'>Recommended ad outside the search</a></div>", Search)));
 
         empty.Discovered.Should().BeEmpty();
@@ -201,6 +202,22 @@ public sealed class OlxCaptureReaderTests
         capture.Media.Select(photo => photo.Url).Should().Equal(cover, second, third);
         capture.Media.Select(photo => photo.Position).Should().Equal(0, 1, 2);
         post.Media.Select(photo => photo.Url).Should().Equal(cover, second, third);
+        post.Flags.Should().Contain("source_warning:photos_incomplete");
+    }
+
+    [Fact]
+    public async Task Read_ShouldMatchGalleryPhotosAcrossSourceAndDeliveryHosts()
+    {
+        const string cover = "https://frankfurt.apollo.olxcdn.com/v1/files/cover-UZ/image";
+        const string native = "https://img.olx.uz/v1/files/cover-UZ/image;s=1000x750";
+        string state = JsonSerializer.Serialize(new { ad = new { ad = new { id = 1234, url = Ad, photos = new[] { native } } } });
+        string html = Visible() + $"<img data-testid='swiper-image' src='{cover}'>"
+            + "<script>window.__PRERENDERED_STATE__=" + JsonSerializer.Serialize(state) + ";</script>";
+
+        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+
+        capture.Media.Should().ContainSingle().Which.Url.Should().Be(cover);
+        capture.Warnings.Should().NotContain("photos_incomplete");
     }
 
     [Fact]
@@ -252,6 +269,7 @@ public sealed class OlxCaptureReaderTests
             """;
         string markup = Visible() + links;
         var reader = new OlxCaptureReader();
+
         async Task<Capture> Read(int floor, int viewCount)
         {
             return Value(await reader.ReadAsync(Document(markup + NativeWithPropertyFacts(floor, viewCount)))).Captures.Single();

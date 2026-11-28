@@ -34,11 +34,11 @@ public sealed class AfishaCaptureReaderTests
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
         adapter.ReadPostFilter(SourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
-        adapter.ReadPostFilter(SourcePostFilterKeys.EventTiming, post, now.AddMinutes(-1)).Should().Be("upcoming");
-        adapter.ReadPostFilter(SourcePostFilterKeys.EventTiming, post, now).Should().Be("ongoing");
-        adapter.ReadPostFilter(SourcePostFilterKeys.EventTiming, post, now.AddDays(1)).Should().Be("finished");
-        adapter.ReadPostFilter(SourcePostFilterKeys.EventTiming, post with { EndsAt = null }, now).Should().Be("endUnknown");
-        adapter.ReadPostFilter(SourcePostFilterKeys.EventTiming, post with { StartsAt = null, EndsAt = null }, now).Should().Be("undated");
+        SourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be("upcoming");
+        SourcePostDates.Timing(post, now).Should().Be("ongoing");
+        SourcePostDates.Timing(post, now.AddDays(1)).Should().Be("finished");
+        SourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be("endUnknown");
+        SourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be("undated");
     }
 
     [Fact]
@@ -503,6 +503,7 @@ public sealed class AfishaCaptureReaderTests
     private static async Task<CaptureReadResult> Read(string html, string url = Article)
     {
         Result<CaptureReadResult> result = await new AfishaCaptureReader().ReadAsync(Document(html, url));
+
         return result is Result<CaptureReadResult>.Success success ? success.Value
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }

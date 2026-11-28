@@ -1,175 +1,177 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using static WoW.Two.Sdk.Beta.Be.Harvest.Sources.SourcePostFilterKeys;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 
-/// <summary>Applies the shared Posts query across storage implementations. Accepts summaries in newest-first order
-/// by first capture and post ID and retains only one page of matching summaries.</summary>
+/// <summary>Applies the general filter set to a source's Posts and retains one bounded page in the requested order.</summary>
 public sealed class SourcePostQuerySelection
 {
-    private static readonly SourcePostFilterOption[] HarvestWindows =
-    [
-        new("1", "Last 24 hours"), new("7", "Last 7 days"), new("30", "Last 30 days"),
-    ];
+    private readonly SourceQuerySelection<SourcePostModel> core;
+    private readonly SourceQuerySections sections;
+    private readonly TimeZoneInfo? timeZone;
 
-    private readonly SourcePostQuery query;
-    private readonly string signature;
-    private readonly Cursor? after;
-    private readonly ISourceConfigurationProvider? provider;
-    private readonly IReadOnlyDictionary<Guid, SourceSectionDefinition> sections;
-    private readonly Facet[] facets;
-    private readonly SourcePostFilterDefinition? categories;
-    private readonly string[][] values;
-    private readonly List<SourcePostModel> page = [];
-    private int total;
-    private int searchTotal;
+    private SourcePostQuerySelection(SourceQuerySelection<SourcePostModel> core, SourceQuerySections sections, TimeZoneInfo? timeZone) =>
+        (this.core, this.sections, this.timeZone) = (core, sections, timeZone);
 
-    private SourcePostQuerySelection(SourceModel source, SourcePostQuery query, DateTimeOffset now,
-        IReadOnlyList<PipelineModel> pipelines, ISourceConfigurationProvider? provider)
-    {
-        this.query = query with { Search = query.Search?.Trim() ?? "" };
-        this.provider = provider;
-        signature = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            source.Id, this.query.Search, query.PostId, Filters = query.Filters.OrderBy(pair => pair.Key, StringComparer.Ordinal),
-        })));
-        if (query.Cursor is { } text)
-            after = JsonSerializer.Deserialize<Cursor>(Convert.FromBase64String(text));
-        AsOf = (after?.AsOf ?? now).ToUniversalTime();
+    /// <summary>Gets the effective time, fixed across a cursor's pages.</summary>
+    public DateTimeOffset AsOf => core.AsOf;
 
-        var catalog = (provider as ISourceSectionCatalog)?.Sections(source) ?? [];
-        sections = pipelines.Where(pipeline => pipeline.SourceId == source.Id).ToDictionary(pipeline => pipeline.Id, pipeline =>
-            catalog.FirstOrDefault(section => SameSection(section.Url, pipeline.Scope.Url))
-            ?? new(pipeline.Scope.Url is null ? "Whole source" : pipeline.Name ?? "Section", pipeline.Scope.Url ?? "", "") { Key = pipeline.Id.ToString() });
-        var sectionOptions = catalog.Concat(sections.Values).Select(section => new SourcePostFilterOption(SectionValue(section), section.Label))
-            .DistinctBy(option => option.Value).ToArray();
-        var declared = provider?.DescribeConfiguration(source).PostFilters ?? [];
-        categories = declared.FirstOrDefault(definition => definition.Key == PublisherCategory);
-        SourcePostFilterDefinition[] definitions =
-        [
-            new(Kind, "Post type", []),
-            new(Language, "Language", [.. catalog.Select(section => section.Locale).Distinct().Select(locale => new SourcePostFilterOption(locale, Label(Language, locale)))]),
-            new(Section, "Harvest section", sectionOptions),
-            new(Harvested, "First harvested", HarvestWindows),
-            new(Availability, "Availability", [new("live", "Available"), new("suspect", "Needs check"), new("gone", "Removed")]),
-            .. declared,
-        ];
-        facets = definitions.DistinctBy(definition => definition.Key)
-            .Select(definition => new Facet(definition, query.Filters.GetValueOrDefault(definition.Key))).ToArray();
-        values = new string[facets.Length][];
-    }
-
-    /// <summary>Gets the effective time for date filters, fixed across a cursor's pages.</summary>
-    public DateTimeOffset AsOf { get; }
-
-    /// <summary>Gets whether the selected adapter supports filtering by normalized listing room count.</summary>
-    public bool UsesListingRooms => facets.Any(facet => facet.Key == Rooms);
-
-    /// <summary>Validates filters and starts a query against a known source.</summary>
+    /// <summary>Validates the request and starts a query against a known source.</summary>
     /// <param name="source">The selected source.</param>
-    /// <param name="query">The requested filters, search and page.</param>
+    /// <param name="query">The requested filters, search, order and page.</param>
     /// <param name="now">The time of the first page request.</param>
     /// <param name="pipelines">The source's registered harvest sections.</param>
-    /// <param name="provider">The selected adapter's optional facet definitions.</param>
+    /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
     /// <returns>A selection ready to count and page summaries.</returns>
     public static Result<SourcePostQuerySelection> Start(SourceModel source, SourcePostQuery query, DateTimeOffset now,
         IReadOnlyList<PipelineModel> pipelines, ISourceConfigurationProvider? provider = null)
     {
-        if (query.Limit is < 1 or > SourcePostQuery.MaxLimit || query.Search?.Length > 200
-            || query.Cursor?.Length > 1024 || query.Filters is null || query.Filters.Count > 16
-            || query.Filters.Any(pair => pair.Key.Length > 40 || string.IsNullOrWhiteSpace(pair.Value) || pair.Value.Length > 200))
-            return Result<SourcePostQuerySelection>.Fail(RegistrationErrors.Invalid("The Posts query exceeds its request limits."));
-        SourcePostQuerySelection selection;
-        try
-        {
-            selection = new(source, query, now, pipelines, provider);
-        }
-        catch (Exception error) when (error is JsonException or FormatException)
-        {
-            return Result<SourcePostQuerySelection>.Fail(RegistrationErrors.Invalid("The Posts cursor is invalid."));
-        }
-        if (query.Cursor is not null && (selection.after is not { } after || after.Signature != selection.signature
-                || after.PostId == Guid.Empty || after.At > after.AsOf || after.AsOf > now))
-            return Result<SourcePostQuerySelection>.Fail(RegistrationErrors.Invalid("The Posts cursor belongs to a different query."));
-        foreach (var (key, value) in query.Filters)
-        {
-            var facet = selection.facets.FirstOrDefault(option => option.Key == key);
-            if (facet is null || !facet.Accepts(value)
-                || (key == Rooms && (!short.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var rooms) || rooms is < 0 or > 250)))
-                return Result<SourcePostQuerySelection>.Fail(RegistrationErrors.Invalid($"The Posts filter '{key}' or its value is unsupported."));
-        }
-        return Result<SourcePostQuerySelection>.Ok(selection);
+        ArgumentNullException.ThrowIfNull(query);
+
+        var sections = new SourceQuerySections(source, pipelines, provider);
+        return SourceQuerySelection<SourcePostModel>.Start("posts", source, query, now, sections.Definitions(SourceQuerySections.TypeValues))
+            .Match(core => Result<SourcePostQuerySelection>.Ok(new(core, sections, provider?.PostTimeZone(source))),
+                Result<SourcePostQuerySelection>.Fail);
     }
 
     /// <summary>Counts a stored summary across facets and retains it when it belongs to the current page.</summary>
-    /// <param name="post">The next source post in newest-first order.</param>
-    public void Add(SourcePostModel post)
+    /// <param name="post">The next source post.</param>
+    /// <param name="searchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    public void Add(SourcePostModel post, bool? searchHit = null)
     {
-        if ((query.PostId is { } id && id != post.PostId) || post.FirstSeenAt > AsOf
-            || !post.Title.Contains(query.Search!, StringComparison.OrdinalIgnoreCase))
-            return;
-        searchTotal++;
-        var failed = -1;
-        sections.TryGetValue(post.PipelineId ?? Guid.Empty, out var section);
-        for (var index = 0; index < facets.Length; index++)
-        {
-            var facet = facets[index];
-            values[index] = Values(facet.Key, post, section);
-            if (facet.Selected is null || values[index].Contains(facet.Selected, StringComparer.Ordinal)) continue;
-            failed = failed == -1 ? index : -2;
-            if (failed == -2) break;
-        }
-        if (failed == -2) return;
-        for (var index = 0; index < facets.Length; index++)
-            if (failed == -1 || failed == index)
-                foreach (var value in values[index])
-                    facets[index].Count(value);
-        if (failed != -1) return;
-        total++;
-        if (page.Count <= query.Limit && (after is null || post.FirstSeenAt < after.At
-                || post.FirstSeenAt == after.At && post.PostId.CompareTo(after.PostId) < 0))
-            page.Add(post);
+        ArgumentNullException.ThrowIfNull(post);
+
+        core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, SourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
+            post.Kind.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(post, AsOf),
+            post.State == PostState.Gone, searchHit));
     }
 
     /// <summary>Returns the page with counts. Storage may hydrate the retained summaries with their media.</summary>
-    /// <returns>The page in the same order the source reads posts.</returns>
+    /// <returns>The page in the selected order.</returns>
     public SourcePostPage Complete()
     {
-        var items = page.Take(query.Limit).ToArray();
-        string? next = page.Count > query.Limit
-            ? Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Cursor(signature, AsOf, items[^1].FirstSeenAt, items[^1].PostId)))
-            : null;
-        return new(items, next, total, searchTotal, facets.Select(facet => facet.Build()).ToArray());
+        var result = core.Complete();
+        return new([.. result.Items.Select(post => post with { EventTiming = SourcePostDates.Timing(post, AsOf, timeZone) })],
+            result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
     }
 
     /// <summary>Returns the publisher category label for a stored post when the adapter supplied evidence.</summary>
     /// <param name="post">The source's saved post.</param>
     /// <returns>A label from the declared category facet.</returns>
-    public string? CategoryLabel(SourcePostModel post)
+    public string? CategoryLabel(SourcePostModel post) => sections.CategoryLabel(post, AsOf);
+}
+
+/// <summary>Applies the general filter set to a source's Processed posts and retains one bounded page in the requested order.</summary>
+public sealed class SourceProcessedQuerySelection
+{
+    private readonly SourceQuerySelection<SourceProcessedPostModel> core;
+    private readonly SourceQuerySections sections;
+    private readonly TimeZoneInfo? timeZone;
+
+    private SourceProcessedQuerySelection(SourceQuerySelection<SourceProcessedPostModel> core, SourceQuerySections sections, TimeZoneInfo? timeZone) =>
+        (this.core, this.sections, this.timeZone) = (core, sections, timeZone);
+
+    /// <summary>Validates the request and starts a query against a known source.</summary>
+    /// <param name="source">The selected source.</param>
+    /// <param name="query">The requested filters, search, order and page.</param>
+    /// <param name="now">The time of the first page request.</param>
+    /// <param name="pipelines">The source's registered harvest sections.</param>
+    /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
+    /// <returns>A selection ready to count and page processed posts.</returns>
+    public static Result<SourceProcessedQuerySelection> Start(SourceModel source, SourceProcessedQuery query, DateTimeOffset now,
+        IReadOnlyList<PipelineModel> pipelines, ISourceConfigurationProvider? provider = null)
     {
-        var value = categories is null ? null : provider?.ReadPostFilter(PublisherCategory, post, AsOf);
-        return value is null ? null : categories!.Options.FirstOrDefault(option => option.Value == value)?.Label ?? value;
+        ArgumentNullException.ThrowIfNull(query);
+
+        var sections = new SourceQuerySections(source, pipelines, provider);
+        var request = new SourcePostQuery
+        {
+            Search = query.Search, Filters = query.Filters, Sort = query.Sort, Limit = query.Limit, Cursor = query.Cursor,
+        };
+        return SourceQuerySelection<SourceProcessedPostModel>.Start("processed", source, request, now,
+                sections.Definitions([.. SourceQuerySections.TypeValues, .. SourceProcessedQueryRules.UnclassifiedTypes]))
+            .Match(core => Result<SourceProcessedQuerySelection>.Ok(new(core, sections, provider?.PostTimeZone(source))),
+                Result<SourceProcessedQuerySelection>.Fail);
     }
 
-    private string[] Values(string key, SourcePostModel post, SourceSectionDefinition? section)
+    /// <summary>Counts a processed post across facets and retains it when it belongs to the current page.</summary>
+    /// <param name="post">The next processed post.</param>
+    /// <param name="searchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    public void Add(SourceProcessedPostModel post, bool? searchHit = null)
     {
-        if (key == Harvested)
-            return [.. HarvestWindows.Where(option => (AsOf - post.FirstSeenAt).TotalDays <= int.Parse(option.Value, CultureInfo.InvariantCulture)).Select(option => option.Value)];
-        string? value = key switch
+        ArgumentNullException.ThrowIfNull(post);
+
+        var summary = new SourcePostModel
         {
-            Kind => post.Kind.ToString().ToLowerInvariant(),
-            Language => post.Language ?? section?.Locale,
-            Section => section is not null ? SectionValue(section) : null,
-            Availability => post.State.ToString().ToLowerInvariant(),
-            Rooms => post.Listing?.Rooms?.ToString(CultureInfo.InvariantCulture),
-            _ => provider?.ReadPostFilter(key, post, AsOf),
+            PostId = post.PostId, Title = post.Title, Kind = post.Kind, State = post.State, Revision = post.Revision,
+            FirstSeenAt = post.FirstSeenAt, LastChangedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
         };
-        return string.IsNullOrWhiteSpace(value) ? [] : [value];
+        core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, SourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
+            post.Tags.EntityType, post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
+            post.State == PostState.Gone, searchHit));
+    }
+
+    /// <summary>Returns the page with counts; storage prices the retained answers afterwards.</summary>
+    /// <returns>The page in the selected order.</returns>
+    public SourceProcessedPage Complete()
+    {
+        var result = core.Complete();
+        return new(result.Items, result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
+    }
+}
+
+/// <summary>The facts the general filter set reads from one post of either tab.</summary>
+internal sealed record SourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
+    DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool Gone, bool? SearchHit);
+
+/// <summary>Resolves a source's sections: the harvest sections, or the adapter's publisher categories where it declares them.</summary>
+internal sealed class SourceQuerySections
+{
+    /// <summary>The post kinds, in the type facet's fixed order.</summary>
+    internal static readonly string[] TypeValues = [.. Enum.GetValues<PostKind>().Select(kind => kind.ToString().ToLowerInvariant())];
+
+    private readonly ISourceConfigurationProvider? provider;
+    private readonly SourceSectionDefinition[] catalog;
+    private readonly IReadOnlyDictionary<Guid, SourceSectionDefinition> pipelines;
+    private readonly SourcePostFilterDefinition? categories;
+
+    internal SourceQuerySections(SourceModel source, IReadOnlyList<PipelineModel> pipelines, ISourceConfigurationProvider? provider)
+    {
+        this.provider = provider;
+        catalog = [.. (provider as ISourceSectionCatalog)?.Sections(source) ?? []];
+        this.pipelines = pipelines.Where(pipeline => pipeline.SourceId == source.Id).ToDictionary(pipeline => pipeline.Id, pipeline =>
+            catalog.FirstOrDefault(section => SameSection(section.Url, pipeline.Scope.Url))
+            ?? new(pipeline.Scope.Url is null ? "Whole source" : pipeline.Name ?? "Section", pipeline.Scope.Url ?? "", "") { Key = pipeline.Id.ToString() });
+        categories = provider?.DescribeConfiguration(source).PostFilters.FirstOrDefault(definition => definition.Key == PublisherCategory);
+    }
+
+    internal SourcePostFilterDefinition[] Definitions(IEnumerable<string> types) =>
+    [
+        new(SourcePostFilterKeys.Type, "Type", [.. types.Select(type => new SourcePostFilterOption(type, SourceQueryLabels.Of(SourcePostFilterKeys.Type, type)))]),
+        new(Section, categories?.Label ?? "Section", categories?.Options
+            ?? [.. catalog.Concat(pipelines.Values).Select(section => new SourcePostFilterOption(SectionValue(section), section.Label)).DistinctBy(option => option.Value)]),
+        new(Language, "Language", [.. catalog.Select(section => section.Locale).Where(locale => !string.IsNullOrWhiteSpace(locale)).Distinct()
+            .Select(locale => new SourcePostFilterOption(locale, SourceQueryLabels.Of(Language, locale)))]),
+        new(Availability, "Availability", [new("live", "Live"), new("gone", "Gone")]),
+    ];
+
+    internal string? Locale(Guid? pipelineId) =>
+        pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null;
+
+    internal string? Value(SourcePostModel post, DateTimeOffset asOf) =>
+        categories is not null ? provider!.ReadPostFilter(PublisherCategory, post, asOf)
+        : pipelines.TryGetValue(post.PipelineId ?? Guid.Empty, out var section) ? SectionValue(section) : null;
+
+    internal string? CategoryLabel(SourcePostModel post, DateTimeOffset asOf)
+    {
+        var value = categories is null ? null : provider?.ReadPostFilter(PublisherCategory, post, asOf);
+        return value is null ? null : categories!.Options.FirstOrDefault(option => option.Value == value)?.Label ?? value;
     }
 
     private static string SectionValue(SourceSectionDefinition section) => section.Key ?? section.Label;
@@ -181,44 +183,200 @@ public sealed class SourcePostQuerySelection
         && left.PathAndQuery.TrimEnd('/') == right.PathAndQuery.TrimEnd('/');
 
     private static string Host(Uri uri) => uri.IdnHost.StartsWith("www.", StringComparison.Ordinal) ? uri.IdnHost[4..] : uri.IdnHost;
+}
 
-    private static string Label(string key, string value) => (key, value) switch
+/// <summary>Names facet values the operator sees.</summary>
+internal static class SourceQueryLabels
+{
+    internal static string Of(string key, string value) => (key, value) switch
     {
-        (Kind, "event") => "Events",
-        (Kind, "listing") => "Listings",
-        (Kind, "other") => "Others",
         (Language, "ru") => "Russian",
         (Language, "uz") => "Uzbek",
         (Language, "en") => "English",
-        (Rooms, _) => value == "1" ? "1 room" : value + " rooms",
-        _ => char.ToUpperInvariant(value[0]) + value[1..],
+        (Language, _) => value.ToUpperInvariant(),
+        _ => value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..],
     };
+}
 
-    private sealed record Cursor(string Signature, DateTimeOffset AsOf, DateTimeOffset At, Guid PostId);
+/// <summary>The completed selection: the page, its counts and its facets.</summary>
+internal sealed record SourceQueryResult<TItem>(IReadOnlyList<TItem> Items, string? NextCursor, int Matched, int Total,
+    IReadOnlyList<string> Ignored, IReadOnlyList<SourcePostFacet> Facets);
 
-    private sealed class Facet(SourcePostFilterDefinition definition, string? selected)
+/// <summary>The general filter engine both tabs share: search, any-of filters per key, facet counts that exclude their own
+/// selection, the three orders and a cursor bound to the normalized request.</summary>
+internal sealed class SourceQuerySelection<TItem>
+{
+    private const int MaxValues = 50;
+
+    private readonly string search;
+    private readonly string sort;
+    private readonly int limit;
+    private readonly Guid? postId;
+    private readonly string signature;
+    private readonly Cursor? after;
+    private readonly Facet[] facets;
+    private readonly string[] ignored;
+    private readonly string?[] values;
+    private readonly SortedList<SortKey, TItem> page = [];
+    private int matched;
+    private int total;
+
+    private SourceQuerySelection(string scope, SourceModel source, SourcePostQuery query, DateTimeOffset now,
+        IReadOnlyList<SourcePostFilterDefinition> definitions)
     {
-        private readonly Dictionary<string, SourcePostFacetOption> options =
-            definition.Options.ToDictionary(option => option.Value, option => new SourcePostFacetOption(option.Value, option.Label, 0), StringComparer.Ordinal);
+        search = query.Search?.Trim() ?? "";
+        sort = query.Sort ?? SourcePostSorts.Posted;
+        limit = query.Limit;
+        postId = query.PostId;
+        var selected = query.Filters
+            .Select(pair => (pair.Key, Values: (pair.Value ?? []).Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()))
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
+        ignored = [.. selected.Select(pair => pair.Key).Where(key => !SourcePostFilterKeys.All.Contains(key, StringComparer.Ordinal))];
+        signature = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Scope = scope, source.Id, Search = search, PostId = postId, Sort = sort,
+            Filters = selected.Where(pair => pair.Values.Length > 0).Select(pair => new[] { pair.Key }.Concat(pair.Values).ToArray()),
+        })));
+        if (query.Cursor is { } text)
+            after = JsonSerializer.Deserialize<Cursor>(Convert.FromBase64String(text));
+        AsOf = (after?.AsOf ?? now).ToUniversalTime();
+        facets = [.. definitions.Select(definition => new Facet(definition,
+            selected.FirstOrDefault(pair => pair.Key == definition.Key).Values ?? []))];
+        values = new string?[facets.Length];
+    }
+
+    internal DateTimeOffset AsOf { get; }
+
+    internal static Result<SourceQuerySelection<TItem>> Start(string scope, SourceModel source, SourcePostQuery query, DateTimeOffset now,
+        IReadOnlyList<SourcePostFilterDefinition> definitions)
+    {
+        if (query.Limit is < 1 or > SourcePostQuery.MaxLimit || query.Search?.Length > 200
+            || query.Cursor?.Length > 1024 || (query.Sort is not null && !SourcePostSorts.All.Contains(query.Sort, StringComparer.Ordinal))
+            || query.Filters is null || query.Filters.Count > 16
+            || query.Filters.Any(pair => pair.Key.Length > 40 || pair.Value?.Count > MaxValues || pair.Value?.Any(value => value?.Length > 200) == true))
+            return Result<SourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The query exceeds its request limits."));
+
+        SourceQuerySelection<TItem> selection;
+
+        try
+        {
+            selection = new(scope, source, query, now, definitions);
+        }
+        catch (Exception error) when (error is JsonException or FormatException)
+        {
+            return Result<SourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The cursor is invalid."));
+        }
+
+        if (query.Cursor is not null && (selection.after is not { } after || after.Signature != selection.signature
+                || after.PostId == Guid.Empty || after.At > after.AsOf || after.AsOf > now))
+            return Result<SourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The cursor belongs to a different query."));
+
+        return Result<SourceQuerySelection<TItem>>.Ok(selection);
+    }
+
+    internal void Add(TItem item, SourceQueryFacts facts)
+    {
+        if ((postId is { } id && id != facts.PostId) || facts.FirstSeenAt > AsOf)
+            return;
+
+        total++;
+
+        if (!(facts.SearchHit ?? facts.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        values[0] = facts.Type;
+        values[1] = facts.Section;
+        values[2] = facts.Language;
+        values[3] = facts.Gone ? "gone" : "live";
+        var failed = -1;
+        for (var index = 0; index < facets.Length; index++)
+        {
+            if (facets[index].Passes(values[index])) continue;
+
+            failed = failed == -1 ? index : -2;
+
+            if (failed == -2) return;
+        }
+
+        for (var index = 0; index < facets.Length; index++)
+            if ((failed == -1 || failed == index) && !string.IsNullOrWhiteSpace(values[index]))
+                facets[index].Count(values[index]!);
+
+        if (failed != -1) return;
+
+        matched++;
+        var key = Key(facts);
+
+        if (after is not null && key.CompareTo(new SortKey(after.Group, after.Date, after.At, after.PostId)) <= 0)
+            return;
+        if (page.Count > limit && key.CompareTo(page.Keys[^1]) >= 0) return;
+
+        page.Add(key, item);
+        if (page.Count > limit + 1) page.RemoveAt(page.Count - 1);
+    }
+
+    internal SourceQueryResult<TItem> Complete()
+    {
+        string? next = page.Count > limit ? EncodeNext(page.Keys[limit - 1]) : null;
+        return new([.. page.Values.Take(limit)], next, matched, total, ignored, [.. facets.Select(facet => facet.Build())]);
+    }
+
+    private SortKey Key(SourceQueryFacts facts)
+    {
+        var posted = -(facts.PostedAt ?? facts.FirstSeenAt).UtcTicks;
+        var (group, date) = sort switch
+        {
+            SourcePostSorts.Harvested => (0, -facts.FirstSeenAt.UtcTicks),
+            SourcePostSorts.Deleted when facts.Gone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
+            SourcePostSorts.Deleted when facts.Gone => (1, posted),
+            SourcePostSorts.Deleted => (2, posted),
+            _ => (0, posted),
+        };
+        return new(group, date, facts.FirstSeenAt, facts.PostId);
+    }
+
+    private string EncodeNext(SortKey key) =>
+        Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Cursor(signature, AsOf, key.At, key.PostId, key.Group, key.Date)));
+
+    private sealed record Cursor(string Signature, DateTimeOffset AsOf, DateTimeOffset At, Guid PostId, int Group = 0, long Date = 0);
+
+    private readonly record struct SortKey(int Group, long Date, DateTimeOffset At, Guid PostId) : IComparable<SortKey>
+    {
+        public int CompareTo(SortKey other)
+        {
+            var order = Group.CompareTo(other.Group);
+
+            if (order != 0) return order;
+
+            order = Date.CompareTo(other.Date);
+
+            if (order != 0) return order;
+
+            order = other.At.CompareTo(At);
+            return order != 0 ? order : other.PostId.CompareTo(PostId);
+        }
+    }
+
+    private sealed class Facet(SourcePostFilterDefinition definition, string[] selected)
+    {
+        private readonly Dictionary<string, int> counts = new(StringComparer.Ordinal);
 
         internal string Key => definition.Key;
-        internal string? Selected { get; } = selected;
-        internal bool Accepts(string value) => Key == Language || definition.Options.Count == 0 || options.ContainsKey(value);
 
-        internal void Count(string value)
-        {
-            if (!options.TryGetValue(value, out var current))
-                current = new(value, Label(Key, value), 0);
-            options[value] = current with { Count = current.Count + 1 };
-        }
+        internal bool Passes(string? value) => selected.Length == 0 || (value is not null && selected.Contains(value, StringComparer.Ordinal));
+
+        internal void Count(string value) => counts[value] = counts.GetValueOrDefault(value) + 1;
 
         internal SourcePostFacet Build()
         {
-            if (Selected is { } value && !options.ContainsKey(value))
-                options.Add(value, new(value, Label(Key, value), 0));
-            return new(Key, definition.Label, Key == Rooms
-                ? [.. options.Values.OrderBy(option => short.Parse(option.Value, CultureInfo.InvariantCulture))]
-                : [.. options.Values]);
+            var known = definition.Options.Select(option => option.Value).ToHashSet(StringComparer.Ordinal);
+            var extra = counts.Keys.Concat(selected).Where(value => !known.Contains(value)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            return new(Key, definition.Label,
+            [
+                .. definition.Options.Select(option => new SourcePostFacetOption(option.Value, option.Label, counts.GetValueOrDefault(option.Value))),
+                .. extra.Select(value => new SourcePostFacetOption(value, SourceQueryLabels.Of(Key, value), counts.GetValueOrDefault(value))),
+            ]);
         }
     }
 }

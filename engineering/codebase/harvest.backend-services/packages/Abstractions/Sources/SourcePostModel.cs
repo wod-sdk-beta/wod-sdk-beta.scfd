@@ -27,6 +27,9 @@ public sealed record SourcePostModel
     /// <summary>Gets the post's last material change (UTC).</summary>
     public required DateTimeOffset LastChangedAt { get; init; }
 
+    /// <summary>Gets when the post went gone at the source; null while it is live.</summary>
+    public DateTimeOffset? GoneAt { get; init; }
+
     /// <summary>Gets the section whose run first captured the post from this source; null when no run did.</summary>
     public Guid? PipelineId { get; init; }
 
@@ -56,6 +59,9 @@ public sealed record SourcePostModel
     /// <see cref="SourceConstants.MaxPostImages"/>. The first address is <see cref="ImageUrl"/>.</summary>
     public IReadOnlyList<string> ImageUrls { get; init; } = [];
 
+    /// <summary>Gets unresolved photo and phone capture issues on a post detail lookup.</summary>
+    public IReadOnlyList<string> CaptureFlags { get; init; } = [];
+
     /// <summary>Gets the essential housing facts for a card, when a housing projection exists.</summary>
     public SourceListingSummary? Listing { get; init; }
 
@@ -64,6 +70,12 @@ public sealed record SourcePostModel
 
     /// <summary>Gets the source adapter's timing at the query's reference time.</summary>
     public string? EventTiming { get; init; }
+
+    /// <summary>Gets the venue explicitly named in the captured post, when available.</summary>
+    public string? Venue { get; init; }
+
+    /// <summary>Gets the city explicitly named in the captured post, when available.</summary>
+    public string? City { get; init; }
 }
 
 /// <summary>Housing facts returned with a source's post list.</summary>

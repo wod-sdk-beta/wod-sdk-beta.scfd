@@ -1,0 +1,53 @@
+using System.Globalization;
+using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+
+/// <summary>Interprets complete calendar dates recorded for a source post.</summary>
+public static class SourcePostDates
+{
+    internal static readonly TimeZoneInfo DefaultTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+
+    /// <summary>Returns a timing label for a post with an event date, or no label for other kinds.</summary>
+    public static string? Timing(SourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
+        post.Kind == PostKind.Event
+            ? Timing(Boundary(post.StartsAt, timeZone), Boundary(post.EndsAt, timeZone, end: true), asOf)
+            : null;
+
+    internal static string Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
+    {
+        if (end <= asOf) return "finished";
+        if (start is null) return "undated";
+        if (start > asOf) return "upcoming";
+
+        return end is null ? "endUnknown" : "ongoing";
+    }
+
+    internal static DateTimeOffset? Boundary(string? value, TimeZoneInfo? timeZone, bool end = false)
+    {
+        var zone = timeZone ?? DefaultTimeZone;
+
+        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            if (date.Year is 1 or 9999) return null;
+
+            if (end) date = date.AddDays(1);
+            var midnight = date.ToDateTime(TimeOnly.MinValue);
+            return new DateTimeOffset(midnight, zone.GetUtcOffset(midnight));
+        }
+
+        if (value is not { Length: >= 16 } || value[10] != 'T') return null;
+
+        var time = value.AsSpan(11);
+
+        if (time.EndsWith("Z", StringComparison.OrdinalIgnoreCase) || time.Contains('+') || time.Contains('-'))
+            return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant)
+                ? instant
+                : null;
+        if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
+            || local.Year is 1 or 9999)
+            return null;
+
+        return new DateTimeOffset(local, zone.GetUtcOffset(local));
+    }
+}

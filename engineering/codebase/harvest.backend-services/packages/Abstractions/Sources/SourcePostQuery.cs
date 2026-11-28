@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 
-/// <summary>Search and facet selections for one source's posts.</summary>
+/// <summary>Search, general filters and order for one source's posts.</summary>
 public sealed record SourcePostQuery
 {
     /// <summary>The initial and minimum adaptive batch used by the console.</summary>
@@ -9,17 +9,21 @@ public sealed record SourcePostQuery
     /// <summary>The largest continuation page.</summary>
     public const int MaxLimit = 90;
 
-    /// <summary>Gets the case-insensitive substring of the post's title to match.</summary>
+    /// <summary>Gets the case-insensitive text to find in the post's title or text.</summary>
     public string? Search { get; init; }
 
-    /// <summary>Gets one selected value per facet key. Different facets combine with AND.</summary>
-    public IReadOnlyDictionary<string, string> Filters { get; init; } = new Dictionary<string, string>();
+    /// <summary>Gets the selected values per filter key (<see cref="SourcePostFilterKeys"/>). Values in one key combine
+    /// with OR, keys with AND; an empty list means no filter, and an unknown key is ignored and echoed back.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Filters { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>Gets the maximum number of results to return.</summary>
     public int Limit { get; init; } = DefaultLimit;
 
-    /// <summary>Gets the continuation token returned for the same source, search and selections.</summary>
+    /// <summary>Gets the continuation token returned for the same source, search, filters and order.</summary>
     public string? Cursor { get; init; }
+
+    /// <summary>Gets the order (<see cref="SourcePostSorts"/>), newest first; none means <see cref="SourcePostSorts.Posted"/>.</summary>
+    public string? Sort { get; init; }
 
     /// <summary>Gets an optional exact post ID for reading that post's source-specific summary.</summary>
     public Guid? PostId { get; init; }
@@ -39,7 +43,7 @@ public sealed record SourcePostFilterDefinition(string Key, string Label, IReadO
 /// <summary>The available choices and counts for one facet.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
-/// <param name="Options">Choices counted under the search and every other selected facet.</param>
+/// <param name="Options">Choices counted under the search and every other selected facet, in a fixed order.</param>
 public sealed record SourcePostFacet(string Key, string Label, IReadOnlyList<SourcePostFacetOption> Options);
 
 /// <summary>One facet choice with its server-computed count.</summary>
@@ -49,12 +53,14 @@ public sealed record SourcePostFacet(string Key, string Label, IReadOnlyList<Sou
 public sealed record SourcePostFacetOption(string Value, string Label, int Count);
 
 /// <summary>A page of a source's matching posts with counts for the full search.</summary>
-/// <param name="Items">The matching posts, newest first.</param>
+/// <param name="Items">The matching posts, in the selected order.</param>
 /// <param name="NextCursor">The next page token, or null at the end.</param>
-/// <param name="Total">The number of posts matching search and selections.</param>
-/// <param name="SearchTotal">The number of posts matching search alone.</param>
+/// <param name="Matched">The number of posts matching the search and the filters.</param>
+/// <param name="Total">The number of the source's posts with no search and no filter.</param>
+/// <param name="Ignored">The filter keys the query did not know, ignored.</param>
 /// <param name="Facets">The facet choices counted across all pages.</param>
-public sealed record SourcePostPage(IReadOnlyList<SourcePostModel> Items, string? NextCursor, int Total, int SearchTotal, IReadOnlyList<SourcePostFacet> Facets)
+public sealed record SourcePostPage(IReadOnlyList<SourcePostModel> Items, string? NextCursor, int Matched, int Total,
+    IReadOnlyList<string> Ignored, IReadOnlyList<SourcePostFacet> Facets)
 {
     /// <summary>Gets the page size to use for a first or slow continuation read.</summary>
     public int DefaultPageSize => SourcePostQuery.DefaultLimit;
@@ -63,23 +69,34 @@ public sealed record SourcePostPage(IReadOnlyList<SourcePostModel> Items, string
     public int MaxPageSize => SourcePostQuery.MaxLimit;
 }
 
-/// <summary>Stable identifiers shared by source adapters and the console Posts query.</summary>
+/// <summary>Stable identifiers of the general filter set shared by the Posts and Processed queries.</summary>
 public static class SourcePostFilterKeys
 {
-    /// <summary>Post kind.</summary>
-    public const string Kind = "kind";
+    /// <summary>Post kind on Posts, entity type on Processed.</summary>
+    public const string Type = "type";
+    /// <summary>Harvest section, or the publisher category where the source declares one.</summary>
+    public const string Section = "section";
     /// <summary>Language of the source post.</summary>
     public const string Language = "language";
-    /// <summary>Section where the source post was harvested.</summary>
-    public const string Section = "section";
-    /// <summary>When the post was first seen.</summary>
-    public const string Harvested = "harvested";
-    /// <summary>Availability of the post.</summary>
+    /// <summary>Whether the post is live or gone at the source.</summary>
     public const string Availability = "availability";
-    /// <summary>Category published on the source post.</summary>
+    /// <summary>The adapter-declared publisher category facet whose values feed <see cref="Section"/>.</summary>
     public const string PublisherCategory = "publisherCategory";
-    /// <summary>Timing of an event relative to the query's reference time.</summary>
-    public const string EventTiming = "eventTiming";
-    /// <summary>The normalized number of rooms in a housing listing.</summary>
-    public const string Rooms = "rooms";
+
+    /// <summary>Gets the keys the queries filter and facet on, in facet order.</summary>
+    public static IReadOnlyList<string> All { get; } = [Type, Section, Language, Availability];
+}
+
+/// <summary>The orders of the Posts and Processed queries, each newest first.</summary>
+public static class SourcePostSorts
+{
+    /// <summary>The publisher's date, falling back to first harvested. The default.</summary>
+    public const string Posted = "posted";
+    /// <summary>First harvested.</summary>
+    public const string Harvested = "harvested";
+    /// <summary>When the post went gone at the source; live posts follow the gone ones.</summary>
+    public const string Deleted = "deleted";
+
+    /// <summary>Gets every order.</summary>
+    public static IReadOnlyList<string> All { get; } = [Posted, Harvested, Deleted];
 }

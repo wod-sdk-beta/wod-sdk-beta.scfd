@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
@@ -69,7 +70,19 @@ public sealed class SectionImpliedTagsTests
             """, ("post", post.Id))).Should().Be($"done|listing|real-estate/apartments|true|evergreen|true|true|true|true|true|{Rule}|1");
         (await host.Tags.ProcessDueAsync()).Should().Be(0);
         host.Caller.Requests.Should().BeEmpty("no model is called for the tags");
+        var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
+        var listed = PostHost.Value(await overview.QuerySourceProcessedAsync(olx.SourceId, new()));
+        var tagsAnswer = listed.Items.Should().ContainSingle().Which.Tags.Answer;
+        tagsAnswer.Rule.Should().Be("section-implied@1");
+        tagsAnswer.Provider.Should().BeNull();
+        tagsAnswer.Model.Should().BeNull();
+
+        var details = PostHost.Value(await overview.GetSourceProcessedPostAsync(olx.SourceId, post.Id));
+
+        details.Passes.Should().ContainSingle().Which.Answer.Should().Be(tagsAnswer);
+
         var events = Events(await PullAsync(host, subscription, 1));
+
         events.Select(item => item.Type).Should().Equal("post.new");
         events[0].Revision.Should().Be(1);
         events[0].Data!.Value.GetProperty("base").GetProperty("tags").GetArrayLength().Should().Be(3, "post.new already carries the rule tags");
@@ -193,6 +206,7 @@ public sealed class SectionImpliedTagsTests
         var subscription = await SubscribeAsync(host, pipeline);
         var quiet = await SubscribeAsync(host, pipeline, filterKey: QuietListingFilter.FilterKey);
         var saved = await olx.SaveAsync(pipeline, "IDlate", Title, Text);
+
         saved.Post.Base.Tags.Should().BeEmpty();
         host.Scoped.GetRequiredService<IOptions<PostTagsOptions>>().Value.Enabled = true;
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1);
@@ -200,7 +214,9 @@ public sealed class SectionImpliedTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         host.Caller.Requests.Should().BeEmpty("the section already says what the post is");
+
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
         post.Revision.Should().Be(2, "tags an existing post gains are a revision, as any tag write is");
         (await WorkAsync(host, post.Id, "post-tags")).Should().Be(0);
@@ -254,6 +270,7 @@ public sealed class SectionImpliedTagsTests
         var saved = await olx.SaveAsync(pipeline, "IDslct", Title, Text);
 
         var delivered = Events(await PullAsync(host, listings.Id, 1));
+
         delivered.Select(item => item.Type).Should().Equal("post.new");
         delivered[0].PostId.Should().Be(saved.Post.Id);
         delivered[0].Match.Should().NotBeNull();
@@ -308,6 +325,7 @@ public sealed class SectionImpliedTagsTests
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         var events = Events(await PullAsync(host, holder, 2));
+
         events.Select(item => item.Type).Should().Equal("post.new", "post.extracted");
         var extracted = events[1];
         extracted.PostId.Should().Be(saved.Post.Id);
@@ -328,6 +346,7 @@ public sealed class SectionImpliedTagsTests
         Events(await PullAsync(host, late)).Should().BeEmpty("a subscription that never held the post gets no answer for it");
 
         var stored = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         stored.Revision.Should().Be(1);
         stored.Base.Extras.Keys.Should().NotContain("listingAi", "the answer rides the event; the stored post never holds it");
         (await host.ScalarAsync<string>("SELECT status FROM harvest_post_extractions WHERE post_id=@post AND use_case='extract-listing'",
@@ -347,6 +366,7 @@ public sealed class SectionImpliedTagsTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()), ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
+
         Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal("post.new", "post.extracted");
 
         host.Scoped.GetRequiredService<IOptions<PostExtractionOptions>>().Value.Models = ["anthropic/claude-sonnet-5-5"];
@@ -354,6 +374,7 @@ public sealed class SectionImpliedTagsTests
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
 
         var events = Events(await PullAsync(host, subscription, 3));
+
         events.Select(item => item.Type).Should().Equal("post.new", "post.extracted", "post.extracted");
         events.Skip(1).Select(item => item.Revision).Should().OnlyContain(revision => revision == 1);
         events.Skip(1).Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty("listingAi").GetProperty("model").GetString())
@@ -382,6 +403,7 @@ public sealed class SectionImpliedTagsTests
     {
         var host = await TagsHost.StartAsync(enabled, configure: services =>
         {
+            services.AddHarvestSources();
             services.AddHarvestPostExtraction().Configure(options => options.Wanted = [.. wanted ?? [PostExtractionTests.Want("listing", "real-estate")]]);
             services.AddSingleton<ISourceAdapter>(new OlxCatalog());
             services.AddSingleton<IDeliveryPostFilter>(new QuietListingFilter());
@@ -396,6 +418,7 @@ public sealed class SectionImpliedTagsTests
             (await prompts.SavePromptAsync(new PromptDraft { UseCase = useCase, SystemTemplate = "Extract.", UserTemplate = "{{title}}\n{{text}}", By = "test" }))
                 .ValueOrThrow();
         }
+
         return host;
     }
 
@@ -407,6 +430,7 @@ public sealed class SectionImpliedTagsTests
             Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
             ModelProcessing = mode,
         }));
+
         return new Olx(host, source.Id);
     }
 
@@ -423,8 +447,10 @@ public sealed class SectionImpliedTagsTests
         for (var attempt = 1; ; attempt++)
         {
             var page = PostHost.Value(await host.Delivery.PullAsync(subscription));
+
             if (page.Data.Count >= expected || attempt == 20)
                 return page;
+
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
     }
@@ -463,6 +489,7 @@ public sealed class SectionImpliedTagsTests
                 Kind = PostKind.Listing, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             };
+
             return (await Host.Posts.SaveCaptureAsync(Host.ContainerId, SourceId, run, capture, envelope)).ValueOrThrow();
         }
     }

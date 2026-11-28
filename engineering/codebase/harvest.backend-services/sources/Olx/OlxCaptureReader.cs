@@ -57,24 +57,35 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document)) return Invalid("Use public OLX Uzbekistan HTML.");
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (Challenge(html)) return Invalid("OLX returned an access challenge; no listing evidence was extracted.");
+
         string? key = OlxUrls.AdKey(document.FinalUrl);
         string? requestedKey = OlxUrls.AdKey(document.RequestUrl);
+
         if (requestedKey is not null && requestedKey != key) return Invalid("The requested ad redirected away from its identity.");
         if (key is null) return Discover(html, document.FinalUrl);
+
         JsonElement? native = OlxEmbeddedData.Ad(html);
         bool matchedNative = NativeIdentity(native, key);
+
         if (Removed(html) || matchedNative && Inactive(native)) return Invalid("OLX says the ad is unavailable.");
+
         foreach (IElement related in html.QuerySelectorAll("[data-testid='listing-grid'], [data-testid='ad-card'], article.property-card")) related.Remove();
         JsonElement? original = OlxEmbeddedData.Product(html, key);
         bool identified = original is { } product && Uri.TryCreate(OlxEmbeddedData.Text(product, "url"), UriKind.Absolute, out Uri? productUrl)
             && OlxUrls.AdKey(productUrl) == key;
         bool visible = html.QuerySelector("[data-testid='offer_title'], [data-testid='ad_description']") is not null;
+
         if (!identified && !matchedNative && !visible) return Invalid("The response did not identify a listing detail page.");
+
         string? title = First(html, "[data-testid='offer_title'] h4, [data-cy='ad_title'], h1")
             ?? OlxEmbeddedData.Text(original, "name") ?? (matchedNative ? OlxEmbeddedData.Text(native, "title") : null);
+
         if (string.IsNullOrWhiteSpace(title)) return Invalid("The ad has no identifiable title.");
+
         IElement? description = html.QuerySelector("[data-testid='ad_description'] > div:last-child");
         string? bodyHtml = description?.InnerHtml ?? OlxEmbeddedData.Text(original, "description")
             ?? (matchedNative ? OlxEmbeddedData.Text(native, "description") : null);
@@ -90,9 +101,9 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         CaptureLink[] links = body?.QuerySelectorAll("a[href]").Select(anchor => new { anchor, url = Web(document.FinalUrl, anchor.GetAttribute("href")) })
             .Where(item => item.url is not null).Select(item => new CaptureLink { Url = item.url!, Text = Clean(item.anchor.TextContent) })
             .DistinctBy(link => link.Url).ToArray() ?? [];
-        string[] contacts = body?.QuerySelectorAll("a[href]").Select(anchor => anchor.GetAttribute("href")!)
-            .Where(href => href.StartsWith("tel:", StringComparison.OrdinalIgnoreCase) || href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
-            .Select(href => Uri.UnescapeDataString(href[(href.IndexOf(':') + 1)..].Split('?')[0])).ToArray() ?? [];
+        IElement? sellerPhones = html.QuerySelector("[data-testid='phones-container']");
+        string[] contacts = ContactAddresses(body).Concat(ContactAddresses(sellerPhones))
+            .ToArray();
         Uri? declared = OlxUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         string canonical = OlxUrls.DetailUrl(declared is not null && OlxUrls.AdKey(declared) == key ? declared : document.FinalUrl);
         JsonElement normalized = Product(original, title, text, canonical, seller, priceText, identifiedNative, media);
@@ -118,6 +129,9 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             || !decimal.TryParse(OlxEmbeddedData.Text(normalizedOffer, "price"), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal statedPrice)
             || statedPrice < 0) warnings.Add("price_not_extracted");
         if (media.Length == 0) warnings.Add("photos_not_extracted");
+        else if (MissingGalleryPhotos(identifiedNative, original, media, document.FinalUrl)) warnings.Add("photos_incomplete");
+        if (sellerPhones?.QuerySelector("[data-testid='show-phone']") is not null)
+            warnings.Add("phone_reveal_required");
         if (published is null) warnings.Add("publication_time_unresolved");
         var capture = new Capture
         {
@@ -137,6 +151,15 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture], Complete = false });
     }
 
+    private static IEnumerable<string> ContactAddresses(IElement? section)
+    {
+        if (section is null) return [];
+
+        return section.QuerySelectorAll("a[href]").Select(anchor => anchor.GetAttribute("href")!)
+            .Where(href => href.StartsWith("tel:", StringComparison.OrdinalIgnoreCase) || href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+            .Select(href => Uri.UnescapeDataString(href[(href.IndexOf(':') + 1)..].Split('?')[0]));
+    }
+
     /// <inheritdoc />
     public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
     {
@@ -146,18 +169,25 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         if (document.StatusCode is 404 or 410)
             return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
         if (!Html(document) || !OlxUrls.IsHost(document.FinalUrl.IdnHost) || document.StatusCode != 200) return null;
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (Challenge(html)) return null;
+
         JsonElement? native = OlxEmbeddedData.Ad(html);
         bool matched = NativeIdentity(native, externalKey);
         bool removed = Removed(html) || matched && Inactive(native);
+
         if (removed)
         {
             if (matched && native!.Value.TryGetProperty("isActive", out JsonElement active) && active.ValueKind == JsonValueKind.True) return null;
+
             return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
         }
         if (OlxUrls.AdKey(document.FinalUrl) != externalKey) return null;
+
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
+
         return read is Result<CaptureReadResult>.Success { Value.Captures.Count: 1 }
             ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
@@ -166,8 +196,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     {
         IElement? grid = html.QuerySelector("[data-testid='listing-grid']");
         bool empty = html.QuerySelector("[data-testid='no-results'], [data-testid='no-search-results'], [data-testid='empty-state']") is not null;
+
         if (empty) return Result<CaptureReadResult>.Ok(new() { Complete = false });
         if (grid is null && !empty) return Invalid("The catalog markup was not recognized; the search is not confirmed empty.");
+
         var ads = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (IElement anchor in grid?.QuerySelectorAll("a[href]").AsEnumerable() ?? Enumerable.Empty<IElement>())
         {
@@ -175,10 +207,13 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             if (url is not null && OlxUrls.AdKey(url) is { } id)
                 ads.TryAdd(id, new() { Url = OlxUrls.DetailUrl(url), ExternalKey = id });
         }
+
         if (ads.Count == 0 && !empty) return Invalid("The catalog exposed no recognizable ads or explicit empty state.");
+
         var targets = ads.Values.ToList();
         if (FindContinuation(html, basis) is { } continuation)
             targets.Add(new() { Url = continuation.Target.AbsoluteUri, IsListing = true });
+
         return Result<CaptureReadResult>.Ok(new() { Discovered = targets, Complete = false });
     }
 
@@ -192,6 +227,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             if (OlxUrls.NextPage(basis, anchor.GetAttribute("href")) is { } next)
                 return (anchor, next);
         }
+
         return null;
     }
 
@@ -241,6 +277,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
                 name = OlxEmbeddedData.Text(location, "pathName"),
                 address = new { addressLocality = OlxEmbeddedData.Text(location, "cityName"), addressRegion = OlxEmbeddedData.Text(location, "regionName") },
             };
+
         return JsonSerializer.SerializeToElement(product);
     }
 
@@ -270,6 +307,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             foreach (string name in StableNativeFields)
                 if (ad.TryGetProperty(name, out JsonElement value))
                     facts[name] = StableValue(value);
+
         return facts;
     }
 
@@ -281,8 +319,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             foreach (JsonProperty property in value.EnumerateObject())
                 if (!VolatileProjectionFields.Contains(property.Name))
                     properties[property.Name] = StableValue(property.Value);
+
             return properties;
         }
+
         return value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(StableValue).ToArray() : value;
     }
 
@@ -309,10 +349,13 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         foreach (IElement node in html.QuerySelectorAll("[data-testid='ad-parameters-container'] p, [itemprop='additionalProperty']"))
         {
             string text = Clean(node.TextContent);
+
             if (text.Length == 0) continue;
+
             string[] parts = text.Split(':', 2, StringSplitOptions.TrimEntries);
             fields[parts[0]] = parts.Length == 2 ? parts[1] : text;
         }
+
         return fields;
     }
 
@@ -326,9 +369,11 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         {
             if (!Uri.TryCreate(basis, raw, out Uri? uri) || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0
                 || !(uri.IdnHost == "olxcdn.com" || uri.IdnHost.EndsWith(".olxcdn.com", StringComparison.OrdinalIgnoreCase))) continue;
+
             string key = uri.GetLeftPart(UriPartial.Path).Split(";s=", 2, StringSplitOptions.None)[0];
             if (!urls.TryGetValue(key, out Uri? current) || current.AbsoluteUri.Contains(";s=", StringComparison.Ordinal) && !uri.AbsoluteUri.Contains(";s=", StringComparison.Ordinal)) urls[key] = uri;
         }
+
         return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Kind = MediaKind.Image, Position = index }).ToArray();
     }
 
@@ -336,9 +381,22 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     {
         if (owner is not { ValueKind: JsonValueKind.Object } node || !node.TryGetProperty(field, out var photos))
             return [];
+
         return (photos.ValueKind == JsonValueKind.Array ? photos.EnumerateArray().ToArray() : [photos])
             .Select(photo => photo.ValueKind == JsonValueKind.String ? photo.GetString() : OlxEmbeddedData.Text(photo, "url"));
     }
+
+    private static bool MissingGalleryPhotos(JsonElement? native, JsonElement? original, CaptureMedia[] media, Uri basis)
+    {
+        var savedPaths = media.Select(photo => GalleryPath(new Uri(photo.Url))).ToHashSet(StringComparer.Ordinal);
+        string[] expected = PhotoUrls(native, "photos").OfType<string>().Where(url => !string.IsNullOrWhiteSpace(url)).ToArray();
+        if (expected.Length == 0)
+            expected = PhotoUrls(original, "image").OfType<string>().Where(url => !string.IsNullOrWhiteSpace(url)).ToArray();
+
+        return expected.Any(url => !Uri.TryCreate(basis, url, out var photo) || !savedPaths.Contains(GalleryPath(photo)));
+    }
+
+    private static string GalleryPath(Uri photo) => photo.AbsolutePath.Split(";s=", 2, StringSplitOptions.None)[0];
 
     private static string? First(IDocument html, string selectors)
     {
@@ -346,8 +404,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         {
             IElement? element = html.QuerySelector(selector.Trim());
             string value = Clean(element?.GetAttribute("datetime") ?? element?.TextContent);
+
             if (value.Length > 0) return value;
         }
+
         return null;
     }
 
@@ -385,6 +445,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         Encoding encoding = Encoding.UTF8;
         if (document.Charset is { Length: > 0 } charset)
             try { encoding = Encoding.GetEncoding(charset.Trim('\'', '"')); } catch (ArgumentException) { }
+
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 

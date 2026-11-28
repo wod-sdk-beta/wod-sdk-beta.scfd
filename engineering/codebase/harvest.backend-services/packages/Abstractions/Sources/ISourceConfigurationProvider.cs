@@ -7,6 +7,9 @@ public interface ISourceConfigurationProvider
     /// <param name="source">The source already authorized for the caller.</param>
     SourceConfigurationModel DescribeConfiguration(SourceModel source);
 
+    /// <summary>Provides the source's time zone for dates without an offset, or uses the Harvest default.</summary>
+    TimeZoneInfo? PostTimeZone(SourceModel source) => null;
+
     /// <summary>Reads a declared source-specific facet from the stored post, without outbound I/O.</summary>
     /// <param name="key">The declared facet identifier.</param>
     /// <param name="post">The stored summary for this source's post.</param>
