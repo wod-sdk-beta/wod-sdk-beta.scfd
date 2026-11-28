@@ -81,6 +81,36 @@ public sealed class SourceCategoryTreeTests
         load.Should().Throw<ArgumentException>().WithMessage("*empty segment*");
     }
 
+    [Theory]
+    [InlineData("a_b")]
+    [InlineData("a/b_c")]
+    [InlineData("A")]
+    [InlineData("a/B")]
+    [InlineData("-a")]
+    [InlineData("a-")]
+    [InlineData("a--b")]
+    [InlineData("a b")]
+    [InlineData("a.b")]
+    [InlineData("kvartiry_\u00e4")]
+    public void Load_ShouldThrow_WhenAKeySegmentIsNotLowercaseEnglishKebabCase(string key)
+    {
+        var load = () => SourceCategoryTree.Load(BaseUrl, [Node("a", "1"), Node(key, "2")]);
+
+        load.Should().Throw<ArgumentException>().WithMessage($"*'{key}'*kebab-case*");
+    }
+
+    [Fact]
+    public void Load_ShouldAcceptKebabSegmentsWithDigits_AndKeepTheRouteAsGiven()
+    {
+        var node = Node("real-estate/apartments-2", "2") with { Route = "/nedvizhimost/kvartiry_2/" };
+
+        var tree = SourceCategoryTree.Load(BaseUrl, [Node("real-estate", "1"), node]);
+
+        tree.TryFind("real-estate/apartments-2", out var found).Should().BeTrue();
+        found!.Route.Should().Be("/nedvizhimost/kvartiry_2/");
+        found.ParentKey.Should().Be("real-estate");
+    }
+
     [Fact]
     public void Load_ShouldThrow_WhenTheBaseUrlIsRelative()
     {

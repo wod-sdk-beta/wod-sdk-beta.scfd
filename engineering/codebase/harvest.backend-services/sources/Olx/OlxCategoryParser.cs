@@ -5,8 +5,8 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
 /// <summary>Parses OLX's category data file, <c>olx-uz.categories.json</c>, into a source category tree.</summary>
-/// <remarks>The file holds the base URL once and one entry per category: key, native id, uz and ru labels, our English
-/// slug path, route and picker flag. Parsing rejects the whole file on the first error and never returns part of a
+/// <remarks>The file holds the base URL once and one entry per category: our English key path, native id, uz and ru
+/// labels, OLX's own route and picker flag. Parsing rejects the whole file on the first error and never returns part of a
 /// tree.</remarks>
 internal sealed class OlxCategoryParser
 {
@@ -57,8 +57,6 @@ internal sealed class OlxCategoryParser
         public required string NativeId { get; init; }
 
         public required IReadOnlyDictionary<string, string> Labels { get; init; }
-
-        public required string Slug { get; init; }
 
         public required string Route { get; init; }
 

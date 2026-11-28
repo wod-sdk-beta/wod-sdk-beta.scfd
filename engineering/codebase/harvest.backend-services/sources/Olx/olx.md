@@ -24,7 +24,8 @@ Its Tashkent sections cover apartment and house rentals and sales, daily rentals
 Each declares `listing` and an appropriate real-estate taxonomy node, so its ads go straight to `extract-listing`.
 The sale and commercial sections are available in the OLX source's Settings. Enable them when the intake needs that inventory.
 
-Its category tree is data, not code: `olx-uz.categories.json`, embedded, holds OLX.uz's 917 categories keyed by OLX's own
-code path (`nedvizhimost/kvartiry`), with OLX ids, uz and ru names, routes and picker flags, and the adapter serves it as
-`ISourceCategoryCatalog`. An OLX change is an edit to that file: `tools/olx-categories.py` regenerates it from a fresh
-read (`engineering/research/olx-category-registry.md`), and `OlxCategoryTreeTests` fail on a broken tree.
+Its category tree is data, not code: `olx-uz.categories.json`, embedded, holds OLX.uz's 917 categories keyed by our
+English path (`real-estate/apartments`), with uz and ru names and picker flags; OLX's own codes stay only in the stored
+route (`/nedvizhimost/kvartiry/`) and the OLX id. The adapter serves it as `ISourceCategoryCatalog`. An OLX change is an
+edit to that file: `tools/olx-categories.py` regenerates it from a fresh read
+(`engineering/research/olx-category-registry.md`), and `OlxCategoryTreeTests` fail on a broken tree.

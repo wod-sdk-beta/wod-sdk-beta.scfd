@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 
@@ -6,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 /// parent.</summary>
 /// <remarks>Only <see cref="Load"/> builds one, so every tree in hand is whole: each parent exists, and keys and native
 /// ids are unique. Lists keep the order the nodes were loaded in.</remarks>
-public sealed class SourceCategoryTree
+public sealed partial class SourceCategoryTree
 {
     /// <summary>Holds the deepest level a node may sit at.</summary>
     public const int MaxDepth = 6;
@@ -46,7 +47,7 @@ public sealed class SourceCategoryTree
     }
 
     /// <summary>Finds a node by its key.</summary>
-    /// <param name="key">The node's key, such as <c>nedvizhimost/kvartiry</c>.</param>
+    /// <param name="key">The node's key, such as <c>real-estate/apartments</c>.</param>
     /// <param name="node">The node, when the tree has it.</param>
     /// <returns>Whether the tree has the key.</returns>
     public bool TryFind(string key, [NotNullWhen(true)] out SourceCategoryNode? node)
@@ -60,8 +61,8 @@ public sealed class SourceCategoryTree
     /// <param name="baseUrl">The absolute URL the nodes' routes are relative to.</param>
     /// <param name="nodes">The nodes, in any order; a parent may follow its children.</param>
     /// <returns>The tree, holding the nodes in the order given.</returns>
-    /// <exception cref="ArgumentException">The base URL is relative, a key is blank or has an empty segment, a key or a
-    /// native id repeats, a node sits deeper than <see cref="MaxDepth"/>, or a node's parent is missing.</exception>
+    /// <exception cref="ArgumentException">The base URL is relative, a key is blank or has an empty segment, a key
+    /// segment is not lowercase English kebab-case (<c>[a-z0-9]+(-[a-z0-9]+)*</c>), a key or a native id repeats, a node sits deeper than <see cref="MaxDepth"/>, or a node's parent is missing.</exception>
     public static SourceCategoryTree Load(Uri baseUrl, IEnumerable<SourceCategoryNode> nodes)
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
@@ -81,6 +82,9 @@ public sealed class SourceCategoryTree
             if (node.Key.Split('/').Any(string.IsNullOrWhiteSpace))
                 throw Invalid($"The category key '{node.Key}' is blank or has an empty segment.");
 
+            if (!KeyForm().IsMatch(node.Key))
+                throw Invalid($"The category key '{node.Key}' is not lowercase English kebab-case segments.");
+
             if (!keys.Add(node.Key))
                 throw Invalid($"The category key '{node.Key}' repeats.");
 
@@ -98,6 +102,9 @@ public sealed class SourceCategoryTree
 
         return new SourceCategoryTree(baseUrl, all);
     }
+
+    [GeneratedRegex(@"\A[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex KeyForm();
 
     private static ArgumentException Invalid(string message)
     {

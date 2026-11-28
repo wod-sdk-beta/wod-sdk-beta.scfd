@@ -1,12 +1,13 @@
+using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
 namespace HarvestAdapters.Tests.Unit.Sources.Olx;
 
-/// <summary>Pins the OLX category data file the adapter embeds: it loads as one whole tree of OLX.uz's 917 categories,
-/// so a bad edit to the file fails here rather than in a run.</summary>
-public sealed class OlxCategoryTreeTests
+/// <summary>Pins the OLX category data file the adapter embeds: it loads as one whole tree of OLX.uz's 917 categories
+/// keyed by English paths, so a bad edit to the file fails here rather than in a run.</summary>
+public sealed partial class OlxCategoryTreeTests
 {
     private static readonly SourceCategoryTree Tree = new OlxSourceAdapter().Categories(Source());
 
@@ -20,6 +21,22 @@ public sealed class OlxCategoryTreeTests
         Tree.Nodes.Should().OnlyContain(node => node.Labels.Count == 2
             && !string.IsNullOrWhiteSpace(node.Labels["uz"]) && !string.IsNullOrWhiteSpace(node.Labels["ru"]));
         Tree.Nodes.Should().OnlyContain(node => node.TaxonomyKey == null, "no category is mapped yet");
+    }
+
+    [Fact]
+    public void Categories_ShouldKeyApartmentsInEnglish_WithOlxCodesOnlyInRouteAndNativeId()
+    {
+        Tree.TryFind("real-estate/apartments", out var apartments).Should().BeTrue();
+        apartments!.Route.Should().Be("/nedvizhimost/kvartiry/");
+        apartments.NativeId.Should().Be("1511");
+        apartments.ParentKey.Should().Be("real-estate");
+        Tree.TryFind("nedvizhimost/kvartiry", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Categories_ShouldKeyEveryNodeInLowercaseEnglishKebabCase()
+    {
+        Tree.Nodes.Select(node => node.Key).Where(key => !KeyForm().IsMatch(key)).Should().BeEmpty();
     }
 
     [Fact]
@@ -41,9 +58,13 @@ public sealed class OlxCategoryTreeTests
     [Fact]
     public void ChildrenOf_Apartments_ShouldListLongTermRentSaleAndExchange_InOlxOrder()
     {
-        Tree.ChildrenOf("nedvizhimost/kvartiry").Select(node => node.Key).Should().Equal(
-            "nedvizhimost/kvartiry/arenda-dolgosrochnaya", "nedvizhimost/kvartiry/prodazha", "nedvizhimost/kvartiry/obmen");
+        Tree.ChildrenOf("real-estate/apartments").Select(node => node.Route).Should().Equal(
+            "/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", "/nedvizhimost/kvartiry/prodazha/",
+            "/nedvizhimost/kvartiry/obmen/");
     }
+
+    [GeneratedRegex(@"\A[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex KeyForm();
 
     private static SourceModel Source() => new()
     {
