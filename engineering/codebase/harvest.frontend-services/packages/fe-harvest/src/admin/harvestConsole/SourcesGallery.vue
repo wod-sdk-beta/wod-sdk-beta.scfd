@@ -229,7 +229,7 @@ watch(overviewState, () => void restoreView());
 </script>
 
 <template>
-  <div ref="element" class="flex flex-col gap-6" aria-label="Sources" role="region">
+  <div ref="element" class="@container/filters flex flex-col gap-6" aria-label="Sources" role="region">
     <div class="flex flex-wrap items-center gap-2.5">
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
@@ -274,7 +274,9 @@ watch(overviewState, () => void restoreView());
         <Button variant="outline" @click="session.refresh">Retry sources</Button>
       </div>
       <p class="text-sm text-muted-foreground" role="status">{{ kept.size }} of {{ overviews.length }} sources</p>
-      <section v-if="!single" aria-labelledby="source-groups-heading" class="flex min-w-0 flex-col gap-3">
+      <!-- `relative` anchors the sr-only heading: unanchored, it sits at its static place against the page root and,
+           below the fold, makes the whole document scroll (WebKit, 15px at phone sizes). -->
+      <section v-if="!single" aria-labelledby="source-groups-heading" class="relative flex min-w-0 flex-col gap-3">
         <h2 id="source-groups-heading" class="sr-only">Groups</h2>
         <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-labelledby="source-groups-heading">
           <li v-for="entry in shown" :key="entry.group.key" class="flex min-w-0">

@@ -4,7 +4,7 @@ import { defineComponent, h, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
-import { phoneTitleOf } from '../src/presentation/shell/PhoneTitle';
+import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 
 vi.mock('@wow-two-beta/fe-harvest/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -27,6 +27,8 @@ afterEach(() => {
 });
 
 const crumbs = [{ label: 'Sources', href: '/sources' }, { label: 'Olx' }];
+const group = { label: 'OLX', href: '/sources#group-olx', glyph: 'group' as const, title: 'OLX Group' };
+const website = { label: 'Website', href: '/sources/olx', glyph: 'site' as const, title: 'Olx Tashkent' };
 
 /** A router over memory history that knows the given route names. */
 function routerOf(names: string[]) {
@@ -37,9 +39,12 @@ function routerOf(names: string[]) {
 }
 
 describe('console trail', () => {
-  it('shows the breadcrumb outside the phone class and the phone title on it', async () => {
+  it('shows the breadcrumb outside the phone class and a plain item as the phone title on it', async () => {
     const router = routerOf(['sources']);
-    const wrapper = mount(ConsoleTrail, { props: { crumbs, phoneTitle: 'Olx' }, global: { plugins: [router] } });
+    const wrapper = mount(ConsoleTrail, {
+      props: { crumbs, phoneCrumbs: [{ label: 'Olx' }] },
+      global: { plugins: [router] },
+    });
     wrappers.push(wrapper);
     expect(wrapper.get('nav').classes()).toEqual(expect.arrayContaining(['phone:hidden', 'flex-1']));
     const title = wrapper.get('p');
@@ -48,7 +53,7 @@ describe('console trail', () => {
   });
 
   it('hands a plain click on a trail link to the router and leaves a modified click alone', async () => {
-    const wrapper = mount(ConsoleTrail, { props: { crumbs, phoneTitle: 'Olx' } });
+    const wrapper = mount(ConsoleTrail, { props: { crumbs, phoneCrumbs: [{ label: 'Olx' }] } });
     wrappers.push(wrapper);
     const link = wrapper.get('a[href="/sources"]');
     await link.trigger('click');
@@ -58,22 +63,54 @@ describe('console trail', () => {
   });
 });
 
-describe('phone title', () => {
-  const trail = [{ label: 'Sources' }, { label: 'Posts' }];
-  it('names the source on a source tab, whatever the tab', () => {
-    expect(phoneTitleOf({ routeName: 'source-posts', sourceName: 'Olx', crumbs: trail })).toBe('Olx');
-    expect(phoneTitleOf({ routeName: 'source-posts', crumbs: trail })).toBe('Source');
+describe('phone trail', () => {
+  const root = { label: 'Sources', href: '/sources' };
+  it('shows the group and the source on a source page or tab, never the root or the tab', () => {
+    const current = { label: 'Website', glyph: 'site' as const, title: 'Olx Tashkent' };
+    expect(phoneTrailOf({ routeName: 'source', crumbs: [root, group, current] })).toEqual([group, current]);
+    expect(phoneTrailOf({ routeName: 'source-posts', crumbs: [root, group, website, { label: 'Posts' }] })).toEqual([
+      group,
+      website,
+    ]);
   });
-  it('names the post on a post page', () => {
-    expect(phoneTitleOf({ routeName: 'source-post', sourceName: 'Olx', postTitle: 'Flat', crumbs: trail })).toBe(
-      'Flat',
-    );
-    expect(phoneTitleOf({ routeName: 'source-processed-post', crumbs: trail })).toBe('Post');
+  it('shows the source alone, with its glyph, when it has no group', () => {
+    const loose = { label: 'Haven Wiki', href: '/sources/haven', glyph: 'site' as const };
+    expect(phoneTrailOf({ routeName: 'source-posts', crumbs: [root, loose, { label: 'Posts' }] })).toEqual([loose]);
   });
-  it('uses the last crumb elsewhere and nothing without a trail', () => {
-    expect(phoneTitleOf({ routeName: 'home', crumbs: [{ label: 'Overview' }, { label: 'Home' }] })).toBe('Home');
-    expect(phoneTitleOf({ routeName: 'pipeline-stage', crumbs: [{ label: 'A' }, { label: 'Fetch' }] })).toBe('Fetch');
-    expect(phoneTitleOf({ routeName: 'x', crumbs: [] })).toBe('');
+  it('shows the linked source and the post title on a post page', () => {
+    const trail = [root, group, website, { label: 'Posts', href: '/sources/olx/posts' }, { label: 'Post' }];
+    expect(phoneTrailOf({ routeName: 'source-post', postTitle: 'Flat', crumbs: trail })).toEqual([
+      website,
+      { label: 'Flat' },
+    ]);
+    expect(phoneTrailOf({ routeName: 'source-processed-post', crumbs: trail })).toEqual([website, { label: 'Post' }]);
+  });
+  it('shows the last crumb, plain, elsewhere and nothing without a trail', () => {
+    expect(phoneTrailOf({ routeName: 'home', crumbs: [{ label: 'Home' }] })).toEqual([{ label: 'Home' }]);
+    expect(
+      phoneTrailOf({ routeName: 'pipeline-stage', crumbs: [{ label: 'A', href: '/a' }, { label: 'Fetch' }] }),
+    ).toEqual([{ label: 'Fetch' }]);
+    expect(phoneTrailOf({ routeName: 'x', crumbs: [] })).toEqual([]);
+  });
+});
+
+describe('console trail on a phone', () => {
+  it('draws glyph crumbs with one separator, the group a link and the source the current page', async () => {
+    const wrapper = mount(ConsoleTrail, { props: { crumbs, phoneCrumbs: [group, website] } });
+    wrappers.push(wrapper);
+    const nav = wrapper.get('nav.not-phone\\:hidden');
+    expect(nav.attributes('aria-label')).toBe('Breadcrumb');
+    expect(nav.findAll('li[aria-hidden="true"]')).toHaveLength(1);
+    const items = nav.findAll('li:not([aria-hidden])');
+    expect(items.map((item) => item.text())).toEqual(['OLX', 'Website']);
+    const link = items[0]!.get('a');
+    expect(link.attributes('href')).toBe('/sources#group-olx');
+    expect(items[0]!.classes()).toEqual(expect.arrayContaining(['min-w-12', 'shrink-[3]']));
+    expect(items[1]!.find('a').exists()).toBe(false);
+    expect(items[1]!.get('[aria-current="page"]').text()).toBe('Website');
+    expect(wrapper.find('p.not-phone\\:hidden').exists()).toBe(false);
+    await link.trigger('click');
+    expect(wrapper.emitted('navigate')).toEqual([['/sources#group-olx']]);
   });
 });
 
@@ -105,6 +142,7 @@ describe('console frame on a phone', () => {
     const barEnd = wrapper.findAll('[data-switch]').filter((node) => !row.element.contains(node.element));
     expect(barEnd).toHaveLength(1);
     expect(barEnd[0]?.element.parentElement?.classList.contains('phone:hidden')).toBe(true);
-    expect(wrapper.get('p').text()).toBe('Olx Tashkent');
+    const phone = wrapper.get('nav.not-phone\\:hidden');
+    expect(phone.findAll('li:not([aria-hidden])').map((item) => item.text())).toEqual(['Marketplaces', 'Website']);
   });
 });

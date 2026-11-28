@@ -31,15 +31,17 @@ import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
 import { groupCrumbOf, sourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
-import { phoneTitleOf } from '../presentation/shell/PhoneTitle';
+import { phoneTrailOf } from '../presentation/shell/PhoneTitle';
 import GalleryViewSwitch from '../presentation/shell/GalleryViewSwitch.vue';
+import ScfdLogo from '../presentation/shell/ScfdLogo.vue';
 import { destinationOf, isPipelineRoute, isSourceRoute } from '../presentation/shell/ConsoleDestinations';
-import scfdLogo from '../presentation/console/assets/scfd-logo.png';
 
 /**
  * The console frame on the fe sdk `AppFrame`: the logo and version above the sidebar, the sidebar toggle, the trail to
  * the current page, the Cards | Rows switch on the galleries, the workspace switch and the account menu. The sidebar
- * lists SCFD's flow and collapses to an icon rail, remembered under `scfd.sidebar-collapsed`.
+ * lists SCFD's flow and collapses to an icon rail, remembered under `scfd.sidebar-collapsed`. On a phone the SDK frame
+ * hides the top bar while the reader scrolls down and brings it back on the way up. A source's page locks its head
+ * (`LockedHeadLayout`): from tablets up the page column below hands it main's height and its tab scrolls on its own.
  */
 defineOptions({ name: 'AppLayout' });
 const props = defineProps<{
@@ -65,7 +67,7 @@ const hasViewSwitch = computed(() => ['sources', 'available', 'source-posts'].in
  * Page › group › source › tab › post, the last one the current page. The page is the first crumb on every page, never
  * its sidebar section. The group leads with the group glyph and is left out for a source with no group or an unknown
  * one; the source leads with its type glyph and carries the type's label, or its name where `sourceCrumbOf` says so
- * (the phone's title stays the source's name).
+ * (the phone's short trail reuses these crumbs).
  */
 const crumbs = computed<TrailItem[]>(() => {
   const place = destinationOf(routeName.value);
@@ -123,9 +125,9 @@ const crumbs = computed<TrailItem[]>(() => {
     ...(isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
   ];
 });
-/** The phone bar's one title, by `phoneTitleOf`. */
-const phoneTitle = computed(() =>
-  phoneTitleOf({
+/** The phone bar's short trail, by `phoneTrailOf`. */
+const phoneCrumbs = computed(() =>
+  phoneTrailOf({
     routeName: routeName.value,
     sourceName: session.overviewOf(String(route.params['id'] ?? ''))?.name,
     postTitle: session.pageTitle.value ?? undefined,
@@ -151,7 +153,9 @@ function navigate(href: string) {
 
 watch(
   () => route.path,
-  () => frame.value?.scrollToTop(),
+  () => {
+    frame.value?.scrollToTop();
+  },
 );
 </script>
 
@@ -166,23 +170,17 @@ watch(
     collapse-storage-key="scfd.sidebar-collapsed"
     @navigate="navigate"
   >
+    <!-- The frame keeps the 28px symbol (its default `--frame-brand-size`) at the rail-centred x in both states
+         (shell.md § Bar). -->
     <template #brand="{ isRail }">
       <RouterLink :to="{ name: 'home' }" class="flex shrink-0 items-center" aria-label="SCFD home">
-        <img v-if="isRail" src="/favicon.png" alt="" width="28" height="28" class="size-7 rounded-md" />
-        <img
-          v-else
-          :src="scfdLogo"
-          alt="SCFD"
-          width="121"
-          height="24"
-          class="h-6 w-auto dark:brightness-0 dark:invert"
-        />
+        <ScfdLogo :compact="isRail" class="h-7" />
       </RouterLink>
     </template>
     <template #nav="{ isRail }"><ConsoleNav :collapsed="isRail" /></template>
     <template #phone-nav><PhoneNav /></template>
     <template #trail>
-      <ConsoleTrail :crumbs="crumbs" :phone-title="phoneTitle" @navigate="navigate" />
+      <ConsoleTrail :crumbs="crumbs" :phone-crumbs="phoneCrumbs" @navigate="navigate" />
     </template>
     <template #bar-end>
       <div class="flex items-center gap-2 phone:hidden">
@@ -193,12 +191,16 @@ watch(
     <template #notice>
       <div v-if="$slots.notice" class="mb-6"><slot name="notice"></slot></div>
     </template>
-    <div class="space-y-6 pb-10">
+    <!-- A page on the SDK's LockedHeadLayout locks main (`data-page-locked`): this column then hands the page the height
+         main leaves, and the page keeps the 40px end inside its own scroll region. -->
+    <div
+      class="space-y-6 pb-10 in-data-page-locked:flex in-data-page-locked:min-h-0 in-data-page-locked:flex-1 in-data-page-locked:flex-col in-data-page-locked:pb-0"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2 not-phone:hidden empty:hidden">
         <ContainerSwitch />
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
-      <RoutePageHeader v-if="!isSource && !isPipeline" size="lg" />
+      <RoutePageHeader v-if="!isSource && !isPipeline" size="xl" />
       <slot></slot>
     </div>
   </AppFrame>

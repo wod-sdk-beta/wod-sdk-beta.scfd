@@ -22,7 +22,7 @@ it('opens the demo console without a key or backend and resets its state', async
   await router.push(AfishaSettings);
   await router.isReady();
   const wrapper = mount(AppRoot, { global: { plugins: [router] }, attachTo: document.body });
-  const state = () => wrapper.get('header[aria-label="Source"] h1').text();
+  const state = () => wrapper.get('header[aria-label="Source"] [data-source-state]').text();
   try {
     await vi.waitFor(() => expect(wrapper.text()).toContain('Afisha, from an adapter release'));
     expect(wrapper.get('[aria-label="Demo mode"]').text()).toContain('synthetic data');

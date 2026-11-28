@@ -66,6 +66,21 @@ const overview = (groupId: string): Overview => ({
   sections: [],
 });
 
+describe('console sidebar sections', () => {
+  it('puts Home first with no heading row, and heads every other section', async () => {
+    const wrapper = await sidebarAt('afisha-site');
+    const sections = wrapper.get('nav[aria-label="Console"] > ul').findAll(':scope > li');
+    expect(sections[0]!.find('a').text()).toBe('Home');
+    expect(sections[0]!.findAll(':scope > div')).toHaveLength(0);
+    expect(wrapper.text()).not.toContain('Overview');
+    expect(sections.slice(1).map((section) => section.get(':scope > div').text())).toEqual([
+      'Collect',
+      'Deliver',
+      'System',
+    ]);
+  });
+});
+
 describe('console sidebar tree', () => {
   it('prints the group by its short name', async () => {
     world.groups = [{ id: 'afisha', name: 'Afisha Media Group', shortName: 'Afisha' }];

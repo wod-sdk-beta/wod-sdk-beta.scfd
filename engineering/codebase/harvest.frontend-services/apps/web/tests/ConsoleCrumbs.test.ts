@@ -122,9 +122,14 @@ function glyphPath(name: 'site' | 'telegram' | 'instagram' | 'group') {
   return mount(PillIcon, { props: { name } }).get('path').attributes('d');
 }
 
-/** The phone bar's title. */
+/** The phone bar's plain title. */
 function phoneTitleOf(wrapper: Frame) {
   return wrapper.get('p.not-phone\\:hidden');
+}
+
+/** The phone bar's crumbs left to right. */
+function phoneCrumbsOf(wrapper: Frame) {
+  return wrapper.findAll('nav.not-phone\\:hidden li:not([aria-hidden])').map((item) => item.text());
 }
 
 describe('trail crumb rules', () => {
@@ -195,7 +200,7 @@ describe('console trail glyphs', () => {
       { label: 'Posts' },
     ];
     const wrapper = mount(ConsoleTrail, {
-      props: { crumbs: items, phoneTitle: 'Afisha.uz' },
+      props: { crumbs: items, phoneCrumbs: [items[1]!] },
       global: { plugins: [layoutRouter()] },
     });
     wrappers.push(wrapper);
@@ -303,17 +308,18 @@ describe('console trail on a tablet or desktop', () => {
 });
 
 describe('console trail on a phone', () => {
-  it('still titles a source page with the source name, never the type label its crumb shows', async () => {
+  it('shows the group and the source with their glyphs on a source page, never the root or a tab', async () => {
     seedWorld();
-    for (const [path, name] of [
-      ['/sources/afisha-site/posts', 'Afisha.uz'],
-      ['/sources/afisha-site', 'Afisha.uz'],
-      ['/sources/teplo-cafe/posts', 'teplo.cafe'],
-      ['/sources/haven-wiki/posts', 'Haven Wiki'],
+    for (const [path, trail] of [
+      ['/sources/afisha-site/posts', ['Afisha', 'Website']],
+      ['/sources/afisha-site', ['Afisha', 'Website']],
+      ['/sources/teplo-cafe/posts', ['Teplo Home Bakery', 'teplo.cafe']],
+      ['/sources/haven-wiki/posts', ['Haven Wiki']],
     ] as const) {
-      const title = phoneTitleOf(await frameAt(path));
-      expect(title.text()).toBe(name);
-      expect(title.find('svg').exists()).toBe(false);
+      const wrapper = await frameAt(path);
+      expect(phoneCrumbsOf(wrapper)).toEqual(trail);
+      expect(wrapper.get('nav.not-phone\\:hidden [aria-current="page"]').text()).toBe(trail[trail.length - 1]);
+      expect(wrapper.find('p.not-phone\\:hidden').exists()).toBe(false);
     }
   });
 

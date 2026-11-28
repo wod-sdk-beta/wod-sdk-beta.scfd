@@ -36,32 +36,32 @@ async function renderAt(path: string) {
   return { router, wrapper };
 }
 
-/** Each place: its path, its heading, its current sidebar entry and the region its panel renders. */
+/** Each place: its path, its heading, its current sidebar entry, the region its panel renders and what the bar shows. */
 const places = [
-  ['/', 'Home', 'Home', 'Health'],
-  ['/sources', 'Sources', 'Sources', 'Sources'],
-  ['/available', 'Available', 'Available', 'Available sources'],
-  [Afisha, 'Afisha.uz', 'Afisha.uz', 'Sections being harvested'],
-  [`${Afisha}/posts`, 'Afisha.uz', 'Afisha.uz', 'Posts'],
-  [`${Afisha}/processed`, 'Afisha.uz', 'Afisha.uz', 'Filter processed posts'],
-  [`${Afisha}/activity`, 'Afisha.uz', 'Afisha.uz', 'Runs'],
-  [`${Afisha}/settings`, 'Afisha.uz', 'Afisha.uz', 'Reading'],
-  ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
-  [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines'],
-  ['/entities', 'Entities', 'Entities', 'Entities'],
-  [`/entities/${FashionWeek}`, 'Entity', 'Entities', 'Entity'],
-  ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
-  ['/access', 'Access', 'Access', 'This session'],
+  ['/', 'Home', 'Home', 'Health', 'Home'],
+  ['/sources', 'Sources', 'Sources', 'Sources', 'Sources'],
+  ['/available', 'Available', 'Available', 'Available sources', 'Available'],
+  [Afisha, 'Afisha.uz', 'Afisha.uz', 'Attention', 'Website'],
+  [`${Afisha}/posts`, 'Afisha.uz', 'Afisha.uz', 'Posts', 'Website'],
+  [`${Afisha}/processed`, 'Afisha.uz', 'Afisha.uz', 'Filter processed posts', 'Website'],
+  [`${Afisha}/activity`, 'Afisha.uz', 'Afisha.uz', 'Runs', 'Website'],
+  [`${Afisha}/settings`, 'Afisha.uz', 'Afisha.uz', 'Reading', 'Website'],
+  ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
+  [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines', 'Fashion'],
+  ['/entities', 'Entities', 'Entities', 'Entities', 'Entities'],
+  [`/entities/${FashionWeek}`, 'Entity', 'Entities', 'Entity', 'Entities'],
+  ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
+  ['/access', 'Access', 'Access', 'This session', 'Access'],
 ] as const;
 
 describe('console routes', () => {
-  it.each(places)('renders %s in the frame with demo data', async (path, heading, entry, region) => {
+  it.each(places)('renders %s in the frame with demo data', async (path, heading, entry, region, bar) => {
     const { wrapper } = await renderAt(path);
     await vi.waitFor(() => expect(wrapper.find(`[aria-label="${region}"]`).exists()).toBe(true));
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toContain(heading));
     expect(wrapper.findAll('h1')).toHaveLength(1);
     expect(wrapper.get('nav[aria-label="Console"] [aria-current="page"]').text()).toContain(entry);
-    expect(wrapper.get('[data-app-frame-bar]').text()).toContain(entry);
+    expect(wrapper.get('[data-app-frame-bar]').text()).toContain(bar);
     expect(wrapper.get('[data-app-frame-brand]').text()).toContain('test');
   });
 
@@ -77,7 +77,6 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Open source"]').exists()).toBe(true));
     const menu = wrapper.get('nav[aria-label="Console"]').text();
     for (const word of [
-      'Overview',
       'Home',
       'Collect',
       'Sources',
@@ -90,7 +89,7 @@ describe('console routes', () => {
       'Access',
     ])
       expect(menu).toContain(word);
-    for (const word of ['Runs', 'Hosts', 'Posts', 'Subscriptions']) expect(menu).not.toContain(word);
+    for (const word of ['Overview', 'Runs', 'Hosts', 'Posts', 'Subscriptions']) expect(menu).not.toContain(word);
     expect(wrapper.get('[aria-label="Open source"]').text()).toContain('Afisha');
     expect(wrapper.get('[aria-label="Open source"]').text()).toContain('Afisha.uz');
     expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Afisha');
@@ -143,7 +142,7 @@ describe('console routes', () => {
     expect(trail.indexOf('Processed')).toBeLessThan(trail.indexOf(FashionShowTitle));
     expect(bar.find(`a[href="${Afisha}/processed"]`).exists()).toBe(true);
 
-    for (const section of ['Classification', 'Tags', 'Event extraction', 'AI passes', 'Links'])
+    for (const section of ['Classification', 'Tags', 'Event extraction', 'Processing passes', 'Links'])
       expect(wrapper.find(`section[aria-label="${section}"]`).exists()).toBe(true);
     expect(wrapper.get('[aria-label="Event extraction"] blockquote').text()).toContain('21 ноября');
     expect(wrapper.get('[aria-label="Links"] a[href$="/posts/' + postId + '"]').text()).toBe('Open post');
@@ -283,19 +282,33 @@ describe('console routes', () => {
     expect(batch.element.value).toBe('50');
   });
 
-  it('shows a week of new posts by default and can show the full two-week series', async () => {
-    const { wrapper } = await renderAt(Afisha);
-    const panel = '[aria-label="New posts"]';
-    await vi.waitFor(() => expect(wrapper.find(panel).exists()).toBe(true));
-    expect(wrapper.get(panel).get('[role="group"]').findAll('button')).toHaveLength(7);
-    await wrapper.get('button[aria-label="New posts period"]').trigger('click');
-    const option = () =>
-      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
-        (entry) => entry.textContent?.trim() === 'Last 14 days',
-      );
-    await vi.waitFor(() => expect(option()).toBeDefined());
-    option()!.click();
-    await vi.waitFor(() => expect(wrapper.get(panel).get('[role="group"]').findAll('button')).toHaveLength(14));
+  it('says what needs the operator on a troubled source and one quiet line on a healthy one', async () => {
+    const anons = await renderAt('/sources/00000000-0000-4000-8000-000000000203');
+    const rows = () => anons.wrapper.findAll('[aria-label="Attention"] [data-attention]');
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(rows()[0]!.attributes('data-severity')).toBe('danger');
+    expect(rows().map((row) => row.attributes('data-attention'))).toEqual(
+      expect.arrayContaining([
+        'stageFailed',
+        'stageOverdue',
+        'backlog',
+        'hostPaused',
+        'refusal',
+        'consecutiveFailures',
+      ]),
+    );
+    const pipelines = anons.wrapper.get('[aria-label="Pipelines now and next"]');
+    expect(pipelines.text()).toContain('Concerts');
+    expect(pipelines.text()).toContain('running');
+    expect(pipelines.text()).toContain('overdue 3 d');
+    anons.wrapper.unmount();
+    wrappers.splice(wrappers.indexOf(anons.wrapper), 1);
+
+    const caex = await renderAt('/sources/00000000-0000-4000-8000-000000000210');
+    await vi.waitFor(() =>
+      expect(caex.wrapper.find('[aria-label="Attention"] [data-attention-healthy]').exists()).toBe(true),
+    );
+    expect(caex.wrapper.get('[aria-label="Pipelines now and next"]').text()).toContain('Calendar');
   });
 
   it('starts a stage from its source card without leaving the source page', async () => {
@@ -511,6 +524,8 @@ describe('a post’s page', () => {
     expect(wrapper.get('[aria-label="Capture"]').text()).toContain('First seen');
     expect(wrapper.get('[aria-label="Captured text"]').text()).toContain('Показ осенних коллекций');
     expect(wrapper.find('[aria-label="Processing results"]').exists()).toBe(false);
-    expect(wrapper.get('[aria-label="Post"]').text()).not.toContain('Дворец творчества молодёжи');
+    expect(wrapper.get('[aria-label="Post"] [aria-label="Place"]').text()).toContain(
+      'Дворец творчества молодёжи · Ташкент',
+    );
   });
 });

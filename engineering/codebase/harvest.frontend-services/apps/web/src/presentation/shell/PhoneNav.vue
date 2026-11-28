@@ -52,14 +52,14 @@ watch(
       <RouterLink :to="{ name: item.name }">{{ item.label }}</RouterLink>
     </BottomNavMenuItem>
     <BottomNavMenuItem as-child class="px-0.5" :is-active="isMoreCurrent">
-      <template #icon><ConsoleIcon name="rows" :size="20" /></template>
+      <template #icon><ConsoleIcon name="more" :size="20" /></template>
       <button type="button" aria-haspopup="dialog" @click="isMoreOpen = true">More</button>
     </BottomNavMenuItem>
   </BottomNavMenu>
   <Drawer :open="isMoreOpen" side="bottom" @update:open="isMoreOpen = $event">
     <DrawerContent>
       <DrawerTitle class="sr-only">Console navigation</DrawerTitle>
-      <div class="max-h-[80vh] overflow-y-auto" @click="onSheetClick"><ConsoleNav :collapsed="false" /></div>
+      <div class="max-h-[80vh] overflow-y-auto" v-bind="{ 'data-sidebar-drawer': '' }" @click="onSheetClick"><ConsoleNav :collapsed="false" /></div>
     </DrawerContent>
   </Drawer>
 </template>

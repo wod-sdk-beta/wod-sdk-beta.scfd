@@ -9,6 +9,15 @@ interface SourcesView {
   scrollTop: number;
 }
 
+/** The addressable Sources filters, collapsed groups and vertical position. */
+export interface SourcesGalleryState {
+  readonly search: string;
+  readonly filter: string;
+  readonly activeOnly: boolean;
+  readonly collapsed: readonly string[];
+  readonly scrollTop: number;
+}
+
 const views = new WeakMap<HarvestConsole, WeakMap<object, Map<string, SourcesView>>>();
 
 /** Remembers one Sources view per connected session and container while browsing its detail pages. */

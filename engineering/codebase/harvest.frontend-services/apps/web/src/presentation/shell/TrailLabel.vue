@@ -13,11 +13,11 @@ const props = defineProps<{ item: TrailItem }>();
 <template>
   <span
     v-if="props.item.glyph"
-    class="trail-glyph inline-flex max-w-full items-center gap-1.5 align-middle"
+    class="trail-glyph inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle"
     :title="props.item.title"
   >
     <PillIcon :name="props.item.glyph" :size="15" />
-    <span class="truncate">{{ props.item.label }}</span>
+    <span class="min-w-0 truncate">{{ props.item.label }}</span>
   </span>
   <template v-else>{{ props.item.label }}</template>
 </template>

@@ -43,7 +43,8 @@ describe('console route', () => {
     );
     const wrapper = await renderAt('/');
 
-    expect(wrapper.get('img[alt="SCFD"]').attributes('src')).toContain('scfd-logo.png');
+    expect(wrapper.get('svg[aria-label="SCFD"]').attributes('role')).toBe('img');
+    expect(wrapper.findAll('svg.scfd-symbol path')).toHaveLength(2);
     expect(wrapper.get('[aria-label="App version"]').text()).toBe('app test');
     expect(wrapper.get('[aria-label="API version"]').text()).toBe('api 0.1.4');
     expect(wrapper.get('[aria-label="API version"]').attributes('title')).toBe('0.1.4+abc1234');

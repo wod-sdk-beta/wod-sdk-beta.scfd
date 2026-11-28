@@ -15,7 +15,7 @@ import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
 
 /**
- * The sidebar: SCFD's flow from source to subscriber — Overview, Collect, Deliver, System — full or as an icon rail,
+ * The sidebar: SCFD's flow from source to subscriber — Home, Collect, Deliver, System — full or as an icon rail,
  * where labels stay for assistive technology and as tooltips. Keeps links to the last source and pipeline in the workspace.
  */
 defineOptions({ name: 'ConsoleNav' });
@@ -105,7 +105,9 @@ const sections = computed(() =>
     :is-collapsed="props.collapsed"
     class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]"
   >
-    <SidebarMenuSection v-for="section in sections" :key="section.label" :label="section.label">
+    <!-- Home's section has no label, so no heading row in either state: its icons and the ones below hold their place
+         when the sidebar collapses. -->
+    <SidebarMenuSection v-for="section in sections" :key="section.label ?? ''" :label="section.label">
       <template v-for="destination in section.destinations" :key="destination.route">
         <Tooltip :content="destination.label" :is-disabled="!props.collapsed" :open-delay="150" placement="right">
           <SidebarMenuItem as-child :is-active="activeDestination === destination.route">
@@ -127,10 +129,7 @@ const sections = computed(() =>
             <Tooltip :content="`${trail.group.name}: all its sources`" :open-delay="150" placement="right">
               <SidebarMenuItem as-child>
                 <template #icon><ConsoleIcon name="group" :size="15" /></template>
-                <RouterLink
-                  :to="{ name: 'sources', hash: `#${groupElementId(trail.group.key)}` }"
-                  class="h-8 text-[13px]"
-                >
+                <RouterLink :to="{ name: 'sources', hash: `#${groupElementId(trail.group.key)}` }" class="h-8 text-sm">
                   <span :class="labelClass">{{ trail.group.label }}</span>
                 </RouterLink>
               </SidebarMenuItem>
@@ -162,7 +161,7 @@ const sections = computed(() =>
                           : { name: 'pipeline', params: { id: trail.pipeline.id } }
                       "
                       :aria-label="trail.pipeline.action"
-                      class="mt-1 h-8 border border-border text-[13px]"
+                      class="mt-1 h-8 border border-border text-xs"
                     >
                       <span :class="labelClass">{{ trail.pipeline.label }}</span>
                     </RouterLink>

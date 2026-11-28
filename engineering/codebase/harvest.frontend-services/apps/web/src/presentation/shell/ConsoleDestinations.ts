@@ -12,9 +12,10 @@ export interface ConsoleDestination {
   readonly operatorOnly?: boolean;
 }
 
-/** One labelled group of destinations — SCFD's own flow, from source to subscriber. */
+/** One group of destinations — SCFD's own flow, from source to subscriber. */
 export interface ConsoleSection {
-  readonly label: string;
+  /** The group's heading; absent for a group with no heading row, such as Home alone at the top. */
+  readonly label?: string;
   readonly destinations: readonly ConsoleDestination[];
 }
 
@@ -43,9 +44,9 @@ export const PipelineRoutes = [
   'pipeline-stage-run',
 ] as const;
 
-/** The operator's sidebar, in order: Overview, Collect, Deliver, System. */
+/** The operator's sidebar, in order: Home, Collect, Deliver, System. */
 export const ConsoleSections: readonly ConsoleSection[] = [
-  { label: 'Overview', destinations: [{ label: 'Home', route: 'home', icon: 'home' }] },
+  { destinations: [{ label: 'Home', route: 'home', icon: 'home' }] },
   {
     label: 'Collect',
     destinations: [
