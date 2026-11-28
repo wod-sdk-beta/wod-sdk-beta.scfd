@@ -7,24 +7,33 @@ codes only in `nativeId` and `route`, labels, stable keys, generated constants �
 wow-two-ws/conventions/development/backend/dotnet/core/mla/constructs/data/reference-data.md; this doc adds SCFD's
 names (developer, 2026-11-29).
 
-## Two constant sets per registry
+## Three layers
 
-- must generate two constant classes for every registry (OLX first, then each later source):
+- must keep three category layers, each with its own generated constants (developer, 2026-11-29):
   - `{Registry}ExternalCategories` — the registry's own tree, one constant per native node:
     `OlxExternalCategories.RealEstate.Apartments.Sale` → key `real-estate/apartments/sale`, route
     `/nedvizhimost/kvartiry/prodazha/`.
-  - `{Registry}InternalCategories` — SCFD's own categories as that registry maps them:
-    `OlxInternalCategories.RealEstate.Apartments`.
-- must not name either one `{Registry}Categories`: the External or Internal word states which tree a constant comes
+  - `{Registry}InternalCategories` — the registry library's own categories, each merging one or more external nodes:
+    `OlxInternalCategories.RealEstate.Apartments` merges long-term rent, sale, exchange and daily-rent apartments.
+  - `ScfdCategories` — SCFD's abstract tree across every source ever added, so it holds more categories than any
+    one registry: `ScfdCategories.RealEstate.Apartments`.
+- must ship External, Internal and the External → Internal map inside the registry library, so a product that
+  integrates only that registry (no SCFD) can send a request with either an external or an internal category.
+- must keep the Internal → `ScfdCategories` map in SCFD; the registry library never references SCFD.
+- may give an internal category the same key as an SCFD category when both mean the same set
+  (`real-estate/apartments`); they stay separate constants in separate packages, joined by the map.
+- must not name any layer `{Registry}Categories`: the External or Internal word states which tree a constant comes
   from.
-- must use External when a caller needs the exact registry node, and Internal when it needs SCFD's category on that
-  registry.
 
 ```csharp
-// a product that uses only the OLX package (names not final beyond the class names)
-var ads = await olx.GetAllAsync(new OlxGetAllRequest
+// a product that uses only the OLX library (names not final beyond the class names)
+var exact = await olx.GetAllAsync(new OlxGetAllRequest
 {
-    Category = OlxExternalCategories.RealEstate.Apartments.Sale,
+    Category = OlxExternalCategories.RealEstate.Apartments.Sale, // one OLX node
+});
+var merged = await olx.GetAllAsync(new OlxGetAllRequest
+{
+    Category = OlxInternalCategories.RealEstate.Apartments, // every OLX apartments node
 });
 ```
 

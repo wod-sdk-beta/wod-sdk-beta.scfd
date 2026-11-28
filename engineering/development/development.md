@@ -4,7 +4,7 @@ Repository-specific development guidance:
 
 - [Frontend](frontend-guidelines.md): pnpm workspace, Vue app, verification, and host-copy commands.
 - [Backend](backend-guidelines.md): .NET guidance.
-- [Source categories](source-categories.md): `{Registry}ExternalCategories` and `{Registry}InternalCategories`.
+- [Source categories](source-categories.md): the three category layers, `{Registry}ExternalCategories`, `{Registry}InternalCategories` and `ScfdCategories`.
 - [Iterations](iteration-guide.md): planning and acceptance workflow.
 - [Rules](rules.md): working rules for agents in this repo.
 - [Repository](#repository): how the repo was created, its GitHub settings and its rollout state.
