@@ -34,8 +34,15 @@ public sealed record SourceOverviewModel
     /// <summary>Gets the source's fetching permission; enabling the source never changes this permission.</summary>
     public SourcePermission Permission { get; init; } = SourcePermission.Open;
 
-    /// <summary>Gets the newest capture, discovery, harvest or processing run across the source's sections.</summary>
+    /// <summary>Gets the newest run across the source's sections that captures post details, a capture or a harvest
+    /// (<see cref="SourceHarvestSelection.DetailsKinds"/>), whatever its outcome. Discovery and processing runs never
+    /// count: pagination alone does not cover the posts, and processing works on posts already stored.</summary>
     public SourceHarvestModel? LastHarvest { get; init; }
+
+    /// <summary>Gets the newest of those runs that succeeded — completed or partial, as
+    /// <see cref="SourceHarvestSelection.IsSuccessful"/> tells, even with no new post — so the console can show when the
+    /// source's posts were last covered; null before the first one.</summary>
+    public SourceHarvestModel? LastSuccessfulHarvest { get; init; }
 
     /// <summary>Gets the earliest next automatic collection or processing run among the source's sections (UTC).</summary>
     public DateTimeOffset? NextHarvestAt { get; init; }

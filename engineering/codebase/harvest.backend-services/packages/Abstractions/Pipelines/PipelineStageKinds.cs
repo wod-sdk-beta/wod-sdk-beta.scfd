@@ -1,0 +1,15 @@
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+
+/// <summary>Holds a source section's stages and the runs that belong to each, as the stage console and the source summary
+/// read them.</summary>
+public static class PipelineStageKinds
+{
+    /// <summary>Gets the stages in their console order: discover, harvest, process.</summary>
+    public static IReadOnlyList<WorkKind> All { get; } = [WorkKind.Discover, WorkKind.Harvest, WorkKind.Process];
+
+    /// <summary>Returns the stage a run belongs to: each stage owns the runs of its own work kind, and other work (a capture,
+    /// a check, a refresh) belongs to no stage.</summary>
+    /// <param name="kind">The run's work kind.</param>
+    /// <returns>The stage, or null for work outside the stages.</returns>
+    public static WorkKind? StageOf(WorkKind kind) => kind is WorkKind.Discover or WorkKind.Harvest or WorkKind.Process ? kind : null;
+}

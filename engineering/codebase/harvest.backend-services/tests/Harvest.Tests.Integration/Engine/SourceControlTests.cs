@@ -37,7 +37,9 @@ public sealed class SourceControlTests
         EngineHost.Data(await registry.UpdateSourceAsync(pipeline.SourceId, new() { Paused = true })).State.Should().Be(SourceState.Paused);
         (await engine.QueueDueAsync()).Should().Be(0);
         (await host.ProcessAsync()).Should().BeFalse();
+
         var rejected = (await runs.StartAsync(pipeline.Id)).Should().BeOfType<Result<RunModel>.Failure>().Subject;
+
         rejected.Error.Type.Should().Be(AppErrorType.Forbidden);
         EngineHost.Data(await runs.GetAsync(queued.Id)).Status.Should().Be(RunStatus.Queued);
         EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
@@ -74,6 +76,7 @@ public sealed class SourceControlTests
             ("now", now), ("pipeline", pipeline.Id));
         var overview = host.Overview;
         var before = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
+
         before.State.Should().Be(SourceHarvestState.Healthy);
         before.NextHarvestAt.Should().Be(now.AddHours(1));
         before.Sections.Single().Should().Match<SourceSectionModel>(section => section.HarvestKind == WorkKind.Harvest
@@ -81,9 +84,13 @@ public sealed class SourceControlTests
 
         var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkKind.Discover));
         var after = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
-        after.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Discover);
+
+        after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Discover);
+        after.LastHarvest.Should().BeNull("a discovery run captures no post details");
+
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
         var paused = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
+
         paused.State.Should().Be(SourceHarvestState.Idle);
         paused.NextHarvestAt.Should().BeNull();
         paused.Sections.Single().HarvestKind.Should().BeNull();

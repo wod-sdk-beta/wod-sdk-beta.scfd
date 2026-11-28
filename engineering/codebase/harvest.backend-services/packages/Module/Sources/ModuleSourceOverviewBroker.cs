@@ -27,6 +27,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     IRegistrationBroker registry,
     TimeProvider time,
     IEnumerable<ISourceAdapter> adapters,
+    ListingFieldMaps listingMaps,
     IServiceProvider services) : ISourceOverviewBroker
 {
     /// <inheritdoc />
@@ -37,13 +38,17 @@ internal sealed partial class ModuleSourceOverviewBroker(
         if (await registry.ListSourcesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var listed }
             || await registry.ListPipelinesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<IReadOnlyList<SourceOverviewModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         // The overview lists the sources the instance keeps on; an off source still answers its own reads, so Available can open its page.
         var sources = listed.Where(source => source.TurnedOn).ToList();
         var now = time.GetUtcNow();
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var lastRuns = await LastRunsAsync(connection, containerId, cancellationToken);
-        var lastHarvests = await LastHarvestsAsync(connection, containerId, cancellationToken);
+        // The state still weighs the newest collection or processing run; the last harvests count only the details runs.
+        var lastCollections = await LastHarvestsAsync(connection, containerId, CollectionKinds, successful: false, cancellationToken);
+        var lastHarvests = await LastHarvestsAsync(connection, containerId, SourceHarvestSelection.DetailsKinds, successful: false, cancellationToken);
+        var lastSuccessfulHarvests = await LastHarvestsAsync(connection, containerId, SourceHarvestSelection.DetailsKinds, successful: true, cancellationToken);
         var active = await ActiveSourcesAsync(connection, containerId, cancellationToken);
         var daily = await DailyAsync(connection, containerId, now, cancellationToken);
         var (sourcePosts, sectionPosts) = await PostCountsAsync(connection, containerId, cancellationToken);
@@ -54,8 +59,10 @@ internal sealed partial class ModuleSourceOverviewBroker(
         foreach (var source in sources)
         {
             var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
+
             if (SourceAddress.Resolve(source, descriptor) is not { } address)
                 return Result<IReadOnlyList<SourceOverviewModel>>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+
             addresses.Add(source.Id, address);
         }
         var hosts = await SourceHealthSql.ReadHostsAsync(connection, [.. addresses.Values.Select(address => address.HostKey).Distinct()], cancellationToken);
@@ -69,7 +76,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
             var sections = bySource[source.Id].Select(pipeline => Section(pipeline, source, lastRuns, sectionPosts, subscribers)).ToList();
             string hostKey = addresses[source.Id].HostKey;
             var health = SourceOverviewRules.Health(hostKey, hosts.GetValueOrDefault(hostKey), refusals.GetValueOrDefault(source.Id), now);
-            var lastHarvest = lastHarvests.GetValueOrDefault(source.Id);
+            var lastCollection = lastCollections.GetValueOrDefault(source.Id);
             overviews.Add(new SourceOverviewModel
             {
                 SourceId = source.Id,
@@ -79,11 +86,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CatalogKey = source.CatalogKey,
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? SourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 GroupId = source.GroupId,
-                State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastHarvest, sections)
+                State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections)
                     : source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention,
                 SourceState = source.State,
                 Permission = source.Permission,
-                LastHarvest = lastHarvest,
+                LastHarvest = lastHarvests.GetValueOrDefault(source.Id),
+                LastSuccessfulHarvest = lastSuccessfulHarvests.GetValueOrDefault(source.Id),
                 NextHarvestAt = sections.Where(section => section.Harvesting && section.NextDueAt is not null).Min(section => section.NextDueAt),
                 PostCount = sourcePosts.GetValueOrDefault(source.Id),
                 ProcessedCount = processed.GetValueOrDefault(source.Id),
@@ -112,6 +120,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var posts = new List<SourcePostModel>();
         while (await reader.ReadAsync(cancellationToken))
             posts.Add(ReadPost(reader));
+
         return Result<IReadOnlyList<SourcePostModel>>.Ok(posts);
     }
 
@@ -124,38 +133,48 @@ internal sealed partial class ModuleSourceOverviewBroker(
 
         var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source)) as ISourceConfigurationProvider;
         var started = SourcePostQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
+
         if (started is Result<SourcePostQuerySelection>.Failure { Error: var error })
             return Result<SourcePostPage>.Fail(error);
+
         var selection = ((Result<SourcePostQuerySelection>.Success)started).Value;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await using (var scan = ReadPosts(connection, transaction, source, 0, [], query.PostId, query.Search?.Trim() ?? "",
-            selection.AsOf, media: false, listing: selection.UsesListingRooms))
+            selection.AsOf, media: false, listing: false))
         await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
-                selection.Add(ReadPost(reader));
+                selection.Add(ReadPost(reader), reader.GetBoolean(SearchHitColumn));
 
         var page = selection.Complete();
+
         if (page.Items.Count == 0)
             return Result<SourcePostPage>.Ok(page);
 
-        var items = new List<SourcePostModel>(page.Items.Count);
+        var items = new Dictionary<Guid, SourcePostModel>(page.Items.Count);
         await using (var hydrate = ReadPosts(connection, transaction, source, page.Items.Count,
-            [.. page.Items.Select(post => post.PostId)], null, "", selection.AsOf, media: true, listing: true))
+            [.. page.Items.Select(post => post.PostId)], query.PostId, "", selection.AsOf, media: true, listing: true))
         await using (var reader = await hydrate.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
             {
                 var post = ReadPost(reader);
-                items.Add(post with
-                {
-                    PublisherCategory = selection.CategoryLabel(post),
-                    EventTiming = adapter?.ReadPostFilter(SourcePostFilterKeys.EventTiming, post, selection.AsOf),
-                });
+                items.Add(post.PostId, post);
             }
         }
-        return Result<SourcePostPage>.Ok(page with { Items = items });
+
+        return Result<SourcePostPage>.Ok(page with
+        {
+            Items = [.. page.Items.Select(item => items[item.PostId] with
+            {
+                PublisherCategory = selection.CategoryLabel(items[item.PostId]),
+                EventTiming = item.EventTiming,
+            })],
+        });
     }
+
+    /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
+    private const int SearchHitColumn = 24;
 
     private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, SourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
@@ -164,8 +183,11 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
                     THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1),
                 fl.url,
-                (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='end' LIMIT 1),
+                COALESCE(
+                    (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='end' LIMIT 1),
+                    (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1)),
                 p.base->'postedAt'->>'value',
                 CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
                         ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
@@ -175,13 +197,42 @@ internal sealed partial class ModuleSourceOverviewBroker(
                     ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END)) ELSE ARRAY[]::text[] END,
                 coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
                 CASE WHEN @listing AND p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
-                dr.id,dr.post_id,dr.url,d.match,d.similarity
+                dr.id,dr.post_id,dr.url,d.match,d.similarity,
+                CASE WHEN @media AND @exact THEN ARRAY(
+                    SELECT f.flag
+                    FROM jsonb_array_elements_text(
+                        CASE WHEN jsonb_typeof(reading.fields->'flags')='array' THEN reading.fields->'flags'
+                             WHEN jsonb_typeof(p.base->'flags')='array' THEN p.base->'flags'
+                             ELSE '[]'::jsonb END) f(flag)
+                    WHERE f.flag IN ('source_warning:photos_not_extracted','source_warning:photos_incomplete')
+                       OR (f.flag='source_warning:phone_reveal_required' AND NOT EXISTS (
+                           SELECT 1 FROM jsonb_array_elements(
+                               CASE WHEN jsonb_typeof(reading.contacts)='array' THEN reading.contacts
+                                    WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts'
+                                    ELSE '[]'::jsonb END) contact WHERE contact->>'kind'='phone'))
+                    UNION ALL
+                    SELECT 'photo_copy_failed'
+                    WHERE EXISTS (
+                        SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
+                            THEN p.base->'media' ELSE '[]'::jsonb END) m
+                        JOIN harvest_source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
+                        WHERE m->>'kind'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
+                ) ELSE ARRAY[]::text[] END,
+                CASE WHEN @media THEN jsonb_path_query_first(p.base,
+                    '$.location.mentions[*] ? (@.kind == "venue").text') #>> '{}' END,
+                CASE WHEN @media THEN jsonb_path_query_first(p.base,
+                    '$.location.mentions[*] ? (@.kind == "city").text') #>> '{}' END,
+                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM harvest_post_links g
+                    WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
+                (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
+                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
             FROM harvest_posts p
             JOIN LATERAL (
                 SELECT l.id,l.url,l.locale,l.url_key FROM harvest_post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY l.first_seen_at,l.id LIMIT 1
             ) fl ON true
-            LEFT JOIN harvest_link_readings reading ON @listing AND p.kind='listing' AND reading.link_id=fl.id AND reading.container_id=p.container_id
+            LEFT JOIN harvest_link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
+                AND reading.link_id=fl.id AND reading.container_id=p.container_id
             LEFT JOIN harvest_post_duplicates d ON d.container_id=p.container_id AND d.link_id=fl.id
             LEFT JOIN harvest_post_links dr ON dr.container_id=p.container_id AND dr.id=d.reference_link_id
                 AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
@@ -195,13 +246,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.first_seen_at<=@as_of
                 AND (NOT @exact OR p.id=@post_id)
                 AND (cardinality(@ids)=0 OR p.id=ANY(@ids))
-                AND (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0)
             ORDER BY p.first_seen_at DESC,p.id DESC LIMIT NULLIF(@limit,0)
             """, ("source", source.Id), ("container", source.ContainerId), ("limit", limit), ("images", SourceConstants.MaxPostImages),
             ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"), ("as_of", asOf),
             ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
 
-    private static SourcePostModel ReadPost(NpgsqlDataReader reader)
+    private SourcePostModel ReadPost(NpgsqlDataReader reader)
     {
         var url = reader.GetString(9);
         var images = reader.GetFieldValue<string[]>(12);
@@ -224,13 +274,19 @@ internal sealed partial class ModuleSourceOverviewBroker(
             Language = reader.IsDBNull(13) ? null : reader.GetString(13),
             Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url),
             Duplicate = ModulePostBroker.ReadDuplicate(reader, 15),
+            CaptureFlags = reader.GetFieldValue<string[]>(20),
+            Venue = reader.IsDBNull(21) ? null : reader.GetString(21),
+            City = reader.IsDBNull(22) ? null : reader.GetString(22),
+            GoneAt = reader.IsDBNull(23) ? null : reader.GetFieldValue<DateTimeOffset>(23),
         };
     }
 
-    private static SourceListingSummary? ListingSummary(string envelope, string url)
+    private SourceListingSummary? ListingSummary(string envelope, string url)
     {
         var source = JsonSerializer.Deserialize<PostEnvelope>(envelope, JsonOptionsConstants.Default);
-        if (source is null || ListingSchemaMapper.ReadOrProject(source, url) is not { } listing) return null;
+
+        if (source is null || ListingSchemaMapper.ReadOrProject(source, listingMaps, url) is not { } listing) return null;
+
         var offer = listing.Offers.FirstOrDefault();
         return new(listing.Property.Kind, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
             listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.Transaction, offer?.Period, offer?.Price);
@@ -246,6 +302,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             icons.Add(reader.GetGuid(0), reader.GetGuid(1));
+
         return icons;
     }
 
@@ -253,6 +310,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     public async Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM harvest_posts WHERE container_id=@container AND id=@post",
                 cancellationToken, ("container", containerId), ("post", postId)) is null)
             return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container."));
@@ -269,6 +327,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 At = reader.GetFieldValue<DateTimeOffset>(1),
                 Changed = reader.GetFieldValue<string[]>(2),
             });
+
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);
     }
 
@@ -294,7 +353,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
             MaxPages = pipeline.Limits.MaxPages,
             LastRun = run is null ? null : new SourceSectionRunModel
             {
-                RunId = run.Id, Kind = run.Kind, At = run.At, Status = run.Status, Reason = run.Reason,
+                RunId = run.Id, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status, Reason = run.Reason,
                 NewPosts = run.Captured, Found = run.Discovered,
             },
             NextDueAt = next?.NextDueAtUtc,
@@ -303,12 +362,13 @@ internal sealed partial class ModuleSourceOverviewBroker(
         };
     }
 
-    private const string RunColumns = "r.id,r.pipeline_id,r.kind,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason,coalesce(r.new_posts,r.captured),r.discovered";
+    private const string RunColumns = "r.id,r.pipeline_id,r.kind,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason,coalesce(r.new_posts,r.captured),r.discovered,r.trigger";
 
     private static RunRow ReadRun(NpgsqlDataReader reader, int offset) => new(
         reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkKind>.Parse(reader.GetString(offset + 2)),
         SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)), reader.GetFieldValue<DateTimeOffset>(offset + 4),
-        reader.IsDBNull(offset + 5) ? null : reader.GetString(offset + 5), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7));
+        reader.IsDBNull(offset + 5) ? null : reader.GetString(offset + 5), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
+        SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
     private static async Task<Dictionary<Guid, RunRow>> LastRunsAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct)
@@ -327,24 +387,31 @@ internal sealed partial class ModuleSourceOverviewBroker(
         return runs;
     }
 
-    /// <summary>Reads each source's newest collection or processing run across its pipelines.</summary>
-    private static async Task<Dictionary<Guid, SourceHarvestModel>> LastHarvestsAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct)
+    /// <summary>Holds the collection and processing work (<see cref="SourceHarvestSelection.IsCollection"/>) whose newest run
+    /// decides the state.</summary>
+    private static readonly WorkKind[] CollectionKinds = [.. Enum.GetValues<WorkKind>().Where(SourceHarvestSelection.IsCollection)];
+
+    /// <summary>Reads each source's newest run of <paramref name="kinds"/> across its pipelines; with <paramref name="successful"/>,
+    /// the newest completed or partial one (<see cref="SourceHarvestSelection.IsSuccessful"/>).</summary>
+    private static async Task<Dictionary<Guid, SourceHarvestModel>> LastHarvestsAsync(NpgsqlConnection connection, Guid containerId,
+        IEnumerable<WorkKind> kinds, bool successful, CancellationToken ct)
     {
         var harvests = new Dictionary<Guid, SourceHarvestModel>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT DISTINCT ON (p.source_id) p.source_id,{RunColumns}
             FROM harvest_runs r JOIN harvest_pipelines p ON p.id=r.pipeline_id
-            WHERE r.container_id=@container AND r.kind IN ('capture','discover','harvest','process')
+            WHERE r.container_id=@container AND r.kind=ANY(@kinds)
+              AND (NOT @successful OR r.status IN ('completed','partial'))
             ORDER BY p.source_id,r.queued_at DESC,r.id DESC
-            """, ("container", containerId));
+            """, ("container", containerId), ("kinds", kinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()), ("successful", successful));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
             var run = ReadRun(reader, 1);
             harvests[reader.GetGuid(0)] = new SourceHarvestModel
             {
-                RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, At = run.At, Status = run.Status, Reason = run.Reason,
-                NewPosts = run.Captured, Found = run.Discovered,
+                RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
+                Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,
             };
         }
 
@@ -362,6 +429,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             sources.Add(reader.GetGuid(0));
+
         return sources;
     }
 
@@ -411,6 +479,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
             if (!reader.IsDBNull(0)) sources.Add(reader.GetGuid(0), reader.GetInt32(2));
             if (!reader.IsDBNull(1)) sections.Add(reader.GetGuid(1), reader.GetInt32(2));
         }
+
         return (sources, sections);
     }
 
@@ -425,6 +494,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
             WHERE l.container_id=@container AND EXISTS (SELECT 1 FROM harvest_post_tags t WHERE t.post_id=l.post_id AND t.status='done')
             GROUP BY l.source_id
             """, ("container", containerId));
+
         return await CountsAsync(command, ct);
     }
 
@@ -435,6 +505,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
             SELECT pipeline_id,count(*)::int FROM harvest_subscriptions
             WHERE container_id=@container AND state='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
             """, ("container", containerId));
+
         return await CountsAsync(command, ct);
     }
 
@@ -444,8 +515,10 @@ internal sealed partial class ModuleSourceOverviewBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.GetGuid(0)] = reader.GetInt32(1);
+
         return counts;
     }
 
-    private sealed record RunRow(Guid Id, Guid PipelineId, WorkKind Kind, RunStatus Status, DateTimeOffset At, string? Reason, int Captured, int Discovered);
+    private sealed record RunRow(Guid Id, Guid PipelineId, WorkKind Kind, RunStatus Status, DateTimeOffset At, string? Reason, int Captured, int Discovered,
+        RunTrigger Trigger);
 }

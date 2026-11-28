@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
@@ -68,6 +69,7 @@ public sealed class SourceOverviewStoreTests
         {
             RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = "page_limit", NewPosts = 4, Found = 23,
         });
+        overview.LastSuccessfulHarvest.Should().BeEquivalentTo(overview.LastHarvest, "a partial run still stored posts");
         overview.NewPostsDaily.Should().Equal(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1);
         overview.Sections.Select(section => section.PipelineId).Should().Equal(fashion.Id, theatre.Id);
         overview.Sections[0].Should().BeEquivalentTo(new SourceSectionModel
@@ -98,9 +100,72 @@ public sealed class SourceOverviewStoreTests
         });
 
         await host.ExecuteAsync("UPDATE harvest_host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
+
         SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Healthy);
+
         await RunAsync(host, theatre.Id, "check", "queued", null, 0, 0, now, null);
+
         SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Harvesting);
+
+        await host.ExecuteAsync("UPDATE harvest_host_lane SET paused_until=@until WHERE host_key=@host",
+            ("until", now.AddMinutes(30)), ("host", Handle));
+
+        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.NeedsAttention);
+    }
+
+    [Fact]
+    public async Task ListOverview_ShouldKeepTheLastSuccessfulHarvest_WhenTheLatestRunFailedOrWasCancelled()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var fashion = await FashionAsync(host, source);
+        var completed = await RunAsync(host, fashion.Id, "capture", "completed", "exhausted", 3, 12, DayOne, DayOne.AddMinutes(5));
+        await RunAsync(host, fashion.Id, "capture", "failed", null, 0, 0, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
+        var cancelled = await RunAsync(host, fashion.Id, "capture", "cancelled", "cancelled", 0, 0, DayOne.AddHours(2),
+            DayOne.AddHours(2).AddMinutes(1));
+
+        var overview = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
+
+        overview.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
+        overview.LastSuccessfulHarvest.Should().BeEquivalentTo(new SourceHarvestModel
+        {
+            RunId = completed, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Completed, Reason = "exhausted",
+            NewPosts = 3, Found = 12,
+        });
+    }
+
+    [Fact]
+    public async Task ListOverview_ShouldReadTheLastHarvests_FromTheRunsThatCapturePostDetailsOnly()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var fashion = await FashionAsync(host, source);
+        var capture = await RunAsync(host, fashion.Id, "capture", "completed", "exhausted", 3, 12, DayOne, DayOne.AddMinutes(5));
+        await RunAsync(host, fashion.Id, "discover", "completed", "exhausted", 0, 40, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
+        await RunAsync(host, fashion.Id, "process", "completed", "exhausted", 0, 0, DayOne.AddHours(2), DayOne.AddHours(2).AddMinutes(1));
+
+        var paged = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
+
+        paged.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == capture && last.Kind == WorkKind.Capture);
+        paged.LastSuccessfulHarvest.Should().BeEquivalentTo(paged.LastHarvest, "pagination and processing capture no post details");
+
+        var harvest = await RunAsync(host, fashion.Id, "harvest", "completed", "no_items", 0, 0, DayOne.AddHours(3),
+            DayOne.AddHours(3).AddMinutes(1));
+        var harvested = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
+
+        harvested.LastSuccessfulHarvest.Should().BeEquivalentTo(new SourceHarvestModel
+        {
+            RunId = harvest, PipelineId = fashion.Id, Kind = WorkKind.Harvest, At = DayOne.AddHours(3).AddMinutes(1),
+            Status = RunStatus.Completed, Reason = "no_items", NewPosts = 0, Found = 0,
+        }, "a harvest that found no new post still covered the pending posts");
+        harvested.LastHarvest.Should().BeEquivalentTo(harvested.LastSuccessfulHarvest);
+        harvested.State.Should().Be(SourceHarvestState.Healthy);
+
+        await RunAsync(host, fashion.Id, "discover", "failed", "source_outcome", 0, 0, DayOne.AddHours(4), DayOne.AddHours(4).AddMinutes(1));
+        var failed = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
+
+        failed.LastHarvest.Should().BeEquivalentTo(harvested.LastHarvest);
+        failed.State.Should().Be(SourceHarvestState.NeedsAttention, "the state still weighs the newest collection or processing run");
     }
 
     [Fact]
@@ -122,6 +187,48 @@ public sealed class SourceOverviewStoreTests
     }
 
     [Fact]
+    public async Task QuerySourcePosts_ShouldRefreshCaptureFlagsWithoutRevisingThePost()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var capture = host.Capture(Handle, "listing", "A listing");
+        var image = new PostMedia { Kind = MediaKind.Image, Url = $"https://{Handle}/photo.jpg" };
+        var listing = SourceHost.Envelope("Listing", "A listing") with { Kind = PostKind.Listing, Media = [image] };
+        var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, capture, listing));
+        var query = new SourcePostQuery { PostId = created.Post.Id, Limit = 1 };
+        await host.ExecuteAsync("""
+            INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,outcome)
+            VALUES(@id,@source,'image',@url,'fetch_gone')
+            """, ("id", Guid.NewGuid()), ("source", source), ("url", image.Url));
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var warnings = listing with
+        {
+            Media = [],
+            Flags = ["source_warning:photos_not_extracted", "source_warning:phone_reveal_required"],
+        };
+        var unchanged = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+            capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, warnings));
+        var flagged = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, query)).Items.Single();
+
+        unchanged.Changed.Should().BeFalse();
+        flagged.Revision.Should().Be(1);
+        flagged.ImageUrls.Should().Equal(image.Url);
+        flagged.CaptureFlags.Should().BeEquivalentTo(new[]
+        {
+            "source_warning:photos_not_extracted", "source_warning:phone_reveal_required", "photo_copy_failed",
+        });
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+            capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, listing));
+        var reviewed = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, query)).Items.Single();
+
+        reviewed.Revision.Should().Be(1);
+        reviewed.CaptureFlags.Should().Equal("photo_copy_failed");
+    }
+
+    [Fact]
     public async Task ListSourcePosts_ShouldListNewestFirst_WithTheSectionThatFirstCapturedEach()
     {
         await using var host = await SourceHost.StartAsync(DayOne);
@@ -134,6 +241,13 @@ public sealed class SourceOverviewStoreTests
                 Dates = [new PostDate { Role = DateRole.End, Value = "2026-11-21", Precision = DatePrecision.Day },
                     new PostDate { Role = DateRole.Start, Value = "2026-11-20T19:00", Precision = DatePrecision.Minute }],
                 PostedAt = new PostTimestamp { Value = "2026-11-12", Precision = DatePrecision.Day },
+                Location = new PostLocation
+                {
+                    Mentions = [
+                        new LocationMention { Text = "Union Hall", Kind = LocationKind.Venue },
+                        new LocationMention { Text = "Tashkent", Kind = LocationKind.City },
+                    ],
+                },
                 Media = [new PostMedia { Kind = MediaKind.Video, Url = $"https://{Handle}/clip.mp4" },
                     new PostMedia { Kind = MediaKind.Image, Url = $"https://{Handle}/poster.jpg", FileRef = "files://stored/poster" }],
             }));
@@ -157,8 +271,89 @@ public sealed class SourceOverviewStoreTests
             PostId = concert.Post.Id, Title = "Concert", Kind = PostKind.Event, State = PostState.Live, Revision = 1,
             FirstSeenAt = DayOne, LastChangedAt = DayOne, PipelineId = fashion.Id, StartsAt = "2026-11-20T19:00", EndsAt = "2026-11-21", PostedAt = "2026-11-12", Url = $"https://{Handle}/concert",
             ImageUrl = $"https://{Handle}/poster.jpg", ImageUrls = [$"https://{Handle}/poster.jpg"], Language = "ru",
+            Venue = "Union Hall", City = "Tashkent",
         });
         SourceHost.Value(await host.Overview.ListSourcePostsAsync(source, 1)).Should().ContainSingle().Which.PostId.Should().Be(lecture.Post.Id);
+    }
+
+    [Fact]
+    public async Task QuerySourcePosts_ShouldSortByPostedHarvestedAndDeletedAcrossPages()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        const string handle = "events.example";
+        var source = await RegisterAsync(host, handle);
+        (string Name, string Posted, string? Start, string? End)[] events =
+        [
+            ("ongoing-late", "2026-11-04", "2026-11-06", "2026-11-25"),
+            ("finished", "2026-11-01", "2026-11-01", "2026-11-02"),
+            ("upcoming-far", "2026-11-03", "2026-12-01", "2026-12-01"),
+            ("undated", "2026-11-05", "2026-11", null),
+            ("upcoming-near", "2026-11-02", "2026-11-10", "2026-11-11"),
+            ("ongoing-soon", "2026-11-06", "2026-11-08", "2026-11-09"),
+        ];
+        foreach (var (name, posted, start, end) in events)
+        {
+            var dates = new List<PostDate>();
+            bool inlineRange = name == "ongoing-soon";
+            if (start is not null)
+                dates.Add(new() { Role = DateRole.Start, Value = start, End = inlineRange ? end : null,
+                    Precision = start.Length == 7 ? DatePrecision.Month : DatePrecision.Day });
+            if (end is not null && !inlineRange)
+                dates.Add(new() { Role = DateRole.End, Value = end, Precision = DatePrecision.Day });
+            SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(handle, name, name),
+                SourceHost.Envelope(name, name) with
+                {
+                    PostedAt = new() { Value = posted, Precision = DatePrecision.Day },
+                    Dates = dates,
+                }));
+        }
+
+        foreach (var name in new[] { "finished", "upcoming-far" })
+        {
+            var missing = new LinkObservation
+            {
+                ExternalKey = host.Capture(handle, name, name).ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404,
+            };
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, missing));
+            host.Clock.Advance(TimeSpan.FromHours(6));
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, missing));
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var byPosted = new SourcePostQuery { Limit = 3 };
+        var first = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, byPosted));
+        var second = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, byPosted with { Cursor = first.NextCursor }));
+
+        first.Items.Concat(second.Items).Select(post => post.Title)
+            .Should().Equal("ongoing-soon", "undated", "ongoing-late", "upcoming-far", "upcoming-near", "finished");
+        first.Matched.Should().Be(6);
+        first.Total.Should().Be(6);
+        second.NextCursor.Should().BeNull();
+        first.Facets.Single(facet => facet.Key == SourcePostFilterKeys.Availability).Options
+            .Should().Equal(new SourcePostFacetOption("live", "Live", 4), new SourcePostFacetOption("gone", "Gone", 2));
+
+        var deleted = new SourcePostQuery { Sort = SourcePostSorts.Deleted, Limit = 3 };
+        var deletedFirst = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, deleted));
+        var deletedSecond = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, deleted with { Cursor = deletedFirst.NextCursor }));
+
+        deletedFirst.Items.Concat(deletedSecond.Items).Select(post => post.Title)
+            .Should().Equal("upcoming-far", "finished", "ongoing-soon", "undated", "ongoing-late", "upcoming-near");
+        deletedFirst.Items[0].GoneAt.Should().BeAfter(deletedFirst.Items[1].GoneAt!.Value);
+        deletedSecond.Items.Should().OnlyContain(post => post.GoneAt == null);
+        (await host.Overview.QuerySourcePostsAsync(source, byPosted with { Cursor = deletedFirst.NextCursor }))
+            .Should().BeOfType<Result<SourcePostPage>.Failure>();
+
+        var harvested = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, new SourcePostQuery { Sort = SourcePostSorts.Harvested }));
+        harvested.Items.Should().HaveCount(6).And.BeInDescendingOrder(post => post.FirstSeenAt);
+
+        var gone = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, byPosted with
+        {
+            Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Availability] = ["gone"], ["eventTiming"] = ["ongoing"] },
+        }));
+
+        gone.Items.Select(post => post.Title).Should().Equal("upcoming-far", "finished");
+        gone.Ignored.Should().Equal("eventTiming");
+        gone.Items.Should().OnlyContain(post => post.EventTiming != null);
     }
 
     [Fact]
@@ -184,6 +379,7 @@ public sealed class SourceOverviewStoreTests
                 Extraction = new ExtractionStamp { NormVersion = "test@2", RulesVersion = "test@2" },
             }));
         var changed = await Revisions(host, post);
+
         changed.Select(revision => revision.Revision).Should().Equal(2, 1);
         changed[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 2, At = DayOne.AddHours(1), Changed = ["dates", "title"] });
 
@@ -198,10 +394,12 @@ public sealed class SourceOverviewStoreTests
         var other = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "other", "Another"),
             SourceHost.Envelope("Other", "Another"))).Post.Id;
         SourceHost.Value(await host.Posts.MergeAsync(host.ContainerId, other, post));
+
         (await Revisions(host, post)).Select(revision => revision.Revision).Should().Equal(4, 3, 2, 1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_revisions WHERE post_id=@post", ("post", post))).Should().Be(4);
 
         await host.ExecuteAsync("DELETE FROM harvest_post_revisions WHERE post_id=@post", ("post", other));
+
         (await Revisions(host, other)).Should().BeEmpty("a post from before the revision log has no rows");
     }
 
@@ -241,6 +439,7 @@ public sealed class SourceOverviewStoreTests
             """, ("id", id), ("kind", kind), ("queued", queuedAt), ("status", status), ("reason", reason ?? ""), ("captured", captured),
             ("discovered", discovered), ("outcome", outcome ?? ""), ("message", message ?? ""), ("finished", finishedAt is not null),
             ("finishedAt", finishedAt ?? queuedAt), ("pipeline", pipeline));
+
         return id;
     }
 }

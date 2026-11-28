@@ -18,6 +18,13 @@ implementation. Source groups and display names are the registry's (`Registratio
 - `lastHarvest` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
   kind; `at` is `finished_at`, else `queued_at`; `reason` is the stored snake_case `completion_reason`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
+- Summary (`ModuleSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `SourceSummaryRules`
+  (Abstractions) over the stage availability and harvest pending count `Engine/PipelineStages` shares. It reads in
+  four queries whatever the section count: each stage's last finished and active run, each section's pending and
+  subscribers, the 7-day runs needing attention (`EngineSql.RunNeedsAttention`) with the last successful details run,
+  and the 371 UTC days of finished stage runs and first-seen links. The overview's two health reads follow;
+  `031-run-finished-index` serves the finished-time ranges. Rules: `../../../../../architecture/contract.md` §
+  Sources overview.
 - A post belongs to the section whose run made its earliest capture from the source; merged posts are left out.
 - `imageUrl` is the source `url` of the first `image` in the post's `base.media`, omitted when there is none; a stored
   copy (`fileRef`) is never used, since no step writes one onto the post; the `wow2.event.v1` pull fills it on the wire

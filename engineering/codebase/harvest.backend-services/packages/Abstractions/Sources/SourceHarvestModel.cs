@@ -15,6 +15,9 @@ public sealed record SourceHarvestModel
     /// <summary>Gets which collection or processing stage ran.</summary>
     public WorkKind Kind { get; init; } = WorkKind.Capture;
 
+    /// <summary>Gets what queued the run, so a run started by hand can be told from a scheduled one.</summary>
+    public RunTrigger Trigger { get; init; } = RunTrigger.Manual;
+
     /// <summary>Gets when the run finished, else when it was queued (UTC).</summary>
     public required DateTimeOffset At { get; init; }
 

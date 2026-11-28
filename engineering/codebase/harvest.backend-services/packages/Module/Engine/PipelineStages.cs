@@ -20,7 +20,33 @@ public sealed class PipelineStages(
     IEnumerable<IStepBroker> brokers,
     TimeProvider clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
 {
-    private static readonly WorkKind[] Kinds = [WorkKind.Discover, WorkKind.Harvest, WorkKind.Process];
+    private static readonly WorkKind[] Kinds = [.. PipelineStageKinds.All];
+
+    /// <summary>Tells whether a section can run a stage: the source is readable and the pipeline active, the adapter plans
+    /// the stage's steps, and discovery has a published catalog for the section. The stage list and the source summary share it.</summary>
+    /// <param name="pipeline">The section's pipeline.</param>
+    /// <param name="source">The section's source.</param>
+    /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
+    /// <param name="catalog">The section's discovery catalog (<see cref="RunPlanner.DiscoverySection"/>).</param>
+    /// <param name="kind">The stage.</param>
+    internal static bool IsAvailable(PipelineModel pipeline, SourceModel source, AdapterDescriptor descriptor,
+        SourceSectionDefinition? catalog, WorkKind kind) =>
+        pipeline.State == PipelineState.Active && SourceHarvestSelection.CanRead(source)
+        && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkKind.Discover || catalog is not null);
+
+    /// <summary>Returns the SQL that counts a section's discovered items waiting for a details capture — pending or failed
+    /// — as the harvest stage's pending; the stage list and the source summary share it.</summary>
+    /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
+    internal static string HarvestPending(string pipeline) => $"""
+        (SELECT count(*) FROM harvest_discovery_scopes s JOIN harvest_discoveries d ON d.id=s.discovery_id
+         WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
+        """;
+
+    /// <summary>Returns an adapter's descriptor for a source, or an empty one when no adapter serves it.</summary>
+    /// <param name="adapter">The serving adapter.</param>
+    /// <param name="source">The source.</param>
+    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, SourceModel source) => adapter?.Describe(source)
+        ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its instance configuration identity.</summary>
     public async Task<Guid?> FindSectionAsync(string? container, string? source, SourceFamily? family, string? sectionUrl,
@@ -28,6 +54,7 @@ public sealed class PipelineStages(
     {
         if (string.IsNullOrWhiteSpace(container) || string.IsNullOrWhiteSpace(source))
             return null;
+
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
             SELECT p.id FROM harvest_pipelines p JOIN harvest_sources s ON s.id=p.source_id
@@ -38,9 +65,12 @@ public sealed class PipelineStages(
             """, ("container", container), ("source", source), ("url", sectionUrl),
             ("family", family is { } value ? SnakeCaseEnum<SourceFamily>.ToText(value) : null));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct))
             return null;
+
         Guid id = reader.GetGuid(0);
+
         return await reader.ReadAsync(ct) ? null : id;
     }
 
@@ -48,8 +78,7 @@ public sealed class PipelineStages(
     public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, SourceModel source, CancellationToken ct)
     {
         var adapter = adapters.LastOrDefault(item => item.Serves(source));
-        var descriptor = adapter?.Describe(source)
-            ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
+        var descriptor = Describe(adapter, source);
         await using var connection = await database.OpenConnectionAsync(ct);
         var recent = new List<RunModel>();
         await using (var command = EngineSql.Command(connection, null, $"""
@@ -65,10 +94,9 @@ public sealed class PipelineStages(
                 recent.Add(EngineSql.Run(reader));
         }
         var pending = new Dictionary<WorkKind, long?>();
-        await using (var command = EngineSql.Command(connection, null, """
+        await using (var command = EngineSql.Command(connection, null, $"""
             SELECT (SELECT count(*) FROM harvest_catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
-                   (SELECT count(*) FROM harvest_discovery_scopes s JOIN harvest_discoveries d ON d.id=s.discovery_id
-                    WHERE s.pipeline_id=@pipeline AND d.detail_state IN ('pending','failed'))
+                   {HarvestPending("@pipeline")}
             """, ("pipeline", pipeline.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
@@ -76,14 +104,13 @@ public sealed class PipelineStages(
             pending[WorkKind.Discover] = reader.GetInt64(0);
             pending[WorkKind.Harvest] = reader.GetInt64(1);
         }
-        bool active = pipeline.State == PipelineState.Active && source.State == SourceState.Active && source.TurnedOn
-            && source.Permission is SourcePermission.Open or SourcePermission.Granted;
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
         var processorLabels = CaptureProcessors.PublicLabels(services, source);
         string[] processorKeys = [.. processorLabels.Keys];
         var processOptions = RunPlanner.StageOptions(pipeline, WorkKind.Process)!;
         var readiness = await CaptureProcessors.PreflightAsync(
             CaptureProcessors.Resolve(services, processOptions), source, processOptions, ct);
+
         return Kinds.Select(kind =>
         {
             var steps = RunPlanner.StageSteps(descriptor, kind);
@@ -91,9 +118,10 @@ public sealed class PipelineStages(
             var processor = kind == WorkKind.Process ? CaptureProcessors.Resolve(services, options) : null;
             if (processor is not null)
                 options = options with { Processor = processor.Key };
-            return new PipelineStageModel(kind, active && steps.Count > 0 && (kind != WorkKind.Discover || catalog is not null),
+
+            return new PipelineStageModel(kind, IsAvailable(pipeline, source, descriptor, catalog, kind),
                 pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind), options,
-                pending.GetValueOrDefault(kind), recent.Where(run => run.Kind == kind).ToArray())
+                pending.GetValueOrDefault(kind), recent.Where(run => PipelineStageKinds.StageOf(run.Kind) == kind).ToArray())
             {
                 Catalog = kind == WorkKind.Discover ? catalog : null,
                 ProcessorKeys = kind == WorkKind.Process ? processorKeys : [],
@@ -108,18 +136,22 @@ public sealed class PipelineStages(
     {
         if (kind == WorkKind.Process)
             return ProcessingStore.OperationKeys(processor);
+
         var operations = new List<string>();
         foreach (var step in steps)
         {
             var broker = brokers.LastOrDefault(row => row.AdapterKey == adapterKey && row.StepKey == step);
             operations.AddRange(broker?.OperationKeys is { Count: > 0 } keys ? keys : [step]);
         }
+
         if (operations.Count == 0)
             return operations;
+
         if (kind == WorkKind.Harvest)
             operations.AddRange(["normalize-capture", "save-capture"]);
         else
             operations.Add("save-discoveries");
+
         return operations;
     }
 
@@ -134,6 +166,7 @@ public sealed class PipelineStages(
             return Result<bool>.Ok(false);
         if (RegistrationRules.ValidateSchedules([schedule], key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } invalid)
             return Result<bool>.Fail(invalid);
+
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await EngineSql.ExecuteAsync(connection, transaction,
@@ -155,6 +188,7 @@ public sealed class PipelineStages(
                 exists = reader.GetBoolean(0);
                 disabled = reader.GetBoolean(1);
             }
+
             if (seedOnly && exists)
                 return Result<bool>.Ok(false);
             if (!disabled && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, schedule.Stage),
@@ -173,8 +207,10 @@ public sealed class PipelineStages(
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
             await using var reader = await command.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
+
             if (seedOnly && reader.GetBoolean(0))
                 return Result<bool>.Ok(false);
+
             if (!reader.GetBoolean(1))
             {
                 // Startup seeds fill missing options without changing the section's chosen capture path.
@@ -218,6 +254,7 @@ public sealed class PipelineStages(
         if (tracksLiveness && !wasLive && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct))
             await PipelineAutoOff.ResumeAsync(connection, transaction, pipeline.Id, now, ct);
         await transaction.CommitAsync(ct);
+
         return Result<bool>.Ok(changed > 0);
     }
 
@@ -241,6 +278,7 @@ public sealed class PipelineStages(
                 reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6), reader.GetString(7), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
+
         return rows;
     }
 
@@ -277,6 +315,7 @@ public sealed class PipelineStages(
                 reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6), String(reader, 7), Date(reader, 8),
                 reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10)) { Operations = operations });
         }
+
         return rows;
     }
 
@@ -288,6 +327,7 @@ public sealed class PipelineStages(
             SELECT EXISTS (SELECT 1 FROM harvest_schedules WHERE pipeline_id=@pipeline AND kind=@kind AND enabled AND mode<>'manual'
                 AND stage_options->>'disabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));
+
         return await command.ExecuteScalarAsync(ct) is true;
     }
 

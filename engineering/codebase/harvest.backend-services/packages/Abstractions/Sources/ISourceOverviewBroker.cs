@@ -16,6 +16,13 @@ public interface ISourceOverviewBroker
     /// <returns>The overviews, by name; <c>NotFound</c> for an unknown container.</returns>
     Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(Guid containerId, CancellationToken cancellationToken = default);
 
+    /// <summary>Reads one source's Overview tab: what needs the operator, each section's available stages now and next, and
+    /// its activity by UTC day over the last <see cref="SourceSummaryRules.Days"/> days.</summary>
+    /// <param name="sourceId">The source.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The summary; <c>NotFound</c> for an unknown source.</returns>
+    Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default);
+
     /// <summary>Lists the surviving posts a source shows, newest first.</summary>
     /// <param name="sourceId">The source.</param>
     /// <param name="limit">The most posts to return, 1–500.</param>

@@ -12,6 +12,9 @@ public sealed record SourceSectionRunModel
     /// <summary>Gets the work the run did.</summary>
     public required WorkKind Kind { get; init; }
 
+    /// <summary>Gets what queued the run, so a run started by hand can be told from a scheduled one.</summary>
+    public RunTrigger Trigger { get; init; } = RunTrigger.Manual;
+
     /// <summary>Gets when the run finished, else when it was queued (UTC).</summary>
     public required DateTimeOffset At { get; init; }
 

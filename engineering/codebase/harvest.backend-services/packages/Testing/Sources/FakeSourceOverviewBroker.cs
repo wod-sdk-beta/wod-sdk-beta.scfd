@@ -30,6 +30,8 @@ public sealed class FakeSourceOverviewBroker(
 {
     private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, long> pending = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -40,6 +42,7 @@ public sealed class FakeSourceOverviewBroker(
             || await registry.ListSourcesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
             || await registry.ListPipelinesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<IReadOnlyList<SourceOverviewModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         var now = Clock.GetUtcNow();
         var subscriptions = delivery is not null
             && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
@@ -49,6 +52,7 @@ public sealed class FakeSourceOverviewBroker(
         IReadOnlyList<FakePostBroker.LinkView> links;
         Dictionary<(Guid Post, Guid Source), Guid?> firstPipelines;
         Dictionary<Guid, int> processed;
+
         lock (posts.Gate)
         {
             links = posts.Links(containerId);
@@ -66,23 +70,16 @@ public sealed class FakeSourceOverviewBroker(
             var sourceRuns = allRuns.Where(run => ids.Contains(run.PipelineId)).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
             var readable = SourceHarvestSelection.CanRead(source);
             var sections = own.Select(pipeline => Section(pipeline, source, sourceRuns, firstPipelines, subscriptions)).ToList();
-            var health = await runs.HealthAsync(source, cancellationToken);
-            DateTimeOffset pausedUntil;
-            bool hostPaused;
-            lock (posts.Gate)
-                hostPaused = pauses.TryGetValue(health.HostKey, out pausedUntil);
-            if (hostPaused && pausedUntil > now)
-                health = health with { PausedUntil = pausedUntil, PauseReason = "Challenge" };
-            var capture = sourceRuns.FirstOrDefault(run => SourceHarvestSelection.IsCollection(run.Kind));
-            var lastHarvest = capture is null ? null : new SourceHarvestModel
-            {
-                RunId = capture.Id, PipelineId = capture.PipelineId, Kind = capture.Kind, At = capture.FinishedAtUtc ?? capture.QueuedAtUtc, Status = capture.Status,
-                Reason = Reason(capture.CompletionReason), NewPosts = capture.Captured, Found = capture.Discovered,
-            };
+            var health = await HealthAsync(source, now, cancellationToken);
+            // The state still weighs the newest collection or processing run; the last harvests count only the details runs.
+            var lastCollection = sourceRuns.FirstOrDefault(run => SourceHarvestSelection.IsCollection(run.Kind));
+            var details = sourceRuns.Where(run => SourceHarvestSelection.IsDetailsRun(run.Kind)).ToList();
+            var lastHarvest = HarvestOf(details.FirstOrDefault());
+            var lastSuccessfulHarvest = HarvestOf(details.FirstOrDefault(run => SourceHarvestSelection.IsSuccessful(run.Status)));
             var state = !readable ? source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention
                 : health.PausedUntil is not null ? SourceHarvestState.NeedsAttention
                 : sourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? SourceHarvestState.Harvesting
-                : health.ConsecutiveFailures >= 3 || lastHarvest?.Status == RunStatus.Failed ? SourceHarvestState.NeedsAttention
+                : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed ? SourceHarvestState.NeedsAttention
                 : sections.Any(section => section.Harvesting) ? SourceHarvestState.Healthy : SourceHarvestState.Idle;
             overviews.Add(new SourceOverviewModel
             {
@@ -96,6 +93,7 @@ public sealed class FakeSourceOverviewBroker(
                 SourceState = source.State,
                 Permission = source.Permission,
                 LastHarvest = lastHarvest,
+                LastSuccessfulHarvest = lastSuccessfulHarvest,
                 NextHarvestAt = sections.Where(section => section.Harvesting && section.NextDueAt is not null).Min(section => section.NextDueAt),
                 PostCount = links.Where(link => link.SourceId == source.Id).Select(link => link.PostId).Distinct()
                     .Count(postId => posts.Find(postId) is { MergedInto: null }),
@@ -111,12 +109,77 @@ public sealed class FakeSourceOverviewBroker(
     }
 
     /// <inheritdoc />
+    /// <remarks>The fake has no adapters, so it stands in the generic ones the module falls back to: harvest runs on the
+    /// page, structured, site, feed and link families, discovery on a whole-site section (its sitemap catalog), processing
+    /// everywhere. <see cref="SeedPending"/> stands in for the discovery index.</remarks>
+    public async Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default)
+    {
+        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
+            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            return Result<SourceSummaryModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
+        var now = Clock.GetUtcNow();
+        var own = pipelines.Where(pipeline => pipeline.SourceId == source.Id).OrderBy(pipeline => pipeline.CreatedAtUtc).ThenBy(pipeline => pipeline.Id).ToList();
+        var ids = own.Select(pipeline => pipeline.Id).ToHashSet();
+        var sourceRuns = runs.Snapshot().Where(run => ids.Contains(run.PipelineId))
+            .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
+        var subscriptions = delivery is not null
+            && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
+            ? all.Where(subscription => subscription.State == SubscriptionState.Active).ToList()
+            : [];
+        var health = await HealthAsync(source, now, cancellationToken);
+        Dictionary<Guid, long> waiting;
+
+        lock (posts.Gate)
+            waiting = new Dictionary<Guid, long>(pending);
+
+        var sections = new List<SourceSummarySectionModel>();
+        foreach (var pipeline in own)
+        {
+            RunModel? Newest(WorkKind stage, IReadOnlySet<RunStatus> statuses) => sourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
+                && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
+
+            var stages = PipelineStageKinds.All
+                .Where(kind => StageAvailable(pipeline, source, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
+                .Select(kind => SourceSummaryRules.Stage(pipeline, kind, HarvestOf(Newest(kind, SourceSummaryRules.Finished)),
+                    HarvestOf(Newest(kind, SourceSummaryRules.Active)), waiting.GetValueOrDefault(pipeline.Id), now))
+                .ToList();
+
+            if (stages.Count == 0)
+                continue;
+
+            var url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url;
+            sections.Add(new SourceSummarySectionModel
+            {
+                PipelineId = pipeline.Id, Name = pipeline.Name ?? url ?? source.Name ?? source.Handle, Url = url,
+                Subscribers = subscriptions.Count(subscription => subscription.PipelineId == pipeline.Id), Stages = stages,
+            });
+        }
+
+        var lastSuccessful = HarvestOf(sourceRuns.FirstOrDefault(run => SourceHarvestSelection.IsDetailsRun(run.Kind)
+            && SourceHarvestSelection.IsSuccessful(run.Status)));
+        var since = now.AddDays(-SourceSummaryRules.AttentionDays);
+        var needing = sourceRuns.Where(run => run.FinishedAtUtc is { } finished && finished >= since
+            && RunAttention.Matches(run.Status, run.CompletionReason)).ToList();
+
+        return Result<SourceSummaryModel>.Ok(new SourceSummaryModel
+        {
+            SourceId = source.Id,
+            Sections = sections,
+            Attention = SourceSummaryRules.Attention(sections, health, lastSuccessful, needing.Count,
+                needing.Max(run => run.FinishedAtUtc), now),
+            Days = SummaryDays(source, sourceRuns, now),
+        });
+    }
+
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<SourcePostModel>>> ListSourcePostsAsync(Guid sourceId, int limit = SourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > SourceConstants.MaxPostsLimit)
             return Result<IReadOnlyList<SourcePostModel>>.Fail(RegistrationErrors.Invalid($"The limit must be between 1 and {SourceConstants.MaxPostsLimit}."));
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<SourcePostModel>>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
         return Result<IReadOnlyList<SourcePostModel>>.Ok([.. SourcePosts(source).Take(limit)]);
     }
 
@@ -126,14 +189,17 @@ public sealed class FakeSourceOverviewBroker(
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
             || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourcePostPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+
         return SourcePostQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines)
             .Match(selection =>
             {
                 foreach (var post in SourcePosts(source))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+
                     selection.Add(post);
                 }
+
                 return Result<SourcePostPage>.Ok(selection.Complete());
             }, Result<SourcePostPage>.Fail);
     }
@@ -143,33 +209,34 @@ public sealed class FakeSourceOverviewBroker(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (SourceProcessedQueryRules.Check(sourceId, query, out var after) is { } invalid)
-            return Result<SourceProcessedPage>.Fail(invalid);
-        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
+        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
+            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourceProcessedPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
-        var matches = new List<SourceProcessedPostModel>();
+        var started = SourceProcessedQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines);
+        if (started is Result<SourceProcessedQuerySelection>.Failure { Error: var error })
+            return Result<SourceProcessedPage>.Fail(error);
+
+        var selection = ((Result<SourceProcessedQuerySelection>.Success)started).Value;
+
         foreach (var listed in SourcePosts(source))
         {
             ProcessedAnswerSeed? seed;
             PostClassification? classification;
+
             lock (posts.Gate)
             {
                 seed = answers.GetValueOrDefault(listed.PostId);
                 classification = posts.Find(listed.PostId)?.Base.Classification;
             }
+
             if (seed is not { Status: "done" })
                 continue;
-            var post = Processed(listed, seed, classification);
-            if ((query.EntityType is null || post.Tags.EntityType == query.EntityType)
-                && (query.Verdict is null || post.Classification?.Verdict == query.Verdict)
-                && (query.Extracted is null || (post.Extraction?.Status == "done") == query.Extracted))
-                matches.Add(post);
+
+            selection.Add(Processed(listed, seed, classification));
         }
-        var page = matches.Where(post => SourceProcessedQueryRules.After(post, after)).Take(query.Limit + 1).ToList();
-        var items = page.Take(query.Limit).ToList();
-        return Result<SourceProcessedPage>.Ok(new SourceProcessedPage(items,
-            page.Count > query.Limit ? SourceProcessedQueryRules.Cursor(sourceId, query, items[^1]) : null, matches.Count));
+
+        return Result<SourceProcessedPage>.Ok(selection.Complete());
     }
 
     /// <inheritdoc />
@@ -182,11 +249,13 @@ public sealed class FakeSourceOverviewBroker(
         var listed = SourcePosts(source).FirstOrDefault(post => post.PostId == postId);
         ProcessedAnswerSeed? seed;
         PostClassification? classification;
+
         lock (posts.Gate)
         {
             seed = answers.GetValueOrDefault(postId);
             classification = posts.Find(postId)?.Base.Classification;
         }
+
         if (listed is null || seed is not { Status: "done" })
             return Result<SourceProcessedPostDetailsModel>.Fail(SourceProcessedQueryRules.PostNotFound(sourceId, postId));
 
@@ -197,6 +266,7 @@ public sealed class FakeSourceOverviewBroker(
         };
         if (post.Extraction is { } extraction)
             passes.Add(new ProcessedPassModel { Pass = extraction.UseCase, Status = extraction.Status, Error = extraction.Error, Answer = extraction.Answer });
+
         return Result<SourceProcessedPostDetailsModel>.Ok(new SourceProcessedPostDetailsModel
         {
             Post = post,
@@ -212,8 +282,102 @@ public sealed class FakeSourceOverviewBroker(
     public void SeedHostPause(string hostKey, DateTimeOffset until)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
+
         lock (posts.Gate)
             pauses[hostKey] = until;
+    }
+
+    /// <summary>Records a host's failures in a row, as failed requests would leave them, so the overview and summary of every
+    /// source on it report them; 0 clears them.</summary>
+    /// <param name="hostKey">The host key, a source's handle in the fake.</param>
+    /// <param name="count">The failures in a row.</param>
+    public void SeedHostFailures(string hostKey, int count)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+        lock (posts.Gate)
+            failures[hostKey] = count;
+    }
+
+    /// <summary>Sets a section's discovered items waiting for a details capture, as the discovery index would hold them; the
+    /// summary's harvest stage reports them as pending.</summary>
+    /// <param name="pipelineId">The section's pipeline.</param>
+    /// <param name="count">The waiting items.</param>
+    public void SeedPending(Guid pipelineId, long count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+        lock (posts.Gate)
+            pending[pipelineId] = count;
+    }
+
+    /// <summary>Builds a source's host health from the run fake, with the seeded pause while it lasts and the seeded failures.</summary>
+    private async Task<SourceHealthModel> HealthAsync(SourceModel source, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var health = await runs.HealthAsync(source, cancellationToken);
+        DateTimeOffset pausedUntil;
+        bool hostPaused;
+        int failed;
+
+        lock (posts.Gate)
+        {
+            hostPaused = pauses.TryGetValue(health.HostKey, out pausedUntil);
+            failed = failures.GetValueOrDefault(health.HostKey, health.ConsecutiveFailures);
+        }
+
+        if (hostPaused && pausedUntil > now)
+            health = health with { PausedUntil = pausedUntil, PauseReason = "Challenge" };
+
+        return health with { ConsecutiveFailures = failed };
+    }
+
+    /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
+    /// an active pipeline; harvest on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
+    private static bool StageAvailable(PipelineModel pipeline, SourceModel source, WorkKind stage)
+    {
+        if (pipeline.State != PipelineState.Active || !SourceHarvestSelection.CanRead(source))
+            return false;
+
+        var generic = source.Family is SourceFamily.Site or SourceFamily.Page or SourceFamily.Structured or SourceFamily.Feed or SourceFamily.Link;
+        return stage switch
+        {
+            WorkKind.Harvest => generic,
+            WorkKind.Discover => source.Family == SourceFamily.Site && pipeline.Scope.Parameters.Count == 0
+                && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
+                    || string.Equals(pipeline.Scope.Url, $"https://{source.Handle}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
+            WorkKind.Process => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>Counts a source's stage runs by the UTC day they finished and its links by the day first seen, over the
+    /// summary's window; a day with nothing is left out.</summary>
+    private IReadOnlyList<SourceDayActivityModel> SummaryDays(SourceModel source, IEnumerable<RunModel> sourceRuns, DateTimeOffset now)
+    {
+        var first = SourceSummaryRules.FirstDay(now);
+        var last = DateOnly.FromDateTime(now.UtcDateTime);
+        bool Inside(DateOnly day) => day >= first && day <= last;
+
+        var finished = sourceRuns
+            .Where(run => SourceSummaryRules.Finished.Contains(run.Status) && run.FinishedAtUtc is not null && PipelineStageKinds.StageOf(run.Kind) is not null)
+            .Select(run => (Day: DateOnly.FromDateTime(run.FinishedAtUtc!.Value.UtcDateTime), Stage: PipelineStageKinds.StageOf(run.Kind)!.Value, run.Status))
+            .Where(run => Inside(run.Day))
+            .ToList();
+        List<DateOnly> seen;
+
+        lock (posts.Gate)
+            seen = [.. posts.Links(source.ContainerId).Where(link => link.SourceId == source.Id)
+                .Select(link => DateOnly.FromDateTime(link.FirstSeen.UtcDateTime)).Where(Inside)];
+
+        return [.. finished.Select(run => run.Day).Concat(seen).Distinct().Order().Select(day => new SourceDayActivityModel
+        {
+            Day = day,
+            Runs = PipelineStageKinds.All.Select(stage => (Stage: stage, Count: finished.Count(run => run.Day == day && run.Stage == stage)))
+                .Where(entry => entry.Count > 0).ToDictionary(entry => entry.Stage, entry => entry.Count),
+            Failed = finished.Count(run => run.Day == day && run.Status == RunStatus.Failed),
+            NewPosts = seen.Count(value => value == day),
+        })];
     }
 
     /// <summary>Stores a post's AI answers, as the passes would have left them; a later seed for the post replaces it.</summary>
@@ -221,6 +385,7 @@ public sealed class FakeSourceOverviewBroker(
     public void SeedAnswers(ProcessedAnswerSeed seed)
     {
         ArgumentNullException.ThrowIfNull(seed);
+
         lock (posts.Gate)
             answers[seed.PostId] = seed;
     }
@@ -234,6 +399,7 @@ public sealed class FakeSourceOverviewBroker(
         FirstSeenAt = post.FirstSeenAt,
         Kind = post.Kind,
         State = post.State,
+        GoneAt = post.GoneAt,
         PostedAt = post.PostedAt,
         Language = post.Language,
         PipelineId = post.PipelineId,
@@ -280,7 +446,9 @@ public sealed class FakeSourceOverviewBroker(
             {
                 if (posts.Find(group.Key) is not { MergedInto: null } post)
                     continue;
+
                 var first = group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First();
+                var start = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.Start);
                 list.Add(new SourcePostModel
                 {
                     PostId = post.Id,
@@ -290,11 +458,14 @@ public sealed class FakeSourceOverviewBroker(
                     Revision = post.Revision,
                     FirstSeenAt = post.FirstSeenAtUtc,
                     LastChangedAt = post.LastChangedAtUtc,
+                    GoneAt = post.State == PostState.Gone ? group.Max(link => link.GoneAt) : null,
                     PipelineId = firstPipelines.GetValueOrDefault((post.Id, source.Id)),
-                    StartsAt = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.Start)?.Value,
-                    EndsAt = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.End)?.Value,
+                    StartsAt = start?.Value,
+                    EndsAt = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.End)?.Value ?? start?.End,
                     PostedAt = post.Base.PostedAt?.Value,
                     Language = post.Base.Language is { Code: var code } && code != "und" ? code : null,
+                    Venue = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Kind == LocationKind.Venue)?.Text,
+                    City = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Kind == LocationKind.City)?.Text,
                     ImageUrls = [.. post.Base.Media.Where(media => media.Kind == MediaKind.Image).Select(media => media.Url)
                         .Take(post.Base.Kind == PostKind.Listing ? int.MaxValue : SourceConstants.MaxPostImages)],
                     Url = first.Url,
@@ -310,6 +481,7 @@ public sealed class FakeSourceOverviewBroker(
     public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (posts.Gate)
             return Task.FromResult(posts.Find(postId) is { } post && post.ContainerId == containerId
                 ? Result<IReadOnlyList<PostRevisionModel>>.Ok([.. posts.Revisions(postId).OrderByDescending(revision => revision.Revision)])
@@ -340,7 +512,7 @@ public sealed class FakeSourceOverviewBroker(
             MaxPages = pipeline.Limits.MaxPages,
             LastRun = last is null ? null : new SourceSectionRunModel
             {
-                RunId = last.Id, Kind = last.Kind, At = last.FinishedAtUtc ?? last.QueuedAtUtc, Status = last.Status,
+                RunId = last.Id, Kind = last.Kind, Trigger = last.Trigger, At = last.FinishedAtUtc ?? last.QueuedAtUtc, Status = last.Status,
                 Reason = Reason(last.CompletionReason), NewPosts = last.Captured, Found = last.Discovered,
             },
             NextDueAt = next?.NextDueAtUtc,
@@ -363,6 +535,14 @@ public sealed class FakeSourceOverviewBroker(
         return [.. Enumerable.Range(0, SourceConstants.OverviewDays)
             .Select(index => counts.GetValueOrDefault(today.AddDays(index - (SourceConstants.OverviewDays - 1))))];
     }
+
+    /// <summary>Shows a run as a source's harvest, as the store reads it; null for no run.</summary>
+    private static SourceHarvestModel? HarvestOf(RunModel? run) => run is null ? null : new SourceHarvestModel
+    {
+        RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger,
+        At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,
+        Reason = Reason(run.CompletionReason), NewPosts = run.Captured, Found = run.Discovered,
+    };
 
     /// <summary>Names a run reason as the store does: snake_case.</summary>
     private static string? Reason(RunReason? reason) => reason is { } value
