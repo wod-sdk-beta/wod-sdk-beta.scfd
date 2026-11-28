@@ -57,17 +57,20 @@ internal static partial class PostExtractionValidation
                 flags.Add(new("occurrences", BadDate, Clip(occurrence.Starts, 40)));
                 continue;
             }
+
             string? ends = occurrence.Ends;
             if (ends is not null && (!IsDate(ends, occurrence.Precision) || string.CompareOrdinal(ends, occurrence.Starts) < 0))
             {
                 flags.Add(new("occurrences", BadDate, Clip(ends, 40)));
                 ends = null;
             }
+
             if (occurrence.Certainty == DateCertainty.Stated && !DateQuoted(evidence, occurrence.Starts, ends, occurrence.Precision, corpus))
             {
                 flags.Add(new("occurrences", DateNotQuoted, Clip(occurrence.Starts, 40)));
                 continue;
             }
+
             occurrences.Add(occurrence with { Ends = ends, Evidence = evidence });
         }
 
@@ -76,6 +79,7 @@ internal static partial class PostExtractionValidation
         {
             if (prices.Count >= 10 || price is null)
                 break;
+
             if (Price(price.Amount, price.Evidence, corpus, "prices", flags) is { } evidence)
                 prices.Add(new(price.Amount, Currency(price.Currency), Text(price.Label, 80, "prices", flags), evidence));
         }
@@ -101,14 +105,28 @@ internal static partial class PostExtractionValidation
         }
 
         var place = answer.Place ?? new EventPlace(null, null, null);
+        var normalizedPlace = new EventPlace(Text(place.Venue, 120, "place", flags), Text(place.City, 80, "place", flags),
+            Text(place.Country, 80, "place", flags));
         var relation = Relation(answer.Relation, flags);
         var languages = ValidateEventLanguages(answer.Languages, corpus, flags);
+        var quotes = answer.FieldEvidence;
+
+        string? KeepQuote(string? quote, string field) =>
+            string.IsNullOrWhiteSpace(quote) ? null : Evidence(quote, corpus, field, flags);
+
+        var fieldEvidence = quotes is null ? null : new EventFieldEvidence(
+            name.En.Length > 0 || name.Original is not null ? KeepQuote(quotes.Name, "name") : null,
+            normalizedPlace is { Venue: not null } or { City: not null } or { Country: not null }
+                ? KeepQuote(quotes.Place, "place") : null,
+            answer.Format == EventFormat.Unsure ? null : KeepQuote(quotes.Format, "format"),
+            answer.Access == EventAccess.Unknown ? null : KeepQuote(quotes.Access, "access"),
+            answer.Status == EventStatus.Unsure ? null : KeepQuote(quotes.Status, "status"));
         var validated = answer with
         {
             Name = name,
             EditionLabel = Text(answer.EditionLabel, 40, "editionLabel", flags),
             Occurrences = occurrences,
-            Place = new(Text(place.Venue, 120, "place", flags), Text(place.City, 80, "place", flags), Text(place.Country, 80, "place", flags)),
+            Place = normalizedPlace,
             Organizer = Text(answer.Organizer, 160, "organizer", flags),
             Prices = prices,
             Registration = registration,
@@ -116,6 +134,8 @@ internal static partial class PostExtractionValidation
             Relation = relation,
             Fashion = fashion,
             Languages = languages.Count > 0 ? languages : null,
+            FieldEvidence = fieldEvidence is { Name: null, Place: null, Format: null, Access: null, Status: null }
+                ? null : fieldEvidence,
             Flags = [.. flags.Take(MaxFlags)],
         };
         return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.Role), validated.Flags);
@@ -135,20 +155,24 @@ internal static partial class PostExtractionValidation
                 flags.Add(new("languages", InvalidLanguage, null));
                 continue;
             }
+
             if (!codes.Contains(code) && Evidence(claim.Evidence, corpus, "languages", flags) is { } evidence)
             {
                 codes.Add(code);
                 languages.Add(new(code, evidence));
             }
         }
+
         return languages;
     }
 
     private static string? LanguageCode(string? raw)
     {
         string? code = raw?.Trim();
+
         if (code is not { Length: >= 2 and <= 63 } || code.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-'))
             return null;
+
         try
         {
             var culture = CultureInfo.GetCultureInfo(code);
@@ -176,6 +200,13 @@ internal static partial class PostExtractionValidation
             .Where(step => step.Length > 0).Take(6).ToList();
         var location = answer.Location ?? new ListingLocation(null, null, null);
         var item = Item(answer.Item, flags);
+        var space = CheckSpace(answer, corpus, flags);
+        if (space?.Level is not null && item.Floor is > 0)
+        {
+            flags.Add(new("item.floor", "the numbered floor conflicts with the advertised level", item.Floor.Value.ToString(CultureInfo.InvariantCulture)));
+            item = item with { Floor = null };
+        }
+        var propertyKind = CheckPropertyKind(answer, space, corpus, flags);
 
         var apartment = Picks(answer.ApartmentAmenities, ListingApartmentAmenity.Unsure, "apartmentAmenities", flags);
         var nearby = Picks(answer.NearbyAmenities, ListingNearbyAmenity.Unsure, "nearbyAmenities", flags);
@@ -190,6 +221,7 @@ internal static partial class PostExtractionValidation
             if (Text(landmark.Name, 120, "landmarks", flags) is not { } name
                 || Evidence(landmark.Evidence, corpus, "landmarks", flags) is not { } quote)
                 continue;
+
             Unsure(landmark.Type == ListingLandmarkType.Unsure, "landmarks", flags);
             if (!landmarks.Any(known => known.Type == landmark.Type && known.Name == name))
                 landmarks.Add(landmark with { Name = name, Evidence = quote });
@@ -211,8 +243,10 @@ internal static partial class PostExtractionValidation
         {
             Title = Text(answer.Title, 200, "title", flags) ?? "",
             CategoryPath = category,
+            PropertyKind = propertyKind,
             Price = price,
             Item = item,
+            Space = space,
             ApartmentAmenities = apartment,
             NearbyAmenities = nearby,
             Location = new(Text(location.District, 80, "location", flags), Text(location.City, 80, "location", flags),
@@ -228,15 +262,15 @@ internal static partial class PostExtractionValidation
         return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.Role), validated.Flags);
     }
 
-    /// <summary>Checks the asking price and uses the captured price quote when it supports the same amount and currency.</summary>
+    /// <summary>Checks the asking price of a valid listing and uses the captured quote when it supports the same amount and currency.</summary>
     private static ListingAsk? ListingPrice(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
     {
-        if (answer.Price is not { } ask)
+        if (answer.Invalid is not null || answer.Price is not { } ask)
             return null;
 
         int priorFlagCount = flags.Count;
         string? evidence = Price(ask.Amount, ask.Evidence, corpus, "price", flags);
-        if (evidence is null && answer.Invalid is null && corpus.ListedPrice is { } listed
+        if (evidence is null && corpus.ListedPrice is { } listed
             && listed.Amount == ask.Amount && ask.Currency != ListingCurrency.Unsure
             && string.Equals(listed.Currency?.Trim(), ask.Currency.ToString(), StringComparison.OrdinalIgnoreCase)
             && corpus.Prices is { } listedEvidence && RentalTermEvidence.StatesAmount(listedEvidence, ask.Amount))
@@ -244,12 +278,21 @@ internal static partial class PostExtractionValidation
             evidence = listedEvidence;
             flags.RemoveRange(priorFlagCount, flags.Count - priorFlagCount);
         }
+
         if (evidence is null)
             return null;
 
+        string? rate = PriceRateEvidence(ask, evidence, corpus);
+
+        if (ask.Basis is not null && rate is null)
+        {
+            flags.Add(new("price.basis", "the quote does not state a rate per square metre", null));
+            return null;
+        }
+
         Unsure(ask.Currency == ListingCurrency.Unsure, "price.currency", flags);
         Unsure(ask.Period == ListingAskPeriod.Unsure, "price.period", flags);
-        return ask with { Evidence = evidence };
+        return ask with { Evidence = rate ?? evidence, Basis = rate is null ? null : ListingPriceBasis.PerSquareMeter };
     }
 
     /// <summary>Clamps the offered thing's numbers to what a listing can hold, drops an area above the total, flags a floor above the
@@ -314,6 +357,7 @@ internal static partial class PostExtractionValidation
     {
         if (string.IsNullOrWhiteSpace(value))
             return false;
+
         string[] formats = precision switch
         {
             DatePrecision.Year => ["yyyy"],
@@ -350,6 +394,7 @@ internal static partial class PostExtractionValidation
         foreach (var flag in flags ?? [])
             if (!string.IsNullOrWhiteSpace(flag?.Field) && list.Count < MaxFlags)
                 list.Add(new(Clip(flag.Field.Trim(), 40)!, Clip(flag.Reason?.Trim(), 200) ?? "", Clip(flag.Proposed?.Trim(), 120)));
+
         return list;
     }
 
@@ -369,6 +414,7 @@ internal static partial class PostExtractionValidation
         if (RentalTermEvidence.Quoted(quote, corpus.Text, corpus.Visible)
             || corpus.Structured.Any(render => RentalTermEvidence.Quoted(quote, render, render.Length)))
             return quote;
+
         flags.Add(new(field, QuoteNotFound, null));
         return null;
     }
@@ -390,6 +436,7 @@ internal static partial class PostExtractionValidation
             flags.Add(new(field, AmountNotQuoted, value.ToString(CultureInfo.InvariantCulture)));
             return null;
         }
+
         return evidence;
     }
 
@@ -407,6 +454,7 @@ internal static partial class PostExtractionValidation
             flags.Add(new(field, DateNotQuoted, Clip(date.Value, 40)));
             return null;
         }
+
         return date with { Evidence = evidence };
     }
 
@@ -416,6 +464,7 @@ internal static partial class PostExtractionValidation
             return null;
         if (link.Length <= 500 && Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
             return uri.ToString();
+
         flags.Add(new("registration.link", "not a web link", null));
         return null;
     }
@@ -424,8 +473,10 @@ internal static partial class PostExtractionValidation
     {
         relation ??= new(RelationRole.Unsure, [], null);
         Unsure(relation.Role == RelationRole.Unsure, "relation.role", flags);
+
         if (relation.Role != RelationRole.Update)
             return relation with { Changes = [], Status = null };
+
         var changes = (relation.Changes ?? []).Distinct().ToList();
         if (relation.Status is not null && !changes.Contains(RelationChange.Status))
             changes.Add(RelationChange.Status);
@@ -448,18 +499,22 @@ internal static partial class PostExtractionValidation
             else if (!string.IsNullOrWhiteSpace(raw))
                 flags.Add(new(field, PostTagsValidation.NotEnglish, Clip(raw.Trim(), 120)));
         }
+
         return slugs;
     }
 
     private static string? Text(string? value, int max, string field, List<PostTagsFlag> flags)
     {
         string? text = Clip(value?.Trim(), max);
+
         if (string.IsNullOrEmpty(text))
             return null;
         if (!HasContact(text))
             return text;
+
         if (!flags.Any(flag => flag.Field == "contacts" && flag.Proposed == field))
             flags.Add(new("contacts", ContactRemoved, field));
+
         return null;
     }
 

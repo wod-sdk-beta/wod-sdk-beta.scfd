@@ -17,6 +17,21 @@ public sealed class ListingIdentityTests
     };
 
     [Fact]
+    public void Spread_ShouldCompareWholeUnitPricesWithoutAddingAreaRates()
+    {
+        JsonObject monthly = JsonNode.Parse("""{"price":{"amount":500,"currency":"USD","period":"month"}}""")!.AsObject();
+        JsonObject areaRate = JsonNode.Parse(
+            """{"price":{"amount":10,"currency":"USD","period":"month","basis":"per-square-meter"}}""")!.AsObject();
+
+        var spread = EntityResolver.Spread([(Guid.NewGuid(), monthly), (Guid.NewGuid(), areaRate)]);
+
+        var band = spread.Should().ContainSingle().Subject!;
+        band["min"]!.GetValue<decimal>().Should().Be(500m);
+        band["max"]!.GetValue<decimal>().Should().Be(500m);
+        band["offers"]!.GetValue<int>().Should().Be(1);
+    }
+
+    [Fact]
     public void Score_ShouldMatchTheSameFlat_FromAnotherAuthorInAnotherScript()
     {
         var ad = Flat with

@@ -60,6 +60,28 @@ public sealed class PostExtractionValidationTests
     }
 
     [Fact]
+    public void ValidateEvent_ShouldKeepVerbatimEvidenceForKnownSummaryFields()
+    {
+        const string source = "Fashion Week at Union Hall. Buy a ticket. The exhibition was postponed.";
+        var answer = Event() with
+        {
+            Place = new EventPlace("Union Hall", "Tashkent", null),
+            Format = EventFormat.Exhibition,
+            Access = EventAccess.Ticketed,
+            Status = EventStatus.Postponed,
+            FieldEvidence = new("Fashion Week", "Union Hall", "The exhibition", "A purchase is required.", "was postponed"),
+        };
+
+        var checkedAnswer = PostExtractionValidation.ValidateEvent(answer, new ExtractionCorpus(source, source.Length), Fashion);
+        var quotes = checkedAnswer.Answer.GetProperty("fieldEvidence");
+        quotes.GetProperty("name").GetString().Should().Be("Fashion Week");
+        quotes.GetProperty("place").GetString().Should().Be("Union Hall");
+        quotes.GetProperty("format").GetString().Should().Be("The exhibition");
+        quotes.GetProperty("status").GetString().Should().Be("was postponed");
+        checkedAnswer.Flags.Should().Contain(new PostTagsFlag("access", PostExtractionValidation.QuoteNotFound, null));
+    }
+
+    [Fact]
     public void ValidateEvent_ShouldKeepDistinctStatedLanguagesWithQuotes()
     {
         const string quote = "The show will be held in Uzbek and Russian.";
@@ -279,6 +301,7 @@ public sealed class PostExtractionValidationTests
             Title = "Kvartira", Text = "Сдается 2-комнатная. Цена 500 USD в месяц.", Extraction = Stamp(),
             Extras = Olx(attributes: new Dictionary<string, string> { ["Комиссионные"] = "Нет", ["Количество комнат"] = "2" }),
         });
+
         ListingRentalTerms Terms(string quote) => ListingRentalTerms.Empty with
         {
             Commission = new(RentalTermStatus.Absent, [new(quote, null)]),
@@ -344,6 +367,24 @@ public sealed class PostExtractionValidationTests
         quoted.Answer.GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(1600m);
     }
 
+    [Fact]
+    public void ValidateListing_ShouldDropAQuotedPrice_WhenThePostOffersMultipleProperties()
+    {
+        const string quote = "Цена: 750 USD";
+        var answer = Listing() with
+        {
+            Invalid = ListingInvalidReason.MultiListing,
+            Price = new(750m, ListingCurrency.Usd, ListingAskPeriod.Month, false, quote),
+        };
+        var corpus = new ExtractionCorpus(quote, quote.Length);
+
+        var multiple = PostExtractionValidation.ValidateListing(answer, corpus, Rental);
+        var single = PostExtractionValidation.ValidateListing(answer with { Invalid = null }, corpus, Rental);
+
+        multiple.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null);
+        single.Answer.GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(750m);
+    }
+
     [Theory]
     [InlineData("Комиссия 50% от месячной аренды", 50, true)]
     [InlineData("Комиссия 50% от месячной аренды", 5, false)]
@@ -353,6 +394,22 @@ public sealed class PostExtractionValidationTests
     [InlineData("Риэлторские услуги 50%", 50, true)]
     [InlineData("Услуга риелтора 50%", 50, true)]
     [InlineData("Maklerlik haqqi 30 foiz", 30, true)]
+    [InlineData("xizmat xaqi mavjud 50%", 50, true)]
+    [InlineData("хизмат ҳақи бор 30 фоиз", 30, true)]
+    [InlineData("Kommunal  xizmat haqi 50%", 50, false)]
+    [InlineData("Комиссия 5️⃣0️⃣ %", 50, true)]
+    [InlineData("Услуги 5️⃣0️⃣ % с первого месяца от стоимости квартиры", 50, true)]
+    [InlineData("Услуги 50% с первого месяца от стоимости аренды", 50, true)]
+    [InlineData("Коммунальные услуги 50% с первого месяца от стоимости аренды", 50, false)]
+    [InlineData("Комиссия агентства — 50% от первого месяца", 50, true)]
+    [InlineData("Комиссия риелтора составляет 50%", 50, true)]
+    [InlineData("Маклерская: 50%", 50, true)]
+    [InlineData("Риелтор хизмати 50%", 50, true)]
+    [InlineData("Маклер ҳақи: 50 фоиз", 50, true)]
+    [InlineData("Makler usluga 50%", 50, true)]
+    [InlineData("Rieltor xizmati bor 50 foiz", 50, true)]
+    [InlineData("Риелтор 50% заявок отклонил", 50, false)]
+    [InlineData("xizmat haqi kamida 50%", 50, false)]
     [InlineData("Услуги 50%", 50, false)]
     [InlineData("Предоплата 50%", 50, false)]
     public void CheckListingTerms_ShouldReadAPercentCommission(string quote, int percent, bool kept)
@@ -369,11 +426,29 @@ public sealed class PostExtractionValidationTests
     }
 
     [Theory]
+    [InlineData("Услуги риэлтора 50% от цены/Риелторлик хизматлари нархнинг 50%", true)]
+    [InlineData("Услуги риэлтора 50% от цены/Риелторлик хизматлари нархнинг 30%", false)]
+    public void CheckListingTerms_ShouldKeepOneCommission_WhenRepeatedInTheSameClause(string source, bool kept)
+    {
+        const string quote = "Услуги риэлтора 50% от цены";
+        var terms = ListingRentalTerms.Empty with
+        {
+            Commission = new(RentalTermStatus.Present, [new(quote, new ListingCommission(null, null, 50, null))]),
+        };
+
+        var (checkedTerms, rejected) = RentalTermEvidence.CheckListingTerms(terms, source, source.Length);
+
+        checkedTerms.Commission.Status.Should().Be(kept ? RentalTermStatus.Present : RentalTermStatus.Unknown);
+        rejected.Should().Equal(kept ? Array.Empty<string>() : new[] { "commission" });
+    }
+
+    [Theory]
     [InlineData("Без комиссии", true)]
     [InlineData("Комиссия 0%", true)]
     [InlineData("Комиссионные: Нет", true)]
     [InlineData("Комиссия не взимается", true)]
     [InlineData("Komissiya yo'q", true)]
+    [InlineData("Komessiyamiz yo'q", true)]
     [InlineData("Комиссия 50%", false)]
     public void CheckListingTerms_ShouldReadAbsentCommissionWordings(string quote, bool kept)
     {
@@ -519,6 +594,125 @@ public sealed class PostExtractionValidationTests
         };
 
         RentalTermEvidence.CheckTerms(answer, text, text.Length).Rejected.Should().Equal("utilities");
+    }
+
+    [Fact]
+    public void ValidateListing_ShouldKeepAConvertedBasementWhenTheAdvertisedLevelConflictsWithTheSidebarFloor()
+    {
+        const string source = "Сдаётся подвал, переделан под жильё.";
+        var answer = Listing() with
+        {
+            Space = new(ListingSpaceUse.Residential, ListingSpaceLevel.Basement, null, "подвал, переделан под жильё"),
+        };
+
+        var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
+
+        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
+        result.Answer.GetProperty("space").GetProperty("use").GetString().Should().Be("residential");
+        result.Answer.GetProperty("item").GetProperty("floor").ValueKind.Should().Be(JsonValueKind.Null);
+        result.Flags.Should().ContainSingle(flag => flag.Field == "item.floor");
+    }
+
+    [Theory]
+    [InlineData("Сдаётся квартира с подвалом", null, "подвалом")]
+    [InlineData("Сдаётся квартира на третьем этаже", "Удобства: Подвал, Цоколь", "Подвал")]
+    [InlineData("Продаётся отдельное помещение", "Этаж: Полуподвал", "Этаж: Полуподвал")]
+    public void ValidateListing_ShouldDropAClassificationWithoutMatchingOfferedLevel(string source, string? attributes, string quote)
+    {
+        var answer = Listing() with
+        {
+            PropertyKind = ListingKind.Basement,
+            Space = new(null, ListingSpaceLevel.Basement, null, quote),
+        };
+
+        var result = PostExtractionValidation.ValidateListing(answer,
+            new ExtractionCorpus(source, source.Length, null, null, null, attributes), Rental);
+
+        result.Answer.GetProperty("propertyKind").GetString().Should().Be("unsure");
+        result.Answer.TryGetProperty("space", out _).Should().BeFalse();
+        result.Flags.Should().ContainSingle(flag => flag.Field == "space.level");
+    }
+
+    [Fact]
+    public void ValidateListing_ShouldRecoverAnExplicitBasementLevelAndConvertedUseFromTheAd()
+    {
+        const string source = "Аренда: соколь\nСдаётся подвал, уй килинган оилага.";
+        var answer = Listing() with { PropertyKind = ListingKind.Basement };
+
+        var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
+
+        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
+        var space = result.Answer.GetProperty("space");
+        space.GetProperty("use").GetString().Should().Be("residential");
+        space.GetProperty("level").GetString().Should().Be("semi-basement");
+        space.GetProperty("levelEvidence").GetString().Should().Be("соколь");
+    }
+
+    [Fact]
+    public void ValidateListing_ShouldRecoverTheAdvertisedCommercialSemiBasement_WithoutInventingAnOffice()
+    {
+        const string source = "Коммерческое помещение — цокольный этаж\nСдается под разные виды бизнеса.";
+        var answer = Listing() with { PropertyKind = ListingKind.Commercial };
+
+        var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
+
+        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
+        var space = result.Answer.GetProperty("space");
+        space.GetProperty("level").GetString().Should().Be("semi-basement");
+        space.GetProperty("use").GetString().Should().Be("commercial");
+        space.GetProperty("commercialKind").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public void ValidateListing_ShouldKeepASemiBasementApartmentAsAnApartment()
+    {
+        const string source = "Продаётся отдельная квартира, подвал переоборудован под жильё.";
+        var oldAnswer = Listing();
+        var answer = oldAnswer with
+        {
+            OfferType = ListingOfferType.Sale,
+            Item = oldAnswer.Item with { Floor = 0 },
+            Space = new(ListingSpaceUse.Residential, ListingSpaceLevel.SemiBasement, null, "Этаж: Цоколь"),
+        };
+
+        var result = PostExtractionValidation.ValidateListing(answer,
+            new ExtractionCorpus(source, source.Length, null, null, null, "Этаж: Цоколь\nРасположение: Жилой дом"), Rental);
+
+        result.Answer.GetProperty("propertyKind").GetString().Should().Be("apartment");
+        result.Answer.GetProperty("offerType").GetString().Should().Be("sale");
+        result.Answer.GetProperty("space").GetProperty("level").GetString().Should().Be("semi-basement");
+        result.Answer.GetProperty("item").GetProperty("floor").GetInt32().Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Аренда 10 $ за м² ежемесячно", "10 $ за м²")]
+    [InlineData("Asking USD 10 per square meter", "USD 10 per square meter")]
+    [InlineData("1 kv.m uchun 10 USD", "1 kv.m uchun 10 USD")]
+    public void ValidateListing_ShouldRecoverAnAreaRateBasisMissingFromTheSidebar(string source, string rate)
+    {
+        var corpus = new ExtractionCorpus(source, source.Length, "listed: 10 USD", null, null);
+
+        var result = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(10, "listed: 10 USD") }, corpus, Rental);
+
+        var price = result.Answer.GetProperty("price");
+        price.GetProperty("basis").GetString().Should().Be("per-square-meter");
+        price.GetProperty("evidence").GetString().Should().Be(rate);
+        price.GetProperty("period").GetString().Should().Be("month");
+    }
+
+    [Fact]
+    public void ValidateListing_ShouldPreserveAWholeUnitPrice_AndDropAnUnquotedRate()
+    {
+        const string source = "Цена 500 USD; площадь 10 м².";
+        var corpus = new ExtractionCorpus(source, source.Length);
+        var regular = Ask(500, "Цена 500 USD");
+        var result = PostExtractionValidation.ValidateListing(Listing() with { Price = regular }, corpus, Rental);
+        var unsupported = PostExtractionValidation.ValidateListing(
+            Listing() with { Price = regular with { Basis = ListingPriceBasis.PerSquareMeter } }, corpus, Rental);
+
+        result.Answer.GetProperty("price").TryGetProperty("basis", out _).Should().BeFalse();
+        unsupported.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null);
+        unsupported.Flags.Should().ContainSingle(flag => flag.Field == "price.basis");
     }
 
     [Fact]
@@ -676,9 +870,9 @@ public sealed class PostExtractionValidationTests
         PostExtractionContent.Corpus(new PostEnvelope
         {
             Title = Title, Text = Text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        }, maxTextChars);
+        }, SiteListingMaps.All, maxTextChars);
 
-    private static ExtractionCorpus Corpus(PostEnvelope envelope) => PostExtractionContent.Corpus(envelope, 6000);
+    private static ExtractionCorpus Corpus(PostEnvelope envelope) => PostExtractionContent.Corpus(envelope, SiteListingMaps.All, 6000);
 
     private static ExtractionStamp Stamp() => new() { NormVersion = "test@1", RulesVersion = "test@1" };
 

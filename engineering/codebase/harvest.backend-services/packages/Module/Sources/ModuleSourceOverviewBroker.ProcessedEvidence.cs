@@ -18,11 +18,15 @@ internal sealed partial class ModuleSourceOverviewBroker
     {
         if (json is null)
             return [];
+
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
         var found = new List<ProcessedEvidenceModel>();
         if (useCase == EventUseCase)
         {
+            var fields = Child(answer, "fieldEvidence");
+            foreach (var field in new[] { "name", "place", "format", "access", "status" })
+                Add(found, field, null, null, Str(fields, field));
             var index = 0;
             foreach (var run in Items(answer, "occurrences"))
                 Add(found, $"occurrences[{index++}]", null, Str(run, "certainty"), Str(run, "evidence"));
@@ -42,11 +46,14 @@ internal sealed partial class ModuleSourceOverviewBroker
         {
             if (Child(answer, "price") is { ValueKind: JsonValueKind.Object } price)
                 Add(found, "price", null, null, Str(price, "evidence"));
+            if (Child(answer, "space") is { ValueKind: JsonValueKind.Object } space)
+                Add(found, "space.level", null, null, Str(space, "levelEvidence"));
             var terms = Child(answer, "rentalTerms");
             foreach (var name in new[] { "deposit", "minimumStay", "advanceRent", "utilities", "commission" })
             {
                 if (Child(terms, name) is not { ValueKind: JsonValueKind.Object } term)
                     continue;
+
                 var claims = Items(term, "claims").ToList();
                 var quotes = claims.Select(claim => Str(claim, "evidence")).OfType<string>().Where(quote => quote.Trim().Length > 0).ToList();
                 var values = claims.Select(claim => ClaimValue(Child(claim, "value"))).OfType<string>().Distinct().ToList();
@@ -54,6 +61,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                     found.Add(new ProcessedEvidenceModel($"rentalTerms.{name}", values.Count > 0 ? string.Join("; ", values) : null, Str(term, "status"), quotes));
             }
         }
+
         return found;
     }
 
@@ -69,6 +77,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     {
         if (value.ValueKind != JsonValueKind.Object)
             return null;
+
         var parts = new List<string>();
         if (Dec(value, "amount") is { } amount)
             parts.Add(string.Join(' ', new[] { Number(amount), Str(value, "currency") is { } currency && currency != "unsure" ? currency.ToUpperInvariant() : null }.Where(part => !string.IsNullOrEmpty(part))));
@@ -82,6 +91,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             parts.Add(duration);
         if (Str(value, "billing") is { } billing)
             parts.Add(billing);
+
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 

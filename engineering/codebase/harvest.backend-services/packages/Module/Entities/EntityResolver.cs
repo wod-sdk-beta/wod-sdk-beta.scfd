@@ -38,6 +38,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
             return await EventAsync(post, eventAnswer, answer, domains, ct);
         if (answer.UseCase == ListingUseCase && PostExtractionDefinitions.Parse<ExtractListingAnswer>(answer.Json) is { } listingAnswer)
             return await ListingAsync(post, listingAnswer, answer.Role, domains, ct);
+
         return new EntityResolveOutcome { UseCase = answer.UseCase, Outcome = "unsure", Reason = "answer-unreadable" };
     }
 
@@ -47,6 +48,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         string role = saved.Role;
         string? english = Clean(answer.Name?.En), original = Clean(answer.Name?.Original);
         string[] keys = [.. new[] { EntityNames.Key(english), EntityNames.Key(original) }.Where(key => key.Length > 0).Distinct()];
+
         if (keys.Length == 0)
             return await UnsureAsync(post, EventUseCase, "name", "no-name", null, null, ct);
 
@@ -63,12 +65,14 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         {
             if (apart.Contains(candidate.Id) || !DomainsOverlap(domains, candidate.PrimaryDomain))
                 continue;
+
             double score = nameScore;
             string theirCity = EntityNames.PlaceKey(EntityJson.Text(candidate.Facts, "place", "city"));
             if (cityKey.Length > 0 && theirCity.Length > 0)
             {
                 if (!EntityNames.SamePlace(cityKey, theirCity))
                     continue;
+
                 score += 0.1;
             }
             var occurrences = await EntityStore.ReadOccurrencesAsync(connection, transaction, candidate.Id, ct);
@@ -89,6 +93,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
             else if (advice.Decision.Decision == "review" || advice.Decision.Decision == "link")
                 return await UnsureAsync(post, EventUseCase, "match", "needs-event-review", advice.Decision.EntityId, null, ct);
         }
+
         if (decision.Kind == DecisionKind.Create && role is "mention" or "unsure")
             return await UnsureAsync(post, EventUseCase, "match", "mention-without-event", null, null, ct);
         if (decision.Kind is DecisionKind.Weak or DecisionKind.Ambiguous)
@@ -115,6 +120,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
         await EntityStore.BindAsync(connection, transaction, post, EventUseCase, entity.Id, target?.Id, role, changes, null, confidence, now, ct);
         await EntityEventLog.AppendAsync(connection, transaction, EntityEventLog.Diff(before, entity, rows, post.PostId, now), ct);
+
         return new EntityResolveOutcome
         {
             UseCase = EventUseCase, Outcome = created ? "created" : "bound", EntityId = entity.Id, OccurrenceId = target?.Id, Role = role,
@@ -131,6 +137,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
             """, ct, ("container", containerId), ("id", candidateId), ("version", stamp)) is null
             || await EntityStore.ReadEntityAsync(connection, transaction, candidateId, ct) is not { } entity)
             return null;
+
         return new(entity, await EntityStore.ReadOccurrencesAsync(connection, transaction, candidateId, ct), options.MinMatchConfidence);
     }
 
@@ -205,6 +212,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
                     ?? rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.Deleted);
                 break;
         }
+
         return (target, changes);
     }
 
@@ -238,9 +246,11 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
                     authored.Contains(candidate.Id), options)))
                 .Where(candidate => candidate.Score > 0).ToList();
             var decision = Decide(scored, bound);
+
             if (decision.Kind is DecisionKind.Weak or DecisionKind.Ambiguous)
                 return await UnsureAsync(post, ListingUseCase, "match", decision.Kind == DecisionKind.Weak ? "weak-match" : "ambiguous",
                     decision.Candidate!.Entity.Id, Confidence(decision.Candidate.Score), ct);
+
             if (decision.Kind == DecisionKind.Create)
             {
                 created = true;
@@ -293,6 +303,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         await EntityStore.SaveEntityAsync(connection, transaction, entity, now, ct);
         await EntityStore.BindAsync(connection, transaction, post, ListingUseCase, entity.Id, null, effective, changes, offer, confidence, now, ct);
         await EntityEventLog.AppendAsync(connection, transaction, EntityEventLog.Diff(before, entity, [], post.PostId, now), ct);
+
         return new EntityResolveOutcome
         {
             UseCase = ListingUseCase, Outcome = created ? "created" : "bound", EntityId = entity.Id, Role = effective, Changes = changes,
@@ -333,6 +344,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         var live = rows.Where(row => !row.Deleted).ToList();
         var exact = Closest(live.Where(row => EntityDates.Overlap(row.Starts, row.Last, span.Starts, span.Last, 0)), span);
+
         if (exact is not null)
             return exact;
 
@@ -351,6 +363,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         if (year is null)
             return null;
+
         var same = rows.Where(row => !row.Deleted && (EntityNames.Year(row.Label) ?? row.Starts.Year) == year).Take(2).ToList();
         return same.Count == 1 ? same[0] : null;
     }
@@ -363,16 +376,22 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         var matched = spans.Select(span => Match(rows, span, editionYear)).FirstOrDefault(match => match is not null)
             ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null);
+
         if (matched is not null || (report && spans.Any(span => span.Certainty == "stated")))
             return matched;
+
         var bound = rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.Deleted);
+
         if (bound is not null)
             return bound;
+
         var reference = spans.Count > 0 ? spans[0].Starts : post.PostedOn ?? DateOnly.FromDateTime(now.UtcDateTime);
         var real = rows.Where(row => !row.Deleted && !row.Predicted
             && Math.Abs(row.Starts.DayNumber - reference.DayNumber) <= options.UpdateWindowDays).ToList();
+
         if (report)
             return real.Where(row => row.Starts <= reference && row.Status != "cancelled").MaxBy(row => row.Starts);
+
         var open = real.Where(row => row.Status is not ("held" or "cancelled")).ToList();
         return open.Where(row => row.Last >= reference).MinBy(row => row.Starts)
             ?? open.MinBy(row => Math.Abs(row.Starts.DayNumber - reference.DayNumber));
@@ -400,6 +419,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         }
         if (span is null)
             return;
+
         if (row.Certainty == "estimated" && span.Stated || row.Certainty == span.Certainty && Rank(span.Precision) > Rank(row.Precision))
             MoveDates(row, span, postId);
         if (row.Place is null && place is not null)
@@ -415,6 +435,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
             return;
         if (row.Starts == span.Starts && row.Ends == span.Ends && row.Precision == span.Precision && row.Certainty == span.Certainty)
             return;
+
         row.Record("dates", row.Dates(), Dates(span), postId, now);
         SetDates(row, span);
     }
@@ -434,6 +455,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         if (row.Status == status)
             return;
+
         row.Record("status", row.Status, status, postId, now);
         row.Status = status;
     }
@@ -442,9 +464,12 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         if (!incoming.TryGetPropertyValue(key, out var value) || value is null or JsonArray { Count: 0 })
             return;
+
         var previous = facts.TryGetPropertyValue(key, out var old) ? old : null;
+
         if (EntityJson.Same(previous, value))
             return;
+
         target?.Record($"facts.{key}", previous, value, postId, now);
         facts[key] = value.DeepClone();
     }
@@ -461,15 +486,21 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         var ordered = scored.OrderByDescending(candidate => candidate.Score).ThenByDescending(candidate => bound.Contains(candidate.Entity.Id))
             .ThenByDescending(candidate => candidate.Entity.LastSeenAt).ToList();
+
         if (ordered.Count == 0 || ordered[0].Score < options.CandidateFloor)
             return new(DecisionKind.Create, null);
+
         var best = ordered[0];
+
         if (best.Score < options.MinMatchConfidence)
             return new(DecisionKind.Weak, best);
+
         var close = ordered.Where(candidate => candidate.Score >= options.MinMatchConfidence
             && best.Score - candidate.Score < options.AmbiguityMargin).ToList();
+
         if (close.FirstOrDefault(candidate => bound.Contains(candidate.Entity.Id)) is { } sticky)
             return new(DecisionKind.Bind, sticky);
+
         return close.Count > 1 ? new(DecisionKind.Ambiguous, best) : new(DecisionKind.Bind, best);
     }
 
@@ -477,6 +508,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         decimal? confidence, CancellationToken ct)
     {
         await EntityStore.FlagAsync(connection, transaction, post, useCase, field, reason, candidate, confidence, now, ct);
+
         return new EntityResolveOutcome { UseCase = useCase, Outcome = "unsure", EntityId = candidate, Confidence = confidence, Reason = reason };
     }
 
@@ -497,14 +529,18 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         {
             if (occurrence is null)
                 continue;
+
             string precision = occurrence.Precision.ToString().ToLowerInvariant();
+
             if (EntityDates.Parse(occurrence.Starts, precision) is not { } starts)
                 continue;
+
             var ends = EntityDates.Parse(occurrence.Ends, precision);
             if (ends is { } end && end < starts)
                 ends = null;
             spans.Add(new(starts, ends, precision, occurrence.Certainty == DateCertainty.Stated ? "stated" : "estimated"));
         }
+
         return spans;
     }
 
@@ -547,6 +583,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         if (place is null || Clean(place.Venue) is null && Clean(place.City) is null && Clean(place.Country) is null)
             return null;
+
         return new JsonObject { ["venue"] = Clean(place.Venue), ["city"] = Clean(place.City), ["country"] = Clean(place.Country) };
     }
 
@@ -555,7 +592,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         OfferType = Offer(answer.OfferType), CategoryPath = answer.CategoryPath ?? [], City = Clean(answer.Location?.City),
         District = Clean(answer.Location?.District), Rooms = answer.Item?.Rooms, AreaM2 = answer.Item?.AreaM2?.Total, Floor = answer.Item?.Floor,
         Floors = answer.Item?.Floors, Building = Clean(answer.Item?.Building), YearBuilt = answer.Item?.YearBuilt,
-        Prices = answer.Price is { } price
+        Prices = answer.Price is { Basis: null } price
             ? [new ListingPrice(price.Amount, CurrencyCode(price.Currency), PeriodName(price.Period))] : [],
     };
 
@@ -568,6 +605,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
                 foreach (var bound in new[] { "min", "max" })
                     if (EntityJson.Number(band, bound) is { } amount)
                         prices.Add(new(amount, EntityJson.Text(band, "currency"), EntityJson.Text(band, "period")));
+
         return new ListingFacts
         {
             OfferType = EntityJson.Text(facts, "offerType"),
@@ -583,7 +621,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     private static JsonObject ListingFactsJson(ExtractListingAnswer answer)
     {
         var item = answer.Item;
-        return new JsonObject
+        var facts = new JsonObject
         {
             ["title"] = Clean(answer.Title),
             ["offerType"] = Offer(answer.OfferType),
@@ -598,8 +636,19 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
                 ["rooms"] = item?.Rooms, ["areaM2"] = item?.AreaM2?.Total, ["floor"] = item?.Floor, ["floors"] = item?.Floors,
                 ["building"] = Clean(item?.Building), ["yearBuilt"] = item?.YearBuilt,
             },
-            ["price"] = Price(answer.Price),
+            ["price"] = answer.Price is { Basis: null } ? Price(answer.Price) : null,
         };
+        if (answer.PropertyKind is { } kind && kind != ListingKind.Unsure)
+            facts["propertyKind"] = Wire(kind);
+        if (answer.Space is { } space)
+            facts["space"] = new JsonObject
+            {
+                ["use"] = space.Use is { } use ? Wire(use) : null,
+                ["level"] = space.Level is { } level ? Wire(level) : null,
+                ["commercialKind"] = space.CommercialKind is { } commercial ? Wire(commercial) : null,
+            };
+
+        return facts;
     }
 
     private static JsonObject Offer(EntityPost post, ExtractListingAnswer answer) => new()
@@ -614,15 +663,24 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         ["firstSeenAt"] = post.FirstSeenAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
     };
 
-    private static JsonObject? Price(ListingAsk? ask) => ask is { } stated
-        ? new JsonObject { ["amount"] = stated.Amount, ["currency"] = CurrencyCode(stated.Currency), ["period"] = PeriodName(stated.Period) }
-        : null;
+    private static JsonObject? Price(ListingAsk? ask)
+    {
+        if (ask is null)
+            return null;
 
-    /// <summary>Computes the listing's price spread over each author's latest offer, per currency and period.</summary>
+        var price = new JsonObject { ["amount"] = ask.Amount, ["currency"] = CurrencyCode(ask.Currency), ["period"] = PeriodName(ask.Period) };
+        if (ask.Basis is { } basis)
+            price["basis"] = Wire(basis);
+
+        return price;
+    }
+
+    /// <summary>Computes the spread of whole-unit prices over each author's latest offer, per currency and period.</summary>
     internal static JsonArray Spread(IEnumerable<(Guid PostId, JsonObject Offer)> offers)
     {
         var latest = offers.GroupBy(row => EntityJson.Text(row.Offer, "authorKey") ?? row.PostId.ToString("D")).Select(group => group.Last().Offer);
         var bands = latest
+            .Where(offer => EntityJson.Text(offer, "price", "basis") is null)
             .Select(offer => (Amount: EntityJson.Number(offer, "price", "amount"), Currency: EntityJson.Text(offer, "price", "currency"),
                 Period: EntityJson.Text(offer, "price", "period")))
             .Where(price => price.Amount is > 0)
@@ -670,6 +728,7 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
     {
         if (string.IsNullOrEmpty(primary) || domains.Count == 0)
             return true;
+
         string top = Top(primary);
         return domains.Any(domain => Top(domain.Node) == top);
     }

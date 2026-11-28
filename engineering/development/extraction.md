@@ -66,7 +66,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   `{{section}}` serves every source. They render:
   - `{{attributes}}`: the ad's attribute lines as `label: value`, a badge such as `Бизнес` (no value, or a value that
     repeats the label) as the label alone, in the stored order, at most 40 lines of 200 characters, phones scrubbed.
-  - `{{section}}`: for any source, the section key (`apartments-rent`, `houses-rent`, `daily-rent`) when the pipeline's
+  - `{{section}}`: for any source, the section key (for example `apartments-rent` or `commercial-sale`) when the pipeline's
     scope address is one of the adapter's sections (`ISourceSectionCatalog`), else the pipeline's name.
   - `{{seller}}`: the site's own account type. OLX: `business` or `private` from the ad's own flag, else its `Бизнес` /
     `Частное лицо` (`Biznes` / `Jismoniy shaxs`) badge, else `unknown`. Joymee: `owner` for `advertiserType` 1, `agent`
@@ -82,8 +82,8 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   contains the time. If those cues cannot fit in one exact quote of up to 300 characters, ask for day precision.
 
 ```sh
-dotnet HarvestSources.Api.dll extract prompt --use-case event --file /private/path/extract-event-draft.json --by operator
-dotnet HarvestSources.Api.dll extract prompt --use-case listing --file /private/path/extract-listing-draft.json --by operator
+dotnet SCFD.Api.dll extract prompt --use-case event --file /private/path/extract-event-draft.json --by operator
+dotnet SCFD.Api.dll extract prompt --use-case listing --file /private/path/extract-listing-draft.json --by operator
 ```
 
 The verb creates the versioned use case with the code schema and `KeepOutputs=true`, then saves an immutable version,
@@ -119,10 +119,11 @@ readable. Register an updated event prompt through the command above to start as
 | `extract-listing` field | Holds |
 |---|---|
 | `title` · `categoryPath` | a short title · the source's own category path, as given |
-| `propertyKind` | `apartment` · `house` · `room` · `bed-space` · `commercial` · `land` · `unsure`, or `null` |
+| `propertyKind` | `apartment` · `house` · `room` · `bed-space` · `commercial` · `land` · `basement` · `unsure`, or `null`. Use `basement` for an offered basement or semi-basement without a more specific unit form. |
 | `invalid` | `null` for a usable offer, else `not-a-property` · `multi-listing` |
 | `offerType` | `rent` · `sale` · `rent-or-sale` · `exchange` · `rent-to-own` · `unsure` |
-| `price` | `null` without an amount, else `{amount, currency: usd · uzs · unsure, period, negotiable, evidence}`; `period` `hour` · `night` · `day` · `week` · `month` · `year` · `unsure` for a rent, else `null` |
+| `space` | Optional `{use, level, commercialKind}`. Advertised use is `residential` · `commercial` · `mixed`. The offered unit's level is `basement` or `semi-basement` with a source quote in `levelEvidence`. Commercial subtypes are `office` · `retail` · `warehouse` · `industrial` · `food-service`. Use `null` for unknown classifications and omit `levelEvidence` when the level is unknown. |
+| `price` | `null` without an amount, else `{amount, currency: usd · uzs · unsure, period, negotiable, evidence}`; `period` `hour` · `night` · `day` · `week` · `month` · `year` · `unsure` for a rent, else `null`. Optional `basis: per-square-meter` records the evidenced rate as quoted. |
 | `item` | the unit and its building, for deduplication and filters: `propertyType` (`new-build` · `secondary` · `unsure`), `buildingType` (`brick` · `panel` · `monolithic` · `block` · `wooden` · `unsure`), `yearBuilt`, `rooms`, `layout`, `areaM2` `{total, living, kitchen}`, `floor`, `floors`, `ceilingM`, `bathrooms` `{count, type}`, `renovation`, `building` (the complex's name); each `null` when unknown |
 | `furnished` | `yes` · `partly` · `no` · `unknown` · `unsure` |
 | `apartmentAmenities` · `nearbyAmenities` | lists over closed sets (24 and 14 values, plus `unsure`) |
@@ -133,7 +134,7 @@ readable. Register an updated event prompt through the command above to start as
 | `acceptedTenants` · `excludedTenants` | lists over one closed set (15 values, plus `unsure`) |
 | `urgent` | whether the ad presses for a quick deal |
 
-- Every field above is required in the answer; a field with nothing to say is `null`, an empty list or `false`. There is
+- The answer may omit `space` and `price.basis`. Other fields with nothing to say use `null`, an empty list or `false`. There is
   no field for a name, a phone or any contact: a contact field is an unknown property and the normalizer removes it
   with a flag. `item.areaM2` has `living` and `kitchen` at or under `total`; `floor` is at or under `floors`; a number
   that breaks the first is dropped with a flag, one that breaks the second is kept with a flag.

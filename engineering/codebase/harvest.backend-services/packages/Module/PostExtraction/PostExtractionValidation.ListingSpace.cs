@@ -1,0 +1,167 @@
+using System.Text.RegularExpressions;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+
+internal static partial class PostExtractionValidation
+{
+    private const string BasementWord = @"(?<!\p{L})(?:подвал\p{L}*|(?<!semi[- ])basement|yer\s*to['’‘ʻʼ]?la\p{L}*|ер\s*т[ўу]ла\p{L}*)(?!\p{L})";
+    private const string SemiBasementWord = @"(?<!\p{L})(?:[цс]окол\p{L}*|полуподвал\p{L}*|(?:ts|s)okol\p{L}*|semi[- ]basement)(?!\p{L})";
+    private const string SquareMetre = @"(?:[mм]\s*[²2]|(?:кв\.?|kv\.?|sq\.?)\s*[mм]\.?|square met(?:er|re)s?|kvadrat metr(?:i)?)";
+    private const string RateCurrency = @"(?:\$|usd\b|uzs\b|у\.?\s*е\.?(?!\p{L})|сум(?:ов)?\b|so['’ʻʼ]?m\b)";
+    private const string RateAmount = @"(?<amount>\d+(?:[.,\u00A0\u202F '’]\d+)*(?:[ \t]*(?:тыс\.?|млн\.?|ming|million|[kк]))?)";
+    private const string RatePrice = @"(?:" + RateCurrency + @"[ \t]*)?" + RateAmount + @"(?:[ \t]*" + RateCurrency + @")?";
+    private const RegexOptions ListingRegex = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
+
+    /// <summary>Requires evidence for a basement and retains that form for a converted dwelling with no named housing type.</summary>
+    private static ListingKind? CheckPropertyKind(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
+        List<PostTagsFlag> flags)
+    {
+        var kind = answer.PropertyKind;
+
+        if (kind == ListingKind.Basement && space?.Level is null)
+        {
+            if (answer.Invalid is not null)
+                return null;
+
+            Unsure(true, "propertyKind", flags);
+            return ListingKind.Unsure;
+        }
+        if (space?.Level is not null && kind is ListingKind.Commercial && space.CommercialKind is null
+            && GenericCommercialSpace().IsMatch(ListingTitle(corpus)))
+            return ListingKind.Basement;
+
+        if (space is { Level: not null, Use: ListingSpaceUse.Residential } && kind is ListingKind.Apartment or ListingKind.House)
+        {
+            var visible = corpus.Text.AsSpan(0, Math.Min(corpus.Visible, corpus.Text.Length));
+
+            if (ConvertedDwelling().IsMatch(visible) && !NamedDwelling().IsMatch(visible))
+                return ListingKind.Basement;
+        }
+
+        return kind;
+    }
+
+    /// <summary>Keeps a level explicitly stated for the offered unit, and the remaining advertised space facts.</summary>
+    private static ListingSpace? CheckSpace(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
+    {
+        if (answer.Invalid is not null)
+            return null;
+
+        var space = answer.Space ?? new ListingSpace(null, null, null);
+        string visible = corpus.Text[..Math.Min(corpus.Visible, corpus.Text.Length)];
+        string title = ListingTitle(corpus);
+        bool rejectedLevel = false;
+        if (space.Level is { } level)
+        {
+            var levelWord = level == ListingSpaceLevel.Basement ? BasementName() : SemiBasementName();
+            if (space.LevelEvidence is not { Length: > 0 and <= MaxEvidence } quote || !levelWord.IsMatch(quote)
+                || !(visible.Split('\n').Any(line => RentalTermEvidence.Quoted(quote, line, line.Length)
+                        && !AccessoryLevel().Matches(line).Any(match => levelWord.IsMatch(match.Value)))
+                    || corpus.Attributes?.Split('\n').Any(line => line == quote && LevelAttribute().IsMatch(line)) == true))
+            {
+                rejectedLevel = true;
+                space = space with { Level = null };
+            }
+        }
+
+        if ((space.Level is not null || answer.PropertyKind == ListingKind.Basement || GenericCommercialSpace().IsMatch(title))
+            && !AccessoryLevel().IsMatch(title))
+        {
+            var semi = SemiBasementName().Match(title);
+            if (semi.Success && space.Level != ListingSpaceLevel.SemiBasement)
+                space = space with { Level = ListingSpaceLevel.SemiBasement, LevelEvidence = semi.Value };
+            else if (space.Level is null)
+            {
+                var basement = BasementName().Match(title);
+                if (basement.Success)
+                    space = space with { Level = ListingSpaceLevel.Basement, LevelEvidence = basement.Value };
+            }
+        }
+        if (space.Level is null && rejectedLevel)
+            flags.Add(new("space.level", "the source does not quote the level of the offered space", null));
+        if (space is { Level: not null, Use: null } && ConvertedDwelling().IsMatch(visible))
+            space = space with { Use = ListingSpaceUse.Residential };
+        if (space.Use is null && answer.PropertyKind is ListingKind.Apartment or ListingKind.House)
+        {
+            if (OfficeOnly().IsMatch(visible))
+                space = space with { Use = ListingSpaceUse.Commercial, CommercialKind = ListingCommercialKind.Office };
+            else if (NamedDwelling().IsMatch(title) && !AdvertisedCommercialUse().IsMatch(visible))
+                space = space with { Use = ListingSpaceUse.Residential };
+        }
+        if (space is { Level: not null, Use: null } && GenericCommercialSpace().IsMatch(title))
+            space = space with { Use = ListingSpaceUse.Commercial };
+
+        if (space.Use == ListingSpaceUse.Residential && space.CommercialKind is not null)
+        {
+            flags.Add(new("space.commercialKind", "the commercial subtype conflicts with the advertised use", null));
+            space = space with { CommercialKind = null };
+        }
+
+        if (space.Level is null)
+            space = space with { LevelEvidence = null };
+
+        return space is { Use: null, Level: null, CommercialKind: null } ? null : space;
+    }
+
+    private static string ListingTitle(ExtractionCorpus corpus)
+    {
+        var visible = corpus.Text.AsSpan(0, Math.Min(corpus.Visible, corpus.Text.Length));
+        int end = visible.IndexOf('\n');
+        return (end < 0 ? visible : visible[..end]).ToString();
+    }
+
+    /// <summary>Finds the original rate wording when it qualifies the checked price amount.</summary>
+    private static string? PriceRateEvidence(ListingAsk ask, string evidence, ExtractionCorpus corpus)
+    {
+        string? rate = RateIn(evidence, ask.Amount);
+
+        if (rate is not null)
+            return rate;
+
+        // The sidebar may omit the area basis. When the quote comes from there, look for the same rate in the ad.
+        bool captured = corpus.Prices is { } prices && RentalTermEvidence.Quoted(evidence, prices, prices.Length);
+        string? requiredQuote = captured || ask.Basis is not null ? null : evidence;
+        return RateIn(corpus.Text[..Math.Min(corpus.Visible, corpus.Text.Length)], ask.Amount, requiredQuote)
+            ?? RateIn(corpus.Attributes, ask.Amount, requiredQuote);
+    }
+
+    private static string? RateIn(string? source, decimal amount, string? quote = null) => source is null
+        ? null
+        : PerAreaPrice().Matches(source).FirstOrDefault(match =>
+            RentalTermEvidence.StatesAmount(match.Groups["amount"].Value, amount)
+            && (quote is null || RentalTermEvidence.Quoted(quote, match.Value, match.Length)))?.Value;
+
+    [GeneratedRegex(BasementWord, ListingRegex)]
+    private static partial Regex BasementName();
+
+    [GeneratedRegex(SemiBasementWord, ListingRegex)]
+    private static partial Regex SemiBasementName();
+
+    [GeneratedRegex(@"\b(?:пере(?:делан|оборудован)\p{L}*\s+(?:под\s+жиль[её]|для\s+проживания)|уй\s+[қк]илинган|uy\s+qilingan|yashash\s+uchun\s+tayyorlangan)\b", ListingRegex)]
+    private static partial Regex ConvertedDwelling();
+
+    [GeneratedRegex(@"\b(?:квартир\p{L}*|апартамент\p{L}*|студи(?:я|ю|и)|kvartir\p{L}*|flat|apartment|studio|коттедж\p{L}*|hovli|ҳовли|house)\b", ListingRegex)]
+    private static partial Regex NamedDwelling();
+
+    [GeneratedRegex(@"\b(?:коммерческ\p{L}*|нежил\p{L}*)\s+помещени\p{L}*\b", ListingRegex)]
+    private static partial Regex GenericCommercialSpace();
+
+    [GeneratedRegex(@"\b(?:только\s+под\s+офис|faqat\s+ofis\s+uchun)\b", ListingRegex)]
+    private static partial Regex OfficeOnly();
+
+    [GeneratedRegex(@"\b(?:под\s+(?:офис|бизнес|магазин|коммерци\p{L}*)|(?:ofis|biznes|do['’ʻʼ]?kon)\s+uchun)\b", ListingRegex)]
+    private static partial Regex AdvertisedCommercialUse();
+
+    [GeneratedRegex(@"\b(?:(?:вместе\s+)?с|рядом(?:\s+с)?|возле|with|near)\s+(?:a\s+)?(?:" + BasementWord + "|" + SemiBasementWord
+        + @")|(?:" + BasementWord + "|" + SemiBasementWord + @")\s+(?:ham|ҳам|bilan|билан|included)\b", ListingRegex)]
+    private static partial Regex AccessoryLevel();
+
+    [GeneratedRegex(@"^(?:этаж|уровень|floor|qavati?|қавати?)\s*:", ListingRegex)]
+    private static partial Regex LevelAttribute();
+
+    [GeneratedRegex(@"(?<![\p{L}\d])(?:" + RatePrice + @"[ \t]*(?:/|за\b|per\b)[ \t]*(?:1[ \t]*)?" + SquareMetre
+        + @"|(?:(?:за|per)[ \t]+)?(?:1[ \t]*)?" + SquareMetre + @"[ \t]*(?::|=|[–—-]|uchun\b)[ \t]*" + RatePrice
+        + @")(?![\p{L}\d])", ListingRegex)]
+    private static partial Regex PerAreaPrice();
+}

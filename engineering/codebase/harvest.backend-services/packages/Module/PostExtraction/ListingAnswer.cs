@@ -4,9 +4,9 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
 
 /// <summary>Represents an <c>extract-listing@2</c> answer as the schema states it: the facts of one listing, a real-estate ad
-/// first, widened from Haven's classification fields minus every contact (no name, phone, registration date or confidence).</summary>
+/// first, widened from a housing app's classification fields minus every contact (no name, phone, registration date or confidence).</summary>
 /// <remarks>
-///   - every field is required: an unstated fact is <c>null</c>, <c>unknown</c>, <c>false</c> or <c>[]</c> as the field says, and
+///   - a required field with an unstated fact is <c>null</c>, <c>unknown</c>, <c>false</c> or <c>[]</c> as the field says, and
 ///     every pick but <c>invalid</c> and <c>relation.status</c> allows <c>unsure</c>, which the check flags (scfd-entity-model #9)
 ///   - a nullable pick is <c>null</c> when the post says nothing and <c>unsure</c> when it says something the model cannot read
 ///   - <c>item</c> keeps today's path for the unit and building facts the entity layer reads (<c>rooms</c>, <c>floor</c>,
@@ -55,7 +55,12 @@ internal sealed record ExtractListingAnswer(
     IReadOnlyList<ListingTenant> AcceptedTenants,
     IReadOnlyList<ListingTenant> ExcludedTenants,
     bool Urgent,
-    IReadOnlyList<PostTagsFlag> Flags);
+    IReadOnlyList<PostTagsFlag> Flags)
+{
+    /// <summary>Gets the offered space's advertised use, level and commercial subtype where supported.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ListingSpace? Space { get; init; }
+}
 
 /// <summary>Refers to the kind of property a listing offers.</summary>
 internal enum ListingKind
@@ -66,7 +71,32 @@ internal enum ListingKind
     [JsonStringEnumMemberName("bed-space")] BedSpace,
     Commercial,
     Land,
+    Basement,
     Unsure,
+}
+
+/// <summary>Describes the advertised use and physical level of the part being offered.</summary>
+internal sealed record ListingSpace(ListingSpaceUse? Use, ListingSpaceLevel? Level, ListingCommercialKind? CommercialKind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LevelEvidence = null);
+
+/// <summary>Refers to the use of the offered space as the ad describes it.</summary>
+internal enum ListingSpaceUse { Residential, Commercial, Mixed }
+
+/// <summary>Refers to a described level of the offered space.</summary>
+internal enum ListingSpaceLevel
+{
+    Basement,
+    [JsonStringEnumMemberName("semi-basement")] SemiBasement,
+}
+
+/// <summary>Refers to the commercial space's advertised subtype.</summary>
+internal enum ListingCommercialKind
+{
+    Office,
+    Retail,
+    Warehouse,
+    Industrial,
+    [JsonStringEnumMemberName("food-service")] FoodService,
 }
 
 /// <summary>Refers to why a post is no usable offer; a usable one has none.</summary>
@@ -88,7 +118,18 @@ internal enum ListingOfferType
 }
 
 /// <summary>Represents the asking price as written, its period for a rent, whether it is negotiable, and the quote it comes from.</summary>
-internal sealed record ListingAsk(decimal Amount, ListingCurrency Currency, ListingAskPeriod? Period, bool Negotiable, string Evidence);
+internal sealed record ListingAsk(decimal Amount, ListingCurrency Currency, ListingAskPeriod? Period, bool Negotiable, string Evidence)
+{
+    /// <summary>Gets the area basis of an explicitly quoted rate per square metre.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ListingPriceBasis? Basis { get; init; }
+}
+
+/// <summary>Names a basis for an asking price quoted as a rate.</summary>
+internal enum ListingPriceBasis
+{
+    [JsonStringEnumMemberName("per-square-meter")] PerSquareMeter,
+}
 
 /// <summary>Refers to the currency a price or a payment is written in, as written.</summary>
 internal enum ListingCurrency { Usd, Uzs, Unsure }
@@ -216,7 +257,7 @@ internal sealed record ListingLocation(string? District, string? City, string? A
 /// <summary>Represents one named place the post points to: its type, its name as written and the quote it comes from.</summary>
 internal sealed record ListingLandmark(ListingLandmarkType Type, string Name, string Evidence);
 
-/// <summary>Refers to a kind of place, a subset of Haven's landmark types plus <c>street</c>.</summary>
+/// <summary>Refers to a kind of place, a subset of the usual housing landmark types plus <c>street</c>.</summary>
 internal enum ListingLandmarkType
 {
     [JsonStringEnumMemberName("residential-complex")] ResidentialComplex,

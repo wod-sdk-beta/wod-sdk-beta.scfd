@@ -40,17 +40,23 @@ internal static partial class RentalTermEvidence
 
     private static bool Commission(ListingCommission value, string quote, Regex cue)
     {
+        // A keycap is a digit followed by presentation marks. Compare its numeric value without changing the stored quote.
+        quote = KeycapDigitSuffix().Replace(quote, string.Empty);
+
         if (value.Percent is { } percent)
         {
             if (value.Amount is not null || value.Currency is not null || value.RentMultiple is not null || percent is <= 0 or > 100)
                 return false;
+
             var found = PercentValue().Matches(quote);
-            return found.Count == 1 && CountOf(found[0].Groups["count"].Value) == percent && Connected(quote, cue, found[0]);
+            return found.All(match => CountOf(match.Groups["count"].Value) == percent)
+                && found.Any(match => Connected(quote, cue, match));
         }
         if (PercentValue().IsMatch(quote))
             return false;
         if (value is { Amount: null, Currency: null, RentMultiple: null })
             return !Quantity().IsMatch(quote) && (CommissionCharged().IsMatch(quote) || RequiredPayment().IsMatch(quote));
+
         return Payment(value.Amount, CurrencyName(value.Currency), value.RentMultiple, quote, cue, conventionalUnits: true);
     }
 
@@ -61,16 +67,21 @@ internal static partial class RentalTermEvidence
     {
         if (term?.Claims is null)
             return null;
+
         var claims = new List<RentalClaim<TTo>>();
         foreach (var claim in term.Claims)
         {
             if (claim is null)
                 return null;
+
             TTo? value = null;
+
             if (claim.Value is not null && (value = map(claim.Value)) is null)
                 return null;
+
             claims.Add(new RentalClaim<TTo>(claim.Evidence, value));
         }
+
         return new RentalTerm<TTo>(term.Status, claims);
     }
 
@@ -80,6 +91,7 @@ internal static partial class RentalTermEvidence
     {
         if (value.Duration is null)
             return new RentalAdvance(value.Amount, CurrencyName(value.Currency), value.RentMultiple, null);
+
         return ToDuration(value.Duration) is { } duration
             ? new RentalAdvance(value.Amount, CurrencyName(value.Currency), value.RentMultiple, duration) : null;
     }
@@ -111,10 +123,24 @@ internal static partial class RentalTermEvidence
         _ => null,
     };
 
-    [GeneratedRegex(@"\b(?:комм?исс?[а-я]*|komm?iss?[a-z']*|commission|vositachilik\s+haqq?i|воситачилик\s+ҳақи"
+    private const string FeePercentDigits = @"(?:[0-9](?:[\uFE0E\uFE0F]?\u20E3)?){1,3}";
+
+    [GeneratedRegex(@"\b(?:комм?[ие]сс?[а-я]*(?:\s+(?:агент?ств[ао]|ри[эе]лтора|маклера))?"
+        + @"|komm?[ie]ss?[a-z']*|commission|vositachilik\s+haqq?i|воситачилик\s+ҳақи"
         + @"|(?:ри[эе]лторск|маклерск|агентск)[а-я]*\s+услуг[а-я]*|услуг[а-я]*\s+(?:ри[эе]лтор|маклер|агент)[а-я]*"
-        + @"|(?:broker|agent)\s+fee|makler(?:lik)?\s+(?:xizmati|haqq?i))\b", PatternOptions)]
+        + @"|(?<!\bкоммунальн[а-я]*\s+)услуги(?=\s*[:–-]?\s*" + FeePercentDigits + @"\s*%"
+        + @"\s+с\s+первого\s+месяца\s+от\s+(?:стоимости|цены)\b)"
+        + @"|(?<!\b(?:kommunal|коммунал(?:ьные)?)\s+)(?:xizmat\s+[hx]aqq?i|хизмат\s+[ҳх]аққ?и)(?:\s+(?:mavjud|bor|мавжуд|бор))?"
+        + @"|(?:broker|agent)\s+fee"
+        + @"|(?:makler(?:lik)?|rieltor|reltor)\s+(?:[hx]izmat(?:i(?:miz)?|lari)?|uslug[ai]|haqq?i)(?:\s+(?:mavjud|bor))?"
+        + @"|(?:маклер(?:лик)?|ри[эе]лтор(?:лик)?)\s+(?:хизмат(?:и(?:миз)?|лари)?|услуг[аи]|[ҳх]аққ?и)(?:\s+(?:мавжуд|бор))?"
+        + @"|(?:маклер(?:ск[а-я]*)?|ри[эе]лтор(?:ск[а-я]*)?|makler(?:skiy|ski)?)"
+        + @"(?=\s*[:–—-]?\s*" + FeePercentDigits + @"\s*(?:%|foiz\b|фоиз\b)(?:[^\S\r\n]*(?:[\r\n,.;!)\u001e]|$)|\s+(?:от|за)\b)))\b",
+        PatternOptions)]
     private static partial Regex CommissionCue();
+
+    [GeneratedRegex(@"(?<=[0-9])[\uFE0E\uFE0F]?\u20E3", PatternOptions)]
+    private static partial Regex KeycapDigitSuffix();
 
     [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + Number + @")\s*(?:%|процент(?:ов|а)?(?![\p{L}])|проц(?![\p{L}])|foiz\w*|фоиз\w*|percent(?![\p{L}]))", PatternOptions)]
     private static partial Regex PercentValue();

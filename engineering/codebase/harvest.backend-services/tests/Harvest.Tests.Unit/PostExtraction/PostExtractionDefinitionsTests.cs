@@ -26,6 +26,7 @@ public sealed class PostExtractionDefinitionsTests
         Names(schema["properties"]!["name"]!["required"]).Should().BeEquivalentTo("en", "original");
         Names(schema["properties"]!["place"]!["required"]).Should().BeEquivalentTo("venue", "city", "country");
         Names(schema["properties"]!["languages"]!["items"]!["required"]).Should().BeEquivalentTo("code", "evidence");
+        Names(schema["properties"]!["fieldEvidence"]!["required"]).Should().BeEquivalentTo("name", "place", "format", "access", "status");
     }
 
     [Fact]
@@ -37,6 +38,9 @@ public sealed class PostExtractionDefinitionsTests
             Key = "extract-event", PromptMode = PromptMode.Versioned, KeepOutputs = true, OutputSchema = schema.ToJsonString(),
         };
         PostExtractionBroker.Compatible(useCase).Should().BeTrue();
+
+        schema["properties"]!.AsObject().Remove("fieldEvidence");
+        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
         schema["properties"]!.AsObject().Remove("languages");
         PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
@@ -77,7 +81,7 @@ public sealed class PostExtractionDefinitionsTests
             "furnished", "apartmentAmenities", "nearbyAmenities", "location", "landmarks", "author", "noAgents", "relation", "rentalTerms",
             "acceptedTenants", "excludedTenants", "urgent", "flags");
         Names(properties["offerType"]!["enum"]).Should().Equal("rent", "sale", "rent-or-sale", "exchange", "rent-to-own", "unsure");
-        Names(properties["propertyKind"]!["enum"]).Should().Equal("apartment", "house", "room", "bed-space", "commercial", "land", "unsure", null);
+        Names(properties["propertyKind"]!["enum"]).Should().Equal("apartment", "house", "room", "bed-space", "commercial", "land", "basement", "unsure", null);
         Names(properties["invalid"]!["enum"]).Should().Equal("not-a-property", "multi-listing", null);
         Names(properties["furnished"]!["enum"]).Should().Equal("yes", "partly", "no", "unknown", "unsure");
         Names(properties["author"]!["required"]).Should().Equal("kind");
@@ -86,6 +90,13 @@ public sealed class PostExtractionDefinitionsTests
         Names(properties["price"]!["required"]).Should().BeEquivalentTo("amount", "currency", "period", "negotiable", "evidence");
         Names(properties["price"]!["properties"]!["currency"]!["enum"]).Should().Equal("usd", "uzs", "unsure");
         Names(properties["price"]!["properties"]!["period"]!["enum"]).Should().Equal("hour", "night", "day", "week", "month", "year", "unsure", null);
+        Names(properties["price"]!["properties"]!["basis"]!["enum"]).Should().Equal("per-square-meter", null);
+        var space = properties["space"]!;
+        space["type"]!.GetValue<string>().Should().Be("object");
+        Names(space["required"]).Should().BeEquivalentTo("use", "level", "commercialKind");
+        space["properties"]!["levelEvidence"]!["type"]!.GetValue<string>().Should().Be("string");
+        Names(space["properties"]!["level"]!["enum"]).Should().Equal("basement", "semi-basement", null);
+        Names(space["properties"]!["use"]!["enum"]).Should().Equal("residential", "commercial", "mixed", null);
         Names(properties["location"]!["required"]).Should().BeEquivalentTo("district", "city", "address");
 
         var item = properties["item"]!;
@@ -150,6 +161,28 @@ public sealed class PostExtractionDefinitionsTests
         PostExtractionDefinitions.OutputSchema("extract-event").Should().Be(PostExtractionDefinitions.EventSchema);
         PostExtractionDefinitions.OutputSchema("extract-listing").Should().Be(PostExtractionDefinitions.ListingSchema);
         PostExtractionDefinitions.OutputSchema("post-tags").Should().BeNull();
+    }
+
+    [Fact]
+    public void ListingRegistry_ShouldAcceptThePreviousSchema_WhileKeepingRequiredFieldsStrict()
+    {
+        var schema = JsonNode.Parse(PostExtractionDefinitions.ListingSchema)!;
+        var properties = schema["properties"]!.AsObject();
+        var useCase = new UseCaseModel
+        {
+            Key = PostExtractionConstants.ListingUseCase, Description = "Listings", PromptMode = PromptMode.Versioned,
+            KeepOutputs = true, OutputSchema = schema.ToJsonString(),
+        };
+        PostExtractionBroker.Compatible(useCase).Should().BeTrue();
+
+        properties.Remove("space");
+        properties["price"]!["properties"]!.AsObject().Remove("basis");
+        var kinds = properties["propertyKind"]!["enum"]!.AsArray();
+        kinds.Remove(kinds.Single(kind => kind?.GetValue<string>() == "basement"));
+        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
+
+        properties.Remove("offerType");
+        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
     }
 
     [Fact]
@@ -256,6 +289,7 @@ public sealed class PostExtractionDefinitionsTests
     {
         if (node is not JsonObject json)
             return;
+
         if (json["properties"] is JsonObject properties)
         {
             if (json["additionalProperties"] is not JsonValue closed || closed.GetValue<bool>())

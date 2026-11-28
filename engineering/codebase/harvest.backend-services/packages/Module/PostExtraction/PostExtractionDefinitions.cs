@@ -14,7 +14,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
 ///     <c>format</c>, <c>access</c>, <c>prices</c>, <c>registration</c>, <c>participation</c>, <c>status</c>,
 ///     <c>relation</c>, <c>fashion</c>, <c>flags</c> and optional <c>languages</c>
 ///   - <c>extract-listing</c> (schema version 2, <c>ListingAnswer.cs</c>): <c>title</c>, <c>categoryPath</c>, <c>propertyKind</c>,
-///     <c>invalid</c>, <c>offerType</c>, <c>price</c>, <c>item</c> (building and unit), <c>furnished</c>, the amenity lists,
+///     <c>invalid</c>, <c>offerType</c>, <c>price</c>, <c>item</c> (building and unit), optional <c>space</c>, <c>furnished</c>, the amenity lists,
 ///     <c>location</c>, <c>landmarks</c>, <c>author</c> (<c>{kind}</c>, no names or contacts), <c>noAgents</c>, <c>relation</c>,
 ///     <c>rentalTerms</c> (deposit, advance rent, utilities, minimum stay and commission), the tenant lists, <c>urgent</c>
 ///     and <c>flags</c>
@@ -71,6 +71,7 @@ public static class PostExtractionDefinitions
     {
         if (string.IsNullOrWhiteSpace(output))
             return null;
+
         try
         {
             return JsonSerializer.Deserialize<T>(Normalizer.Normalize(output, typeof(T)), EvidenceWire.Options);
@@ -103,8 +104,26 @@ public static class PostExtractionDefinitions
         var options = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true };
         var schema = EvidenceWire.Options.GetJsonSchemaAsNode(answer, options).AsObject();
         if (answer == typeof(ExtractEventAnswer))
+        {
             schema["properties"]!["languages"]!["description"] =
                 "Languages explicitly stated for the event itself. Use BCP 47 codes and quote the wording that states which language the event is conducted in. Omit when unstated. Do not infer from the post's language, locale, location, or event name.";
+            schema["properties"]!["fieldEvidence"]!["description"] =
+                "For each of name, place, format, access and status, give a short verbatim quote from the supplied post that supports that field. Leave an entry empty when no quote supports it.";
+        }
+        else if (answer == typeof(ExtractListingAnswer))
+        {
+            var space = schema["properties"]!["space"]!.AsObject();
+            space["description"] =
+                "Advertised use, below-ground level and commercial subtype of the space offered. A below-ground level needs a verbatim quote about the offered unit.";
+            // Unknown space or evidence is omitted. Keeping these optional properties non-null avoids extra schema unions.
+            space["type"] = "object";
+            var levelEvidence = space["properties"]!["levelEvidence"]!.AsObject();
+            levelEvidence["type"] = "string";
+            levelEvidence.Remove("default");
+            schema["properties"]!["price"]!["properties"]!["basis"]!["description"] =
+                "Set to per-square-meter for an evidenced rate per square metre. Omit for a whole-unit amount.";
+        }
+
         return schema.ToJsonString();
     }
 }
@@ -129,7 +148,14 @@ internal sealed record ExtractEventAnswer(
     /// <summary>Gets the languages explicitly stated for the event, with their source quotes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<EventLanguage>? Languages { get; init; }
+
+    /// <summary>Gets source quotes for the event's summary fields.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventFieldEvidence? FieldEvidence { get; init; }
 }
+
+/// <summary>Represents the source quotes for an event's summary.</summary>
+internal sealed record EventFieldEvidence(string? Name, string? Place, string? Format, string? Access, string? Status);
 
 /// <summary>Represents a stated language of the event itself.</summary>
 internal sealed record EventLanguage(string Code, string Evidence);

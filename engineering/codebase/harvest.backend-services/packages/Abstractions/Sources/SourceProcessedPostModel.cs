@@ -29,6 +29,9 @@ public sealed record SourceProcessedPostModel
     /// <summary>Gets the post's rolled-up existence state.</summary>
     public required PostState State { get; init; }
 
+    /// <summary>Gets when the post went gone at the source; null while it is live.</summary>
+    public DateTimeOffset? GoneAt { get; init; }
+
     /// <summary>Gets when the post itself was published at its source, a partial ISO 8601 value; null when its reader
     /// cannot tell.</summary>
     public string? PostedAt { get; init; }
@@ -107,10 +110,12 @@ public sealed record ProcessedDomainModel(string Key, string Label, bool Primary
 /// <param name="Proposed">The value the model proposed, when it gave one.</param>
 public sealed record ProcessedFlagModel(string Field, string Reason, string? Proposed);
 
-/// <summary>Represents an AI answer's provenance: the provider and model that answered, the prompt version, and the
-/// cost, latency and token counts the inference log recorded for the attempt.</summary>
+/// <summary>Represents the rule or model that produced a processing answer and any recorded inference metrics.</summary>
 public sealed record ProcessedAnswerModel
 {
+    /// <summary>Gets the rule key when code produced the answer, such as <c>section-implied@1</c>.</summary>
+    public string? Rule { get; init; }
+
     /// <summary>Gets the provider, such as <c>anthropic</c> or <c>openai</c>; none when no model answered.</summary>
     public string? Provider { get; init; }
 
@@ -217,13 +222,26 @@ public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, stri
 /// <param name="Amount">The amount; none for a price stated without one.</param>
 /// <param name="Currency">The currency code.</param>
 /// <param name="Label">What the price buys, or its period for a rent.</param>
-public sealed record ProcessedPriceModel(decimal? Amount, string? Currency, string? Label);
+public sealed record ProcessedPriceModel(decimal? Amount, string? Currency, string? Label)
+{
+    /// <summary>Gets the unit basis of an area rate, if the ad states one.</summary>
+    public string? Basis { get; init; }
+}
+
+/// <summary>Represents the advertised use, level and commercial subtype of the offered space.</summary>
+public sealed record ProcessedListingSpace(string? Use, string? Level, string? CommercialKind);
 
 /// <summary>Represents the parts of an <c>extract-listing</c> answer a card shows.</summary>
 public sealed record ProcessedListingSummary
 {
     /// <summary>Gets the offer type: <c>sale</c>, <c>rent</c>, <c>service</c> or <c>unsure</c>.</summary>
     public string? OfferType { get; init; }
+
+    /// <summary>Gets the kind of property the listing offers.</summary>
+    public string? PropertyKind { get; init; }
+
+    /// <summary>Gets the known facts about how the offered space is used and where it sits in its building.</summary>
+    public ProcessedListingSpace? Space { get; init; }
 
     /// <summary>Gets the asking price, with its period for a rent.</summary>
     public ProcessedPriceModel? Price { get; init; }
@@ -233,6 +251,12 @@ public sealed record ProcessedListingSummary
 
     /// <summary>Gets the area in square metres.</summary>
     public decimal? AreaM2 { get; init; }
+
+    /// <summary>Gets the floor occupied by the unit.</summary>
+    public int? Floor { get; init; }
+
+    /// <summary>Gets the number of floors in the building.</summary>
+    public int? BuildingFloors { get; init; }
 
     /// <summary>Gets the district.</summary>
     public string? District { get; init; }
