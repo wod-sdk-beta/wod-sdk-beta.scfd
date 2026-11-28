@@ -1,5 +1,7 @@
-using Harvest.Api.Console;
-using Harvest.Api.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -11,6 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
@@ -18,7 +21,7 @@ using WoW.Two.Sdk.Beta.Be.Identity.Bff;
 using WoW.Two.Sdk.Beta.Be.Web.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 
-namespace Harvest.Api.Configurations;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 
 public static partial class HostConfiguration
 {
@@ -30,12 +33,7 @@ public static partial class HostConfiguration
     /// <summary>Hosts the Form 1 module over the service's PostgreSQL database, with its migration set and self-test.</summary>
     private static WebApplicationBuilder AddHarvestModule(this WebApplicationBuilder builder)
     {
-        // Resolved lazily, so a test host's configuration overrides still reach the connection string and the key.
-        builder.Services.AddHarvest().Configure<IConfiguration>((options, configuration) =>
-        {
-            options.ConnectionString = ResolveConnectionString(configuration);
-            options.OperatorApiKey = configuration[OperatorApiKeySetting];
-        });
+        builder.AddHarvestStore();
         builder.Services.AddHarvestFetching();
         builder.Services.AddValidatedSettings<HarvestFetchOptions>(builder.Configuration, "Harvest:Fetch", options => options
             .Validate(value => value.Timeout > TimeSpan.Zero && value.MaximumResponseBytes > 0 && value.MaximumRedirects >= 0,
@@ -46,6 +44,7 @@ public static partial class HostConfiguration
         builder.Services.AddHarvestDelivery();
         builder.Services.AddHarvestSubscriptionPreview();
         builder.Services.AddHarvestEntityReads();
+        builder.Services.AddScfdReads();
         builder.Services.AddHarvestSources();
         builder.Services.AddHarvestEngine();
         builder.Services.AddValidatedSettings<HarvestEngineOptions>(builder.Configuration, "Harvest:Worker", options => options
@@ -54,6 +53,18 @@ public static partial class HostConfiguration
                 && value.RefusalBackoff > TimeSpan.Zero && value.AutoOffAfter is >= 0 and <= PipelineAutoOff.MaxAfter,
                 "Harvest:Worker limits and intervals must be positive, and AutoOffAfter must be between 0 and 1000."));
         builder.Services.AddHarvestWorker();
+        return builder;
+    }
+
+    private static WebApplicationBuilder AddHarvestStore(this WebApplicationBuilder builder)
+    {
+        // Resolve lazily so a test host's overrides reach the connection string and the key.
+        builder.Services.AddHarvest().Configure<IConfiguration>((options, configuration) =>
+        {
+            options.ConnectionString = ResolveConnectionString(configuration);
+            options.OperatorApiKey = configuration[OperatorApiKeySetting];
+        });
+
         return builder;
     }
 
@@ -89,6 +100,7 @@ public static partial class HostConfiguration
         }).AddPolicyScheme(ApiAuthenticationScheme, null, options => options.ForwardDefaultSelector = context =>
         {
             var console = context.RequestServices.GetRequiredService<IOptions<HarvestConsoleOptions>>().Value;
+
             if (console.IsIdentityEnabled && !context.Request.Headers.ContainsKey("Authorization")
                 && !context.Request.Headers.ContainsKey(ApiKeyAuthenticationDefaults.HeaderName))
                 return BffAuthenticationSchemeConstants.Cookie;
@@ -130,7 +142,7 @@ public static partial class HostConfiguration
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IAuthorizationHandler, HarvestAccessAuthorizationHandler>();
         builder.Services.AddScoped<CallerResolver>();
-        builder.Services.AddScoped<Harvest.Api.Registration.SourceCapabilitiesResolver>();
+        builder.Services.AddScoped<WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.SourceCapabilitiesResolver>();
         return builder;
     }
 

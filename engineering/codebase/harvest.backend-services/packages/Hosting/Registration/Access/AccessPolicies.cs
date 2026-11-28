@@ -1,4 +1,4 @@
-namespace Harvest.Api.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 
 /// <summary>Holds the authorization policies beside the one-per-scope policies, which take the scope's name.</summary>
 public static class AccessPolicies

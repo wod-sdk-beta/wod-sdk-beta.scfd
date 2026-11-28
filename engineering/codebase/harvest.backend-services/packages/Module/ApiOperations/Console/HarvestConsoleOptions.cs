@@ -1,4 +1,4 @@
-namespace Harvest.Api.Console;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
 
 /// <summary>Configures Identity sign-in and the accounts and organizations authorized to use SCFD.</summary>
 public sealed class HarvestConsoleOptions

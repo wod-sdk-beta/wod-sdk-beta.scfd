@@ -1,4 +1,4 @@
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 using Harvest.Tests.Conformance.Registration;
 using Harvest.Tests.Shared;
 using Microsoft.Extensions.Configuration;

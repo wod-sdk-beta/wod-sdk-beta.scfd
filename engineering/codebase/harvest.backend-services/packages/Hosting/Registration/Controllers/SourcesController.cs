@@ -1,4 +1,4 @@
-using Harvest.Api.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
@@ -9,14 +9,17 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace Harvest.Api.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
 
 /// <summary>Exposes sources over HTTP: the operator registers them (<c>sources:manage</c>), names and groups them; any key
 /// reads the sources of the containers it may see, and <c>pipelines:read</c> reads their groups.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Sources)]
-public sealed class SourcesController(IRegistrationBroker broker, CallerResolver callers, Harvest.Api.Registration.SourceCapabilitiesResolver capabilities) : ControllerBase
+public sealed class SourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Registers a source in a container.</summary>
     /// <param name="registration">The source to register.</param>
@@ -26,15 +29,12 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [ProducesResponseType<ApiResponse<SourceModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register([FromBody] SourceRegistration registration, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (await broker.GetContainerAsync(registration.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
-            return this.ToProblem(RegistrationErrors.ContainerNotFound(registration.ContainerId));
-        if (!caller.CanWrite(container))
-            return this.ToProblem(AppErrorFactory.Forbidden("A tenant registers sources only in its own private containers."));
-        return (await broker.RegisterSourceAsync(registration, ct)).Match<IActionResult>(
-            source => StatusCode(StatusCodes.Status201Created, ApiResponse<SourceModel>.Ok(source)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new RegisterSourceCommand(registration, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => StatusCode(StatusCodes.Status201Created, ApiResponse<SourceModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Sets a source's display name, group, master pause or model access (operator only).</summary>
@@ -44,9 +44,14 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [HttpPut("{sourceId:guid}")]
     [Authorize(Policy = AccessPolicies.ManageSources)]
     [ProducesResponseType<ApiResponse<SourceModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Update(Guid sourceId, [FromBody] SourceUpdate update, CancellationToken ct) =>
-        (await broker.UpdateSourceAsync(sourceId, update, ct)).Match<IActionResult>(
-            source => Ok(ApiResponse<SourceModel>.Ok(source)), this.ToProblem);
+    public async Task<IActionResult> Update(Guid sourceId, [FromBody] SourceUpdate update, CancellationToken ct)
+    {
+        var result = await sender.SendAsync(new UpdateSourceCommand(sourceId, update), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<SourceModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
+    }
 
     /// <summary>Declares a group of sources, idempotent by name (operator only).</summary>
     /// <param name="declaration">The group to declare.</param>
@@ -54,9 +59,14 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [HttpPost("groups")]
     [Authorize(Policy = AccessPolicies.ManageSources)]
     [ProducesResponseType<ApiResponse<SourceGroupModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> DeclareGroup([FromBody] SourceGroupDeclaration declaration, CancellationToken ct) =>
-        (await broker.DeclareSourceGroupAsync(declaration, ct)).Match<IActionResult>(
-            group => Ok(ApiResponse<SourceGroupModel>.Ok(group)), this.ToProblem);
+    public async Task<IActionResult> DeclareGroup([FromBody] SourceGroupDeclaration declaration, CancellationToken ct)
+    {
+        var result = await sender.SendAsync(new DeclareSourceGroupCommand(declaration), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<SourceGroupModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
+    }
 
     /// <summary>Lists the source groups of a container the caller may see.</summary>
     /// <param name="containerId">The container.</param>
@@ -66,14 +76,12 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceGroupModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListGroups([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (await broker.GetContainerAsync(containerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
-            return this.ToProblem(RegistrationErrors.ContainerNotFound(containerId));
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ListSourceGroupsQuery(containerId, resolvedCaller), ct);
 
-        return (await broker.ListSourceGroupsAsync(containerId, ct)).Match<IActionResult>(
-            groups => Ok(ApiResponse<IReadOnlyList<SourceGroupModel>>.Ok(groups)), this.ToProblem);
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<SourceGroupModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Reads a source in a container the caller may see.</summary>
@@ -84,15 +92,12 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [ProducesResponseType<ApiResponse<SourceModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid sourceId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (await broker.GetSourceAsync(sourceId, ct) is not Result<SourceModel>.Success { Value: var source })
-            return this.ToProblem(RegistrationErrors.SourceNotFound(sourceId));
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new GetSourceQuery(sourceId, resolvedCaller), ct);
 
-        return await broker.GetContainerAsync(source.ContainerId, ct) is Result<ContainerModel>.Success { Value: var container }
-               && caller.CanRead(container)
-            ? Ok(ApiResponse<SourceModel>.Ok(source))
-            : this.ToProblem(RegistrationErrors.SourceNotFound(sourceId));
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<SourceModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Reads installed adapter metadata for a source the caller may see; never probes the source.</summary>
@@ -103,14 +108,12 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [ProducesResponseType<ApiResponse<SourceCapabilitiesModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Capabilities(Guid sourceId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (await broker.GetSourceAsync(sourceId, ct) is not Result<SourceModel>.Success { Value: var source })
-            return this.ToProblem(RegistrationErrors.SourceNotFound(sourceId));
-        if (await broker.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
-            return this.ToProblem(RegistrationErrors.SourceNotFound(sourceId));
-        return Ok(ApiResponse<SourceCapabilitiesModel>.Ok(capabilities.Describe(source)));
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new GetSourceCapabilitiesQuery(sourceId, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<SourceCapabilitiesModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Lists a container's sources.</summary>
@@ -121,14 +124,11 @@ public sealed class SourcesController(IRegistrationBroker broker, CallerResolver
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (await broker.GetContainerAsync(containerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
-            return this.ToProblem(RegistrationErrors.ContainerNotFound(containerId));
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ListSourcesQuery(containerId, resolvedCaller), ct);
 
-        return (await broker.ListSourcesAsync(containerId, ct)).Match<IActionResult>(
-            sources => Ok(ApiResponse<IReadOnlyList<SourceModel>>.Ok(sources)),
-            this.ToProblem);
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<SourceModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 }

@@ -1,16 +1,20 @@
-using Harvest.Api.Console;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Meta;
-using Harvest.Api.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
 
-namespace Harvest.Api.Configurations;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 
 /// <summary>Extends the host builder and the web application for startup wiring.</summary>
 public static partial class HostConfiguration
@@ -31,6 +35,11 @@ public static partial class HostConfiguration
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
             defaults?.Invoke(options);
         });
+
+        builder.Services
+            .AddMediator(typeof(HarvestModuleAssembly).Assembly)
+            .AddFluentValidatorsFromAssemblies(typeof(HarvestModuleAssembly).Assembly)
+            .AddMediatorValidatingInterceptor();
 
         return builder
             .AddHarvestModule()
@@ -68,6 +77,7 @@ public static partial class HostConfiguration
                 access.UseIdentityBff();
                 return;
             }
+
             access.UseAuthentication();
             if (!serviceAccess)
                 access.UseApiKeyAccessGate();

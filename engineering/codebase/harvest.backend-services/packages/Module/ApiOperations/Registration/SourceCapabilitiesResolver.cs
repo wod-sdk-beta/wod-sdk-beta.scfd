@@ -1,7 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace Harvest.Api.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration;
 
 /// <summary>Resolves the same adapter precedence as run planning without making a source request.</summary>
 /// <param name="adapters">The runtime's explicitly installed adapters, in registration order.</param>

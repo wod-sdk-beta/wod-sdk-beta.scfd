@@ -1,4 +1,4 @@
-namespace Harvest.Api.Status.Models;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Status.Models;
 
 /// <summary>Represents the liveness and identity of the service.</summary>
 public sealed record SystemStatusDto

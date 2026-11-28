@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
 
-namespace Harvest.Api.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 
 /// <summary>Represents who a request acts for: the operator, or one tenant.</summary>
 /// <param name="IsOperator">Whether the caller has an operator binding.</param>

@@ -1,4 +1,4 @@
-using Harvest.Api.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
@@ -8,14 +8,17 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
 
-namespace Harvest.Api.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
 
 /// <summary>Exposes containers over HTTP: the operator registers them (<c>containers:manage</c>); any key reads the pool
 /// and its own tenant's.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Containers)]
-public sealed class ContainersController(IRegistrationBroker broker, CallerResolver callers) : ControllerBase
+public sealed class ContainersController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Registers the pool or a tenant's private container.</summary>
     /// <param name="registration">The container to register.</param>
@@ -25,12 +28,12 @@ public sealed class ContainersController(IRegistrationBroker broker, CallerResol
     [ProducesResponseType<ApiResponse<ContainerModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register([FromBody] ContainerRegistration registration, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
-        if (!caller.IsOperator && (registration.Kind != ContainerKind.Private || registration.TenantId != caller.TenantId))
-            return this.ToProblem(AppErrorFactory.Forbidden("A tenant registers only its own private containers."));
-        return (await broker.RegisterContainerAsync(registration, ct)).Match<IActionResult>(
-            container => StatusCode(StatusCodes.Status201Created, ApiResponse<ContainerModel>.Ok(container)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new RegisterContainerCommand(registration, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => StatusCode(StatusCodes.Status201Created, ApiResponse<ContainerModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Reads a container the caller may see.</summary>
@@ -41,16 +44,12 @@ public sealed class ContainersController(IRegistrationBroker broker, CallerResol
     [ProducesResponseType<ApiResponse<ContainerModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid containerId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new GetContainerQuery(containerId, resolvedCaller), ct);
 
-        return await broker.GetContainerAsync(containerId, ct) switch
-        {
-            Result<ContainerModel>.Success { Value: var container } when caller.CanRead(container) =>
-                Ok(ApiResponse<ContainerModel>.Ok(container)),
-            Result<ContainerModel>.Failure { Error: var error } => this.ToProblem(error),
-            _ => this.ToProblem(RegistrationErrors.ContainerNotFound(containerId)),
-        };
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<ContainerModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Lists containers: for the operator, every container or one tenant's; for a tenant, the pool and its own.</summary>
@@ -61,13 +60,11 @@ public sealed class ContainersController(IRegistrationBroker broker, CallerResol
     [ProducesResponseType<ApiResponse<IReadOnlyList<ContainerModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery(Name = RegistrationRouteConstants.TenantIdParameter)] Guid? tenantId, CancellationToken ct)
     {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return this.ToProblem(AppErrorFactory.Unauthorized());
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ListContainersQuery(tenantId, resolvedCaller), ct);
 
-        var listed = await broker.ListContainersAsync(caller.IsOperator ? tenantId : null, ct);
-        return listed.Match<IActionResult>(
-            containers => Ok(ApiResponse<IReadOnlyList<ContainerModel>>.Ok(
-                [.. containers.Where(container => caller.IsOperator || (caller.CanRead(container) && (tenantId is null || container.TenantId == tenantId)))])),
-            this.ToProblem);
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<ContainerModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 }

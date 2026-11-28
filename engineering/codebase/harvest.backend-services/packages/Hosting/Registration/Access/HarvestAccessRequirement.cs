@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 
-namespace Harvest.Api.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 
 /// <summary>Requires a live Harvest caller and, when named, one of its granted scopes.</summary>
 /// <param name="Scope">The required scope, when specified.</param>

@@ -1,4 +1,4 @@
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 using Harvest.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -14,6 +14,7 @@ public sealed class DeploymentVerbsTests
     public async Task Image_describes_every_migration_set_without_target_settings()
     {
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
+
         run.Exit.Should().Be(0, run.Error);
         run.Output.Should().Contain("\"harvest\"").And.Contain("migrate-result ").And.NotContain("\"distributed_cache\"");
     }
@@ -29,6 +30,7 @@ public sealed class DeploymentVerbsTests
             ["Harvest:Operator:ApiKey"] = secret,
             ["Harvest:Worker:Enabeld"] = "false",
         });
+
         run.Exit.Should().Be(1, run.Error);
         run.Output.Should().Contain("config-result ").And.Contain("Harvest:Worker:Enabeld").And.NotContain(secret);
     }
@@ -41,6 +43,7 @@ public sealed class DeploymentVerbsTests
             ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
             ["Harvest:Worker:Enabled"] = "false",
         });
+
         run.Exit.Should().Be(0, run.Error);
         run.Output.Should().Contain("config-result ");
     }
@@ -54,12 +57,17 @@ public sealed class DeploymentVerbsTests
             ["Harvest:Worker:Enabled"] = "false",
         };
         var applied = await Run(["migrate"], settings);
+
         applied.Exit.Should().Be(0, applied.Error);
         applied.Output.Should().Contain("migrate-result ").And.Contain("harvest");
+
         var checkedRun = await Run(["migrate", "check", "--json"], settings);
+
         checkedRun.Exit.Should().Be(0, checkedRun.Error);
         checkedRun.Output.Should().Contain("migrate-result ");
+
         var rerun = await Run(["migrate"], settings);
+
         rerun.Exit.Should().Be(0, rerun.Error);
     }
 
@@ -97,6 +105,7 @@ public sealed class DeploymentVerbsTests
             },
             _ => throw new InvalidOperationException("A deployment verb must never configure or start the HTTP host."),
             null, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

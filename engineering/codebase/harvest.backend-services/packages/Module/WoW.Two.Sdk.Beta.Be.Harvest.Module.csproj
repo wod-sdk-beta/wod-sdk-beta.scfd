@@ -40,4 +40,13 @@
     <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.HarvestAdapters.Module" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.Harvest.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.Api" />
+    <InternalsVisibleTo Include="SCFD.RealEstate.Api" />
+    <InternalsVisibleTo Include="SCFD.Infrastructure" />
+    <InternalsVisibleTo Include="Harvest.Tests.E2E" />
+  </ItemGroup>
 </Project>

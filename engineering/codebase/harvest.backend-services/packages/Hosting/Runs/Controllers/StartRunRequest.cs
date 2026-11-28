@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 
-namespace Harvest.Api.Runs.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Runs.Controllers;
 
 /// <summary>Identifies a pipeline and the work to queue.</summary>
 public sealed record StartRunRequest

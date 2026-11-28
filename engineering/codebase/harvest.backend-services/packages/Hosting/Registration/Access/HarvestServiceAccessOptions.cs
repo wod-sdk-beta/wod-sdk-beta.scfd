@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 
-namespace Harvest.Api.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 
 /// <summary>Configures service tokens for the shared Harvest API.</summary>
 public sealed class HarvestServiceAccessOptions
@@ -33,6 +33,7 @@ public sealed class HarvestServiceAccessOptions
     {
         if (!Enabled || string.IsNullOrWhiteSpace(ClientGrantsJson))
             return;
+
         try
         {
             ClientGrants = JsonSerializer.Deserialize<Dictionary<string, ClientGrant>>(ClientGrantsJson, Json)

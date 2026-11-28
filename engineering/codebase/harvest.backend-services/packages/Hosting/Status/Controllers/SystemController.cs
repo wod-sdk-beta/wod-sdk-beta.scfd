@@ -1,18 +1,17 @@
-using System.Reflection;
-using Harvest.Api.Status.Models;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Status.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Status.Queries;
+using WoW.Two.Sdk.Beta.Be.Mediator;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
+using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
-namespace Harvest.Api.Status.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Status.Controllers;
 
 /// <summary>Exposes system status over HTTP.</summary>
 [ApiController]
 [Route("api/system")]
-public sealed class SystemController(IHostEnvironment environment, IOptions<HarvestEngineOptions> worker) : ControllerBase
+public sealed class SystemController(ISender sender) : ControllerBase
 {
     /// <summary>Holds the name the service reports.</summary>
     private const string ServiceName = "harvest";
@@ -22,15 +21,16 @@ public sealed class SystemController(IHostEnvironment environment, IOptions<Harv
     [HttpGet("status")]
     [AllowAnonymous]
     [ProducesResponseType<ApiResponse<SystemStatusDto>>(StatusCodes.Status200OK)]
-    public IActionResult Status()
+    public async Task<IActionResult> Status(CancellationToken cancellationToken)
     {
-        var version = Assembly.Load(environment.ApplicationName)
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-        var status = new SystemStatusDto
-        {
-            Service = ServiceName, Status = "ok", Version = version, LocalWorkerEnabled = worker.Value.Enabled,
-        };
+        var result = await sender.SendAsync(new GetSystemStatusQuery(), cancellationToken);
 
-        return Ok(ApiResponse<SystemStatusDto>.Ok(status));
+        return result.Match<IActionResult>(success => Ok(ApiResponse<SystemStatusDto>.Ok(new SystemStatusDto
+        {
+            Service = ServiceName,
+            Status = "ok",
+            Version = success.Data.Version,
+            LocalWorkerEnabled = success.Data.LocalWorkerEnabled,
+        })), failure => this.ToProblem(failure.Error));
     }
 }

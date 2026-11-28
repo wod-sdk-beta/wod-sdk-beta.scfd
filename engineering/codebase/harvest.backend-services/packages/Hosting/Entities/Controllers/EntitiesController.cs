@@ -1,4 +1,4 @@
-using Harvest.Api.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
@@ -10,14 +10,16 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Entities.Queries;
+using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace Harvest.Api.Entities.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Entities.Controllers;
 
 /// <summary>Exposes the entity reads and change feed inside the containers a caller may see, under <c>posts:read</c>:
 /// entities are what posts are about, and every read carries no more of a post than its title and link.</summary>
 [ApiController]
 [Route(EntityRouteConstants.Entities)]
-public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBroker registry, CallerResolver callers) : ControllerBase
+public sealed class EntitiesController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Finds a visible container's entities by name, type and domain, with the years each has something for.</summary>
     /// <param name="containerId">The container.</param>
@@ -34,10 +36,12 @@ public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBr
         [FromQuery(Name = EntityRouteConstants.DomainParameter)] string? domain,
         [FromQuery(Name = EntityRouteConstants.LimitParameter)] int limit = EntityRouteConstants.DefaultSearchLimit, CancellationToken ct = default)
     {
-        if (await AccessErrorAsync(containerId, ct) is { } error)
-            return this.ToProblem(error);
-        return (await entities.SearchAsync(containerId, query, type, domain, limit, ct)).Match<IActionResult>(
-            value => Ok(ApiResponse<IReadOnlyList<EntitySummaryModel>>.Ok(value)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new SearchEntitiesQuery(containerId, query, type, domain, limit, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<EntitySummaryModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Reads a visible entity with its occurrences by year.</summary>
@@ -50,10 +54,12 @@ public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBr
     public async Task<IActionResult> Get(Guid entityId, [FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         CancellationToken ct)
     {
-        if (await AccessErrorAsync(containerId, ct) is { } error)
-            return this.ToProblem(error);
-        return (await entities.GetAsync(containerId, entityId, ct)).Match<IActionResult>(
-            value => Ok(ApiResponse<EntityTimelineModel>.Ok(value)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new GetEntityQuery(entityId, containerId, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<EntityTimelineModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Lists a visible entity's posts from every source, newest posted first, optionally of one year and role.</summary>
@@ -72,10 +78,12 @@ public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBr
         [FromQuery(Name = EntityRouteConstants.LimitParameter)] int limit = EntityRouteConstants.DefaultPostsLimit,
         [FromQuery(Name = EntityRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
     {
-        if (await AccessErrorAsync(containerId, ct) is { } error)
-            return this.ToProblem(error);
-        return (await entities.ListPostsAsync(containerId, entityId, year, role, limit, cursor, ct)).Match<IActionResult>(
-            value => Ok(ApiResponse<CursorPage<EntityPostModel>>.Ok(value)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ListEntityPostsQuery(entityId, containerId, year, role, limit, cursor, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<CursorPage<EntityPostModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Lists a visible container's occurrences that overlap a window, predicted ones marked.</summary>
@@ -93,12 +101,12 @@ public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBr
         [FromQuery(Name = EntityRouteConstants.DomainParameter)] string? domain, [FromQuery(Name = EntityRouteConstants.TypeParameter)] string? type,
         CancellationToken ct)
     {
-        if (await AccessErrorAsync(containerId, ct) is { } error)
-            return this.ToProblem(error);
-        if (from is not { } first || to is not { } last)
-            return this.ToProblem(EntityErrors.Invalid("The calendar takes from and to, as yyyy-MM-dd."));
-        return (await entities.CalendarAsync(containerId, first, last, domain, type, ct)).Match<IActionResult>(
-            value => Ok(ApiResponse<IReadOnlyList<EntityCalendarEntryModel>>.Ok(value)), this.ToProblem);
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ReadEntityCalendarQuery(containerId, from, to, domain, type, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<EntityCalendarEntryModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Reads a snapshot-stable page of a visible container's entity change feed, with a cursor for a later poll.</summary>
@@ -117,20 +125,11 @@ public sealed class EntitiesController(IEntitiesBroker entities, IRegistrationBr
         [FromQuery(Name = EntityRouteConstants.TypeParameter)] string? type = null,
         [FromQuery(Name = EntityRouteConstants.DomainParameter)] string? domain = null, CancellationToken ct = default)
     {
-        if (await AccessErrorAsync(containerId, ct) is { } error)
-            return this.ToProblem(error);
-        return (await entities.PullEventsAsync(containerId, cursor, limit, type, domain, ct)).Match<IActionResult>(
-            value => Ok(ApiResponse<CursorPage<EntityEvent>>.Ok(value)), this.ToProblem);
-    }
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ReadEntityEventsQuery(containerId, cursor, limit, type, domain, resolvedCaller), ct);
 
-    /// <summary>Returns why the caller may not read the container, as post reads do: unknown or another tenant's private
-    /// container is 404.</summary>
-    private async Task<AppError?> AccessErrorAsync(Guid containerId, CancellationToken ct)
-    {
-        if (await callers.ResolveAsync(User, ct) is not { } caller)
-            return AppErrorFactory.Unauthorized();
-        if (await registry.GetContainerAsync(containerId, ct) is not Result<ContainerModel>.Success { Value: var container } || !caller.CanRead(container))
-            return RegistrationErrors.ContainerNotFound(containerId);
-        return null;
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<CursorPage<EntityEvent>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
     }
 }

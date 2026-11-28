@@ -1,4 +1,4 @@
-namespace Harvest.Api.Posts.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Posts.Controllers;
 
 /// <summary>Identifies the survivor and losing post of a reviewed merge.</summary>
 public sealed record MergePostsRequest

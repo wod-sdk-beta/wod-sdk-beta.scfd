@@ -1,10 +1,11 @@
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using Harvest.Api.Configurations;
-using Harvest.Api.Console;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
 using Harvest.Tests.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -92,11 +93,14 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = Client();
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
+
         access.GetProperty("identityEnabled").GetBoolean().Should().BeTrue();
         access.GetProperty("hasAccess").GetBoolean().Should().BeFalse();
         (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("isAuthenticated").GetBoolean().Should().BeFalse();
         (await client.GetAsync("/api/tenants")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
         using var signIn = await client.GetAsync("/api/identity/sign-in?returnUrl=%2F");
+
         signIn.StatusCode.Should().Be(HttpStatusCode.Redirect, await signIn.Content.ReadAsStringAsync());
         signIn.Headers.Location!.AbsoluteUri.Should().StartWith("https://identity.example.test/connect/authorize?")
             .And.Contain("code_challenge=").And.Contain("code_challenge_method=S256");
@@ -107,8 +111,11 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read", "events:read");
         var tenants = await DataAsync(await client.GetAsync("/api/tenants"));
+
         tenants.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Equal(_tenant);
+
         var containers = await DataAsync(await client.GetAsync("/api/containers"));
+
         containers.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Contain(_container).And.NotContain(_foreignContainer);
         (await client.GetAsync($"/api/tenants/{_foreignTenant}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync($"/api/pipelines?containerId={_foreignContainer}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -121,8 +128,11 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
         using var withoutCsrf = await PostAsync(client, "/api/sources", Source(_container));
+
         withoutCsrf.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
+
         (await PostAsync(client, "/api/sources", Source(_container))).StatusCode.Should().Be(HttpStatusCode.Created);
         (await PostAsync(client, "/api/sources", Source(_foreignContainer))).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -132,6 +142,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read");
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
+
         (await PostAsync(client, "/api/sources", Source(_container))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -140,6 +151,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(_organization, [.. HarvestScopeConstants.All]);
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
+
         (await PostAsync(client, "/api/tenants", """{"slug":"unauthorized","name":"Unauthorized"}""")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await client.GetAsync($"/api/tenants/{_tenant}/api-keys")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PostAsync(client, "/api/containers", """{"kind":"pool"}""")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -153,8 +165,11 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     public async Task UnboundOrganization_ShouldHaveNoHarvestAccess()
     {
         using var client = await SessionAsync(Guid.NewGuid(), "pipelines:read", "sources:manage");
+
         (await client.GetAsync("/api/containers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
+
         access.GetProperty("hasAccess").GetBoolean().Should().BeFalse();
     }
 
@@ -179,10 +194,15 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(Guid.NewGuid(), [], _operator);
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
+
         access.GetProperty("isOperator").GetBoolean().Should().BeTrue();
+
         var containers = await DataAsync(await client.GetAsync("/api/containers"));
+
         containers.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Contain(_container).And.Contain(_foreignContainer);
+
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
+
         (await PostAsync(client, "/api/tenants", """{"slug":"console-created","name":"Console"}""")).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -233,6 +253,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         using (response)
         {
             var body = await response.Content.ReadAsStringAsync();
+
             response.IsSuccessStatusCode.Should().BeTrue(body);
             return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
         }

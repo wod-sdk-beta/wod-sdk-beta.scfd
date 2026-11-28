@@ -4,7 +4,7 @@ The shared SCFD HTTP host provides API-key access, tenant isolation, controller 
 health. The generic service and the source host both reference this package.
 
 ```csharp
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configure();
@@ -14,5 +14,6 @@ await app.ConfigureAsync();
 app.Run();
 ```
 
-The `Harvest.Api.*` namespaces remain stable for existing host consumers. Named-source registration runs after
-`Configure`, so explicit source adapters and transport bindings take precedence over generic defaults.
+The shared host binds HTTP requests, resolves callers and dispatches typed operations to the Harvest module.
+Named-source registration runs after `Configure`, so explicit source adapters and transport bindings take precedence
+over generic defaults.

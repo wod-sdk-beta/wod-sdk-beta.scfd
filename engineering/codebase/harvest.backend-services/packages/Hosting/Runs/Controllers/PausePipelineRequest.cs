@@ -1,4 +1,4 @@
-namespace Harvest.Api.Runs.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Runs.Controllers;
 
 /// <summary>Changes a pipeline's operator pause switch.</summary>
 public sealed record PausePipelineRequest
