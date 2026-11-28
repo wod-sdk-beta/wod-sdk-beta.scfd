@@ -33,8 +33,10 @@ public sealed class MarketplaceProfilesTests
         {
             var url = new Uri(search.Url);
             url.IdnHost.Should().Be(search.Site.Handle, search.Key);
+
             if (search.Site != MarketplaceSite.Olx)
                 continue;
+
             reader.Allows(url).Should().BeTrue(search.Key);
             Uri.UnescapeDataString(url.Query).Should().Be("?search[order]=created_at:desc", search.Key);
         }
@@ -56,6 +58,15 @@ public sealed class MarketplaceProfilesTests
         var birbir = haven.Searches.Single(search => search.Site == MarketplaceSite.BirBirCollection);
         new BirBirCaptureReader().Allows(new Uri(birbir.Url)).Should().BeTrue();
         MarketplaceProfiles.Find("unknown").Should().BeNull();
+    }
+
+    [Fact]
+    public void Sites_ShouldNameTheirSources_SoOlxShowsAsOlxAndTheOtherMarketplacesKeepTheirNames()
+    {
+        MarketplaceSite.Olx.Name.Should().Be("OLX");
+        MarketplaceSite.Olx.Group.Should().Be("OLX");
+        MarketplaceSite.BirBir.Name.Should().Be("BirBir");
+        MarketplaceSite.Joymee.Name.Should().Be("Joymee");
     }
 
     [Theory]

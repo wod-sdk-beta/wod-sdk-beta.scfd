@@ -7,6 +7,12 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
@@ -23,6 +29,12 @@ public static class MarketplaceServiceCollectionExtensions
         services.AddHarvestWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
         services.AddHarvestWebBroker<DomtutSourceAdapter, DomtutCaptureReader>();
         services.AddHarvestWebBroker<HataSourceAdapter, HataCaptureReader>();
+        services.AddHarvestWebBroker<RealtingSourceAdapter, RealtingCaptureReader>();
+        services.AddHarvestWebBroker<Realt24SourceAdapter, Realt24CaptureReader>();
+        services.AddHarvestWebBroker<SalomUySourceAdapter, SalomUyCaptureReader>();
+        services.AddHarvestWebBroker<ImmoSourceAdapter, ImmoCaptureReader>();
+        services.AddHarvestWebBroker<EtagiSourceAdapter, EtagiCaptureReader>();
+        services.AddHarvestWebBroker<UyborSourceAdapter, UyborCaptureReader>();
         services.AddHarvestWebBroker<JoymeeSourceAdapter, JoymeeCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);

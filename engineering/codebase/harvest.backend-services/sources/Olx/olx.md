@@ -20,6 +20,6 @@ Its photos are served from `*.olxcdn.com`, so the adapter declares that domain (
 Files worker copies the first six photos of each ad into private storage, paced two seconds apart per image host and
 inside `robots.txt`; the reader itself fetches no image (`engineering/deployment/deployment.md` § Private source media).
 
-Its three rental sections (apartments, houses, daily rent) declare implied tags (`SourceSectionDefinition.ImpliedTags`):
-`listing` with `real-estate/apartments`, `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, so the engine
-tags their ads in code and sends them straight to `extract-listing` (`engineering/development/post-tags.md` § Which posts skip it).
+Its Tashkent sections cover apartment and house rentals and sales, daily rentals, and commercial rentals and sales.
+Each declares `listing` and an appropriate real-estate taxonomy node, so its ads go straight to `extract-listing`.
+The sale and commercial sections are available in the OLX source's Settings. Enable them when the intake needs that inventory.

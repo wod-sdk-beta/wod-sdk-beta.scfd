@@ -1,0 +1,87 @@
+using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+
+namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24;
+
+/// <summary>Declares Realt24's public Tashkent apartment rent and sale catalogs.</summary>
+public sealed class Realt24SourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+{
+    /// <summary>The public Realt24 host.</summary>
+    public const string Host = "realt24.uz";
+
+    internal const string RentPath = "/toshkent/ijaraga-olmoq/kvartiralar/";
+    internal const string SalePath = "/toshkent/sotib-olmoq/kvartiralar/";
+
+    /// <summary>The first page of the Tashkent apartment rent catalog.</summary>
+    public const string RentCatalog = "https://" + Host + RentPath;
+
+    /// <summary>The first page of the Tashkent apartment sale catalog.</summary>
+    public const string SaleCatalog = "https://" + Host + SalePath;
+
+    /// <inheritdoc />
+    public string Key => "realt24-uz";
+
+    /// <inheritdoc />
+    public SourceFamily Family => SourceFamily.Site;
+
+    /// <inheritdoc />
+    public bool Serves(SourceModel source)
+    {
+        return source.Family == Family && source.Handle == Host;
+    }
+
+    /// <inheritdoc />
+    public SourceConfigurationModel DescribeConfiguration(SourceModel source)
+    {
+        return new()
+        {
+            DisplayName = "Realt24",
+            Message = "Reads the public Tashkent apartment rent and sale catalogs and their ad details.",
+            ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+            SourceFieldsSchema = Realt24SourceFields.JsonSchema,
+        };
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source)
+    {
+        return
+        [
+            new("Tashkent apartment rentals", RentCatalog, "uz")
+            {
+                Key = "apartments-rent",
+                RestrictToPath = false,
+                RegisterPassivePipeline = false,
+                ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
+            },
+            new("Tashkent apartment sales", SaleCatalog, "uz")
+            {
+                Key = "apartments-sale",
+                RestrictToPath = false,
+                RegisterPassivePipeline = false,
+                ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
+            },
+        ];
+    }
+
+    /// <inheritdoc />
+    public AdapterDescriptor Describe(SourceModel source)
+    {
+        var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
+        return new()
+        {
+            Steps =
+            [
+                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = requirements },
+                new() { Key = "detail", Role = StepRole.Detail, Requires = requirements },
+            ],
+            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            {
+                [WorkKind.Capture] = ["enumerate", "detail"],
+                [WorkKind.Discover] = ["enumerate", "detail"],
+                [WorkKind.Sweep] = ["enumerate", "detail"],
+            },
+        };
+    }
+}

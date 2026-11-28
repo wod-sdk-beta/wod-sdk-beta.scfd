@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
 namespace HarvestAdapters.Tests.Unit.Sources.Olx;
 
-/// <summary>Pins which sections declare the tags their posts already carry: OLX's three rental catalogs and the Joymee and BirBir
+/// <summary>Pins which sections declare the tags their posts already carry: OLX's catalogs and the Joymee and BirBir
 /// apartment rentals, and no other reader's.</summary>
 public sealed class OlxSectionImpliedTagsTests
 {
@@ -16,11 +16,18 @@ public sealed class OlxSectionImpliedTagsTests
     {
         var sections = new OlxSourceAdapter().Sections(Source("www.olx.uz")).ToDictionary(section => section.Key!);
 
-        sections.Keys.Should().Equal("apartments-rent", "houses-rent", "daily-rent");
+        sections.Keys.Should().Equal("apartments-rent", "houses-rent", "daily-rent",
+            "apartments-sale", "houses-sale", "commercial-rent", "commercial-sale");
         sections["apartments-rent"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/apartments"));
         sections["houses-rent"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/houses"));
         sections["daily-rent"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/real-estate-renting-and-leasing"),
             "the daily rentals cover flats, houses and rooms alike, so the node is the rent one");
+        sections["apartments-sale"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/apartments"));
+        sections["houses-sale"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/houses"));
+        sections["commercial-rent"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/real-estate-renting-and-leasing"));
+        sections["commercial-sale"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/real-estate-buying-and-selling"));
+        var reader = new OlxCaptureReader();
+        sections.Values.Should().OnlyContain(section => !section.RegisterPassivePipeline && reader.Allows(new Uri(section.Url)));
     }
 
     [Fact]

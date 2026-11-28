@@ -25,6 +25,12 @@
     <ProjectReference Include="..\Olx\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx.csproj" />
     <ProjectReference Include="..\Domtut\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut.csproj" />
     <ProjectReference Include="..\Hata\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata.csproj" />
+    <ProjectReference Include="..\Realting\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting.csproj" />
+    <ProjectReference Include="..\Realt24\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24.csproj" />
+    <ProjectReference Include="..\SalomUy\WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy.csproj" />
+    <ProjectReference Include="..\Immo\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo.csproj" />
+    <ProjectReference Include="..\Etagi\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi.csproj" />
+    <ProjectReference Include="..\Uybor\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor.csproj" />
     <ProjectReference Include="..\Joymee\WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee.csproj" />
     <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Harvest.Module.csproj" />
   </ItemGroup>
@@ -38,4 +44,7 @@
     <EmbeddedResource Include="Ocharo/ocharo-selector.json" LogicalName="Ocharo.Selector.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.Api" />
+  </ItemGroup>
 </Project>

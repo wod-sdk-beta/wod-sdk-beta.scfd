@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
 
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
 
@@ -69,6 +70,20 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
     public static MarketplaceSite Olx { get; } = new("olx-uz", "www.olx.uz", "OLX", "OLX");
     /// <summary>Gets Joymee's public listing API.</summary>
     public static MarketplaceSite Joymee { get; } = new("joymee-uz", "api.joymee.uz", "Joymee", "Joymee", "none");
+    /// <summary>Gets Realting's public Tashkent sale and long-term rental catalogs.</summary>
+    public static MarketplaceSite Realting { get; } = new("realting-uz", "realting.uz", "Realting", "Realting", "none");
+    /// <summary>Gets Realt24's public Tashkent apartment rent and sale catalogs.</summary>
+    public static MarketplaceSite Realt24 { get; } = new("realt24-uz", "realt24.uz", "Realt24", "Realt24", "none");
+    /// <summary>Gets SalomUy's public Tashkent resale apartment catalog.</summary>
+    public static MarketplaceSite SalomUy { get; } = new(SalomUySourceAdapter.SourceKey, SalomUySourceAdapter.Host, "SalomUy", "SalomUy", "none");
+    /// <summary>Gets Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
+    public static MarketplaceSite Immo { get; } = new("immo-uz", "immo.uz", "Immo", "Immo", "none");
+    /// <summary>Gets Etagi's public Tashkent apartment sale and rent catalogs.</summary>
+    public static MarketplaceSite Etagi { get; } = new("etagi-tashkent", "tashkent.etagi.com", "Etagi", "Etagi", "none");
+    /// <summary>Gets HATA's public Tashkent long-term apartment rental catalog.</summary>
+    public static MarketplaceSite Hata { get; } = new("hata-uz", "hata.uz", "HATA", "HATA", "none");
+    /// <summary>Gets Uybor's public Tashkent apartment rent and sale listing API.</summary>
+    public static MarketplaceSite Uybor { get; } = new("uybor-uz", "api.uybor.uz", "Uybor", "Uybor", "none");
     /// <summary>Gets the restricted BirBir import source.</summary>
     public static MarketplaceSite BirBir { get; } = new("birbir-uz", BirBirSourceAdapter.Host, "BirBir", "BirBir", "none", ImportOnly: true);
     /// <summary>Gets BirBir's direct collection source.</summary>

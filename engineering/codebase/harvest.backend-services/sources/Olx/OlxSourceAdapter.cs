@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 
 /// <summary>Declares OLX Uzbekistan's public catalog, detail, refresh and availability operations.</summary>
-public sealed class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
 {
     private const string NewestFirst = "?search%5Border%5D=created_at%3Adesc";
 
@@ -18,6 +18,18 @@ public sealed class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvi
     /// <summary>The published Tashkent daily rental catalog.</summary>
     public const string DailyRentCatalog = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/" + NewestFirst;
 
+    /// <summary>The published Tashkent apartment sale catalog.</summary>
+    public const string ApartmentSaleCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/" + NewestFirst;
+
+    /// <summary>The published Tashkent house sale catalog.</summary>
+    public const string HouseSaleCatalog = "https://www.olx.uz/nedvizhimost/doma/prodazha/tashkent/" + NewestFirst;
+
+    /// <summary>The published Tashkent commercial rental catalog.</summary>
+    public const string CommercialRentCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/arenda/tashkent/" + NewestFirst;
+
+    /// <summary>The published Tashkent commercial sale catalog.</summary>
+    public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/" + NewestFirst;
+
     /// <inheritdoc />
     public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
     {
@@ -25,17 +37,20 @@ public sealed class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvi
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
         ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = OlxSourceFields.JsonSchema,
-        PostFilters = [new(SourcePostFilterKeys.Rooms, "Rooms", [])],
     };
 
     /// <inheritdoc />
-    /// <remarks>Each section implies <c>listing</c> and its real-estate node, so a post these sections supply is tagged in code,
-    /// not by a model: apartments, houses, and the daily rentals, whose ads cover flats, houses and rooms alike, under rent.</remarks>
+    /// <remarks>Each section implies <c>listing</c> and its real-estate node. Commercial catalogs cover several kinds
+    /// of premises, and their exact use is read from the individual ad.</remarks>
     public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
     [
         Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),
         Section("houses-rent", "Tashkent long-term houses", HouseRentCatalog, "real-estate/houses"),
         Section("daily-rent", "Tashkent daily rentals", DailyRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+        Section("apartments-sale", "Tashkent apartments for sale", ApartmentSaleCatalog, "real-estate/apartments"),
+        Section("houses-sale", "Tashkent houses for sale", HouseSaleCatalog, "real-estate/houses"),
+        Section("commercial-rent", "Tashkent commercial rentals", CommercialRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+        Section("commercial-sale", "Tashkent commercial sales", CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
     ];
 
     private static SourceSectionDefinition Section(string key, string name, string url, string domain) =>
@@ -58,6 +73,7 @@ public sealed class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvi
     public AdapterDescriptor Describe(SourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
+
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(2) };
         return new()
         {

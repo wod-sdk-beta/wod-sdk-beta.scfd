@@ -4,8 +4,8 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Marketplace;
+using SCFD.Api.Configurations;
+using SCFD.Api.Marketplace;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +18,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
+using WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
 
 namespace HarvestSources.Tests.E2E;
 
@@ -27,6 +28,7 @@ public sealed class MarketplaceHostTests
 {
     private const string OperatorKey = "hv_MarketplaceHostTestOperator00000";
     private const string BirBirListingUrl = BirBirSourceAdapter.RentalCatalog + "/o/fixture-apartment-1842";
+    private const string SalomUyListingUrl = "https://ikkilamchi.salomuy.uz/ru/prodazha/kvartira/1001";
 
     [Fact]
     public async Task Consumer_key_pulls_olx_listings_with_their_source_fields()
@@ -44,6 +46,7 @@ public sealed class MarketplaceHostTests
         string secret = setup.GetProperty("consumerKey").GetProperty("secret").GetString()!;
         var apartments = setup.GetProperty("searches").EnumerateArray().First(search => search.GetProperty("key").GetString() == "apartments-rent");
         var repeated = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { issueKey = true }));
+
         repeated.GetProperty("consumerKey").TryGetProperty("secret", out _).Should().BeFalse("a secret is returned once");
         fetcher.Calls.Should().BeEmpty("setup reads nothing from the source");
 
@@ -52,6 +55,7 @@ public sealed class MarketplaceHostTests
         var sourceId = apartments.GetProperty("sourceId").GetGuid();
         var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/sources/{sourceId}/posts/query",
             new { filters = new { rooms = "2" } }));
+
         filtered.GetProperty("items").EnumerateArray().Single().GetProperty("listing").GetProperty("rooms").GetInt32().Should().Be(2);
         filtered.GetProperty("facets").EnumerateArray().Single(facet => facet.GetProperty("key").GetString() == "rooms")
             .GetProperty("options").EnumerateArray().Should().Contain(option =>
@@ -60,7 +64,9 @@ public sealed class MarketplaceHostTests
         using HttpClient haven = host.GetTestClient();
         haven.DefaultRequestHeaders.Add("X-Api-Key", secret);
         (await haven.PostAsJsonAsync("/api/marketplace/haven/setup", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         var page = await PullAsync(haven, $"/api/subscriptions/{apartments.GetProperty("subscriptionId").GetString()}/events?limit=50");
+
         page.GetProperty("next").GetString().Should().NotBeNullOrEmpty();
         var deliveries = page.GetProperty("data").EnumerateArray().ToArray();
         deliveries.Should().HaveCount(2).And.OnlyContain(item => item.GetProperty("type").GetString() == "post.new");
@@ -111,11 +117,14 @@ public sealed class MarketplaceHostTests
         (await haven.PostAsJsonAsync(path, listing)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await operatorClient.PostAsJsonAsync(path, listing with { url = "https://example.test/1842" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         var rejectedRun = await operatorClient.PostAsJsonAsync("/api/runs", new { pipelineId = search.GetProperty("pipelineId").GetGuid() });
+
         rejectedRun.IsSuccessStatusCode.Should().BeFalse();
 
         await Data(await operatorClient.PostAsJsonAsync(path, listing));
         await Data(await operatorClient.PostAsJsonAsync(path, listing));
+
         fetcher.Calls.Should().BeEmpty();
 
         var page = await PullAsync(haven, $"/api/subscriptions/{search.GetProperty("subscriptionId").GetGuid()}/events?limit=50", expected: 1);
@@ -141,6 +150,7 @@ public sealed class MarketplaceHostTests
 
         var sourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("sourceId").GetGuid();
         var capabilities = await Data(await admin.GetAsync($"/api/sources/{sourceId}/capabilities"));
+
         capabilities.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
         capabilities.GetProperty("workKinds").GetArrayLength().Should().Be(0);
         var registrySchema = capabilities.GetProperty("configuration").GetProperty("sourceFieldsSchema").GetProperty("properties");
@@ -151,13 +161,17 @@ public sealed class MarketplaceHostTests
 
         var stagesUrl = $"/api/pipelines/{pipelineId}/stages";
         var stages = await Data(await admin.GetAsync(stagesUrl));
+
         stages.EnumerateArray().Select(stage => stage.GetProperty("kind").GetString()).Should()
             .Equal("discover", "harvest", "process");
         (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "harvest", mode = "manual", enabled = false,
             stage = new { batchSize = 1 } }))).GetBoolean().Should().BeTrue();
+
         await RunAsync(admin, host.Services, pipelineId.ToString(), "discover");
         var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?state=pending"));
+
         discoveries.EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
+
         await RunAsync(admin, host.Services, pipelineId.ToString(), "harvest");
         using HttpClient haven = host.GetTestClient();
         haven.DefaultRequestHeaders.Add("X-Api-Key", setup.GetProperty("consumerKey").GetProperty("secret").GetString()!);
@@ -206,12 +220,58 @@ public sealed class MarketplaceHostTests
 
         string pipelineId = search.GetProperty("pipelineId").GetString()!;
         var processing = await RunAsync(client, host.Services, pipelineId, "process");
+
         processing.GetProperty("captured").GetInt32().Should().Be(1);
         processing.GetProperty("requests").GetInt32().Should().Be(0);
+
         var attempts = await Data(await client.GetAsync($"/api/runs/{processing.GetProperty("id").GetString()}/audit"));
+
         attempts.EnumerateArray().Single().GetProperty("target").GetString().Should().Be("https://joymee.uz/announcements/1842");
+
         var replay = await RunAsync(client, host.Services, pipelineId, "process");
+
         replay.GetProperty("completionReason").GetString().Should().Be("noItems");
+    }
+
+    [Fact]
+    public async Task SalomUy_catalog_delivers_a_normalized_resale_apartment()
+    {
+        var fetcher = new SalomUyFixtureFetcher();
+        await using var host = await StartAsync(fetcher);
+        using var admin = host.GetTestClient();
+        admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
+
+        var sources = await Data(await admin.GetAsync("/api/sources/catalog"));
+        var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy-uz");
+
+        entry.GetProperty("state").GetString().Should().Be("new");
+        entry.GetProperty("name").GetString().Should().Be("SalomUy");
+
+        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { issueKey = true }));
+        var search = setup.GetProperty("searches").EnumerateArray()
+            .Single(row => row.GetProperty("key").GetString() == "salomuy-apartments-sale");
+
+        fetcher.Requests.Should().BeEmpty();
+        string pipeline = search.GetProperty("pipelineId").GetGuid().ToString();
+        var run = await RunAsync(admin, host.Services, pipeline);
+
+        run.GetProperty("captured").GetInt32().Should().Be(1);
+        fetcher.Requests.Should().Equal(SalomUySourceAdapter.SaleCatalog, SalomUyListingUrl);
+
+        using var consumer = host.GetTestClient();
+        consumer.DefaultRequestHeaders.Add("X-Api-Key", setup.GetProperty("consumerKey").GetProperty("secret").GetString()!);
+        var page = await PullAsync(consumer, $"/api/subscriptions/{search.GetProperty("subscriptionId").GetGuid()}/events?limit=50", expected: 1);
+        var post = page.GetProperty("data").EnumerateArray().Single().GetProperty("data");
+        var link = post.GetProperty("links").EnumerateArray().Single();
+        var native = link.GetProperty("sourceFields");
+        var listing = post.GetProperty("base").GetProperty("extras").GetProperty("listing");
+
+        link.GetProperty("url").GetString().Should().Be(SalomUyListingUrl);
+        native.GetProperty("schema").GetString().Should().Be("salomuy.ad.v1");
+        native.GetProperty("fields").GetProperty("publishedOn").GetString().Should().Be("2026-11-28");
+        listing.GetProperty("property").GetProperty("kind").GetString().Should().Be("apartment");
+        listing.GetProperty("property").GetProperty("marketSegment").GetString().Should().Be("resale");
+        listing.GetProperty("offers")[0].GetProperty("transaction").GetString().Should().Be("sale");
     }
 
     private static async Task<WebApplication> StartAsync(IPageFetcher fetcher)
@@ -236,6 +296,7 @@ public sealed class MarketplaceHostTests
         var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();
+
         return host;
     }
 
@@ -251,13 +312,16 @@ public sealed class MarketplaceHostTests
         {
             if (await engine.ProcessNextAsync())
                 continue;
+
             var current = await Data(await client.GetAsync(runUrl));
             string status = current.GetProperty("status").GetString()!;
+
             if (status is "completed" or "failed" or "partial" or "cancelled")
             {
                 status.Should().Be("completed", current.GetRawText());
                 return current;
             }
+
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
         throw new TimeoutException("The marketplace fixture capture did not finish.");
@@ -269,8 +333,10 @@ public sealed class MarketplaceHostTests
         for (var attempt = 1; ; attempt++)
         {
             var page = await Data(await client.GetAsync(url));
+
             if (page.GetProperty("data").GetArrayLength() >= expected || attempt == 20)
                 return page;
+
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
     }
@@ -278,9 +344,54 @@ public sealed class MarketplaceHostTests
     private static async Task<JsonElement> Data(HttpResponseMessage response)
     {
         string body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         using var parsed = JsonDocument.Parse(body);
         return parsed.RootElement.GetProperty("data").Clone();
+    }
+
+    private sealed class SalomUyFixtureFetcher : IPageFetcher
+    {
+        public List<string> Requests { get; } = [];
+
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
+        {
+            string url = request.Uri.AbsoluteUri;
+            Requests.Add(url);
+            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+
+            string body = url switch
+            {
+                SalomUySourceAdapter.SaleCatalog => $$$"""
+                    <link rel="canonical" href="{{{SalomUySourceAdapter.SaleCatalog}}}">
+                    <script type="application/ld+json">{"@type":"ItemList","numberOfItems":1,"itemListElement":[
+                        {"item":{"@type":"Product","url":"{{{SalomUyListingUrl}}}","name":"Apartment one"}}
+                    ]}</script>
+                    """,
+                SalomUyListingUrl => $$$"""
+                    <link rel="canonical" href="{{{SalomUyListingUrl}}}">
+                    <script type="application/ld+json">{"@type":"Product","url":"{{{SalomUyListingUrl}}}","name":"Apartment one",
+                        "offers":{"price":65000,"priceCurrency":"USD"}}
+                    </script>
+                    <h1>2-комн. квартира, 54 м², 2/4 этаж</h1>
+                    <span>Размещено 28.11.2026</span>
+                    <div><h2>Расположение</h2><p>Ташкент, Мирабадский район</p></div>
+                    """,
+                _ => throw new InvalidOperationException($"Unexpected fixture fetch: {url}"),
+            };
+            byte[] bytes = Encoding.UTF8.GetBytes(body);
+
+            return Task.FromResult(new FetchResponse
+            {
+                Outcome = FetchOutcome.Ok,
+                Document = new()
+                {
+                    RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html",
+                    Body = bytes, FetchedAtUtc = DateTimeOffset.UtcNow,
+                },
+                Usage = new() { Requests = 1, Bytes = bytes.Length },
+            });
+        }
     }
 
     private sealed class BirBirFixtureFetcher : IPageFetcher
@@ -370,6 +481,7 @@ public sealed class MarketplaceHostTests
         {
             lock (Calls)
                 Calls.Add(request.Uri);
+
             request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
             string html;
             if (!request.Uri.AbsolutePath.Contains("/d/", StringComparison.Ordinal))
