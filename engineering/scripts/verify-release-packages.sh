@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet family before anything is tagged or pushed: one nupkg and snupkg per packages/* project,
 # each at the release version, MIT, README, the release commit, its assembly; family dependencies at the same version;
-# every dependency on the be sdk at the core pin (the nuspec floor); the contract on the kernel alone, with no framework
-# reference; test frameworks only in the Testing package.
+# every dependency on the be sdk at the core pin; the pure Domain package on the BCL; the contract on the kernel
+# and the shared Domain package, with no framework reference; test frameworks only in the Testing package.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -40,19 +40,25 @@ for project in "${projects[@]}"; do
   grep -Fq '<license type="expression">MIT</license>' <<< "$nuspec" || fail "$id: license is not MIT"
   grep -Fq "commit=\"$commit\"" <<< "$nuspec" || fail "$id: repository commit is not $commit"
   grep -Fxq 'README.md' <<< "$files" || fail "$id: README.md not packed"
-  grep -Fxq "lib/net10.0/$assembly.dll" <<< "$files" || fail "$id: lib/net10.0/$assembly.dll not packed"
+  grep -Fxq "lib/net11.0/$assembly.dll" <<< "$files" || fail "$id: lib/net11.0/$assembly.dll not packed"
 
-  # A package reaches the be sdk directly or through a family package (Formats only through Abstractions).
+  # Implementation and contract packages reach the SDK directly or through the Harvest family.
   sdk=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.Testing[A-Za-z.]*)?" version="[^"]+"' <<< "$nuspec" || true)
   family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Harvest\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
-  [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"
+  if [[ "$id" == *.Domain ]]; then
+    if grep -Eq 'dependency id=|frameworkReference' <<< "$nuspec"; then
+      fail "$id: the pure domain package must use the BCL alone"
+    fi
+  else
+    [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"
+  fi
   if [ -n "$sdk" ] && grep -v "version=\"$core\"" <<< "$sdk" | grep -q .; then fail "$id: be sdk floor is not the pin $core"; fi
   if [ -n "$family" ] && grep -v "version=\"$version\"" <<< "$family" | grep -q .; then
     fail "$id: a family dependency is not at $version"
   fi
   if [[ "$id" == *.Abstractions ]]; then
-    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" | grep -v 'id="WoW2.Sdk.Beta.Be.Abstractions"' || true)
-    [ -z "$others" ] || fail "$id: the contract depends on more than the kernel: $others"
+    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" +      | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Harvest\.Domain)"$' || true)
+    [ -z "$others" ] || fail "$id: the contract depends on more than the kernel and Domain: $others"
     if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: the contract carries a framework reference"; fi
   fi
   if [[ "$id" != *.Testing ]] && grep -Eq 'dependency id="(xunit|Microsoft.NET.Test.Sdk|AwesomeAssertions)' <<< "$nuspec"; then

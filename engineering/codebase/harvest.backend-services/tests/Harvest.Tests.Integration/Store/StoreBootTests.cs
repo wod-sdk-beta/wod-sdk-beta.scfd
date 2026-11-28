@@ -19,7 +19,9 @@ public sealed class StoreBootTests
             "006-source-groups", "007-source-assets", "008-pipeline-stages", "009-step-operations", "010-post-unmatched",
             "011-taxonomy", "012-post-tags", "013-post-extractions", "014-entities", "015-entity-events",
             "016-model-processing", "017-processing-reruns", "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes",
-            "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets");
+            "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets", "025-post-search",
+            "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
+            "030-run-history-keyset", "031-run-finished-index");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();

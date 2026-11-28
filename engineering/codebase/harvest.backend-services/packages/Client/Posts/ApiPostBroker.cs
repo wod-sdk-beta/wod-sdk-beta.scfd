@@ -20,7 +20,7 @@ internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
             new LinkObservationRequest { ContainerId = containerId, SourceId = sourceId, RunId = runId, Observation = observation }, cancellationToken);
     /// <inheritdoc />
     public Task<Result<PostModel>> GetPostAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}/{postId}?containerId={containerId}", null, cancellationToken);
+        HarvestDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(containerId, postId), null, cancellationToken);
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(Guid containerId, int limit = 100, CancellationToken cancellationToken = default) =>
         HarvestDataHttp.SendAsync<IReadOnlyList<PostModel>>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}?containerId={containerId}&limit={limit}", null, cancellationToken);

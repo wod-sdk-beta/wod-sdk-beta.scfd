@@ -80,7 +80,7 @@ jobs:
           CONFORMANCE_BASE_URL: http://127.0.0.1:8080
         run: >-
           dotnet test engineering/codebase/harvest.backend-services/tests/Harvest.Tests.Conformance
-          --filter "FullyQualifiedName~ClientRegistrationConformanceTests"
+          --filter "FullyQualifiedName~ClientRegistrationConformanceTests|FullyQualifiedName~ClientScfdReadConformanceTests"
 
       - name: Service log
         if: failure()

@@ -9,4 +9,8 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be.Identity.Client" />
     <ProjectReference Include="..\Module\WoW.Two.Sdk.Beta.Be.Harvest.Module.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.RealEstate.Api" />
+    <InternalsVisibleTo Include="Harvest.Tests.E2E" />
+  </ItemGroup>
 </Project>

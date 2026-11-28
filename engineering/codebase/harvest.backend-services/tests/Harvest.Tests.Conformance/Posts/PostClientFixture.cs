@@ -1,4 +1,4 @@
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
 using Harvest.Tests.Conformance.Registration;
 using Harvest.Tests.Shared;
 using Microsoft.Extensions.Configuration;
@@ -21,7 +21,7 @@ public sealed class PostClientFixture : IAsyncLifetime
         var runningUrl = Environment.GetEnvironmentVariable(ServiceFixture.BaseUrlVariable);
         if (!string.IsNullOrWhiteSpace(runningUrl))
         {
-            services.AddHarvestClient(options =>
+            services.AddScfdClient(options =>
             {
                 options.BaseAddress = new Uri(runningUrl); options.ApiKey = Environment.GetEnvironmentVariable(ServiceFixture.ApiKeyVariable);
             });
@@ -40,7 +40,7 @@ public sealed class PostClientFixture : IAsyncLifetime
                 }),
             };
             var server = host.Server;
-            services.AddHarvestClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });
+            services.AddScfdClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });
             services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = server.CreateHandler()));
         }
         services.AddHarvestDataClient();

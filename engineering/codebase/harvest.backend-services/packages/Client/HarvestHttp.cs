@@ -17,11 +17,14 @@ internal static class HarvestHttp
     /// <summary>Sets the client's root and, when the client has one, its API key header.</summary>
     /// <param name="provider">The service provider.</param>
     /// <param name="http">The client being created.</param>
-    internal static void Configure(IServiceProvider provider, HttpClient http)
+    internal static void Configure(IServiceProvider provider, HttpClient http) =>
+        Configure(provider.GetRequiredService<IOptions<HarvestClientOptions>>().Value, http);
+
+    internal static void Configure(HarvestClientOptions options, HttpClient http)
     {
-        var options = provider.GetRequiredService<IOptions<HarvestClientOptions>>().Value;
         if (options.BaseAddress is not { IsAbsoluteUri: true })
             throw new InvalidOperationException("HarvestClientOptions.BaseAddress must be an absolute URL.");
+
         http.BaseAddress = Root(options.BaseAddress);
         if (!string.IsNullOrEmpty(options.ApiKey))
             http.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, options.ApiKey);
@@ -36,12 +39,21 @@ internal static class HarvestHttp
         var registration = builder.Services
             .LastOrDefault(descriptor => descriptor.ServiceType == typeof(HarvestClientRegistration))
             ?.ImplementationInstance as HarvestClientRegistration;
-        if (registration is not { UsesIdentity: true })
+
+        return builder.WithCredentials(registration is { UsesIdentity: true }, Options.DefaultName);
+    }
+
+    internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder, bool usesIdentity, string optionsName)
+    {
+        if (!usesIdentity)
             return builder;
 
         builder.Services.AddOptions<OAuth2ClientCredentialsOptions>(builder.Name)
-            .Configure<IOptions<HarvestClientOptions>>((target, harvest) =>
-                harvest.Value.Identity!.CopyTo(target, harvest.Value.BaseAddress!));
+            .Configure<IOptionsMonitor<HarvestClientOptions>>((target, harvest) =>
+            {
+                var options = harvest.Get(optionsName);
+                options.Identity!.CopyTo(target, options.BaseAddress!);
+            });
         return builder.AddOAuth2ClientCredentials(_ => { });
     }
 }

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Provider-free domain types for SCFD search and source collection.</Description>
+  </PropertyGroup>
+
+</Project>

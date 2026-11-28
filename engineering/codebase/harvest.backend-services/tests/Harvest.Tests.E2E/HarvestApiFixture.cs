@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
-using Harvest.Api.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
 using Harvest.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +53,12 @@ public sealed class HarvestApiFixture : IAsyncLifetime
         }),
         ConfigureHostHook = settings is null ? null
             : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),
-        ConfigureServicesHook = services,
+        ConfigureServicesHook = collection =>
+        {
+            collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
+            collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
+            services?.Invoke(collection);
+        },
     };
 
     async Task IAsyncLifetime.InitializeAsync()

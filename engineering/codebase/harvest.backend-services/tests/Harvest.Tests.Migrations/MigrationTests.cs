@@ -17,7 +17,10 @@ public sealed class MigrationTests : IAsyncLifetime
     private static readonly string[] Migrations =
         ["001-baseline", "002-drop-escalation", "003-fetching", "004-posts-delivery", "005-subscription-filter", "006-source-groups",
             "007-source-assets", "008-pipeline-stages", "009-step-operations", "010-post-unmatched", "011-taxonomy", "012-post-tags",
-            "013-post-extractions", "014-entities", "015-entity-events", "016-model-processing", "017-processing-reruns", "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets"];
+            "013-post-extractions", "014-entities", "015-entity-events", "016-model-processing", "017-processing-reruns",
+            "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates",
+            "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
+            "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -29,7 +32,9 @@ public sealed class MigrationTests : IAsyncLifetime
         "harvest_api_keys", "harvest_captures", "harvest_check_policies", "harvest_containers", "harvest_enumerations",
         "harvest_fetch_validators", "harvest_host_lane", "harvest_host_policies", "harvest_host_state", "harvest_link_check_log", "harvest_link_events",
         "harvest_link_readings", "harvest_link_schedule", "harvest_pipelines", "harvest_post_links", "harvest_post_texts",
-        "harvest_posts", "harvest_post_duplicates", "harvest_post_merges", "harvest_post_keep_apart", "harvest_post_revisions", "harvest_retention_policies", "harvest_runs",
+        "harvest_posts", "harvest_post_duplicates", "harvest_post_embeddings", "harvest_post_merges", "harvest_post_keep_apart",
+        "harvest_search_snapshots", "harvest_search_matches",
+        "harvest_post_revisions", "harvest_retention_policies", "harvest_runs",
         "harvest_schedules", "harvest_source_assets", "harvest_source_groups", "harvest_source_scopes",
         "harvest_sources", "harvest_subscription_event", "harvest_subscriptions", "harvest_tenants", "harvest_usage",
         "harvest_work_item", "harvest_discoveries", "harvest_discovery_scopes", "harvest_catalog_pages",
@@ -134,7 +139,9 @@ public sealed class MigrationTests : IAsyncLifetime
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations);
         (await HarvestTablesAsync()).Should().BeEquivalentTo(Tables);
+
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
+
         status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
@@ -185,6 +192,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """);
 
         (await ScalarAsync<string>($"SELECT display_name FROM harvest_sources WHERE id='{source}'")).Should().Be("Afisha.uz");
+
         await FailsAsync($"INSERT INTO harvest_source_groups(id,container_id,name,created_at) VALUES(gen_random_uuid(),'{pool}','AFISHA',now())",
             "ux_harvest_source_groups_name");
         await FailsAsync($"""
@@ -192,6 +200,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),'{other}','site','voyage.uz','whole','complete','own_fetch',now(),now(),'{group}')
             """, "fk_harvest_sources_group");
         await FailsAsync($"UPDATE harvest_sources SET display_name='' WHERE id='{source}'", "ck_harvest_sources_display_name");
+
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'pk_harvest_post_revisions'")).Should().Contain("(post_id, revision)");
     }
 
@@ -209,6 +218,31 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyPending_ShouldRebuildAnInvalidSearchReuseIndex()
+    {
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 28, CancellationToken.None)).Should().Equal(Migrations.Skip(28).Reverse());
+        await ExecuteAsync("""
+            ALTER TABLE harvest_search_snapshots ADD COLUMN request_hash bytea, ADD COLUMN reusable_until timestamptz;
+            WITH pool AS (
+                INSERT INTO harvest_containers (id, kind, created_at) VALUES (gen_random_uuid(), 'pool', now()) RETURNING id
+            )
+            INSERT INTO harvest_search_snapshots (id, container_id, expires_at, criteria, method, candidate_limit_reached, page_size)
+            SELECT gen_random_uuid(), pool.id, now(), '{}', '{}', false, 5 FROM pool CROSS JOIN generate_series(1, 2);
+            """);
+
+        const string indexName = "ix_harvest_search_snapshots_reuse";
+        const string validity = $"SELECT indisvalid FROM pg_index WHERE indexrelid = '{indexName}'::regclass";
+        await FailsAsync($"CREATE UNIQUE INDEX CONCURRENTLY {indexName} ON harvest_search_snapshots (page_size)", indexName);
+        (await ScalarAsync<bool>(validity)).Should().BeFalse();
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(28));
+        (await ScalarAsync<bool>(validity)).Should().BeTrue();
+        (await ScalarAsync<string>($"SELECT pg_get_indexdef('{indexName}'::regclass)")).Should().Contain("request_hash, reusable_until DESC");
+        (await ScalarAsync<long>("SELECT count(*) FROM harvest_search_snapshots")).Should().Be(2);
+    }
+
+    [Fact]
     public async Task ApplyPending_ShouldSeedTheIabDomainsAndKeepTagsPerPostAndContent_WhenPostTagsArrive()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
@@ -217,9 +251,11 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_taxonomy_nodes")).Should().Be(657);
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_taxonomy_nodes WHERE key IN ('events', 'genres', 'sensitive-topics')")).Should().Be(0);
         (await ScalarAsync<string>("SELECT label FROM harvest_taxonomy_nodes WHERE key = 'style-fashion/womens-fashion'")).Should().Be("Women's Fashion");
+
         await FailsAsync("INSERT INTO harvest_taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('textiles', 'style-fashion', 2, 'Textiles', true)",
             "ck_harvest_taxonomy_nodes_parent");
         await ExecuteAsync("INSERT INTO harvest_taxonomy_nodes(key, parent_key, tier, label, extension) VALUES('style-fashion/textiles', 'style-fashion', 2, 'Textiles', true)");
+
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'pk_harvest_post_tags'")).Should().Contain("(post_id, content_hash)");
         (await ConstraintAsync("ck_harvest_post_tags_entity_type")).Should().Contain("unsure");
         (await ConstraintAsync("ck_harvest_post_work_kind")).Should().Contain("post-tags");
@@ -293,7 +329,9 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
             VALUES(gen_random_uuid(),'{pool}','{entity}','event','entity.created',now());
             """);
+
         (await ScalarAsync<string>("SELECT payload::text FROM harvest_entity_events")).Should().Be("{}");
+
         await FailsAsync($"""
             INSERT INTO harvest_entity_events(event_id,container_id,entity_id,entity_type,type,occurred_at)
             VALUES(gen_random_uuid(),'{pool}','{entity}','event','post.new',now())
@@ -311,6 +349,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldMapTheAiSwitchToAModeAndBackOnRollback()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 15, CancellationToken.None)).Should().Equal(Migrations.Skip(15).Reverse());
         (await ColumnCountAsync("table_name = 'harvest_sources' AND column_name = 'model_processing'")).Should().Be(0);
         Guid pool = Guid.NewGuid(), open = Guid.NewGuid(), closed = Guid.NewGuid();
@@ -324,16 +363,21 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(15));
         (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{open}'")).Should().Be("auto");
         (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{closed}'")).Should().Be("off");
+
         await FailsAsync($"UPDATE harvest_sources SET model_processing='sometimes' WHERE id='{open}'", "ck_harvest_sources_model_processing");
         Guid raw = Guid.NewGuid();
         await ExecuteAsync($"""
             INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
             VALUES('{raw}','{pool}','site','raw.example','whole','complete','own_fetch',now(),now())
             """);
+
         (await ScalarAsync<string>($"SELECT model_processing FROM harvest_sources WHERE id='{raw}'")).Should()
             .Be("off", "a row inserted without a mode never starts sending posts to a model");
+
         await ExecuteAsync($"UPDATE harvest_sources SET model_processing='manual',ai_allowed=false WHERE id='{open}'");
+
         (await ColumnCountAsync("table_name = 'harvest_post_work' AND column_name IN ('run_id', 'explicit')")).Should().Be(2);
+
         await FailsAsync("INSERT INTO harvest_processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{post-tags}','some',now())",
             "ck_harvest_processing_runs_scope");
         await FailsAsync("INSERT INTO harvest_processing_runs(id,use_cases,scope,created_at) VALUES(gen_random_uuid(),'{rental-terms}','all',now())",
@@ -363,6 +407,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """);
 
         (await ConstraintAsync("ck_harvest_subscriptions_kind")).Should().Contain("selector");
+
         await FailsAsync($$"""
             INSERT INTO harvest_subscriptions(id,tenant_id,container_id,kind,mode,selector,selector_version,created_at)
             VALUES(gen_random_uuid(),'{{tenant}}','{{pool}}','selector','pull','{}',1,now())
@@ -432,6 +477,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>($"SELECT catalog_key FROM harvest_sources WHERE id='{keyed}'")).Should().Be("ocharo.afisha");
         (await ScalarAsync<bool>($"SELECT catalog_key IS NULL FROM harvest_sources WHERE id='{manual}'")).Should().BeTrue("a source registered by hand stays outside the catalog");
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_harvest_sources_catalog_key'")).Should().Contain("catalog_key");
+
         await FailsAsync("INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES('ocharo.afisha',true,'setup')", "pk_harvest_catalog_sources");
         await FailsAsync("INSERT INTO harvest_catalog_sources(key,turned_on,changed_by) VALUES('ocharo.anons',true,'')", "ck_harvest_catalog_sources_changed_by");
 
@@ -462,6 +508,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ColumnCountAsync("table_name = 'harvest_source_assets' AND column_name IN ('bytes', 'outcome', 'finished_at') AND is_nullable = 'YES'")).Should().Be(3);
         (await ScalarAsync<bool>($"SELECT bytes IS NULL AND outcome IS NULL AND finished_at IS NULL FROM harvest_source_assets WHERE id='{queued}'"))
             .Should().BeTrue("a copy made before the release, or not yet tried, stays unrecorded");
+
         await FailsAsync($"UPDATE harvest_source_assets SET bytes=-1 WHERE id='{queued}'", "ck_harvest_source_assets_bytes");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 19, CancellationToken.None)).Should().Equal(Migrations.Skip(19).Reverse());
@@ -476,6 +523,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldAddThePipelineAutoOffColumns_StartTheCountForExistingPipelines_AndDropThemOnRollbackKeepingTheRows()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 20, CancellationToken.None)).Should().Equal(Migrations.Skip(20).Reverse());
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), existing = Guid.NewGuid(), created = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -489,6 +537,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """);
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(20));
+
         await ExecuteAsync($$"""
             INSERT INTO harvest_pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
             VALUES('{{created}}','{{pool}}','{{source}}','created','active',now(),now())
@@ -500,6 +549,7 @@ public sealed class MigrationTests : IAsyncLifetime
             .Should().BeTrue("runs from before the release never count");
         (await ScalarAsync<bool>($"SELECT failures_since IS NULL FROM harvest_pipelines WHERE id='{created}'"))
             .Should().BeTrue("a new pipeline counts all of its runs");
+
         await FailsAsync($"UPDATE harvest_pipelines SET auto_off_after=-1 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
         await FailsAsync($"UPDATE harvest_pipelines SET auto_off_after=1001 WHERE id='{existing}'", "ck_harvest_pipelines_auto_off_after");
         await ExecuteAsync($"UPDATE harvest_pipelines SET auto_off_after=0 WHERE id='{existing}'");
@@ -515,6 +565,79 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM harvest_pipelines WHERE failures_since IS NOT NULL")).Should().Be(2);
     }
 
+    [Fact]
+    public async Task ApplyPending_ShouldAddTheNullableGroupShortName_KeepExistingGroups_AndDropTheColumnOnRollback()
+    {
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 27, CancellationToken.None)).Should().Equal(Migrations.Skip(27).Reverse());
+        Guid pool = Guid.NewGuid(), existing = Guid.NewGuid(), created = Guid.NewGuid();
+        await ExecuteAsync($$"""
+            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO harvest_source_groups(id,container_id,name,created_at) VALUES('{{existing}}','{{pool}}','Afisha Uzbekistan',now());
+            """);
+
+        (await ColumnCountAsync("table_name = 'harvest_source_groups' AND column_name = 'short_name'")).Should().Be(0);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(27));
+
+        await ExecuteAsync($$"""
+            INSERT INTO harvest_source_groups(id,container_id,name,short_name,created_at) VALUES('{{created}}','{{pool}}','ANONS Uzbekistan','ANONS Uzb',now());
+            """);
+
+        (await ColumnCountAsync("table_name = 'harvest_source_groups' AND column_name = 'short_name' AND data_type = 'text' AND is_nullable = 'YES'"))
+            .Should().Be(1);
+        (await ScalarAsync<bool>($"SELECT short_name IS NULL FROM harvest_source_groups WHERE id='{existing}'")).Should().BeTrue("a group from before has none");
+        (await ScalarAsync<string>($"SELECT short_name FROM harvest_source_groups WHERE id='{created}'")).Should().Be("ANONS Uzb");
+
+        await FailsAsync($"UPDATE harvest_source_groups SET short_name='' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
+        await FailsAsync($"UPDATE harvest_source_groups SET short_name='{new string('s', 41)}' WHERE id='{existing}'", "ck_harvest_source_groups_short_name");
+        await ExecuteAsync($"UPDATE harvest_source_groups SET short_name='{new string('s', 40)}' WHERE id='{existing}'");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 27, CancellationToken.None)).Should().Equal(Migrations.Skip(27).Reverse());
+        (await ColumnCountAsync("table_name = 'harvest_source_groups' AND column_name = 'short_name'")).Should().Be(0);
+        (await ScalarAsync<long>("SELECT count(*) FROM harvest_source_groups")).Should().Be(2, "the rollback forgets the short names, never the groups");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(27));
+        (await ScalarAsync<long>("SELECT count(*) FROM harvest_source_groups WHERE short_name IS NULL")).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldReplaceThePipelineRunIndexWithTheKeysetIndex_AndRestoreItOnRollbackKeepingTheRuns()
+    {
+        const string keyset = "ix_harvest_runs_pipeline_keyset";
+        const string previous = "ix_harvest_runs_pipeline";
+        // An index that does not exist reads as an empty definition.
+        Task<string> DefinitionAsync(string index) =>
+            ScalarAsync<string>($"SELECT coalesce((SELECT indexdef FROM pg_indexes WHERE indexname = '{index}'), '')");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
+        await ExecuteAsync($$"""
+            INSERT INTO harvest_containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO harvest_sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            VALUES('{{source}}','{{pool}}','site','www.afisha.uz','whole','complete','own_fetch',now(),now());
+            INSERT INTO harvest_pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            VALUES('{{pipeline}}','{{pool}}','{{source}}','*','active',now(),now());
+            INSERT INTO harvest_runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+            SELECT gen_random_uuid(),'{{pool}}','{{pipeline}}','capture','schedule',now() - make_interval(mins => n),now(),'completed'
+            FROM generate_series(1, 3) AS n;
+            """);
+
+        (await DefinitionAsync(keyset)).Should().Contain("(pipeline_id, queued_at DESC, id DESC)");
+        (await DefinitionAsync(previous)).Should().BeEmpty("030 drops the index its keyset index leads with");
+        (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = '{keyset}'::regclass")).Should().BeTrue();
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 29, CancellationToken.None)).Should().Equal("031-run-finished-index", "030-run-history-keyset");
+        (await DefinitionAsync(previous)).Should().Contain("(pipeline_id, queued_at DESC)");
+        (await DefinitionAsync(keyset)).Should().BeEmpty();
+        (await ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(3, "the rollback changes the indexes, never the runs");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("030-run-history-keyset", "031-run-finished-index");
+        (await DefinitionAsync(keyset)).Should().Contain("(pipeline_id, queued_at DESC, id DESC)");
+        (await DefinitionAsync(previous)).Should().BeEmpty();
+    }
+
     private async Task ExecuteAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -526,6 +649,7 @@ public sealed class MigrationTests : IAsyncLifetime
     private async Task FailsAsync(string sql, string constraint)
     {
         var failure = await FluentActions.Awaiting(() => ExecuteAsync(sql)).Should().ThrowAsync<PostgresException>();
+
         failure.Which.ConstraintName.Should().Be(constraint);
     }
 
@@ -544,6 +668,7 @@ public sealed class MigrationTests : IAsyncLifetime
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             tables.Add(reader.GetString(0));
+
         return tables;
     }
 
@@ -563,6 +688,7 @@ public sealed class MigrationTests : IAsyncLifetime
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

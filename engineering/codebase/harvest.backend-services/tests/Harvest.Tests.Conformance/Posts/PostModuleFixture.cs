@@ -4,6 +4,7 @@ using Microsoft.Extensions.Time.Testing;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
 
 namespace Harvest.Tests.Conformance.Posts;
 
@@ -16,7 +17,7 @@ public sealed class PostModuleFixture : IAsyncLifetime
         var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddHarvest().Configure(options => options.ConnectionString = connectionString);
-        services.AddHarvestPosts().AddHarvestDelivery();
+        services.AddHarvestPosts().AddHarvestDelivery().AddScfdReads();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateHarvestOnStartupAsync("test");
     }

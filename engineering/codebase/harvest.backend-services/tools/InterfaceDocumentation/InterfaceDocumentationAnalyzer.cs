@@ -1,0 +1,75 @@
+using System.Collections.Immutable;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace SCFD.InterfaceDocumentation;
+
+/// <summary>Checks that interface implementations inherit their XML documentation.</summary>
+[DiagnosticAnalyzer(LanguageNames.CSharp)]
+public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
+{
+    private static readonly DiagnosticDescriptor Rule = new(
+        id: "W2DOC001",
+        title: "Interface implementations require inherited documentation",
+        messageFormat: "Document interface implementation '{0}' with a root-level <inheritdoc />",
+        category: "Documentation",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: false);
+
+    /// <inheritdoc />
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
+
+    /// <inheritdoc />
+    public override void Initialize(AnalysisContext context)
+    {
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.EnableConcurrentExecution();
+        context.RegisterSymbolAction(AnalyzeType, SymbolKind.NamedType);
+    }
+
+    private static void AnalyzeType(SymbolAnalysisContext context)
+    {
+        if (context.Symbol is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } type
+            || type.AllInterfaces.IsEmpty)
+            return;
+
+        var implementations = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+
+        foreach (var contract in type.AllInterfaces.SelectMany(interfaceType => interfaceType.GetMembers()))
+        {
+            if (contract is not (IPropertySymbol or IEventSymbol
+                or IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.UserDefinedOperator or MethodKind.Conversion }))
+                continue;
+
+            var implementation = type.FindImplementationForInterfaceMember(contract);
+
+            if (implementation is null || implementation.IsImplicitlyDeclared
+                || !SymbolEqualityComparer.Default.Equals(implementation.ContainingType, type)
+                || !implementations.Add(implementation))
+                continue;
+
+            if (implementation.Locations.FirstOrDefault(location => location.IsInSource) is { } declaration
+                && !HasInheritdoc(implementation, context.CancellationToken))
+                context.ReportDiagnostic(Diagnostic.Create(Rule, declaration, implementation.Name));
+        }
+    }
+
+    private static bool HasInheritdoc(ISymbol member, CancellationToken cancellationToken)
+    {
+        var documentation = member.GetDocumentationCommentXml(cancellationToken: cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(documentation))
+            return false;
+
+        try
+        {
+            return XElement.Parse(documentation).Element("inheritdoc") is not null;
+        }
+        catch (XmlException)
+        {
+            return false;
+        }
+    }
+}
