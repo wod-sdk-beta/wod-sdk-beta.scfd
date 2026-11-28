@@ -243,6 +243,55 @@ public abstract class SourceOverviewBrokerConformance
         overview.State.Should().Be(SourceHarvestState.NeedsAttention);
     }
 
+    /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention, as the
+    /// summary's danger <c>stageFailed</c> item does, even when a later run of another stage succeeded; a cancelled stage
+    /// run does not, and a later success of the failed stage clears it.</summary>
+    [Fact]
+    public async Task ListOverview_ShouldNeedAttention_WhenAStagesLastRunFailed()
+    {
+        var context = await ContextAsync();
+        var pipeline = await StagedPipelineAsync(context);
+        var harvest = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
+        OnRunStarted(harvest, context.Source.Id);
+
+        if (!await FinishRunAsync(harvest, RunStatus.Failed, Clock.GetUtcNow().AddHours(-4)))
+            return;
+
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Process)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
+        var failed = Single(await Overview.ListOverviewAsync(context.Container));
+
+        failed.State.Should().Be(SourceHarvestState.NeedsAttention, "the harvest stage's newest finished run failed");
+        Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().Contain(item => item.Kind == SourceAttentionKind.StageFailed
+            && item.Severity == SourceAttentionSeverity.Danger && item.StageKind == WorkKind.Harvest);
+
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
+
+        Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
+            .Be(SourceHarvestState.Healthy, "the harvest stage succeeded since, and a cancelled discovery is only a warning");
+    }
+
+    /// <summary>A scheduled stage more than one interval late makes its source need attention, as the summary's
+    /// <c>stageOverdue</c> item does; one due but less late does not.</summary>
+    [Fact]
+    public async Task ListOverview_ShouldNeedAttention_WhenAScheduledStageIsOverdue()
+    {
+        var context = await ContextAsync();
+        var pipeline = await StagedPipelineAsync(context);
+
+        if (!await SetNextDueAsync(pipeline, WorkKind.Harvest, Clock.GetUtcNow().AddMinutes(-30)))
+            return;
+
+        Single(await Overview.ListOverviewAsync(context.Container)).State.Should().Be(SourceHarvestState.Healthy);
+
+        await SetNextDueAsync(pipeline, WorkKind.Harvest, Clock.GetUtcNow().AddHours(-2));
+
+        Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
+            .Be(SourceHarvestState.NeedsAttention, "the hourly harvest stage is more than an hour late");
+        Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().ContainSingle()
+            .Which.Kind.Should().Be(SourceAttentionKind.StageOverdue);
+    }
+
     /// <summary>Today's new links, the posts a section first captured and its active subscribers are counted.</summary>
     [Fact]
     public async Task ListOverview_ShouldCountNewPostsAndSubscribers_WhenASectionCaptured()

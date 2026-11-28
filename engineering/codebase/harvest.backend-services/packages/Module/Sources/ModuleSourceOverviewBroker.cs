@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
 using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
@@ -56,19 +57,25 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var subscribers = await SubscribersAsync(connection, containerId, cancellationToken);
         var favicons = await FaviconsAsync(connection, containerId, cancellationToken);
         var addresses = new Dictionary<Guid, SourceAddress>();
+        var served = new Dictionary<Guid, ISourceAdapter?>();
         foreach (var source in sources)
         {
-            var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
+            var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
 
-            if (SourceAddress.Resolve(source, descriptor) is not { } address)
+            if (SourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
                 return Result<IReadOnlyList<SourceOverviewModel>>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
             addresses.Add(source.Id, address);
+            served.Add(source.Id, adapter);
         }
         var hosts = await SourceHealthSql.ReadHostsAsync(connection, [.. addresses.Values.Select(address => address.HostKey).Distinct()], cancellationToken);
         var refusals = await SourceHealthSql.ReadRefusalsAsync(connection, [.. sources.Select(source => source.Id)], cancellationToken);
 
         var bySource = pipelines.ToLookup(pipeline => pipeline.SourceId);
+        // The state weighs each section stage as the summary does: one read of every readable source's stage runs.
+        var stageRuns = await StageRunsAsync(connection,
+            [.. sources.Where(SourceHarvestSelection.CanRead).SelectMany(source => bySource[source.Id]).Select(pipeline => pipeline.Id)],
+            cancellationToken);
         var overviews = new List<SourceOverviewModel>(sources.Count);
         foreach (var source in sources)
         {
@@ -77,6 +84,11 @@ internal sealed partial class ModuleSourceOverviewBroker(
             string hostKey = addresses[source.Id].HostKey;
             var health = SourceOverviewRules.Health(hostKey, hosts.GetValueOrDefault(hostKey), refusals.GetValueOrDefault(source.Id), now);
             var lastCollection = lastCollections.GetValueOrDefault(source.Id);
+            var adapter = served[source.Id];
+            var descriptor = PipelineStages.Describe(adapter, source);
+            var stages = readable
+                ? bySource[source.Id].SelectMany(pipeline => SectionStages(adapter, source, descriptor, pipeline, stageRuns, null, now)).ToList()
+                : [];
             overviews.Add(new SourceOverviewModel
             {
                 SourceId = source.Id,
@@ -86,7 +98,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CatalogKey = source.CatalogKey,
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? SourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 GroupId = source.GroupId,
-                State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections)
+                State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
                     : source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention,
                 SourceState = source.State,
                 Permission = source.Permission,

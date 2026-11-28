@@ -183,10 +183,15 @@ the step contract. Every type references the BCL and the kernel only.
   cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
   `ListBySourceAsync`.
 - `ListBySourceAsync` (`GET api/sources/{id}/runs`) pages a source's runs across its pipelines, newest queued first
-  (the run id breaks a tie). Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, clamped
-  to 1–100). `SourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last page), `totalCount` for
-  the filter and `counts` over the source's whole history (`all`, `needsAttention`, and per pipeline). A changed token
-  is 400 `PageTokenInvalid`; a source the caller cannot read is 404. `RunModel.needsAttention` is
+  (the run id breaks a tie). Optional `pipelineId`, `needsAttention`, `from` and `to`, `pageToken` and `pageSize`
+  (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
+  half-open range `[from, to)`, either end open when left out; a range keeps the runs whose `finished_at` falls in it —
+  the column the summary's `days` bucket stage runs by, so `from` and `to` a UTC day apart list the runs a grid day
+  counts, plus the day's capture, check and refresh runs, which belong to no stage — and so drops active runs. `from`
+  not before `to` is 400 `Validation`. `SourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last
+  page), `totalCount` for the filters, the range included, and `counts` over the source's whole history (`all`,
+  `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
+  404. `RunModel.needsAttention` is
   `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
 - `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's harvest
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
@@ -521,8 +526,11 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
   even with a run queued behind the pause; else `harvesting` while a run is queued or running; else `needsAttention`
-  when the host has failed 3 or more times in a row or the last collection or processing run failed; else `healthy`
-  when a section has automatic work; else `idle`. A master-paused source is
+  when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
+  needs attention as the summary judges it (`SourceSummaryRules.NeedsAttention`): the stage's `lastRun` failed — the
+  danger `stageFailed` item; a cancelled or interrupted one does not count — or the stage is `overdue` — the
+  `stageOverdue` item; else `healthy` when a section has automatic work; else `idle`. The module reads every listed
+  source's stage runs in one query, the summary's own. A master-paused source is
   `idle`; another unreadable source needs attention. `sourceState` and `permission` distinguish these causes without
   inferring enablement from operational health.
 - A section's `harvesting` requires a readable source, an active pipeline and an enabled, non-manual Capture,

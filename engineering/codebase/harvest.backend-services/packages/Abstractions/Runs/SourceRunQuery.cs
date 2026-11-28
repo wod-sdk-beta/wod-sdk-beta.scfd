@@ -20,6 +20,15 @@ public sealed record SourceRunQuery
     /// (<see langword="false"/>); none keeps both. <see cref="RunAttention.Matches"/> decides.</summary>
     public bool? NeedsAttention { get; init; }
 
+    /// <summary>Gets the first moment of the half-open range <c>[From, To)</c> the runs finished in; none leaves the range
+    /// open below. A range keeps finished runs only, by <c>finished_at</c>, the time the summary's activity grid buckets its
+    /// days by, so a grid day read as midnight to midnight UTC lists the runs that day counted.</summary>
+    public DateTimeOffset? From { get; init; }
+
+    /// <summary>Gets the end, excluded, of the range <c>[From, To)</c> the runs finished in; none leaves it open above. With
+    /// both set, <see cref="From"/> must come before it (<see cref="RunErrors.RangeInvalid"/>).</summary>
+    public DateTimeOffset? To { get; init; }
+
     /// <summary>Gets the <see cref="SourceRunPage.NextPageToken"/> of the previous page; none reads the first page.</summary>
     public string? PageToken { get; init; }
 
@@ -99,4 +108,19 @@ public static class RunErrors
             ["messageKey"] = PageTokenInvalidKey,
             ["problemExtensions"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["messageKey"] = PageTokenInvalidKey },
         });
+
+    /// <summary>Builds the <c>Validation</c> error of a <see cref="SourceRunQuery"/> whose <c>from</c> is not before its
+    /// <c>to</c>.</summary>
+    /// <returns>The error.</returns>
+    public static AppError RangeInvalid() => AppErrorFactory.Validation("The range's from must come before its to.");
+
+    /// <summary>Tells whether a query's range is empty or reversed: both ends set and <c>from</c> not before <c>to</c>.</summary>
+    /// <param name="query">The query.</param>
+    /// <returns>Whether every form refuses it with <see cref="RangeInvalid"/>.</returns>
+    public static bool IsRangeInvalid(SourceRunQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return query.From is { } from && query.To is { } to && from >= to;
+    }
 }

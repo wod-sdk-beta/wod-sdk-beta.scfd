@@ -79,7 +79,9 @@ public sealed class FakeSourceOverviewBroker(
             var state = !readable ? source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention
                 : health.PausedUntil is not null ? SourceHarvestState.NeedsAttention
                 : sourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? SourceHarvestState.Harvesting
-                : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed ? SourceHarvestState.NeedsAttention
+                : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
+                    || own.Any(pipeline => Stages(pipeline, source, sourceRuns, null, now).Any(SourceSummaryRules.NeedsAttention))
+                    ? SourceHarvestState.NeedsAttention
                 : sections.Any(section => section.Harvesting) ? SourceHarvestState.Healthy : SourceHarvestState.Idle;
             overviews.Add(new SourceOverviewModel
             {
@@ -136,14 +138,7 @@ public sealed class FakeSourceOverviewBroker(
         var sections = new List<SourceSummarySectionModel>();
         foreach (var pipeline in own)
         {
-            RunModel? Newest(WorkKind stage, IReadOnlySet<RunStatus> statuses) => sourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
-                && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
-
-            var stages = PipelineStageKinds.All
-                .Where(kind => StageAvailable(pipeline, source, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
-                .Select(kind => SourceSummaryRules.Stage(pipeline, kind, HarvestOf(Newest(kind, SourceSummaryRules.Finished)),
-                    HarvestOf(Newest(kind, SourceSummaryRules.Active)), waiting.GetValueOrDefault(pipeline.Id), now))
-                .ToList();
+            var stages = Stages(pipeline, source, sourceRuns, waiting.GetValueOrDefault(pipeline.Id), now);
 
             if (stages.Count == 0)
                 continue;
@@ -330,6 +325,20 @@ public sealed class FakeSourceOverviewBroker(
             health = health with { PausedUntil = pausedUntil, PauseReason = "Challenge" };
 
         return health with { ConsecutiveFailures = failed };
+    }
+
+    /// <summary>Builds a section's available stages from the source's runs, newest queued first, as the module does; the
+    /// summary's sections and the overview's state share it.</summary>
+    private static List<SourceStageSummaryModel> Stages(PipelineModel pipeline, SourceModel source, IReadOnlyList<RunModel> sourceRuns,
+        long? waiting, DateTimeOffset now)
+    {
+        RunModel? Newest(WorkKind stage, IReadOnlySet<RunStatus> statuses) => sourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
+            && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
+
+        return [.. PipelineStageKinds.All
+            .Where(kind => StageAvailable(pipeline, source, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
+            .Select(kind => SourceSummaryRules.Stage(pipeline, kind, HarvestOf(Newest(kind, SourceSummaryRules.Finished)),
+                HarvestOf(Newest(kind, SourceSummaryRules.Active)), waiting, now))];
     }
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and

@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
 
@@ -53,13 +54,8 @@ internal sealed partial class ModuleSourceOverviewBroker
         var sections = new List<SourceSummarySectionModel>();
         foreach (var pipeline in pipelines)
         {
-            var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
             var (pending, subscribers) = counts.GetValueOrDefault(pipeline.Id);
-            var stages = PipelineStageKinds.All
-                .Where(kind => PipelineStages.IsAvailable(pipeline, source, descriptor, catalog, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
-                .Select(kind => SourceSummaryRules.Stage(pipeline, kind, stageRuns.GetValueOrDefault((pipeline.Id, kind, false)),
-                    stageRuns.GetValueOrDefault((pipeline.Id, kind, true)), pending, now))
-                .ToList();
+            var stages = SectionStages(adapter, source, descriptor, pipeline, stageRuns, pending, now);
 
             if (stages.Count == 0)
                 continue;
@@ -81,8 +77,29 @@ internal sealed partial class ModuleSourceOverviewBroker
         });
     }
 
+    /// <summary>Builds a section's available stages from <see cref="StageRunsAsync"/>'s runs, in the console order. The
+    /// summary's sections and the overview's state share it, so a failed or overdue stage means the same in both.</summary>
+    /// <param name="adapter">The adapter serving the source, or null.</param>
+    /// <param name="source">The section's source.</param>
+    /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>
+    /// <param name="pipeline">The section's pipeline.</param>
+    /// <param name="stageRuns">Each stage's newest finished and active run.</param>
+    /// <param name="pending">The section's harvest backlog; none where only the stage's state matters.</param>
+    /// <param name="now">The clock's time.</param>
+    private static List<SourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, SourceModel source, AdapterDescriptor descriptor,
+        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourceHarvestModel> stageRuns,
+        long? pending, DateTimeOffset now)
+    {
+        var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
+
+        return [.. PipelineStageKinds.All
+            .Where(kind => PipelineStages.IsAvailable(pipeline, source, descriptor, catalog, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
+            .Select(kind => SourceSummaryRules.Stage(pipeline, kind, stageRuns.GetValueOrDefault((pipeline.Id, kind, false)),
+                stageRuns.GetValueOrDefault((pipeline.Id, kind, true)), pending, now))];
+    }
+
     /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
-    /// state, in one query.</summary>
+    /// state, in one query; the overview asks it once for every listed source's pipelines.</summary>
     private static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourceHarvestModel>> StageRunsAsync(
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {

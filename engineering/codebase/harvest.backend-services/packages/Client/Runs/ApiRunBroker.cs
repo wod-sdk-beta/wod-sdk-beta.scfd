@@ -31,11 +31,16 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = new List<string>(4);
+        var parameters = new List<string>(6);
         if (query.PipelineId is { } pipelineId)
             parameters.Add($"pipelineId={pipelineId:D}");
         if (query.NeedsAttention is { } needsAttention)
             parameters.Add(needsAttention ? "needsAttention=true" : "needsAttention=false");
+        // ISO-8601 in UTC, the exact instant: the route binds it back to the same moment.
+        if (query.From is { } from)
+            parameters.Add("from=" + Uri.EscapeDataString(from.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+        if (query.To is { } to)
+            parameters.Add("to=" + Uri.EscapeDataString(to.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
         if (!string.IsNullOrWhiteSpace(query.PageToken))
             parameters.Add("pageToken=" + Uri.EscapeDataString(query.PageToken));
         if (query.PageSize is { } pageSize)

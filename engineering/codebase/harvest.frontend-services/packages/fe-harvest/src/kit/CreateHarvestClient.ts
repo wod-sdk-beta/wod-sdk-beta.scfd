@@ -377,6 +377,8 @@ function sourceRunQuery(query: SourceRunQuery): Record<string, string> {
     Object.entries({
       pipelineId: query.pipelineId,
       needsAttention: query.needsAttention === undefined ? undefined : String(query.needsAttention),
+      from: query.from,
+      to: query.to,
       pageToken: query.pageToken,
       pageSize: query.pageSize === undefined ? undefined : String(query.pageSize),
     }).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ''),

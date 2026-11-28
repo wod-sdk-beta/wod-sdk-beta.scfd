@@ -56,6 +56,8 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <param name="sourceId">The source.</param>
     /// <param name="pipelineId">The pipeline whose runs to keep; none keeps every pipeline of the source.</param>
     /// <param name="needsAttention">Keep only the runs that need attention (<c>true</c>) or only the others (<c>false</c>).</param>
+    /// <param name="from">Keep the runs that finished at or after this ISO-8601 moment; with <paramref name="to"/>, before it.</param>
+    /// <param name="to">Keep the runs that finished before this ISO-8601 moment, excluded.</param>
     /// <param name="pageToken">The <c>nextPageToken</c> of the previous page; none reads the first page.</param>
     /// <param name="pageSize">The page size, clamped to 1–100; none takes 30.</param>
     /// <param name="ct">The token that cancels the request.</param>
@@ -63,10 +65,14 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<SourceRunPage>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListBySource(Guid sourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? needsAttention,
-        [FromQuery] string? pageToken, [FromQuery] int? pageSize, CancellationToken ct = default)
+        [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? pageToken, [FromQuery] int? pageSize,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var query = new SourceRunQuery { PipelineId = pipelineId, NeedsAttention = needsAttention, PageToken = pageToken, PageSize = pageSize };
+        var query = new SourceRunQuery
+        {
+            PipelineId = pipelineId, NeedsAttention = needsAttention, From = from, To = to, PageToken = pageToken, PageSize = pageSize,
+        };
         var result = await sender.SendAsync(new ListSourceRunsQuery(sourceId, query, resolvedCaller), ct);
 
         return result.Match<IActionResult>(

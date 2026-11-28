@@ -73,6 +73,23 @@ public static class SourceSummaryRules
         };
     }
 
+    /// <summary>Tells whether a stage's newest finished run failed, the danger <see cref="SourceAttentionKind.StageFailed"/>
+    /// item; a cancelled or interrupted run is a warning only and does not count.</summary>
+    /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
+    public static bool HasFailed(SourceStageSummaryModel stage)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return stage.LastRun?.Status == RunStatus.Failed;
+    }
+
+    /// <summary>Tells whether a stage makes its source need attention: its newest finished run failed
+    /// (<see cref="HasFailed"/>) or it is <see cref="SourceStageSummaryModel.Overdue"/> — the danger
+    /// <see cref="SourceAttentionKind.StageFailed"/> and the <see cref="SourceAttentionKind.StageOverdue"/> items. The
+    /// overview's <see cref="SourceOverviewModel.State"/> weighs it, so the two reads agree.</summary>
+    /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
+    public static bool NeedsAttention(SourceStageSummaryModel stage) => HasFailed(stage) || stage.Overdue;
+
     /// <summary>Finds what on a source needs the operator, most severe first, then newest <c>at</c> first (an item without
     /// one last); items that tie keep the order found: each section's stages, then the source's host and runs.</summary>
     /// <param name="sections">The summary's sections.</param>
@@ -112,7 +129,7 @@ public static class SourceSummaryRules
                     found.Add(new SourceAttentionModel
                     {
                         Kind = SourceAttentionKind.StageFailed,
-                        Severity = last.Status == RunStatus.Failed ? SourceAttentionSeverity.Danger : SourceAttentionSeverity.Warning,
+                        Severity = HasFailed(stage) ? SourceAttentionSeverity.Danger : SourceAttentionSeverity.Warning,
                         PipelineId = section.PipelineId, StageKind = stage.Kind, At = last.At,
                     });
                 if (stage.Overdue)

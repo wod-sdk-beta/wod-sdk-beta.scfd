@@ -207,6 +207,70 @@ public abstract class RunBrokerConformance
             .Which.QueuedAtUtc.Should().Be(SeedStart);
     }
 
+    /// <summary>A range keeps the runs that finished in <c>[from, to)</c>, by the finish time the activity grid counts its
+    /// days by — a run queued the evening before counts on the day it finished, an active run on none — and pages, totals
+    /// and filters inside it; counts stay the whole history, and a range whose <c>from</c> is not before its <c>to</c> is
+    /// refused.</summary>
+    [Fact]
+    public async Task ListBySource_ShouldKeepTheRunsThatFinishedInTheRange_ByTheGridsFinishTime()
+    {
+        var context = await SourceContextAsync(2);
+        var day = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
+        Guid first = context.Pipelines[0], second = context.Pipelines[1];
+        // Seed finishes 30 s after its queue time.
+        var overnight = Seed(context, first, day.AddSeconds(-15), RunStatus.Completed, RunReason.Exhausted);
+        var morning = Seed(context, first, day.AddHours(10), RunStatus.Completed, RunReason.Exhausted);
+        var failed = Seed(context, first, day.AddHours(11), RunStatus.Failed, RunReason.ExecutionFailed);
+        var other = Seed(context, second, day.AddHours(12), RunStatus.Partial, RunReason.PageLimit);
+        var late = Seed(context, first, day.AddDays(1).AddSeconds(-15), RunStatus.Completed, RunReason.Exhausted);
+        var before = Seed(context, second, day.AddHours(-12), RunStatus.Completed, RunReason.Exhausted);
+        var queued = Seed(context, second, day.AddHours(13), RunStatus.Queued, null);
+        RunModel[] seeds = [overnight, morning, failed, other, late, before, queued];
+        await SeedRunsAsync(seeds);
+
+        async Task<SourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
+            string? pageToken = null, int? size = null) => Value(await Runs.ListBySourceAsync(context.Source, new SourceRunQuery
+            {
+                From = start, To = end, NeedsAttention = attention, PipelineId = pipeline, PageToken = pageToken,
+                PageSize = size ?? SourceRunQuery.MaxPageSize,
+            }));
+        static Guid[] Newest(params RunModel[] runs) =>
+            [.. runs.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
+
+        var dayPage = await ReadAsync(day, day.AddDays(1));
+        dayPage.Items.Select(run => run.Id).Should().Equal(Newest(overnight, morning, failed, other));
+        dayPage.TotalCount.Should().Be(4);
+        dayPage.Counts.All.Should().Be(seeds.Length, "counts never follow the filters");
+
+        (await ReadAsync(day, day.AddDays(1), attention: true)).Items.Select(run => run.Id).Should().Equal(failed.Id);
+        (await ReadAsync(day, day.AddDays(1), attention: true)).TotalCount.Should().Be(1);
+        var section = await ReadAsync(day, day.AddDays(1), pipeline: second);
+        section.Items.Select(run => run.Id).Should().Equal(other.Id);
+        section.TotalCount.Should().Be(1);
+
+        var read = new List<Guid>();
+        string? token = null;
+        do
+        {
+            var page = await ReadAsync(day, day.AddDays(1), pageToken: token, size: 3);
+            page.TotalCount.Should().Be(4);
+            read.AddRange(page.Items.Select(run => run.Id));
+            token = page.NextPageToken;
+        }
+        while (token is not null && read.Count <= seeds.Length);
+        read.Should().Equal(dayPage.Items.Select(run => run.Id), "the token pages inside the range");
+
+        (await ReadAsync(day, null)).Items.Select(run => run.Id).Should().Equal(Newest(overnight, morning, failed, other, late));
+        (await ReadAsync(null, day.AddDays(1))).Items.Select(run => run.Id).Should().Equal(Newest(overnight, morning, failed, other, before));
+        (await ReadAsync(day.ToOffset(TimeSpan.FromHours(5)), day.AddDays(1).ToOffset(TimeSpan.FromHours(5)))).TotalCount
+            .Should().Be(4, "a range names instants, whatever their offset");
+        (await ReadAsync(null, null)).TotalCount.Should().Be(seeds.Length, "no range keeps the active run too");
+
+        foreach (var (start, end) in new[] { (day, day), (day.AddDays(1), day) })
+            Error(await Runs.ListBySourceAsync(context.Source, new SourceRunQuery { From = start, To = end })).Type
+                .Should().Be(AppErrorType.Validation, $"{start:O} to {end:O}");
+    }
+
     /// <summary>Repeated starts join an active run while inspection preserves its queued state.</summary>
     [Fact]
     public async Task Start_ShouldJoinAnActiveRun_WithoutExecutingIt()

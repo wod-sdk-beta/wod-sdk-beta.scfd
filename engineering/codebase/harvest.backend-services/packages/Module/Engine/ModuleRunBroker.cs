@@ -87,13 +87,38 @@ internal sealed class ModuleRunBroker(
     /// <summary>Holds one keyset page of a source's runs, one more than <c>@take</c> asked for so the extra row tells a next
     /// page exists. Each pipeline reads its own newest runs through <c>ix_harvest_runs_pipeline_keyset</c>, so a page costs
     /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
-    internal const string SourceRunPageSql = $"""
+    internal static readonly string SourceRunPageSql = SourceRunPage(ranged: false);
+
+    /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.
+    /// <c>ix_harvest_runs_pipeline_finished</c> serves the range per pipeline.</summary>
+    internal static readonly string SourceRunRangePageSql = SourceRunPage(ranged: true);
+
+    /// <summary>Holds the range predicate of <see cref="SourceRunQuery.From"/> and <see cref="SourceRunQuery.To"/> on
+    /// <c>finished_at</c>, the column the summary's activity grid buckets its days by; an active run has none and drops out.</summary>
+    private const string RunRangeSql =
+        "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
+
+    /// <summary>Counts a source's runs that finished in <c>[@from, @to)</c> under the page's pipeline and attention filters:
+    /// a ranged page's total. <c>ix_harvest_runs_pipeline_finished</c> answers it, its included status and reason deciding
+    /// attention.</summary>
+    internal const string SourceRunRangeCountSql = $"""
+        SELECT coalesce(sum(c.n), 0)::int
+        FROM scfd.pipelines p
+        CROSS JOIN LATERAL (
+            SELECT count(*) AS n
+            FROM scfd.runs
+            WHERE pipeline_id = p.id AND {RunRangeSql}
+              AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)) c
+        WHERE p.source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        """;
+
+    private static string SourceRunPage(bool ranged) => $"""
         SELECT r.*
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
             SELECT {EngineSql.RunColumns}
             FROM scfd.runs
-            WHERE pipeline_id = p.id
+            WHERE pipeline_id = p.id{(ranged ? " AND " + RunRangeSql : "")}
               AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)
               AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
             ORDER BY queued_at DESC, id DESC
@@ -131,6 +156,12 @@ internal sealed class ModuleRunBroker(
             after = (queuedAt.ToUniversalTime(), runId);
         }
 
+        if (RunErrors.IsRangeInvalid(query))
+            return Result<SourceRunPage>.Fail(RunErrors.RangeInvalid());
+
+        bool ranged = query.From is not null || query.To is not null;
+        // The store takes timestamptz parameters in UTC only.
+        DateTimeOffset? from = query.From?.ToUniversalTime(), to = query.To?.ToUniversalTime();
         int size = PageSizeMapper.Clamp(query.PageSize ?? SourceRunQuery.DefaultPageSize, SourceRunQuery.MaxPageSize);
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var pipelines = new List<SourceRunPipelineCount>();
@@ -142,13 +173,21 @@ internal sealed class ModuleRunBroker(
         }
 
         var runs = new List<RunModel>(size + 1);
-        await using (NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunPageSql,
+        await using (NpgsqlCommand command = EngineSql.Command(connection, null, ranged ? SourceRunRangePageSql : SourceRunPageSql,
             ("source", sourceId), ("pipeline", query.PipelineId), ("attention", query.NeedsAttention),
-            ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1)))
+            ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1), ("from", from), ("to", to)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
                 runs.Add(EngineSql.Run(reader));
+        }
+
+        int? rangedTotal = null;
+        if (ranged)
+        {
+            await using NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunRangeCountSql, ("source", sourceId),
+                ("pipeline", query.PipelineId), ("attention", query.NeedsAttention), ("from", from), ("to", to));
+            rangedTotal = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }
 
         string? next = null;
@@ -160,7 +199,8 @@ internal sealed class ModuleRunBroker(
 
         var counts = SourceRunCounts.Of(pipelines);
 
-        return Result<SourceRunPage>.Ok(new SourceRunPage(runs, size, next, counts.Matching(query.PipelineId, query.NeedsAttention), counts));
+        return Result<SourceRunPage>.Ok(new SourceRunPage(runs, size, next,
+            rangedTotal ?? counts.Matching(query.PipelineId, query.NeedsAttention), counts));
     }
 
     public async Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)

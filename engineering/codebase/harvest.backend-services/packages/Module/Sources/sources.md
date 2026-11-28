@@ -12,7 +12,11 @@ implementation. Source groups and display names are the registry's (`Registratio
 - Owns: no table; it reads the lanes' tables, one query per table for the whole container.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `harvesting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
-  or lane) or the last capture run failed; else `healthy` when a section harvests; else `idle` (`SourceOverviewRules`).
+  or lane), the last collection or processing run failed, or a section stage needs attention
+  (`SourceSummaryRules.NeedsAttention`: its newest finished run failed, or it is scheduled and overdue — the summary's
+  danger `stageFailed` and its `stageOverdue` items); else `healthy` when a section harvests; else `idle`
+  (`SourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
+  read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
 - A section harvests when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
   are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section harvests.
 - `lastHarvest` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any

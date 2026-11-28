@@ -10,6 +10,14 @@ export interface SourceRunQuery {
   readonly pipelineId?: string;
   /** `true` keeps the runs that need attention, `false` the others; absent keeps both. */
   readonly needsAttention?: boolean;
+  /**
+   * The ISO-8601 instant the half-open range `[from, to)` starts at: keeps the runs that finished at or after it, by
+   * `finishedAtUtc`, the time the summary's activity grid buckets its days by. Absent leaves the range open below; either
+   * end keeps finished runs only.
+   */
+  readonly from?: string;
+  /** The ISO-8601 instant the range `[from, to)` ends before, excluded; must follow `from` when both are set. */
+  readonly to?: string;
   /** The `nextPageToken` of the previous page; absent reads the first page. */
   readonly pageToken?: string;
   /** The page size, clamped by the server to 1–`SourceRunLimits.max`; absent takes `SourceRunLimits.default`. */

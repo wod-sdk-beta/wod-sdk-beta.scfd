@@ -112,6 +112,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         if (!string.IsNullOrWhiteSpace(query.PageToken)
             && !PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out _))
             return Result<SourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+        if (RunErrors.IsRangeInvalid(query))
+            return Result<SourceRunPage>.Fail(RunErrors.RangeInvalid());
 
         Guid[] pipelines = await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? [.. all.Where(pipeline => pipeline.SourceId == sourceId).Select(pipeline => pipeline.Id).Order()]
@@ -122,8 +124,12 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
 
         var counts = SourceRunCounts.Of([.. pipelines.Select(pipeline => new SourceRunPipelineCount(pipeline,
             history.Count(run => run.PipelineId == pipeline), history.Count(run => run.PipelineId == pipeline && run.NeedsAttention)))]);
+        // A range keeps the runs that finished in [From, To), as the summary's activity grid counts its days.
+        bool ranged = query.From is not null || query.To is not null;
         var matching = history.Where(run => (query.PipelineId is not { } pipelineId || run.PipelineId == pipelineId)
-            && (query.NeedsAttention is not { } needsAttention || run.NeedsAttention == needsAttention));
+            && (query.NeedsAttention is not { } needsAttention || run.NeedsAttention == needsAttention)
+            && (!ranged || run.FinishedAtUtc is { } finished && (query.From is not { } from || finished >= from)
+                && (query.To is not { } to || finished < to))).ToList();
         var request = new TokenPageApiRequest
         {
             PageToken = query.PageToken,
@@ -132,7 +138,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: SourceRunQuery.MaxPageSize);
 
         return Result<SourceRunPage>.Ok(new SourceRunPage(page.Items, page.PageSize, page.NextPageToken,
-            counts.Matching(query.PipelineId, query.NeedsAttention), counts));
+            ranged ? matching.Count : counts.Matching(query.PipelineId, query.NeedsAttention), counts));
     }
 
     /// <summary>Adds runs to the history as a worker would have left them — finished, failed or partial, at their own queue

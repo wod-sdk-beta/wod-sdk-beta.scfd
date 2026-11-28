@@ -20,7 +20,7 @@ public sealed class SourceOverviewRulesTests
     public void State_ShouldNeedAttention_WhenTheHostIsPausedEvenWithARunQueuedBehindThePause()
     {
         var state = SourceOverviewRules.State(true, Calm with { PausedUntil = Now.AddHours(1), ConsecutiveFailures = 9 },
-            Harvest(RunStatus.Failed), [Section(harvesting: true)]);
+            Harvest(RunStatus.Failed), [Section(harvesting: true)], [Stage(RunStatus.Failed, overdue: true)]);
 
         state.Should().Be(SourceHarvestState.NeedsAttention);
     }
@@ -30,7 +30,7 @@ public sealed class SourceOverviewRulesTests
     [InlineData(9, RunStatus.Failed)]
     public void State_ShouldBeHarvesting_WhenARunIsActiveAndTheHostIsNotPaused(int failures, RunStatus last)
     {
-        var state = SourceOverviewRules.State(true, Calm with { ConsecutiveFailures = failures }, Harvest(last), []);
+        var state = SourceOverviewRules.State(true, Calm with { ConsecutiveFailures = failures }, Harvest(last), [], [Stage(last, overdue: true)]);
 
         state.Should().Be(SourceHarvestState.Harvesting);
     }
@@ -43,7 +43,7 @@ public sealed class SourceOverviewRulesTests
     {
         var health = Calm with { PausedUntil = paused ? Now.AddMinutes(5) : null, ConsecutiveFailures = failures };
 
-        SourceOverviewRules.State(false, health, Harvest(last), [Section(harvesting: true)]).Should().Be(SourceHarvestState.NeedsAttention);
+        SourceOverviewRules.State(false, health, Harvest(last), [Section(harvesting: true)], []).Should().Be(SourceHarvestState.NeedsAttention);
     }
 
     [Fact]
@@ -51,10 +51,23 @@ public sealed class SourceOverviewRulesTests
     {
         var partial = Harvest(RunStatus.Partial);
 
-        SourceOverviewRules.State(false, Calm with { ConsecutiveFailures = 2 }, partial, [Section(false), Section(true)])
+        SourceOverviewRules.State(false, Calm with { ConsecutiveFailures = 2 }, partial, [Section(false), Section(true)], [])
             .Should().Be(SourceHarvestState.Healthy);
-        SourceOverviewRules.State(false, Calm, partial, [Section(false)]).Should().Be(SourceHarvestState.Idle);
-        SourceOverviewRules.State(false, Calm, null, []).Should().Be(SourceHarvestState.Idle);
+        SourceOverviewRules.State(false, Calm, partial, [Section(false)], []).Should().Be(SourceHarvestState.Idle);
+        SourceOverviewRules.State(false, Calm, null, [], []).Should().Be(SourceHarvestState.Idle);
+    }
+
+    [Fact]
+    public void State_ShouldNeedAttention_WhenAStageFailedOrIsOverdue_ButNotWhenItWasCancelledOrInterrupted()
+    {
+        var partial = Harvest(RunStatus.Partial);
+
+        SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Completed), Stage(RunStatus.Failed)])
+            .Should().Be(SourceHarvestState.NeedsAttention);
+        SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(null, overdue: true)])
+            .Should().Be(SourceHarvestState.NeedsAttention);
+        SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Cancelled), Stage(RunStatus.Interrupted), Stage(null)])
+            .Should().Be(SourceHarvestState.Healthy);
     }
 
     [Fact]
@@ -176,6 +189,12 @@ public sealed class SourceOverviewRulesTests
     private static SourceHarvestModel Harvest(RunStatus status) => new()
     {
         RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now, Status = status, NewPosts = 4, Found = 23,
+    };
+
+    private static SourceStageSummaryModel Stage(RunStatus? last, bool overdue = false) => new()
+    {
+        Kind = WorkKind.Harvest, Mode = SourceStageMode.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
+        LastRun = last is { } status ? Harvest(status) : null, Overdue = overdue,
     };
 
     private static SourceSectionModel Section(bool harvesting) => new()
