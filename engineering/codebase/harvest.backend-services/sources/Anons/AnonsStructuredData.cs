@@ -12,11 +12,13 @@ internal static class AnonsStructuredData
             try
             {
                 using JsonDocument data = JsonDocument.Parse(script.TextContent, new JsonDocumentOptions { MaxDepth = 64 });
+
                 if (FindEvent(data.RootElement) is { } node)
                     return node.Clone();
             }
             catch (JsonException) { /* Other metadata blocks can still contain a valid Event. */ }
         }
+
         return null;
     }
 
@@ -40,6 +42,7 @@ internal static class AnonsStructuredData
             if (node.TryGetProperty("@graph", out JsonElement graph))
                 return FindEvent(graph);
         }
+
         return null;
     }
 }

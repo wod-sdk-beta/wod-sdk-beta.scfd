@@ -61,22 +61,30 @@ internal static class DiscoveryStore
         {
             if (!RunPlanner.InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
+
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
+
             if (role != StepRole.Detail)
                 continue;
+
             anyNew |= await StoreListingAsync(connection, transaction, item, target, Address(target.Target), now, ct);
             found++;
         }
+
         if (frozen.Stage?.Walk == DiscoveryWalk.New && !anyNew)
             return (found, pageLimit);
+
         foreach (var target in next)
         {
             if (!RunPlanner.InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
+
             string address = Address(target.Target);
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
+
             if (role != StepRole.Enumerate)
                 continue;
+
             int added = await EngineSql.ExecuteAsync(connection, transaction, """
                 INSERT INTO harvest_catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
@@ -86,6 +94,7 @@ internal static class DiscoveryStore
                 pageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
                     target with { Target = address }, now, ct) == RunPlanner.EnqueueResult.PageLimit;
         }
+
         return (found, pageLimit);
     }
 
@@ -139,6 +148,7 @@ internal static class DiscoveryStore
             ("pipeline", item.PipelineId), ("external", externalKey), ("url", address), ("catalog", item.Target), ("now", now),
             ("title", observation?.Title), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
             ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", observation?.NativeFields?.GetRawText()));
+
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
@@ -187,6 +197,7 @@ internal static class DiscoveryStore
                   AND d.next_detail_at<=@now AND NOT EXISTS (
                     SELECT 1 FROM harvest_runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
             """, ("pipeline", pipeline.Id), ("container", pipeline.ContainerId), ("source", source.Id), ("now", now));
+
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
@@ -196,6 +207,7 @@ internal static class DiscoveryStore
         if (item.Payload is not { } payload
             || !payload.TryGetProperty("discoveryId", out var discovered) || !discovered.TryGetGuid(out var id))
             return Task.FromResult(0);
+
         long revision = payload.GetProperty("revision").GetInt64();
         string state = outcome switch
         {

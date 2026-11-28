@@ -21,6 +21,7 @@ internal sealed class StepTrace(
         int index = operations.Count;
         operations.Add(new(key, clock.GetUtcNow()));
         await PublishAsync();
+
         return index;
     }
 
@@ -34,6 +35,7 @@ internal sealed class StepTrace(
     {
         int index = await BeginAsync(key);
         T value;
+
         try
         {
             value = await execute();
@@ -45,7 +47,9 @@ internal sealed class StepTrace(
             await PublishAsync();
             throw;
         }
+
         await PublishAsync();
+
         return value;
     }
 

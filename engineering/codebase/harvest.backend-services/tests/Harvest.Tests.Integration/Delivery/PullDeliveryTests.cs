@@ -25,15 +25,22 @@ public sealed class PullDeliveryTests
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, changed, PostStoreTests.Envelope("Updated", changed.ContentProjection)));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.HasMore, limit: 1);
+
         page.HasMore.Should().BeTrue(); page.Data.Should().ContainSingle();
         page.Data[0].Revision.Should().Be(1);
         page.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("First");
+
         var second = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1, page.Next, limit: 1);
+
         second.Data[0].Revision.Should().Be(2);
         second.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Updated");
+
         var replay = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, limit: 1));
+
         replay.Data[0].EventId.Should().Be(page.Data[0].EventId);
+
         var empty = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, second.Next));
+
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
     }
 
@@ -94,7 +101,9 @@ public sealed class PullDeliveryTests
         }
 
         var waiting = PostHost.Value(await host.Delivery.PullAsync(subscription.Id));
+
         waiting.Data.Should().BeEmpty();
+
         await earlierTransaction.CommitAsync();
         var resumed = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 2, waiting.Next);
 
@@ -127,7 +136,9 @@ public sealed class PullDeliveryTests
 
         first.Data.Should().ContainSingle(); first.Data[0].Revision.Should().Be(1);
         first.Data[0].ItemId.Should().Be("transaction-9");
+
         var second = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, first.Next, limit: 1));
+
         second.Data.Should().ContainSingle(); second.Data[0].Revision.Should().Be(2);
         second.Data[0].ItemId.Should().Be("transaction-10");
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id, second.Next)).Data.Should().BeEmpty();

@@ -18,20 +18,27 @@ internal static class HarvestDataHttp
             using var request = new HttpRequestMessage(method, path);
             if (body is not null) request.Content = JsonContent.Create(body, body.GetType(), options: JsonOptionsConstants.Default);
             using var response = await http.SendAsync(request, ct);
+
             if (response.IsSuccessStatusCode)
             {
                 if (unwrapped)
                 {
                     var value = await response.Content.ReadFromJsonAsync<T>(JsonOptionsConstants.Default, ct);
+
                     return value is null ? Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data.")) : Result<T>.Ok(value);
                 }
+
                 var envelope = await response.Content.ReadFromJsonAsync<DataEnvelope<T>>(JsonOptionsConstants.Default, ct);
+
                 return envelope is { Data: { } data } ? Result<T>.Ok(data)
                     : Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data."));
             }
+
             ProblemBody? problem = null;
+
             try { problem = await response.Content.ReadFromJsonAsync<ProblemBody>(JsonOptionsConstants.Default, ct); }
             catch (JsonException) { }
+
             var message = problem?.Detail ?? problem?.Title ?? $"The Harvest service answered {(int)response.StatusCode}.";
             return Result<T>.Fail(response.StatusCode switch
             {

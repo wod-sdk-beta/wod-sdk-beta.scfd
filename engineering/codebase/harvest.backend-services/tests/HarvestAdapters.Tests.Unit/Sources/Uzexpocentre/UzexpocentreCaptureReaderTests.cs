@@ -171,6 +171,7 @@ public sealed class UzexpocentreCaptureReaderTests
             RequestUrl = new Uri(Calendar), FinalUrl = new Uri(Calendar), StatusCode = 200, ContentType = "text/html",
             Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
         });
+
         return result is Result<CaptureReadResult>.Success success ? success.Value
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }

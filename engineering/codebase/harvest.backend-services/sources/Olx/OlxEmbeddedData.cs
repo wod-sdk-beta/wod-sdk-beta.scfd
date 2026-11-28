@@ -13,21 +13,27 @@ internal static class OlxEmbeddedData
         {
             string source = script.TextContent;
             int marker = source.IndexOf("window.__PRERENDERED_STATE__", StringComparison.Ordinal);
+
             if (marker < 0) continue;
+
             int equals = source.IndexOf('=', marker);
+
             if (equals < 0) continue;
+
             try
             {
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(source[(equals + 1)..].TrimStart()), new() { MaxDepth = 64 });
                 using JsonDocument literal = JsonDocument.ParseValue(ref reader);
                 using JsonDocument state = JsonDocument.Parse(literal.RootElement.ValueKind == JsonValueKind.String
                     ? literal.RootElement.GetString()! : literal.RootElement.GetRawText(), new() { MaxDepth = 64 });
+
                 if (state.RootElement.ValueKind == JsonValueKind.Object && state.RootElement.TryGetProperty("ad", out JsonElement holder)
                     && holder.ValueKind == JsonValueKind.Object && holder.TryGetProperty("ad", out JsonElement ad) && ad.ValueKind == JsonValueKind.Object)
                     return ad.Clone();
             }
             catch (JsonException) { /* An optional hydration shape must not prevent DOM/JSON-LD extraction. */ }
         }
+
         return null;
     }
 
@@ -41,20 +47,25 @@ internal static class OlxEmbeddedData
                 foreach (JsonElement node in Nodes(json.RootElement))
                 {
                     if (!ProductType(node)) continue;
+
                     string? url = Text(node, "url");
+
                     if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out Uri? identity)
                         || OlxUrls.AdKey(identity) != externalKey)) continue;
+
                     return node.Clone();
                 }
             }
             catch (JsonException) { /* Visible listing fields can survive malformed optional metadata. */ }
         }
+
         return null;
     }
 
     internal static string? Text(JsonElement? node, string property)
     {
         if (node is not { ValueKind: JsonValueKind.Object } value || !value.TryGetProperty(property, out JsonElement item)) return null;
+
         return item.ValueKind is JsonValueKind.String ? item.GetString()
             : item.ValueKind is JsonValueKind.Number ? item.GetRawText() : null;
     }
@@ -62,6 +73,7 @@ internal static class OlxEmbeddedData
     private static bool ProductType(JsonElement node)
     {
         if (!node.TryGetProperty("@type", out JsonElement type)) return false;
+
         return type.ValueKind == JsonValueKind.String && type.GetString() == "Product"
             || type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(value => value.ValueKind == JsonValueKind.String && value.GetString() == "Product");
     }

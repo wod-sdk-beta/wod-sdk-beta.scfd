@@ -253,6 +253,7 @@ public sealed class FetchTransportTests
             message.Headers.TryAddWithoutValidation("Authorization", "Bearer test-only");
             message.Options.Set(HarvestFetchMetadata.RequestKey, Request() with { RobotsPolicy = RobotsPolicy.Obey });
             using var reply = await client.SendAsync(message);
+
             reply.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
@@ -323,13 +324,17 @@ public sealed class FetchTransportTests
     {
         var factory = new DirectFetchTransportFactory(new NamedClients(new FetchTestHost.ScriptedTransport()));
         await using var secure = await factory.AcquireAsync(new Uri("https://example.com/event"));
+
         secure.Allows(new Uri("https://example.com/final")).Should().BeTrue();
         foreach (var url in new[] { "https://example.com:8443/final", "https://other.example/final", "http://example.com/final", "https://user:password@example.com/final" })
             secure.Allows(new Uri(url)).Should().BeFalse();
         await using var plain = await factory.AcquireAsync(new Uri("http://example.com/event"));
+
         plain.Allows(new Uri("https://example.com/final")).Should().BeTrue();
         plain.Allows(new Uri("https://example.com:8443/final")).Should().BeFalse();
+
         await using var nonstandard = await factory.AcquireAsync(new Uri("http://example.com:8080/event"));
+
         nonstandard.Allows(new Uri("https://example.com/final")).Should().BeFalse();
     }
 
@@ -368,7 +373,9 @@ public sealed class FetchTransportTests
         public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default)
         {
             Acquisitions++;
+
             if (AcquisitionFailure is { } failure) throw failure;
+
             var route = new Route(new HttpClient(handler, disposeHandler: false), destination, IsPrivate, SessionCookies ?? runCookies, AllowDestination,
                 CachesRobots, RouteKey);
             Leases.Add(route);

@@ -15,6 +15,7 @@ public static class DeliveryTagFilter
     public static bool Matches(string key, PostEnvelope post)
     {
         if (!IsValid(key)) return false;
+
         string tag = key[Prefix.Length..].Trim();
         return post.Tags?.Any(value => string.Equals(value?.Tag, tag, StringComparison.OrdinalIgnoreCase)) == true
             || post.SourceTags?.Any(value => string.Equals(value, tag, StringComparison.OrdinalIgnoreCase)) == true;

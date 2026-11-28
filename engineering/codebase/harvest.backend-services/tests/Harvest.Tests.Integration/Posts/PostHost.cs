@@ -46,6 +46,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
             ContainerId = host.ContainerId, SourceId = host.SourceId,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
+
         return host;
     }
 
@@ -62,6 +63,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
@@ -71,7 +73,9 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         while (true)
         {
             var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+
             await Task.Delay(50);
         }
     }

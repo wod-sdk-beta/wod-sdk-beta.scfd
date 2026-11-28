@@ -31,7 +31,9 @@ internal static class DeliveryMediaFiles
                 urls.UnionWith(wanted);
             }
         var files = new Dictionary<(Guid, string), Guid>();
+
         if (posts.Count == 0) return files;
+
         await using var command = PostSql.Command(connection, null, """
             SELECT DISTINCT ON (l.post_id,a.origin_url) l.post_id,a.origin_url,a.file_id
             FROM harvest_subscriptions s
@@ -43,6 +45,7 @@ internal static class DeliveryMediaFiles
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             files[(reader.GetGuid(0), reader.GetString(1))] = reader.GetGuid(2);
+
         return files;
     }
 
@@ -54,12 +57,14 @@ internal static class DeliveryMediaFiles
     {
         if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array)
             return null;
+
         var changed = false;
         var items = new List<Dictionary<string, JsonElement>>();
         foreach (var item in media.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object)
                 return null;
+
             var values = item.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
             if (IsPending(item, out var url) && files.TryGetValue((postId, url), out var file))
             {
@@ -68,7 +73,9 @@ internal static class DeliveryMediaFiles
             }
             items.Add(values);
         }
+
         if (!changed) return null;
+
         var rebuilt = data.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
         rebuilt["media"] = JsonSerializer.SerializeToElement(items);
         return JsonSerializer.SerializeToElement(rebuilt);
@@ -79,6 +86,7 @@ internal static class DeliveryMediaFiles
     {
         if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array)
             yield break;
+
         foreach (var item in media.EnumerateArray())
             if (item.ValueKind == JsonValueKind.Object && IsPending(item, out var url))
                 yield return url;
@@ -88,12 +96,14 @@ internal static class DeliveryMediaFiles
     private static bool IsPending(JsonElement item, out string url)
     {
         url = string.Empty;
+
         if (!item.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String
             || !string.Equals(kind.GetString(), "image", StringComparison.OrdinalIgnoreCase)
             || !item.TryGetProperty("url", out var source) || source.ValueKind != JsonValueKind.String
             || source.GetString() is not { Length: > 0 } text
             || item.TryGetProperty(FileRefKey, out var existing) && existing.ValueKind is not JsonValueKind.Null)
             return false;
+
         url = text;
         return true;
     }

@@ -60,6 +60,7 @@ public sealed class HarvestIntegrationOptions
             return false;
 
         bool hasInlineOlx = !string.IsNullOrWhiteSpace(OlxProxy?.Server);
+
         if (hasInlineOlx && (!Enabled || !SafeOutboundProxy.TryParseEndpoint(OlxProxy!.Server, out _)))
             return false;
         if (!string.IsNullOrWhiteSpace(OlxProxyProfile)

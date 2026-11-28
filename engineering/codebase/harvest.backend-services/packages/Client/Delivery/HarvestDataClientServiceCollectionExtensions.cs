@@ -13,6 +13,7 @@ public static class HarvestDataClientServiceCollectionExtensions
     public static IServiceCollection AddHarvestDataClient(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         services.AddHttpClient<IPostBroker, ApiPostBroker>(HarvestHttp.Configure).WithCredentials();
         services.AddHttpClient<IPostProcessingBroker, ApiPostProcessingBroker>(HarvestHttp.Configure).WithCredentials();
         services.AddHttpClient<IDeliveryBroker, ApiDeliveryBroker>(HarvestHttp.Configure).WithCredentials();

@@ -30,8 +30,10 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         var selector = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events")));
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
+
         (await host.PullUntilAsync(channel.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle();
         (await host.PullUntilAsync(selector.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle();
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
 
         await ExtractedAsync(host, saved.Post.Id, ":x1");
@@ -45,6 +47,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         foreach (var id in new[] { channel.Id, selector.Id })
         {
             var page = await host.PullUntilAsync(id, page => page.Data.Count >= 2);
+
             page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostExtracted);
         }
     }
@@ -60,7 +63,9 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             PostStoreTests.Capture(host, "run", "A marathon."), Tagged("A marathon", "A marathon.", SportsTags)));
         var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { Backfill = BackfillMode.None }));
+
         (await host.PullUntilAsync(old.Id, page => page.Data.Count >= 2)).Data.Should().HaveCount(2, "the channel holds both posts");
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         var request = new SelectorAdoptRequest { IntoSubscriptionId = into.Id, FromSubscriptionIds = [old.Id] };
 

@@ -42,11 +42,13 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             return Invalid("Use the public HATA apartment rental catalog or a listing detail page.");
 
         string? id = ListingId(document.FinalUrl);
+
         if (id != ListingId(document.RequestUrl) || CatalogPage(document.RequestUrl) != CatalogPage(document.FinalUrl))
             return Invalid("HATA redirected to another listing or catalog page.");
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(
             Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
+
         return id is null ? Discover(document.FinalUrl, html) : ReadListing(document, html, id);
     }
 
@@ -58,8 +60,10 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         {
             if (Resolve(page, anchor.GetAttribute("href")) is not { } url || ListingId(url) is not { } id || !seen.Add(id))
                 continue;
+
             discovered.Add(new() { Url = url.AbsoluteUri, ExternalKey = id });
         }
+
         if (discovered.Count == 0)
             return Invalid("The HATA catalog response contains no identifiable rental cards.");
 
@@ -81,6 +85,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         JsonElement address = Property(apartment, "address");
         string? city = Scalar(address, "addressLocality");
         Uri? url = Resolve(document.FinalUrl, Scalar(listing, "url"));
+
         if (url is null || ListingId(url) != id || Scalar(apartment, "@type") != "Apartment"
             || city is not ("Ташкент" or "Tashkent" or "Toshkent") || !HasRentalBreadcrumb(document.FinalUrl, nodes)
             || Scalar(listing, "name") is not { } title)
@@ -176,7 +181,9 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             ["Тип объекта"] = "Квартира",
         };
         IElement? grid = Heading(html, "Характеристики")?.NextElementSibling;
+
         if (grid is null) return values;
+
         foreach (IElement pair in grid.Children)
         {
             string? label = pair.FirstElementChild?.TextContent.Trim();
@@ -184,6 +191,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             if (!string.IsNullOrEmpty(label) && !string.IsNullOrEmpty(value))
                 values.TryAdd(label, value);
         }
+
         return values;
     }
 
@@ -210,6 +218,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
     {
         if (url.AbsolutePath != HataSourceAdapter.CatalogPath) return null;
         if (url.Query.Length == 0) return 1;
+
         return url.Query.StartsWith("?page=", StringComparison.Ordinal)
             && int.TryParse(url.Query.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int page) && page > 0
             ? page : null;
@@ -219,9 +228,12 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
     {
         if (url.Query.Length != 0 || url.Segments.Length != 4 || !url.AbsolutePath.StartsWith(ListingPath, StringComparison.Ordinal))
             return null;
+
         ReadOnlySpan<char> slug = url.Segments[3];
         int separator = slug.LastIndexOf('-');
+
         if (separator <= 0) return null;
+
         ReadOnlySpan<char> id = slug[(separator + 1)..];
         return long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out long number) && number > 0
             ? number.ToString(CultureInfo.InvariantCulture) : null;

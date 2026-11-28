@@ -45,6 +45,7 @@ public sealed class EntityReadTests
         (hit.Posts, hit.Sources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
 
         var year = (await host.Reads().ListPostsAsync(host.ContainerId, entityId, 2026)).ValueOrThrow();
+
         year.Data.Select(post => post.PostId).Should().BeEquivalentTo([second, third]);
         year.Data.Select(post => post.Source).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
         year.Data.Should().OnlyContain(post => post.Year == 2026 && post.Role == EntityRoles.Announcement && post.OccurrenceId != null);
@@ -53,6 +54,7 @@ public sealed class EntityReadTests
         (await host.Reads().ListPostsAsync(host.ContainerId, entityId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
 
         var timeline = (await host.Reads().GetAsync(host.ContainerId, entityId)).ValueOrThrow();
+
         timeline.Years.Select(item => (item.Year, item.Posts, item.Occurrences.Count)).Should().Equal((2025, 1L, 1), (2026, 2L, 1), (2027, 0L, 1));
         timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { Predicted = true, Certainty = "estimated", Starts = new DateOnly(2027, 10, 19) });
         timeline.Years[0].Occurrences[0].Place!.City.Should().Be("Tashkent");
@@ -117,9 +119,13 @@ public sealed class EntityReadTests
         while (pages[^1].HasMore)
             pages.Add((await host.Reads().PullEventsAsync(host.ContainerId, pages[^1].Next, 3)).ValueOrThrow());
         pages.SelectMany(page => page.Data).Select(change => change.EventId).Should().Equal(all.Data.Select(change => change.EventId));
+
         var replay = (await host.Reads().PullEventsAsync(host.ContainerId, pages[0].Next, 3)).ValueOrThrow();
+
         replay.Data.Select(change => change.EventId).Should().Equal(pages[1].Data.Select(change => change.EventId));
+
         var end = (await host.Reads().PullEventsAsync(host.ContainerId, pages[^1].Next)).ValueOrThrow();
+
         (end.Data.Count, end.Next, end.HasMore).Should().Be((0, pages[^1].Next, false));
         (await host.Reads().PullEventsAsync(host.ContainerId, "AAAA")).Should().BeOfType<Result<CursorPage<EntityEvent>>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
@@ -137,9 +143,11 @@ public sealed class EntityReadTests
 
         (await host.Entities().MergeAsync(three, one)).ValueOrThrow();
         (await host.Entities().SplitAsync(one, two)).ValueOrThrow();
+
         (await host.Entities().SplitAsync(two, one)).ValueOrThrow().Created.Should().BeFalse();
 
         var changes = (await PollAsync(host, page => page.Data.Count >= before + 6)).Data.Skip((int)before).ToList();
+
         changes.Select(change => (change.Type, change.EntityId)).Should().Equal(
             (EntityEventTypes.EntityMerged, three), (EntityEventTypes.OccurrenceAdded, one), (EntityEventTypes.OccurrencePredicted, one),
             (EntityEventTypes.EntityChanged, one), (EntityEventTypes.EntitySplit, one), (EntityEventTypes.EntitySplit, two));
@@ -160,9 +168,11 @@ public sealed class EntityReadTests
         var dry = await host.PostAsync("a3", "Kvartira 600", olx, "www.olx.uz", owner);
         await host.ExtractAsync(dry, "extract-listing", Listing(600m), "real-estate/apartments");
         (await host.Entities().ResolveAsync(dry, dryRun: true)).ValueOrThrow();
+
         (await host.Entities().ResolveAsync(sold)).ValueOrThrow().Outcomes.Single().Changes.Should().Contain("status");
 
         var listings = (await PollAsync(host, page => page.Data.Count >= 2, EntityTypes.Listing)).Data;
+
         listings.Select(change => (change.Type, change.EntityId, change.Status)).Should().Equal(
             (EntityEventTypes.EntityCreated, listing, "active"), (EntityEventTypes.EntityChanged, listing, "sold"));
         listings[1].Changes.Should().Equal("status");
@@ -186,6 +196,7 @@ public sealed class EntityReadTests
         var ownPost = await PrivatePostAsync(host, own, ownSource, "tfw-own");
         await host.ExtractAsync(ownPost, "extract-event", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]), "style-fashion");
         var mine = (await host.Entities().ResolveAsync(ownPost)).ValueOrThrow().Outcomes.Single();
+
         mine.Outcome.Should().Be("created", "an entity of another container is no candidate");
         Guid pool = host.ContainerId, poolEntity = pooled.EntityId!.Value, ownEntity = mine.EntityId!.Value;
 
@@ -199,7 +210,9 @@ public sealed class EntityReadTests
             .Select(entry => entry.EntityId).Should().Equal(ownEntity);
         (await PollAsync(host, page => page.Data.Count >= 2, container: own)).Data.Should().OnlyContain(change => change.EntityId == ownEntity);
         (await PollAsync(host, page => page.Data.Count >= 2)).Data.Should().OnlyContain(change => change.EntityId == poolEntity);
+
         var ownCursor = (await host.Reads().PullEventsAsync(own)).ValueOrThrow().Next;
+
         (await host.Reads().PullEventsAsync(pool, ownCursor)).Should().BeOfType<Result<CursorPage<EntityEvent>>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
         (await host.Reads().SearchAsync(Guid.NewGuid(), Tfw)).Should().BeOfType<Result<IReadOnlyList<EntitySummaryModel>>.Failure>()
@@ -213,8 +226,10 @@ public sealed class EntityReadTests
         while (true)
         {
             var page = (await host.Reads().PullEventsAsync(container ?? host.ContainerId, limit: 500, entityType: entityType)).ValueOrThrow();
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(10))
                 return page;
+
             await Task.Delay(50);
         }
     }
@@ -231,6 +246,7 @@ public sealed class EntityReadTests
         {
             Kind = PostKind.Event, Title = key, Text = key, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
+
         return PostHost.Value(await host.Posts.SaveCaptureAsync(container, source, null, capture, envelope)).Post.Id;
     }
 }

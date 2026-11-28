@@ -59,8 +59,10 @@ internal static class ProcessingStore
                 Payload = JsonSerializer.SerializeToElement(new { captureId = input.Capture, linkId = input.Link, url = input.Url },
                     JsonOptionsConstants.Default),
             };
+
             if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) != RunPlanner.EnqueueResult.Enqueued)
                 continue;
+
             await EngineSql.ExecuteAsync(connection, transaction, """
                 INSERT INTO harvest_processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at)
                 VALUES(@capture,@processor,@container,@link,@run,@now)
@@ -74,14 +76,19 @@ internal static class ProcessingStore
         FrozenRun frozen, StepItem item, StepTrace trace, CancellationToken ct)
     {
         var processor = CaptureProcessors.Resolve(services, frozen.Stage);
+
         if (processor is null)
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The capture processor is unavailable." });
+
         // Source opt-out applies to already queued work too; the frozen run is provenance, not current permission.
         var registry = services.GetRequiredService<IRegistrationBroker>();
+
         if (await registry.GetSourceAsync(frozen.Source.Id, ct) is not Result<SourceModel>.Success { Value: var source })
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The source is unavailable." });
+
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
         bool automatic = source.ModelProcessing == ModelProcessingMode.Manual && await ScheduledAsync(database, item.RunId, ct);
+
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = error.Message });
 
@@ -89,6 +96,7 @@ internal static class ProcessingStore
         var reading = await trace.RunAsync("load-capture", () => LoadReadingAsync(database, frozen, item, capture, link, ct),
             value => new(value is null ? "skipped" : "completed", Input: 1, Output: value is null ? 0 : 1,
                 Message: value is null ? "The source has a newer capture." : null));
+
         if (reading is null)
             return new(new StepResult { Outcome = FetchOutcome.Gone, Message = "The source has a newer capture." });
 
@@ -109,6 +117,7 @@ internal static class ProcessingStore
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM harvest_runs WHERE id=@run", ("run", runId));
+
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
@@ -126,6 +135,7 @@ internal static class ProcessingStore
             """, ("container", item.ContainerId), ("link", link), ("capture", capture),
             ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetString(1)) : null;
     }
 
@@ -142,6 +152,7 @@ internal static class ProcessingStore
             """, ("container", item.ContainerId), ("link", link)))
             if (await visibility.ExecuteScalarAsync(ct) is null)
                 return 0;
+
         return await EngineSql.ExecuteAsync(connection, transaction, """
             UPDATE harvest_processing_results SET result=@result::jsonb,
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,

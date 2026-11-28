@@ -31,18 +31,24 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
             || !InstagramPublishers.TryReadProfile(uri.GetLeftPart(UriPartial.Path), out _, out string targetProfile)
             || targetProfile != profile)
             return new() { Outcome = FetchOutcome.NotApproved, Message = "The request must match the publisher profile saved in this pipeline." };
+
         int maximumPosts = InstagramCollectionLimits.PostsPerRun(context.Limits);
+
         if (maximumPosts is < 1 or > PipelineConstants.MaxItemsCap)
             return new() { Outcome = FetchOutcome.NotApproved, Message = "The saved Instagram pipeline has an invalid post limit." };
+
         string? after = null;
         int pageNumber = 0;
         int scanned = 0;
         int recognized = 0;
+
         if (item.Payload is { ValueKind: not JsonValueKind.Object })
             return new() { Outcome = FetchOutcome.UnexpectedContent, Message = "Invalid Instagram continuation state." };
+
         if (item.Payload is { ValueKind: JsonValueKind.Object } payload)
         {
             after = InstagramConfiguration.Text(payload, "after");
+
             if (!payload.TryGetProperty("page", out var number) || number.ValueKind != JsonValueKind.Number
                 || !number.TryGetInt32(out pageNumber) || pageNumber < 1 || pageNumber >= InstagramCollectionLimits.MaximumPages
                 || !payload.TryGetProperty("scanned", out var count) || count.ValueKind != JsonValueKind.Number
@@ -59,16 +65,20 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         {
             if (lease.Outcome != FetchOutcome.Ok)
                 return new() { Outcome = lease.Outcome, RetryAfter = lease.RetryAfter, Message = "The provider request gate did not admit this request." };
+
             result = await broker.ReadTracedAsync(username, pageSize, after, context, cancellationToken);
             await lease.CompleteAsync(result.Outcome, result.RetryAfter, cancellationToken);
         }
+
         context.Observe(new()
         {
             Outcome = result.Outcome, HttpStatus = result.HttpStatus,
             Bytes = result.Usage.Bytes, RetryAfter = result.RetryAfter,
         });
+
         if (result.Outcome != FetchOutcome.Ok)
             return new() { Outcome = result.Outcome, Usage = result.Usage, RetryAfter = result.RetryAfter, Message = result.Message };
+
         JsonElement[] media = [.. result.Media.Take(remaining)];
         scanned += media.Length;
         Capture[] captures = [.. media.Select(record => InstagramCaptureReader.Read(record, username, profile, context.Clock.GetUtcNow()))
@@ -81,10 +91,12 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         bool pageLimit = result.After is not null && pageNumber + 1 >= InstagramCollectionLimits.MaximumPages;
         string? limitMessage = postLimit ? "Configured post limit reached; older posts were not scanned."
             : pageLimit ? "Provider page safety limit reached before the post budget; older posts were not scanned." : null;
+
         StepTarget[] NextPage()
         {
             if (result.After is not { } cursor || media.Length == 0 || postLimit || pageLimit)
                 return [];
+
             string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cursor)))[..24].ToLowerInvariant();
             return [new()
             {
@@ -92,8 +104,10 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 Payload = JsonSerializer.SerializeToElement(new { after = cursor, page = pageNumber + 1, scanned, recognized }),
             }];
         }
+
         var next = await context.RunOperationAsync("paginate", () => Task.FromResult(NextPage()),
             targets => new(Input: 1, Output: targets.Length, Message: limitMessage));
+
         return new()
         {
             Outcome = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)

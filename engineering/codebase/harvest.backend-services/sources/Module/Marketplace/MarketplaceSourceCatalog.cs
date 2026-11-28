@@ -38,16 +38,20 @@ public sealed class MarketplaceSourceCatalog(IRegistrationBroker registry, Marke
     {
         if (All.SingleOrDefault(entry => entry.Key == entryKey) is null)
             return Result<CatalogSetUp>.Fail(AppErrorFactory.NotFound($"No marketplace catalog entry has the key '{entryKey}'."));
+
         string siteKey = entryKey[Prefix.Length..];
         var sourceIds = new List<Guid>();
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All.Where(profile => profile.Searches.Any(search => search.Site.Key == siteKey)))
         {
             var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyAction.None, allowAi: false, modelProcessing: null,
                 cancellationToken, siteKey: siteKey, recordCatalog: false);
+
             if (setup is not Result<MarketplaceSetup>.Success { Value: var value })
                 return Result<CatalogSetUp>.Fail(((Result<MarketplaceSetup>.Failure)setup).Error);
+
             sourceIds.AddRange(value.Searches.Select(search => search.SourceId));
         }
+
         return Result<CatalogSetUp>.Ok(new CatalogSetUp([.. sourceIds.Distinct()]));
     }
 
@@ -63,10 +67,12 @@ public sealed class MarketplaceSourceCatalog(IRegistrationBroker registry, Marke
                 || containers.SingleOrDefault(item => item.ExternalRef == profile.ContainerRef) is not { } container
                 || await registry.ListSourcesAsync(container.Id, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
                 continue;
+
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())
                 foreach (var source in sources.Where(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle))
                     links.Add(new CatalogSourceLink(EntryKey(site.Key), source.Id));
         }
+
         return links;
     }
 

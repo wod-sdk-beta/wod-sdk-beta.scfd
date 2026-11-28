@@ -12,6 +12,7 @@ public static class HarvestRunClientServiceCollectionExtensions
     public static IServiceCollection AddHarvestRunClient(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         services.AddHttpClient<IRunBroker, ApiRunBroker>(HarvestHttp.Configure).WithCredentials();
         return services;
     }

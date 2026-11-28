@@ -44,8 +44,10 @@ internal static class PostExtractionStore
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ("post", postId), ("hash", contentHash));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct))
             return null;
+
         return new ExtractionTags(reader.GetString(0), PostTagsStore.Read(reader.GetString(1), new List<PostTagsDomain>()),
             reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetString(4));
@@ -55,6 +57,7 @@ internal static class PostExtractionStore
     internal static async Task<ExtractionTags?> ReadTagsAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
+
         return await ReadTagsAsync(connection, null, postId, contentHash, ct);
     }
 
@@ -103,6 +106,7 @@ internal static class PostExtractionStore
         while (await reader.ReadAsync(ct))
             claims.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetGuid(2), reader.GetFieldValue<byte[]>(3), reader.GetInt32(4),
                 reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(6)));
+
         return claims;
     }
 
@@ -161,8 +165,10 @@ internal static class PostExtractionStore
     {
         if (wanted.Count == 0)
             return 0;
+
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
+
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(entity_type,domain)),
             due AS (
@@ -237,6 +243,7 @@ internal static class PostExtractionStore
                 counts[reader.GetString(0)] = byValue = new SortedDictionary<string, long>(StringComparer.Ordinal);
             byValue[reader.IsDBNull(1) ? "none" : reader.GetString(1)] = reader.GetInt64(2);
         }
+
         return counts;
     }
 }

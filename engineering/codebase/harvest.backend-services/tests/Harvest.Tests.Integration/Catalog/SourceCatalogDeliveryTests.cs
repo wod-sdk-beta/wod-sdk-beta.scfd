@@ -25,7 +25,9 @@ public sealed class SourceCatalogDeliveryTests
         var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.None)));
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             PostStoreTests.Capture(host, "one", "A fair."), PostStoreTests.Envelope("One", "A fair.")));
+
         (await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventTypes.PostNew);
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
 
         await IngestAsync(host, saved.Post.Id, "post.changed");
@@ -37,6 +39,7 @@ public sealed class SourceCatalogDeliveryTests
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         await IngestAsync(host, saved.Post.Id, "post.changed");
         var page = await host.PullUntilAsync(held.Id, page => page.Data.Count >= 2);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostChanged);
     }
 
@@ -47,7 +50,9 @@ public sealed class SourceCatalogDeliveryTests
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events", Fashion)));
+
         (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(saved.Post.Id);
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
 
         var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
@@ -63,9 +68,12 @@ public sealed class SourceCatalogDeliveryTests
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion, ChangedBy = "operator" }));
         var away = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
+
         resumed.Unmatched.Should().Be(0);
         away.Unmatched.Should().Be(1, "with the source on, the selector change unmatches its held post as before");
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched);
     }
 

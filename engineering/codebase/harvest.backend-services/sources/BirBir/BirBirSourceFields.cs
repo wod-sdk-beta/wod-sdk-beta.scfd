@@ -106,6 +106,7 @@ public sealed record BirBirSourceFields
     {
         if (!uri.IsAbsoluteUri || uri.IdnHost is not (BirBirSourceAdapter.Host or "www.birbir.uz"))
             return false;
+
         var canonical = new UriBuilder(uri) { Host = BirBirSourceAdapter.Host, Query = "", Fragment = "" }.Uri;
         return uri.AbsoluteUri.Length <= UrlLimit && BirBirListingUrls.ListingId(canonical) == id;
     }
@@ -121,6 +122,7 @@ public sealed record BirBirSourceFields
             if (!key.Contains('\0'))
                 nativeAttributes.Add(key, ReadText(rawValue, AttributeValueLimit) ?? "");
         }
+
         return new()
         {
             ExternalId = id, Url = url, Title = ReadText(title, TitleLimit)!,
@@ -141,6 +143,7 @@ public sealed record BirBirSourceFields
                 if (node is JsonObject field && context.PropertyInfo?.AttributeProvider is { } attributes
                     && attributes.GetCustomAttributes(typeof(MaxLengthAttribute), true).FirstOrDefault() is MaxLengthAttribute limit)
                     field[context.PropertyInfo.Name == "imageUrls" ? "maxItems" : "maxLength"] = limit.Length;
+
                 return node;
             },
         });
@@ -169,10 +172,12 @@ public sealed record BirBirSourceFields
     internal static string? ReadText(string? value, int limit)
     {
         var text = value?.Replace("\0", "\uFFFD", StringComparison.Ordinal).Trim();
+
         if (string.IsNullOrEmpty(text))
             return null;
         if (text.Length <= limit)
             return text;
+
         return text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)];
     }
 }

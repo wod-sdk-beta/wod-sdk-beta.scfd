@@ -56,6 +56,7 @@ public sealed record ListingProjection
         if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("schema", out var schema)
             || schema.ValueKind != JsonValueKind.String || schema.GetString() != PostEnvelopeConstants.ListingSchema)
             return null;
+
         try
         {
             var projection = value.Deserialize<ListingProjection>(Wire);
@@ -75,6 +76,7 @@ public sealed record ListingProjection
         properties["schema"] = new JsonObject { ["const"] = PostEnvelopeConstants.ListingSchema };
         if (node["required"] is JsonArray required) required.Add("schema");
         else node["required"] = new JsonArray(JsonValue.Create("schema"));
+
         return JsonSerializer.SerializeToElement(node);
     }
 }

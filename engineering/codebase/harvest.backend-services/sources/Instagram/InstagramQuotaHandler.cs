@@ -16,6 +16,7 @@ internal sealed partial class InstagramQuotaHandler(ILogger<InstagramQuotaHandle
         QuotaSample? previous = Current.Value;
         var sample = new QuotaSample();
         Current.Value = sample;
+
         try
         {
             return (await send(), sample.HighestPercent);
@@ -32,6 +33,7 @@ internal sealed partial class InstagramQuotaHandler(ILogger<InstagramQuotaHandle
         if (response.Headers.TryGetValues("X-App-Usage", out var values)
             && values.FirstOrDefault() is { Length: > 0 and <= MaximumHeaderLength } value)
             Observe(value, (int)response.StatusCode);
+
         return response;
     }
 
@@ -41,13 +43,17 @@ internal sealed partial class InstagramQuotaHandler(ILogger<InstagramQuotaHandle
         {
             using var document = JsonDocument.Parse(value, new JsonDocumentOptions { MaxDepth = 3 });
             var usage = document.RootElement;
+
             if (usage.ValueKind != JsonValueKind.Object)
                 return;
+
             int? calls = Percentage(usage, "call_count");
             int? cpu = Percentage(usage, "total_cputime");
             int? time = Percentage(usage, "total_time");
+
             if (calls is null && cpu is null && time is null)
                 return;
+
             if (Current.Value is { } sample)
                 sample.HighestPercent = Math.Max(sample.HighestPercent ?? 0, Math.Max(calls ?? 0, Math.Max(cpu ?? 0, time ?? 0)));
             Activity.Current?.SetTag("instagram.quota.call_count_pct", calls)

@@ -9,8 +9,10 @@ internal static class AnonsContent
     internal static IElement? Read(IDocument html)
     {
         IElement? source = html.QuerySelector(".section-container .section-content.content, article .content");
+
         if (source is null)
             return null;
+
         var content = (IElement)source.Clone();
         foreach (IElement editor in content.QuerySelectorAll("[data-editorjs]"))
         {
@@ -18,15 +20,19 @@ internal static class AnonsContent
             {
                 using JsonDocument data = JsonDocument.Parse(editor.GetAttribute("data-editorjs") ?? string.Empty,
                     new JsonDocumentOptions { MaxDepth = 64 });
+
                 if (data.RootElement.ValueKind != JsonValueKind.Object || !data.RootElement.TryGetProperty("blocks", out JsonElement blocks)
                     || blocks.ValueKind != JsonValueKind.Array)
                     continue;
+
                 foreach (JsonElement block in blocks.EnumerateArray())
                     AppendBlock(editor, block);
             }
             catch (JsonException) { /* Keep any server-rendered fallback content. */ }
+
             editor.RemoveAttribute("data-editorjs");
         }
+
         return content;
     }
 
@@ -34,6 +40,7 @@ internal static class AnonsContent
     {
         if (block.ValueKind != JsonValueKind.Object || !block.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
             return;
+
         foreach (string fragment in Fragments(data))
         {
             IElement paragraph = editor.Owner!.CreateElement("p");
@@ -73,8 +80,10 @@ internal static class AnonsContent
                     yield return text;
             yield break;
         }
+
         if (node.ValueKind != JsonValueKind.Object)
             yield break;
+
         foreach (string property in new[] { "text", "content", "caption", "title", "message", "items" })
             if (node.TryGetProperty(property, out JsonElement value))
                 foreach (string text in Fragments(value))

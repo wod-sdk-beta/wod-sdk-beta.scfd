@@ -36,18 +36,22 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             return Invalid("Expected an HTML response from a BirBir apartment rental page.");
 
         string? id = BirBirListingUrls.ListingId(document.FinalUrl);
+
         if (BirBirListingUrls.ListingId(document.RequestUrl) != id)
             return Invalid("The response changed the requested listing's identity.");
 
         var html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
+
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
             return Invalid("BirBir returned an access challenge.");
+
         return id is null ? Discover(html, document.FinalUrl) : ReadListing(html, document, id);
     }
 
     private static Result<CaptureReadResult> Discover(IDocument html, Uri url)
     {
         var list = html.QuerySelector("main [data-testid='announcements_list']");
+
         if (list is null)
             return Invalid("The BirBir catalog did not expose its listing grid.");
 
@@ -67,6 +71,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         var product = Product(html, document.FinalUrl, id);
         var offer = Property(product, "offers");
         var title = BirBirSourceFields.ReadText(ElementText(html, "offer-details_title") ?? Text(product, "name"), BirBirSourceFields.TitleLimit);
+
         if (product.ValueKind == JsonValueKind.Undefined || title is null
             || ElementText(html, "offer_number", "> :last-child") is { } printedId && printedId.Trim() != id)
             return Invalid("The page did not identify the requested BirBir apartment listing.");
@@ -168,6 +173,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             {
                 using var json = JsonDocument.Parse(tag.TextContent);
                 var product = json.RootElement;
+
                 if (Text(product, "@type") == "Product" && Text(product, "sku") == id
                     && Uri.TryCreate(basis, Text(Property(product, "offers"), "url"), out var offer)
                     && BirBirListingUrls.ListingId(offer) == id)
@@ -178,6 +184,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
                 // Other site metadata may be malformed. Only a matching Product identifies the listing.
             }
         }
+
         return default;
     }
 
@@ -185,6 +192,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     {
         var attributes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var nodes = Property(product, "additionalProperty");
+
         if (nodes.ValueKind != JsonValueKind.Array)
             return attributes;
 
@@ -194,9 +202,11 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             var value = BirBirSourceFields.ReadText(Text(item, "value"), BirBirSourceFields.AttributeValueLimit);
             if (key is { Length: > 0 and <= BirBirSourceFields.AttributeNameLimit } && !key.Contains('\0') && value is not null)
                 attributes.TryAdd(key, value);
+
             if (attributes.Count == BirBirSourceFields.AttributeLimit)
                 break;
         }
+
         return attributes;
     }
 

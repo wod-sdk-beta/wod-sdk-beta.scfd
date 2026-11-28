@@ -36,6 +36,7 @@ public static class SubscriptionSelectorMatcher
         var exclude = selector.Sources.Exclude;
         var eligible = post.Links.Where(link => (include.Count == 0 || include.Any(reference => Matches(reference, link, sections)))
             && !exclude.Any(reference => Matches(reference, link, sections))).ToList();
+
         if (eligible.Count == 0)
             return Verdict(SelectorVerdict.NoMatch, "no-source");
 
@@ -46,6 +47,7 @@ public static class SubscriptionSelectorMatcher
             return new(SelectorVerdict.Match, ["sources"], context);
 
         var small = post.Envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
+
         if (small.Count == 0)
             return new(SelectorVerdict.Pending, ["untagged"], context);
 
@@ -69,6 +71,7 @@ public static class SubscriptionSelectorMatcher
             return new(SelectorVerdict.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
 
         string[] typeClause = selector.EntityTypes.Count > 0 ? [TypePrefix + type] : [];
+
         if (selector.Domains.Count == 0 && selector.Topics.Count == 0)
             return new(SelectorVerdict.Match, typeClause, context);
 
@@ -87,6 +90,7 @@ public static class SubscriptionSelectorMatcher
 
         if (hits.Count > 0)
             return new(SelectorVerdict.Match, [.. typeClause, .. hits], context);
+
         return new(SelectorVerdict.NoMatch, blocked.Count > 0 ? [.. blocked.Distinct(StringComparer.Ordinal)] : ["no-subject"], context);
     }
 
@@ -100,12 +104,14 @@ public static class SubscriptionSelectorMatcher
     public static string? Choose(string type, SelectorVerdict verdict, bool seen, bool unmatched, bool stateChanged)
     {
         bool content = type is DeliveryEventTypes.PostNew or DeliveryEventTypes.PostChanged or DeliveryEventTypes.PostExtracted;
+
         if (!seen)
             return content && verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostNew : null;
         if (!content || verdict == SelectorVerdict.Match)
             return type;
         if (unmatched)
             return null;
+
         return verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : stateChanged ? type : null;
     }
 
@@ -130,6 +136,7 @@ public static class SubscriptionSelectorMatcher
                      .Concat(matched.Where(reference => reference.PipelineId.HasValue)))
             foreach (var (key, value) in reference.Context)
                 merged[key] = value;
+
         return merged;
     }
 }

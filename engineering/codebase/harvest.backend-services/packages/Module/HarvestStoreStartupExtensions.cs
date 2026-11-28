@@ -51,6 +51,7 @@ public static class HarvestStoreStartupExtensions
     public static async Task VerifyHarvestStoreAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         var connections = services.GetRequiredKeyedService<IDbConnectionFactory>(HarvestModuleConstants.ServiceKey);
         await using var connection = await connections.CreateOpenAsync(cancellationToken);
         var probe = await StoreSelfTest.ProbeBeforeMigrationAsync(connection, cancellationToken);
@@ -61,6 +62,7 @@ public static class HarvestStoreStartupExtensions
     private static void ThrowIfRefused(StoreProbe probe)
     {
         var failures = StoreSelfTest.Evaluate(probe);
+
         if (failures.Count > 0)
             throw new InvalidOperationException(StoreSelfTest.Describe(failures));
     }

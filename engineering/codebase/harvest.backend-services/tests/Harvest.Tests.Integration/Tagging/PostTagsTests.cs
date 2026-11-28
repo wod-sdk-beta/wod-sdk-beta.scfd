@@ -29,6 +29,7 @@ public sealed class PostTagsTests
             TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, FilterKey = "tag:domain:style-fashion",
         }));
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
+
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(
             domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
@@ -36,6 +37,7 @@ public sealed class PostTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         post.Revision.Should().Be(2);
         post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.SmallModel && tag.Version == "post-tags@1");
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:event", "domain:style-fashion/womens-fashion", "domain:style-fashion",
@@ -62,6 +64,7 @@ public sealed class PostTagsTests
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         var edited = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi yanvarga ko'chdi.");
+
         edited.Post.Revision.Should().Be(3);
         edited.Post.Base.Tags.Should().HaveCount(5, "the last answer stays on the post until a new one replaces it");
         (await host.ScalarAsync<long>(WorkCount, ("post", post.Id))).Should().Be(1, "a new text queues tagging again");
@@ -73,17 +76,22 @@ public sealed class PostTagsTests
         await using (var off = await TagsHost.StartAsync(enabled: false))
         {
             var saved = await off.SaveAsync("off", "A fair", "A textile fair.");
+
             (await off.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0);
         }
+
         await using (var noAi = await TagsHost.StartAsync(ai: false))
         {
             var saved = await noAi.SaveAsync("no-ai", "A fair", "A textile fair.");
+
             (await noAi.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0);
             (await noAi.Tags.RunAsync(saved.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>();
         }
+
         await using var host = await TagsHost.StartAsync();
         PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { AiAllowed = false }));
         var closed = await host.SaveAsync("closed", "A fair", "A textile fair.");
+
         (await host.ScalarAsync<long>(WorkCount, ("post", closed.Post.Id))).Should().Be(0);
         (await host.Tags.RunAsync(closed.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
             .Which.Error.Type.Should().Be(WoW.Two.Sdk.Beta.Be.Foundation.Errors.AppErrorType.Forbidden);
@@ -101,6 +109,7 @@ public sealed class PostTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
         (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (entity_type IS NULL) FROM harvest_post_tags WHERE post_id=@post",
@@ -153,6 +162,7 @@ public sealed class PostTagsTests
             .Should().Equal("type:event", "domain:business-and-finance", "topic:textile", "timeframe:upcoming");
 
         var report = (await host.Tags.ReportAsync()).ValueOrThrow();
+
         report.Statuses.Should().Equal(new Dictionary<string, long> { ["done"] = 1 });
         report.Domains.Should().Equal(new Dictionary<string, long> { ["business-and-finance"] = 1 });
         report.Flags.Should().ContainEquivalentOf(new PostTagsFlagCount { Field = "domains", Proposed = "style-fashion/textiles", Count = 1 });
@@ -176,6 +186,7 @@ public sealed class PostTagsTests
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
 
         var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
+
         run.Stored.Should().BeTrue();
         run.NewRevision.Should().Be(2);
         run.FromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
@@ -190,6 +201,7 @@ public sealed class PostTagsTests
         var untagged = await host.SaveAsync("untagged", "Book fair", "Kitob yarmarkasi.");
         var other = await host.SourceAsync("other.uz");
         var elsewhere = await host.SaveAsync("elsewhere", "Car show", "Avtosalon.", other, "other.uz");
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_work")).Should().Be(0);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.RunAsync(tagged.Post.Id)).ValueOrThrow().Status.Should().Be("done");

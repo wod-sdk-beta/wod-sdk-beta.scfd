@@ -47,6 +47,7 @@ internal sealed class SourceHost(ServiceProvider services, AsyncServiceScope sco
         var host = new SourceHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).Id;
         host.ContainerId = Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
+
         return host;
     }
 
@@ -56,6 +57,7 @@ internal sealed class SourceHost(ServiceProvider services, AsyncServiceScope sco
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+
         return await command.ExecuteNonQueryAsync();
     }
 
@@ -65,6 +67,7 @@ internal sealed class SourceHost(ServiceProvider services, AsyncServiceScope sco
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

@@ -37,6 +37,7 @@ internal static class PostTagsOverlay
     {
         if (stored is null)
             return resolved;
+
         bool rule = stored.Rule is not null;
         string? version = rule ? stored.Rule : stored.PromptVersion is { } prompt ? $"{PostTagsConstants.UseCase}@{prompt}" : null;
         double? score = stored.Confidence is { } confidence ? (double)confidence : null;
@@ -60,6 +61,7 @@ internal static class PostTagsOverlay
             extras[PostTagsConstants.ExtrasNamespace] = JsonSerializer.SerializeToElement(new { titleEn = stored.TitleEn });
         else
             extras.Remove(PostTagsConstants.ExtrasNamespace);
+
         return resolved with { Tags = tags, Extras = extras };
     }
 

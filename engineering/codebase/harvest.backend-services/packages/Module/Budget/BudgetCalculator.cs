@@ -15,6 +15,7 @@ internal static class BudgetCalculator
     {
         if (options.SinceUtc is { } since)
             return new BudgetWindow(since.ToUniversalTime(), null);
+
         var utc = now.ToUniversalTime();
         var thisCycle = new DateTimeOffset(utc.Year, utc.Month, Math.Clamp(options.CycleStartDay, 1, 28), 0, 0, 0, TimeSpan.Zero);
         var start = utc >= thisCycle ? thisCycle : thisCycle.AddMonths(-1);
@@ -31,6 +32,7 @@ internal static class BudgetCalculator
             return BudgetState.Off;
         if (spentMicroUsd >= limit)
             return BudgetState.Hard;
+
         return softMicroUsd is { } soft && spentMicroUsd >= soft ? BudgetState.Soft : BudgetState.Open;
     }
 
@@ -45,6 +47,7 @@ internal static class BudgetCalculator
             return null;
         if (spentMicroUsd <= 0)
             return 0;
+
         decimal ratio = (decimal)(end - window.Start).Ticks / (now - window.Start).Ticks;
         return ratio > long.MaxValue / (decimal)spentMicroUsd
             ? long.MaxValue

@@ -11,14 +11,17 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Uri);
+
         using var client = factory.CreateClient(request.Cookies);
         using var message = new HttpRequestMessage(HttpMethod.Get, request.Uri);
         message.Options.Set(HarvestFetchMetadata.RequestKey, request);
+
         try
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             message.Options.TryGetValue(HarvestFetchMetadata.ResponseKey, out var metadata);
             byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+
             return new FetchResponse
             {
                 Outcome = metadata?.Outcome ?? (response.IsSuccessStatusCode ? FetchOutcome.Ok : FetchOutcome.HttpError),

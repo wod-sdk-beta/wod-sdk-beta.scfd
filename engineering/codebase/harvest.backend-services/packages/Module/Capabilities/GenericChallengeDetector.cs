@@ -14,7 +14,9 @@ public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDet
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
+
         var retryAfter = ParseRetryAfter(probe.Headers, clock.GetUtcNow());
+
         if (probe.StatusCode == 429 || probe.StatusCode == 503 && retryAfter is not null)
             return Verdict(FetchOutcome.RateLimited, "http_throttled", retryAfter: retryAfter);
 
@@ -58,12 +60,14 @@ public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDet
     internal static TimeSpan? ParseRetryAfter(IEnumerable<KeyValuePair<string, string>> headers, DateTimeOffset now)
     {
         string? value = headers.FirstOrDefault(header => header.Key.Equals("Retry-After", StringComparison.OrdinalIgnoreCase)).Value;
+
         if (value is null)
             return null;
         if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) && seconds >= 0)
             return TimeSpan.FromSeconds(Math.Min(seconds, 31536000));
         if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
             return date > now ? date - now : TimeSpan.Zero;
+
         return null;
     }
 

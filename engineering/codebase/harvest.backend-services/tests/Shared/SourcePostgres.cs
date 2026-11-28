@@ -10,6 +10,7 @@ internal static class SourcePostgres
     internal static async Task<string> NewDatabaseAsync()
     {
         PostgreSqlContainer server = await Server.Value;
+
         return new NpgsqlConnectionStringBuilder(server.GetConnectionString())
         {
             Database = "sources_" + Guid.NewGuid().ToString("N"),
@@ -20,6 +21,7 @@ internal static class SourcePostgres
     {
         var server = new PostgreSqlBuilder().WithImage("postgres:18-alpine").Build();
         await server.StartAsync();
+
         return server; // Testcontainers removes the server with this test process.
     }
 }

@@ -65,6 +65,7 @@ internal static class SelectorStore
             selectors.Add(new SelectorSubscription(reader.GetGuid(0), reader.GetInt32(1), ReadSelector(reader.GetString(2)),
                 reader.IsDBNull(3) ? null : reader.GetString(3), StoreJson.Read(reader.GetString(4), new Dictionary<string, string>()),
                 reader.GetBoolean(5), reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetBoolean(7)));
+
         return selectors;
     }
 
@@ -90,6 +91,7 @@ internal static class SelectorStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add(new SelectorCandidate(reader.GetGuid(0), reader.GetBoolean(1), reader.GetBoolean(2)));
+
         return candidates;
     }
 
@@ -117,6 +119,7 @@ internal static class SelectorStore
                 sections[reader.GetGuid(0)] = new SelectorSection(reader.GetGuid(0), reader.GetGuid(1),
                     StoreJson.Read(reader.GetString(2), new PipelineScope()));
         }
+
         return new SelectorScope(groups, sections);
     }
 
@@ -153,6 +156,7 @@ internal static class SelectorStore
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));
+
             if (keys.FirstOrDefault(key => !known.Contains(key)) is { } unknown)
                 return $"Domain key '{unknown}' is not an active taxonomy node.";
         }
@@ -166,8 +170,10 @@ internal static class SelectorStore
                  })
         {
             var wanted = ids.Distinct().ToArray();
+
             if (wanted.Length == 0)
                 continue;
+
             var found = new HashSet<Guid>();
             await using var command = PostSql.Command(connection, transaction, $"SELECT id FROM {table} WHERE container_id=@container AND id=ANY(@ids)",
                 ("container", containerId), ("ids", wanted));
@@ -178,6 +184,7 @@ internal static class SelectorStore
                 if (!found.Contains(id))
                     return $"{label} {id} is not in the subscription's container.";
         }
+
         return null;
     }
 

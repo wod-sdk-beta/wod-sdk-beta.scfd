@@ -111,6 +111,7 @@ public sealed class EventDeadlineTests
             CapturedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero), Body = Encoding.UTF8.GetBytes(reader),
             ContentProjection = node.GetRawText(), Structured = [node],
         };
+
         return (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site })).Data();
     }
 

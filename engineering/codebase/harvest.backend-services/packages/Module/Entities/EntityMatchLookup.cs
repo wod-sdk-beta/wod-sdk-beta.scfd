@@ -24,11 +24,14 @@ internal static class EntityMatchLookup
             if (await EntityStore.ReadPostAsync(connection, null, postId, ct) is not { Current: true } current
                 || (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(current.ContentHash)))
                 return null;
+
             post = current;
             var answers = await EntityStore.ReadAnswersAsync(connection, null, postId, post.ContentHash, ct);
             var saved = answers.FirstOrDefault(row => row.UseCase == PostExtractionConstants.EventUseCase);
+
             if (saved is null || PostExtractionDefinitions.Parse<ExtractEventAnswer>(saved.Json) is not { } extract)
                 return null;
+
             answer = saved;
             var date = extract.Occurrences?.FirstOrDefault(o => o.Certainty == DateCertainty.Stated);
             string? text = await PostSql.ScalarAsync(connection, null,
@@ -45,16 +48,19 @@ internal static class EntityMatchLookup
         if (initial.Length == 0 || (initial.Length == 1 && initial[0].NameScore >= .9
                 && initial[0].Candidate.City == evidence.City && initial[0].Candidate.Format == evidence.Format))
             return null;
+
         logger.LogDebug("Event lookup found {Count} candidates for post {PostId}.", initial.Length, postId);
 
         EventMatchRow[] returned = [];
         bool used = false;
+
         try
         {
             var decision = await advisor.AdviseAsync(evidence, async (alternateName, cancellationToken) =>
             {
                 if (used)
                     return [];
+
                 used = true;
                 if (string.IsNullOrWhiteSpace(alternateName))
                     returned = initial;
@@ -63,6 +69,7 @@ internal static class EntityMatchLookup
                     await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
                     returned = await FindAsync(connection, post, evidence, Clip(alternateName), cancellationToken);
                 }
+
                 return returned.Select(row => row.Candidate).ToArray();
             }, ct);
 
@@ -82,6 +89,7 @@ internal static class EntityMatchLookup
             logger.LogWarning("Event matching advice failed for {PostId} ({ErrorType}).",
                 post.PostId, exception.GetType().Name);
         }
+
         return null;
     }
 
@@ -90,8 +98,10 @@ internal static class EntityMatchLookup
     {
         string[] keys = [.. new[] { evidence.Name, evidence.OriginalName, alternate }.Select(EntityNames.Key)
             .Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
+
         if (keys.Length == 0)
             return [];
+
         DateOnly? start = EntityDates.Parse(evidence.StartsOn, Precision(evidence.StartsOn));
         DateOnly? end = EntityDates.Parse(evidence.EndsOn, Precision(evidence.EndsOn)) ?? start;
         await using var command = PostSql.Command(connection, null, """
@@ -145,6 +155,7 @@ internal static class EntityMatchLookup
                 Optional(reader, 7), Optional(reader, 8), PostTagsContent.Cut(PhoneScrub.Apply(Optional(reader, 11)), EvidenceLimit));
             results.Add(new(candidate, reader.GetFieldValue<DateTimeOffset>(9), reader.GetFloat(10)));
         }
+
         return [.. results];
     }
 

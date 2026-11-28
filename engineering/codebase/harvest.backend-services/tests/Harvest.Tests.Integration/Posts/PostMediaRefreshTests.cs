@@ -19,6 +19,7 @@ public sealed class PostMediaRefreshTests
         var capture = PostStoreTests.Capture(host, "missing-media", "A stable caption initially returned without a usable image URL.");
         var envelope = PostStoreTests.Envelope("Missing image", capture.ContentProjection) with { Media = [] };
         var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+
         first.Post.Base.Media.Should().BeEmpty();
         first.Post.FieldSources.Should().NotContainKey("media");
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -61,6 +62,7 @@ public sealed class PostMediaRefreshTests
 
         var older = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             capture with { CapturedAtUtc = capture.CapturedAtUtc.AddHours(1) }, envelope));
+
         older.Post.Base.Media.Should().Equal(Media("fresh"));
     }
 
@@ -76,15 +78,19 @@ public sealed class PostMediaRefreshTests
         var primaryCapture = capture with { Url = "https://organizer.example/shared-image" };
         var primary = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, authoritative, null,
             primaryCapture, envelope with { Media = Media("primary") }));
+
         primary.Post.Id.Should().Be(first.Post.Id);
         primary.Post.FieldSources["media"].Should().Be(primary.LinkId);
         host.Clock.Advance(TimeSpan.FromHours(1));
 
         var secondary = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("secondary-fresh") }));
+
         secondary.Post.Base.Media.Should().Equal(Media("primary"));
+
         var refreshed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, authoritative, null,
             primaryCapture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("primary-fresh") }));
+
         refreshed.Post.Base.Media.Should().Equal(Media("primary-fresh"));
         refreshed.Post.Revision.Should().Be(primary.Post.Revision);
     }

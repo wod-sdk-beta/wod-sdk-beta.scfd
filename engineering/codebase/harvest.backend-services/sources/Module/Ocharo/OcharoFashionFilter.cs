@@ -18,6 +18,7 @@ public sealed partial class OcharoFashionFilter : IDeliveryPostFilter
     {
         if (envelope.Kind != PostKind.Event)
             return false;
+
         if (envelope.Extras.TryGetValue("schemaOrg", out JsonElement node) && node.ValueKind == JsonValueKind.Object)
         {
             foreach (string source in new[] { "afisha", "anons", "craftfair", "uzexpocentre" })
@@ -26,10 +27,12 @@ public sealed partial class OcharoFashionFilter : IDeliveryPostFilter
                     return false;
         }
         string text = (envelope.Title ?? string.Empty) + " " + (envelope.Text ?? string.Empty);
+
         if (TradeAndRetailFamily().IsMatch(envelope.Title ?? string.Empty))
             return true;
         if (!Subject().IsMatch(text))
             return false;
+
         // Explicit fashion/handmade names are opportunity evidence. General mentions need an event/call context.
         return NamedOpportunity().IsMatch(text) || EventContext().IsMatch(text);
     }

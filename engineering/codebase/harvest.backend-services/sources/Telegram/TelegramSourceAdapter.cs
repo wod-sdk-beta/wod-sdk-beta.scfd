@@ -86,6 +86,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
             return Result.Fail(RegistrationErrors.Invalid($"A Telegram preview run reads 1–{MaxPagesPerRun} pages."));
         if (limits.MaxItems is < 1 or > PipelineConstants.MaxItemsCap)
             return Result.Fail(RegistrationErrors.Invalid($"Telegram posts per run must be 1–{PipelineConstants.MaxItemsCap}."));
+
         return Result.Ok();
     }
 

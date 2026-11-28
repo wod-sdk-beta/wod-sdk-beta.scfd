@@ -35,6 +35,7 @@ public sealed class PipelineAutoOffTests
         for (var index = 1; index <= 10; index++)
         {
             tenth = await RunAsync(host, registration.PipelineId);
+
             tenth.Status.Should().Be(RunStatus.Partial);
             tenth.FetchOutcome.Should().Be(FetchOutcome.Blocked);
             if (index < 10)
@@ -51,7 +52,9 @@ public sealed class PipelineAutoOffTests
         (await EnabledAsync(host, registration.PipelineId, "refresh")).Should().BeTrue("a manual row stays");
         (await EnabledAsync(host, registration.PipelineId, "process")).Should().BeTrue("a process row is never turned off");
         (await host.ScalarAsync<string>("SELECT state FROM harvest_pipelines WHERE id=@p", ("p", registration.PipelineId))).Should().Be("active");
+
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+
         pipeline.AutoOff.Should().NotBeNull();
         pipeline.AutoOff!.AtUtc.Should().Be(host.Clock.GetUtcNow());
         pipeline.AutoOff.RunId.Should().Be(tenth.Id);
@@ -76,6 +79,7 @@ public sealed class PipelineAutoOffTests
 
         Fixtures(host);
         var captured = await RunAsync(host, registration.PipelineId);
+
         captured.Status.Should().Be(RunStatus.Completed);
         captured.Captured.Should().Be(1);
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(0);
@@ -84,6 +88,7 @@ public sealed class PipelineAutoOffTests
         for (var index = 0; index < 9; index++)
             await RunAsync(host, registration.PipelineId);
         var state = await StateAsync(host, registration.PipelineId);
+
         state.Failures.Should().Be(9);
         state.Off.Should().BeNull();
         (await EnabledAsync(host, registration.PipelineId, "capture")).Should().BeTrue();
@@ -106,17 +111,21 @@ public sealed class PipelineAutoOffTests
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
             var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Capture));
+
             EngineHost.Data(await runs.CancelAsync(queued.Id)).Status.Should().Be(RunStatus.Cancelled);
         }
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "a cancelled run says nothing");
 
         var empty = await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
+
         empty.Status.Should().Be(RunStatus.Completed);
         empty.CompletionReason.Should().Be(RunReason.NoItems);
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "a run with nothing to do neither counts nor resets");
 
         Block(host);
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(3);
     }
 
@@ -128,16 +137,21 @@ public sealed class PipelineAutoOffTests
         Block(host);
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2);
 
         Fixtures(host);
         var found = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         found.Discovered.Should().Be(1);
+
         await host.ExecuteAsync("UPDATE harvest_runs SET status='failed',completion_reason='detail_failures' WHERE id=@run", ("run", found.Id));
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(0);
 
         Block(host);
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1);
     }
 
@@ -153,12 +167,14 @@ public sealed class PipelineAutoOffTests
             (await autoOff.SetAfterAsync(own.PipelineId, 3)).ValueOrThrow().Should().Be(new PipelineAutoOffState(3, false, 0, null));
             (await autoOff.SetAfterAsync(never.PipelineId, 0)).ValueOrThrow().Should().Be(new PipelineAutoOffState(0, false, 0, null));
         }
+
         Block(host);
         host.Fetcher.Set("https://never.example/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Blocked }));
 
         for (var index = 1; index <= 3; index++)
             await RunAsync(host, own.PipelineId);
         var off = (await Registry(host).GetPipelineAsync(own.PipelineId)).ValueOrThrow().AutoOff;
+
         off.Should().NotBeNull();
         off!.Failures.Should().Be(3);
         (await EnabledAsync(host, own.PipelineId, "capture")).Should().BeFalse();
@@ -166,6 +182,7 @@ public sealed class PipelineAutoOffTests
         for (var index = 1; index <= 15; index++)
             await RunAsync(host, never.PipelineId);
         var state = await StateAsync(host, never.PipelineId);
+
         state.Should().Be(new PipelineAutoOffState(0, false, 15, null));
         (await EnabledAsync(host, never.PipelineId, "capture")).Should().BeTrue();
 
@@ -187,10 +204,13 @@ public sealed class PipelineAutoOffTests
         Block(host);
 
         await RunAsync(host, registration.PipelineId);
+
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(2, true, 1, null));
+
         await RunAsync(host, registration.PipelineId);
 
         var state = await StateAsync(host, registration.PipelineId);
+
         state.Off.Should().NotBeNull();
         state.Off!.Failures.Should().Be(2);
         (await EnabledAsync(host, registration.PipelineId, "capture")).Should().BeFalse();
@@ -210,6 +230,7 @@ public sealed class PipelineAutoOffTests
         {
             using var scope = host.Services.CreateScope();
             (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(slot - 1);
+
             await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync();
             host.Clock.Advance(TimeSpan.FromHours(2));
         }
@@ -218,7 +239,9 @@ public sealed class PipelineAutoOffTests
             ("p", registration.PipelineId))).Should().Be(3);
         (await EnabledAsync(host, registration.PipelineId, "discover")).Should().BeFalse();
         (await EnabledAsync(host, registration.PipelineId, "harvest")).Should().BeFalse();
+
         var state = await StateAsync(host, registration.PipelineId);
+
         state.Off.Should().NotBeNull();
         state.Off!.Failures.Should().Be(3);
         state.Off.Reason.Should().Be("capability_unavailable");
@@ -246,23 +269,29 @@ public sealed class PipelineAutoOffTests
         var unchanged = new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = [Interval(WorkKind.Capture), Interval(WorkKind.Check, 24)] };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         EngineHost.Data(await Registry(host).UpdatePipelineAsync(registration.PipelineId, unchanged));
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "saving live rows as they were resets nothing");
 
         var third = await RunAsync(host, registration.PipelineId);
+
         (await StateAsync(host, registration.PipelineId)).Off!.RunId.Should().Be(third.Id);
         (await EnabledAsync(host, registration.PipelineId, "capture")).Should().BeFalse();
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var resumed = EngineHost.Data(await Registry(host).UpdatePipelineAsync(registration.PipelineId, unchanged));
+
         resumed.AutoOff.Should().BeNull();
         resumed.Schedules.Should().OnlyContain(row => row.Enabled);
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(3, false, 0, null));
 
         await RunAsync(host, registration.PipelineId);
         await RunAsync(host, registration.PipelineId);
+
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(3, false, 2, null),
             "the three runs before the save never count again");
+
         var again = await RunAsync(host, registration.PipelineId);
+
         (await StateAsync(host, registration.PipelineId)).Off!.RunId.Should().Be(again.Id);
     }
 
@@ -282,10 +311,12 @@ public sealed class PipelineAutoOffTests
         var source = (await Registry(host).GetSourceAsync(pipeline.SourceId)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await stages.SaveAsync(pipeline, source, Stage(WorkKind.Discover), seedOnly: false, CancellationToken.None)).ValueOrThrow();
+
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1, "saving a live row as it was resets nothing");
 
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
         pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+
         pipeline.AutoOff.Should().NotBeNull();
         (await EnabledAsync(host, registration.PipelineId, "discover")).Should().BeFalse();
 
@@ -296,6 +327,7 @@ public sealed class PipelineAutoOffTests
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await stages.SaveAsync(pipeline, source, Stage(WorkKind.Discover), seedOnly: false, CancellationToken.None)).ValueOrThrow();
+
         (await EnabledAsync(host, registration.PipelineId, "discover")).Should().BeTrue();
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(2, false, 0, null));
         (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow().AutoOff.Should().BeNull();
@@ -313,10 +345,12 @@ public sealed class PipelineAutoOffTests
         await RunAsync(host, registration.PipelineId);
         var second = await RunAsync(host, registration.PipelineId);
         var record = (await StateAsync(host, registration.PipelineId)).Off;
+
         record.Should().NotBeNull();
         record!.RunId.Should().Be(second.Id);
 
         var manual = await RunAsync(host, registration.PipelineId);
+
         manual.Status.Should().Be(RunStatus.Partial);
         (await StateAsync(host, registration.PipelineId)).Off.Should().Be(record);
         logs.Warnings.Should().ContainSingle();
@@ -364,12 +398,14 @@ public sealed class PipelineAutoOffTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var started = EngineHost.Data(await runs.StartAsync(pipeline, kind));
         await host.DrainAsync();
+
         return EngineHost.Data(await runs.GetAsync(started.Id));
     }
 
     private static async Task<PipelineAutoOffState> StateAsync(EngineHost host, Guid pipeline)
     {
         using var scope = host.Services.CreateScope();
+
         return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().ReadAsync(pipeline));
     }
 

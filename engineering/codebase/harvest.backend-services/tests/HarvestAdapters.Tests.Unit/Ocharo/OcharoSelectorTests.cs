@@ -383,6 +383,7 @@ public sealed class OcharoSelectorTests
         tags.AddRange(topics.Select(topic => "topic:" + topic));
         if (timeframe is not null)
             tags.Add("timeframe:" + timeframe);
+
         return [.. tags.Distinct().Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel, Version = "post-tags@3" })];
     }
 }

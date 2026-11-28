@@ -41,14 +41,18 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         {
             if (JsonNode.Parse(output) is not JsonObject root)
                 return output;
+
             var pass = new Pass();
             if (answer == typeof(ExtractListingAnswer))
                 NormalizeMinimumStay(root, pass);
             VisitObject(root, wire.GetTypeInfo(answer), "", pass);
+
             if (!pass.Changed)
                 return output;
+
             if (pass.Flags.Count > 0)
                 AddFlags(root, pass.Flags);
+
             return root.ToJsonString();
         }
         catch (Exception error) when (error is JsonException or ArgumentException)
@@ -83,6 +87,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         // Absent or of another type: the strict read rejects the answer for it, so there is nothing to carry.
         if (!root.TryGetPropertyValue(FlagsProperty, out var existing))
             return;
+
         if (existing is null)
             root[FlagsProperty] = existing = new JsonArray();
         if (existing is JsonArray list)
@@ -96,12 +101,14 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         {
             string field = path.Length == 0 ? name : $"{path}.{name}";
             var property = info.Properties.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.Ordinal));
+
             if (property is null)
             {
                 node.Remove(name);
                 pass.Flag(field, UnknownField, null);
                 continue;
             }
+
             if (value is not null)
                 VisitProperty(node, name, value, property.PropertyType, field, pass);
         }
@@ -110,12 +117,14 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
     private void VisitProperty(JsonObject owner, string name, JsonNode value, Type declared, string field, Pass pass)
     {
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
+
         if (type.IsEnum)
         {
             if (TextOf(value) is { } text)
                 VisitEnum(owner, name, text, type, nullable: type != declared, field, pass);
             return;
         }
+
         var info = wire.GetTypeInfo(type);
         if (info.Kind == JsonTypeInfoKind.Object && value is JsonObject child)
             VisitObject(child, info, field, pass);
@@ -126,6 +135,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
     private void VisitEnum(JsonObject owner, string name, string text, Type type, bool nullable, string field, Pass pass)
     {
         var map = MapOf(type);
+
         if (map.Match(text) is { } member)
         {
             if (!string.Equals(member, text, StringComparison.Ordinal))
@@ -135,6 +145,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
             }
             return;
         }
+
         if (map.Fallback is { } fallback)
             owner[name] = fallback;
         else if (nullable)
@@ -147,14 +158,18 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
     private void VisitList(JsonArray list, Type declared, string path, Pass pass)
     {
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
+
         if (type.IsEnum)
         {
             VisitEnumList(list, type, path, pass);
             return;
         }
+
         var info = wire.GetTypeInfo(type);
+
         if (info.Kind != JsonTypeInfoKind.Object)
             return;
+
         for (int index = 0; index < list.Count; index++)
             if (list[index] is JsonObject item)
                 VisitObject(item, info, $"{path}[{index}]", pass);
@@ -167,6 +182,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         {
             if (TextOf(item) is not { } text)
                 return; // a wrong item type: the strict read rejects the answer
+
             texts.Add(text);
         }
 
@@ -182,12 +198,14 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
                 changed = true;
                 continue;
             }
+
             if (kept.Contains(member))
                 changed = true;
             else
                 kept.Add(member);
             changed |= !string.Equals(member, texts[index], StringComparison.Ordinal);
         }
+
         if (!changed)
             return;
 
@@ -211,8 +229,10 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
     private static string? Proposed(string raw)
     {
         string text = raw.Trim();
+
         if (text.Length == 0 || PostExtractionValidation.HasContact(text))
             return null;
+
         return text.Length <= MaxProposed ? text : text[..(char.IsHighSurrogate(text[MaxProposed - 1]) ? MaxProposed - 1 : MaxProposed)];
     }
 
@@ -254,6 +274,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
                 else if (string.Equals(member, "Unknown", StringComparison.OrdinalIgnoreCase))
                     unknown = name;
             }
+
             return new(members, unsure ?? unknown);
         }
 

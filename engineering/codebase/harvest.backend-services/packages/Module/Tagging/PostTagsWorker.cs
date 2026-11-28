@@ -19,9 +19,11 @@ internal sealed class PostTagsWorker(
     {
         if (!gate.Enabled || !engine.Value.Enabled)
             return;
+
         while (!stoppingToken.IsCancellationRequested)
         {
             int claimed = 0;
+
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -35,6 +37,7 @@ internal sealed class PostTagsWorker(
             {
                 logger.LogError(error, "Post tagging tick failed; claimed posts retry after their lease");
             }
+
             if (claimed == 0)
                 await Task.Delay(options.Value.PollInterval, clock, stoppingToken);
         }

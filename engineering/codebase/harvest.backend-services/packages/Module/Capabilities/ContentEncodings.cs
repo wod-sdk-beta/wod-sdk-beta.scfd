@@ -40,16 +40,19 @@ internal sealed class ContentDecoder : IAsyncDisposable
     {
         string[] encodings = [.. headers.ContentEncoding];
         decoder = null;
+
         if (encodings.Length == 0 || encodings is [var only] && only.Equals("identity", StringComparison.OrdinalIgnoreCase))
             return true;
         if (encodings is not [var encoding])
             return false;
+
         if (encoding.Equals("gzip", StringComparison.OrdinalIgnoreCase))
             decoder = new(new GZipStream(wire, CompressionMode.Decompress, leaveOpen: true), wire, gzip: true);
         else if (encoding.Equals("br", StringComparison.OrdinalIgnoreCase))
             decoder = new(new BrotliDecodingStream(wire), wire, gzip: false);
         else
             return false;
+
         return true;
     }
 
@@ -61,6 +64,7 @@ internal sealed class ContentDecoder : IAsyncDisposable
             return true;
         if (wire.Total == 0)
             return decodedBytes == 0;
+
         return wire.Total >= GzipMinimumBytes
             && BinaryPrimitives.ReadUInt32LittleEndian(wire.Tail[(GzipTrailerBytes - sizeof(uint))..]) == (uint)decodedBytes;
     }
@@ -110,6 +114,7 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
                 return written;
             if (status != OperationStatus.NeedMoreData)
                 continue;
+
             available = await wire.ReadAsync(input, cancellationToken);
             consumed = 0;
             if (available == 0)
@@ -117,6 +122,7 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
                 // A body with nothing on the wire is an empty body; a stream that ends mid-way is not.
                 if (started)
                     throw new InvalidDataException("The Brotli stream ended before its last block.");
+
                 finished = true;
             }
             started = true;

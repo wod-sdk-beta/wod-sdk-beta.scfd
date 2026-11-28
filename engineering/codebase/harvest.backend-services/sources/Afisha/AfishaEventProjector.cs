@@ -32,6 +32,7 @@ internal static partial class AfishaEventProjector
             applicationDeadlineEvidence = Deadline(paragraphs),
             participation = new { visitor = "unknown", vendor = "unknown", exhibitor = "unknown", runway = "unknown", artisan = "unknown" },
         });
+
         if (!announced && !call)
             return (null, evidence);
 
@@ -68,6 +69,7 @@ internal static partial class AfishaEventProjector
             node["startDate"] = start;
         if (end is not null)
             node["endDate"] = end;
+
         return (JsonSerializer.SerializeToElement(node), evidence);
     }
 
@@ -103,8 +105,10 @@ internal static partial class AfishaEventProjector
     private static string? ScheduleDate(JsonElement schedule, string property, string exactProperty)
     {
         string? value = ValidDate(AfishaEmbeddedData.String(schedule, property));
+
         if (value is null)
             return null;
+
         bool exact = schedule.TryGetProperty(exactProperty, out JsonElement flag) && flag.ValueKind == JsonValueKind.True;
         return exact ? value : value[..10];
     }
@@ -113,6 +117,7 @@ internal static partial class AfishaEventProjector
     {
         if (!schedule.TryGetProperty("place", out JsonElement place) || place.ValueKind != JsonValueKind.Object)
             return null;
+
         string? name = AfishaEmbeddedData.String(place, "name");
         string? street = AfishaEmbeddedData.String(place, "address");
         string? city = City(place);
@@ -137,12 +142,16 @@ internal static partial class AfishaEventProjector
         if (location.ValueKind != JsonValueKind.Object || !schedule.TryGetProperty("place", out JsonElement place)
             || place.ValueKind != JsonValueKind.Object || City(place) is not { Length: > 0 } city)
             return null;
+
         string? pageVenue = AfishaEmbeddedData.String(location, "name");
         string? scheduleVenue = AfishaEmbeddedData.String(place, "name");
+
         if (pageVenue is not null && scheduleVenue is not null
             && !string.Equals(pageVenue.Trim(), scheduleVenue.Trim(), StringComparison.OrdinalIgnoreCase))
             return null;
+
         location.TryGetProperty("address", out JsonElement address);
+
         if (address.ValueKind == JsonValueKind.Object && AfishaEmbeddedData.String(address, "addressLocality") is { Length: > 0 })
             return null;
 
@@ -168,6 +177,7 @@ internal static partial class AfishaEventProjector
         var copy = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (JsonProperty property in node.EnumerateObject())
             copy[property.Name] = property.Value.Clone();
+
         return copy;
     }
 
@@ -175,13 +185,16 @@ internal static partial class AfishaEventProjector
     {
         if (!schedule.TryGetProperty("remoteProperties", out JsonElement providers) || providers.ValueKind != JsonValueKind.Object)
             return null;
+
         foreach (JsonProperty provider in providers.EnumerateObject())
         {
             string? price = Number(provider.Value, "attendancePrice");
             string? low = Number(provider.Value, "attendanceMinPrice");
             string? high = Number(provider.Value, "attendanceMaxPrice");
+
             if (price is null && low is null)
                 continue;
+
             var offer = new Dictionary<string, object?> { ["@type"] = price is null ? "AggregateOffer" : "Offer" };
             if (price is not null)
                 offer["price"] = price;
@@ -193,8 +206,10 @@ internal static partial class AfishaEventProjector
             }
             if (UzbekCurrency().IsMatch(text))
                 offer["priceCurrency"] = "UZS";
+
             return offer;
         }
+
         return null;
     }
 
@@ -202,6 +217,7 @@ internal static partial class AfishaEventProjector
     {
         if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out JsonElement value))
             return null;
+
         string? raw = value.ValueKind == JsonValueKind.String ? value.GetString()
             : value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
         return decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount) && amount >= 0
@@ -211,8 +227,10 @@ internal static partial class AfishaEventProjector
     private static object? Deadline(IReadOnlyList<string> paragraphs)
     {
         string? evidence = paragraphs.FirstOrDefault(value => DeadlineWords().IsMatch(value));
+
         if (evidence is null)
             return null;
+
         string? date = null;
         Match deadline = DeadlineDate().Match(evidence);
         if (deadline.Success)
@@ -222,6 +240,7 @@ internal static partial class AfishaEventProjector
             if (date is null && DateOnly.TryParseExact(raw, "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly value))
                 date = value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
+
         return new { raw = evidence.Length > 500 ? evidence[..500] : evidence, date };
     }
 
@@ -231,6 +250,7 @@ internal static partial class AfishaEventProjector
             return null;
         if (DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             return raw;
+
         return OffsetDate().IsMatch(raw)
             && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? raw : null;
     }

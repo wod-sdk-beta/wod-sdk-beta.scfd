@@ -38,7 +38,9 @@ public sealed class SourceRequestGateTests
         store.Host.Should().Be("www.instagram.com");
         store.Lease.Saves.Should().Be(1);
         store.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(5));
+
         await reservation.CompleteAsync(FetchOutcome.Ok);
+
         store.Lease.State.ConsecutiveFailures.Should().Be(0);
         store.Lease.State.PauseReason.Should().BeNull();
         store.Lease.State.PausedUntil.Should().BeNull();
@@ -57,9 +59,12 @@ public sealed class SourceRequestGateTests
         await using (var reservation = await SourceRequestGate.AcquireAsync(store, "shared.example", new FixedClock(), default))
         {
             reservation.Outcome.Should().Be(FetchOutcome.Restricted);
+
             await reservation.CompleteAsync(FetchOutcome.Ok);
+
             store.Lease.Saves.Should().Be(0);
         }
+
         store.Lease.Disposed.Should().BeTrue();
     }
 

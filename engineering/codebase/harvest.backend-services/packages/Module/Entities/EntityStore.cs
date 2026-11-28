@@ -45,8 +45,10 @@ internal static class EntityStore
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct))
             return null;
+
         Guid? source = reader.IsDBNull(6) ? null : reader.GetGuid(6);
         string? author = reader.IsDBNull(10) ? null : reader.GetString(10);
         return new EntityPost(postId, reader.GetGuid(0), reader.GetFieldValue<byte[]>(2), reader.GetBoolean(1),
@@ -71,6 +73,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             answers.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3)));
+
         return answers;
     }
 
@@ -86,6 +89,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             bindings.Add(new(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetFieldValue<byte[]>(2)));
+
         return bindings;
     }
 
@@ -94,8 +98,10 @@ internal static class EntityStore
         IReadOnlyCollection<Guid> entityIds, CancellationToken ct)
     {
         var apart = new HashSet<Guid>();
+
         if (entityIds.Count == 0)
             return apart;
+
         await using var command = PostSql.Command(connection, transaction, """
             SELECT CASE WHEN left_entity_id=ANY(@ids) THEN right_entity_id ELSE left_entity_id END FROM harvest_entity_keep_apart
             WHERE container_id=@container AND (left_entity_id=ANY(@ids) OR right_entity_id=ANY(@ids))
@@ -103,6 +109,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             apart.Add(reader.GetGuid(0));
+
         return apart;
     }
 
@@ -132,6 +139,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add((ReadEntity(reader), reader.GetFloat(15)));
+
         return candidates;
     }
 
@@ -151,6 +159,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add(ReadEntity(reader));
+
         return candidates;
     }
 
@@ -160,6 +169,7 @@ internal static class EntityStore
     {
         if (sourceId is null || externalKey is null)
             return null;
+
         return await PostSql.ScalarAsync(connection, transaction, """
             SELECT r.entity_id FROM harvest_entity_relations r JOIN harvest_entities e ON e.id=r.entity_id
             WHERE r.container_id=@container AND r.offer->>'sourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
@@ -173,14 +183,17 @@ internal static class EntityStore
         IReadOnlyCollection<Guid> entityIds, string? authorKey, CancellationToken ct)
     {
         var authored = new HashSet<Guid>();
+
         if (authorKey is null || entityIds.Count == 0)
             return authored;
+
         await using var command = PostSql.Command(connection, transaction, """
             SELECT DISTINCT entity_id FROM harvest_entity_relations WHERE entity_id=ANY(@ids) AND offer->>'authorKey'=@author
             """, ("ids", entityIds.ToArray()), ("author", authorKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             authored.Add(reader.GetGuid(0));
+
         return authored;
     }
 
@@ -195,6 +208,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             offers.Add((reader.GetGuid(0), EntityJson.Object(reader.GetString(1))));
+
         return offers;
     }
 
@@ -204,6 +218,7 @@ internal static class EntityStore
         await using var command = PostSql.Command(connection, transaction, $"SELECT {EntityColumns} FROM harvest_entities e WHERE e.id=@id",
             ("id", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return await reader.ReadAsync(ct) ? ReadEntity(reader) : null;
     }
 
@@ -223,6 +238,7 @@ internal static class EntityStore
                 Certainty = reader.GetString(6), Predicted = reader.GetBoolean(7), Status = reader.GetString(8),
                 Place = reader.IsDBNull(9) ? null : EntityJson.Object(reader.GetString(9)), History = EntityJson.Array(reader.GetString(10)),
             });
+
         return occurrences;
     }
 
@@ -325,6 +341,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3)));
+
         return claims;
     }
 
@@ -349,6 +366,7 @@ internal static class EntityStore
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
+
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH due AS (
                 SELECT p.id,p.container_id,{hash} AS content_hash,max(x.updated_at) AS answered FROM harvest_posts p
@@ -386,6 +404,7 @@ internal static class EntityStore
                 Offer = reader.IsDBNull(5) ? null : System.Text.Json.JsonDocument.Parse(reader.GetString(5)).RootElement.Clone(),
                 CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), Source = reader.IsDBNull(7) ? null : reader.GetString(7),
             });
+
         return relations;
     }
 
@@ -420,6 +439,7 @@ internal static class EntityStore
                 Score = Math.Round((decimal)reader.GetFloat(7), 3), Years = reader.IsDBNull(8) ? [] : reader.GetFieldValue<int[]>(8),
                 Predicted = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateOnly>(9), Posts = reader.GetInt64(10),
             });
+
         return hits;
     }
 
@@ -434,6 +454,7 @@ internal static class EntityStore
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 flags.Add(new EntityFlagCount { Field = reader.GetString(0), Reason = reader.GetString(1), Count = reader.GetInt64(2) });
+
         return new EntityReportModel
         {
             Types = await CountByAsync(connection, "SELECT entity_type,count(*) FROM harvest_entities WHERE merged_into IS NULL GROUP BY 1", ct),
@@ -458,6 +479,7 @@ internal static class EntityStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.GetString(0)] = reader.GetInt64(1);
+
         return counts;
     }
 
@@ -475,6 +497,7 @@ internal static class EntityStore
     {
         if (value is not { Length: >= 10 })
             return null;
+
         return DateOnly.TryParseExact(value[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
     }
 }

@@ -23,9 +23,12 @@ internal sealed class PostSections(IServiceProvider services)
         if (subject.SectionUrl is not { } address || subject.SourceId is not { } sourceId
             || services.GetService<HarvestDbContext>() is not { } db)
             return subject.Section;
+
         var row = await db.Sources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == sourceId, ct);
+
         if (row is null)
             return subject.Section;
+
         var source = row.ToModel(null);
         var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.Serves(source));
         return Key(adapter as ISourceSectionCatalog, source, address) ?? subject.Section;

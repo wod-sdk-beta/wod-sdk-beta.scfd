@@ -45,6 +45,7 @@ internal static class EntityReadStore
         var entity = await EntityStore.ReadEntityAsync(connection, null, entityId, ct);
         for (int hop = 0; entity?.MergedInto is { } into && hop < 10; hop++)
             entity = await EntityStore.ReadEntityAsync(connection, null, into, ct);
+
         return entity is { MergedInto: null } && entity.ContainerId == containerId ? entity : null;
     }
 
@@ -73,6 +74,7 @@ internal static class EntityReadStore
             hits.Add(new EntityHit(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<string[]>(3),
                 reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7),
                 reader.IsDBNull(8) ? null : Math.Round((decimal)reader.GetFloat(8), 3)));
+
         return hits;
     }
 
@@ -81,8 +83,10 @@ internal static class EntityReadStore
         CancellationToken ct)
     {
         var years = ids.ToDictionary(id => id, _ => new List<EntityYearSummaryModel>());
+
         if (ids.Count == 0)
             return years;
+
         await using var command = PostSql.Command(connection, null, $"""
             SELECT entity_id,year,CAST(sum(occurrences) AS bigint),bool_or(predicted),CAST(sum(posts) AS bigint) FROM (
                 SELECT o.entity_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.predicted) AS occurrences,
@@ -100,6 +104,7 @@ internal static class EntityReadStore
             {
                 Year = reader.GetInt32(1), Occurrences = reader.GetInt64(2), Predicted = reader.GetBoolean(3), Posts = reader.GetInt64(4),
             });
+
         return years;
     }
 
@@ -107,8 +112,10 @@ internal static class EntityReadStore
     internal static async Task<Dictionary<Guid, EntityCounts>> CountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, EntityCounts>();
+
         if (ids.Count == 0)
             return counts;
+
         await using var command = PostSql.Command(connection, null, $"""
             SELECT e.id,
                 (SELECT count(*) FROM harvest_entity_occurrences o WHERE o.entity_id=e.id AND NOT o.predicted),
@@ -122,6 +129,7 @@ internal static class EntityReadStore
         while (await reader.ReadAsync(ct))
             counts[reader.GetGuid(0)] = new EntityCounts(reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateOnly>(2),
                 reader.GetInt64(3), reader.GetInt64(4));
+
         return counts;
     }
 
@@ -157,6 +165,7 @@ internal static class EntityReadStore
                 Link = Text(reader, 6), SourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), Source = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
             }, reader.GetString(12)));
+
         return posts;
     }
 
@@ -185,6 +194,7 @@ internal static class EntityReadStore
                 Occurrence = Occurrence(reader), EntityId = reader.GetGuid(9), EntityType = reader.GetString(10), Name = reader.GetString(11),
                 PrimaryDomain = Text(reader, 12), Cadence = reader.GetString(13), Posts = reader.GetInt64(14),
             });
+
         return entries;
     }
 
@@ -218,6 +228,7 @@ internal static class EntityReadStore
                 ReplacesOccurrenceId = payload.ReplacesOccurrenceId,
             }));
         }
+
         return events;
     }
 

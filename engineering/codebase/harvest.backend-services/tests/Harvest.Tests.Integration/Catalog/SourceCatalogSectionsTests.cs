@@ -30,7 +30,9 @@ public sealed class SourceCatalogSectionsTests
         var container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
         var off = await RegisterAsync(registry, container, "offpublisher");
         var on = await RegisterAsync(registry, container, "onpublisher");
+
         (await PipelineSourcesAsync(registry, container)).Should().BeEmpty("the adapter declared no sections when the sources were registered");
+
         await CatalogSql.TurnOffAsync(database, off);
         adapter.Declares = true;
 

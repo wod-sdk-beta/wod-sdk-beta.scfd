@@ -18,10 +18,13 @@ internal static class CaptureProcessors
     internal static string ResultKey(PipelineStageOptions? options)
     {
         string key = ResolveKey(options);
+
         if (key == ICaptureProcessor.DefaultKey)
             return key;
+
         if (!string.IsNullOrWhiteSpace(options?.Model))
             key += $":{options.Model}";
+
         return options?.PromptVersion is { } version ? $"{key}:prompt-{version}" : key;
     }
 

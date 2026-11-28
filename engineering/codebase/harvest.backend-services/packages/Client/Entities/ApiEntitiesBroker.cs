@@ -54,6 +54,7 @@ internal sealed class ApiEntitiesBroker(HttpClient http) : IEntitiesBroker
         foreach (var (name, value) in parameters)
             if (value is not null)
                 route.Append('&').Append(name).Append('=').Append(Uri.EscapeDataString(value));
+
         return route.ToString();
     }
 

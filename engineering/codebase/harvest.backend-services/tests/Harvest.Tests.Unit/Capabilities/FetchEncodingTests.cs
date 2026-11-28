@@ -247,6 +247,7 @@ public sealed class FetchEncodingTests
         var host = new FetchTestHost();
         if (proxy)
             host.TransportFactory = new ProxyRoutes(host.Transport);
+
         return host;
     }
 
@@ -263,6 +264,7 @@ public sealed class FetchEncodingTests
         var page = new StringBuilder("<html><body>");
         for (int index = 0; page.Length < kibibytes * 1024; index++)
             page.Append("<div class=\"ad\" data-id=\"").Append(index).Append("\">Apartment ").Append(index * 7 % 13).Append(" rooms, Tashkent</div>\n");
+
         return Encoding.UTF8.GetBytes(page.Append("</body></html>").ToString());
     }
 
@@ -272,6 +274,7 @@ public sealed class FetchEncodingTests
         using (Stream encoder = encoding == "gzip" ? new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true)
             : new BrotliStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
             encoder.Write(body);
+
         return output.ToArray();
     }
 

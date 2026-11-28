@@ -52,6 +52,7 @@ internal sealed class EngineHost : IAsyncDisposable
         var fetcher = new FixtureFetcher(clock);
         var provider = BuildServices(connection, clock, fetcher, configure);
         await provider.MigrateHarvestOnStartupAsync("engine-fixtures");
+
         return new(provider, connection, clock, fetcher, configure);
     }
 
@@ -98,12 +99,14 @@ internal sealed class EngineHost : IAsyncDisposable
             TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
             Schema = "wow2.event.v1", Backfill = BackfillMode.None,
         }));
+
         return (tenant.Id, container.Id, pipeline.Id, subscription.Id);
     }
 
     internal async Task<bool> ProcessAsync(CancellationToken cancellationToken = default)
     {
         using var scope = Services.CreateScope();
+
         return await scope.ServiceProvider.GetRequiredService<HarvestEngine>().ProcessNextAsync(cancellationToken);
     }
 
@@ -112,6 +115,7 @@ internal sealed class EngineHost : IAsyncDisposable
         var processed = 0;
         while (await ProcessAsync())
             if (++processed > 50) throw new InvalidOperationException("The fixture queue did not drain.");
+
         return processed;
     }
 
@@ -122,7 +126,9 @@ internal sealed class EngineHost : IAsyncDisposable
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
         await using var reader = await command.ExecuteReaderAsync();
+
         if (!await reader.ReadAsync()) throw new InvalidOperationException("The fixture scalar returned no row.");
+
         return reader.GetFieldValue<T>(0);
     }
 

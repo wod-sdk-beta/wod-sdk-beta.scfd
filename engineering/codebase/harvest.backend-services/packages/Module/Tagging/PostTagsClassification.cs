@@ -43,6 +43,7 @@ internal static class PostTagsClassification
             return (ClassificationVerdict.Relevant, $"{pair.EntityType} under {pair.Domain}");
         if (entityType == "none")
             return (ClassificationVerdict.Irrelevant, NoEntity);
+
         return domains.Count == 0 ? (ClassificationVerdict.Uncertain, DomainUnsure) : (ClassificationVerdict.Irrelevant, OffEveryPair);
     }
 
@@ -56,6 +57,7 @@ internal static class PostTagsClassification
     {
         if (stored is null || Verdict(stored.EntityType, stored.Domains, wanted) is not { } verdict)
             return null;
+
         string? kind = format is { Length: > 0 } and not "unsure" ? format
             : stored.EntityType == "unsure" ? null : stored.EntityType;
         return new PostClassification

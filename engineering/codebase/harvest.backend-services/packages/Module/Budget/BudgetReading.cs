@@ -72,6 +72,7 @@ public sealed record BudgetReading
     public IReadOnlyList<string> Routes(IReadOnlyList<string> models)
     {
         ArgumentNullException.ThrowIfNull(models);
+
         return State == BudgetState.Soft && models.Count > 1 ? [models[^1]] : models;
     }
 

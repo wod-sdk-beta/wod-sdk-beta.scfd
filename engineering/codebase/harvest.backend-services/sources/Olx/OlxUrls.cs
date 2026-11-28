@@ -21,6 +21,7 @@ internal static partial class OlxUrls
     internal static string? AdKey(Uri uri)
     {
         if (uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0 || !IsHost(uri.IdnHost)) return null;
+
         Match match = AdPath().Match(uri.AbsolutePath);
         return match.Success ? match.Groups["id"].Value : null;
     }
@@ -28,6 +29,7 @@ internal static partial class OlxUrls
     internal static Uri? Resolve(Uri basis, string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(basis, raw, out Uri? uri) || !IsPublic(uri)) return null;
+
         return new UriBuilder(uri) { Fragment = string.Empty }.Uri;
     }
 
@@ -46,11 +48,15 @@ internal static partial class OlxUrls
     internal static Uri? NextPage(Uri current, string? raw)
     {
         Uri? next = Resolve(current, raw);
+
         if (next is null || AdKey(next) is not null || next.IdnHost != current.IdnHost
             || next.AbsolutePath != current.AbsolutePath) return null;
+
         List<KeyValuePair<string, string>> before = Parameters(current.Query);
         List<KeyValuePair<string, string>> after = Parameters(next.Query);
+
         if (!Page(after, out int nextPage) || !Page(before, out int currentPage) || nextPage <= currentPage) return null;
+
         var sourceFilters = before.Where(pair => pair.Key != "page" && !Tracking(pair.Key)).ToList();
         foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "page" && !Tracking(pair.Key)).GroupBy(pair => pair.Key))
         {

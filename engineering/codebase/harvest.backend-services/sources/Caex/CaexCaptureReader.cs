@@ -40,11 +40,13 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         {
             IElement? heading = row.QuerySelector(".wp-block-post-title a[href]");
             string title = Text(heading);
+
             if (title.Length == 0 || ResolveLink(document.FinalUrl, heading?.GetAttribute("href")) is not { } detail
                 || !SameOrigin(detail) || !DetailPath().IsMatch(detail.AbsolutePath))
                 continue;
 
             string canonical = new UriBuilder(detail) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
+
             if (!seen.Add(canonical))
                 continue;
 
@@ -104,10 +106,12 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     private static (DateOnly? Start, DateOnly? End) ReadDates(string label)
     {
         Match date = MonthFirst().Match(label);
+
         if (date.Success && TryDate(date, "start", out var start))
         {
             if (!date.Groups["end"].Success)
                 return (start, null);
+
             return TryDate(date, "end", out var end) && end >= start ? (start, end) : (null, null);
         }
 

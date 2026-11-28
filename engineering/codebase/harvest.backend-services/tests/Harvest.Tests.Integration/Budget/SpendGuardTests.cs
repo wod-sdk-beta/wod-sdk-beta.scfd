@@ -44,6 +44,7 @@ public sealed class SpendGuardTests
         Routes(host, 0).Should().Equal(Sonnet, Haiku);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var soft = await Budget(host).ReadAsync();
+
         soft.State.Should().Be(BudgetState.Soft);
         soft.SpentMicroUsd.Should().BeInRange(50_000, 99_999);
         soft.Rows.Select(row => (row.UseCase, row.Model, row.Attempts)).Should().BeEquivalentTo(
@@ -76,6 +77,7 @@ public sealed class SpendGuardTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1, "the next window has spent nothing");
 
         var december = await Budget(host).ReadAsync();
+
         december.State.Should().Be(BudgetState.Open);
         december.WindowStartUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
         december.SpentMicroUsd.Should().BeLessThan(1_000);
@@ -130,6 +132,7 @@ public sealed class SpendGuardTests
         foreach (bool dryRun in new[] { false, true })
         {
             var refused = (await host.Tags.RunAsync(third.Post.Id, dryRun)).Should().BeOfType<Result<PostTagsRunModel>.Failure>().Subject;
+
             refused.Error.Type.Should().Be(AppErrorType.Conflict);
             refused.Error.Message.Should().StartWith("The AI spend limit for this window is reached (")
                 .And.Contain(" of 0.1000 USD); raise Harvest:Processing:Budget:LimitUsd or wait for the next window.");
@@ -172,6 +175,7 @@ public sealed class SpendGuardTests
         Routes(host, seen).Should().Equal(new[] { Haiku }, "a soft guard keeps only the last route");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await Budget(host).ReadAsync()).State.Should().Be(BudgetState.Hard);
+
         var queued = await host.ScalarAsync<Guid>("SELECT post_id FROM harvest_post_work WHERE kind='extract-event'");
         string before = await host.ScalarAsync<string>(TagsRow, ("post", queued), ("kind", PostExtractionConstants.EventUseCase));
         seen = host.Caller.Requests.Count;
@@ -222,6 +226,7 @@ public sealed class SpendGuardTests
             more?.Invoke(services);
         });
         await PriceHaikuAsync(host);
+
         return host;
     }
 

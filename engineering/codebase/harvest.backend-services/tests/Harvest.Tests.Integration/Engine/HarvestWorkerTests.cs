@@ -28,6 +28,7 @@ public sealed class HarvestWorkerTests
         using var worker = NewWorker(ticks, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
+
         try
         {
             await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(run.Id)).Status == RunStatus.Completed, "the claim to finish");
@@ -63,6 +64,7 @@ public sealed class HarvestWorkerTests
             host.Fetcher.Set(url, async (_, token) =>
             {
                 await inFlight.HoldAsync(TimeSpan.FromMilliseconds(250), token);
+
                 return host.Fetcher.Response(url, "<urlset></urlset>", "application/xml");
             });
             started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover)).Id);
@@ -71,6 +73,7 @@ public sealed class HarvestWorkerTests
         using var worker = NewWorker(ticks, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
+
         try
         {
             await WaitForAsync(async () => (await Task.WhenAll(started.Select(async id => EngineHost.Data(await runs.GetAsync(id)).Status)))
@@ -99,6 +102,7 @@ public sealed class HarvestWorkerTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+
         (await host.DrainAsync()).Should().Be(1);
         var inFlight = new Gauge();
         for (int index = 1; index <= 3; index++)
@@ -107,6 +111,7 @@ public sealed class HarvestWorkerTests
             host.Fetcher.Set(url, async (_, token) =>
             {
                 await inFlight.HoldAsync(TimeSpan.FromMilliseconds(400), token);
+
                 return host.Fetcher.Response(url, "<html></html>");
             });
         }
@@ -116,6 +121,7 @@ public sealed class HarvestWorkerTests
         using var worker = NewWorker(ticks, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
+
         try
         {
             await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(harvest.Id)).Status
@@ -142,6 +148,7 @@ public sealed class HarvestWorkerTests
         {
             if (DateTime.UtcNow > deadline)
                 throw new TimeoutException("Timed out waiting for " + what + ".");
+
             await Task.Delay(25);
         }
     }
@@ -175,6 +182,7 @@ public sealed class HarvestWorkerTests
             while ((seen = Volatile.Read(ref peak)) < now && Interlocked.CompareExchange(ref peak, now, seen) != seen)
             {
             }
+
             try
             {
                 await Task.Delay(time, token);

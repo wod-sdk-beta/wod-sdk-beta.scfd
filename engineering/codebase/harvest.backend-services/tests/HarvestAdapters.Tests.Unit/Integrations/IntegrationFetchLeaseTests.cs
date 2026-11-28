@@ -34,7 +34,9 @@ public sealed class IntegrationFetchLeaseTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => lease.DisposeAsync().AsTask());
         accounts.Should().Be(1);
         host.Http.Calls.Should().HaveCount(2);
+
         await lease.DisposeAsync();
+
         accounts.Should().Be(1);
         host.Http.Calls.Should().HaveCount(2);
     }

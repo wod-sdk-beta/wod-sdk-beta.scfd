@@ -15,6 +15,7 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
     {
         if (!exists)
             return null;
+
         EventOccurrence? occurrence = null;
         if (first is not null)
         {
@@ -27,6 +28,7 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
                 occurrence = null;
             }
         }
+
         return new(format, occurrence, identifiesCurrentEvent);
     }
 }
@@ -41,14 +43,18 @@ internal static class PostExtractionOverlay
     {
         if (stored?.First is not { Starts.Length: > 0 } occurrence)
             return resolved;
+
         if (resolved.Kind is null && stored.IdentifiesCurrentEvent)
             resolved = resolved with { Kind = PostKind.Event };
+
         if (resolved.Dates.Any(date => date.Role == DateRole.Start))
             return resolved;
+
         var dates = resolved.Dates.ToList();
         dates.Add(Estimate(DateRole.Start, occurrence.Starts, occurrence));
         if (occurrence.Ends is { Length: > 0 } ends && !resolved.Dates.Any(date => date.Role == DateRole.End))
             dates.Add(Estimate(DateRole.End, ends, occurrence));
+
         return resolved with { Dates = dates };
     }
 

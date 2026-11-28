@@ -91,6 +91,7 @@ internal static partial class EntityNames
         for (int index = 0; index < words.Count; index++)
         {
             string word = words[index];
+
             if (IsNumber(word))
             {
                 if (index + 1 < words.Count && OrdinalSuffixes.Contains(words[index + 1]))
@@ -99,6 +100,7 @@ internal static partial class EntityNames
             }
             if (OrdinalNumber().IsMatch(word) || Roman().IsMatch(word) || word.Length < 2 || Stopwords.Contains(word))
                 continue;
+
             kept.Add(Canonical(word));
         }
         string key = string.Join(' ', kept);
@@ -126,6 +128,7 @@ internal static partial class EntityNames
             return false;
         if (left == right)
             return true;
+
         var a = left.Split(' ');
         var b = right.Split(' ');
         var (shorter, longer) = a.Length <= b.Length ? (a, b) : (b, a);
@@ -137,6 +140,7 @@ internal static partial class EntityNames
     {
         if (string.IsNullOrWhiteSpace(label))
             return null;
+
         var match = YearPattern().Match(label);
         return match.Success ? int.Parse(match.Value, CultureInfo.InvariantCulture) : null;
     }
@@ -145,6 +149,7 @@ internal static partial class EntityNames
     {
         if (word == other)
             return true;
+
         var (shorter, longer) = word.Length <= other.Length ? (word, other) : (other, word);
         return shorter.Length >= 5 && longer.StartsWith(shorter, StringComparison.Ordinal);
     }
@@ -153,6 +158,7 @@ internal static partial class EntityNames
     {
         if (string.IsNullOrWhiteSpace(name))
             return [];
+
         string text = name.Normalize(NormalizationForm.FormKC).ToLowerInvariant();
         var latin = new StringBuilder(text.Length + 8);
         foreach (char letter in text)
@@ -168,6 +174,7 @@ internal static partial class EntityNames
         var words = new List<string>();
         foreach (Match match in Token().Matches(folded))
             words.Add(match.Value.Replace("kh", "x", StringComparison.Ordinal).Replace("zh", "j", StringComparison.Ordinal));
+
         return words;
     }
 
@@ -178,6 +185,7 @@ internal static partial class EntityNames
         foreach (char letter in decomposed)
             if (CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark)
                 plain.Append(letter);
+
         return plain.ToString().Normalize(NormalizationForm.FormC);
     }
 
@@ -185,9 +193,11 @@ internal static partial class EntityNames
     {
         if (Glossary.TryGetValue(word, out var english))
             return english;
+
         foreach (var (stem, place) in Stems)
             if (word.StartsWith(stem, StringComparison.Ordinal))
                 return place;
+
         return word;
     }
 

@@ -42,6 +42,7 @@ public sealed class InstagramPipelineTests
     public async Task Real_provider_client_collects_cursor_only_pages_and_updates_generic_posts_without_duplicate_revisions()
     {
         await using var fixture = await Fixture.CreateAsync();
+
         fixture.Services.GetRequiredService<IInstagramClient>().Should().BeOfType<InstagramClient>();
         fixture.Services.GetRequiredService<IInstagramMediaBroker>().Should().BeOfType<InstagramMediaBroker>();
 
@@ -56,10 +57,14 @@ public sealed class InstagramPipelineTests
         Uri.UnescapeDataString(fixture.Http.Calls[2].Uri.Query).Should().Contain($".after({CursorB})");
         fixture.Http.Calls.Should().OnlyContain(call => call.Uri.Host == "graph.facebook.com"
             && call.Authorization == "Bearer " + FakeToken && !call.Uri.AbsoluteUri.Contains(FakeToken));
+
         var initial = await fixture.PostsAsync();
+
         initial.Should().HaveCount(2).And.OnlyContain(post => post.State == PostState.Live);
         initial.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("instagram:111", "instagram:222");
+
         var delivery = Value(await fixture.Services.GetRequiredService<IDeliveryBroker>().PullAsync(fixture.SubscriptionId));
+
         delivery.Data.Should().HaveCount(2).And.OnlyContain(item => item.Type == "post.new");
 
         fixture.Http.MediaSignature = "second-fetch";
@@ -77,7 +82,9 @@ public sealed class InstagramPipelineTests
         edited.Status.Should().Be(RunStatus.Completed);
         edited.Captured.Should().Be(1);
         edited.Unchanged.Should().Be(1);
+
         var changed = await fixture.PostsAsync();
+
         changed.Should().HaveCount(2);
         PostModel changedPost = changed.Single(post => post.Links.Single().ExternalKey == "instagram:111");
         PostModel before = initial.Single(post => post.Id == changedPost.Id);
@@ -88,6 +95,7 @@ public sealed class InstagramPipelineTests
         fixture.Http.Calls.Should().HaveCount(9);
         Value(await fixture.Services.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(fixture.PipelineId))
             .Schedules.Should().BeEmpty();
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -95,7 +103,9 @@ public sealed class InstagramPipelineTests
     public async Task Login_refusal_keeps_existing_posts_and_ends_the_run()
     {
         await using var fixture = await Fixture.CreateAsync();
+
         (await fixture.CaptureAsync()).Status.Should().Be(RunStatus.Completed);
+
         var before = await fixture.PostsAsync();
         fixture.Http.ErrorCode = 190;
 
@@ -110,16 +120,21 @@ public sealed class InstagramPipelineTests
         (await fixture.Services.GetRequiredService<HarvestEngine>().ProcessNextAsync()).Should().BeFalse();
         (await fixture.Services.GetRequiredService<HarvestEngine>().ProcessNextAsync()).Should().BeFalse();
         fixture.Http.Calls.Should().HaveCount(4);
+
         var after = await fixture.PostsAsync();
+
         after.Should().OnlyContain(post => post.State == PostState.Live && post.Links.All(link => link.State == LinkState.Live));
         after.Select(post => (post.Id, post.Revision)).Should().BeEquivalentTo(before.Select(post => (post.Id, post.Revision)));
+
         var health = Value(await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync(fixture.ContainerId));
+
         health.Should().ContainSingle().Which.PausedUntilUtc.Should().BeAfter(refused.FinishedAtUtc!.Value);
         await using var connection = new NpgsqlConnection(fixture.Database);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("SELECT retry_at FROM harvest_step_attempts WHERE run_id=@run", connection);
         command.Parameters.AddWithValue("run", refused.Id);
         (await command.ExecuteScalarAsync()).Should().BeOfType<DateTime>();
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -172,6 +187,7 @@ public sealed class InstagramPipelineTests
         fixture.Http.Calls.Should().HaveCount(4);
         fixture.Http.Calls[2].Uri.Should().Be(fixture.Http.Calls[1].Uri);
         (await fixture.PostsAsync()).Should().HaveCount(2);
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -203,6 +219,7 @@ public sealed class InstagramPipelineTests
 
         (await engine.ProcessNextAsync()).Should().BeTrue();
         fixture.Http.Calls.Should().ContainSingle();
+
         var audit = await fixture.Services.GetRequiredService<PipelineStages>().AuditAsync(first, 0, 20, CancellationToken.None);
         var attempt = audit.Should().ContainSingle().Subject;
         if (appUsage is not null)
@@ -215,7 +232,9 @@ public sealed class InstagramPipelineTests
         await using var nextWorker = fixture.OpenWorker();
         var nextEngine = nextWorker.ServiceProvider.GetRequiredService<HarvestEngine>();
         (await nextEngine.ProcessNextAsync()).Should().Be(olderQueuedPlan);
+
         var waiting = Value(await runs.GetAsync(second));
+
         waiting.Status.Should().Be(olderQueuedPlan ? RunStatus.Paused : RunStatus.Queued);
         waiting.Requests.Should().Be(0);
         fixture.Http.Calls.Should().ContainSingle();
@@ -256,6 +275,7 @@ public sealed class InstagramPipelineTests
         run.Captured.Should().Be(1);
         run.Requests.Should().Be(2 + resumptions);
         fixture.Http.Calls.Should().HaveCount(2 + resumptions);
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -299,9 +319,12 @@ public sealed class InstagramPipelineTests
         Uri.UnescapeDataString(fixture.Http.Calls[0].Uri.Query).Should().Contain("media.limit(4)");
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(3)");
         Uri.UnescapeDataString(fixture.Http.Calls[2].Uri.Query).Should().Contain("media.limit(2)");
+
         PipelineModel saved = Value(await registry.GetPipelineAsync(fixture.PipelineId));
+
         saved.Scope.Url.Should().Be("https://www.instagram.com/another.publisher/");
         saved.Limits.MaxItems.Should().Be(1);
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -325,6 +348,7 @@ public sealed class InstagramPipelineTests
         fixture.Http.Calls.Should().ContainSingle();
         (await fixture.Services.GetRequiredService<HarvestEngine>().ProcessNextAsync()).Should().BeFalse();
         (await fixture.PostsAsync()).Should().ContainSingle();
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -356,9 +380,12 @@ public sealed class InstagramPipelineTests
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(1)");
         (await fixture.Services.GetRequiredService<HarvestEngine>().ProcessNextAsync()).Should().BeFalse();
         (await fixture.PostsAsync()).Should().HaveCount(malformed ? 2 : 1);
+
         var saved = Value(await registry.GetPipelineAsync(pipeline.Id));
+
         saved.Limits.MaxPages.Should().Be(1);
         saved.Limits.MaxItems.Should().Be(maximum);
+
         await fixture.AssertSanitizedAsync();
     }
 
@@ -458,18 +485,23 @@ public sealed class InstagramPipelineTests
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
                 AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
             }));
+
             Value(await registry.ListPipelinesAsync(container.Id)).Should().BeEmpty();
+
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
                 ContainerId = container.Id, SourceId = source.Id, Name = "Generic publisher",
                 Scope = new() { Url = "https://www.instagram.com/genericpublisher/" },
                 Limits = new() { PageSize = 1, MaxPages = 4 },
             }));
+
             pipeline.Schedules.Should().BeEmpty();
+
             var subscription = Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
             {
                 TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
             }));
+
             http.Calls.Should().BeEmpty();
             return new(provider, scope, database, clock, http, logs, container.Id, pipeline.Id, subscription.Id);
         }
@@ -491,6 +523,7 @@ public sealed class InstagramPipelineTests
         {
             clock.Advance(TimeSpan.FromHours(1));
             var runs = Services.GetRequiredService<IRunBroker>();
+
             return Value(await runs.StartAsync(pipelineId)).Id;
         }
 
@@ -503,6 +536,7 @@ public sealed class InstagramPipelineTests
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
                 AiAllowed = false, CheckPolicy = "none",
             }));
+
             return Value(await registry.DeclarePipelineAsync(new()
             {
                 ContainerId = containerId, SourceId = source.Id, Name = username,
@@ -515,9 +549,11 @@ public sealed class InstagramPipelineTests
             for (int item = 0; item < 8; item++)
             {
                 clock.Advance(TimeSpan.FromSeconds(31));
+
                 if (!await Services.GetRequiredService<HarvestEngine>().ProcessNextAsync())
                     break;
             }
+
             return Value(await Services.GetRequiredService<IRunBroker>().GetAsync(run));
         }
 
@@ -570,20 +606,26 @@ public sealed class InstagramPipelineTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
             Calls.Add((request.RequestUri!, request.Headers.Authorization?.ToString()));
             string query = Uri.UnescapeDataString(request.RequestUri!.Query);
+
             if (ErrorCode is { } code && (ErrorCursor is null || query.Contains($".after({ErrorCursor})", StringComparison.Ordinal)))
             {
                 var response = Response(JsonSerializer.Serialize(new { error = new { code, message = FakeToken + " " + CursorA } }), HttpStatusCode.BadRequest);
                 if (code == 4)
                     response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(20));
+
                 return Task.FromResult(response);
             }
             if (query.Contains($".after({CursorB})", StringComparison.Ordinal))
                 return Task.FromResult(Response("""{"business_discovery":{"username":"genericpublisher","media":{"data":[]}}}"""));
+
             bool second = query.Contains($".after({CursorA})", StringComparison.Ordinal);
+
             if (second && EmptySecondPage)
                 return Task.FromResult(Response("""{"business_discovery":{"username":"genericpublisher","media":{"data":[]}}}"""));
+
             bool secondRecord = second && !RepeatFirstRecord;
             string id = secondRecord ? "222" : "111";
             var media = new
@@ -615,6 +657,7 @@ public sealed class InstagramPipelineTests
             var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
             if (AppUsage is not null)
                 response.Headers.TryAddWithoutValidation("X-App-Usage", AppUsage);
+
             return response;
         }
     }

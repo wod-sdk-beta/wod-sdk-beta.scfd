@@ -30,6 +30,7 @@ public sealed class StageTuningTests
         PublishCatalog(host);
 
         var first = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         first.Status.Should().Be(RunStatus.Completed);
         first.CompletionReason.Should().Be(RunReason.Exhausted);
         first.Pages.Should().Be(5, "the pipeline's request budget of 3 does not cut a full walk");
@@ -38,6 +39,7 @@ public sealed class StageTuningTests
 
         (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(1);
+
         string known = await host.ScalarAsync<string>("SELECT url FROM harvest_discoveries WHERE detail_state='captured'");
         host.Fetcher.Calls.Clear();
 
@@ -84,17 +86,20 @@ public sealed class StageTuningTests
         PublishCatalog(host);
 
         var first = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         first.Status.Should().Be(RunStatus.Partial);
         first.CompletionReason.Should().Be(RunReason.RequestLimit);
         PageCalls(host).Should().Equal(Pages(3));
         host.Fetcher.Calls.Clear();
 
         var second = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         second.Status.Should().Be(RunStatus.Completed);
         PageCalls(host).Should().Equal(Pages(5).Skip(3), "the next run resumes at the cursor");
         host.Fetcher.Calls.Clear();
 
         var third = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         third.CompletionReason.Should().Be(RunReason.RequestLimit);
         PageCalls(host).Should().Equal(Pages(3), "a finished cycle starts at page 1 again");
     }
@@ -107,6 +112,7 @@ public sealed class StageTuningTests
         PublishCatalog(host);
 
         var everyPageNew = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         everyPageNew.Status.Should().Be(RunStatus.Completed);
         everyPageNew.Pages.Should().Be(5, "every page held something new, and the request budget does not cut the walk");
         host.Fetcher.Calls.Clear();
@@ -125,6 +131,7 @@ public sealed class StageTuningTests
 
         // Nothing is new anywhere: the first page alone ends the walk.
         var quiet = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         quiet.Pages.Should().Be(1);
         PageCalls(host).Should().Equal(pages.Take(1));
     }
@@ -136,6 +143,7 @@ public sealed class StageTuningTests
         var registration = await host.RegisterAsync(schedules: [Discover(DiscoveryWalk.New), Harvest(batch: 10)]);
         PublishCatalog(host);
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+
         (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(10);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(10);
         host.Fetcher.Calls.Clear();
@@ -195,6 +203,7 @@ public sealed class StageTuningTests
 
         // A manual harvest still records that it had nothing to do.
         var manual = await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
+
         manual.Status.Should().Be(RunStatus.Completed);
         manual.CompletionReason.Should().Be(RunReason.NoItems);
     }
@@ -213,9 +222,11 @@ public sealed class StageTuningTests
         host.Clock.Advance(TimeSpan.FromSeconds(30));
 
         (await engine.QueueDueAsync()).Should().Be(1);
+
         await DrainAsync(host);
         host.Clock.Advance(TimeSpan.FromSeconds(15));
         (await engine.QueueDueAsync()).Should().Be(1);
+
         await DrainAsync(host);
         host.Clock.Advance(TimeSpan.FromSeconds(15));
         (await engine.QueueDueAsync()).Should().Be(0, "every discovery is captured");
@@ -223,6 +234,7 @@ public sealed class StageTuningTests
         var slots = await host.ScalarAsync<DateTimeOffset[]>(
             "SELECT array_agg(scheduled_for ORDER BY scheduled_for) FROM harvest_runs WHERE pipeline_id=@p AND kind='harvest' AND trigger='schedule'",
             ("p", registration.PipelineId));
+
         slots.Should().HaveCount(2);
         (slots[1] - slots[0]).Should().Be(TimeSpan.FromSeconds(15));
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state='captured'")).Should().Be(2);
@@ -250,6 +262,7 @@ public sealed class StageTuningTests
         var claims = new List<HarvestEngine.WorkClaim>();
 
         var shared = await engine.ClaimAsync(HarvestEngine.ClaimPool.Shared, CancellationToken.None);
+
         shared.Should().NotBeNull();
         shared!.Frozen.Pipeline.Id.Should().Be(plain.PipelineId, "the default run draws from the shared pool");
         (await engine.ClaimAsync(HarvestEngine.ClaimPool.Shared, CancellationToken.None))
@@ -292,14 +305,20 @@ public sealed class StageTuningTests
             var json = await host.ScalarAsync<string[]>(
                 "SELECT array_agg(w.plan_ref::text) FROM harvest_work_item w JOIN harvest_runs r ON r.id=w.run_id WHERE w.pipeline_id=@p AND r.kind=@kind",
                 ("p", pipeline), ("kind", kind));
+
             return [.. json.Select(text => JsonSerializer.Deserialize<ResolvedPlan>(text, JsonOptionsConstants.Default)!)];
         }
 
         var discoverGap = await Plans(gapped.PipelineId, "discover");
+
         discoverGap.Should().OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == TimeSpan.FromMilliseconds(100));
+
         var gap = await Plans(gapped.PipelineId, "harvest");
+
         gap.Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == TimeSpan.FromMilliseconds(250));
+
         var parallelOnly = await Plans(parallel.PipelineId, "harvest");
+
         parallelOnly.Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == null);
         (await Plans(plain.PipelineId, "harvest")).Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace == null);
         (await Plans(plain.PipelineId, "discover")).Should().OnlyContain(plan => plan.Requirements.Pace == null);
@@ -351,6 +370,7 @@ public sealed class StageTuningTests
         }
         if (number < pages)
             lines.Add("next " + Pages(pages)[number]);
+
         return string.Join('\n', lines);
     }
 
@@ -367,6 +387,7 @@ public sealed class StageTuningTests
         var queued = EngineHost.Data(await runs.StartAsync(pipelineId, kind));
         if (drain)
             await DrainAsync(host);
+
         return EngineHost.Data(await runs.GetAsync(queued.Id));
     }
 

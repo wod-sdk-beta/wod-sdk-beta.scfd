@@ -97,6 +97,7 @@ public sealed class RulesPostExtractorTests
               "image":"/poster.jpg"}</script></html>
             """, "https://mstar.uz/event/17"));
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Structured });
+
         result.IsSuccess.Should().BeTrue();
         var post = result.Data();
         post.Schema.Should().Be("wow2.post.v1");
@@ -168,6 +169,7 @@ public sealed class RulesPostExtractorTests
     public async Task Extract_ShouldPreserveAllDayAndMonthPrecision()
     {
         var post = await ExtractEvent("""{"@type":"Event","name":"Exhibition","startDate":"2026-11","endDate":"2026-12-03"}""");
+
         post.Dates.Single(date => date.Role == DateRole.Start).Precision.Should().Be(DatePrecision.Month);
         post.Dates.Single(date => date.Role == DateRole.Start).Value.Should().Be("2026-11");
         post.Dates.Single(date => date.Role == DateRole.End).Precision.Should().Be(DatePrecision.Day);
@@ -180,6 +182,7 @@ public sealed class RulesPostExtractorTests
     public async Task Extract_ShouldLeaveInvalidOrRelativeDatesUnresolved(string date)
     {
         var post = await ExtractEvent(JsonSerializer.Serialize(new Dictionary<string, object> { ["@type"] = "Event", ["name"] = "Show", ["startDate"] = date }));
+
         post.Dates.Should().BeEmpty();
         post.Extras["event"].GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -188,8 +191,11 @@ public sealed class RulesPostExtractorTests
     public async Task Extract_ShouldKeepUnknownPriceUnknownAndExplicitFreeSeparate()
     {
         var unknown = await ExtractEvent("""{"@type":"Event","name":"Show","offers":{"priceCurrency":"UZS"}}""");
+
         unknown.Prices.Should().BeEmpty();
+
         var free = await ExtractEvent("""{"@type":"Event","name":"Show","offers":{"price":"0","priceCurrency":"UZS"}}""");
+
         free.Prices[0].Amount.Should().Be(0);
         free.Prices[0].Free.Should().BeTrue();
     }
@@ -223,6 +229,7 @@ public sealed class RulesPostExtractorTests
     {
         var read = await new PageCaptureReader().ReadAsync(CaptureReaderTests.Document("<main><h1>X123</h1><a href='tel:+442071234567'>Call</a></main>"));
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Page });
+
         result.Data().Contacts.Should().Contain(contact => contact.Value == "+442071234567");
         result.Data().Language!.Code.Should().Be("und");
         EventSchemaMapper.Map(result.Data()).Should().BeNull();
@@ -237,6 +244,7 @@ public sealed class RulesPostExtractorTests
         var capture = CaptureReaderTests.Document("<main>" + text + "</main>");
         var read = await new PageCaptureReader().ReadAsync(capture);
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Page });
+
         result.Data().Language!.Code.Should().Be(language);
         result.Data().Language!.Script.Should().Be(script);
     }
@@ -244,6 +252,7 @@ public sealed class RulesPostExtractorTests
     private static async Task<PostEnvelope> ExtractEvent(string json)
     {
         var read = await new JsonLdEventReader().ReadAsync(CaptureReaderTests.Document(json, "https://mstar.uz/event/17", "application/ld+json"));
+
         return (await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Structured })).Data();
     }
 }

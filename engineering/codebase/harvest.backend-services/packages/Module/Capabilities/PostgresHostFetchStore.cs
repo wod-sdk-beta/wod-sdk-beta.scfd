@@ -12,6 +12,7 @@ internal sealed class PostgresHostFetchStore(
     public async Task<IHostFetchLease> AcquireAsync(string host, CancellationToken cancellationToken)
     {
         var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         try
         {
             await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(239017, hashtext($1))", connection))
@@ -19,12 +20,14 @@ internal sealed class PostgresHostFetchStore(
                 command.Parameters.AddWithValue(host);
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
+
             await using (var command = new NpgsqlCommand("INSERT INTO harvest_host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
             {
                 command.Parameters.AddWithValue(host);
                 command.Parameters.AddWithValue(clock.GetUtcNow());
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
+
             await using var read = new NpgsqlCommand(
                 """
                 SELECT next_allowed_at, retry_after_until, paused_until, pause_reason, consecutive_failures,
@@ -95,8 +98,10 @@ internal sealed class PostgresHostFetchStore(
             await using var command = new NpgsqlCommand("SELECT etag, last_modified, body, content_type FROM harvest_fetch_validators WHERE url=$1", connection);
             command.Parameters.AddWithValue(url);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
             if (!await reader.ReadAsync(cancellationToken))
                 return null;
+
             return new ResponseValidators(reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
                 reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
         }

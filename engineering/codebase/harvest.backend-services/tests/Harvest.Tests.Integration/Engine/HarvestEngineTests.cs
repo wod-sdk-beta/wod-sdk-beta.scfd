@@ -33,12 +33,14 @@ public sealed class HarvestEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Discovered.Should().Be(1);
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml");
 
         var custom = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/unpublished" });
         var unavailable = EngineHost.Data(await runs.StartAsync(custom.PipelineId, WorkKind.Discover));
+
         unavailable.FetchOutcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         (await host.DrainAsync()).Should().Be(0);
     }
@@ -52,6 +54,7 @@ public sealed class HarvestEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+
         (await host.DrainAsync()).Should().Be(1);
         foreach (var index in new[] { 1, 2 })
             host.Fetcher.Set($"https://mstar.uz/events/{index}", (_, _) => Task.FromResult(new FetchResponse
@@ -61,6 +64,7 @@ public sealed class HarvestEngineTests
             }));
 
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Harvest));
+
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Partial);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries WHERE detail_state IN ('pending','failed')")).Should().Be(2);
@@ -103,6 +107,7 @@ public sealed class HarvestEngineTests
         // A scheduled harvest slot queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
         EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkKind.Discover));
+
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, true)).State.Should().Be(PipelineState.Paused);
         (await engine.QueueDueAsync()).Should().Be(0);
@@ -124,6 +129,7 @@ public sealed class HarvestEngineTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var source = EngineHost.Data(await registry.GetSourceAsync(pipeline.SourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+
         Task<Result<bool>> Save(ScheduleDeclaration setting, bool seedOnly = false) =>
             stages.SaveAsync(pipeline, source, setting, seedOnly, CancellationToken.None);
 
@@ -133,19 +139,24 @@ public sealed class HarvestEngineTests
             .Should().Be("A section runs either capture or the discover and harvest stages.");
         EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 5, Disabled = true } })).Should().BeTrue();
         EngineHost.Data(await Save(stage)).Should().BeTrue("saving options at the same cadence keeps the stage disabled");
+
         var updated = EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [capture, stage with { Stage = null }],
         }));
+
         updated.Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage!.Disabled.Should().BeTrue();
 
         EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [capture with { Enabled = false }, stage],
         }));
+
         EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 7, Disabled = false } })).Should().BeTrue();
         EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 2 } }, seedOnly: true)).Should().BeFalse();
+
         var saved = EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id));
+
         saved.Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage!.BatchSize.Should().Be(7);
 
         // A mixed row created before the policy cannot queue duplicate capture work.
@@ -154,6 +165,7 @@ public sealed class HarvestEngineTests
         // The scheduled harvest queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.Discover));
+
         (await host.DrainAsync()).Should().Be(1);
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline AND kind='capture'",
@@ -172,6 +184,7 @@ public sealed class HarvestEngineTests
         {
             entered.TrySetResult();
             await release.Task.WaitAsync(ct);
+
             return new FetchResponse { Outcome = FetchOutcome.NetworkError, Usage = new() { Requests = 1 } };
         });
         using var scope = host.Services.CreateScope();
@@ -179,10 +192,12 @@ public sealed class HarvestEngineTests
         var audit = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
         var execution = host.ProcessAsync();
+
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             var active = (await audit.AuditAsync(run.Id, 0, 10, CancellationToken.None)).Single().Operations.Single();
+
             active.Key.Should().Be("fetch");
             active.FinishedAtUtc.Should().BeNull();
         }
@@ -191,7 +206,9 @@ public sealed class HarvestEngineTests
             release.TrySetResult();
             await execution;
         }
+
         var failed = (await audit.AuditAsync(run.Id, 0, 10, CancellationToken.None)).Single().Operations.Single();
+
         failed.Result!.Status.Should().Be("failed");
         failed.FinishedAtUtc.Should().NotBeNull();
     }
@@ -209,8 +226,11 @@ public sealed class HarvestEngineTests
         await host.DrainAsync();
         await host.ExecuteAsync("UPDATE harvest_link_readings SET fields='[]'::jsonb");
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Process));
+
         (await host.DrainAsync()).Should().Be(1);
+
         var operations = (await audit.AuditAsync(run.Id, 0, 10, CancellationToken.None)).Single().Operations;
+
         operations.Select(step => step.Key).Should().Equal("load-capture", "deserialize-capture");
         operations.Select(step => step.Result!.Status).Should().Equal("completed", "failed");
     }
@@ -240,12 +260,15 @@ public sealed class HarvestEngineTests
             var queued = EngineHost.Data(await broker.StartAsync(registration.PipelineId, kind));
             if (drain)
                 await host.DrainAsync();
+
             return EngineHost.Data(await broker.GetAsync(queued.Id));
         }
 
         var first = await Run(WorkKind.Discover, drain: false);
+
         (await host.ProcessAsync()).Should().BeTrue();
         host.Fetcher.Calls.Should().Equal(root);
+
         await host.RestartAsync();
 
         (await host.DrainAsync()).Should().Be(1);
@@ -253,15 +276,19 @@ public sealed class HarvestEngineTests
         {
             var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
             var resumed = EngineHost.Data(await broker.GetAsync(first.Id));
+
             resumed.Status.Should().Be(RunStatus.Completed);
             resumed.Discovered.Should().Be(2);
         }
+
         host.Fetcher.Calls.Should().Equal(root, next);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0);
 
         (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
+
         string pending = await host.ScalarAsync<string>("SELECT url FROM harvest_discoveries WHERE detail_state='pending'");
         await host.RestartAsync();
+
         (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
         host.Fetcher.Calls.Last().Should().Be(pending);
         host.Fetcher.Calls.Should().OnlyHaveUniqueItems();
@@ -291,7 +318,9 @@ public sealed class HarvestEngineTests
         var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
 
         (await host.DrainAsync()).Should().Be(3);
+
         var run = EngineHost.Data(await runs.GetAsync(queued.Id));
+
         run.Status.Should().Be(RunStatus.Partial);
         run.CompletionReason.Should().Be(RunReason.PageLimit);
         run.Pages.Should().Be(3);
@@ -312,9 +341,11 @@ public sealed class HarvestEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         (await host.DrainAsync()).Should().Be(3);
         (await host.ScalarAsync<int>("SELECT (limits->>'maxPages')::int FROM harvest_pipelines WHERE id=@id",
             ("id", registration.PipelineId))).Should().Be(3);
+
         await host.ExecuteAsync("UPDATE harvest_pipelines SET limits=jsonb_set(limits,'{maxPages}','1') WHERE id=@id",
             ("id", registration.PipelineId));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -322,7 +353,9 @@ public sealed class HarvestEngineTests
         var refresh = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Refresh));
 
         (await host.DrainAsync()).Should().Be(2);
+
         var run = EngineHost.Data(await runs.GetAsync(refresh.Id));
+
         run.Status.Should().Be(RunStatus.Completed);
         run.Pages.Should().Be(2);
     }
@@ -346,6 +379,7 @@ public sealed class HarvestEngineTests
         {
             int before = host.Fetcher.Calls.Count;
             EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
             (await host.DrainAsync()).Should().Be(3);
             host.Clock.Advance(TimeSpan.FromMinutes(1));
             return [.. host.Fetcher.Calls.Skip(before)];
@@ -361,6 +395,7 @@ public sealed class HarvestEngineTests
         await host.ExecuteAsync("""
             UPDATE harvest_link_schedule SET last_seen_at=@old WHERE link_id IN (SELECT id FROM harvest_post_links WHERE url LIKE '%/events/2%')
             """, ("old", host.Clock.GetUtcNow().AddHours(-7)));
+
         (await RunAsync()).Should().Equal([.. listings, "https://mstar.uz/events/2"], "event 2 alone is stale, so it leads the known ones");
     }
 
@@ -382,6 +417,7 @@ public sealed class HarvestEngineTests
                 Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Usage = new() { Requests = 1 },
             }));
             await host.ExecuteAsync("UPDATE harvest_work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
+
             (await host.ProcessAsync()).Should().BeTrue();
             EngineHost.Data(await runs.GetAsync(run.Id)).FetchOutcome.Should().Be(FetchOutcome.Challenge);
         }
@@ -392,12 +428,14 @@ public sealed class HarvestEngineTests
             host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM harvest_host_lane WHERE host_key='mstar.uz'");
 
         await RefuseAsync();
+
         (await PausedUntil()).Should().Be(host.Clock.GetUtcNow().AddMinutes(15));
         (await Failures()).Should().Be(1);
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
         Fixtures(host, "mstar.uz", count: 2);
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         (await host.DrainAsync()).Should().Be(3);
         (await Failures()).Should().Be(0, "a successful step ended the streak");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_host_lane WHERE host_key='mstar.uz' AND last_challenge_kind IS NOT NULL"))
@@ -405,6 +443,7 @@ public sealed class HarvestEngineTests
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
         await RefuseAsync();
+
         (await PausedUntil()).Should().Be(host.Clock.GetUtcNow().AddMinutes(15), "the second refusal is a first step again, not a second");
         (await Failures()).Should().Be(1);
     }
@@ -418,8 +457,10 @@ public sealed class HarvestEngineTests
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
+
         Task<DateTimeOffset?> Stamp() => host.ScalarAsync<DateTimeOffset?>(
             "SELECT last_queued_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+
         DateTimeOffset first = host.Clock.GetUtcNow();
 
         (await engine.QueueDueAsync()).Should().Be(1);
@@ -427,6 +468,7 @@ public sealed class HarvestEngineTests
 
         host.Clock.Advance(TimeSpan.FromMinutes(10));
         await engine.QueueDueAsync();
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
             .Should().Be(1, "the first run is still active, so the missed slot queued nothing");
         (await Stamp()).Should().Be(first, "no run was queued, so the schedule does not look freshly queued");
@@ -456,10 +498,12 @@ public sealed class HarvestEngineTests
             Scope = new() { Url = "https://mstar.uz/new?city=2" }, Schedules = [],
         }));
         await host.DrainAsync();
+
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/old?city=1");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
+
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/old?city=1", "https://mstar.uz/new?city=2");
     }
 
@@ -473,6 +517,7 @@ public sealed class HarvestEngineTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var before = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var after = EngineHost.Data(await registry.UpdatePipelineAsync(registration.PipelineId, new() { Scope = before.Scope, Schedules = [] }));
+
         after.Schedules.Single().Id.Should().Be(before.Schedules.Single().Id);
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().QueueDueAsync()).Should().Be(0);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(0);
@@ -488,6 +533,7 @@ public sealed class HarvestEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         (await host.DrainAsync()).Should().Be(2);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(0);
@@ -518,6 +564,7 @@ public sealed class HarvestEngineTests
         host.Fetcher.Set(target, Event("mstar.uz", 1));
         using var scope = host.Services.CreateScope();
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(registration.PipelineId));
+
         (await host.DrainAsync()).Should().Be(1);
         host.Fetcher.Calls.Should().Equal(target);
     }
@@ -540,8 +587,11 @@ public sealed class HarvestEngineTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(maxItems);
+
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
+
         complete.Status.Should().Be(RunStatus.Partial);
         complete.CompletionReason.Should().Be(RunReason.ItemLimit);
     }
@@ -558,11 +608,16 @@ public sealed class HarvestEngineTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var first = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         (await host.DrainAsync()).Should().Be(3);
+
         var complete = EngineHost.Data(await runs.GetAsync(first.Id));
+
         complete.Status.Should().Be(RunStatus.Completed);
         complete.Captured.Should().Be(2);
+
         var page = await PullExpectedAsync(delivery, registration.SubscriptionId, 2);
+
         page.Data.Count(item => item.Type == "post.new").Should().Be(2);
         page.Data.Should().OnlyHaveUniqueItems(item => item.ItemId);
         page.Data.Should().OnlyContain(item => item.Data != null);
@@ -570,9 +625,12 @@ public sealed class HarvestEngineTests
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var second = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         second.Id.Should().NotBe(first.Id);
         (await host.DrainAsync()).Should().Be(3);
+
         var reread = EngineHost.Data(await runs.GetAsync(second.Id));
+
         reread.Captured.Should().Be(0);
         reread.Unchanged.Should().Be(2);
         EngineHost.Data(await delivery.PullAsync(registration.SubscriptionId, page.Next)).Data.Should().BeEmpty();
@@ -592,17 +650,20 @@ public sealed class HarvestEngineTests
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
         var post = EngineHost.Data(await posts.ListPostsAsync(registration.ContainerId)).Single();
+
         post.State.Should().Be(PostState.Live);
         host.Fetcher.Set("https://mstar.uz/events/1", string.Empty, status: 404);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
+
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await posts.GetPostAsync(registration.ContainerId, post.Id)).State.Should().Be(PostState.Suspect);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
         await host.DrainAsync();
+
         EngineHost.Data(await posts.GetPostAsync(registration.ContainerId, post.Id)).State.Should().Be(PostState.Gone);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_link_events WHERE to_state IN ('suspect','gone')")).Should().Be(2);
     }
@@ -616,11 +677,14 @@ public sealed class HarvestEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
         (await host.ProcessAsync()).Should().BeTrue(); // Enumeration has durably committed its frontier.
+
         await host.ExecuteAsync("""
             UPDATE harvest_work_item SET state='running',lease_owner='dead-worker',lease_until=@until,attempts=1
             WHERE id=(SELECT id FROM harvest_work_item WHERE run_id=@run AND step='detail' ORDER BY id LIMIT 1)
             """, ("until", host.Clock.GetUtcNow().AddSeconds(30)), ("run", run.Id));
+
         (await host.ProcessAsync()).Should().BeFalse("the abandoned host claim is still leased");
         host.Clock.Advance(TimeSpan.FromSeconds(31));
         (await host.DrainAsync()).Should().Be(2);
@@ -647,9 +711,12 @@ public sealed class HarvestEngineTests
         }));
         // Pick the challenged target regardless of random UUIDv7 suffix ordering.
         await host.ExecuteAsync("UPDATE harvest_work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
+
         (await host.ProcessAsync()).Should().BeTrue();
         (await host.ProcessAsync()).Should().BeFalse();
+
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
+
         complete.Status.Should().Be(RunStatus.Partial);
         complete.FetchOutcome.Should().Be(FetchOutcome.Challenge);
         host.Fetcher.Calls.Should().HaveCount(2);
@@ -674,6 +741,7 @@ public sealed class HarvestEngineTests
         {
             entered.SetResult();
             await release.Task;
+
             return host.Fetcher.Response("https://mstar.uz/events/1", Event("mstar.uz", 1));
         });
         var oldOwner = host.ProcessAsync();
@@ -702,6 +770,7 @@ public sealed class HarvestEngineTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(1);
         (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId)))
             .Should().Be(host.Clock.GetUtcNow().AddMinutes(5));
+
         await host.DrainAsync();
         host.Clock.Advance(TimeSpan.FromMinutes(30));
         (await engine.QueueDueAsync()).Should().Be(1, "missed ticks coalesce rather than creating a backlog of six runs");
@@ -720,6 +789,7 @@ public sealed class HarvestEngineTests
         await engine.QueueDueAsync();
         var due = await host.ScalarAsync<DateTimeOffset>(
             "SELECT next_due_at FROM harvest_schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+
         due.Offset.Should().Be(TimeSpan.Zero);
         due.Should().BeAfter(host.Clock.GetUtcNow());
     }
@@ -736,7 +806,9 @@ public sealed class HarvestEngineTests
         for (var attempt = 0; attempt < 100; attempt++)
         {
             var page = EngineHost.Data(await delivery.PullAsync(subscription));
+
             if (page.Data.Count >= count) return page;
+
             // Another parallel test's open transaction can legitimately hold the shared PostgreSQL snapshot horizon.
             await Task.Delay(20);
         }

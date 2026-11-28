@@ -19,6 +19,7 @@ internal sealed class SelectorExtractionHook(IServiceProvider services, ILogger<
     {
         if (services.GetService<IPostExtractionDemand>() is SelectorPostExtractionDemand demand)
             demand.Invalidate();
+
         if (services.GetService<IPostExtractionBroker>() is not { } broker)
             return;
 

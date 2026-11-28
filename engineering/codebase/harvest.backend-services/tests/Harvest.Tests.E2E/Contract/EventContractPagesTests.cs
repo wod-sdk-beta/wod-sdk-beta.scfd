@@ -58,6 +58,7 @@ public sealed class EventContractPagesTests
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var clock = host.Clock;
         clock.SetUtcNow(Start);
+
         DateTimeOffset Tick()
         {
             clock.Advance(TimeSpan.FromMinutes(1));
@@ -84,6 +85,7 @@ public sealed class EventContractPagesTests
             context = new Dictionary<string, string> { ["catalog"] = Catalog },
         });
         var subscription = await GetAsync(client, $"/api/subscriptions/{subscriptionId}");
+
         Data(subscription).GetProperty("createdAtUtc").GetDateTimeOffset().Should().Be(Start.AddMinutes(1), "the module must read the fixed clock");
         Data(subscription).GetProperty("filterKey").GetString().Should().Be(OcharoFashionFilter.FilterKey);
         Data(subscription).GetProperty("context").GetProperty("catalog").GetString().Should().Be(Catalog);
@@ -100,10 +102,12 @@ public sealed class EventContractPagesTests
         {
             var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
             var saved = (await posts.SaveCaptureAsync(container, source, null, capture, classify?.Invoke(envelope) ?? envelope)).ValueOrThrow();
+
             return saved.Post;
         }
 
         var delivered = new HashSet<Guid>();
+
         async Task<(byte[] Bytes, JsonElement Page)> PullAsync(string? cursor, int expected)
         {
             var path = $"/api/subscriptions/{subscriptionId}/events" + (cursor is null ? string.Empty : "?cursor=" + Uri.EscapeDataString(cursor));
@@ -113,12 +117,14 @@ public sealed class EventContractPagesTests
                 var bytes = await GetAsync(client, path);
                 var page = Data(bytes);
                 var count = page.GetProperty("data").GetArrayLength();
+
                 if (count == expected || attempt == 100)
                 {
                     count.Should().Be(expected, Encoding.UTF8.GetString(bytes));
                     delivered.UnionWith(Events(page).Select(item => item.GetProperty("postId").GetGuid()));
                     return (bytes, page);
                 }
+
                 await Task.Delay(100);
             }
         }
@@ -155,6 +161,7 @@ public sealed class EventContractPagesTests
 
         // 04: nothing new; the page returns the cursor the request sent.
         var (emptyBytes, emptyPage) = await PullAsync(Next(changedPage), 0);
+
         Next(emptyPage).Should().Be(Next(changedPage));
         emptyPage.GetProperty("hasMore").GetBoolean().Should().BeFalse();
         files.Add(new("04-empty.json", ["empty"], normalizer.Normalize(emptyBytes)));
@@ -176,7 +183,9 @@ public sealed class EventContractPagesTests
         var merge = (await posts.MergeAsync(container, rich.Id, mirror.Id)).ValueOrThrow();
         Tick();
         (await posts.UnmergeAsync(container, merge.Id)).ValueOrThrow().Undone.Should().BeTrue();
+
         var (lifecycleBytes, lifecyclePage) = await PullAsync(Next(emptyPage), 7);
+
         Events(lifecyclePage).Select(item => item.GetProperty("type").GetString()).Should().Equal(
             DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState, DeliveryEventTypes.LinkState, DeliveryEventTypes.PostMerged,
             DeliveryEventTypes.PostChanged, DeliveryEventTypes.PostUnmerged, DeliveryEventTypes.PostUnmerged);
@@ -200,6 +209,7 @@ public sealed class EventContractPagesTests
         foreach (var (slug, title, classification) in verdicts)
             await SaveAsync(Simple(Tick(), slug, title), envelope => envelope with { Classification = classification });
         var (classifiedBytes, classifiedPage) = await PullAsync(Next(lifecyclePage), 4);
+
         Events(classifiedPage).Select(item => item.GetProperty("data").GetProperty("classification").GetProperty("verdict").GetString())
             .Should().Equal("relevant", "irrelevant", "uncertain", "relevant");
         Events(classifiedPage).Select(item => item.GetProperty("data").GetProperty("kind").GetString())
@@ -214,6 +224,7 @@ public sealed class EventContractPagesTests
             {"@type":"Place","name":"Дворец творчества молодёжи","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"просп. Мустакиллик, 2"},"geo":{"@type":"GeoCoordinates","latitude":"41.3153000","longitude":"69.2727000"}}
             """));
         var (placeBytes, placePage) = await PullAsync(Next(classifiedPage), 2);
+
         MentionKinds(Events(placePage)[0].GetProperty("data")).Should().Equal("venue", "address");
         MentionKinds(Events(placePage)[1].GetProperty("data")).Should().Equal("venue", "city", "street");
         files.Add(new("07-afisha-place.json", ["place:before-city-fix", "place:after-city-fix"], normalizer.Normalize(placeBytes)));
@@ -243,8 +254,11 @@ public sealed class EventContractPagesTests
         // 10: a delivered post whose next revision the filter rejects — the page announced a concert instead — arrives
         // once as post.unmatched with that revision; Events holds the event it made.
         var market = await SaveAsync(Simple(Tick(), "makers-market", "Маркет ремесленников и дизайнеров"));
+
         (await SaveAsync(Simple(Tick(), "makers-market", "Концерт в арт-пространстве"))).Id.Should().Be(market.Id);
+
         var (unmatchedBytes, unmatchedPage) = await PullAsync(Next(deadlinePage), 2);
+
         Events(unmatchedPage).Select(item => item.GetProperty("type").GetString()).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched);
         Events(unmatchedPage).Should().OnlyContain(item => item.GetProperty("postId").GetGuid() == market.Id);
         Events(unmatchedPage).Select(item => item.GetProperty("revision").GetInt32()).Should().Equal(1, 2);
@@ -264,6 +278,7 @@ public sealed class EventContractPagesTests
         Tick();
         (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().RunAsync(undated.Id)).ValueOrThrow().NewRevision.Should().Be(3);
         (await SaveAsync(Undated(Tick(), "2026-12-12"))).Revision.Should().Be(4);
+
         var (estimatedBytes, estimatedPage) = await PullAsync(Next(unmatchedPage), 4);
         var estimated = Events(estimatedPage);
         estimated.Should().OnlyContain(item => item.GetProperty("postId").GetGuid() == undated.Id);
@@ -292,6 +307,7 @@ public sealed class EventContractPagesTests
         Tick();
         (await scope.ServiceProvider.GetRequiredService<IPostTagsBroker>().RunAsync(expo.Id)).ValueOrThrow().NewRevision.Should().Be(2);
         (await SaveAsync(Simple(Tick(), "textile-expo-2026", "Международная выставка текстиля и швейного оборудования"))).Revision.Should().Be(3);
+
         var (titledBytes, titledPage) = await PullAsync(Next(estimatedPage), 3);
         var titled = Events(titledPage);
         titled.Should().OnlyContain(item => item.GetProperty("postId").GetGuid() == expo.Id);
@@ -487,6 +503,7 @@ public sealed class EventContractPagesTests
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
+
         stream.WriteByte((byte)'\n');
         return stream.ToArray();
     }
@@ -495,6 +512,7 @@ public sealed class EventContractPagesTests
     {
         using var response = await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
         var content = await response.Content.ReadAsStringAsync();
+
         response.StatusCode.Should().Be(HttpStatusCode.Created, content);
         using var json = JsonDocument.Parse(content);
         return json.RootElement.GetProperty("data").GetProperty("id").GetString()!;
@@ -504,6 +522,7 @@ public sealed class EventContractPagesTests
     {
         using var response = await client.GetAsync(path);
         var bytes = await response.Content.ReadAsByteArrayAsync();
+
         response.StatusCode.Should().Be(HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
         return bytes;
     }
@@ -536,17 +555,23 @@ internal static class ContractFolder
         foreach (var file in files)
         {
             var path = Path.Combine(folder, file.Name);
+
             if (write)
             {
                 File.WriteAllBytes(path, file.Bytes);
                 continue;
             }
+
             File.Exists(path).Should().BeTrue($"{file.Name} is missing; regenerate with HARVEST_WRITE_CONTRACT=1");
             var expected = File.ReadAllBytes(path);
+
             if (expected.AsSpan().SequenceEqual(file.Bytes)) continue;
+
             var at = 0;
             while (at < expected.Length && at < file.Bytes.Length && expected[at] == file.Bytes[at]) at++;
+
             string Around(byte[] bytes) => Encoding.UTF8.GetString(bytes, Math.Max(0, at - 80), Math.Min(bytes.Length, at + 80) - Math.Max(0, at - 80));
+
             throw new Xunit.Sdk.XunitException(
                 $"{file.Name} drifted from the contract at byte {at}.\nchecked in: …{Around(expected)}…\nrendered:   …{Around(file.Bytes)}…\n" +
                 "Change the wire deliberately, then regenerate with HARVEST_WRITE_CONTRACT=1.");

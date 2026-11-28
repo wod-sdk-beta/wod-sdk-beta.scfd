@@ -41,6 +41,7 @@ internal static class ProcessedAnswerSeedWriter
             tags.Parameters.AddWithValue("status", seed.Status);
             tags.Parameters.AddWithValue("error", NpgsqlDbType.Text, (object?)seed.Error ?? DBNull.Value);
             tags.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
+
             if (await tags.ExecuteNonQueryAsync() != 1)
                 throw new InvalidOperationException("The seeded post is not stored.");
         }
@@ -75,10 +76,12 @@ internal static class ProcessedAnswerSeedWriter
     private static string Answer(ProcessedExtractionSeed extraction)
     {
         var relation = new { role = extraction.Role, changes = Array.Empty<string>(), status = (string?)null };
+
         string Quote(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field)?.Quotes.FirstOrDefault() ?? "";
         object? Dated(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field) is { } item
             ? new { value = item.Value, precision = "day", evidence = item.Quotes[0] }
             : null;
+
         if (extraction.Event is { } item)
             return JsonSerializer.Serialize(new
             {
@@ -100,6 +103,7 @@ internal static class ProcessedAnswerSeedWriter
                 status = item.Status,
                 relation,
             });
+
         var listing = extraction.Listing ?? new();
         var terms = extraction.Evidence.Where(entry => entry.Field.StartsWith("rentalTerms.", StringComparison.Ordinal))
             .ToDictionary(entry => entry.Field["rentalTerms.".Length..], entry => new
@@ -125,6 +129,7 @@ internal static class ProcessedAnswerSeedWriter
     {
         if (value?.Split(' ') is not [var amount, var currency])
             return null;
+
         return new { amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), currency };
     }
 }

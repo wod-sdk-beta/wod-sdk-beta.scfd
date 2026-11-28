@@ -46,6 +46,7 @@ public sealed class EntityResolutionTests
         (await host.ScalarAsync<string>("SELECT cadence || ':' || cadence_confidence FROM harvest_entities")).Should().Be("annual:0.652");
 
         var detail = (await host.Entities().GetAsync(entityId)).ValueOrThrow();
+
         detail.Entity.Name.Should().Be(Tfw);
         detail.Entity.NameKey.Should().Be("fashion tashkent week");
         detail.Entity.Aliases.Should().Contain(["Toshkent moda haftaligi", "Неделя моды в Ташкенте", "Tashkent Fashion Week 2026"]);
@@ -57,6 +58,7 @@ public sealed class EntityResolutionTests
 
         var hits = (await host.Entities().SearchAsync(new EntitySearchRequest { Query = "Неделя моды Ташкент", Domain = "style-fashion" }))
             .ValueOrThrow();
+
         hits.Should().ContainSingle();
         hits[0].Years.Should().Equal(2025, 2026);
         hits[0].Predicted.Should().Be(new DateOnly(2027, 10, 19));
@@ -75,6 +77,7 @@ public sealed class EntityResolutionTests
             """)).Should().Be("predicted");
 
         var report = (await host.Entities().ReportAsync()).ValueOrThrow();
+
         report.Types.Should().Equal(new Dictionary<string, long> { ["event"] = 1 });
         report.Cadences.Should().Equal(new Dictionary<string, long> { ["annual"] = 1 });
         report.Occurrences.Should().Equal(new Dictionary<string, long> { ["predicted"] = 1, ["scheduled"] = 3 });
@@ -131,6 +134,7 @@ public sealed class EntityResolutionTests
         {
             Calls++;
             var candidates = await lookup(null, cancellationToken);
+
             candidates.Should().ContainSingle();
             candidates[0].Venue.Should().Be("Teplo Store");
             candidates[0].StartsOn.Should().Be(evidence.StartsOn);
@@ -147,12 +151,14 @@ public sealed class EntityResolutionTests
 
         var (_, estimate) = await host.EventAsync("rumour", Event(Tfw, null, [Run("2026-11-02", certainty: "estimated")], role: "update",
             changes: ["dates"]));
+
         estimate.Changes.Should().Equal("dates");
         estimate.OccurrenceId.Should().Be(occurrenceId);
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-10-19:2026-10-24:stated:scheduled:0", "an estimate never moves a stated date");
 
         var (postponer, postponed) = await host.EventAsync("moved", Event(Tfw, null, [Run("2026-11-16", "2026-11-20")], role: "update",
             changes: ["dates", "status"], relationStatus: "postponed", status: "postponed"));
+
         postponed.OccurrenceId.Should().Be(occurrenceId);
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:postponed:2");
         (await host.ScalarAsync<string>("""
@@ -165,6 +171,7 @@ public sealed class EntityResolutionTests
 
         var (canceller, cancelled) = await host.EventAsync("off", Event(Tfw, null, role: "update", changes: ["status"], relationStatus: "cancelled",
             status: "cancelled", editionLabel: "2026"));
+
         cancelled.OccurrenceId.Should().Be(occurrenceId, "the edition label names the year");
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:cancelled:3");
         (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(changes, ',') FROM harvest_entity_relations WHERE post_id=@post",
@@ -226,11 +233,13 @@ public sealed class EntityResolutionTests
         (await SpreadAsync(host)).Should().Be("USD/month:450-520:2", "each author's latest offer");
 
         var relisted = await host.ReviseAsync(first, "a1", "extract-listing", Listing(480m), olx, "www.olx.uz", ownerOne, "real-estate/apartments");
+
         relisted.Role.Should().Be("update", "the same source and external key");
         relisted.Changes.Should().Equal("price");
         (await SpreadAsync(host)).Should().Be("USD/month:480-520:2");
 
         var detail = (await host.Entities().GetAsync(created.EntityId.Value)).ValueOrThrow();
+
         detail.Relations.Should().HaveCount(3);
         detail.Relations.Select(relation => relation.Offer!.Value.GetProperty("price").GetProperty("amount").GetDecimal())
             .Should().BeEquivalentTo([480m, 450m, 520m]);
@@ -255,8 +264,10 @@ public sealed class EntityResolutionTests
         weak.Confidence.Should().BeInRange(0.5m, 0.95m);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", visa))).Should().Be(0);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(1, "a weak match never creates a duplicate either");
+
         (await host.Entities().ResolveAsync(visa)).ValueOrThrow();
         var report = (await host.Entities().ReportAsync()).ValueOrThrow();
+
         report.Flags.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Field = "match", Reason = "weak-match", Count = 1L });
     }
 
@@ -270,28 +281,37 @@ public sealed class EntityResolutionTests
         samarkand.Outcome.Should().Be("created", "another city is another event");
 
         var drift = await host.ReviseAsync(post, "sfw", "extract-event", Event(Tfw, null, [Run("2025-10-21")], city: null));
+
         drift.EntityId.Should().Be(one, "with no split, the post's new content matches the Tashkent edition best");
+
         var back = await host.ReviseAsync(post, "sfw", "extract-event", Event(Tfw, null, [Run("2026-04-10")], city: "Samarkand"));
+
         back.EntityId.Should().Be(two);
 
         var split = (await host.Entities().SplitAsync(one, two)).ValueOrThrow();
+
         split.Created.Should().BeTrue();
         new[] { split.LeftId, split.RightId }.Should().BeEquivalentTo([one, two]);
         (await host.Entities().SplitAsync(two, one)).ValueOrThrow().Created.Should().BeFalse();
 
         var held = await host.ReviseAsync(post, "sfw", "extract-event", Event(Tfw, null, [Run("2025-10-21")], city: null));
+
         held.EntityId.Should().Be(two, "an entity kept apart from the post's own is no candidate");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", post))).Should().Be(1);
         (await host.Entities().MergeAsync(two, one)).Should().BeOfType<Result<EntityMergeModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
 
         var (uzPost, uz) = await host.EventAsync("ufw", Event("Uzbekistan Fashion Week", "O'zbekiston moda haftaligi", [Run("2026-10-19", "2026-10-24")]));
+
         uz.Outcome.Should().Be("created");
+
         var merge = (await host.Entities().MergeAsync(uz.EntityId!.Value, one)).ValueOrThrow();
 
         merge.Relations.Should().Be(1);
         merge.Occurrences.Should().Be(1);
+
         var merged = (await host.Entities().GetAsync(uz.EntityId.Value)).ValueOrThrow();
+
         merged.RequestedId.Should().Be(uz.EntityId.Value);
         merged.Entity.Id.Should().Be(one);
         merged.Entity.Aliases.Should().Contain(["Uzbekistan Fashion Week", "O'zbekiston moda haftaligi"]);
@@ -311,6 +331,7 @@ public sealed class EntityResolutionTests
     {
         await using var host = await StartAsync();
         var bare = await host.PostAsync("bare", "No answer yet.");
+
         (await host.Entities().ResolveAsync(bare)).Should().BeOfType<Result<EntityResolveModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
         (await host.Entities().ResolveAsync(Guid.NewGuid())).Should().BeOfType<Result<EntityResolveModel>.Failure>()
@@ -318,6 +339,7 @@ public sealed class EntityResolutionTests
 
         await host.ExtractAsync(bare, "extract-event", Event(Tfw, null, [Run("2026-10-19")]), "style-fashion");
         var dry = (await host.Entities().ResolveAsync(bare, dryRun: true)).ValueOrThrow();
+
         dry.DryRun.Should().BeTrue();
         dry.Outcomes.Single().Outcome.Should().Be("created");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entities")).Should().Be(0);

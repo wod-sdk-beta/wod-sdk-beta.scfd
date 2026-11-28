@@ -18,6 +18,7 @@ public static class HarvestFetchingServiceCollectionExtensions
     public static OptionsBuilder<HarvestFetchOptions> AddHarvestFetching(this IServiceCollection services, Action<HarvestFetchOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         services.TryAddSingleton(TimeProvider.System);
         var builder = services.AddOptions<HarvestFetchOptions>();
         if (configure is not null)
@@ -52,6 +53,7 @@ public static class HarvestFetchingServiceCollectionExtensions
     {
         if (string.IsNullOrWhiteSpace(value) || !value.Contains("Harvest", StringComparison.OrdinalIgnoreCase))
             return false;
+
         try
         {
             using var message = new HttpRequestMessage();

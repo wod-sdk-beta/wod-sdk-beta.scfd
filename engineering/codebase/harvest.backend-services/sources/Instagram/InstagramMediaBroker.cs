@@ -25,6 +25,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             => context?.RunOperationAsync(key, execute, describe) ?? execute();
 
         cancellationToken.ThrowIfCancellationRequested();
+
         InstagramOptions options = configuration.Value;
         InstagramMediaPage? rejected = await Trace("prepare-authentication", () => Task.FromResult(
             !InstagramConfiguration.IsValid(options)
@@ -34,6 +35,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                     Message = "Configure the HarvestInstagram endpoint, token, account ID, API version and request budget.",
                 }
                 : null), result => result is null ? new(Message: "Configured credentials are available.") : new("failed", Message: result.Message));
+
         if (rejected is not null)
             return rejected;
         if (InstagramPublishers.Normalize([username]).Count != 1 || pageSize is < 1 or > 50)

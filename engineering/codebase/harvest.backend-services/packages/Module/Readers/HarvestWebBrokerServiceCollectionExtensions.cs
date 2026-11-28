@@ -25,6 +25,7 @@ public static class HarvestWebBrokerServiceCollectionExtensions
                 provider.GetRequiredService<IPageFetcher>(),
                 [provider.GetRequiredService<TReader>(), .. provider.GetServices<ICaptureReader>()]));
         }
+
         return services;
     }
 }

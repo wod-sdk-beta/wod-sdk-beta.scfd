@@ -30,6 +30,7 @@ public sealed class SelectorPostExtractionDemand(
     public async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
     {
         var selectorPairs = await SelectorPairsAsync(cancellationToken);
+
         return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. selectorPairs]);
     }
 
@@ -46,10 +47,12 @@ public sealed class SelectorPostExtractionDemand(
     private async ValueTask<IReadOnlyList<PostExtractionWant>> SelectorPairsAsync(CancellationToken ct)
     {
         int seen;
+
         lock (gate)
         {
             if (snapshot is { } cached && time.GetUtcNow() < cached.ExpiresAt)
                 return cached.Pairs;
+
             seen = generation;
         }
 
@@ -67,6 +70,7 @@ public sealed class SelectorPostExtractionDemand(
             if (generation == seen)
                 snapshot = new Snapshot(read, time.GetUtcNow().Add(CacheFor));
         }
+
         return read;
     }
 

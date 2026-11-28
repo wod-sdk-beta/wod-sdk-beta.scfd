@@ -40,6 +40,7 @@ public static class PostTagsDefinition
     {
         if (string.IsNullOrWhiteSpace(output))
             return null;
+
         try
         {
             return JsonSerializer.Deserialize<PostTagsAnswer>(Normalizer.Normalize(output, typeof(PostTagsAnswer)), Wire);

@@ -41,6 +41,7 @@ public sealed class PostgresServer
         await using var command = connection.CreateCommand();
         command.CommandText = $"CREATE DATABASE \"{builder.Database}\" ENCODING '{encoding}' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0";
         await command.ExecuteNonQueryAsync();
+
         return builder.ConnectionString;
     }
 
@@ -48,6 +49,7 @@ public sealed class PostgresServer
     {
         var container = new PostgreSqlBuilder().WithImage(Image).Build();
         await container.StartAsync();
+
         return new PostgresServer(container);
     }
 }

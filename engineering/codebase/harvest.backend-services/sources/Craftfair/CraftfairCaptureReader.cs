@@ -29,7 +29,9 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
             return Failure("The document is not public Craftfair event HTML.");
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
+
         if (document.FinalUrl.AbsolutePath.TrimEnd('/') == "/events")
         {
             var discovered = html.QuerySelectorAll(".event-card-title a[href], a[rel='next'][href]")
@@ -41,8 +43,10 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
         }
 
         string title = Clean(html.QuerySelector("h1.h1, h1")?.TextContent);
+
         if (title.Length == 0 || html.QuerySelector(".event-detail-panel") is null)
             return Failure("The Craftfair event detail is missing its title or event panel.");
+
         var fields = html.QuerySelectorAll(".sidebar-meta-item")
             .Select(item => new { Label = Clean(item.QuerySelector(".meta-label")?.TextContent), Value = Clean(item.QuerySelector(".meta-val")?.TextContent) })
             .Where(item => item.Label.Length > 0)
@@ -100,12 +104,14 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
     private static (string? Start, string? End) Dates(string? raw)
     {
         Match match = SameMonthRange().Match(raw ?? string.Empty);
+
         if (match.Success)
         {
             string? start = Day(match.Groups[1].Value + " " + match.Groups[3].Value + ", " + match.Groups[4].Value);
             string? end = Day(match.Groups[2].Value + " " + match.Groups[3].Value + ", " + match.Groups[4].Value);
             return start is not null && end is not null && string.CompareOrdinal(start, end) <= 0 ? (start, end) : (null, null);
         }
+
         string? day = Day(raw);
         return (day, day);
     }

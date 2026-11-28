@@ -35,12 +35,16 @@ public sealed class ReprocessingTests
     {
         await using var host = await StartAsync();
         var queued = await host.SaveAsync("queued", Title, Text);
+
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1, "the source is automatic");
+
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Manual);
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "the worker reads the mode now and drops the row");
+
         var later = await host.SaveAsync("later", "A fair", "A textile fair.");
+
         (await WorkAsync(host, later.Post.Id, "post-tags")).Should().Be(0, "a manual source queues nothing on a write");
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(0);
         host.Caller.Requests.Should().BeEmpty();
@@ -49,12 +53,15 @@ public sealed class ReprocessingTests
         (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be("done", "an operator names the post");
 
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Off);
+
         (await host.Tags.RunAsync(later.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
+
         await host.ExecuteAsync("""
             INSERT INTO harvest_post_work(post_id,kind,container_id,content_hash,queued_at,not_before,explicit)
             SELECT id,'post-tags',container_id,sha256('x'::bytea),@now,@now,true FROM harvest_posts WHERE id=@post
             """, ("post", queued.Post.Id), ("now", host.Clock.GetUtcNow()));
+
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "even a named row never runs under off");
         host.Caller.Requests.Should().ContainSingle();
@@ -92,6 +99,7 @@ public sealed class ReprocessingTests
         {
             SourceIds = [manualSource, offSource], UseCases = [PostTagsConstants.UseCase],
         })).ValueOrThrow();
+
         bySource.Scope.Should().Be("sources");
         bySource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
         bySource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
@@ -102,8 +110,10 @@ public sealed class ReprocessingTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, manual.Post.Id, "post-tags")).Should().Be(0, "the worker runs the listed source's explicit row");
         (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
+
         var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
+
         everything.Scope.Should().Be("all");
         everything.Queued.Should().Be(0);
         everything.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(1, "only a run over every source leaves manual out");
@@ -127,6 +137,7 @@ public sealed class ReprocessingTests
         await SavePromptAsync(host, PostTagsConstants.UseCase, "Version 2. " + TagsHost.SystemTemplate, TagsHost.UserTemplate);
 
         var renewed = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [third.Post.Id] })).ValueOrThrow();
+
         renewed.UseCases.Should().Equal("post-tags", "extract-event", "extract-listing");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["bridal"])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -136,16 +147,21 @@ public sealed class ReprocessingTests
         {
             AllSources = true, UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, DryRun = true,
         })).ValueOrThrow();
+
         older.Queued.Should().Be(2, "the third post's answer already comes from version 2");
+
         var recent = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
             SourceIds = [host.SourceId], UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, SinceUtc = cutoff, DryRun = true,
         })).ValueOrThrow();
+
         recent.Queued.Should().Be(1, "only the second post changed since the cutoff and holds a version 1 answer");
+
         var none = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
             PostIds = [first.Post.Id, second.Post.Id], UseCases = [PostExtractionConstants.EventUseCase], DryRun = true,
         })).ValueOrThrow();
+
         none.ByUseCase[PostExtractionConstants.EventUseCase].Queued.Should().Be(2, "a named post with event tags extracts whatever the demand");
     }
 
@@ -189,16 +205,21 @@ public sealed class ReprocessingTests
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
         await host.Tags.ProcessDueAsync();
+
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await Entities(host).ProcessDueAsync()).Should().Be(1);
+
         var before = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         before.Base.Classification!.Kind.Should().Be("runway");
+
         await SavePromptAsync(host, PostTagsConstants.UseCase, "Version 2. " + TagsHost.SystemTemplate, TagsHost.UserTemplate);
 
         var run = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
         var runId = run.RunId!.Value;
         var waiting = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
+
         waiting.Done.Should().BeFalse();
         waiting.Remaining["post-tags"].Waiting.Should().Be(1);
         waiting.Requested["post-tags"].Queued.Should().Be(1);
@@ -207,7 +228,9 @@ public sealed class ReprocessingTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT prompt_version || '|' || (domains->0->>'node') FROM harvest_post_tags WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("2|style-fashion/womens-fashion", "the done answer for the same content is replaced");
+
         var retagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         retagged.Revision.Should().BeGreaterThan(before.Revision);
         retagged.Base.Tags.Select(tag => tag.Tag).Should().Contain("domain:style-fashion/womens-fashion");
         retagged.Base.Classification!.Classifier.Should().EndWith("@post-tags:2");
@@ -223,7 +246,9 @@ public sealed class ReprocessingTests
         (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(EntityConstants.WorkKind);
 
         (await Entities(host).ProcessDueAsync()).Should().Be(1);
+
         var done = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
+
         done.Done.Should().BeTrue();
         done.Remaining.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_entity_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
@@ -248,6 +273,7 @@ public sealed class ReprocessingTests
             .Which.Error.Type.Should().Be(AppErrorType.NotFound);
 
         await using var off = await StartAsync(enabled: false);
+
         (await Reruns(off).RerunAsync(new PostRerunRequest { AllSources = true })).Should().BeOfType<Result<PostRerunModel>.Failure>()
             .Which.Error.Message.Should().Contain("Tagging is off");
         (await Reruns(off).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
@@ -278,8 +304,11 @@ public sealed class ReprocessingTests
         (await source.ResolveAsync(PostTagsConstants.UseCase, $"harvest:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
 
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Manual);
+
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().NotBeNull();
+
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Off);
+
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().BeNull();
     }
 
@@ -305,7 +334,9 @@ public sealed class ReprocessingTests
         built.Added.Should().Be(2);
         var evals = host.Scoped.GetRequiredService<IEvalsBroker>();
         (await evals.GetSetAsync("fashion-tags")).ValueOrThrow().ScoreFields.Should().Equal("entityType");
+
         var items = (await evals.ListItemsAsync("fashion-tags")).ValueOrThrow();
+
         items.Should().HaveCount(2).And.OnlyContain(item => item.Tags.Contains("unreviewed") && item.LabelledBy == "harvest:current-answer"
             && item.Subject!.StartsWith("harvest:post:", StringComparison.Ordinal) && item.Input.ContainsKey("taxonomy"));
         using (var expected = JsonDocument.Parse(items[0].Expected))
@@ -315,9 +346,12 @@ public sealed class ReprocessingTests
         }
 
         var again = (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow();
+
         again.Added.Should().Be(0, "the same seed draws the same posts, already in the set");
         again.Skipped.Should().Be(2);
+
         var rest = (await Reruns(host).BuildEvalSetAsync(request with { Sample = 5, Expected = "empty" })).ValueOrThrow();
+
         rest.Added.Should().Be(1);
         (await evals.ListItemsAsync("fashion-tags")).ValueOrThrow().Single(item => item.Id == rest.ItemIds[0]).Expected.Should().Be("{}");
         (await Reruns(host).BuildEvalSetAsync(request with { UseCase = PostExtractionConstants.ListingUseCase }))
@@ -345,6 +379,7 @@ public sealed class ReprocessingTests
             })).ValueOrThrow();
             await SavePromptAsync(host, useCase, "Extract.", ExtractUser);
         }
+
         return host;
     }
 

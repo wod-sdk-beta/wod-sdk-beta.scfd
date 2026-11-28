@@ -33,7 +33,9 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
         using var response = await PostAsync(client, "/api/tenants", $$"""{"slug":" {{slug.ToUpperInvariant()}} ","name":"Events"}""");
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+
         var tenant = await DataAsync(response);
+
         tenant.GetProperty("slug").GetString().Should().Be(slug);
         tenant.GetProperty("state").GetString().Should().Be("active");
     }
@@ -65,7 +67,9 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
             """);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+
         var source = await DataAsync(response);
+
         source.GetProperty("handle").GetString().Should().Be("voyage.uz");
         source.GetProperty("posture").GetString().Should().Be("ownFetch");
         source.GetProperty("permission").GetString().Should().Be("open");
@@ -108,7 +112,9 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
         using var containers = await client.GetAsync("/api/containers");
 
         declared.StatusCode.Should().Be(HttpStatusCode.Created);
+
         var pipeline = await DataAsync(declared);
+
         pipeline.GetProperty("state").GetString().Should().Be("active");
         pipeline.GetProperty("schedules")[0].GetProperty("every").GetString().Should().Be("PT1H");
         foreign.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -116,7 +122,9 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
         foreignList.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await DataAsync(containers)).EnumerateArray().Select(container => container.GetProperty("id").GetString())
             .Should().Contain([ownContainer, pool]).And.NotContain(otherContainer);
+
         using var read = await client.GetAsync($"/api/pipelines/{pipeline.GetProperty("id").GetString()}");
+
         read.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -159,8 +167,10 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
 
         (await anonymous.GetAsync($"/api/sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await reader.GetAsync($"/api/sources/{foreign}/capabilities")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
         using var response = await reader.GetAsync($"/api/sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
+
         metadata.GetProperty("sourceId").GetString().Should().Be(source);
         metadata.GetProperty("adapterKey").GetString().Should().NotBeNullOrWhiteSpace();
         metadata.GetProperty("workKinds").EnumerateArray().Select(kind => kind.GetString()).Should().Contain("capture");
@@ -182,6 +192,7 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
         var source = (await DataAsync(registered)).GetProperty("id").GetString();
         using var response = await admin.GetAsync($"/api/sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
+
         metadata.GetProperty("workKinds").GetArrayLength().Should().Be(0);
         metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("unavailable");
     }
@@ -197,6 +208,7 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
     }
@@ -204,22 +216,26 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
     private static async Task<string> TenantAsync(HttpClient client)
     {
         using var response = await PostAsync(client, "/api/tenants", $$"""{"slug":"tenant-{{Unique()}}","name":"Tenant"}""");
+
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
     private static async Task<string> ContainerAsync(HttpClient client, string tenant)
     {
         using var response = await PostAsync(client, "/api/containers", $$"""{"kind":"private","tenantId":"{{tenant}}"}""");
+
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
     private static async Task<string> PoolAsync(HttpClient client)
     {
         using var created = await PostAsync(client, "/api/containers", """{"kind":"pool"}""");
+
         if (created.IsSuccessStatusCode)
             return (await DataAsync(created)).GetProperty("id").GetString()!;
 
         using var listed = await client.GetAsync("/api/containers");
+
         return (await DataAsync(listed)).EnumerateArray()
             .Single(container => container.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
     }
@@ -230,6 +246,7 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
             {"containerId":"{{container}}","family":"site","handle":"site-{{Unique()}}.example","coverage":"whole",
              "completeness":"complete","posture":"ownFetch"}
             """);
+
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
@@ -237,6 +254,7 @@ public sealed class RegistrationEndpointTests(HarvestApiFixture fixture)
     {
         using var response = await PostAsync(client, $"/api/tenants/{tenant}/api-keys",
             JsonSerializer.Serialize(new { name = "program", scopes }));
+
         return (await DataAsync(response)).GetProperty("secret").GetString()!;
     }
 }

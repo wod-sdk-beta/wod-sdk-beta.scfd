@@ -13,6 +13,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog
     {
         if (family is not (SourceFamily.Page or SourceFamily.Structured or SourceFamily.Site or SourceFamily.Feed or SourceFamily.Link))
             throw new ArgumentOutOfRangeException(nameof(family));
+
         Family = family;
     }
 

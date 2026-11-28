@@ -28,6 +28,7 @@ public sealed class TwoCaptchaSolverTests
         var host = new IntegrationTestHost(); host.EnableCaptcha(); host.Http.Replies.Enqueue("""{"errorId":0,"taskId":1234567890123}""");
         CaptchaTask task = IntegrationTestHost.Task() with { WebsiteUrl = new Uri("https://source.example.test/event?session=private#fragment") };
         CaptchaTaskResult result = await host.Captcha.SubmitAsync(task);
+
         result.TaskId.Should().Be(1234567890123);
         result.Status.Should().Be("submitted");
         ObservedRequest request = host.Http.Calls.Single();
@@ -48,6 +49,7 @@ public sealed class TwoCaptchaSolverTests
     {
         var host = new IntegrationTestHost(); host.EnableCaptcha();
         CaptchaTaskResult result = await host.Captcha.SubmitAsync(IntegrationTestHost.Task() with { WebsiteUrl = new Uri(url) });
+
         result.ErrorCode.Should().Be("SOURCE_NOT_ALLOWED");
         host.Http.Calls.Should().BeEmpty();
     }
@@ -58,6 +60,7 @@ public sealed class TwoCaptchaSolverTests
         var host = new IntegrationTestHost(); host.EnableCaptcha();
         host.Http.Replies.Enqueue("""{"errorId":0,"status":"ready","solution":{"token":"private-token","userAgent":"worker-agent"},"cost":"0.0012"}""");
         CaptchaTaskResult result = await host.Captcha.GetResultAsync(42);
+
         result.Status.Should().Be("ready"); result.Token.Should().Be("private-token"); result.CostUsd.Should().Be(0.0012m);
         result.ToString().Should().NotContain("private-token");
     }
@@ -68,6 +71,7 @@ public sealed class TwoCaptchaSolverTests
         var host = new IntegrationTestHost(); host.EnableCaptcha();
         host.Http.Replies.Enqueue("""{"errorId":1,"errorCode":"bad key provider-test-key","errorDescription":"provider-test-key secret"}""");
         CaptchaTaskResult result = await host.Captcha.SubmitAsync(IntegrationTestHost.Task());
+
         result.ErrorCode.Should().Be("PROVIDER_ERROR"); result.ToString().Should().NotContain("provider-test-key");
     }
 
@@ -77,6 +81,7 @@ public sealed class TwoCaptchaSolverTests
         var host = new IntegrationTestHost(); host.EnableCaptcha();
         host.Http.Replies.Enqueue(new string('x', 65_537));
         CaptchaTaskResult result = await host.Captcha.SubmitAsync(IntegrationTestHost.Task());
+
         result.ErrorCode.Should().Be("PROVIDER_UNAVAILABLE"); host.Http.Calls.Should().HaveCount(1);
     }
 
@@ -86,6 +91,7 @@ public sealed class TwoCaptchaSolverTests
         var host = new IntegrationTestHost(); host.EnableCaptcha(); host.Options.Captcha.ApiKey = "testsecret";
         host.Http.Replies.Enqueue("""{"errorId":1,"errorCode":"ERROR_testsecret"}""");
         CaptchaTaskResult result = await host.Captcha.SubmitAsync(IntegrationTestHost.Task());
+
         result.ErrorCode.Should().Be("PROVIDER_ERROR"); result.ToString().Should().NotContain("testsecret");
     }
 
@@ -102,6 +108,7 @@ public sealed class TwoCaptchaSolverTests
         await UntilAsync(() => host.Http.Calls.Count == 2);
         host.Clock.Advance(TimeSpan.FromSeconds(5));
         CaptchaTaskResult result = await solving;
+
         result.ErrorCode.Should().Be("POLL_LIMIT");
         host.Http.Calls.Count(call => call.Uri.AbsolutePath == "/createTask").Should().Be(1);
         host.Http.Calls.Count(call => call.Uri.AbsolutePath == "/getTaskResult").Should().Be(2);
@@ -123,6 +130,7 @@ public sealed class TwoCaptchaSolverTests
         await UntilAsync(() => host.Http.Calls.Count == 2);
         host.Clock.Advance(TimeSpan.FromSeconds(6));
         CaptchaTaskResult result = await solving;
+
         result.Status.Should().Be("timeout"); host.Http.Calls.Should().HaveCount(2);
         host.Http.Calls.Count(call => call.Uri.AbsolutePath == "/createTask").Should().Be(1);
     }

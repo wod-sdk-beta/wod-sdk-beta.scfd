@@ -49,6 +49,7 @@ public sealed class SelectorDeliveryTests
         subscription.SelectorVersion.Should().Be(1);
         subscription.Selector.Should().BeEquivalentTo(Fashion);
         subscription.State.Should().Be(SubscriptionState.Active);
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
         item.Type.Should().Be(DeliveryEventTypes.PostNew);
@@ -85,6 +86,7 @@ public sealed class SelectorDeliveryTests
         }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
+
         page.Data.Should().ContainSingle().Which.PostId.Should().Be(after.Post.Id);
         (await host.ScalarAsync<DateTime>("SELECT window_since FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id)))
             .Should().Be(bound.UtcDateTime);
@@ -131,6 +133,7 @@ public sealed class SelectorDeliveryTests
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("the post waits for its tags: pending sends nothing");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
         var page = await PullUntilAsync(host.Delivery, subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
         item.Type.Should().Be(DeliveryEventTypes.PostNew);
@@ -175,6 +178,7 @@ public sealed class SelectorDeliveryTests
                 new LinkObservation { ExternalKey = key, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState);
         page.Data.Should().OnlyContain(item => item.PostId == held.Post.Id);
         page.Data[1].Match!.Verdict.Should().Be(SelectorVerdict.Match);
@@ -204,6 +208,7 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "outside", "A fashion week outside the group.", FashionTags, third, "third.uz");
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
+
         page.Data.Should().ContainSingle().Which.PostId.Should().Be(included.Post.Id);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
@@ -219,6 +224,7 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "waiting", "Not tagged yet.");
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
         var first = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
+
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
         var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
@@ -228,7 +234,9 @@ public sealed class SelectorDeliveryTests
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
         change.WindowSinceUtc.Should().Be(host.Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays));
         (change.Considered, change.NewMatches, change.Unmatched, change.Rematched, change.Pending).Should().Be((3, 1, 1, 0, 1));
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostNew);
         page.Data.Select(item => item.Reason).Should().Equal("resync", "backfill");
         page.Data.Select(item => item.PostId).Should().Equal(leaving.Post.Id, joining.Post.Id);
@@ -256,7 +264,9 @@ public sealed class SelectorDeliveryTests
         var back = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 3);
+
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 1, 1);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "resync", "resync");
@@ -279,7 +289,9 @@ public sealed class SelectorDeliveryTests
 
         change.WindowSinceUtc.Should().Be(window);
         (change.Considered, change.NewMatches).Should().Be((1, 1));
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
+
         page.Data.Should().ContainSingle().Which.PostId.Should().Be(recent.Post.Id);
     }
 
@@ -349,6 +361,7 @@ public sealed class SelectorDeliveryTests
         await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports }, AppErrorType.Conflict);
 
         var stored = PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id));
+
         stored.SelectorVersion.Should().Be(1);
         stored.Selector.Should().BeEquivalentTo(Fashion);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
@@ -386,15 +399,21 @@ public sealed class SelectorDeliveryTests
         var first = await SaveAsync(host, "first", "A fashion week.", FashionTags);
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
+
         await SaveAsync(host, "while-suspended", "A fashion week while suspended.", FashionTags);
+
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).State.Should().Be(SubscriptionState.Active);
+
         var resumed = await SaveAsync(host, "resumed", "A fashion week after resuming.", FashionTags);
+
         (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId)
             .Should().Equal(first.Post.Id, resumed.Post.Id);
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+
         await SaveAsync(host, "after-archive", "A fashion week after archiving.", FashionTags);
+
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
         (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
@@ -407,6 +426,7 @@ public sealed class SelectorDeliveryTests
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
 
         var again = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Sports)));
+
         again.Name.Should().Be("ocharo-events", "an archived subscription frees its name");
     }
 
@@ -449,11 +469,13 @@ public sealed class SelectorDeliveryTests
         item.PostId.Should().Be(saved.Post.Id);
 
         var channelEvent = (await host.PullUntilAsync(channel.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
+
         channelEvent.Match.Should().BeNull();
         channelEvent.Data!.Value.TryGetProperty("context", out _).Should().BeFalse("a channel event renders as it always did");
 
         await ReviseAsync(host, "week", "A marathon.", SportsTags);
         var unmatched = (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, page.Next)).Data.Should().ContainSingle().Subject;
+
         unmatched.Type.Should().Be(DeliveryEventTypes.PostUnmatched);
         unmatched.Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
         unmatched.Data!.Value.GetProperty("context").GetProperty("defaultKind").GetString().Should().Be("trade-fair");
@@ -476,6 +498,7 @@ public sealed class SelectorDeliveryTests
         var window = host.Clock.GetUtcNow().AddDays(-7);
         PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = window }));
         PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = window }));
+
         (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Fashion, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-400) }))
             .Should().BeOfType<Result<SelectorChangeModel>.Failure>();
 
@@ -506,6 +529,7 @@ public sealed class SelectorDeliveryTests
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, string key, string text, string[] tags)
     {
         host.Clock.Advance(TimeSpan.FromHours(1));
+
         return await SaveAsync(host, key, text, tags);
     }
 
@@ -524,7 +548,9 @@ public sealed class SelectorDeliveryTests
         while (true)
         {
             var page = PostHost.Value(await delivery.PullAsync(subscriptionId, cursor));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+
             await Task.Delay(50);
         }
     }
@@ -562,6 +588,7 @@ public sealed class SelectorDeliveryTests
             command.Parameters.AddWithValue("id", subscriptionId);
             var version = await command.ExecuteScalarAsync(cancellationToken);
             Calls.Add(new HookCall(subscriptionId, windowSinceUtc, version as int?));
+
             if (fail) throw new InvalidOperationException("The hook failed.");
         }
     }

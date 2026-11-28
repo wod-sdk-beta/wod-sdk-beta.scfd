@@ -79,7 +79,9 @@ public abstract class SubscriptionPreviewConformance
         preview.NearMisses.Single(post => post.Title == "Beauty expo").Clauses.Should().Equal("except:" + Beauty);
 
         Value(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 0 })).Samples.Should().BeEmpty();
+
         var limited = Value(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 1 }));
+
         limited.Samples.Should().ContainSingle();
         limited.Matched.Should().Be(2);
 
@@ -87,6 +89,7 @@ public abstract class SubscriptionPreviewConformance
         {
             Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = group.Id }] },
         })));
+
         (groupOnly.Considered, groupOnly.Matched, groupOnly.NoMatch, groupOnly.Pending).Should().Be((6, 2, 4, 0));
         groupOnly.Sources.Should().ContainSingle().Which.SourceId.Should().Be(context.Source);
     }
@@ -115,6 +118,7 @@ public abstract class SubscriptionPreviewConformance
         }))).Type.Should().Be(AppErrorType.Validation);
 
         var empty = Value(await Preview.PreviewAsync(Request(context, Fashion)));
+
         (empty.Considered, empty.Tagged, empty.Matched, empty.NoMatch, empty.Pending).Should().Be((0, 0, 0, 0, 0));
         empty.Sources.Should().BeEmpty();
         empty.Samples.Should().BeEmpty();
@@ -131,6 +135,7 @@ public abstract class SubscriptionPreviewConformance
             ContainerId = container.Id, Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         }));
+
         return new Context(unique, tenant.Id, container.Id, source.Id);
     }
 
@@ -158,6 +163,7 @@ public abstract class SubscriptionPreviewConformance
                 : new Dictionary<string, JsonElement> { ["postTags"] = JsonSerializer.SerializeToElement(new { titleEn }) },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         }));
+
         return saved.Post.Id;
     }
 

@@ -35,6 +35,7 @@ internal static class ReprocessingStore
         await using var command = PostSql.Command(connection, transaction, "SELECT use_cases,scope FROM harvest_processing_runs WHERE id=@run",
             ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return await reader.ReadAsync(ct) ? (reader.GetFieldValue<string[]>(0), reader.GetString(1) == PostReprocessingConstants.PostsScope) : ([], false);
     }
 
@@ -149,8 +150,10 @@ internal static class ReprocessingStore
             SELECT scope,use_cases,since,prompt_before,requested_by,created_at,counts::text FROM harvest_processing_runs WHERE id=@run
             """, ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         if (!await reader.ReadAsync(ct))
             return null;
+
         return (reader.GetString(0), reader.GetFieldValue<string[]>(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
             reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5),
             reader.GetString(6));
@@ -191,6 +194,7 @@ internal static class ReprocessingStore
                     Waiting = reader.GetInt64(1), Running = reader.GetInt64(2), Retrying = reader.GetInt64(3),
                     Errors = errors.GetValueOrDefault(reader.GetString(0)) ?? new Dictionary<string, long>(),
                 };
+
         return progress;
     }
 
@@ -246,6 +250,7 @@ internal static class ReprocessingStore
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             posts.Add(new SampledPost(reader.GetGuid(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+
         return posts;
     }
 }

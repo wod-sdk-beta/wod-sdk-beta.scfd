@@ -36,8 +36,10 @@ internal sealed partial class PostReprocessingBroker(
             return Result<PostRerunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
         if (Validate(request) is { } invalid)
             return Result<PostRerunModel>.Fail(invalid);
+
         var useCases = request.UseCases.Count == 0 ? PostReprocessingConstants.UseCases
             : PostReprocessingConstants.UseCases.Where(request.UseCases.Contains).ToArray();
+
         if (useCases.Contains(PostTagsConstants.UseCase) && !tagging.Enabled)
             return Result<PostRerunModel>.Fail(AppErrorFactory.Conflict(
                 $"Tagging is off in this host: set {PostTagsConstants.SectionName}:Enabled before re-running post-tags."));
@@ -68,6 +70,7 @@ internal sealed partial class PostReprocessingBroker(
         foreach (var useCase in useCases)
             counts[useCase] = await EstimateAsync(useCase, counts[useCase], now, cancellationToken);
         var estimates = counts.Values.Select(count => count.EstimatedCostMicroUsd).OfType<long>().ToArray();
+
         return Result<PostRerunModel>.Ok(new PostRerunModel
         {
             RunId = request.DryRun ? null : runId, DryRun = request.DryRun, Scope = scope.Name, UseCases = useCases,
@@ -82,7 +85,9 @@ internal sealed partial class PostReprocessingBroker(
     {
         if (await ReprocessingStore.ReadRunAsync(dataSource, runId, cancellationToken) is not { } run)
             return Result<PostRerunStatusModel>.Fail(AppErrorFactory.NotFound("The re-run was not found."));
+
         var remaining = await ReprocessingStore.ProgressAsync(dataSource, runId, time.GetUtcNow(), cancellationToken);
+
         return Result<PostRerunStatusModel>.Ok(new PostRerunStatusModel
         {
             RunId = runId, Scope = run.Scope, UseCases = run.UseCases, SinceUtc = run.Since, PromptBefore = run.PromptBefore,
@@ -123,6 +128,7 @@ internal sealed partial class PostReprocessingBroker(
                         Note = string.IsNullOrWhiteSpace(request.Note) ? "Sampled from stored SCFD posts." : request.Note.Trim(),
                     }, cancellationToken) is Result<EvalSetModel>.Failure { Error: var putError })
                     return Result<PostEvalSetModel>.Fail(putError);
+
                 created = true;
                 break;
             case Result<EvalSetModel>.Failure { Error: var error }:
@@ -140,8 +146,10 @@ internal sealed partial class PostReprocessingBroker(
         foreach (var post in sampled)
         {
             string subject = $"{PostTagsConstants.SubjectPrefix}{post.PostId:D}@{post.Revision}";
+
             if (!present.Add(subject))
                 continue;
+
             var item = await evals.AddItemAsync(new EvalItemDraft
             {
                 Set = request.Set, Subject = subject, Expected = current ? post.Current ?? "{}" : "{}",
@@ -151,6 +159,7 @@ internal sealed partial class PostReprocessingBroker(
             if (item is Result<EvalItemModel>.Success { Value: var model })
                 added.Add(model.Id);
         }
+
         return Result<PostEvalSetModel>.Ok(new PostEvalSetModel
         {
             Set = request.Set, UseCase = request.UseCase, Created = created, Sampled = sampled.Count, Added = added.Count,
@@ -161,6 +170,7 @@ internal sealed partial class PostReprocessingBroker(
     private static AppError? Validate(PostRerunRequest request)
     {
         int scopes = (request.PostIds.Count > 0 ? 1 : 0) + (request.SourceIds.Count > 0 ? 1 : 0) + (request.AllSources ? 1 : 0);
+
         if (scopes != 1)
             return AppErrorFactory.Validation("Name posts, list sources or pick all sources: exactly one scope.");
         if (request.PostIds.Count > PostReprocessingConstants.MaxPosts)
@@ -169,6 +179,7 @@ internal sealed partial class PostReprocessingBroker(
             return AppErrorFactory.Validation($"List at most {PostReprocessingConstants.MaxSources} sources.");
         if (request.UseCases.Any(useCase => !PostReprocessingConstants.UseCases.Contains(useCase)))
             return AppErrorFactory.Validation($"The use cases are {string.Join(", ", PostReprocessingConstants.UseCases)}.");
+
         return request.PromptBefore is <= 0 ? AppErrorFactory.Validation("The prompt version is positive.") : null;
     }
 
@@ -178,16 +189,20 @@ internal sealed partial class PostReprocessingBroker(
     {
         string? model = (useCase == PostTagsConstants.UseCase ? tagOptions.Value.Models : extractionOptions.Value.Models).FirstOrDefault();
         counts = counts with { Model = model };
+
         if (model is null || services.GetService<IInferencesBroker>() is not { } inferences
             || await inferences.ListAsync(new InferenceQuery { UseCase = useCase, FromUtc = now - CostWindow, Limit = CostSample }, ct)
                 is not Result<IReadOnlyList<InferenceModel>>.Success { Value: var rows })
             return counts;
+
         var perPost = rows.Where(row => row.EvalRunId is null && $"{row.Provider}/{row.Model}" == model)
             .GroupBy(row => row.Subject ?? row.Id.ToString("D"), StringComparer.Ordinal)
             .Select(post => post.Sum(row => row.CostMicroUsd))
             .ToArray();
+
         if (perPost.Length == 0)
             return counts;
+
         long cost = (long)Math.Round(perPost.Average());
         return counts with { CostPerPostMicroUsd = cost, CostBasis = perPost.Length, EstimatedCostMicroUsd = cost * counts.Queued };
     }

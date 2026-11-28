@@ -30,15 +30,19 @@ internal sealed class SharedProxyClients : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         var slot = (destination.GetLeftPart(UriPartial.Authority), routeKey);
+
         if (Find(slot, settings) is { } hit)
             return hit;
 
         await building.WaitAsync(cancellationToken);
+
         try
         {
             if (Find(slot, settings) is { } raced)
                 return raced;
+
             Entry built = await create();
+
             lock (gate)
             {
                 if (!disposed)
@@ -75,10 +79,12 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Entry[] all;
+
         lock (gate)
         {
             if (disposed)
                 return;
+
             disposed = true;
             all = [.. current.Values, .. retired];
             current.Clear();

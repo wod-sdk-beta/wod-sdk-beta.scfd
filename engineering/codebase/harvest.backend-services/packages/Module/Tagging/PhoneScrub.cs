@@ -41,6 +41,7 @@ internal static partial class PhoneScrub
     {
         if (string.IsNullOrEmpty(text))
             return text;
+
         string plus = Plus().Replace(text, ScrubPlus);
         return Run().Replace(plus, match => ScrubRun(match, plus));
     }
@@ -53,6 +54,7 @@ internal static partial class PhoneScrub
             core = CutDigits(core, UzbekDigits);
             tail = match.Value[core.Length..];
         }
+
         return Digits(core) is >= MinPlusDigits and <= MaxPlusDigits ? Placeholder + tail : match.Value;
     }
 
@@ -65,12 +67,14 @@ internal static partial class PhoneScrub
             core = CutDigits(core, UzbekDigits);
             tail = value[core.Length..];
         }
+
         return IsPhone(core, input, match.Index, match.Index + core.Length) ? Placeholder + tail : value;
     }
 
     private static bool IsPhone(string run, string input, int index, int end)
     {
         int digits = Digits(run);
+
         if (digits is < MinRunDigits or > MaxRunDigits)
             return false;
         if (AfterCue(input, index))
@@ -79,10 +83,12 @@ internal static partial class PhoneScrub
             return false;
 
         string[] groups = Groups(run);
+
         if (groups.Length == 1)
             return BarePhone(groups[0]);
         if (ThousandGrouped(run) && !UzbekMobile(DigitsOf(run)))
             return false;
+
         return !DateLike().IsMatch(run) && !groups.All(group => group.Length == 4)
             && groups[^1].Length >= 2 && groups[0].Length <= 4 && groups.Length <= 6;
     }
@@ -116,6 +122,7 @@ internal static partial class PhoneScrub
         string core = value;
         while (Digits(core) > MinRunDigits && TailGroup().Match(core) is { Success: true } tail && tail.Groups["d"].Length == 1)
             core = core[..tail.Index];
+
         return (core, value[core.Length..]);
     }
 
@@ -125,6 +132,7 @@ internal static partial class PhoneScrub
         for (int index = 0; index < value.Length; index++)
             if (char.IsAsciiDigit(value[index]) && ++seen == digits)
                 return value[..(index + 1)];
+
         return value;
     }
 

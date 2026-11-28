@@ -17,6 +17,7 @@ internal static class StoreSelfTest
             "SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()", cancellationToken);
         var available = await ScalarAsync<bool>(connection,
             "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_trgm')", cancellationToken);
+
         return new StoreProbe(encoding ?? "unknown", available);
     }
 
@@ -25,6 +26,7 @@ internal static class StoreSelfTest
     {
         var count = await ScalarAsync<int>(connection,
             $"SELECT coalesce(array_length(show_trgm('{CyrillicProbe}'), 1), 0)", cancellationToken);
+
         return before with { TrigramCount = count };
     }
 
@@ -51,6 +53,7 @@ internal static class StoreSelfTest
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         var value = await command.ExecuteScalarAsync(cancellationToken);
+
         return value is null or DBNull ? default : (T)Convert.ChangeType(value, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

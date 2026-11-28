@@ -37,9 +37,12 @@ public abstract class PostDeliveryBrokerConformance
         var capture = Capture("one");
         var first = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, capture, Envelope("Original")));
         var repeated = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, capture, Envelope("Original")));
+
         repeated.Post.Id.Should().Be(first.Post.Id); repeated.Post.Revision.Should().Be(first.Post.Revision);
         repeated.Changed.Should().BeFalse(); repeated.CaptureId.Should().BeNull();
+
         var events = await PollAsync(subscription.Id, page => page.Data.Count == 1);
+
         events.Data.Should().ContainSingle(); events.Data[0].Type.Should().Be(DeliveryEventTypes.PostNew);
     }
 
@@ -54,13 +57,20 @@ public abstract class PostDeliveryBrokerConformance
         Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null,
             capture with { ContentProjection = "Changed content", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) }, Envelope("Changed")));
         var first = await PollAsync(subscription.Id, page => page.HasMore, limit: 1);
+
         first.Data.Should().ContainSingle(); first.HasMore.Should().BeTrue(); first.Data[0].Revision.Should().Be(1);
         first.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Original");
+
         var second = await PollAsync(subscription.Id, page => page.Data.Count == 1, first.Next, 1);
+
         second.Data[0].Revision.Should().Be(2);
+
         var replay = Value(await Delivery.PullAsync(subscription.Id, limit: 1));
+
         replay.Data[0].EventId.Should().Be(first.Data[0].EventId);
+
         var empty = Value(await Delivery.PullAsync(subscription.Id, second.Next));
+
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
     }
 
@@ -95,6 +105,7 @@ public abstract class PostDeliveryBrokerConformance
         var origin = "urn:event:" + Guid.NewGuid().ToString("N");
         var first = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("one") with { OriginKey = origin }, Envelope("One")));
         var second = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("two") with { OriginKey = origin }, Envelope("Two")));
+
         second.Post.Id.Should().Be(first.Post.Id); second.Post.Links.Should().HaveCount(2);
         second.Post.FieldSources.Should().ContainKey("title");
         second.Post.Links.Select(link => link.Id).Should().Contain(second.Post.FieldSources["title"]);
@@ -108,6 +119,7 @@ public abstract class PostDeliveryBrokerConformance
         var first = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("first"), Envelope("First")));
         var second = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("second"), Envelope("Second")));
         var merge = Value(await Posts.MergeAsync(context.Container, first.Post.Id, second.Post.Id));
+
         Value(await Posts.GetPostAsync(context.Container, first.Post.Id)).Links.Should().HaveCount(2);
         Value(await Posts.UnmergeAsync(context.Container, merge.Id)).Undone.Should().BeTrue();
         Value(await Posts.GetPostAsync(context.Container, first.Post.Id)).Links.Should().ContainSingle();
@@ -136,6 +148,7 @@ public abstract class PostDeliveryBrokerConformance
         var saved = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("existing"), Envelope("Existing")));
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
         var page = await PollAsync(subscription.Id, page => page.Data.Count == 1);
+
         page.Data[0].PostId.Should().Be(saved.Post.Id); page.Data[0].Reason.Should().Be("backfill");
         page.Data[0].Context["catalog"].Should().Be("fixture");
     }
@@ -146,10 +159,13 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var saved = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, Capture("private"), Envelope("Private")));
+
         Error(await Posts.GetPostAsync(Guid.NewGuid(), saved.Post.Id)).Type.Should().Be(AppErrorType.NotFound);
+
         var first = Value(await Delivery.SubscribeAsync(Declaration(context)));
         var second = Value(await Delivery.SubscribeAsync(Declaration(context)));
         var cursor = Value(await Delivery.PullAsync(first.Id)).Next;
+
         Error(await Delivery.PullAsync(second.Id, cursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Delivery.PullAsync(second.Id, limit: 0)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -179,6 +195,7 @@ public abstract class PostDeliveryBrokerConformance
             ContainerId = container.Id, SourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
+
         return new Context(tenant.Id, container.Id, source.Id, pipeline.Id);
     }
 
@@ -188,7 +205,9 @@ public abstract class PostDeliveryBrokerConformance
         while (true)
         {
             var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+
             await Task.Delay(50);
         }
     }

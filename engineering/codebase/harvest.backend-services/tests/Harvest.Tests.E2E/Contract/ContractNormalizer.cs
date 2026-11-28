@@ -37,9 +37,12 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
         {
             if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.PropertyName))
                 continue;
+
             var start = checked((int)reader.TokenStartIndex);
+
             if (served[start] != (byte)'"' || reader.HasValueSequence)
                 throw new InvalidOperationException($"Unexpected string token at byte {start}.");
+
             var value = reader.GetString()!;
             tokens.Add((start, reader.ValueSpan.Length + 2, value));
             if (IsGuid(value, out var guid))
@@ -57,8 +60,10 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
                 : cursors.Contains(value) ? Cursor(value)
                 : items.TryGetValue(value, out var item) ? ItemId(Map(item.Post), item.Revision, item.Type)
                 : null;
+
             if (replacement is null || replacement == value)
                 continue;
+
             output.AddRange(served.AsSpan(position, start - position));
             output.AddRange(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(replacement, wire)));
             position = start + length;
@@ -70,6 +75,7 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
         foreach (Match match in LooseGuid().Matches(text))
             if (!match.Value.StartsWith(StablePrefix, StringComparison.Ordinal))
                 throw new InvalidOperationException($"An unstable id survived normalization: {match.Value}.");
+
         return stable;
     }
 
@@ -82,9 +88,11 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
         var cursors = new HashSet<string>(StringComparer.Ordinal);
         var items = new Dictionary<string, (Guid Post, int Revision, string Type)>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(served);
+
         if (!document.RootElement.TryGetProperty("data", out var page) || page.ValueKind != JsonValueKind.Object
             || !page.TryGetProperty("next", out var next) || next.ValueKind != JsonValueKind.String)
             return (cursors, items);
+
         cursors.Add(next.GetString()!);
         foreach (var item in page.GetProperty("data").EnumerateArray())
         {
@@ -92,10 +100,13 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
             var post = item.GetProperty("postId").GetGuid();
             var revision = item.GetProperty("revision").GetInt32();
             var type = item.GetProperty("type").GetString()!;
+
             if (ItemId(post, revision, type) != itemId)
                 throw new InvalidOperationException($"Item {itemId} no longer follows sha256(postId:N:revision:type).");
+
             items[itemId] = (post, revision, type);
         }
+
         return (cursors, items);
     }
 
@@ -106,20 +117,24 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
             stable = Guid.ParseExact(StablePrefix + (guids.Count + 1).ToString("D12", CultureInfo.InvariantCulture), "D");
             guids.Add(served, stable);
         }
+
         return stable;
     }
 
     private string Cursor(string served)
     {
         var parts = Encoding.UTF8.GetString(Convert.FromBase64String(served)).Split(':');
+
         if (parts.Length != 3 || !Guid.TryParseExact(parts[0], "N", out var subscription)
             || !ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var transaction))
             throw new InvalidOperationException("The cursor no longer reads as {subscription:N}:{tx}:{row}.");
+
         if (!transactions.TryGetValue(transaction, out var ordinal))
         {
             ordinal = (ulong)transactions.Count + 1;
             transactions.Add(transaction, ordinal);
         }
+
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(
             string.Create(CultureInfo.InvariantCulture, $"{Map(subscription):N}:{ordinal}:{parts[2]}")));
     }

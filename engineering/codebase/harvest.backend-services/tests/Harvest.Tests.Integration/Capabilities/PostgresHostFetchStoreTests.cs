@@ -35,10 +35,13 @@ public sealed class PostgresHostFetchStoreTests
         }
 
         await using var second = await new PostgresHostFetchStore(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+
         second.State.NextAllowedAt.Should().Be(due);
         second.State.PausedUntil.Should().Be(due);
         second.State.RobotsOrigin.Should().Be("https://example.com");
+
         var validators = await second.GetValidatorsAsync("https://example.com/event", CancellationToken.None);
+
         validators!.ETag.Should().Be("\"v1\"");
         Encoding.UTF8.GetString(validators.Body!).Should().Be("event");
     }
@@ -54,6 +57,7 @@ public sealed class PostgresHostFetchStoreTests
             """);
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(HarvestModuleConstants.ServiceKey);
         await using var lease = await new PostgresHostFetchStore(source, host.Clock).AcquireAsync("events.example.com", CancellationToken.None);
+
         lease.State.PolicyPermission.Should().Be("denied");
     }
 
@@ -70,8 +74,10 @@ public sealed class PostgresHostFetchStoreTests
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         }
+
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await using var next = await store.AcquireAsync("example.com", timeout.Token);
+
         next.State.Permission.Should().Be("open");
     }
 
@@ -88,17 +94,20 @@ public sealed class PostgresHostFetchStoreTests
         var transport = new ScriptedTransport(async (_, cancellation) =>
         {
             int index;
+
             lock (starts)
             {
                 starts.Add(clock.ElapsedMilliseconds);
                 index = starts.Count;
             }
+
             // The first reply waits for the second request to start, so the two overlap in flight; with the lock held through a
             // request the second could never start while the first waits.
             if (index == 1)
                 await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellation);
             else
                 secondStarted.TrySetResult();
+
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("content") };
         });
         var routes = new Routes(transport);
@@ -124,6 +133,7 @@ public sealed class PostgresHostFetchStoreTests
             {
                 if (starts.Count > 0) break;
             }
+
             await Task.Delay(5);
         }
         var second = SendAsync();
@@ -131,7 +141,9 @@ public sealed class PostgresHostFetchStoreTests
 
         starts.Should().HaveCount(2);
         (starts[1] - starts[0]).Should().BeGreaterThanOrEqualTo((long)gap.TotalMilliseconds - 50, "the second start waits for the first reserved gap");
+
         await using var lease = await store.AcquireAsync("paced.example", CancellationToken.None);
+
         lease.State.ConsecutiveFailures.Should().Be(0);
         lease.State.PausedUntil.Should().BeNull();
         (lease.State.NextAllowedAt - DateTimeOffset.UtcNow).Should().BeLessThanOrEqualTo(gap + TimeSpan.FromMilliseconds(100), "the reserved starts are one gap apart, not stacked");
@@ -150,6 +162,7 @@ public sealed class PostgresHostFetchStoreTests
         {
             Uri = new Uri("http://127.0.0.1:1/private"), RobotsPolicy = RobotsPolicy.Ignore,
         });
+
         response.Outcome.Should().Be(FetchOutcome.InvalidRedirect);
     }
 

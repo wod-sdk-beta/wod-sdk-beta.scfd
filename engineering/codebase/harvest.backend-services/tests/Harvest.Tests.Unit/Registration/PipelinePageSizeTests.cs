@@ -68,6 +68,7 @@ public sealed class PipelinePageSizeTests
         };
         (await registry.DeclarePipelineAsync(declaration with { Limits = new() { PageSize = 1001 } }))
             .Should().BeOfType<Result<PipelineModel>.Failure>();
+
         var pipeline = Value(await registry.DeclarePipelineAsync(declaration));
         var update = new PipelineUpdate { Scope = pipeline.Scope, Schedules = [], Limits = new() { PageSize = 10 } };
         Value(await registry.UpdatePipelineAsync(pipeline.Id, update)).Limits.Should().Be(new PipelineLimits { PageSize = 10, MaxPages = 3 });

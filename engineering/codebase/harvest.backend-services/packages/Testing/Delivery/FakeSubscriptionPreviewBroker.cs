@@ -48,12 +48,16 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         if (request?.Selector is null) return Invalid("A preview needs a selector.");
         if (request.Samples is < 0 or > MaxSamples) return Invalid($"Samples must be between 0 and {MaxSamples}.");
         if (request.Schema is { Length: > 200 }) return Invalid("The schema identifier is too long.");
+
         var now = time.GetUtcNow();
         var since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+
         if (since > now) return Invalid("The preview window cannot start in the future.");
         if (since < now.AddDays(-SelectorRules.MaxWindowDays))
             return Invalid($"The preview window reaches at most {SelectorRules.MaxWindowDays} days back.");
+
         var selector = SelectorRules.Normalize(request.Selector);
+
         if (SelectorRules.Validate(selector) is { } problem) return Invalid(problem);
 
         if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
@@ -67,9 +71,11 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             ? listed.ToDictionary(source => source.Id) : [];
         var scope = FakeDeliveryBroker.ReadScope(registry, request.ContainerId, [selector]);
         List<PostModel> window;
+
         lock (posts.Gate)
             window = [.. posts.Snapshot(request.ContainerId).Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastChangedAtUtc >= since)
                 .OrderByDescending(post => post.LastChangedAtUtc).ThenByDescending(post => post.Id).Take(MaxPosts + 1)];
+
         bool truncated = window.Count > MaxPosts;
         if (truncated) window.RemoveAt(window.Count - 1);
 
@@ -157,6 +163,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (facts.Links.Count == 0) return null;
+
         var admitted = anySourceClause
             ? facts.Links.Where(link => SubscriptionSelectorMatcher.Evaluate(sourceOnly,
                 new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
@@ -197,6 +204,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             relaxations[ExcludeTopicPrefix + term] = selector with { ExcludeTopics = [.. selector.ExcludeTopics.Where(other => other != term)] };
         foreach (string value in selector.ExcludeTimeframes)
             relaxations[ExcludeTimeframePrefix + value] = selector with { ExcludeTimeframes = [.. selector.ExcludeTimeframes.Where(other => other != value)] };
+
         return relaxations;
     }
 

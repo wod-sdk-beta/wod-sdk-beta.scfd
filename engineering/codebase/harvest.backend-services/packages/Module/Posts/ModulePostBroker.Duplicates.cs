@@ -61,10 +61,12 @@ internal sealed partial class ModulePostBroker
         {
             if (await read.ExecuteScalarAsync(ct) is not string raw)
                 return null;
+
             incoming = StoreJson.Read(raw, EmptyEnvelope());
         }
 
         string normalized = NormalizeText(incoming);
+
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)
             return null;
 
@@ -117,9 +119,11 @@ internal sealed partial class ModulePostBroker
             float score = ContentSimilarity(incoming, normalized, candidate.Envelope, candidate.ExactProjection);
             if (score >= SimilarityFloor && (best is null || score > best.Value.Score))
                 best = (candidate.Id, score);
+
             if (score == 1)
                 break;
         }
+
         return best;
     }
 
@@ -134,6 +138,7 @@ internal sealed partial class ModulePostBroker
             return 1;
 
         string reference = NormalizeText(candidate);
+
         if (normalized.Length < MinimumDuplicateText || reference.Length < MinimumDuplicateText)
             return 0;
         if (normalized == reference)
@@ -156,6 +161,7 @@ internal sealed partial class ModulePostBroker
             return false;
         if (!string.IsNullOrWhiteSpace(first.Hash) && !string.IsNullOrWhiteSpace(second.Hash))
             return string.Equals(first.Hash, second.Hash, StringComparison.OrdinalIgnoreCase);
+
         return string.Equals(MediaAddress(first.Url), MediaAddress(second.Url), StringComparison.Ordinal);
     }
 
@@ -166,6 +172,7 @@ internal sealed partial class ModulePostBroker
         if (uri.IdnHost.EndsWith(".cdninstagram.com", StringComparison.Ordinal)
             || uri.IdnHost.EndsWith(".fbcdn.net", StringComparison.Ordinal))
             return uri.AbsolutePath;
+
         return NormalizeUrl(value);
     }
 
@@ -175,6 +182,7 @@ internal sealed partial class ModulePostBroker
         var shingles = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i <= tokens.Length - 4; i++)
             shingles.Add(string.Join(' ', tokens.AsSpan(i, 4)));
+
         return shingles;
     }
 }

@@ -41,7 +41,9 @@ public sealed partial class HostFilteringTests(HarvestApiFixture fixture)
         foreach (var (host, path) in requests)
         {
             host.Should().NotBeNull($"the dev check's request to {path} must name an allowed Host, since its URL carries the service's platform-network name");
+
             using var response = await SendAsync(host!, path);
+
             response.StatusCode.Should().Be(HttpStatusCode.OK, $"the dev check's request to {path} sends Host: {host}");
         }
     }
@@ -76,6 +78,7 @@ public sealed partial class HostFilteringTests(HarvestApiFixture fixture)
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
             var path = Path.Combine(folder.FullName, "engineering", "deployment", "deploy.yml");
+
             if (File.Exists(path))
                 return path;
         }

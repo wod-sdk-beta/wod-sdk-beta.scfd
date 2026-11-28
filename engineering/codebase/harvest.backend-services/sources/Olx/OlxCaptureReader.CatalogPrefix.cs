@@ -23,6 +23,7 @@ public sealed partial class OlxCaptureReader
         // OLX closes the pagination list and its wrapper together. Parse only when a new possible boundary arrives.
         ReadOnlySpan<byte> closingTags = "</ul></div>"u8;
         int newMarkup = Math.Max(0, previousLength - closingTags.Length + 1);
+
         if (prefix[newMarkup..].IndexOf(closingTags) < 0 || prefix.IndexOf("pagination-forward"u8) < 0)
             return false;
 
@@ -36,6 +37,7 @@ public sealed partial class OlxCaptureReader
             OnToken = (token, _) =>
             {
                 if (token is not HtmlTagToken { Name: "div" } tag) return;
+
                 if (tag.Type == HtmlTokenType.StartTag)
                 {
                     depth++;
@@ -60,6 +62,7 @@ public sealed partial class OlxCaptureReader
             }
         });
         IDocument html = parser.ParseDocument(Encoding.UTF8.GetString(prefix).TrimStart('\uFEFF'));
+
         if (grids != 1 || wrappers != 1 || !gridClosed || !wrapperClosed || Challenge(html)
             || html.QuerySelector(ListingGrid)?.Closest(CatalogForm) is not { } form
             || FindContinuation(html, destination) is not { } continuation)

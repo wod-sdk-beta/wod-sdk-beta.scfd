@@ -22,6 +22,7 @@ public sealed class DiscoveryStoreTests
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM harvest_discoveries");
         var externalKey = await host.ScalarAsync<string>("SELECT external_key FROM harvest_discoveries");
+
         (await host.ScalarAsync<long>("SELECT revision FROM harvest_discoveries WHERE id=@id", ("id", id))).Should().Be(1);
 
         PublishCatalog(host, "2026-10-26T09:00:00Z");
@@ -41,6 +42,7 @@ public sealed class DiscoveryStoreTests
         PublishCatalog(host, "2026-10-25T09:00:00Z");
         await RunAsync(host, registration.PipelineId, WorkKind.Discover);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM harvest_discoveries");
+
         (await host.ScalarAsync<string>("SELECT detail_state FROM harvest_discoveries WHERE id=@id", ("id", id)))
             .Should().Be("pending");
         host.Fetcher.Set(Detail, string.Empty, status: 410);
@@ -66,6 +68,7 @@ public sealed class DiscoveryStoreTests
             SourceId = wholeSource.SourceId,
             Scope = new() { Url = Catalog },
         }));
+
         section.Id.Should().NotBe(wholeSource.Id);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
 
@@ -73,12 +76,14 @@ public sealed class DiscoveryStoreTests
         await RunAsync(host, section.Id, WorkKind.Discover);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_discoveries")).Should().Be(1);
+
         var memberships = await host.ScalarAsync<Guid[]>("""
             SELECT array_agg(scope.pipeline_id)
             FROM harvest_discovery_scopes scope
             JOIN harvest_discoveries discovery ON discovery.id=scope.discovery_id
             WHERE discovery.url=@detail AND scope.catalog_url=@catalog
             """, ("detail", Detail), ("catalog", Catalog));
+
         memberships.Should().BeEquivalentTo(new[] { wholeSource.Id, section.Id });
     }
 
@@ -91,6 +96,7 @@ public sealed class DiscoveryStoreTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         EngineHost.Data(await runs.StartAsync(pipelineId, kind));
+
         (await host.DrainAsync()).Should().Be(1);
     }
 }

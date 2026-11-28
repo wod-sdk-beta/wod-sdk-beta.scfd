@@ -17,6 +17,7 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
     {
         if (key is null) return true;
         if (!byKey.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.Matches(key, envelope) : null;
+
         try { return filter.Matches(envelope); }
         catch (Exception) { return null; }
     }

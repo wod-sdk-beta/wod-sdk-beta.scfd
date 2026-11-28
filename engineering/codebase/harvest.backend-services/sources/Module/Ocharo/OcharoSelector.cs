@@ -58,6 +58,7 @@ public sealed record OcharoSelector
     public Result<SubscriptionSelector> Resolve(IReadOnlyList<SourceGroupModel> groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
+
         return FollowRegistry ? ResolveRegistry(groups) : ResolveListed(groups);
     }
 
@@ -68,11 +69,14 @@ public sealed record OcharoSelector
         {
             var publisher = OcharoSourceRegistry.Current.Groups.Single(group => group.Id == source.Group);
             var group = groups.FirstOrDefault(item => string.Equals(item.Name, publisher.Name, StringComparison.OrdinalIgnoreCase));
+
             if (group is null)
                 return Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
                     $"Group {source.Group} is not provisioned in the Ocharo container; run setup with --group {source.Group}."));
+
             include.Add(Bind(group, publisher, source.Context));
         }
+
         return Result<SubscriptionSelector>.Ok(Selector with { Sources = new SelectorSources { Include = include } });
     }
 
@@ -86,6 +90,7 @@ public sealed record OcharoSelector
             if (group is not null)
                 include.Add(Bind(group, publisher, overrides.GetValueOrDefault(publisher.Id)));
         }
+
         return include.Count == 0
             ? Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
                 "No registry publisher is provisioned in the Ocharo container; run setup."))
@@ -120,6 +125,7 @@ public sealed record OcharoSelector
     internal void Validate()
     {
         var groupIds = OcharoSourceRegistry.Current.Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+
         if (Format != FormatName || !SelectorRules.IsName(Name) || Schema != PostEnvelopeConstants.EventSchema
             || Selector.Sources.Include.Count > 0 || Selector.Sources.Exclude.Count > 0
             || (Sources.Count == 0 && !FollowRegistry) || Sources.Select(source => source.Group).Distinct(StringComparer.Ordinal).Count() != Sources.Count

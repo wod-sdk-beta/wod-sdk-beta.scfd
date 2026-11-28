@@ -74,6 +74,7 @@ internal sealed class StubHttpFactory : IHttpClientFactory
                 pair => pair.Key, pair => string.Join(",", pair.Value), StringComparer.OrdinalIgnoreCase), body));
             if (BeforeReply is not null)
                 await BeforeReply(ct);
+
             return new HttpResponseMessage(Status) { Content = new StringContent(Replies.Count > 0 ? Replies.Dequeue() : "{}") };
         }));
     }

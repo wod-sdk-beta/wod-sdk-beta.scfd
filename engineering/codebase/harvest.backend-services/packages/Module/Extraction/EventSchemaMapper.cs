@@ -25,6 +25,7 @@ public static class EventSchemaMapper
     public static JsonElement? Map(PostEnvelope envelope)
     {
         if (envelope.Kind != PostKind.Event) return null;
+
         var payload = JsonSerializer.SerializeToNode(new
         {
             schema = PostEnvelopeConstants.EventSchema,
@@ -56,6 +57,7 @@ public static class EventSchemaMapper
         if (EnglishTitle(envelope) is { } english)
             payload.Insert(payload.IndexOf("title") + 1, "titles",
                 JsonSerializer.SerializeToNode(new[] { new { text = english, language = "en", machine = true } }, Options));
+
         return JsonSerializer.SerializeToElement(payload, Options);
     }
 
@@ -84,6 +86,7 @@ public static class EventSchemaMapper
         var dates = envelope.Dates.Where(value => value.Role == DateRole.Deadline).ToList();
         if (dates.Count == 0 && envelope.Extras.TryGetValue("schemaOrg", out var node) && ApplicationDeadlines.Read(node) is { } stored)
             dates.Add(stored);
+
         return dates.Select(date => (object)new
         {
             kind = "application", value = date.Value, precision = date.Precision.ToString().ToLowerInvariant(), raw = date.Raw,

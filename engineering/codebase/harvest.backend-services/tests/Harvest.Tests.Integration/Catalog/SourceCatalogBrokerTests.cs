@@ -155,6 +155,7 @@ public sealed class SourceCatalogBrokerTests
             .Should().Be("anons.uz=test.anons,by-hand.example=-,caex.uz=test.caex,mstar.uz=test.afisha");
         (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM harvest_catalog_sources"))
             .Should().Be("test.afisha:true:existing,test.anons:false:test,test.caex:true:existing", "an existing record, the off one included, never changes");
+
         var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM harvest_catalog_sources");
 
         await host.Services.ReconcileHarvestSourceCatalogAsync(CancellationToken.None);
@@ -163,6 +164,7 @@ public sealed class SourceCatalogBrokerTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_sources WHERE catalog_key IS NOT NULL")).Should().Be(3);
         using var again = host.Services.CreateScope();
         var list = await again.ServiceProvider.GetRequiredService<SourceCatalogBroker>().ListAsync();
+
         list.Select(entry => (entry.Key, entry.State)).Should().Equal((Afisha, CatalogState.On), (Anons, CatalogState.Off), (Caex, CatalogState.On));
         byHand.PipelineId.Should().NotBeEmpty();
     }

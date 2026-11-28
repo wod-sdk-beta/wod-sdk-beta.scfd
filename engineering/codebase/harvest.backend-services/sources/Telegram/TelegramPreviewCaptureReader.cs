@@ -44,6 +44,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
             return Failure("The Telegram preview answered something other than HTML.");
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
+
         if (html.QuerySelector(".tgme_channel_history") is null)
             return Failure("The page has no Telegram message history: the channel's preview is off, or the page is not a channel.");
 
@@ -54,6 +55,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         {
             if (!TryReadPost(message.GetAttribute("data-post"), username, out long id))
                 continue;
+
             smallest = Math.Min(smallest, id);
             if (seen.Add(id))
                 captures.Add(Read(message, username, id, document));
@@ -115,6 +117,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
     private static IReadOnlyList<CaptureMedia> Media(IElement message)
     {
         var media = new List<CaptureMedia>();
+
         void Add(string? address, MediaKind kind)
         {
             if (media.Count < MaxMedia && PublicMedia(address) is { } url && !media.Any(item => item.Url == url))
@@ -130,6 +133,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
             Add(BackgroundImage(player.QuerySelector(".tgme_widget_message_video_thumb, .tgme_widget_message_roundvideo_thumb")?.GetAttribute("style")),
                 MediaKind.Thumbnail);
         }
+
         return media;
     }
 
@@ -141,6 +145,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         if (!Uri.TryCreate(address?.Trim(), UriKind.Absolute, out Uri? url) || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort
             || url.UserInfo.Length > 0 || url.Fragment.Length > 0)
             return null;
+
         string host = url.IdnHost.ToLowerInvariant();
         return host is "telesco.pe" or "cdn-telegram.org" or "telegram.org" || host.EndsWith(".telesco.pe", StringComparison.Ordinal)
             || host.EndsWith(".cdn-telegram.org", StringComparison.Ordinal) ? url.AbsoluteUri : null;

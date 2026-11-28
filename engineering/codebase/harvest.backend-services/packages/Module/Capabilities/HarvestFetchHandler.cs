@@ -34,23 +34,29 @@ internal sealed class HarvestFetchHandler(
         var usage = new FetchUsageCounters();
         request.Options.Set(FetchUsageCounters.Key, usage);
         Uri? uri = request.RequestUri;
+
         if (!IsWebUri(uri) || request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
             return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Only absolute HTTP(S) page reads are supported.");
 
         var policy = request.Options.TryGetValue(HarvestFetchMetadata.RequestKey, out var supplied)
             ? supplied
             : new FetchRequest { Uri = uri! };
+
         if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(uri!))
             return Synthetic(request, FetchOutcome.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
         if (policy.Pace is { } pace)
             return await SendPacedAsync(request, policy, pace, uri!, usage, cancellationToken);
+
         await using var lease = await hosts.AcquireAsync(uri!.IdnHost.TrimEnd('.').ToLowerInvariant(), cancellationToken);
+
         try
         {
             if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
                 return Synthetic(request, FetchOutcome.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch.");
+
             var now = clock.GetUtcNow();
             var pausedUntil = Later(lease.State.PausedUntil, lease.State.RetryAfterUntil);
+
             if (pausedUntil > now)
             {
                 var outcome = Enum.TryParse<FetchOutcome>(lease.State.PauseReason, out var previous) ? previous : FetchOutcome.RateLimited;
@@ -59,6 +65,7 @@ internal sealed class HarvestFetchHandler(
             }
 
             await using var route = await transports.AcquireAsync(uri, cookies, PrefixPolicy(request, uri) is not null, cancellationToken);
+
             if (!route.Allows(uri))
                 return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination.");
 
@@ -80,12 +87,15 @@ internal sealed class HarvestFetchHandler(
                 if (policy.RobotsPolicy == RobotsPolicy.Obey)
                 {
                     var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, usage, cancellationToken);
+
                     if (robots.Failure is { } failure)
                         return failure;
+
                     var rules = RobotsRules.Parse(robotsState.RobotsBody ?? string.Empty, options.UserAgent);
                     robotsState.CrawlDelaySeconds = rules.CrawlDelay is { } parsedDelay ? (int)Math.Ceiling(parsedDelay.TotalSeconds) : null;
                     if (rules.CrawlDelay is { } crawlDelay && crawlDelay > gap)
                         gap = crawlDelay;
+
                     if (!rules.Allows(uri))
                         return Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path.");
                 }
@@ -93,16 +103,19 @@ internal sealed class HarvestFetchHandler(
                 var validators = sharedCache && policy.CacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
                 HttpResponseMessage response = await ReadNetworkAsync(uri, route, request.Method, request, validators, lease, gap, usage, cancellationToken);
                 int status = (int)response.StatusCode;
+
                 if (IsRedirect(status))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
+
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.Allows(next!)
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(next!))
                     {
                         response.Dispose();
                         return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
                     }
+
                     response.Dispose();
                     uri = next!;
                     continue;
@@ -116,6 +129,7 @@ internal sealed class HarvestFetchHandler(
                         response.Dispose();
                         throw new ResponseTooLargeException();
                     }
+
                     response.Content.Dispose();
                     response.Content = new ByteArrayContent(cachedBody);
                     if (MediaTypeHeaderValue.TryParse(validators.ContentType, out var contentType))
@@ -123,6 +137,7 @@ internal sealed class HarvestFetchHandler(
                     body = cachedBody;
                 }
                 var verdict = Detect(uri, response, body);
+
                 if (verdict is not null)
                 {
                     var backoff = Pause(lease.State, verdict.Outcome, verdict.RetryAfter);
@@ -196,34 +211,41 @@ internal sealed class HarvestFetchHandler(
     {
         string host = uri.IdnHost.TrimEnd('.').ToLowerInvariant();
         var held = new HeldRoute();
+
         try
         {
             for (int redirects = 0; ; redirects++)
             {
                 var reserved = await ReserveAsync(request, policy, pace, uri, host, held, usage, cancellationToken);
+
                 if (reserved.Failure is { } failure)
                     return failure;
+
                 var route = held.Route!;
                 TimeSpan wait = reserved.Start - clock.GetUtcNow();
                 if (wait > TimeSpan.Zero)
                 {
                     await Task.Delay(wait, clock, cancellationToken);
+
                     // A sibling reserved ahead of this request may have been refused while it waited, and the refusal paused the host.
                     if (await PausedWhileWaitingAsync(request, host, cancellationToken) is { } paused)
                         return paused;
                 }
                 HttpResponseMessage response = await ReadUnlockedAsync(uri, route, request.Method, request, reserved.Validators, usage, cancellationToken);
                 int status = (int)response.StatusCode;
+
                 if (IsRedirect(status))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
+
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.Allows(next!)
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(next!))
                     {
                         response.Dispose();
                         return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
                     }
+
                     response.Dispose();
                     uri = next!;
                     continue;
@@ -237,6 +259,7 @@ internal sealed class HarvestFetchHandler(
                         response.Dispose();
                         throw new ResponseTooLargeException();
                     }
+
                     response.Content.Dispose();
                     response.Content = new ByteArrayContent(cachedBody);
                     if (MediaTypeHeaderValue.TryParse(reserved.Validators.ContentType, out var contentType))
@@ -244,6 +267,7 @@ internal sealed class HarvestFetchHandler(
                     body = cachedBody;
                 }
                 var verdict = Detect(uri, response, body);
+
                 if (verdict is not null)
                 {
                     var backoff = await RecordPauseAsync(host, verdict.Outcome, verdict.RetryAfter);
@@ -274,6 +298,7 @@ internal sealed class HarvestFetchHandler(
         catch (ResponseTooLargeException)
         {
             await RecordPauseAsync(host, FetchOutcome.ResponseTooLarge, null);
+
             return Synthetic(request, FetchOutcome.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
         }
         catch (ResponseDecodeException)
@@ -283,6 +308,7 @@ internal sealed class HarvestFetchHandler(
         catch (HttpRequestException)
         {
             var delay = await RecordPauseAsync(host, FetchOutcome.NetworkError, null);
+
             return Synthetic(request, FetchOutcome.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
         }
         finally
@@ -299,16 +325,20 @@ internal sealed class HarvestFetchHandler(
         HeldRoute held, FetchUsageCounters usage, CancellationToken cancellationToken)
     {
         await using var lease = await hosts.AcquireAsync(host, cancellationToken);
+
         try
         {
             if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
                 return new(Synthetic(request, FetchOutcome.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch."));
+
             var now = clock.GetUtcNow();
+
             if (PausedResponse(request, lease.State, now) is { } paused)
                 return new(paused);
 
             held.Route ??= await transports.AcquireAsync(uri, cookies, PrefixPolicy(request, uri) is not null, cancellationToken);
             var route = held.Route;
+
             if (!route.Allows(uri))
                 return new(Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination."));
 
@@ -343,12 +373,15 @@ internal sealed class HarvestFetchHandler(
             if (policy.RobotsPolicy == RobotsPolicy.Obey)
             {
                 var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, usage, cancellationToken);
+
                 if (robots.Failure is { } failure)
                     return new(failure);
+
                 var rules = RobotsRules.Parse(robotsState.RobotsBody ?? string.Empty, options.UserAgent);
                 robotsState.CrawlDelaySeconds = rules.CrawlDelay is { } parsedDelay ? (int)Math.Ceiling(parsedDelay.TotalSeconds) : null;
                 if (rules.CrawlDelay is { } crawlDelay && crawlDelay > gap)
                     gap = crawlDelay;
+
                 if (!rules.Allows(uri))
                     return new(Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
             }
@@ -377,6 +410,7 @@ internal sealed class HarvestFetchHandler(
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         bounded.CancelAfter(options.Timeout);
         await using var lease = await hosts.AcquireAsync(host, bounded.Token);
+
         return PausedResponse(request, lease.State, clock.GetUtcNow());
     }
 
@@ -385,8 +419,10 @@ internal sealed class HarvestFetchHandler(
     private static HttpResponseMessage? PausedResponse(HttpRequestMessage request, HostFetchState state, DateTimeOffset now)
     {
         var pausedUntil = Later(state.PausedUntil, state.RetryAfterUntil);
+
         if (pausedUntil is not { } until || until <= now)
             return null;
+
         var outcome = Enum.TryParse<FetchOutcome>(state.PauseReason, out var previous) ? previous : FetchOutcome.RateLimited;
         return Synthetic(request, outcome, outcome == FetchOutcome.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
             "Host remains paused after its previous response.", until - now);
@@ -396,6 +432,7 @@ internal sealed class HarvestFetchHandler(
         ResponseValidators? validators, FetchUsageCounters usage, CancellationToken cancellationToken)
     {
         using var message = CreateMessage(uri, route, method, original, validators);
+
         return await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), usage, cancellationToken);
     }
 
@@ -405,6 +442,7 @@ internal sealed class HarvestFetchHandler(
     {
         using var bounded = new CancellationTokenSource(options.Timeout);
         await using var lease = await hosts.AcquireAsync(host, bounded.Token);
+
         try
         {
             return Pause(lease.State, outcome, retryAfter);
@@ -423,6 +461,7 @@ internal sealed class HarvestFetchHandler(
     {
         using var bounded = new CancellationTokenSource(options.Timeout);
         await using var lease = await hosts.AcquireAsync(host, bounded.Token);
+
         try
         {
             var state = lease.State;
@@ -471,6 +510,7 @@ internal sealed class HarvestFetchHandler(
     {
         if (sharedCache)
             return hostState;
+
         return route.CachesRobotsByRoute && route.Cookies is null
             && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")
             ? RouteRobots.For(host, route.RouteKey) : new HostFetchState();
@@ -489,17 +529,22 @@ internal sealed class HarvestFetchHandler(
             {
                 using var response = await ReadNetworkAsync(target, route, HttpMethod.Get, null, null, lease, gap, usage, cancellationToken);
                 int status = (int)response.StatusCode;
+
                 if (IsRedirect(status))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(target, location);
+
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.Allows(next!))
                         return (Synthetic(original, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
+
                     target = next!;
                     continue;
                 }
+
                 byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
                 var verdict = Detect(target, response, body);
+
                 if (verdict is not null && verdict.Outcome != FetchOutcome.Blocked)
                 {
                     TimeSpan wait = Pause(lease.State, verdict.Outcome, verdict.RetryAfter);
@@ -520,6 +565,7 @@ internal sealed class HarvestFetchHandler(
             TimeSpan delay = Pause(lease.State, FetchOutcome.HttpError, TimeSpan.FromMinutes(5));
             return (Synthetic(original, FetchOutcome.HttpError, HttpStatusCode.ServiceUnavailable, "Robots policy is temporarily unavailable.", delay), !fresh);
         }
+
         return (null, !fresh);
     }
 
@@ -528,6 +574,7 @@ internal sealed class HarvestFetchHandler(
     {
         if (!route.Allows(uri))
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
+
         TimeSpan wait = lease.State.NextAllowedAt - clock.GetUtcNow();
         if (wait > TimeSpan.Zero)
             await Task.Delay(wait, clock, cancellationToken);
@@ -563,6 +610,7 @@ internal sealed class HarvestFetchHandler(
             message.Headers.IfModifiedSince = modified;
         if (route.Cookies?.GetCookieHeader(uri) is { Length: > 0 } cookieHeader)
             message.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
+
         return message;
     }
 
@@ -575,6 +623,7 @@ internal sealed class HarvestFetchHandler(
     {
         usage.Requests++;
         HttpResponseMessage response = await route.Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         try
         {
             if (route.Cookies is { } sessionCookies && response.Headers.TryGetValues("Set-Cookie", out var setCookies))
@@ -583,6 +632,7 @@ internal sealed class HarvestFetchHandler(
                     try { sessionCookies.SetCookies(uri, value); }
                     catch (CookieException) { /* A malformed anonymous cookie cannot make a page unreadable. */ }
                 }
+
             if (method != HttpMethod.Head && response.Content.Headers.ContentLength > options.MaximumResponseBytes)
                 throw new ResponseTooLargeException();
 
@@ -598,16 +648,20 @@ internal sealed class HarvestFetchHandler(
             bool hasBody = method != HttpMethod.Head
                 && response.StatusCode is not (HttpStatusCode.NoContent or HttpStatusCode.ResetContent or HttpStatusCode.NotModified);
             ContentDecoder? decoder = null;
+
             if (hasBody && !ContentDecoder.TryOpen(response.Content.Headers, wire, out decoder))
                 throw new ResponseDecodeException();
+
             Stream source = decoder?.Stream ?? wire;
             byte[] chunk = new byte[8192];
             bool stoppedEarly = false;
+
             try
             {
                 while (true)
                 {
                     int read;
+
                     try
                     {
                         read = await source.ReadAsync(chunk, cancellationToken);
@@ -617,13 +671,16 @@ internal sealed class HarvestFetchHandler(
                     {
                         throw new ResponseDecodeException();
                     }
+
                     if (read == 0)
                         break;
                     // The limit is on decoded bytes, so a small body that inflates past it stops here.
                     if (buffer.Length + read > options.MaximumResponseBytes)
                         throw new ResponseTooLargeException();
+
                     int previousLength = (int)buffer.Length;
                     buffer.Write(chunk, 0, read);
+
                     // Leave the full challenge probe available. Continue normally if the declared wire length has arrived.
                     if (htmlPrefix is not null && buffer.Length >= ChallengeBodyBytes
                         && (response.Content.Headers.ContentLength is not { } wireLength || wire.Total < wireLength)
@@ -637,6 +694,7 @@ internal sealed class HarvestFetchHandler(
                 if (decoder is not null && !stoppedEarly)
                 {
                     await DrainAsync(wire, chunk, cancellationToken);
+
                     if (!decoder.IsComplete(buffer.Length))
                         throw new ResponseDecodeException();
                 }
@@ -646,6 +704,7 @@ internal sealed class HarvestFetchHandler(
                 if (decoder is not null)
                     await decoder.DisposeAsync();
             }
+
             var content = new ByteArrayContent(buffer.ToArray());
             foreach (var header in response.Content.Headers)
                 if (decoder is null && !stoppedEarly || !header.Key.Equals("Content-Encoding", StringComparison.OrdinalIgnoreCase)
@@ -656,6 +715,7 @@ internal sealed class HarvestFetchHandler(
             response.RequestMessage = message;
             if (stoppedEarly)
                 message.Options.Set(HarvestFetchMetadata.BodyPrefixKey, true);
+
             return response;
         }
         catch
@@ -673,8 +733,10 @@ internal sealed class HarvestFetchHandler(
         while (drained <= options.MaximumResponseBytes)
         {
             int read = await wire.ReadAsync(sink, cancellationToken);
+
             if (read == 0)
                 break;
+
             drained += read;
         }
     }
@@ -718,6 +780,7 @@ internal sealed class HarvestFetchHandler(
         for (Exception? cause = error; cause is not null; cause = cause.InnerException)
             if (cause is OutboundAddressBlockedException)
                 return true;
+
         return false;
     }
 
@@ -734,6 +797,7 @@ internal sealed class HarvestFetchHandler(
             try { return Encoding.GetEncoding(charset.Trim('"')).GetString(body); }
             catch (ArgumentException) { /* Unknown charset: use the web's UTF-8 default. */ }
         }
+
         return Encoding.UTF8.GetString(body);
     }
 
@@ -744,6 +808,7 @@ internal sealed class HarvestFetchHandler(
         var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new ByteArrayContent([]) };
         if (retryAfter is { } delay)
             response.Headers.RetryAfter = new RetryConditionHeaderValue(delay);
+
         return response;
     }
 

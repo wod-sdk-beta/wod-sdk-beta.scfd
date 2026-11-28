@@ -43,6 +43,7 @@ internal static class EntitiesHost
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
+
         return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, sourceId ?? host.SourceId, null, capture, envelope)).Post.Id;
     }
 
@@ -68,6 +69,7 @@ internal static class EntitiesHost
     {
         var postId = await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", sourceId, domain);
         await host.ExtractAsync(postId, "extract-event", answer, "style-fashion/womens-fashion");
+
         return (postId, (await host.Entities().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single());
     }
 
@@ -77,6 +79,7 @@ internal static class EntitiesHost
     {
         await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", sourceId, domain, author);
         await host.ExtractAsync(postId, useCase, answer, domainNode);
+
         return (await host.Entities().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single();
     }
 

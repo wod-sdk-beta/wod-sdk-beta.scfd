@@ -29,6 +29,7 @@ public sealed class SharedProxyClientTests
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(Www);
             clients.Add(lease.Client);
             using HttpResponseMessage response = await lease.Client.GetAsync(Www);
+
             lease.RouteKey.Should().Be("olx-ip-server");
             lease.IsPrivate.Should().BeTrue();
             lease.Allows(Www).Should().BeTrue();
@@ -64,6 +65,7 @@ public sealed class SharedProxyClientTests
         foreach (Uri source in new[] { Www, Bare, Www, Bare })
         {
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(source);
+
             lease.Allows(source).Should().BeTrue();
         }
 
@@ -92,7 +94,9 @@ public sealed class SharedProxyClientTests
         host.Proxies.Calls.Should().HaveCount(2);
         second.Client.Should().NotBeSameAs(first.Client);
         again.Client.Should().BeSameAs(second.Client);
+
         using HttpResponseMessage inFlight = await first.Client.GetAsync(Www);
+
         host.Proxies.Disposed.Should().Be(0, "a fetch still reading through the old client is not cut off");
     }
 
@@ -123,6 +127,7 @@ public sealed class SharedProxyClientTests
             direct.RouteKey.Should().Be("direct");
             direct.IsPrivate.Should().BeFalse();
             direct.CachesRobotsByRoute.Should().BeFalse();
+
             using HttpResponseMessage response = await direct.Client.GetAsync(Www);
         }
 
@@ -130,6 +135,7 @@ public sealed class SharedProxyClientTests
         host.Http.Clients.Should().Equal("Harvest.Direct");
         host.Options.Enabled = true;
         await using IFetchTransportLease back = await host.Routes.AcquireAsync(Www);
+
         back.RouteKey.Should().Be("olx-ip-server");
         host.Proxies.Calls.Should().HaveCount(1, "the client built before is used again");
     }
@@ -156,9 +162,12 @@ public sealed class SharedProxyClientTests
     {
         var host = FixedOlx(profile: false);
         await using (await host.Routes.AcquireAsync(Www)) { }
+
         await using (await host.Routes.AcquireAsync(Bare)) { }
+
         host.Options.OlxProxy!.Password = "rotated";
         await using (await host.Routes.AcquireAsync(Www)) { }
+
         host.Proxies.Calls.Should().HaveCount(3);
         host.Proxies.Disposed.Should().Be(0);
 
@@ -180,6 +189,7 @@ public sealed class SharedProxyClientTests
         {
             host.Http.Replies.Enqueue($$"""{"leaseId":"lease-{{fetch}}","proxyUri":"https://proxy.example.test:8443","expiresAtUtc":"2026-10-27T10:00:00Z"}""");
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(Source);
+
             lease.CachesRobotsByRoute.Should().BeTrue("a broker's exit does not change what a site's robots say");
         }
 
@@ -236,6 +246,7 @@ public sealed class SharedProxyClientTests
         }
 
         clients.Should().OnlyContain(client => ReferenceEquals(client, clients[0]));
+
         await routes.DisposeAsync();
     }
 

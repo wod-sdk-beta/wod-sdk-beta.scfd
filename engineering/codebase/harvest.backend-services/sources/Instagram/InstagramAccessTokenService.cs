@@ -9,6 +9,7 @@ internal sealed class InstagramAccessTokenService(IOptionsMonitor<InstagramOptio
     public Task<string?> GetAccessTokenAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+
         InstagramOptions options = configuration.CurrentValue;
         return Task.FromResult(InstagramConfiguration.IsValid(options) ? options.AccessToken : null);
     }

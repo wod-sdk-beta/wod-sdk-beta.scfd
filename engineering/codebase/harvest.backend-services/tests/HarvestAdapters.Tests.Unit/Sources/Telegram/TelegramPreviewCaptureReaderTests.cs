@@ -262,6 +262,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     private static async Task<CaptureReadResult> ReadAsync(string html, string url = "https://t.me/s/demo_channel")
     {
         var read = await Reader.ReadAsync(Document(html, url));
+
         return read.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
     }
 

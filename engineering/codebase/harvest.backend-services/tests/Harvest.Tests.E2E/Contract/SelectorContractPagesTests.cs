@@ -45,6 +45,7 @@ public sealed class SelectorContractPagesTests
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var clock = host.Clock;
         clock.SetUtcNow(Start);
+
         DateTimeOffset Tick()
         {
             clock.Advance(TimeSpan.FromMinutes(1));
@@ -81,11 +82,13 @@ public sealed class SelectorContractPagesTests
             },
         });
         var subscription = Data(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"));
+
         subscription.GetProperty("createdAtUtc").GetDateTimeOffset().Should().Be(Start.AddMinutes(1), "the module must read the fixed clock");
         subscription.GetProperty("kind").GetString().Should().Be("selector");
         subscription.GetProperty("name").GetString().Should().Be(Name);
         subscription.GetProperty("selectorVersion").GetInt32().Should().Be(1);
         subscription.GetProperty("context").GetProperty("catalog").GetString().Should().Be("ocharo-fashion");
+
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"))));
 
         var container = Guid.Parse(containerId);
@@ -104,11 +107,13 @@ public sealed class SelectorContractPagesTests
                 var bytes = await GetAsync(client, path);
                 var page = Data(bytes);
                 var count = page.GetProperty("data").GetArrayLength();
+
                 if (count == expected || attempt == 100)
                 {
                     count.Should().Be(expected, Encoding.UTF8.GetString(bytes));
                     return (bytes, page);
                 }
+
                 await Task.Delay(100);
             }
         }
@@ -154,9 +159,11 @@ public sealed class SelectorContractPagesTests
             },
             ChangedBy = "contract",
         })).ValueOrThrow();
+
         change.Changed.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Unmatched.Should().Be(1);
+
         var (changeBytes, changePage) = await PullAsync(Next(matchPage), 1);
         var unmatched = Events(changePage).Single();
         unmatched.GetProperty("postId").GetGuid().Should().Be(saved.Id);
@@ -216,6 +223,7 @@ public sealed class SelectorContractPagesTests
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
+
         stream.WriteByte((byte)'\n');
         return stream.ToArray();
     }
@@ -228,6 +236,7 @@ public sealed class SelectorContractPagesTests
     {
         using var response = await client.PostAsync(path, Json(body));
         var content = await response.Content.ReadAsStringAsync();
+
         response.StatusCode.Should().Be(expected, content);
         using var json = JsonDocument.Parse(content);
         return json.RootElement.GetProperty("data").GetProperty("id").GetString()!;
@@ -237,6 +246,7 @@ public sealed class SelectorContractPagesTests
     {
         using var response = await client.GetAsync(path);
         var bytes = await response.Content.ReadAsByteArrayAsync();
+
         response.StatusCode.Should().Be(HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
         return bytes;
     }
@@ -296,9 +306,12 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
         {
             if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.PropertyName))
                 continue;
+
             var start = checked((int)reader.TokenStartIndex);
+
             if (served[start] != (byte)'"' || reader.HasValueSequence)
                 throw new InvalidOperationException($"Unexpected string token at byte {start}.");
+
             var value = reader.GetString()!;
             tokens.Add((start, reader.ValueSpan.Length + 2, value));
             if (IsGuid(value, out var guid))
@@ -316,8 +329,10 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
                 : cursors.Contains(value) ? Cursor(value)
                 : items.TryGetValue(value, out var item) ? ItemId(Map(item.Post), item.Revision, item.Type, item.SelectorVersion)
                 : null;
+
             if (replacement is null || replacement == value)
                 continue;
+
             output.AddRange(served.AsSpan(position, start - position));
             output.AddRange(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(replacement, wire)));
             position = start + length;
@@ -329,6 +344,7 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
         foreach (Match match in LooseGuid().Matches(text))
             if (!match.Value.StartsWith(StablePrefix, StringComparison.Ordinal))
                 throw new InvalidOperationException($"An unstable id survived normalization: {match.Value}.");
+
         return stable;
     }
 
@@ -343,9 +359,11 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
         var cursors = new HashSet<string>(StringComparer.Ordinal);
         var items = new Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(served);
+
         if (!document.RootElement.TryGetProperty("data", out var page) || page.ValueKind != JsonValueKind.Object
             || !page.TryGetProperty("next", out var next) || next.ValueKind != JsonValueKind.String)
             return (cursors, items);
+
         cursors.Add(next.GetString()!);
         foreach (var item in page.GetProperty("data").EnumerateArray())
         {
@@ -360,6 +378,7 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
                 throw new InvalidOperationException($"Item {itemId} follows neither sha256(postId:N:revision:type) nor its selector-version form.");
             items[itemId] = (post, revision, type, version);
         }
+
         return (cursors, items);
     }
 
@@ -370,20 +389,24 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
             stable = Guid.ParseExact(StablePrefix + (guids.Count + 1).ToString("D12", CultureInfo.InvariantCulture), "D");
             guids.Add(served, stable);
         }
+
         return stable;
     }
 
     private string Cursor(string served)
     {
         var parts = Encoding.UTF8.GetString(Convert.FromBase64String(served)).Split(':');
+
         if (parts.Length != 3 || !Guid.TryParseExact(parts[0], "N", out var subscription)
             || !ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var transaction))
             throw new InvalidOperationException("The cursor no longer reads as {subscription:N}:{tx}:{row}.");
+
         if (!transactions.TryGetValue(transaction, out var ordinal))
         {
             ordinal = (ulong)transactions.Count + 1;
             transactions.Add(transaction, ordinal);
         }
+
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(
             string.Create(CultureInfo.InvariantCulture, $"{Map(subscription):N}:{ordinal}:{parts[2]}")));
     }

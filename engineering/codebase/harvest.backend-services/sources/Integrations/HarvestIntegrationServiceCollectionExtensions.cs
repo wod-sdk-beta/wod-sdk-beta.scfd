@@ -19,6 +19,7 @@ public static class HarvestIntegrationServiceCollectionExtensions
         Action<HarvestIntegrationOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         OptionsBuilder<HarvestIntegrationOptions> options = services.AddOptions<HarvestIntegrationOptions>()
             .PostConfigure(settings => settings.LoadProxyProfiles())
             .Validate(settings => settings.HasValidProxyConfiguration(),

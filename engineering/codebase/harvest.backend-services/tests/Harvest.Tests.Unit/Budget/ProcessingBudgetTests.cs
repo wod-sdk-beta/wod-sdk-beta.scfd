@@ -49,6 +49,7 @@ public sealed class ProcessingBudgetTests
 
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var next = await host.Budget.ReadAsync();
+
         next.SpentMicroUsd.Should().Be(9_000_000);
         next.State.Should().Be(BudgetState.Soft);
         log.Queries.Should().HaveCount(2);
@@ -98,6 +99,7 @@ public sealed class ProcessingBudgetTests
         var later = new FakeLog(Totals("post-tags", "anthropic", "claude-haiku-5-5", 1, 2_500_000));
         using var future = Build(later, options => { options.LimitUsd = 10m; options.SinceUtc = Start.AddDays(5); });
         var notYet = await future.Budget.ReadAsync();
+
         notYet.State.Should().Be(BudgetState.Open);
         notYet.SpentMicroUsd.Should().Be(0);
         later.Queries.Should().BeEmpty("the log accepts no period that ends before it starts");
@@ -135,6 +137,7 @@ public sealed class ProcessingBudgetTests
         var log = new FakeLog(Totals("post-tags", "anthropic", "claude-haiku-5-5", 3, 8_500_000));
         using var host = Build(log, options => options.LimitUsd = 10m);
         var good = await host.Budget.ReadAsync();
+
         good.State.Should().Be(BudgetState.Soft);
 
         log.Break(throws);
@@ -171,6 +174,7 @@ public sealed class ProcessingBudgetTests
         log.Mend();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var recovered = await host.Budget.ReadAsync();
+
         recovered.State.Should().Be(BudgetState.Open);
         recovered.ReadFailed.Should().BeFalse();
     }
@@ -254,6 +258,7 @@ public sealed class ProcessingBudgetTests
         var services = new ServiceCollection();
         services.AddHarvestProcessingBudget().Configure(change);
         using var provider = services.BuildServiceProvider();
+
         try
         {
             _ = provider.GetRequiredService<IOptions<ProcessingBudgetOptions>>().Value;
@@ -330,8 +335,10 @@ public sealed class ProcessingBudgetTests
         public Task<Result<IReadOnlyList<InferenceTotals>>> TotalsAsync(InferenceTotalsQuery query, CancellationToken cancellationToken = default)
         {
             queries.Add(query);
+
             if (error is not null)
                 return Task.FromException<Result<IReadOnlyList<InferenceTotals>>>(error);
+
             return Task.FromResult(refuse
                 ? Result<IReadOnlyList<InferenceTotals>>.Fail(AppErrorFactory.Conflict("The log is unavailable."))
                 : Result<IReadOnlyList<InferenceTotals>>.Ok(Totals));

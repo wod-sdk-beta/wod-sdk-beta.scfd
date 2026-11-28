@@ -34,6 +34,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, ISourceConfigurationPr
     public AdapterDescriptor Describe(SourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
+
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()
         {

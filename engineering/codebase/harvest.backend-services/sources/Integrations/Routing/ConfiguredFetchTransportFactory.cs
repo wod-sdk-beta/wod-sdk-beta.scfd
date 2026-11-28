@@ -40,12 +40,15 @@ public sealed class ConfiguredFetchTransportFactory(
         cancellationToken.ThrowIfCancellationRequested();
         if (!IntegrationValidation.IsWeb(destination))
             throw new FetchTransportUnavailableException("The source destination is invalid.");
+
         HarvestIntegrationOptions settings = options.Value;
+
         if (!settings.Enabled)
             return Direct(destination, runCookies, allowPrefix);
         if (settings.Routes is null || settings.Routes.Any(route => route is null
             || !IntegrationValidation.TryOrigin(route.Origin, out _) || route.SessionIds is null))
             throw new FetchTransportUnavailableException("Integration route origins and session lists must be valid.");
+
         List<FetchRouteOptions> routes = settings.Routes.Where(route => IntegrationValidation.TryOrigin(route.Origin, out Uri configured)
             && IntegrationValidation.SameOrigin(configured, destination)).ToList();
         ProxyConnectionOptions? inlineOlx = string.IsNullOrWhiteSpace(settings.OlxProxy?.Server) ? null : settings.OlxProxy;
@@ -58,19 +61,25 @@ public sealed class ConfiguredFetchTransportFactory(
                 Key = "olx-ip-server", Mode = FetchRouteMode.Proxy, Proxy = inlineOlx, ProxyProfile = settings.OlxProxyProfile,
             });
         }
+
         if (routes.Count == 0)
             return Direct(destination, runCookies, allowPrefix);
         if (routes.Count != 1)
             throw new FetchTransportUnavailableException("Exactly one integration route may match a source origin.");
+
         FetchRouteOptions route = routes[0];
+
         if (string.IsNullOrWhiteSpace(route.Key) || route.Key.Length > 80 || !Enum.IsDefined(route.Mode)
             || route.Key.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.')))
             throw new FetchTransportUnavailableException("The source integration route is invalid.");
+
         OutboundProxyProfileOptions? profile = null;
+
         if (!string.IsNullOrWhiteSpace(route.ProxyProfile)
             && (route.Mode != FetchRouteMode.Proxy || route.Proxy is not null || route.IpLease is not null
                 || settings.ProxyProfiles is not { } profiles || !profiles.TryGetValue(route.ProxyProfile, out profile)))
             throw new FetchTransportUnavailableException("The source proxy profile is unknown or conflicts with inline settings.");
+
         if (route.Mode == FetchRouteMode.IpLease)
             profile = new OutboundProxyProfileOptions { Broker = route.IpLease };
 
@@ -81,6 +90,7 @@ public sealed class ConfiguredFetchTransportFactory(
         bool stopEarly = allowPrefix && (route.Mode == FetchRouteMode.Direct || proxies.SupportsEarlyBodyStop);
         // Keep the two connection pools distinct. The lease retains the route key for robots and pacing.
         string poolKey = stopEarly ? route.Key + "/prefix" : route.Key;
+
         try
         {
             if (route.SessionIds.Count > 0)
@@ -97,6 +107,7 @@ public sealed class ConfiguredFetchTransportFactory(
                         // The handler is bound to the lease it is built from, so the shared client keeps a lease of its own, which
                         // no fetch releases.
                         OutboundProxyLease owner = await broker.AcquireAsync(fixedProfile, destination, route.Key, cancellationToken);
+
                         try
                         {
                             return new SharedProxyClients.Entry(settingsKey, proxies.CreateClient(owner, stopEarly), owner);
@@ -140,8 +151,10 @@ public sealed class ConfiguredFetchTransportFactory(
             account?.Dispose();
             if (allocated is not null)
                 await allocated.DisposeAsync();
+
             if (error is OutboundProxyUnavailableException)
                 throw new FetchTransportUnavailableException(error.Message);
+
             throw;
         }
     }

@@ -60,8 +60,10 @@ internal static partial class TelegramMessageText
         int start = text.Length;
         AppendChildren(anchor, basis, text, links);
         string label = text.ToString(start, text.Length - start).Trim();
+
         if (WebLink(anchor.GetAttribute("href"), basis) is not { } url)
             return;
+
         if (links.Count < MaxLinks && !links.Any(link => link.Url == url))
             links.Add(new() { Url = url, Text = label.Length > 0 ? label : null });
         if (label.Length > 0 && label[0] is not ('#' or '@') && !Names(label, url))
@@ -77,6 +79,7 @@ internal static partial class TelegramMessageText
         if (url.IdnHost.Equals(TelegramChannels.Host, StringComparison.OrdinalIgnoreCase)
             && url.AbsolutePath.StartsWith("/s/", StringComparison.Ordinal) && url.Query.StartsWith("?q=", StringComparison.Ordinal))
             return null;
+
         return new UriBuilder(url) { Fragment = string.Empty }.Uri.AbsoluteUri;
     }
 
@@ -85,6 +88,7 @@ internal static partial class TelegramMessageText
     private static bool Names(string label, string url)
     {
         static string Bare(string value) => SchemePrefix().Replace(value.Trim(), string.Empty).TrimEnd('…', '.', '/').ToLowerInvariant();
+
         string shown = Bare(label);
         string address = Bare(url);
         bool cutShort = label.TrimEnd().EndsWith('…') || label.TrimEnd().EndsWith("...", StringComparison.Ordinal);

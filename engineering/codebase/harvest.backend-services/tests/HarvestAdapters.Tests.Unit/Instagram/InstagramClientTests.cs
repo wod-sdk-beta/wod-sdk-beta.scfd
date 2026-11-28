@@ -72,6 +72,7 @@ public sealed class InstagramClientTests
         http.Replies.Enqueue("""{"business_discovery":{"username":"teplofest","media":{"data":[]}}}""");
         var client = Client(http, Settings());
         var first = await client.ReadAsync("teplofest");
+
         first.Outcome.Should().Be(FetchOutcome.Ok);
         first.After.Should().Be("opaqueCursor");
         (await client.ReadAsync("teplofest", after: first.After)).Outcome.Should().Be(FetchOutcome.Ok);
@@ -97,6 +98,7 @@ public sealed class InstagramClientTests
         var http = new StubHttpFactory { Status = HttpStatusCode.BadRequest };
         http.Replies.Enqueue(JsonSerializer.Serialize(new { error = new { code, message = "sensitive-provider-detail" } }));
         var result = await Client(http, Settings()).ReadAsync("teplofest");
+
         result.Outcome.Should().Be(expected);
         result.Message.Should().NotContain("sensitive-provider-detail");
         if (expected == FetchOutcome.RateLimited) result.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
@@ -115,6 +117,7 @@ public sealed class InstagramClientTests
         values["next"] = JsonSerializer.SerializeToElement("https://graph.facebook.com/next");
         http.Replies.Enqueue(JsonSerializer.Serialize(new { business_discovery = new { username = "teplofest", media = new { data = new[] { new { id = "123" } }, paging = values } } }));
         var result = await Client(http, Settings()).ReadAsync("teplofest");
+
         result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.After.Should().BeNull();
         http.Calls.Should().ContainSingle();
@@ -144,6 +147,7 @@ public sealed class InstagramClientTests
         (await client.ReadAsync("teplofest")).Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
         http.Replies.Enqueue("""{"business_discovery":{"username":"other","media":{"data":[]}}}""");
         var wrongPublisher = await client.ReadAsync("teplofest");
+
         wrongPublisher.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         wrongPublisher.Media.Should().BeEmpty();
         wrongPublisher.After.Should().BeNull();

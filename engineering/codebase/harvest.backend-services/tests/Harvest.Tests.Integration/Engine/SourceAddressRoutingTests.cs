@@ -47,7 +47,9 @@ public sealed class SourceAddressRoutingTests
         await using var fixture = await Fixture.StartAsync();
         var festival = await fixture.RegisterAsync("teplofest");
         var store = await fixture.RegisterAsync("teplostore_2022");
+
         Data(await fixture.Runs.SetReadingPaceAsync(festival.SourceId, 5000)).HostKey.Should().Be("www.instagram.com");
+
         var first = Data(await fixture.Runs.StartAsync(festival.Id));
         var second = Data(await fixture.Runs.StartAsync(store.Id));
 
@@ -70,7 +72,9 @@ public sealed class SourceAddressRoutingTests
             ("teplostore_2022", "https://www.instagram.com/teplostore_2022/", "www.instagram.com"),
         });
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_host_state")).Should().Be(1);
+
         var overview = Data(await fixture.Overview.ListOverviewAsync(fixture.ContainerId));
+
         overview.Should().HaveCount(2).And.OnlyContain(row => row.Health.HostKey == "www.instagram.com" && row.Health.MinDelayMs == 5000);
         overview.Select(row => row.Handle).Should().BeEquivalentTo(new[] { "teplofest", "teplostore_2022" });
     }
@@ -120,6 +124,7 @@ public sealed class SourceAddressRoutingTests
         var store = await fixture.RegisterAsync("teplostore_2022");
 
         var pipelines = Data(await fixture.Registry.ListPipelinesAsync(fixture.ContainerId));
+
         pipelines.Should().HaveCount(2);
         pipelines.Select(row => row.Scope.Url).Should().BeEquivalentTo(new[]
             { "https://www.instagram.com/teplofest/", "https://www.instagram.com/teplostore_2022/" });
@@ -156,6 +161,7 @@ public sealed class SourceAddressRoutingTests
             var scope = provider.CreateAsyncScope();
             var container = Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>()
                 .RegisterContainerAsync(new() { Kind = ContainerKind.Pool }));
+
             return new(provider, scope, database, clock, adapter, container.Id);
         }
 
@@ -166,8 +172,10 @@ public sealed class SourceAddressRoutingTests
                 ContainerId = ContainerId, Family = SourceFamily.Instagram, Handle = handle,
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             }));
+
             if (Adapter.Passive)
                 return Data(await Registry.ListPipelinesAsync(ContainerId)).Single(row => row.SourceId == source.Id);
+
             return Data(await Registry.DeclarePipelineAsync(new()
             {
                 ContainerId = ContainerId, SourceId = source.Id, Name = handle,
@@ -184,7 +192,9 @@ public sealed class SourceAddressRoutingTests
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             await using var reader = await command.ExecuteReaderAsync();
+
             (await reader.ReadAsync()).Should().BeTrue();
+
             return reader.GetFieldValue<T>(0);
         }
 
@@ -220,12 +230,15 @@ public sealed class SourceAddressRoutingTests
         public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {
             await using var lease = await context.AcquireRequestAsync(cancellationToken);
+
             if (lease.Outcome != FetchOutcome.Ok)
                 return new() { Outcome = lease.Outcome, RetryAfter = lease.RetryAfter };
+
             Calls.Add((context.Source.Handle, item.Target, context.Plan.HostKey));
             RequestTimes.Add(context.Clock.GetUtcNow());
             AllowedDestinations.Add(context.AllowsDestination(new Uri(item.Target)));
             await lease.CompleteAsync(FetchOutcome.Ok, cancellationToken);
+
             return new StepResult
             {
                 Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1 },

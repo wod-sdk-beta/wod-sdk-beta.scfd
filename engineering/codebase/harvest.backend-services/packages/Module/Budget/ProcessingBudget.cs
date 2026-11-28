@@ -29,12 +29,16 @@ internal sealed class ProcessingBudget(
     {
         if (held is { } hit && time.GetUtcNow() < hit.ExpiresAtUtc)
             return hit.Reading;
+
         await refresh.WaitAsync(cancellationToken);
+
         try
         {
             var now = time.GetUtcNow();
+
             if (held is { } fresh && now < fresh.ExpiresAtUtc)
                 return fresh.Reading;
+
             var reading = await ComputeAsync(now, cancellationToken);
             held = new Held(reading, now + options.Value.RefreshInterval);
             Log(reading);
@@ -50,6 +54,7 @@ internal sealed class ProcessingBudget(
     {
         var settings = options.Value;
         await using var scope = scopes.CreateAsyncScope();
+
         if (scope.ServiceProvider.GetService<IInferencesBroker>() is not { } inferences)
             return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Off, ProjectedMicroUsd = null };
 
@@ -64,6 +69,7 @@ internal sealed class ProcessingBudget(
                 if (await inferences.TotalsAsync(start, to, ct)
                     is not Result<IReadOnlyList<InferenceTotals>>.Success { Value: var totals })
                     return Unreadable(settings, now, "the inference log refused the read");
+
                 rows = BudgetCalculator.Rows(totals);
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -90,6 +96,7 @@ internal sealed class ProcessingBudget(
             logger.LogWarning("The AI spend guard could not read the inference log ({Why}); it keeps the reading of {ReadAt:u}", why, good.ReadAtUtc);
             return good;
         }
+
         logger.LogWarning("The AI spend guard could not read the inference log ({Why}) and has no earlier reading; it holds model calls back", why);
         return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Hard, ReadFailed = true };
     }
@@ -99,8 +106,10 @@ internal sealed class ProcessingBudget(
     {
         var before = logged;
         logged = reading.State;
+
         if (reading.ReadFailed || before == reading.State || before is null && reading.State is BudgetState.Off or BudgetState.Open)
             return;
+
         var level = reading.State is BudgetState.Soft or BudgetState.Hard ? LogLevel.Warning : LogLevel.Information;
         logger.Log(level, "The AI spend guard is {State}: {SpentUsd} of {LimitUsd} USD spent since {Start:u}",
             reading.State, reading.SpentUsd, reading.LimitUsd, reading.WindowStartUtc);

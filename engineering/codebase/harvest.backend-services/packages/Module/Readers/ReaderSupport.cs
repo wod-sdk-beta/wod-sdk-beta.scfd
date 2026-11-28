@@ -28,6 +28,7 @@ internal static partial class ReaderSupport
             try { encoding = Encoding.GetEncoding(document.Charset.Trim('"', '\'')); }
             catch (ArgumentException) { /* An unknown charset falls back to UTF-8. */ }
         }
+
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 
@@ -52,6 +53,7 @@ internal static partial class ReaderSupport
         var document = Html(html ?? string.Empty);
         foreach (var element in document.QuerySelectorAll("script,style,noscript,template,nav,aside"))
             element.Remove();
+
         return ElementText(document.QuerySelector("article,main") ?? document.Body);
     }
 
@@ -69,6 +71,7 @@ internal static partial class ReaderSupport
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream)) WriteProjection(writer, node);
+
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
@@ -80,6 +83,7 @@ internal static partial class ReaderSupport
             foreach (var property in node.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal))
             {
                 if (property.Name is "interactionStatistic" or "aggregateRating" or "commentCount" or "viewCount" or "likeCount") continue;
+
                 writer.WritePropertyName(property.Name);
                 WriteProjection(writer, property.Value);
             }
@@ -99,6 +103,7 @@ internal static partial class ReaderSupport
         if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(basis, raw.Trim(), out var uri)
             || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo))
             return null;
+
         var builder = new UriBuilder(uri) { Fragment = string.Empty };
         if (stripTracking && builder.Query.Length > 1)
         {
@@ -110,6 +115,7 @@ internal static partial class ReaderSupport
                     && !key.Equals("gclid", StringComparison.OrdinalIgnoreCase);
             }).Order(StringComparer.Ordinal));
         }
+
         return builder.Uri.AbsoluteUri;
     }
 
@@ -156,6 +162,7 @@ internal static partial class ReaderSupport
     internal static bool IsEvent(JsonElement node)
     {
         if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty("@type", out var type)) return false;
+
         return (type.ValueKind == JsonValueKind.Array ? type.EnumerateArray().Select(Scalar) : [Scalar(type)])
             .Any(name => name is not null && (name.Equals("Event", StringComparison.OrdinalIgnoreCase)
                 || name.EndsWith("Event", StringComparison.Ordinal) || name.EndsWith("/Event", StringComparison.Ordinal)));
@@ -164,6 +171,7 @@ internal static partial class ReaderSupport
     internal static bool IsProduct(JsonElement node)
     {
         if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty("@type", out JsonElement type)) return false;
+
         return (type.ValueKind == JsonValueKind.Array ? type.EnumerateArray().Select(Scalar) : [Scalar(type)])
             .Any(name => name is "Product" or "https://schema.org/Product" or "http://schema.org/Product");
     }

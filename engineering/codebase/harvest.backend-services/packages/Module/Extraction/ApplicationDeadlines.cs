@@ -22,6 +22,7 @@ internal static class ApplicationDeadlines
         if (Evidence(schemaOrg, "afisha") is { } afisha && afisha.TryGetProperty("applicationDeadlineEvidence", out var evidence)
             && evidence.ValueKind == JsonValueKind.Object)
             return Deadline(ReaderSupport.String(evidence, "date"), ReaderSupport.String(evidence, "raw"), CallStatus.Unknown);
+
         return null;
     }
 

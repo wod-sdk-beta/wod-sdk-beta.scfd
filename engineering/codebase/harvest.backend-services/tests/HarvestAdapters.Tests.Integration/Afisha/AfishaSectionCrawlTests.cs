@@ -58,6 +58,7 @@ public sealed class AfishaSectionCrawlTests
             if (++iterations > 20) throw new InvalidOperationException("The replayed frontier did not drain.");
 
         RunModel run = Value(await runs.GetAsync(queued.Id));
+
         run.Pages.Should().Be(5);
         run.Status.Should().Be(RunStatus.Partial);
         run.CompletionReason.Should().Be(RunReason.PageLimit);
@@ -68,7 +69,9 @@ public sealed class AfishaSectionCrawlTests
             "https://www.afisha.uz/ru/fashion/2026/11/13/designer-market",
             "https://www.afisha.uz/ru/fashion/2026/11/12/textile-open-call",
             "https://www.afisha.uz/ru/fashion/2026/11/11/student-collections");
+
         var posts = Value(await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync(setup.ContainerId));
+
         posts.Should().HaveCount(4).And.OnlyContain(post => post.Base.Title != null
             && post.Base.Title.StartsWith("Fixture ", StringComparison.Ordinal));
     }
@@ -90,6 +93,7 @@ public sealed class AfishaSectionCrawlTests
             "11/11/student-collections");
         ShouldReadTheListingAndOnly(second, "11/10/atlas-workshop", "11/08/vintage-fair", "11/06/accessories-talk", "11/04/ikat-showcase");
         var posts = Value(await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync(setup.ContainerId));
+
         posts.Should().HaveCount(8, "the second run reached the items the first run's four slots never did");
     }
 
@@ -174,12 +178,14 @@ public sealed class AfishaSectionCrawlTests
         services.AddSingleton<IPageFetcher>(fetcher);
         ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateHarvestOnStartupAsync("afisha-section-replay");
+
         return provider;
     }
 
     private static async Task<(OcharoSetup Setup, OcharoSourceRegistration Route)> ProvisionAsync(AsyncServiceScope scope)
     {
         OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoSourceProvisioner>().EnsureAsync());
+
         return (setup, setup.Sources.First(item => item.SourceKey == "afisha-uz"));
     }
 
@@ -194,6 +200,7 @@ public sealed class AfishaSectionCrawlTests
         while (await engine.ProcessNextAsync())
             if (++iterations > 20) throw new InvalidOperationException("The replayed frontier did not drain.");
         Value(await runs.GetAsync(queued.Id)).Pages.Should().Be(5);
+
         return [.. fetcher.Calls.Skip(before)];
     }
 

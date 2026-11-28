@@ -46,6 +46,7 @@ public sealed class SourceCatalogImportTests
         await host.Scoped<SourceCatalogStore>().SetAsync("marketplace.domtut-uz", true, "subject-1");
 
         Value(await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default));
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(1, "with the entry on, the same import is stored");
     }
 
@@ -61,6 +62,7 @@ public sealed class SourceCatalogImportTests
         services.AddHarvestListingSources();
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateHarvestOnStartupAsync("catalog-import-fixture");
+
         return new ImportHost(provider, provider.CreateAsyncScope(), connectionString);
     }
 
@@ -76,6 +78,7 @@ public sealed class SourceCatalogImportTests
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
+
             return (T)(await command.ExecuteScalarAsync())!;
         }
 

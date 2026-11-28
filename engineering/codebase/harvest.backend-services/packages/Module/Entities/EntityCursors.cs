@@ -20,10 +20,12 @@ internal static class EntityCursors
     {
         transactionId = 0;
         rowId = 0;
+
         if (string.IsNullOrEmpty(cursor))
             return true;
         if (Decode(cursor) is not { } text)
             return false;
+
         var parts = text.Split(':');
         return parts.Length == 3 && Guid.TryParseExact(parts[0], "N", out var owner) && owner == containerId
             && ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out transactionId)
@@ -39,14 +41,18 @@ internal static class EntityCursors
     {
         sortKey = null;
         postId = Guid.Empty;
+
         if (string.IsNullOrEmpty(cursor))
             return true;
         if (Decode(cursor) is not { } text)
             return false;
+
         var parts = text.Split(':', 3);
+
         if (parts.Length != 3 || !Guid.TryParseExact(parts[0], "N", out var owner) || owner != entityId
             || !Guid.TryParseExact(parts[1], "N", out postId) || parts[2].Length == 0)
             return false;
+
         sortKey = parts[2];
         return true;
     }
@@ -55,6 +61,7 @@ internal static class EntityCursors
     {
         if (cursor.Length > MaxLength)
             return null;
+
         try
         {
             return Encoding.UTF8.GetString(Convert.FromBase64String(cursor));

@@ -18,12 +18,14 @@ internal sealed class PostExtractionWorker(
     {
         if (!engine.Value.Enabled)
             return;
+
         await using (var probe = scopes.CreateAsyncScope())
             if (!probe.ServiceProvider.GetRequiredService<PostExtractionGate>().Enabled)
                 return;
         while (!stoppingToken.IsCancellationRequested)
         {
             int claimed = 0;
+
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -37,6 +39,7 @@ internal sealed class PostExtractionWorker(
             {
                 logger.LogError(error, "Post extraction tick failed; claimed posts retry after their lease");
             }
+
             if (claimed == 0)
                 await Task.Delay(options.Value.PollInterval, clock, stoppingToken);
         }

@@ -65,12 +65,16 @@ public sealed class PipelineAutoOff(
             "SELECT auto_off_after,failures_since FROM harvest_pipelines WHERE id=@pipeline FOR UPDATE", ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await lockRow.ExecuteReaderAsync(ct);
+
             if (!await reader.ReadAsync(ct))
                 return false;
+
             own = reader.IsDBNull(0) ? null : reader.GetInt32(0);
             since = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1);
         }
+
         int after = own ?? options.Value.AutoOffAfter;
+
         if (after <= 0)
             return false;
 
@@ -90,6 +94,7 @@ public sealed class PipelineAutoOff(
             {
                 if (reader.GetString(1) != "failed")
                     return false;
+
                 if (seen++ == 0)
                 {
                     newest = reader.GetGuid(0);
@@ -97,6 +102,7 @@ public sealed class PipelineAutoOff(
                 }
             }
         }
+
         if (seen != after)
             return false;
 
@@ -111,6 +117,7 @@ public sealed class PipelineAutoOff(
             while (await reader.ReadAsync(ct))
                 kinds.Add(reader.GetString(0));
         }
+
         if (kinds.Count == 0)
             return false;
 
@@ -171,8 +178,10 @@ public sealed class PipelineAutoOff(
             """, ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await row.ExecuteReaderAsync(ct);
+
             if (!await reader.ReadAsync(ct))
                 return Result<PipelineAutoOffState>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
             own = reader.IsDBNull(0) ? null : reader.GetInt32(0);
             since = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1);
             if (!reader.IsDBNull(2) && !reader.IsDBNull(3))
@@ -196,6 +205,7 @@ public sealed class PipelineAutoOff(
             while (await reader.ReadAsync(ct) && reader.GetString(0) == "failed")
                 failures++;
         }
+
         return Result<PipelineAutoOffState>.Ok(new(own ?? options.Value.AutoOffAfter, own is null, failures, record));
     }
 
@@ -208,12 +218,14 @@ public sealed class PipelineAutoOff(
     {
         if (after is < 0 or > MaxAfter)
             return Result<PipelineAutoOffState>.Fail(AppErrorFactory.Validation($"The count must be between 0 and {MaxAfter}."));
+
         await using (NpgsqlConnection connection = await database.OpenConnectionAsync(ct))
         {
             if (await EngineSql.ExecuteAsync(connection, null, "UPDATE harvest_pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
                 ("after", after), ("pipeline", pipelineId)) == 0)
                 return Result<PipelineAutoOffState>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         }
+
         return await ReadAsync(pipelineId, ct);
     }
 }

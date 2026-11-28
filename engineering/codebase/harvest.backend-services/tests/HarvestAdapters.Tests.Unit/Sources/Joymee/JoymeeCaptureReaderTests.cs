@@ -94,6 +94,7 @@ public sealed class JoymeeCaptureReaderTests
             StatusCode = 200,
             FetchedAtUtc = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero),
         });
+
         return result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
     }
 }

@@ -27,6 +27,7 @@ internal sealed class FetchTestHost
         response.Content.Headers.ContentType = new("text/html") { CharSet = "utf-8" };
         foreach (string encoding in encodings)
             response.Content.Headers.ContentEncoding.Add(encoding);
+
         return response;
     }
 

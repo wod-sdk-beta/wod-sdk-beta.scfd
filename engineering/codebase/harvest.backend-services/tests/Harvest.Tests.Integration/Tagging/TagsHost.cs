@@ -92,6 +92,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         })).Id;
         if (ai && register)
             await host.RegisterPromptAsync();
+
         return host;
     }
 
@@ -126,6 +127,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes($"{title}\n{text}"), ContentProjection = $"{title}\n{text}",
             HttpStatus = 200, ContentType = "text/html",
         };
+
         return PostHost.Value(await Posts.SaveCaptureAsync(ContainerId, sourceId ?? SourceId, null, capture,
             envelope ?? PostStoreTests.Envelope(title, text)));
     }
@@ -152,6 +154,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

@@ -43,6 +43,7 @@ public sealed class PostExtractionTests
         var saved = await host.SaveAsync("fw", Title, Text, envelope: capture);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["textile"])));
         await host.Tags.ProcessDueAsync();
+
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@subscription",
             ("subscription", subscription.Id))).Should().Be(0);
 
@@ -50,6 +51,7 @@ public sealed class PostExtractionTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         post.Base.Kind.Should().Be(PostKind.Event);
         (await host.ScalarAsync<long>("""
             SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@subscription
@@ -97,8 +99,10 @@ public sealed class PostExtractionTests
             root.GetProperty("languages").EnumerateArray().Select(language => language.GetProperty("code").GetString())
                 .Should().Equal("uz", "ru");
         }
+
         var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
         var details = PostHost.Value(await overview.GetSourceProcessedPostAsync(host.SourceId, saved.Post.Id));
+
         details.Post.Language.Should().Be("en");
         details.Post.Extraction!.Event!.Languages.Should().Equal("uz", "ru");
         details.Evidence.Single(field => field.Field == "languages").Quotes.Should().Equal(languageQuote);
@@ -106,6 +110,7 @@ public sealed class PostExtractionTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(0);
 
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         post.Revision.Should().Be(3, "the tags raised one revision; the answer's kind and estimated dates the next");
         post.Base.Classification!.Kind.Should().Be("runway");
         post.Base.Dates.Select(date => $"{date.Role}:{date.Value}:{date.Certainty}")
@@ -151,6 +156,7 @@ public sealed class PostExtractionTests
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(EventAnswer()));
         await host.Tags.ProcessDueAsync();
+
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -190,6 +196,7 @@ public sealed class PostExtractionTests
                 .Should().Equal("12-14 dekabr");
             answer.RootElement.GetProperty("prices").GetArrayLength().Should().Be(1);
         }
+
         (await host.ScalarAsync<string>("""
             SELECT string_agg(f->>'field' || ':' || (f->>'reason') || ':' || COALESCE(f->>'proposed',''), ',' ORDER BY f->>'field')
             FROM harvest_post_extractions e, jsonb_array_elements(e.flags) f WHERE e.post_id=@post
@@ -197,6 +204,7 @@ public sealed class PostExtractionTests
             + $"prices:{PostExtractionValidation.AmountNotQuoted}:80000");
 
         var report = (await Extraction(host).ReportAsync()).ValueOrThrow().UseCases["extract-event"];
+
         report.Statuses.Should().Equal(new Dictionary<string, long> { ["done"] = 1 });
         report.Roles.Should().Equal(new Dictionary<string, long> { ["announcement"] = 1 });
         report.Flags.Should().ContainEquivalentOf(new { Field = "prices", Proposed = "80000", Count = 1L });
@@ -240,6 +248,7 @@ public sealed class PostExtractionTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing",
             domains: [new { node = "real-estate", primary = true }])));
         await host.Tags.ProcessDueAsync();
+
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0);
 
         host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted
@@ -261,6 +270,7 @@ public sealed class PostExtractionTests
             answer.RootElement.GetProperty("rentalTerms").GetProperty("deposit").GetProperty("status").GetString().Should().Be("present");
             answer.RootElement.GetProperty("author").EnumerateObject().Select(property => property.Name).Should().Equal("kind");
         }
+
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0, "the content has its answer");
     }
 
@@ -269,6 +279,7 @@ public sealed class PostExtractionTests
     {
         await using var host = await StartAsync();
         var saved = await host.SaveAsync("fw", Title, Text);
+
         (await Extraction(host).RunAsync(saved.Post.Id)).Should().BeOfType<Result<PostExtractionRunModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(EventAnswer()));
@@ -281,7 +292,9 @@ public sealed class PostExtractionTests
         dry.Stored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("format").GetString().Should().Be("runway");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_extractions")).Should().Be(0);
+
         var run = (await Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
+
         run.Stored.Should().BeTrue();
         run.FromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
     }
@@ -327,6 +340,7 @@ public sealed class PostExtractionTests
             (await prompts.SavePromptAsync(new PromptDraft { UseCase = useCase, SystemTemplate = "Extract.", UserTemplate = User, By = "test" }))
                 .ValueOrThrow();
         }
+
         return host;
     }
 

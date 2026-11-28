@@ -50,7 +50,9 @@ public sealed class TelegramPipelineTests
         run.NewPosts.Should().Be(9);
         run.Pages.Should().Be(3);
         run.CompletionReason.Should().Be(RunReason.PageLimit, "older posts exist beyond the third page");
+
         var posts = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100));
+
         posts.Should().HaveCount(9);
         posts.SelectMany(post => post.Links).Select(link => link.Url).Should().BeEquivalentTo(
             Enumerable.Range(12, 9).Select(id => $"https://t.me/demo_channel/{id}"), "every item credits its message permalink");
@@ -81,6 +83,7 @@ public sealed class TelegramPipelineTests
         fixture.Fetcher.Pages[Newest + "?before=1"] = Page([]);
         await fixture.RunAsync();
         var first = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100));
+
         first.Should().OnlyContain(post => post.Revision == 1);
 
         // The same messages, with other view counts, a reaction and a later clock label; message 2 is edited.
@@ -88,7 +91,9 @@ public sealed class TelegramPipelineTests
         var second = await fixture.RunAsync();
 
         (second.NewPosts, second.Captured, second.Unchanged).Should().Be((0, 1, 2), "counters make no revision, the edit makes one");
+
         var posts = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100)).ToDictionary(post => post.Links.Single().Url);
+
         posts["https://t.me/demo_channel/1"].Revision.Should().Be(1);
         posts["https://t.me/demo_channel/3"].Revision.Should().Be(1);
         posts["https://t.me/demo_channel/2"].Revision.Should().Be(2);
@@ -129,6 +134,7 @@ public sealed class TelegramPipelineTests
                 </div></div>
                 """);
         }
+
         return $"""<html><body><main class="tgme_main"><div class="tgme_container"><section class="tgme_channel_history js-message_history">{messages}</section></div></main></body></html>""";
     }
 
@@ -168,12 +174,15 @@ public sealed class TelegramPipelineTests
                 ModelProcessing = ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",
             }));
+
             source.Handle.Should().Be("tg:demo_channel");
+
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
                 ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
             }));
+
             return new(provider, scope, fetcher, container.Id, pipeline.Id);
         }
 
@@ -186,12 +195,14 @@ public sealed class TelegramPipelineTests
             while (await engine.ProcessNextAsync())
                 if (++iterations > 12)
                     throw new InvalidOperationException("The fixture frontier did not drain.");
+
             return Value(await runs.GetAsync(run.Id));
         }
 
         internal async Task<IReadOnlyList<string>> HostKeys()
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+
             return [.. Value(await runs.HostsAsync(ContainerId)).Select(host => host.HostKey).Distinct()];
         }
 
@@ -211,11 +222,13 @@ public sealed class TelegramPipelineTests
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
+
             if (Challenge)
                 return Task.FromResult(new FetchResponse
                 {
                     Outcome = FetchOutcome.Challenge, Usage = new() { Requests = 1 }, Message = "A challenge stood in the way.",
                 });
+
             string body = Pages.TryGetValue(request.Uri.AbsoluteUri, out string? page) ? page
                 : throw new InvalidOperationException("Unexpected fixture URL: " + request.Uri.AbsoluteUri);
             return Task.FromResult(new FetchResponse

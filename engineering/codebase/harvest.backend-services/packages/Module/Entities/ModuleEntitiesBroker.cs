@@ -16,9 +16,12 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
         string? domain = null, int limit = EntityRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
         string? text = EntityQueryRules.Text(query), type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Search(text, type, key, limit) is { } invalid)
             return Result<IReadOnlyList<EntitySummaryModel>>.Fail(invalid);
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (!await EntityReadStore.ContainerExistsAsync(connection, containerId, cancellationToken))
             return Result<IReadOnlyList<EntitySummaryModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
@@ -28,6 +31,7 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
         var ids = hits.Select(hit => hit.Id).ToArray();
         var years = await EntityReadStore.YearsAsync(connection, ids, cancellationToken);
         var counts = await EntityReadStore.CountsAsync(connection, ids, cancellationToken);
+
         return Result<IReadOnlyList<EntitySummaryModel>>.Ok([.. hits.Select(hit => new EntitySummaryModel
         {
             Id = hit.Id, ContainerId = containerId, EntityType = hit.EntityType, Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
@@ -40,12 +44,14 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
     public async Task<Result<EntityTimelineModel>> GetAsync(Guid containerId, Guid entityId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (await EntityReadStore.ResolveAsync(connection, containerId, entityId, cancellationToken) is not { } entity)
             return Result<EntityTimelineModel>.Fail(await MissingAsync(connection, containerId, entityId, cancellationToken));
 
         var occurrences = (await EntityStore.ReadOccurrencesAsync(connection, null, entity.Id, cancellationToken)).Select(EntityEventLog.Model).ToList();
         var years = (await EntityReadStore.YearsAsync(connection, [entity.Id], cancellationToken))[entity.Id];
         var counts = (await EntityReadStore.CountsAsync(connection, [entity.Id], cancellationToken))[entity.Id];
+
         return Result<EntityTimelineModel>.Ok(new EntityTimelineModel
         {
             Id = entity.Id, RequestedId = entity.Id == entityId ? null : entityId, ContainerId = containerId, EntityType = entity.EntityType,
@@ -66,9 +72,12 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
         int limit = EntityRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
         string? kept = EntityQueryRules.Normalize(role);
+
         if (EntityQueryRules.Posts(year, kept, limit) is { } invalid)
             return Result<CursorPage<EntityPostModel>>.Fail(invalid);
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (await EntityReadStore.ResolveAsync(connection, containerId, entityId, cancellationToken) is not { } entity)
             return Result<CursorPage<EntityPostModel>>.Fail(await MissingAsync(connection, containerId, entityId, cancellationToken));
         if (!EntityCursors.TryPosts(entity.Id, cursor, out var afterKey, out var afterPost))
@@ -90,11 +99,15 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
         string? entityType = null, CancellationToken cancellationToken = default)
     {
         string? type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Calendar(from, to, type, key) is { } invalid)
             return Result<IReadOnlyList<EntityCalendarEntryModel>>.Fail(invalid);
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (!await EntityReadStore.ContainerExistsAsync(connection, containerId, cancellationToken))
             return Result<IReadOnlyList<EntityCalendarEntryModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         return Result<IReadOnlyList<EntityCalendarEntryModel>>.Ok(
             await EntityReadStore.CalendarAsync(connection, containerId, from, to, type, key, cancellationToken));
     }
@@ -104,11 +117,14 @@ internal sealed class ModuleEntitiesBroker([FromKeyedServices(HarvestModuleConst
         int limit = EntityRouteConstants.DefaultEventsLimit, string? entityType = null, string? domain = null, CancellationToken cancellationToken = default)
     {
         string? type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Events(limit, type, key) is { } invalid)
             return Result<CursorPage<EntityEvent>>.Fail(invalid);
         if (!EntityCursors.TryFeed(containerId, cursor, out var transactionId, out var rowId))
             return Result<CursorPage<EntityEvent>>.Fail(EntityErrors.InvalidCursor());
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         if (!await EntityReadStore.ContainerExistsAsync(connection, containerId, cancellationToken))
             return Result<CursorPage<EntityEvent>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 

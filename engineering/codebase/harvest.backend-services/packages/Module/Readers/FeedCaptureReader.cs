@@ -23,22 +23,29 @@ public sealed class FeedCaptureReader : ICaptureReader
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         try
         {
             var xml = ReaderSupport.Xml(ReaderSupport.Decode(document));
+
             if (xml.Root?.Name.LocalName is not ("rss" or "feed" or "RDF")) return Task.FromResult(ReaderSupport.Invalid("RSS or Atom"));
+
             var captures = new List<Capture>();
             var locale = xml.Root.Attribute(XNamespace.Xml + "lang")?.Value
                 ?? xml.Descendants().FirstOrDefault(element => element.Name.LocalName == "language")?.Value;
             foreach (var item in xml.Descendants().Where(element => element.Name.LocalName is "item" or "entry"))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
                 string? Value(params string[] names) => item.Elements().FirstOrDefault(element => names.Contains(element.Name.LocalName))?.Value;
+
                 var link = item.Elements().FirstOrDefault(element => element.Name.LocalName == "link"
                     && (element.Attribute("rel") is null || element.Attribute("rel")?.Value == "alternate"));
                 var url = ReaderSupport.Url(document.FinalUrl, link?.Attribute("href")?.Value ?? link?.Value);
                 var identity = Value("guid", "id") ?? url;
+
                 if (identity is null) continue;
+
                 var absoluteId = Uri.TryCreate(identity, UriKind.Absolute, out var idUri) && idUri.Scheme is "http" or "https" or "urn"
                     ? identity : null;
                 var origin = url ?? absoluteId;
@@ -63,6 +70,7 @@ public sealed class FeedCaptureReader : ICaptureReader
                 captures.Add(ReaderSupport.Capture(document, identity, url, projection, [node], origin, locale,
                     ReaderSupport.Timestamp(published), media, [new CaptureLink { Url = url }]));
             }
+
             // Most feeds are a moving window, so their missing entries do not prove deletion.
             return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false }));
         }

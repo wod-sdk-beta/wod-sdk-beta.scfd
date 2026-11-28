@@ -18,6 +18,7 @@ internal static class IntegrationValidation
             origin = uri;
             return true;
         }
+
         origin = null!;
         return false;
     }
@@ -41,6 +42,7 @@ internal static class IntegrationValidation
             uri = new Uri(parsed.AbsoluteUri.TrimEnd('/') + "/");
             return true;
         }
+
         uri = null!;
         return false;
     }
@@ -50,10 +52,13 @@ internal static class IntegrationValidation
         if (string.IsNullOrWhiteSpace(relative) || relative.StartsWith('/') || relative.Contains('\\')
             || !Uri.TryCreate(relative, UriKind.Relative, out _) || relative.Split('/').Contains(".."))
             throw new InvalidOperationException("Provider endpoint paths must stay below their configured base.");
+
         Uri endpoint = new(root, relative);
+
         if (!SameOrigin(root, endpoint) || !endpoint.AbsolutePath.StartsWith(root.AbsolutePath, StringComparison.Ordinal)
             || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
             throw new InvalidOperationException("Provider endpoint paths must stay below their configured base.");
+
         return endpoint;
     }
 

@@ -23,19 +23,24 @@ internal static class EntityCadence
     internal static CadenceEstimate Infer(IEnumerable<DateOnly> starts, EntityCadenceOptions options)
     {
         var dates = starts.Distinct().Order().ToArray();
+
         if (dates.Length < 2)
             return new("unknown", 0m, null);
+
         var gaps = dates.Zip(dates.Skip(1), (earlier, later) => later.DayNumber - earlier.DayNumber).ToArray();
         double median = Median(gaps);
         double sample = gaps.Length / (gaps.Length + 0.5);
         foreach (var (cadence, days) in Periods)
         {
             int tolerance = Tolerance(cadence, options);
+
             if (Math.Abs(median - days) > tolerance)
                 continue;
+
             double fit = gaps.Average(gap => Math.Max(0, 1 - Math.Abs(gap - days) / (double)(tolerance + 1)));
             return new(cadence, Round(fit * sample), days);
         }
+
         return new("irregular", Round(sample), null);
     }
 

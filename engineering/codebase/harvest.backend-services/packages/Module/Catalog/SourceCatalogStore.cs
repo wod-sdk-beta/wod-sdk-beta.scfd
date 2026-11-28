@@ -33,6 +33,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             records[reader.GetString(0)] = new CatalogRecord(reader.GetString(0), reader.GetBoolean(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3));
+
         return records;
     }
 
@@ -53,6 +54,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
                 stamped[reader.GetString(0)] = list = [];
             list.Add(new CatalogSourceRef { SourceId = reader.GetGuid(1), ContainerId = reader.GetGuid(2), Name = reader.GetString(3) });
         }
+
         return stamped.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<CatalogSourceRef>)pair.Value, StringComparer.Ordinal);
     }
 
@@ -82,6 +84,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
     {
         if (sourceIds.Count == 0)
             return;
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await PostSql.ExecuteAsync(connection, null, "UPDATE harvest_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
             cancellationToken, ("key", key), ("ids", sourceIds.ToArray()));
@@ -93,6 +96,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
     public async Task<int> RecordExistingAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
         return await PostSql.ExecuteAsync(connection, null, """
             INSERT INTO harvest_catalog_sources(key,turned_on,changed_at,changed_by)
             SELECT DISTINCT s.catalog_key,true,@now,@by FROM harvest_sources s WHERE s.catalog_key IS NOT NULL
@@ -109,6 +113,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             keys.Add(reader.GetString(0));
+
         return keys;
     }
 

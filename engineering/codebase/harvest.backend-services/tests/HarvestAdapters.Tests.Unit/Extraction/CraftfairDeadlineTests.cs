@@ -49,6 +49,7 @@ public sealed class CraftfairDeadlineTests
             Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
         };
         var capture = Value(await new CraftfairCaptureReader().ReadAsync(document)).Captures.Single();
+
         return Value(await new RulesPostExtractor().ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site }));
     }
 

@@ -33,6 +33,7 @@ public sealed class DeliveryFilterTests
             PostStoreTests.Envelope("Fashion exhibition", fashion.ContentProjection)));
         var repeated = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, fashion,
             PostStoreTests.Envelope("Fashion exhibition", fashion.ContentProjection)));
+
         repeated.Changed.Should().BeFalse();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = fashion with { ContentProjection = "Fashion exhibition with an updated programme.", CapturedAtUtc = host.Clock.GetUtcNow() };
@@ -40,15 +41,24 @@ public sealed class DeliveryFilterTests
             PostStoreTests.Envelope("Fashion exhibition updated", changed.ContentProjection)));
 
         var first = await host.PullUntilAsync(subscription.Id, page => page.HasMore, limit: 1);
+
         first.Data.Should().ContainSingle(); first.Data[0].PostId.Should().Be(included.Post.Id);
         first.Data[0].Context["catalog"].Should().Be("opaque-routing-data");
+
         var second = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1, first.Next, limit: 1);
+
         second.Data[0].Revision.Should().Be(2);
+
         var replay = PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id, limit: 1));
+
         replay.Data[0].EventId.Should().Be(first.Data[0].EventId);
+
         var empty = PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id, second.Next));
+
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
+
         var all = await host.PullUntilAsync(unfiltered.Id, page => page.Data.Count == 3);
+
         all.Data.Select(item => item.PostId).Should().Contain(excluded.Post.Id);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(2);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(3);
@@ -75,9 +85,13 @@ public sealed class DeliveryFilterTests
 
         page.Data.Should().ContainSingle(); page.Data[0].Reason.Should().Be("backfill");
         page.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Fashion market");
+
         var replay = PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id));
+
         replay.Data[0].EventId.Should().Be(page.Data[0].EventId);
+
         var empty = PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id, page.Next));
+
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(page.Next);
     }
 
@@ -127,6 +141,7 @@ public sealed class DeliveryFilterTests
             saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, original,
                 PostStoreTests.Envelope("Fashion market", original.ContentProjection)));
         }
+
         host.Clock.Advance(TimeSpan.FromHours(1));
         var unseen = PostStoreTests.Capture(host, "unseen", "A new fashion event after restart.");
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, unseen,

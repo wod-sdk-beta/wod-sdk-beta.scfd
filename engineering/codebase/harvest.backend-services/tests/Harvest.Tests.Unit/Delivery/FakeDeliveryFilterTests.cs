@@ -53,7 +53,9 @@ public sealed class FakeDeliveryFilterTests
         repeated.Changed.Should().BeFalse();
         page.Data.Should().ContainSingle(); page.Data[0].PostId.Should().Be(saved.Post.Id); page.Data[0].Reason.Should().Be("backfill");
         Value(await host.Delivery.PullAsync(subscription.Id)).Data[0].EventId.Should().Be(page.Data[0].EventId);
+
         var empty = Value(await host.Delivery.PullAsync(subscription.Id, page.Next));
+
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(page.Next);
     }
 
@@ -61,8 +63,10 @@ public sealed class FakeDeliveryFilterTests
     public async Task Subscribe_ShouldRejectMissingFilterAndPreserveUnfilteredBehavior_WhenNoFiltersAreRegistered()
     {
         var host = await CreateAsync();
+
         (await host.Delivery.SubscribeAsync(Declaration(host))).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
+
         var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null }));
 
         var saved = Value(await SaveAsync(host, "concert", "Concert"));

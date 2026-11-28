@@ -22,6 +22,7 @@ public sealed record PipelineScope
         if (!Uri.TryCreate(Url, UriKind.Absolute, out var root) || !Uri.TryCreate(target, UriKind.Absolute, out var url)
             || root.Scheme != url.Scheme || root.Port != url.Port || root.IdnHost != url.IdnHost)
             return false;
+
         string path = root.AbsolutePath.TrimEnd('/');
         return url.AbsolutePath.TrimEnd('/') == path || url.AbsolutePath.StartsWith(path + "/", StringComparison.Ordinal);
     }

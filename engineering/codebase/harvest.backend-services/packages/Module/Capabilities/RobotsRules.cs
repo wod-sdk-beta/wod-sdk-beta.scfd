@@ -35,10 +35,13 @@ internal sealed class RobotsRules
         {
             string line = raw.Split('#', 2)[0].Trim().TrimStart('\uFEFF');
             int colon = line.IndexOf(':');
+
             if (colon <= 0)
                 continue;
+
             string key = line[..colon].Trim();
             string value = line[(colon + 1)..].Trim();
+
             if (key.Equals("user-agent", StringComparison.OrdinalIgnoreCase))
             {
                 if (group is null || sawDirective)
@@ -52,6 +55,7 @@ internal sealed class RobotsRules
             }
             if (group is null)
                 continue;
+
             sawDirective = true;
             if (key.Equals("allow", StringComparison.OrdinalIgnoreCase) || key.Equals("disallow", StringComparison.OrdinalIgnoreCase))
             {
@@ -99,6 +103,7 @@ internal sealed class RobotsRules
             else
                 builder.Append(value[index]);
         }
+
         return builder.ToString();
     }
 

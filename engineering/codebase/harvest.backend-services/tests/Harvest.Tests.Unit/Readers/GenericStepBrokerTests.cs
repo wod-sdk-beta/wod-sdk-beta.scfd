@@ -63,6 +63,7 @@ public sealed class GenericStepBrokerTests
         var fetcher = new Fetcher(new() { Outcome = outcome, RetryAfter = TimeSpan.FromMinutes(3) });
         var context = new Context();
         var result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), context);
+
         result.Outcome.Should().Be(outcome);
         result.Links.Should().BeEmpty();
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(3));
@@ -78,6 +79,7 @@ public sealed class GenericStepBrokerTests
         var document = CaptureReaderTests.Document(string.Empty) with { StatusCode = status };
         var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Gone, Document = document });
         var result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
+
         result.Links.Should().ContainSingle();
         result.Links[0].ExternalKey.Should().Be("stable-id");
         result.Links[0].Signal.Should().Be(LinkSignal.StrongNegative);
@@ -94,6 +96,7 @@ public sealed class GenericStepBrokerTests
         });
         var result = await new GenericStepBroker("generic-site", "enumerate", fetcher, [new SitemapCaptureReader()])
             .ExecuteAsync(Item(), new Context());
+
         result.Next.Should().ContainSingle();
         result.Next[0].Target.Should().Be("https://example.com/a");
         result.Next[0].StepKey.Should().Be("detail");
@@ -108,6 +111,7 @@ public sealed class GenericStepBrokerTests
             Document = CaptureReaderTests.Document("<h1>Recovered</h1><p>Body</p>") with { StatusCode = 304 },
         });
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
+
         result.Captures.Should().ContainSingle();
         result.Captures[0].ContentProjection.Should().Contain("Recovered");
     }
@@ -122,6 +126,7 @@ public sealed class GenericStepBrokerTests
         });
         var context = new Context();
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), context);
+
         result.Usage.Requests.Should().Be(2);
         result.Usage.Bytes.Should().Be(17);
         context.Signals.Single().Bytes.Should().Be(17);
@@ -135,6 +140,7 @@ public sealed class GenericStepBrokerTests
             Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<div id='app'></div><script src='/app.js'></script>"),
         });
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
+
         result.Outcome.Should().Be(FetchOutcome.RenderRequired);
         result.Captures.Should().BeEmpty();
     }

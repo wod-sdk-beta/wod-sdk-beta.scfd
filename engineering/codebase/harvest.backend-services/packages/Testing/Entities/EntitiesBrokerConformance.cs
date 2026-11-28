@@ -69,7 +69,9 @@ public abstract class EntitiesBrokerConformance
             .Should().Equal(context.Visa);
         Value(await Entities.SearchAsync(context.Container, "Visa Fashion Week", domain: "hobbies-interests")).Should().BeEmpty();
         Value(await Entities.SearchAsync(context.Container, "Visa Fashion Week", EntityTypes.Listing)).Should().BeEmpty();
+
         var listed = Value(await Entities.SearchAsync(context.Container, null, domain: "hobbies-interests")).Should().ContainSingle().Which;
+
         listed.Id.Should().Be(context.Fair);
         listed.Score.Should().BeNull();
         listed.Years.Select(year => year.Year).Should().Equal(2025);
@@ -124,15 +126,19 @@ public abstract class EntitiesBrokerConformance
         Value(await Entities.ListPostsAsync(context.Container, context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
 
         var all = Value(await Entities.ListPostsAsync(context.Container, context.Visa));
+
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
+
         var mentions = Value(await Entities.ListPostsAsync(context.Container, context.Visa, role: "Mention")).Data;
+
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
         Value(await Entities.ListPostsAsync(context.Container, context.Visa, year: 2022)).Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
         Value(await Entities.ListPostsAsync(context.Container, context.Visa, year: 2030)).Data.Should().BeEmpty();
 
         var fairCursor = Value(await Entities.ListPostsAsync(context.Container, context.Fair, limit: 1)).Next;
+
         Error(await Entities.ListPostsAsync(context.Container, context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Entities.ListPostsAsync(context.Container, context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
         Error(await Entities.ListPostsAsync(context.Container, context.Visa, role: "rumour")).Type.Should().Be(AppErrorType.Validation);
@@ -268,12 +274,14 @@ public abstract class EntitiesBrokerConformance
         };
         await SeedAsync(visa);
         await SeedAsync(fair);
+
         return new Context(container, sourceA, sourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
     }
 
     private async Task<Guid> ContainerAsync()
     {
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "entities-" + Guid.NewGuid().ToString("N"), Name = "Entities conformance" }));
+
         return Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).Id;
     }
 
@@ -300,6 +308,7 @@ public abstract class EntitiesBrokerConformance
                 Value = postedAt, Precision = postedAt.Length switch { 4 => DatePrecision.Year, 7 => DatePrecision.Month, _ => DatePrecision.Day },
             },
         };
+
         return Value(await Posts.SaveCaptureAsync(container, source.Id, null, capture, envelope)).Post.Id;
     }
 
@@ -309,8 +318,10 @@ public abstract class EntitiesBrokerConformance
         while (true)
         {
             var page = Value(await Entities.PullEventsAsync(container));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5))
                 return page;
+
             await Task.Delay(50);
         }
     }

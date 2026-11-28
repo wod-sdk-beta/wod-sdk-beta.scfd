@@ -49,7 +49,9 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await ExpectAsync(client.GetAsync($"/api/runs/{ownRunId}"), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.OK);
         var hosts = await DataAsync(await client.GetAsync($"/api/hosts?containerId={own.ContainerId}"));
+
         hosts.EnumerateArray().Select(host => host.GetProperty("hostKey").GetString()).Should().Contain(own.Host).And.NotContain(other.Host);
+
         await ExpectAsync(client.GetAsync($"/api/runs/{otherRunId}"), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/runs?pipelineId={other.PipelineId}"), HttpStatusCode.NotFound);
         await ExpectAsync(PostAsync(client, "/api/runs", new { pipelineId = other.PipelineId }), HttpStatusCode.NotFound);
@@ -58,11 +60,15 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await ExpectAsync(PostAsync(client, $"/api/pipelines/{pooled.PipelineId}/pause", new { paused = true }), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/hosts?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
         var foreignAfter = await DataAsync(await operatorClient.GetAsync($"/api/runs/{otherRunId}"));
+
         foreignAfter.GetProperty("status").GetString().Should().Be("queued");
 
         var cancelled = await DataAsync(await PostAsync(client, $"/api/runs/{ownRunId}/cancel", new { }));
+
         cancelled.GetProperty("status").GetString().Should().Be("cancelled");
+
         var paused = await DataAsync(await PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { paused = true }));
+
         paused.GetProperty("state").GetString().Should().Be("paused");
     }
 
@@ -91,6 +97,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         }
 
         var stages = await DataAsync(await runner.GetAsync($"/api/pipelines/{lane.PipelineId}/stages"));
+
         stages.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "process")
             .GetProperty("options").GetProperty("batchSize").GetInt32().Should().Be(6, "the refused caller changed nothing");
     }
@@ -101,6 +108,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         using var operatorClient = fixture.CreateClient(HarvestApiFixture.OperatorKey);
         var lane = await LaneAsync(operatorClient);
         using var tenant = fixture.CreateClient(await KeyAsync(operatorClient, lane.TenantId, "pipelines:read", "pipelines:manage"));
+
         object Stage(string kind, int batch, int? gapMs = null, int? parallel = null, string? walk = null) => new
         {
             kind, mode = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walk },
@@ -112,6 +120,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         {
             name = "Tuned section", scope = new { }, schedules,
         });
+
         string stages = $"/api/pipelines/{lane.PipelineId}/stages";
 
         // A tenant that sends a gap or parallel fetches is refused on both routes, and nothing is saved.
@@ -120,19 +129,24 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("discover", 5, gapMs: 100)), HttpStatusCode.Forbidden);
         await ExpectAsync(Edit(tenant, Stage("harvest", 5, parallel: 4)), HttpStatusCode.Forbidden);
         await ExpectAsync(Edit(tenant, Stage("harvest", 5, gapMs: 250, parallel: 4)), HttpStatusCode.Forbidden);
+
         static bool Has(JsonElement options, string name) => options.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null;
+
         Has(await OptionsAsync("harvest"), "gapMs").Should().BeFalse();
         Has(await OptionsAsync("harvest"), "parallel").Should().BeFalse();
         Has(await OptionsAsync("discover"), "gapMs").Should().BeFalse();
 
         // A tenant sets the walk, the batch and the cadence as before.
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("discover", 5, walk: "full")), HttpStatusCode.OK);
+
         (await OptionsAsync("discover")).GetProperty("walk").GetString().Should().Be("full");
+
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("harvest", 7)), HttpStatusCode.OK);
 
         // The operator sets them.
         await ExpectAsync(operatorClient.PutAsJsonAsync(stages, Stage("harvest", 5, gapMs: 250, parallel: 4)), HttpStatusCode.OK);
         var tuned = await OptionsAsync("harvest");
+
         tuned.GetProperty("gapMs").GetInt32().Should().Be(250);
         tuned.GetProperty("parallel").GetInt32().Should().Be(4);
 
@@ -142,6 +156,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("harvest", 9)), HttpStatusCode.Forbidden);
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("harvest", 9, gapMs: 250, parallel: 5)), HttpStatusCode.Forbidden);
         var kept = await OptionsAsync("harvest");
+
         kept.GetProperty("batchSize").GetInt32().Should().Be(9);
         kept.GetProperty("gapMs").GetInt32().Should().Be(250);
         kept.GetProperty("parallel").GetInt32().Should().Be(4);
@@ -208,7 +223,9 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, TenantScopes));
 
         var posts = await DataAsync(await client.GetAsync($"/api/posts?containerId={own.ContainerId}"));
+
         posts.EnumerateArray().Select(post => post.GetProperty("id").GetString()).Should().Equal(ownPost);
+
         await ExpectAsync(client.GetAsync($"/api/posts/{ownPost}?containerId={own.ContainerId}"), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/posts?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/posts/{otherPost}?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
@@ -240,9 +257,12 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         await ExpectAsync(client.GetAsync($"/api/subscriptions?tenantId={other.TenantId}"), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/subscriptions/{ownId}"), HttpStatusCode.OK);
         var page = await DataAsync(await client.GetAsync($"/api/subscriptions/{ownId}/events"));
+
         page.GetProperty("data").GetArrayLength().Should().Be(0);
         page.GetProperty("next").GetString().Should().NotBeNullOrEmpty();
+
         var listed = await DataAsync(await client.GetAsync("/api/subscriptions"));
+
         listed.EnumerateArray().Select(subscription => subscription.GetProperty("id").GetString()).Should().Contain(ownId).And.NotContain(foreignId);
     }
 
@@ -268,6 +288,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         var tenant = await DataAsync(await PostAsync(client, "/api/tenants", new { slug = "access-" + Unique(), name = "Fixture tenant" }));
         var tenantId = tenant.GetProperty("id").GetString()!;
         var container = await DataAsync(await PostAsync(client, "/api/containers", new { kind = "private", tenantId }));
+
         return await PipelineAsync(client, tenantId, container.GetProperty("id").GetString()!);
     }
 
@@ -279,9 +300,11 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         else
         {
             response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
             var listed = await DataAsync(await client.GetAsync("/api/containers"));
             container = listed.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
         }
+
         return await PipelineAsync(client, string.Empty, container);
     }
 
@@ -294,12 +317,14 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
         }));
         var sourceId = source.GetProperty("id").GetString()!;
         var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { containerId, sourceId }));
+
         return new(tenantId, containerId, sourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
     {
         var issued = await DataAsync(await PostAsync(client, $"/api/tenants/{tenant}/api-keys", new { name = "access-fixture", scopes }));
+
         return issued.GetProperty("secret").GetString()!;
     }
 
@@ -320,6 +345,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
             },
         }));
+
         return result.GetProperty("post").GetProperty("id").GetString()!;
     }
 
@@ -332,6 +358,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
         using var response = await request;
+
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
@@ -343,6 +370,7 @@ public sealed class EngineAccessTests(HarvestApiFixture fixture)
     private static async Task<JsonElement> DataWithoutDisposalAsync(HttpResponseMessage response)
     {
         var content = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(content);
         using var json = JsonDocument.Parse(content);
         return json.RootElement.GetProperty("data").Clone();

@@ -43,9 +43,11 @@ internal static class DeliveryEventWriter
                 || post.Links.Any(link => link.SourceId == subscription.SourceId && subscription.Scope.IncludesUrl(link.Url));
             var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, post.Base) : false;
             bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
+
             if (verdict == true && !stateChanged && !subscription.Unmatched && subscription.Received is { } received
                 && filters.IgnoresTagOnlyChange(subscription.FilterKey) && TagOnlyChange.Is(received, post.Base))
                 continue;
+
             if (Deliverable(type, verdict, subscription.Seen, subscription.Unmatched, stateChanged) is { } delivered)
                 await AppendOneAsync(connection, transaction, subscription.Id, post, delivered, runId, linkId, "ingest", at, ct);
         }
@@ -105,8 +107,10 @@ internal static class DeliveryEventWriter
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
         var selectors = await SelectorStore.ReadSelectorsAsync(connection, transaction, post.ContainerId, post.Id, ct);
+
         if (selectors.Count == 0)
             return;
+
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, post.ContainerId, selectors.Select(selector => selector.Selector), ct);
         var facts = SelectorStore.Facts(post, scope.Groups);
         string state = post.State.ToString().ToLowerInvariant();

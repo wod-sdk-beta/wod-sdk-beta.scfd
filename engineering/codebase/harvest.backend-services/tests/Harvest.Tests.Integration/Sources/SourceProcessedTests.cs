@@ -24,6 +24,7 @@ public sealed class SourceProcessedTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(
             domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
         var untagged = await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
 
         var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
@@ -47,11 +48,13 @@ public sealed class SourceProcessedTests
         var duplicate = await host.SaveAsync("dup", "Tashkent Fashion Week again", "Moda haftaligi yana dekabrda.");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
+
         var failed = await host.SaveAsync("failed", "A fair", "The classifier will fail on this post.");
         host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT status FROM harvest_post_tags WHERE post_id=@post", ("post", failed.Post.Id)))
             .Should().Be("failed");
+
         await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
         PostHost.Value(await host.Posts.MergeAsync(host.ContainerId, saved.Post.Id, duplicate.Post.Id));
 
@@ -60,7 +63,9 @@ public sealed class SourceProcessedTests
 
         page.Items.Should().ContainSingle().Which.Should().Match<SourceProcessedPostModel>(post => post.PostId == saved.Post.Id
             && post.Kind == PostKind.Event && post.State == PostState.Live && post.Language == "en" && post.PipelineId == null);
+
         var source = PostHost.Value(await overview.ListOverviewAsync(host.ContainerId)).Single(row => row.SourceId == host.SourceId);
+
         source.ProcessedCount.Should().Be(page.Total).And.Be(1);
         source.PostCount.Should().Be(3);
         (await overview.GetSourceProcessedPostAsync(host.SourceId, failed.Post.Id))
@@ -75,6 +80,7 @@ public sealed class SourceProcessedTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(
             domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
         var untagged = await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
 
         var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();

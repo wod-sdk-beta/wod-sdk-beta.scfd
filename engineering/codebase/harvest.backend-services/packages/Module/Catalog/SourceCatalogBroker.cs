@@ -17,10 +17,13 @@ public sealed class SourceCatalogBroker(IEnumerable<ISourceCatalog> catalogs, So
     public async Task<IReadOnlyList<CatalogSourceModel>> ListAsync(CancellationToken cancellationToken = default)
     {
         var entries = catalogs.SelectMany(catalog => catalog.Entries()).ToList();
+
         if (entries.Count == 0)
             return [];
+
         var records = await store.ListRecordsAsync(cancellationToken);
         var stamped = await store.StampedSourcesAsync(cancellationToken);
+
         return [.. entries.Select(entry => Model(entry, records, stamped))];
     }
 
@@ -37,21 +40,28 @@ public sealed class SourceCatalogBroker(IEnumerable<ISourceCatalog> catalogs, So
     public async Task<Result<CatalogSourceModel>> SwitchAsync(string key, bool turnedOn, string changedBy, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(changedBy);
+
         ISourceCatalog? owner = catalogs.FirstOrDefault(catalog => catalog.Entries().Any(entry => entry.Key == key));
+
         if (owner is null)
             return Result<CatalogSourceModel>.Fail(AppErrorFactory.NotFound($"No catalog entry has the key '{key}'."));
 
         var current = (await ListAsync(cancellationToken)).Single(model => model.Key == key);
+
         if (turnedOn && current.State == CatalogState.On)
             return Result<CatalogSourceModel>.Ok(current);
+
         if (turnedOn && current.Sources.Count == 0)
         {
             var setUp = await owner.SetUpAsync(key, cancellationToken);
+
             if (setUp is not Result<CatalogSetUp>.Success { Value: var value })
                 return Result<CatalogSourceModel>.Fail(AppErrorFactory.Conflict(((Result<CatalogSetUp>.Failure)setUp).Error.Message));
+
             await store.StampAsync(key, value.SourceIds, cancellationToken);
         }
         await store.SetAsync(key, turnedOn, changedBy, cancellationToken);
+
         return Result<CatalogSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
     }
 

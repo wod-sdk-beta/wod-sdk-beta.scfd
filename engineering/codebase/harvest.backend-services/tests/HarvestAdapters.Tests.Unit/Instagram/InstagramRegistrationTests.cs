@@ -73,6 +73,7 @@ public sealed class InstagramRegistrationTests
 
         Assert.NotSame(Assert.Single(first.ServiceProvider.GetServices<IStepBroker>()),
             Assert.Single(second.ServiceProvider.GetServices<IStepBroker>()));
+
         var result = await first.ServiceProvider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved");
 
         Assert.Equal(FetchOutcome.Ok, result.Outcome);

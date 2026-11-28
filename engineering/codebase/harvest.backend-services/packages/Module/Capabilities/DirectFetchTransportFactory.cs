@@ -17,6 +17,7 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         string transport = allowPrefix ? HarvestFetchClientFactory.PrefixTransportName : HarvestFetchClientFactory.TransportName;
         IFetchTransportLease lease = new DirectLease(clients.CreateClient(transport), destination, runCookies, allowPrefix);
         return ValueTask.FromResult(lease);

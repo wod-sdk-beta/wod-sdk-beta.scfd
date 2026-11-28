@@ -33,6 +33,7 @@ internal static class PostTagsContent
     {
         if (string.IsNullOrEmpty(text) || text.Length <= max)
             return text ?? "";
+
         int end = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
         return text[..end];
     }
@@ -86,6 +87,7 @@ internal static class PostTagsContent
     {
         if (Published(postedAt) is { } published)
             return published;
+
         return firstSeen is { } seen
             ? "unknown; first seen " + seen.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "unknown";
     }
@@ -96,6 +98,7 @@ internal static class PostTagsContent
             return null;
         if (DateOnly.TryParseExact(value[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
             ? parsed.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
     }

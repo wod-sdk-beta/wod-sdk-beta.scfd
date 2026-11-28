@@ -9,22 +9,29 @@ internal static class SourceRequestGate
         CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
     {
         var lease = await hosts.AcquireAsync(host, cancellationToken);
+
         try
         {
             var state = lease.State;
+
             if (state.Permission is not ("open" or "granted") || state.PolicyPermission is not ("open" or "granted"))
                 return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcome.Restricted, null);
+
             var now = clock.GetUtcNow();
             var until = new[] { state.PausedUntil, state.RetryAfterUntil }.Max();
+
             if (until > now)
             {
                 var outcome = Enum.TryParse<FetchOutcome>(state.PauseReason, out var previous)
                     && previous is not (FetchOutcome.Ok or FetchOutcome.Gone) ? previous : FetchOutcome.RateLimited;
                 return new RequestLease(lease, clock, TimeSpan.Zero, outcome, until - now);
             }
+
             TimeSpan wait = state.NextAllowedAt - now;
+
             if (queueAtHostPace && wait > TimeSpan.Zero)
                 return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcome.RateLimited, wait);
+
             if (wait > TimeSpan.Zero)
                 await Task.Delay(wait, clock, cancellationToken);
             var gap = TimeSpan.FromMilliseconds(Math.Max(state.MinimumDelayMilliseconds, state.AdaptiveDelayMilliseconds));
@@ -34,6 +41,7 @@ internal static class SourceRequestGate
                 gap = required;
             state.NextAllowedAt = clock.GetUtcNow() + gap;
             await lease.SaveAsync(cancellationToken);
+
             return new RequestLease(lease, clock, gap, FetchOutcome.Ok, null);
         }
         catch
@@ -56,6 +64,7 @@ internal static class SourceRequestGate
         {
             if (Outcome != FetchOutcome.Ok)
                 return;
+
             if (result is FetchOutcome.Ok or FetchOutcome.Gone)
             {
                 lease.State.ConsecutiveFailures = 0;

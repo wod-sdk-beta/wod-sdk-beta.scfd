@@ -59,6 +59,7 @@ public sealed class SelectorDemandTests
         (await demand.WantedAsync()).Should().Equal(Pairs("event:style-fashion"));
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended));
+
         (await demand.WantedAsync()).Should().Equal(Pairs("event:style-fashion"), "the pairs are cached for ten seconds");
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("a suspended selector wants nothing");
@@ -66,6 +67,7 @@ public sealed class SelectorDemandTests
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active));
         demand.Invalidate();
         (await demand.WantedAsync()).Should().Equal(Pairs("event:style-fashion"));
+
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("an archived selector wants nothing");
@@ -79,6 +81,7 @@ public sealed class SelectorDemandTests
         (await demand.WantedAsync()).Should().BeEmpty();
 
         await SubscribeAsync(host, "ocharo-events", Fashion);
+
         (await demand.WantedAsync()).Should().BeEmpty("the empty answer is still cached");
         host.Clock.Advance(TimeSpan.FromSeconds(9));
         (await demand.WantedAsync()).Should().BeEmpty();
@@ -134,6 +137,7 @@ public sealed class SelectorDemandTests
         {
             TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = Sports,
         }));
+
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0, "a sports selector wants no fashion extraction");
 
         PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
@@ -158,6 +162,7 @@ public sealed class SelectorDemandTests
         }));
         var demand = provider.GetRequiredService<IPostExtractionDemand>();
         (await demand.WantedAsync()).Should().Equal(Pairs("event:style-fashion"));
+
         PostHost.Value(await delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports }));
 
         (await demand.WantedAsync()).Should().Equal(Pairs("event:sports"),
@@ -211,6 +216,7 @@ public sealed class SelectorDemandTests
             (await prompts.SavePromptAsync(new PromptDraft { UseCase = useCase, SystemTemplate = "Extract.", UserTemplate = "{{title}}\n{{text}}", By = "test" }))
                 .ValueOrThrow();
         }
+
         return host;
     }
 

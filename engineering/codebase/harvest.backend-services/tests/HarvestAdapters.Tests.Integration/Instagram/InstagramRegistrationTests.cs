@@ -39,13 +39,16 @@ public sealed class InstagramRegistrationTests
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
         }));
+
         Value(await registry.ListPipelinesAsync(container.Id)).Should().BeEmpty();
+
         var first = Value(await registry.DeclarePipelineAsync(new()
         {
             ContainerId = container.Id, SourceId = source.Id, Name = "Saved publisher",
             Scope = new() { Url = $"https://{host}/custom_publisher/" },
             Limits = new() { PageSize = 5, MaxPages = 3 },
         }));
+
         first.State.Should().Be(PipelineState.Active);
         first.Scope.RestrictToPath.Should().BeFalse();
         first.Schedules.Should().BeEmpty();
@@ -60,7 +63,9 @@ public sealed class InstagramRegistrationTests
         }));
         await provider.ReconcileHarvestSourceSectionsAsync(CancellationToken.None);
         await provider.ReconcileHarvestSourceSectionsAsync(CancellationToken.None);
+
         Value(await registry.ListPipelinesAsync(container.Id)).Should().ContainSingle();
+
         Value(await registry.DeclarePipelineAsync(new()
         {
             ContainerId = container.Id, SourceId = source.Id,
@@ -69,6 +74,7 @@ public sealed class InstagramRegistrationTests
         }));
 
         var saved = Value(await registry.GetPipelineAsync(first.Id));
+
         saved.Name.Should().Be("My saved publisher");
         saved.Scope.Url.Should().Be($"https://{host}/custom_publisher/");
         saved.Limits.PageSize.Should().Be(7);

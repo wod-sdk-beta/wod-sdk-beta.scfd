@@ -125,13 +125,17 @@ public sealed class ServiceAccessTests
             containerId, family = "site", handle = slug + ".example.test", coverage = "whole", completeness = "complete", posture = "ownFetch",
         });
         string pipelineId = await RegisterAsync("/api/pipelines", new { containerId, sourceId });
+
         return (tenantId, await RegisterAsync("/api/subscriptions", new { tenantId, containerId, pipelineId, backfill = "none" }));
 
         async Task<string> RegisterAsync(string path, object payload)
         {
             using var response = await client.PostAsJsonAsync(path, payload);
+
             response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+
             var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+
             return json.GetProperty("data").GetProperty("id").GetString()!;
         }
     }
@@ -139,6 +143,7 @@ public sealed class ServiceAccessTests
     private static async Task ExpectAsync(HttpClient client, string path, HttpStatusCode status)
     {
         using var response = await client.GetAsync(path);
+
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 }

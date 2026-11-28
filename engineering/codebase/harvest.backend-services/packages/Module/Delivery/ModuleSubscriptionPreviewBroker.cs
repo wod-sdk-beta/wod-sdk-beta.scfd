@@ -45,16 +45,21 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (request?.Selector is null) return Invalid("A preview needs a selector.");
         if (request.Samples is < 0 or > MaxSamples) return Invalid($"Samples must be between 0 and {MaxSamples}.");
         if (request.Schema is { Length: > 200 }) return Invalid("The schema identifier is too long.");
+
         var now = time.GetUtcNow();
         var since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+
         if (since > now) return Invalid("The preview window cannot start in the future.");
         if (since < now.AddDays(-SelectorRules.MaxWindowDays))
             return Invalid($"The preview window reaches at most {SelectorRules.MaxWindowDays} days back.");
+
         var selector = SelectorRules.Normalize(request.Selector);
+
         if (SelectorRules.Validate(selector) is { } problem) return Invalid(problem);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM harvest_tenants WHERE id=@id AND state='active'", cancellationToken, ("id", request.TenantId)) is null)
             return Missing("Active tenant not found.");
@@ -157,6 +162,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         SubscriptionSelector sourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (links.Count == 0) return null;
+
         var admitted = anySourceClause
             ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(sourceOnly,
                 new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
@@ -197,6 +203,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             relaxations[ExcludeTopicPrefix + term] = selector with { ExcludeTopics = [.. selector.ExcludeTopics.Where(other => other != term)] };
         foreach (string value in selector.ExcludeTimeframes)
             relaxations[ExcludeTimeframePrefix + value] = selector with { ExcludeTimeframes = [.. selector.ExcludeTimeframes.Where(other => other != value)] };
+
         return relaxations;
     }
 
@@ -227,6 +234,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                              "SELECT key FROM harvest_taxonomy_nodes WHERE active AND key = ANY(@keys)", ("keys", keys)))
             await using (var reader = await command.ExecuteReaderAsync(ct))
                 while (await reader.ReadAsync(ct)) known.Add(reader.GetString(0));
+
             if (keys.FirstOrDefault(key => !known.Contains(key)) is { } unknown)
                 return $"Taxonomy key '{unknown}' is not an active node.";
         }
@@ -240,14 +248,17 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                  })
         {
             if (ids.Length == 0) continue;
+
             var present = new HashSet<Guid>();
             await using var command = PostSql.Command(connection, transaction,
                 $"SELECT id FROM {table} WHERE container_id=@container AND id = ANY(@ids)", ("container", containerId), ("ids", ids));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) present.Add(reader.GetGuid(0));
+
             if (ids.Where(id => !present.Contains(id)).Select(id => (Guid?)id).FirstOrDefault() is { } missing)
                 return $"The {label} {missing} is not in the container.";
         }
+
         return null;
     }
 
@@ -259,7 +270,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     {
         var ids = Ids(selector.Sources.Include.Concat(selector.Sources.Exclude), reference => reference.PipelineId);
         var sections = new Dictionary<Guid, SelectorSection>();
+
         if (ids.Length == 0) return sections;
+
         await using var command = PostSql.Command(connection, transaction,
             "SELECT id,source_id,scope::text FROM harvest_pipelines WHERE container_id=@container AND id = ANY(@ids)",
             ("container", containerId), ("ids", ids));
@@ -267,6 +280,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         while (await reader.ReadAsync(ct))
             sections[reader.GetGuid(0)] = new SelectorSection(reader.GetGuid(0), reader.GetGuid(1),
                 StoreJson.Read(reader.GetString(2), new PipelineScope()));
+
         return sections;
     }
 
@@ -279,6 +293,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+
         return sources;
     }
 
@@ -306,6 +321,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                 provenance.TryGetValue("title", out var titleLink) ? titleLink : null,
                 envelope with { Text = null, Media = [], Links = [], Extras = extras }));
         }
+
         return posts.Count > MaxPosts ? (posts.Take(MaxPosts).ToList(), true) : (posts, false);
     }
 
@@ -317,7 +333,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         NpgsqlTransaction transaction, Guid containerId, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources, CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
+
         if (posts.Count == 0) return links;
+
         await using var command = PostSql.Command(connection, transaction, """
             SELECT post_id,id,source_id,url FROM harvest_post_links
             WHERE container_id=@container AND post_id = ANY(@ids) AND retired_at IS NULL
@@ -331,6 +349,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
             list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.GroupId, reader.GetString(3)));
         }
+
         return links;
     }
 

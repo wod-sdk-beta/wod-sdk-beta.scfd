@@ -43,15 +43,18 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         using var reader = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "posts:read"));
 
         var hits = await ReadAsync(reader.GetAsync($"/api/entities?containerId={own.ContainerId}&q=Visa%20Fashion%20Week&type=event"));
+
         hits.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Equal(ownEntity.Id);
         hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("predicted").GetBoolean()))
             .Should().Equal((2025, false), (2026, true));
 
         var timeline = await ReadAsync(reader.GetAsync($"/api/entities/{ownEntity.Id}?containerId={own.ContainerId}"));
+
         timeline.GetProperty("name").GetString().Should().Be("Visa Fashion Week Tashkent");
         timeline.GetProperty("years")[0].GetProperty("occurrences")[0].GetProperty("place").GetProperty("city").GetString().Should().Be("Tashkent");
 
         var posts = await ReadAsync(reader.GetAsync($"/api/entities/{ownEntity.Id}/posts?containerId={own.ContainerId}&year=2025&limit=1"));
+
         posts.GetProperty("hasMore").GetBoolean().Should().BeFalse();
         var post = posts.GetProperty("data").EnumerateArray().Should().ContainSingle().Which;
         (post.GetProperty("postId").GetGuid(), post.GetProperty("title").GetString(), post.GetProperty("source").GetString())
@@ -59,13 +62,16 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         post.TryGetProperty("text", out _).Should().BeFalse("an entity's posts carry titles, never text");
 
         var calendar = await ReadAsync(reader.GetAsync($"/api/entities/calendar?containerId={own.ContainerId}&from=2026-01-01&to=2026-12-31"));
+
         calendar.EnumerateArray().Should().ContainSingle().Which.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
 
         var events = await PollAsync(reader, $"/api/entities/events?containerId={own.ContainerId}&limit=1");
+
         events.GetProperty("data")[0].GetProperty("type").GetString().Should().Be("entity.created");
         events.GetProperty("hasMore").GetBoolean().Should().BeTrue();
         var next = events.GetProperty("next").GetString()!;
         var rest = await ReadAsync(reader.GetAsync($"/api/entities/events?containerId={own.ContainerId}&cursor={Uri.EscapeDataString(next)}"));
+
         rest.GetProperty("data").EnumerateArray().Select(change => change.GetProperty("type").GetString()).Should().Equal("occurrence.added");
 
         foreach (var path in new[]
@@ -124,6 +130,7 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         command.Parameters.AddWithValue("predicted", predicted);
         command.Parameters.AddWithValue("post", postId);
         await command.ExecuteNonQueryAsync();
+
         return (entity, postId);
     }
 
@@ -133,6 +140,7 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
     private static async Task<Lane> LaneAsync(HttpClient client, string tenantId)
     {
         var container = await DataAsync(PostAsync(client, "/api/containers", new { kind = "private", tenantId }));
+
         return await SourceAsync(client, tenantId, container.GetProperty("id").GetString()!);
     }
 
@@ -145,9 +153,11 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         else
         {
             response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
             var listed = await DataAsync(client.GetAsync("/api/containers"));
             container = listed.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
         }
+
         return await SourceAsync(client, string.Empty, container);
     }
 
@@ -158,6 +168,7 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         {
             containerId, family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
         }));
+
         return new Lane(tenantId, containerId, source.GetProperty("id").GetString()!, host);
     }
 
@@ -182,6 +193,7 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
             },
         }));
+
         return result.GetProperty("post").GetProperty("id").GetGuid();
     }
 
@@ -191,18 +203,21 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
         using var response = await request;
+
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
     private static async Task<JsonElement> DataAsync(Task<HttpResponseMessage> request)
     {
         using var response = await request;
+
         return await DataOfAsync(response);
     }
 
     private static async Task<JsonElement> DataOfAsync(HttpResponseMessage response)
     {
         var content = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(content);
         using var json = JsonDocument.Parse(content);
         return json.RootElement.GetProperty("data").Clone();
@@ -212,7 +227,9 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
     private static async Task<JsonElement> ReadAsync(Task<HttpResponseMessage> request)
     {
         using var response = await request;
+
         (await response.Content.ReadAsStringAsync()).Should().NotContain("Private body text", "entity reads never return post text");
+
         return await DataOfAsync(response);
     }
 
@@ -223,8 +240,10 @@ public sealed class EntityEndpointTests(HarvestApiFixture fixture)
         while (true)
         {
             var page = await ReadAsync(client.GetAsync(path));
+
             if (page.GetProperty("data").GetArrayLength() > 0 || elapsed.Elapsed > TimeSpan.FromSeconds(5))
                 return page;
+
             await Task.Delay(50);
         }
     }

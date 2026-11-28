@@ -17,9 +17,12 @@ public sealed class JsonLdEventReader : ICaptureReader
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         var (nodes, warnings, locale, canonical) = ReadNodes(document);
         var events = nodes.Where(ReaderSupport.IsEvent).ToList();
+
         if (events.Count == 0) return Task.FromResult(ReaderSupport.Invalid("JSON-LD Event"));
+
         var captures = new List<Capture>();
         foreach (var node in events)
         {
@@ -40,6 +43,7 @@ public sealed class JsonLdEventReader : ICaptureReader
                 ReaderSupport.String(node, "inLanguage") ?? locale,
                 ReaderSupport.Timestamp(ReaderSupport.String(node, "datePublished")), warnings: warnings));
         }
+
         return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures }));
     }
 
@@ -68,6 +72,7 @@ public sealed class JsonLdEventReader : ICaptureReader
             }
             catch (JsonException) { warnings.Add("malformed_jsonld"); }
         }
+
         return (nodes, warnings, locale, canonical);
     }
 }

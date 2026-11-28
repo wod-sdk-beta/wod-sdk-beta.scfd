@@ -38,6 +38,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (ValidateConfiguration(stage) is { } error)
             return error;
+
         return await ResolvePromptHashAsync(stage.Model!, stage.PromptVersion!.Value, cancellationToken) is null
             ? AppErrorFactory.Conflict(PromptUnavailableMessage)
             : null;
@@ -48,6 +49,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         var error = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(ValidateInput(input)),
             result => result is null ? new() : new("failed", Message: result.Message));
+
         if (error is not null)
             return Failure(FetchOutcome.CapabilityUnavailable, error.Message);
 
@@ -61,16 +63,19 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         string? promptHash = await input.Trace.RunOperationAsync("resolve-prompt",
             () => ResolvePromptHashAsync(route, version, cancellationToken),
             hash => hash is null ? new("failed", Message: PromptUnavailableMessage) : new());
+
         if (promptHash is null)
             return Failure(FetchOutcome.CapabilityUnavailable, PromptUnavailableMessage);
 
         // The spend guard (Harvest:Processing:Budget), when the host composes it: at its limit the model is not called, and
         // the stage reports its unavailable outcome so a later run retries once the window resets.
         var spend = services.GetService<IProcessingBudget>() is { } guard ? await guard.ReadAsync(cancellationToken) : null;
+
         if (spend is { State: BudgetState.Hard })
         {
             string exhausted = $"{ProcessingBudgetConstants.ExhaustedReason}: {spend.RefusalMessage()}";
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0), _ => new("failed", Input: 0, Output: 0, Message: exhausted));
+
             return Failure(FetchOutcome.CapabilityUnavailable, exhausted);
         }
 
@@ -88,6 +93,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             // The shared cache only validates schema. Store and reuse the evidence-checked result in SCFD.
             Fresh = true,
         }, cancellationToken), DescribeCall);
+
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return Failure(FetchOutcome.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", retryable: false);
         if (run.Outcome != AiOutcome.Succeeded)
@@ -98,6 +104,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 ? RentalTermEvidence.Parse(run.Output, input.Text, description.Length)
                 : (null, "Inference metadata did not match the pinned prompt and route.")),
             result => result.Item1 is null ? new("failed", Input: 1, Message: result.Item2) : new(Input: 1, Output: 1));
+
         return validated.Item1 is { } answer
             ? Complete(input, answer, truncated, run)
             : Failure(FetchOutcome.UnexpectedContent, validated.Item2!, run, retryable: false);
@@ -109,6 +116,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
         if (!Serves(input.Source) || ExplicitNonRental(input))
             return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");
+
         return ConfigurationError(input.Model, input.PromptVersion);
     }
 
@@ -120,6 +128,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             return AppErrorFactory.Validation("Use a rental-terms model route in provider/model format.");
         if (!options.Value.Models.Contains(route!, StringComparer.Ordinal))
             return AppErrorFactory.Validation("Select a configured rental-terms model route.");
+
         return services.GetService<IAiRunner>() is null || services.GetService<IPromptsBroker>() is null
             ? AppErrorFactory.Conflict("The shared AI runner or prompt registry is unavailable for rental terms.")
             : null;
@@ -128,17 +137,20 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private async Task<string?> ResolvePromptHashAsync(string route, int version, CancellationToken cancellationToken)
     {
         var prompts = services.GetRequiredService<IPromptsBroker>();
+
         if (await prompts.GetUseCaseAsync(RentalTermsDefinition.UseCase, cancellationToken) is not
                 Result<UseCaseModel>.Success { Value: { PromptMode: PromptMode.Versioned, KeepOutputs: false } useCase }
             || !SchemaMatches(useCase.OutputSchema))
             return null;
 
         int separator = route.IndexOf('/');
+
         if (await prompts.ResolveAsync(RentalTermsDefinition.UseCase, route[(separator + 1)..], version,
                 cancellationToken: cancellationToken) is Result<PromptModel>.Success { Value: var prompt }
             && prompt.Version == version && prompt.UseCase == RentalTermsDefinition.UseCase
             && !string.IsNullOrWhiteSpace(prompt.ContentHash))
             return prompt.ContentHash;
+
         return null;
     }
 
@@ -146,6 +158,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (string.IsNullOrWhiteSpace(schema))
             return false;
+
         try
         {
             return JsonNode.DeepEquals(JsonNode.Parse(schema), JsonNode.Parse(RentalTermsDefinition.OutputSchema));
@@ -160,6 +173,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (string.IsNullOrEmpty(route) || route.Any(char.IsWhiteSpace))
             return false;
+
         int separator = route.IndexOf('/');
         return separator > 0 && separator < route.Length - 1;
     }
@@ -168,6 +182,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (!input.Extras.TryGetValue("listing", out var raw) || ListingProjection.Read(raw) is not { } listing)
             return false;
+
         return listing.Offers.Any(offer => offer.Transaction is not null)
             && listing.Offers.All(offer => offer.Transaction != ListingTransaction.Rent);
     }
@@ -213,6 +228,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
             message += $" AI inference {inferenceId:D}.";
+
         return new(new StepResult { Outcome = outcome, Message = message, Usage = Usage(run) }, Retryable: retryable);
     }
 

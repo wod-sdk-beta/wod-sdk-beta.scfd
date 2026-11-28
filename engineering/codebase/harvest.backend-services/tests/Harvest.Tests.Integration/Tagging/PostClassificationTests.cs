@@ -35,6 +35,7 @@ public sealed class PostClassificationTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         var tagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         tagged.Revision.Should().Be(2);
         tagged.Base.Classification.Should().BeEquivalentTo(new PostClassification
         {
@@ -53,6 +54,7 @@ public sealed class PostClassificationTests
         (await extraction.ProcessDueAsync()).Should().Be(1);
 
         var estimated = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+
         estimated.Revision.Should().Be(3);
         estimated.Base.Classification!.Kind.Should().Be("runway", "a done extract-event answer names the format");
         estimated.Base.Dates.Should().ContainSingle().Which.Should().Be(new PostDate
@@ -96,6 +98,7 @@ public sealed class PostClassificationTests
 
         async Task<PostClassification> VerdictAsync(Guid id) =>
             PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, id)).Base.Classification!;
+
         (await VerdictAsync(unsure.Post.Id)).Should().Match<PostClassification>(value =>
             value.Verdict == ClassificationVerdict.Uncertain && value.Reason == PostTagsClassification.EntityTypeUnsure && value.Kind == null);
         (await VerdictAsync(unknown.Post.Id)).Should().Match<PostClassification>(value =>
@@ -138,6 +141,7 @@ public sealed class PostClassificationTests
         {
             Dates = start is null ? [] : [new PostDate { Role = DateRole.Start, Value = start, Precision = DatePrecision.Day, Raw = start }],
         };
+
         return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
     }
 

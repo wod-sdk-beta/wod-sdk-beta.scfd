@@ -43,6 +43,7 @@ internal static partial class AnonsUrls
         if (raw is null || !Uri.TryCreate(basis, raw, out Uri? uri) || uri.Scheme is not ("http" or "https")
             || uri.UserInfo.Length > 0)
             return null;
+
         var builder = new UriBuilder(uri) { Fragment = string.Empty };
         if (builder.Query.Length > 1)
             builder.Query = string.Join('&', builder.Query[1..].Split('&').Where(part =>
@@ -52,6 +53,7 @@ internal static partial class AnonsUrls
                     && !key.Equals("fbclid", StringComparison.OrdinalIgnoreCase)
                     && !key.Equals("gclid", StringComparison.OrdinalIgnoreCase);
             }).Order(StringComparer.Ordinal));
+
         return builder.Uri.AbsoluteUri;
     }
 

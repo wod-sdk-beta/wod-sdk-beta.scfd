@@ -103,6 +103,7 @@ public sealed class CraftfairCaptureReaderTests
     private static async Task<CaptureReadResult> Read(string html, string url = Article)
     {
         Result<CaptureReadResult> result = await new CraftfairCaptureReader().ReadAsync(Document(html, url));
+
         return result is Result<CaptureReadResult>.Success success ? success.Value
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }

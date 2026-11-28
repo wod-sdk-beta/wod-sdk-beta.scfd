@@ -40,6 +40,7 @@ internal static partial class PostTagsValidation
         foreach (var domain in answer.Domains ?? [])
         {
             string node = (domain.Node ?? "").Trim().ToLowerInvariant();
+
             if (node.Length == 0 || domains.Any(known => known.Node == node))
                 continue;
             if (!activeNodes.Contains(node))
@@ -47,6 +48,7 @@ internal static partial class PostTagsValidation
                 flags.Add(new("domains", UnknownNode, Clip(node, 120)));
                 continue;
             }
+
             if (domains.Count < MaxDomains)
                 domains.Add(new(node, domain.Primary));
         }
@@ -58,12 +60,14 @@ internal static partial class PostTagsValidation
         foreach (var raw in answer.Topics ?? [])
         {
             string? topic = Slug(raw);
+
             if (topic is null)
             {
                 if (!string.IsNullOrWhiteSpace(raw))
                     flags.Add(new("topics", NotEnglish, Clip(raw.Trim(), 120)));
                 continue;
             }
+
             if (!topics.Contains(topic) && topics.Count < MaxTopics)
                 topics.Add(topic);
         }
@@ -87,12 +91,17 @@ internal static partial class PostTagsValidation
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
+
         string folded = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormKC).Replace("'", "").Replace("’", "");
+
         if (folded.Any(character => character > 0x7F && char.IsLetter(character)))
             return null;
+
         string slug = NonSlug().Replace(folded, "-").Trim('-');
+
         if (slug.Length == 0 || !slug.Any(char.IsAsciiLetter))
             return null;
+
         return slug.Length <= MaxTopicLength ? slug : slug[..MaxTopicLength].TrimEnd('-');
     }
 

@@ -32,6 +32,7 @@ internal static partial class RentalTermEvidence
             return (null, "The model returned an empty answer.");
 
         RentalTermsAnswer? answer;
+
         try
         {
             answer = JsonSerializer.Deserialize<RentalTermsAnswer>(output, EvidenceWire.Options);
@@ -76,6 +77,7 @@ internal static partial class RentalTermEvidence
     {
         if (string.IsNullOrWhiteSpace(evidence) || evidence.Length > text.Length)
             return false;
+
         int offset = text.IndexOf(evidence, 0, Math.Min(visibleLength, text.Length), StringComparison.Ordinal);
         return offset >= 0 && HasWholeTokens(text, offset, evidence.Length);
     }
@@ -89,11 +91,14 @@ internal static partial class RentalTermEvidence
         {
             if (CountOf(number.Value) is not { } count)
                 continue;
+
             var scale = MoneyScale().Match(normalized[(number.Index + number.Length)..]);
             decimal multiplier = ScaleOf(scale.Groups["scale"].Value);
+
             if (count == amount || (multiplier != 1m && Math.Abs(count) <= decimal.MaxValue / multiplier && count * multiplier == amount))
                 return true;
         }
+
         return false;
     }
 
@@ -105,6 +110,7 @@ internal static partial class RentalTermEvidence
     {
         if (value.Length < 4 || !int.TryParse(value.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year))
             return false;
+
         int? month = value.Length >= 7 && int.TryParse(value.AsSpan(5, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int parsedMonth)
             ? parsedMonth : null;
         int? day = value.Length >= 10 && int.TryParse(value.AsSpan(8, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int parsedDay)
@@ -114,6 +120,7 @@ internal static partial class RentalTermEvidence
         var numbers = new HashSet<int>();
         foreach (Match number in QuoteNumber().Matches(normalized))
             numbers.Add(int.Parse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture));
+
         bool Month(int expected) => numbers.Contains(expected) || NamesMonth(normalized, expected);
 
         return precision switch
@@ -130,6 +137,7 @@ internal static partial class RentalTermEvidence
         foreach (Match word in MonthName().Matches(normalized))
             if (word.Groups[group].Success)
                 return true;
+
         return false;
     }
 
@@ -137,6 +145,7 @@ internal static partial class RentalTermEvidence
     {
         if (verified && term is not null)
             return term;
+
         rejected.Add(field);
         return RentalTerm<T>.Unknown;
     }
@@ -169,13 +178,17 @@ internal static partial class RentalTermEvidence
         {
             if (string.IsNullOrWhiteSpace(claim?.Evidence) || !Quoted(claim.Evidence, description, visibleLength))
                 return false;
+
             // The quote fits in the model's input. Token and clause checks use the saved description.
             int offset = description.IndexOf(claim.Evidence, 0, Math.Min(visibleLength, description.Length), StringComparison.Ordinal);
             string quote = Normalize(claim.Evidence);
+
             if (!cue.IsMatch(quote))
                 return false;
+
             string clause = Normalize(Clause(description, offset, claim.Evidence.Length));
             string statement = Normalize(Clause(description, offset, claim.Evidence.Length, stopAtComma: false));
+
             if (Uncertain().IsMatch(statement) || (claim.Value is null ? !Negated(cue, quote, ambiguousExclusion)
                 : Negated(cue, clause, ambiguousExclusion) || !agrees(claim.Value, quote, cue)
                     || !agrees(claim.Value, ambiguousExclusion ? statement : clause, cue)))
@@ -203,6 +216,7 @@ internal static partial class RentalTermEvidence
     private static bool Payment(decimal? amount, string? currency, decimal? rentMultiple, string quote, Regex cue, bool conventionalUnits)
     {
         var currencyName = conventionalUnits ? CurrencyOrUnitName() : CurrencyName();
+
         if (amount is null && currency is null && rentMultiple is null)
             return !Quantity().IsMatch(quote) && !currencyName.IsMatch(quote) && !DurationNumber().IsMatch(quote)
                 && !RentMultiple().IsMatch(quote) && RequiredPayment().Matches(quote).Any(requirement => Connected(quote, cue, requirement));
@@ -215,6 +229,7 @@ internal static partial class RentalTermEvidence
 
         if (amount is not > 0 || rentMultiple is not null || DurationNumber().IsMatch(quote))
             return false;
+
         var numbers = Quantity().Matches(quote);
         var currencies = currencyName.Matches(quote);
         return numbers.Count == 1 && MatchesMoney(quote, cue, numbers[0], currencies, amount.Value, currency);
@@ -227,6 +242,7 @@ internal static partial class RentalTermEvidence
         string token = scale.Groups["scale"].Value;
         decimal multiplier = ScaleOf(token);
         int scaledEnd = end + scale.Length;
+
         if (CountOf(number.Value) is not { } count || count <= 0m || count > decimal.MaxValue / multiplier || count * multiplier != expected
             || !Connected(quote, cue, number.Index, scaledEnd))
             return false;
@@ -235,6 +251,7 @@ internal static partial class RentalTermEvidence
             return currency is null;
         if (currencies.Count != 1 || CurrencyOf(currencies[0].Value) != currency)
             return false;
+
         var stated = currencies[0];
         return string.IsNullOrWhiteSpace(Between(quote, number.Index, scaledEnd, stated.Index, stated.Index + stated.Length));
     }
@@ -251,6 +268,7 @@ internal static partial class RentalTermEvidence
     {
         if (InclusionOutsideRent().IsMatch(quote))
             return false;
+
         bool separate = UtilitySeparate().Matches(quote).Any(value => Connected(quote, cue, value));
         bool included = UtilityIncluded().Matches(quote).Any(value => Connected(quote, cue, value));
         bool partial = UtilityPartial().IsMatch(quote);
@@ -272,9 +290,11 @@ internal static partial class RentalTermEvidence
         {
             // A local value may be before or after the label. Reject a number or modifier from a nearby different term.
             string gap = Between(quote, label.Index, label.Index + label.Length, start, end);
+
             if (Connector().IsMatch(CurrencyName().Replace(gap, string.Empty)))
                 return true;
         }
+
         return false;
     }
 
@@ -308,6 +328,7 @@ internal static partial class RentalTermEvidence
             left--;
         while (right < text.Length && !ClauseBreak(text, right, stopAtComma))
             right++;
+
         return text[left..right];
     }
 
@@ -329,10 +350,12 @@ internal static partial class RentalTermEvidence
             string before = text[..occurrence.Index];
             string after = text[(occurrence.Index + occurrence.Length)..];
             var prefix = AbsenceBefore().Match(before);
+
             if (prefix.Success && (!ambiguousExclusion || prefix.Groups["word"].Value is not ("без" or "without"))
                 || AbsenceAfter().IsMatch(after))
                 return true;
         }
+
         return false;
     }
 
@@ -343,10 +366,13 @@ internal static partial class RentalTermEvidence
     {
         if (AmbiguousNumberSeparator().IsMatch(raw))
             return null;
+
         string number = Space().Replace(raw, string.Empty).Replace(',', '.');
+
         if (decimal.TryParse(number, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out var parsed))
             return parsed;
+
         return number switch
         {
             "один" or "одна" or "одну" or "одного" or "одной" or "месячной" or "bir" or "birta" or "бир" or "one" => 1,

@@ -52,6 +52,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
             return Result.Fail(RegistrationErrors.Invalid("Instagram page size must be 1–50 and the run page limit 1–100."));
         if (limits.MaxItems is < 1 or > PipelineConstants.MaxItemsCap)
             return Result.Fail(RegistrationErrors.Invalid("Instagram posts per run must be 1–2000."));
+
         return Result.Ok();
     }
 

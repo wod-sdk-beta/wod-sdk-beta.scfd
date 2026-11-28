@@ -35,6 +35,7 @@ public sealed class SourceCatalogReprocessingTests
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         var resumed = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [saved], UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
+
         (resumed.Queued, resumed.Refused).Should().Be((1, 0), "turning the entry on makes the post eligible again");
     }
 
@@ -44,7 +45,9 @@ public sealed class SourceCatalogReprocessingTests
         await using var host = await StartAsync();
         var saved = (await host.SaveAsync("fw", Title, Text)).Post.Id;
         var queued = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [saved], UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
+
         queued.Queued.Should().Be(1, "the source was on when the re-run was asked for");
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
 
@@ -68,7 +71,9 @@ public sealed class SourceCatalogReprocessingTests
         var off = (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow();
 
         off.Sampled.Should().Be(0, "the sample leaves out a post a turned-off source supplies");
+
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
+
         (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow().Sampled.Should().Be(1);
     }
 
@@ -78,6 +83,7 @@ public sealed class SourceCatalogReprocessingTests
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
         return saved.Post.Id;
     }
 

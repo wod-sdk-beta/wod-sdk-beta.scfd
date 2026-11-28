@@ -43,9 +43,12 @@ public sealed class GenericStepBroker : IStepBroker
     {
         if (!Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new() { Outcome = FetchOutcome.UnexpectedContent, Message = "The target is not an absolute HTTP URL." };
+
         var destinations = new StepDestinationPolicy(context, readers.OfType<IFetchDestinationPolicy>().FirstOrDefault());
+
         if (!destinations.Allows(uri))
             return new() { Outcome = FetchOutcome.NotApproved, Message = "The target is outside the source's supported public routes." };
+
         var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
         {
             Uri = uri, RobotsPolicy = context.Source.RobotsPolicy, MinDelay = context.Plan.Requirements.MinDelay, DestinationPolicy = destinations,
@@ -69,9 +72,11 @@ public sealed class GenericStepBroker : IStepBroker
             ? key.GetString()! : item.Target;
         ILinkAvailabilityReader? availability = document is null ? null : readers.OfType<ILinkAvailabilityReader>()
             .FirstOrDefault(candidate => candidate.CanCheck(document));
+
         if (response.Outcome == FetchOutcome.Gone && document?.StatusCode is 404 or 410 && availability is not null)
         {
             LinkObservation? missing = await InspectLinkAsync(availability, document, externalKey, context, cancellationToken);
+
             return new()
             {
                 Outcome = missing is null ? FetchOutcome.Unrecognized : FetchOutcome.Gone,
@@ -97,6 +102,7 @@ public sealed class GenericStepBroker : IStepBroker
         if (StepKey == "check" && availability is not null)
         {
             LinkObservation? observation = await InspectLinkAsync(availability, document, externalKey, context, cancellationToken);
+
             return new()
             {
                 Outcome = observation is null ? FetchOutcome.Unrecognized : FetchOutcome.Ok,
@@ -110,9 +116,11 @@ public sealed class GenericStepBroker : IStepBroker
                 Outcome = FetchOutcome.Ok, Usage = usage,
                 Links = [new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = document.StatusCode }],
             };
+
         var parsed = await context.RunOperationAsync("parse-response", async () =>
         {
             var reader = readers.FirstOrDefault(candidate => candidate.CanRead(document));
+
             return reader is null ? null : await reader.ReadAsync(document, cancellationToken);
         }, result => result switch
         {
@@ -121,11 +129,15 @@ public sealed class GenericStepBroker : IStepBroker
             null => new("failed", Input: 1, Message: "No reader recognized this response."),
             _ => new("failed", Input: 1, Message: "The source document could not be parsed."),
         });
+
         if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, Usage = usage, Message = "No generic reader understood the response." };
         if (parsed is not Result<CaptureReadResult>.Success success) return new() { Outcome = FetchOutcome.UnexpectedContent, Usage = usage, Message = "The source document could not be parsed." };
+
         var read = success.Value;
+
         if (read.Captures.Any(capture => capture.Warnings.Contains("render_required")))
             return new() { Outcome = FetchOutcome.RenderRequired, Usage = usage, Message = "The page exposes only a JavaScript shell; no renderer is bound." };
+
         List<StepTarget> FollowUps() => read.Discovered.Where(target => Uri.TryCreate(target.Url, UriKind.Absolute, out var found)
                     && found.IdnHost.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase))
                 .Select(target => new StepTarget
@@ -134,6 +146,7 @@ public sealed class GenericStepBroker : IStepBroker
                     Target = target.Url,
                     Discovery = target.IsListing ? null : target,
                 }).ToList();
+
         var next = StepKey == "enumerate"
             ? await context.RunOperationAsync("paginate", () => Task.FromResult(FollowUps()), targets =>
             {
@@ -142,6 +155,7 @@ public sealed class GenericStepBroker : IStepBroker
                     Message: pages == 0 ? "No continuation pages." : $"{pages} continuation pages found.");
             })
             : FollowUps();
+
         return new()
         {
             Outcome = FetchOutcome.Ok, Usage = usage, Captures = read.Captures,

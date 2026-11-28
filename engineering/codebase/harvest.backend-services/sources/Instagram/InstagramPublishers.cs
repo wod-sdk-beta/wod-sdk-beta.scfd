@@ -10,7 +10,9 @@ public static class InstagramPublishers
     public static bool TryReadSourceProfile(string handle, out string username, out string profile)
     {
         username = profile = string.Empty;
+
         if (IsLegacyDomain(handle) || Normalize([handle]) is not { Count: 1 } names) return false;
+
         username = names[0];
         profile = $"https://www.instagram.com/{username}/";
         return true;
@@ -26,15 +28,19 @@ public static class InstagramPublishers
     {
         if (usernames is null)
             return [];
+
         var normalized = new SortedSet<string>(StringComparer.Ordinal);
         foreach (string? raw in usernames)
         {
             string? username = raw?.Trim().ToLowerInvariant();
+
             if (username is null || !InstagramConfiguration.Username().IsMatch(username)
                 || username is "p" or "reel" or "reels" or "tv" or "explore" or "stories" or "accounts" or "direct" or "about" or "developer")
                 return [];
+
             normalized.Add(username);
         }
+
         return [.. normalized];
     }
 
@@ -42,11 +48,15 @@ public static class InstagramPublishers
     public static bool TryReadProfile(string? value, out string username, out string profile)
     {
         username = profile = string.Empty;
+
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0
             || uri.IdnHost is not ("www.instagram.com" or "instagram.com")) return false;
+
         string[] segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
         if (segments.Length != 1 || Normalize(segments) is not { Count: 1 } names) return false;
+
         username = names[0];
         profile = $"https://{uri.IdnHost}/{username}/";
         return true;

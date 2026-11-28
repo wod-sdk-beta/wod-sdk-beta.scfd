@@ -57,6 +57,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     {
         int? page = PageNumber(document.FinalUrl);
         var results = Property(root, "results");
+
         if (page is not { } current || current != PageNumber(document.RequestUrl)
             || Number(root, "page") != current || results.ValueKind != JsonValueKind.Array)
             return Invalid("Joymee did not identify the requested catalog page.");
@@ -67,11 +68,14 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
                 Url = $"https://{JoymeeSourceAdapter.Host}{JoymeeSourceAdapter.Path}{id}/",
                 ExternalKey = id.ToString(CultureInfo.InvariantCulture),
             }).ToList();
+
         if (results.GetArrayLength() > 0 && found.Count == 0)
             return Invalid("Joymee returned listing results without IDs.");
+
         if (Uri.TryCreate(Text(root, "next"), UriKind.Absolute, out var next) && Safe(next)
             && PageNumber(next) == current + 1)
             found.Add(new() { Url = next.AbsoluteUri, IsListing = true });
+
         return Result<CaptureReadResult>.Ok(new() { Discovered = found, Complete = false });
     }
 
@@ -79,7 +83,9 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     {
         if (Number(root, "id") != id || Text(root, "title") is not { } title)
             return Invalid("Joymee did not identify the requested listing.");
+
         var region = Property(root, "region");
+
         if (Number(root, "status") != Active || Number(root, "deal_type") != LongTermRent
             || Number(root, "property_type") != Apartment || Number(region, "id") != Tashkent)
             return Result<CaptureReadResult>.Ok(new() { Complete = false });
@@ -178,12 +184,14 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         })
             if (Text(detail, key) is { } text)
                 result[label] = text;
+
         return result;
     }
 
     private static (string[] Images, IReadOnlyList<object> Media) ImagesAndMedia(JsonElement root)
     {
         var items = Property(root, "media");
+
         if (items.ValueKind != JsonValueKind.Array)
             return ([], []);
 
@@ -193,6 +201,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         {
             var file = Property(item, "file");
             var url = String(file, "url");
+
             if (!Uri.TryCreate(url, UriKind.Absolute, out var image) || image.Scheme != Uri.UriSchemeHttps
                 || image.IdnHost != "cdn.joymeemedia.uz" || image.UserInfo.Length != 0 || !image.IsDefaultPort)
                 continue;
@@ -205,6 +214,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
                 is_cover = Boolean(item, "is_cover"),
             });
         }
+
         return ([.. images.Distinct(StringComparer.Ordinal)], media);
     }
 
@@ -215,6 +225,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     {
         if (uri.Query.Length != 0 || !uri.AbsolutePath.StartsWith(JoymeeSourceAdapter.Path, StringComparison.Ordinal))
             return null;
+
         var value = uri.AbsolutePath[JoymeeSourceAdapter.Path.Length..].TrimEnd('/');
         return long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0 ? id : null;
     }
@@ -223,16 +234,21 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     {
         if (uri.AbsolutePath != JoymeeSourceAdapter.Path)
             return null;
+
         var parameters = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+
         if (parameters.Length != Filters.Count + 1)
             return null;
+
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int page = 0;
         foreach (var parameter in parameters)
         {
             var parts = parameter.Split('=', 2);
+
             if (parts.Length != 2 || !seen.Add(parts[0]))
                 return null;
+
             if (parts[0] == "page")
             {
                 if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out page) || page < 1)
@@ -241,6 +257,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             else if (!Filters.TryGetValue(parts[0], out var expected) || parts[1] != expected)
                 return null;
         }
+
         return page > 0 ? page : null;
     }
 

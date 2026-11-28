@@ -79,9 +79,13 @@ public sealed class SubscriptionPreviewTests
             new PreviewClauseCount { Clause = "domain:style-fashion", Adds = 1 },
             new PreviewClauseCount { Clause = "topic:fashion-show", Adds = 1 },
             new PreviewClauseCount { Clause = $"except:{Beauty}", Removes = 1 });
+
         var limited = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = 1 }));
+
         limited.Samples.Should().ContainSingle().Which.Clauses.Should().Equal("type:event", "topic:fashion-show");
+
         var none = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = 0 }));
+
         none.Samples.Should().BeEmpty();
         none.Matched.Should().Be(2);
     }
@@ -158,6 +162,7 @@ public sealed class SubscriptionPreviewTests
         {
             Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = group.Id }] },
         })));
+
         groupOnly.Considered.Should().Be(3);
         groupOnly.NoMatch.Should().Be(1);
         groupOnly.Sources.Select(row => row.SourceId).Should().Equal(sourceA);
@@ -166,6 +171,7 @@ public sealed class SubscriptionPreviewTests
         {
             Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = sourceA }] },
         })));
+
         withoutA.Matched.Should().Be(1);
         withoutA.Sources.Should().ContainSingle().Which.SourceId.Should().Be(sourceB);
     }
@@ -248,7 +254,9 @@ public sealed class SubscriptionPreviewTests
 
         preview.Considered.Should().Be(5000);
         preview.Truncated.Should().BeTrue();
+
         var narrow = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = host.Clock.GetUtcNow().AddSeconds(-10) }));
+
         narrow.Considered.Should().Be(10);
         narrow.Truncated.Should().BeFalse();
     }
@@ -317,6 +325,7 @@ public sealed class SubscriptionPreviewTests
                 ContainerId = host.ContainerId, SourceId = host.SourceId,
                 Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
             })).Id;
+
             return host;
         }
 
@@ -341,6 +350,7 @@ public sealed class SubscriptionPreviewTests
             };
             var saved = PostHost.Value(await Posts.SaveCaptureAsync(ContainerId, sourceId, null, capture,
                 Envelope(title, capture.ContentProjection, kind, tags ?? [], titleEn)));
+
             return saved.Post.Id;
         }
 
@@ -358,6 +368,7 @@ public sealed class SubscriptionPreviewTests
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
+
             return (T)(await command.ExecuteScalarAsync())!;
         }
 

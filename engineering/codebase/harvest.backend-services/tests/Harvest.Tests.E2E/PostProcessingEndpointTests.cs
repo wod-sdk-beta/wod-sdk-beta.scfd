@@ -47,6 +47,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         await ExpectAsync(reader, Path(own.ContainerId, otherCapture.Post.Id), HttpStatusCode.NotFound);
 
         var result = (await ResultsAsync(reader, ownPath)).Single();
+
         result.GetProperty("sourceId").GetGuid().Should().Be(own.SourceId);
         result.GetProperty("output").GetProperty("evidence").GetString().Should().Be("own evidence");
         (await ResultsAsync(admin, foreignPath)).Single().GetProperty("sourceId").GetGuid().Should().Be(other.SourceId);
@@ -67,7 +68,9 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var at = DateTimeOffset.UtcNow;
         var sharedCapture = await CaptureAsync(scope.ServiceProvider, shared, at, "Shared evidence source", origin);
         var restrictedCapture = await CaptureAsync(scope.ServiceProvider, restricted, at, "Restricted evidence source", origin);
+
         restrictedCapture.Post.Id.Should().Be(sharedCapture.Post.Id);
+
         await SeedResultAsync(shared, sharedCapture, at, at.AddSeconds(1), "shared evidence");
         await SeedResultAsync(restricted, restrictedCapture, at, at.AddSeconds(2), "restricted evidence");
         using var admin = fixture.CreateClient(HarvestApiFixture.OperatorKey);
@@ -75,6 +78,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var path = Path(pool.Id, sharedCapture.Post.Id);
 
         var permitted = (await ResultsAsync(reader, path)).Single();
+
         permitted.GetProperty("sourceId").GetGuid().Should().Be(shared.SourceId);
         permitted.GetProperty("output").GetProperty("evidence").GetString().Should().Be("shared evidence");
         (await ResultsAsync(admin, path)).Select(result => result.GetProperty("sourceId").GetGuid())
@@ -92,7 +96,9 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var at = DateTimeOffset.UtcNow;
         var firstCapture = await CaptureAsync(scope.ServiceProvider, first, at, "First source", origin);
         var secondCapture = await CaptureAsync(scope.ServiceProvider, second, at, "Second source", origin);
+
         secondCapture.Post.Id.Should().Be(firstCapture.Post.Id);
+
         var firstRun = await SeedResultAsync(first, firstCapture, at, at.AddSeconds(1), "first evidence");
         var secondRun = await SeedResultAsync(second, secondCapture, at, at.AddSeconds(2), "second evidence");
         using var admin = fixture.CreateClient(HarvestApiFixture.OperatorKey);
@@ -113,13 +119,16 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var older = await CaptureAsync(scope.ServiceProvider, lane, at, "Original listing description");
         var olderRun = await SeedResultAsync(lane, older, at, at.AddSeconds(1), "original evidence");
         var current = await CaptureAsync(scope.ServiceProvider, lane, at.AddMinutes(1), "Edited listing description");
+
         current.Post.Id.Should().Be(older.Post.Id);
+
         var currentRun = await SeedResultAsync(lane, current, at.AddMinutes(1), at.AddMinutes(2), "current evidence");
         var pendingRun = await SeedResultAsync(lane, current, at.AddMinutes(3), null, null, "rental-terms@next");
         using var admin = fixture.CreateClient(HarvestApiFixture.OperatorKey);
         var path = Path(lane.ContainerId, current.Post.Id);
 
         var results = await ResultsAsync(admin, path);
+
         results.Select(result => result.GetProperty("runId").GetGuid()).Should().Equal(pendingRun, currentRun, olderRun);
         results.Select(result => result.GetProperty("captureId").GetGuid()).Should()
             .Equal(current.CaptureId!.Value, current.CaptureId.Value, older.CaptureId!.Value);
@@ -130,6 +139,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
 
         (await ResultsAsync(admin, path + "&limit=1")).Single().GetProperty("runId").GetGuid().Should().Be(pendingRun);
         (await ResultsAsync(admin, path + "&limit=100")).Should().HaveCount(3);
+
         await ExpectAsync(admin, path + "&limit=0", HttpStatusCode.BadRequest);
         await ExpectAsync(admin, path + "&limit=101", HttpStatusCode.BadRequest);
     }
@@ -162,6 +172,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var slug = "processing-" + Guid.NewGuid().ToString("N")[..12];
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Processing fixture" })).ValueOrThrow();
         var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).ValueOrThrow();
+
         return await SourceLaneAsync(registry, tenant.Id, container.Id, poolShareable: true);
     }
 
@@ -174,6 +185,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = containerId, SourceId = source.Id })).ValueOrThrow();
+
         return new(tenantId, containerId, source.Id, pipeline.Id, host);
     }
 
@@ -191,6 +203,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
             Title = text, Text = text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
         var posts = services.GetRequiredService<IPostBroker>();
+
         return (await posts.SaveCaptureAsync(lane.ContainerId, lane.SourceId, null, capture, envelope)).ValueOrThrow();
     }
 
@@ -220,6 +233,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         seed.Parameters.AddWithValue("output", NpgsqlDbType.Jsonb,
             evidence is null ? DBNull.Value : JsonSerializer.Serialize(new { schema = "fixture.v1", evidence }));
         (await seed.ExecuteNonQueryAsync()).Should().Be(1);
+
         return runId;
     }
 
@@ -228,6 +242,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
         var configuration = fixture.Host.Services.GetRequiredService<IConfiguration>();
         var connection = new NpgsqlConnection(configuration["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
+
         return connection;
     }
 
@@ -237,18 +252,21 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
     {
         using var response = await admin.PostAsJsonAsync($"/api/tenants/{tenantId}/api-keys",
             new { name = "processing-fixture", scopes = new[] { scope } });
+
         return (await DataAsync(response, HttpStatusCode.Created)).GetProperty("secret").GetString()!;
     }
 
     private static async Task<JsonElement[]> ResultsAsync(HttpClient client, string path)
     {
         using var response = await client.GetAsync(path);
+
         return (await DataAsync(response)).EnumerateArray().ToArray();
     }
 
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     {
         response.StatusCode.Should().Be(expected);
+
         var content = await response.Content.ReadAsStringAsync();
         using var document = JsonDocument.Parse(content);
         return document.RootElement.GetProperty("data").Clone();
@@ -257,6 +275,7 @@ public sealed class PostProcessingEndpointTests(HarvestApiFixture fixture)
     private static async Task ExpectAsync(HttpClient client, string path, HttpStatusCode status)
     {
         using var response = await client.GetAsync(path);
+
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 

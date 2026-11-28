@@ -58,6 +58,7 @@ internal static partial class AnonsEventProjector
             node["offers"] = offer;
         if (free)
             node["isAccessibleForFree"] = true;
+
         return JsonSerializer.SerializeToElement(node);
     }
 
@@ -68,12 +69,15 @@ internal static partial class AnonsEventProjector
     {
         if (raw is null)
             return null;
+
         var offer = new Dictionary<string, object?> { ["@type"] = "Offer" };
+
         if (free)
         {
             offer["price"] = "0";
             return offer;
         }
+
         string text = Currency().Replace(raw, string.Empty).Trim();
         Match range = PriceRange().Match(text);
         Match single = SinglePrice().Match(text);
@@ -93,6 +97,7 @@ internal static partial class AnonsEventProjector
             return null;
         if (Currency().IsMatch(raw))
             offer["priceCurrency"] = "UZS";
+
         return offer;
     }
 
@@ -120,6 +125,7 @@ internal static partial class AnonsEventProjector
             return null;
         if (DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             return raw;
+
         return OffsetDate().IsMatch(raw) && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? raw : null;
     }
 

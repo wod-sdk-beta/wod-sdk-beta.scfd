@@ -17,10 +17,12 @@ internal sealed class ModulePostProcessingBroker(
     {
         if (limit is < 1 or > 100)
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.Validation("The result limit must be between 1 and 100."));
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
         // Serialize membership changes and hold the visible post while reading its derived evidence.
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
+
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM harvest_posts WHERE container_id=@container AND id=@post AND purged_at IS NULL FOR SHARE",
                 cancellationToken, ("container", containerId), ("post", postId)) is null)
@@ -59,7 +61,9 @@ internal sealed class ModulePostProcessingBroker(
                 });
             }
         }
+
         await transaction.CommitAsync(cancellationToken);
+
         return Result<IReadOnlyList<PostProcessingModel>>.Ok(results);
     }
 }

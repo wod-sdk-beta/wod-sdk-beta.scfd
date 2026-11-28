@@ -50,9 +50,11 @@ internal sealed class EntityRow
     internal void AddAlias(string? alias)
     {
         string? name = EntityJson.Clip(alias?.Trim(), 300);
+
         if (string.IsNullOrEmpty(name) || string.Equals(name, Name, StringComparison.OrdinalIgnoreCase)
             || Aliases.Contains(name, StringComparer.OrdinalIgnoreCase) || Aliases.Count >= 20)
             return;
+
         Aliases.Add(name);
         string key = EntityNames.Key(name);
         if (key.Length > 0 && key != NameKey && !AliasKeys.Contains(key))
@@ -136,6 +138,7 @@ internal static class EntityDates
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
+
         string text = value.Trim();
         string[] formats = precision switch
         {
@@ -174,6 +177,7 @@ internal static class EntityJson
     {
         foreach (var key in path)
             node = node is JsonObject json && json.TryGetPropertyValue(key, out var next) ? next : null;
+
         return node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text : null;
     }
 
@@ -182,6 +186,7 @@ internal static class EntityJson
     {
         foreach (var key in path)
             node = node is JsonObject json && json.TryGetPropertyValue(key, out var next) ? next : null;
+
         return node is JsonValue value && value.TryGetValue<decimal>(out var number) ? number : null;
     }
 
@@ -202,6 +207,7 @@ internal static class EntityJson
         {
             if (value is null)
                 continue;
+
             if (!target.TryGetPropertyValue(key, out var existing) || existing is null)
                 target[key] = value.DeepClone();
             else if (existing is JsonObject inner && value is JsonObject incoming)

@@ -18,16 +18,19 @@ public static partial class InstagramCaptureReader
     {
         string? id = InstagramConfiguration.Text(record, "id");
         string? rawUrl = InstagramConfiguration.Text(record, "permalink");
+
         if (id is null || !MediaId().IsMatch(id) || !Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
             || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0
             || uri.IdnHost is not ("www.instagram.com" or "instagram.com") || !Permalink().IsMatch(uri.AbsolutePath))
             return null;
+
         string url = new UriBuilder(uri) { Query = "", Fragment = "" }.Uri.AbsoluteUri;
         string caption = InstagramConfiguration.Text(record, "caption") ?? "";
         string type = InstagramConfiguration.Text(record, "media_type") ?? "UNKNOWN";
         string title = caption.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? $"@{username} · {id}";
         if (title.Length > 240) title = title[..240];
         bool announcement = Announcement().IsMatch(caption) && !Retrospective().IsMatch(caption);
+
         var children = new List<string>();
         var media = new List<CaptureMedia>();
         if (type != "CAROUSEL_ALBUM") AddMedia(record, media);
@@ -40,12 +43,15 @@ public static partial class InstagramCaptureReader
                 AddMedia(child, media);
             }
         if (media.Count == 0) AddMedia(record, media);
+
         string? publishedText = InstagramConfiguration.Text(record, "timestamp");
         DateTimeOffset? published = DateTimeOffset.TryParse(publishedText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
             ? parsed.ToUniversalTime() : null;
+
         // Stable content identity ignores engagement counts and expiring CDN URL signatures.
         string projection = JsonSerializer.Serialize(new { id, username, caption, mediaType = type, children });
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(new { id, username, caption, timestamp = publishedText, permalink = url, media_type = type, children });
+
         var evidence = new
         {
             recordKind = announcement ? "announcement" : "post", username, mediaId = id, requiresReview = true,
@@ -58,6 +64,7 @@ public static partial class InstagramCaptureReader
                 ["url"] = url, ["organizer"] = new { name = "@" + username, url = profileUrl }, ["instagram"] = evidence,
             })
             : JsonSerializer.SerializeToElement(new { reader = "page", title, text = caption, author = "@" + username, instagram = evidence });
+
         return new()
         {
             ExternalKey = "instagram:" + id, Url = url, RequestUrl = profileUrl, FinalUrl = profileUrl,
@@ -77,11 +84,13 @@ public static partial class InstagramCaptureReader
         string? value = InstagramConfiguration.Text(node, "media_url");
         bool thumbnail = value is null;
         value ??= InstagramConfiguration.Text(node, "thumbnail_url");
+
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0
             || !(uri.IdnHost.EndsWith(".cdninstagram.com", StringComparison.OrdinalIgnoreCase) || uri.IdnHost.EndsWith(".fbcdn.net", StringComparison.OrdinalIgnoreCase))
             || uri.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase))
             return;
         if (media.Any(item => item.Url == uri.AbsoluteUri)) return;
+
         media.Add(new() { Url = uri.AbsoluteUri, Kind = !thumbnail && InstagramConfiguration.Text(node, "media_type") == "VIDEO" ? MediaKind.Video : MediaKind.Image, Position = media.Count });
     }
 

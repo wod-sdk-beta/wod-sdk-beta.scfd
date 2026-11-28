@@ -20,6 +20,7 @@ internal static class AfishaEmbeddedData
             if (end < 0)
                 end = stream.Length;
             int colon = Array.IndexOf(stream, (byte)':', offset, end - offset);
+
             if (colon < 0 || colon + 1 == end)
             {
                 offset = end + 1;
@@ -30,28 +31,36 @@ internal static class AfishaEmbeddedData
                 offset = text.End;
                 continue;
             }
+
             try
             {
                 using JsonDocument payload = JsonDocument.Parse(stream.AsMemory(colon + 1, end - colon - 1), new() { MaxDepth = 64 });
+
                 if (FindMaterial(payload.RootElement) is { } material)
                     return material;
             }
             catch (JsonException) { /* Other Flight rows are not JSON data. */ }
+
             offset = end + 1;
         }
+
         return null;
     }
 
     internal static string? Content(IDocument html, JsonElement? material)
     {
         string? value = String(material, "content");
+
         if (value is null || !value.StartsWith('$'))
             return value;
         if (value.StartsWith("$$", StringComparison.Ordinal))
             return value[1..];
+
         string id = value[1..];
+
         if (id.Length == 0 || !id.All(char.IsAsciiHexDigit))
             return null;
+
         byte[] stream = Encoding.UTF8.GetBytes(FlightStream(html));
         int offset = 0;
         while (offset < stream.Length)
@@ -65,6 +74,7 @@ internal static class AfishaEmbeddedData
             {
                 if (Encoding.UTF8.GetString(stream, offset, colon - offset) == id)
                     return Encoding.UTF8.GetString(stream, text.Start, text.End - text.Start);
+
                 offset = text.End;
             }
             else
@@ -82,6 +92,7 @@ internal static class AfishaEmbeddedData
                 offset = end + 1;
             }
         }
+
         return null;
     }
 
@@ -91,8 +102,10 @@ internal static class AfishaEmbeddedData
         foreach (IElement script in html.QuerySelectorAll("script"))
         {
             string source = script.TextContent.Trim().TrimEnd(';');
+
             if (!source.StartsWith(FlightPrefix, StringComparison.Ordinal) || !source.EndsWith(')'))
                 continue;
+
             try
             {
                 using JsonDocument push = JsonDocument.Parse(source[FlightPrefix.Length..^1], new() { MaxDepth = 64 });
@@ -104,17 +117,20 @@ internal static class AfishaEmbeddedData
             }
             catch (JsonException) { /* A future script wrapper must not execute or break ordinary JSON-LD. */ }
         }
+
         return stream.ToString();
     }
 
     private static (int Start, int End)? TextRecord(byte[] stream, int offset)
     {
         int comma = Array.IndexOf(stream, (byte)',', offset);
+
         if (comma < 0 || comma - offset is < 1 or > 8
             || !int.TryParse(Encoding.ASCII.GetString(stream, offset, comma - offset), NumberStyles.HexNumber,
                 CultureInfo.InvariantCulture, out int length)
             || length < 0 || length > stream.Length - comma - 1)
             return null;
+
         // Flight declares UTF-8 byte lengths, not UTF-16 character counts; Russian text differs substantially.
         return (comma + 1, comma + 1 + length);
     }
@@ -126,11 +142,13 @@ internal static class AfishaEmbeddedData
             try
             {
                 using JsonDocument document = JsonDocument.Parse(script.TextContent, new() { MaxDepth = 64 });
+
                 if (FindEvent(document.RootElement) is { } node)
                     return node;
             }
             catch (JsonException) { /* A malformed optional node leaves source dates unknown. */ }
         }
+
         return null;
     }
 
@@ -147,6 +165,7 @@ internal static class AfishaEmbeddedData
             if (node.TryGetProperty("initialData", out JsonElement initial)
                 && String(initial, "@type") == "Material")
                 return initial.Clone();
+
             foreach (JsonProperty property in node.EnumerateObject())
                 if (FindMaterial(property.Value) is { } found)
                     return found;
@@ -155,6 +174,7 @@ internal static class AfishaEmbeddedData
             foreach (JsonElement child in node.EnumerateArray())
                 if (FindMaterial(child) is { } found)
                     return found;
+
         return null;
     }
 
@@ -173,6 +193,7 @@ internal static class AfishaEmbeddedData
             foreach (JsonElement child in node.EnumerateArray())
                 if (FindEvent(child) is { } found)
                     return found;
+
         return null;
     }
 }

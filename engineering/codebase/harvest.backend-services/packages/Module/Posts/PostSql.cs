@@ -11,6 +11,7 @@ internal static class PostSql
         var command = new NpgsqlCommand(sql, connection, transaction);
         foreach (var (name, value) in values)
             command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+
         return command;
     }
 
@@ -18,6 +19,7 @@ internal static class PostSql
     internal static async Task<int> ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, CancellationToken ct, params (string Name, object? Value)[] values)
     {
         await using var command = Command(connection, transaction, sql, values);
+
         return await command.ExecuteNonQueryAsync(ct);
     }
 
@@ -25,6 +27,7 @@ internal static class PostSql
     internal static async Task<object?> ScalarAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, CancellationToken ct, params (string Name, object? Value)[] values)
     {
         await using var command = Command(connection, transaction, sql, values);
+
         return await command.ExecuteScalarAsync(ct);
     }
 

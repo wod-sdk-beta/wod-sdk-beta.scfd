@@ -38,6 +38,7 @@ public sealed class BirBirCaptureReaderTests
     public async Task Read_ShouldRejectAnUnrelatedProduct(string sku)
     {
         var result = await reader.ReadAsync(Document(sku));
+
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 

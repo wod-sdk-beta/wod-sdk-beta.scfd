@@ -48,6 +48,7 @@ public sealed class ModuleHost : IAsyncDisposable
     {
         var host = await CreateAsync(operatorKey: operatorKey);
         await host.Services.MigrateHarvestOnStartupAsync("test");
+
         return host;
     }
 
@@ -59,6 +60,7 @@ public sealed class ModuleHost : IAsyncDisposable
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

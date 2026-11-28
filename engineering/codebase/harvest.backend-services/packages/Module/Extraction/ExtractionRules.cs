@@ -11,30 +11,41 @@ internal static partial class ExtractionRules
     internal static PostDate? Date(string? raw, DateRole role)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
+
         var value = raw.Trim();
         var iso = IsoDate().Match(value);
+
         if (!iso.Success || iso.Length != value.Length) return null;
+
         var year = int.Parse(iso.Groups["year"].Value, CultureInfo.InvariantCulture);
+
         if (year is < 1 or > 9999) return null;
+
         var precision = DatePrecision.Year;
         if (iso.Groups["month"].Success)
         {
             var month = int.Parse(iso.Groups["month"].Value, CultureInfo.InvariantCulture);
+
             if (month is < 1 or > 12) return null;
+
             precision = DatePrecision.Month;
             if (iso.Groups["day"].Success)
             {
                 var day = int.Parse(iso.Groups["day"].Value, CultureInfo.InvariantCulture);
+
                 if (day < 1 || day > DateTime.DaysInMonth(year, month)) return null;
+
                 precision = DatePrecision.Day;
             }
         }
         if (iso.Groups["hour"].Success)
         {
             if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _)) return null;
+
             precision = iso.Groups["second"].Success ? DatePrecision.Second
                 : iso.Groups["minute"].Success ? DatePrecision.Minute : DatePrecision.Hour;
         }
+
         return new PostDate { Role = role, Value = value, Precision = precision, Raw = raw };
     }
 
@@ -50,6 +61,7 @@ internal static partial class ExtractionRules
             var iso = $"{match.Groups["year"].Value}-{match.Groups["month"].Value}-{match.Groups["day"].Value}";
             if (Date(iso, DateRole.Mentioned) is { } date) dates.Add(date with { Raw = match.Value });
         }
+
         return dates.DistinctBy(date => date.Value).ToList();
     }
 
@@ -61,17 +73,22 @@ internal static partial class ExtractionRules
             var rawCurrency = match.Groups["currency"].Value;
             var currency = rawCurrency is "$" || rawCurrency.Equals("USD", StringComparison.OrdinalIgnoreCase) ? "USD"
                 : rawCurrency is "€" || rawCurrency.Equals("EUR", StringComparison.OrdinalIgnoreCase) ? "EUR" : "UZS";
+
             if (!Amount(match.Groups["amount"].Value, out var amount)) continue;
+
             result.Add(new PostPrice { Amount = amount, Currency = currency, Raw = match.Value });
         }
         if (Free().IsMatch(text)) result.Add(new PostPrice { Free = true, Raw = Free().Match(text).Value });
+
         return result;
     }
 
     internal static bool Amount(string? raw, out decimal amount)
     {
         amount = 0;
+
         if (raw is null) return false;
+
         var value = raw.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("\u00a0", string.Empty, StringComparison.Ordinal);
         if (value.Contains(',') && !value.Contains('.'))
         {
@@ -79,6 +96,7 @@ internal static partial class ExtractionRules
             value = fraction is 1 or 2 ? value.Replace(',', '.') : value.Replace(",", string.Empty, StringComparison.Ordinal);
         }
         else if (value.Contains(',') && value.Contains('.')) value = value.Replace(",", string.Empty, StringComparison.Ordinal);
+
         return decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount) && amount >= 0;
     }
 
@@ -106,15 +124,19 @@ internal static partial class ExtractionRules
         var cyrl = text.Count(character => character is >= '\u0400' and <= '\u052f');
         var latn = text.Count(character => char.IsAsciiLetter(character));
         var explicitCode = locale?.Split('-', '_')[0].ToLowerInvariant();
+
         if (explicitCode is "uz" or "ru" or "en")
             return new() { Code = explicitCode, Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 1, Mixed = cyrl > 5 && latn > 5 };
+
         var normalized = text.Normalize(NormalizationForm.FormC).ToLowerInvariant();
+
         if (normalized.IndexOfAny(['ў', 'қ', 'ғ', 'ҳ']) >= 0 || UzbekWords().IsMatch(normalized))
             return new() { Code = "uz", Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 0.8, Mixed = cyrl > 5 && latn > 5 };
         if (cyrl > 0 && cyrl > latn)
             return new() { Code = "ru", Script = "Cyrl", Confidence = 0.6, Mixed = latn > 5 };
         if (EnglishWords().Matches(normalized).Count >= 2)
             return new() { Code = "en", Script = "Latn", Confidence = 0.6, Mixed = cyrl > 5 };
+
         return new() { Code = "und", Script = latn > 0 ? "Latn" : cyrl > 0 ? "Cyrl" : null };
     }
 

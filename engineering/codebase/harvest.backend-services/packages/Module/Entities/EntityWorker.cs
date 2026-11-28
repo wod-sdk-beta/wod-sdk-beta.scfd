@@ -18,9 +18,11 @@ internal sealed class EntityWorker(
     {
         if (!engine.Value.Enabled || !options.CurrentValue.Enabled)
             return;
+
         while (!stoppingToken.IsCancellationRequested)
         {
             int claimed = 0;
+
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -34,6 +36,7 @@ internal sealed class EntityWorker(
             {
                 logger.LogError(error, "Entity resolution tick failed; claimed posts retry after their lease");
             }
+
             if (claimed == 0)
                 await Task.Delay(options.CurrentValue.PollInterval, clock, stoppingToken);
         }

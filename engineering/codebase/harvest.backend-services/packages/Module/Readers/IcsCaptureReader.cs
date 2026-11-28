@@ -19,6 +19,7 @@ public sealed class IcsCaptureReader : ICaptureReader
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document)) return Task.FromResult(ReaderSupport.Invalid("iCalendar"));
+
         var lines = ReaderSupport.Decode(document).Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace("\n ", string.Empty, StringComparison.Ordinal).Replace("\n\t", string.Empty, StringComparison.Ordinal).Split('\n');
         var captures = new List<Capture>();
@@ -34,21 +35,28 @@ public sealed class IcsCaptureReader : ICaptureReader
                 fields = null;
                 continue;
             }
+
             var colon = line.IndexOf(':');
+
             if (fields is null || colon < 0) continue;
+
             var declaration = line[..colon].Split(';');
             var zone = declaration.Skip(1).FirstOrDefault(value => value.StartsWith("TZID=", StringComparison.OrdinalIgnoreCase))?[5..].Trim('"');
             fields.TryAdd(declaration[0], (Unescape(line[(colon + 1)..]), zone));
         }
+
         if (fields is not null || !lines.Any(line => line.Equals("END:VCALENDAR", StringComparison.OrdinalIgnoreCase)))
             return Task.FromResult(ReaderSupport.Invalid("iCalendar"));
+
         return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false }));
     }
 
     private static Capture? ReadEvent(FetchedDocument document, Dictionary<string, (string Value, string? Zone)> fields)
     {
         string? Value(string key) => fields.GetValueOrDefault(key).Value;
+
         if (Value("UID") is not { Length: > 0 } uid) return null;
+
         var start = Date(Value("DTSTART"));
         var end = Date(Value("DTEND"));
         var url = ReaderSupport.Url(document.FinalUrl, Value("URL"))
@@ -76,6 +84,7 @@ public sealed class IcsCaptureReader : ICaptureReader
         if (value is null) return null;
         if (DateTime.TryParseExact(value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
             return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         var utc = value.EndsWith('Z');
         var format = utc ? "yyyyMMdd'T'HHmmss'Z'" : "yyyyMMdd'T'HHmmss";
         return DateTime.TryParseExact(value, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)

@@ -78,11 +78,15 @@ public sealed class OlxPipelineTests
         fetcher.Calls.Where(uri => !uri.AbsolutePath.Contains("/d/", StringComparison.Ordinal)).Should().HaveCount(2);
         Uri.UnescapeDataString(fetcher.Calls.Single(uri => uri.Query.Contains("page=2", StringComparison.Ordinal)).Query)
             .Should().Contain("q=desk").And.Contain("search[filter_float_price:to]=10000000");
+
         IReadOnlyList<PostModel> captured = Value(await posts.ListPostsAsync(container));
+
         captured.Should().HaveCount(2);
         captured.Should().OnlyContain(post => post.Base.Kind == PostKind.Listing);
         captured.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("Ab12", "Cd34");
+
         var delivered = Value(await delivery.PullAsync(subscription));
+
         delivered.Data.Should().HaveCount(2);
         delivered.Data.Should().OnlyContain(item => item.Type == "post.new");
 
@@ -90,24 +94,28 @@ public sealed class OlxPipelineTests
         fetcher.State = "unknown";
         Guid unknown = Value(await runs.StartAsync(pipeline, WorkKind.Check)).Id;
         await Drain(engine, clock);
+
         Value(await runs.GetAsync(unknown)).Failed.Should().Be(2);
         Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().CheckCount == 1);
 
         fetcher.State = "inactive";
         Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkKind.Check)).Id;
         await Drain(engine, clock);
+
         Value(await runs.GetAsync(firstMissing)).Status.Should().Be(RunStatus.Completed);
         Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Suspect);
 
         clock.Advance(TimeSpan.FromHours(7));
         Value(await runs.StartAsync(pipeline, WorkKind.Check));
         await Drain(engine, clock);
+
         Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Gone);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "active";
         Value(await runs.StartAsync(pipeline, WorkKind.Check));
         await Drain(engine, clock);
+
         Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().State == LinkState.Relisted);
     }
 
@@ -116,6 +124,7 @@ public sealed class OlxPipelineTests
         for (int item = 0; item < 30; item++)
         {
             clock.Advance(TimeSpan.FromSeconds(3));
+
             if (!await engine.ProcessNextAsync()) break;
         }
     }
@@ -144,6 +153,7 @@ public sealed class OlxPipelineTests
             else if (State == "unknown") html = "<h1>Unrecognized source layout</h1>";
             else if (State == "inactive") html = "<div data-testid='ad-inactive'>Объявление неактивно</div>";
             else html = "<div data-testid='offer_title'><h4>Desk</h4></div><div data-testid='ad_description'><div>Oak desk</div></div><div data-testid='ad-price-container'><h3>700 USD</h3></div>";
+
             return Task.FromResult(new FetchResponse
             {
                 Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(html) },

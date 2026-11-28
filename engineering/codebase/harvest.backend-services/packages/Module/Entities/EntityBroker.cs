@@ -36,6 +36,7 @@ internal sealed class EntityBroker(
             await transaction.CommitAsync(cancellationToken);
         else
             await transaction.RollbackAsync(cancellationToken);
+
         return outcome is Result<EntityResolveModel>.Success { Value: var resolved } ? Result<EntityResolveModel>.Ok(resolved with { DryRun = dryRun })
             : outcome;
     }
@@ -48,6 +49,7 @@ internal sealed class EntityBroker(
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
         if (!options.CurrentValue.Enabled)
             return Result<int>.Fail(AppErrorFactory.Conflict($"Enable {EntityConstants.SectionName}:Enabled so the worker resolves what a backfill queues."));
+
         return Result<int>.Ok(await EntityStore.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, time.GetUtcNow(),
             cancellationToken));
     }
@@ -59,10 +61,13 @@ internal sealed class EntityBroker(
         var entity = await EntityStore.ReadEntityAsync(connection, null, entityId, cancellationToken);
         for (int hop = 0; entity?.MergedInto is { } into && hop < MaxMergeHops; hop++)
             entity = await EntityStore.ReadEntityAsync(connection, null, into, cancellationToken);
+
         if (entity is null)
             return Result<EntityDetailModel>.Fail(AppErrorFactory.NotFound("Entity not found."));
+
         var occurrences = await EntityStore.ReadOccurrencesAsync(connection, null, entity.Id, cancellationToken);
         var relations = await EntityStore.ReadRelationsAsync(connection, entity.Id, cancellationToken);
+
         return Result<EntityDetailModel>.Ok(new EntityDetailModel
         {
             Entity = Model(entity),
@@ -79,20 +84,28 @@ internal sealed class EntityBroker(
     public async Task<Result<IReadOnlyList<EntitySearchHitModel>>> SearchAsync(EntitySearchRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         string text = request.Query?.Trim() ?? "";
+
         if (text.Length is 0 or > 300)
             return Result<IReadOnlyList<EntitySearchHitModel>>.Fail(AppErrorFactory.Validation("The query must be 1 to 300 characters."));
         if (request.Limit is < 1 or > 100)
             return Result<IReadOnlyList<EntitySearchHitModel>>.Fail(AppErrorFactory.Validation("The limit must be between 1 and 100."));
+
         string? type = request.EntityType?.Trim().ToLowerInvariant();
+
         if (type is not (null or EntityConstants.EventType or EntityConstants.ListingType))
             return Result<IReadOnlyList<EntitySearchHitModel>>.Fail(AppErrorFactory.Validation("The type is event or listing."));
+
         string? domain = request.Domain?.Trim().ToLowerInvariant();
+
         if (domain is not null && !PostExtractionDemand.IsValid(new PostExtractionWant { EntityType = EntityConstants.EventType, Domain = domain }))
             return Result<IReadOnlyList<EntitySearchHitModel>>.Fail(AppErrorFactory.Validation("The domain is a taxonomy key such as style-fashion."));
+
         string key = EntityNames.Key(text);
         IReadOnlyList<EntitySearchHitModel> hits = await EntityStore.SearchAsync(dataSource, key.Length > 0 ? [key] : [], text, type, domain,
             request.Limit, cancellationToken);
+
         return Result<IReadOnlyList<EntitySearchHitModel>>.Ok(hits);
     }
 
@@ -101,9 +114,11 @@ internal sealed class EntityBroker(
     {
         if (fromId == intoId)
             return Result<EntityMergeModel>.Fail(AppErrorFactory.Validation("An entity cannot merge into itself."));
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var pair = await PairAsync(connection, transaction, fromId, intoId, cancellationToken);
+
         if (pair is not Result<(EntityRow, EntityRow)>.Success { Value: var (from, into) })
             return Result<EntityMergeModel>.Fail(((Result<(EntityRow, EntityRow)>.Failure)pair).Error);
         if (from.EntityType != into.EntityType)
@@ -126,8 +141,10 @@ internal sealed class EntityBroker(
                 row.Deleted = true;
                 continue;
             }
+
             moved++;
             var match = resolver.Match(intoRows, new EventSpan(row.Starts, row.Ends, row.Precision, row.Certainty), EntityNames.Year(row.Label));
+
             if (match is { Predicted: false })
             {
                 Fold(row, match, now);
@@ -135,6 +152,7 @@ internal sealed class EntityBroker(
                 row.Deleted = true;
                 continue;
             }
+
             if (match is { Predicted: true })
             {
                 repoint.Add((match.Id, row.Id));
@@ -182,6 +200,7 @@ internal sealed class EntityBroker(
         await EntityEventLog.AppendAsync(connection, transaction,
             [EntityEventLog.Merged(from, into.Id, now), .. EntityEventLog.Diff(intoBefore, into, intoRows, null, now)], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return Result<EntityMergeModel>.Ok(new EntityMergeModel { FromId = from.Id, IntoId = into.Id, Relations = relations, Occurrences = moved });
     }
 
@@ -190,11 +209,14 @@ internal sealed class EntityBroker(
     {
         if (leftId == rightId)
             return Result<EntityKeepApartModel>.Fail(AppErrorFactory.Validation("An entity cannot be kept apart from itself."));
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var pair = await PairAsync(connection, transaction, leftId, rightId, cancellationToken);
+
         if (pair is not Result<(EntityRow, EntityRow)>.Success { Value: var (left, right) })
             return Result<EntityKeepApartModel>.Fail(((Result<(EntityRow, EntityRow)>.Failure)pair).Error);
+
         var now = time.GetUtcNow();
         int created = await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO harvest_entity_keep_apart(container_id,left_entity_id,right_entity_id,created_at)
@@ -206,6 +228,7 @@ internal sealed class EntityBroker(
             await EntityEventLog.AppendAsync(connection, transaction,
                 [EntityEventLog.Split(left, right.Id, now), EntityEventLog.Split(right, left.Id, now)], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return Result<EntityKeepApartModel>.Ok(new EntityKeepApartModel
         {
             LeftId = low, RightId = low == leftId ? rightId : leftId, Created = created > 0,
@@ -244,6 +267,7 @@ internal sealed class EntityBroker(
                 await EntityStore.SettleAsync(dataSource, claim, done: false, retry, error.GetType().Name, cancellationToken);
             }
         }
+
         return claims.Count;
     }
 
@@ -253,21 +277,26 @@ internal sealed class EntityBroker(
         byte[]? expectedHash, CancellationToken ct, EventMatchSuggestion? advice)
     {
         var post = await EntityStore.ReadPostAsync(connection, transaction, postId, ct);
+
         if (post is null || !post.Current)
             return Result<EntityResolveModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
             return Result<EntityResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
+
         await EntityStore.LockAsync(connection, transaction, post.ContainerId, ct);
         var answers = await EntityStore.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
+
         if (answers.Count == 0)
             return Result<EntityResolveModel>.Fail(AppErrorFactory.Conflict(
                 "Extract the post first: its current title and text have no done extraction answer."));
+
         var tags = await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
         IReadOnlyList<PostTagsDomain> domains = tags?.Domains ?? [];
         var resolver = new EntityResolver(connection, transaction, options.CurrentValue, time.GetUtcNow(), advice);
         var outcomes = new List<EntityResolveOutcome>();
         foreach (var answer in answers)
             outcomes.Add(await resolver.ResolveAsync(post, answer, domains, ct));
+
         return Result<EntityResolveModel>.Ok(new EntityResolveModel { PostId = postId, Outcomes = outcomes });
     }
 
@@ -276,15 +305,19 @@ internal sealed class EntityBroker(
     {
         var left = await EntityStore.ReadEntityAsync(connection, transaction, leftId, ct);
         var right = await EntityStore.ReadEntityAsync(connection, transaction, rightId, ct);
+
         if (left is null || right is null)
             return Result<(EntityRow, EntityRow)>.Fail(AppErrorFactory.NotFound("Both entities must exist."));
         if (left.ContainerId != right.ContainerId)
             return Result<(EntityRow, EntityRow)>.Fail(AppErrorFactory.Validation("Both entities must belong to one container."));
+
         await EntityStore.LockAsync(connection, transaction, left.ContainerId, ct);
         left = (await EntityStore.ReadEntityAsync(connection, transaction, leftId, ct))!;
         right = (await EntityStore.ReadEntityAsync(connection, transaction, rightId, ct))!;
+
         if (left.MergedInto is not null || right.MergedInto is not null)
             return Result<(EntityRow, EntityRow)>.Fail(AppErrorFactory.Conflict("A merged entity takes no further merge or split."));
+
         return Result<(EntityRow, EntityRow)>.Ok((left, right));
     }
 

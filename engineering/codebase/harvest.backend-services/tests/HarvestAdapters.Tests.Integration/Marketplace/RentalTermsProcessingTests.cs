@@ -53,6 +53,7 @@ public sealed class RentalTermsProcessingTests
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.Process);
+
         process.ProcessorKeys.Should().Equal(Processor, ICaptureProcessor.DefaultKey);
         process.ProcessorLabels.Should().BeEquivalentTo(new Dictionary<string, string>
         {
@@ -61,8 +62,10 @@ public sealed class RentalTermsProcessingTests
         process.Options.Processor.Should().Be(Processor);
 
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, container.Id, source.Id, "https://rentals.example/listing/one");
+
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
+
         await ExpectTermsAsync(host.Connection, capture);
     }
 
@@ -83,16 +86,19 @@ public sealed class RentalTermsProcessingTests
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var blocked = await runs.StartAsync(pipeline.Id, WorkKind.Process);
+
         blocked.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         host.Chat.Input.Should().BeNull("a source closed to models never reaches the model");
         (await StoredAsync(host.Connection, capture)).Should().BeNull();
 
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
+
         Value(await registry.GetSourceAsync(apartments.SourceId)).AiAllowed.Should().BeTrue("a later setup keeps the source open");
         Value(await registry.GetSourceAsync(imports.SourceId)).AiAllowed.Should().BeFalse("imports keep their consent posture");
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
+
         await ExpectTermsAsync(host.Connection, capture);
     }
 
@@ -118,6 +124,7 @@ public sealed class RentalTermsProcessingTests
             Title = "Apartment", Text = Text, Language = new() { Code = "en" }, Kind = PostKind.Listing,
             Extraction = new() { NormVersion = "fixture", RulesVersion = "fixture" },
         }));
+
         return saved.CaptureId ?? throw new Xunit.Sdk.XunitException("The fixture capture was not stored.");
     }
 
@@ -129,6 +136,7 @@ public sealed class RentalTermsProcessingTests
         while (await engine.ProcessNextAsync())
         {
         }
+
         return Value(await runs.GetAsync(run.Id)).Status;
     }
 
@@ -141,6 +149,7 @@ public sealed class RentalTermsProcessingTests
             """, db);
         command.Parameters.AddWithValue("capture", capture);
         command.Parameters.AddWithValue("processor", ResultKey);
+
         return await command.ExecuteScalarAsync() as string;
     }
 
@@ -169,6 +178,7 @@ public sealed class RentalTermsProcessingTests
         services.AddKeyedSingleton<IChatClient>(Model, chat);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateHarvestOnStartupAsync("rental-terms-fixture");
+
         return new(provider, connection, clock, chat);
     }
 

@@ -94,6 +94,7 @@ public sealed class FetchWireTests
             prefixWireBytes = (int)compressed.Length;
             gzip.Write(Page);
         }
+
         byte[] gzipBody = compressed.ToArray();
         byte[] full = Reply(gzipBody, "gzip");
         byte[] stalled = full[..(full.Length - gzipBody.Length + prefixWireBytes)];
@@ -110,13 +111,16 @@ public sealed class FetchWireTests
         var prefixPolicy = new CatalogPrefixPolicy();
 
         var catalog = await host.Fetcher.FetchAsync(Request(server, "/catalog") with { HtmlPrefixPolicy = prefixPolicy });
+
         catalog.Outcome.Should().Be(FetchOutcome.Ok);
         catalog.Document!.IsBodyPrefix.Should().BeTrue();
         catalog.Document.Body.ToArray().Should().Equal(prefix);
         catalog.Usage.Bytes.Should().Be(prefixWireBytes).And.BeLessThan(gzipBody.Length);
+
         await server.Disconnected.WaitAsync(TimeSpan.FromSeconds(1.5));
 
         var detail = await host.Fetcher.FetchAsync(Request(server, "/detail") with { HtmlPrefixPolicy = prefixPolicy });
+
         detail.Outcome.Should().Be(FetchOutcome.Ok);
         detail.Document!.IsBodyPrefix.Should().BeFalse();
         detail.Document.Body.ToArray().Should().Equal([.. prefix, .. Page]);
@@ -140,6 +144,7 @@ public sealed class FetchWireTests
         using (Stream encoder = encoding == "gzip" ? new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true)
             : new BrotliStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
             encoder.Write(body);
+
         return output.ToArray();
     }
 
@@ -240,11 +245,13 @@ public sealed class FetchWireTests
                     while (!stop.IsCancellationRequested)
                     {
                         int read = await stream.ReadAsync(chunk, stop.Token);
+
                         if (read == 0)
                         {
                             disconnected.TrySetResult();
                             return;
                         }
+
                         head.AddRange(chunk.AsSpan(0, read).ToArray());
                         string text = Encoding.ASCII.GetString([.. head]);
                         int end;

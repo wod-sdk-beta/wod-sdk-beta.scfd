@@ -98,6 +98,7 @@ public sealed class DomtutCaptureReaderTests
 
         (await reader.ReadAsync(Document("<h1>Site updated</h1>", Catalog))).IsSuccess.Should().BeFalse();
         (await reader.ReadAsync(Document("<main class='filter-page new-filter'><filters :mode=\"'plans'\"></filters></main>", Catalog))).IsSuccess.Should().BeFalse();
+
         CaptureReadResult empty = Value(await reader.ReadAsync(Document(
             "<div class='catalog-list'><div class='no-results'>Ничего не найдено</div></div><div class='property-list'>" + DomtutPages.Cards + "</div>", Catalog)));
 

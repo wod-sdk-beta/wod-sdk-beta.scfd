@@ -22,15 +22,24 @@ public sealed class ApiEntitiesBrokerTests
         var (broker, handler) = Broker(new StubHandler(HttpStatusCode.OK, """{"data":{"data":[],"next":"","hasMore":false}}"""));
 
         await broker.SearchAsync(Container, "Неделя моды & co", "event", "style-fashion", 5);
+
         handler.Paths[^1].Should().Be($"/api/entities?containerId={Container}&q=%D0%9D%D0%B5%D0%B4%D0%B5%D0%BB%D1%8F%20%D0%BC%D0%BE%D0%B4%D1%8B%20%26%20co"
             + "&type=event&domain=style-fashion&limit=5");
+
         await broker.ListPostsAsync(Container, entity, 2024, "report", 10, "ab+c/d=");
+
         handler.Paths[^1].Should().Be($"/api/entities/{entity}/posts?containerId={Container}&year=2024&role=report&limit=10&cursor=ab%2Bc%2Fd%3D");
+
         await broker.CalendarAsync(Container, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+
         handler.Paths[^1].Should().Be($"/api/entities/calendar?containerId={Container}&from=2026-01-01&to=2026-12-31");
+
         await broker.PullEventsAsync(Container, limit: 3, domain: "style-fashion");
+
         handler.Paths[^1].Should().Be($"/api/entities/events?containerId={Container}&limit=3&domain=style-fashion");
+
         await broker.GetAsync(Container, entity);
+
         handler.Paths[^1].Should().Be($"/api/entities/{entity}?containerId={Container}");
     }
 

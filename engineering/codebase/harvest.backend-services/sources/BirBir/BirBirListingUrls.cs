@@ -15,11 +15,13 @@ internal static class BirBirListingUrls
 
         var path = url.AbsolutePath.TrimEnd('/');
         var offerPath = path.StartsWith(RussianPath + "/o/", StringComparison.Ordinal) ? RussianPath + "/o/" : UzbekPath + "/o/";
+
         if (!path.StartsWith(offerPath, StringComparison.Ordinal))
             return null;
 
         var slug = path[offerPath.Length..];
         int separator = slug.LastIndexOf('-');
+
         if (separator < 1 || slug.Contains('/'))
             return null;
 

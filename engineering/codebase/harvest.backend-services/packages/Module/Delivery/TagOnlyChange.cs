@@ -37,6 +37,7 @@ internal static class TagOnlyChange
     {
         if (node is not JsonObject post)
             return null;
+
         post.Remove(TagsName);
         post.Remove(ClassificationName);
         if (post[ExtrasName] is JsonObject extras)
@@ -46,6 +47,7 @@ internal static class TagOnlyChange
             if (extras.Count == 0)
                 post.Remove(ExtrasName);
         }
+
         return post;
     }
 }

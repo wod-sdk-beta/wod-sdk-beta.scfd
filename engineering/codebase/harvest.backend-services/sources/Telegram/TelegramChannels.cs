@@ -36,9 +36,11 @@ public static partial class TelegramChannels
     public static bool TryReadHandle(string? handle, out string username)
     {
         username = string.Empty;
+
         if (handle is null || !handle.StartsWith(SourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
             || !Username().IsMatch(handle[SourceConstants.TelegramHandlePrefix.Length..]))
             return false;
+
         username = handle[SourceConstants.TelegramHandlePrefix.Length..];
         return true;
     }
@@ -51,17 +53,22 @@ public static partial class TelegramChannels
     {
         username = string.Empty;
         before = null;
+
         if (url is null || !url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length > 0
             || url.Fragment.Length > 0 || !url.IdnHost.Equals(Host, StringComparison.OrdinalIgnoreCase)
             || PreviewPath().Match(url.AbsolutePath) is not { Success: true } path)
             return false;
+
         string name = path.Groups["name"].Value.ToLowerInvariant();
+
         if (!Username().IsMatch(name))
             return false;
+
         if (url.Query.Length > 0)
         {
             if (BeforeQuery().Match(url.Query) is not { Success: true } query || !long.TryParse(query.Groups["id"].Value, out long id) || id < 1)
                 return false;
+
             before = id;
         }
         username = name;

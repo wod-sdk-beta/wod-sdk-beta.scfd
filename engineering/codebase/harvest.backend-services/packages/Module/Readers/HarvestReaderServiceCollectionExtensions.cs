@@ -29,6 +29,7 @@ public static class HarvestReaderServiceCollectionExtensions
                 services.AddScoped<IStepBroker>(provider => new GenericStepBroker(adapter.Key, step,
                     provider.GetRequiredService<IPageFetcher>(), provider.GetServices<ICaptureReader>()));
         }
+
         return services;
     }
 }

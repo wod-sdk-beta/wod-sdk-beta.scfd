@@ -18,6 +18,7 @@ public sealed class CaptureReaderTests
         var json = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["@type"] = "Event", ["@id"] = id, ["name"] = "Show" });
         var first = await reader.ReadAsync(Document(json, "https://example.com/first", "application/ld+json"));
         var second = await reader.ReadAsync(Document(json, "https://example.com/second", "application/ld+json"));
+
         first.Data().Captures[0].ExternalKey.Should().Be(expected);
         first.Data().Captures[0].ExternalKey.Should().NotBe(second.Data().Captures[0].ExternalKey);
         if (id.StartsWith("_:", StringComparison.Ordinal)) first.Data().Captures[0].OriginKey.Should().BeNull();
@@ -34,7 +35,9 @@ public sealed class CaptureReaderTests
             """, "https://mstar.uz/events/concert");
         var reader = new JsonLdEventReader();
         reader.CanRead(document).Should().BeTrue();
+
         var result = await reader.ReadAsync(document);
+
         result.IsSuccess.Should().BeTrue();
         result.Data().Captures.Should().ContainSingle();
         var capture = result.Data().Captures[0];
@@ -50,6 +53,7 @@ public sealed class CaptureReaderTests
         var reader = new JsonLdEventReader();
         var first = await reader.ReadAsync(Document("""{"@type":"Event","name":"Show","startDate":"2026-11-01","interactionStatistic":{"userInteractionCount":1}}""", contentType: "application/ld+json"));
         var second = await reader.ReadAsync(Document("""{"interactionStatistic":{"userInteractionCount":999},"startDate":"2026-11-01","name":"Show","@type":"Event"}""", contentType: "application/ld+json"));
+
         first.Data().Captures[0].ContentProjection.Should().Be(second.Data().Captures[0].ContentProjection);
     }
 
@@ -61,6 +65,7 @@ public sealed class CaptureReaderTests
         const string two = """{"@type":"Event","name":"Two","startDate":"2026-11-02"}""";
         var first = await reader.ReadAsync(Document($"[{one},{two}]", contentType: "application/ld+json"));
         var second = await reader.ReadAsync(Document($"[{two},{one}]", contentType: "application/ld+json"));
+
         first.Data().Captures.Select(capture => capture.ExternalKey).Should().BeEquivalentTo(second.Data().Captures.Select(capture => capture.ExternalKey));
         first.Data().Captures.Select(capture => capture.ExternalKey).Should().OnlyHaveUniqueItems();
     }
@@ -73,6 +78,7 @@ public sealed class CaptureReaderTests
               <loc>https://voyage.uz/events-sitemap.xml</loc><lastmod>2026-10-27T10:00:00Z</lastmod>
             </sitemap></sitemapindex>
             """, "https://voyage.uz/sitemap.xml", "application/xml"));
+
         result.IsSuccess.Should().BeTrue();
         result.Data().Captures.Should().BeEmpty();
         result.Data().Discovered.Should().ContainSingle();
@@ -86,6 +92,7 @@ public sealed class CaptureReaderTests
         var result = await new SitemapCaptureReader().ReadAsync(Document("""
             <!DOCTYPE urlset [<!ENTITY data SYSTEM "file:///etc/passwd">]><urlset><url><loc>&data;</loc></url></urlset>
             """, contentType: "application/xml"));
+
         result.IsSuccess.Should().BeFalse();
     }
 
@@ -97,6 +104,7 @@ public sealed class CaptureReaderTests
             <title>Выставка</title><description>&lt;p&gt;Вход бесплатный&lt;/p&gt;</description><pubDate>Tue, 27 Oct 2026 10:00:00 GMT</pubDate>
             <enclosure url="https://voyage.uz/a.jpg" type="image/jpeg"/></item></channel></rss>
             """, "https://voyage.uz/feed.xml", "application/rss+xml"));
+
         result.IsSuccess.Should().BeTrue();
         result.Data().Captures[0].ExternalKey.Should().Be("post-17");
         result.Data().Captures[0].Structured[0].GetProperty("text").GetString().Should().Be("Вход бесплатный");
@@ -112,6 +120,7 @@ public sealed class CaptureReaderTests
             <link rel="self" href="https://voyage.uz/api/12"/><link rel="alternate" href="/events/12"/>
             <author><name>Alice</name></author><content type="html">&lt;b&gt;Two&lt;/b&gt; words</content></entry></feed>
             """, "https://voyage.uz/feed", "application/atom+xml"));
+
         result.Data().Captures[0].Url.Should().Be("https://voyage.uz/events/12");
         result.Data().Captures[0].ExternalKey.Should().Be("urn:event:12");
         result.Data().Captures[0].Structured[0].GetProperty("author").GetString().Should().Be("Alice");
@@ -121,6 +130,7 @@ public sealed class CaptureReaderTests
     public async Task Ics_ShouldUnfoldAndPreserveDatePrecisionAndZone()
     {
         var result = await new IcsCaptureReader().ReadAsync(Document("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:show-12\r\nSUMMARY:Very long\r\n  event\r\nDESCRIPTION:Hello\\, world\\nNext line\r\nDTSTART;VALUE=DATE:20261103\r\nDTEND;VALUE=DATE:20261104\r\nURL:https://voyage.uz/event/12\r\nEND:VEVENT\r\nEND:VCALENDAR", contentType: "text/calendar"));
+
         result.IsSuccess.Should().BeTrue();
         var node = result.Data().Captures[0].Structured[0];
         node.GetProperty("name").GetString().Should().Be("Very long event");

@@ -30,15 +30,19 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The document is not public ANONS HTML."));
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (!AnonsUrls.IsArticle(document.FinalUrl))
             return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), Complete = false });
 
         JsonElement? original = AnonsStructuredData.Event(html);
         string title = Clean(html.QuerySelector(".section-container h1, article h1, h1")?.TextContent
             ?? AnonsStructuredData.String(original, "name"));
+
         if (title.Length == 0)
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The ANONS event has no readable title."));
+
         Uri? canonical = AnonsUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         if (canonical is null || !AnonsUrls.IsArticle(canonical))
             canonical = document.FinalUrl;
@@ -90,8 +94,10 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
         {
             string? raw = element.GetAttribute("href") ?? element.GetAttribute("data-url");
             Uri? url = AnonsUrls.Resolve(basis, AnonsUrls.WebUrl(basis, raw));
+
             if (url is null || AnonsUrls.Locale(url) != locale)
                 continue;
+
             if (AnonsUrls.IsArticle(url))
             {
                 string identity = AnonsUrls.Identity(url);
@@ -105,6 +111,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
                     listings.TryAdd(listing, new DiscoveredUrl { Url = listing, IsListing = true });
             }
         }
+
         return [.. articles.Values, .. listings.Values];
     }
 
@@ -126,6 +133,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
             if (label.Length > 0 && value.Length > 0)
                 fields.TryAdd(label, value);
         }
+
         return fields;
     }
 
@@ -149,6 +157,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
         if (original is { } node && node.TryGetProperty("image", out JsonElement image))
             raw.Add(image.ValueKind == JsonValueKind.String ? image.GetString()
                 : AnonsStructuredData.String(image, "url") ?? AnonsStructuredData.String(image, "contentUrl"));
+
         return raw.Select(value => AnonsUrls.WebUrl(basis, value)).Where(value => value is not null).Cast<string>()
             .Distinct(StringComparer.Ordinal).Select((url, index) => new CaptureMedia { Url = url, Kind = MediaKind.Image, Position = index }).ToArray();
     }
@@ -161,6 +170,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader
             try { encoding = Encoding.GetEncoding(document.Charset.Trim('"', '\'')); }
             catch (ArgumentException) { /* Unknown character sets fall back to UTF-8. */ }
         }
+
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 

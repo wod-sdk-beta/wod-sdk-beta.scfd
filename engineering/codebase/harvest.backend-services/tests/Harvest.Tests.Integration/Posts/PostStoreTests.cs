@@ -47,6 +47,7 @@ public sealed class PostStoreTests
                     ["source"] = System.Text.Json.JsonSerializer.SerializeToElement(new { schema = "fixture.v1", fields = new { sourceOnly = true } }),
                 },
             }));
+
         saved.Post.Links.Single().LastCheckedAtUtc.Should().BeNull();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var observation = new LinkObservation
@@ -90,7 +91,9 @@ public sealed class PostStoreTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event")).Should().Be(1);
         (await host.ScalarAsync<byte[]>("SELECT body_inline FROM harvest_captures")).Should().Equal(capture.Body.ToArray());
+
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
+
         page.Data.Should().ContainSingle(); page.Data[0].Revision.Should().Be(1);
     }
 
@@ -110,6 +113,7 @@ public sealed class PostStoreTests
             firstCopy, Envelope("Masterclass", text)));
         var another = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             secondCopy, Envelope("Masterclass", text)));
+
         duplicate.Post.Links.Single().Duplicate.Should().Be(new PostDuplicateModel(original.LinkId,
             original.Post.Id, primary.Url, "exact", 1f));
         another.Post.Links.Single().Duplicate.Should().Be(duplicate.Post.Links.Single().Duplicate);
@@ -117,7 +121,9 @@ public sealed class PostStoreTests
         var edit = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             primary with { CapturedAtUtc = primary.CapturedAtUtc.AddMinutes(1), ContentProjection = newText },
             Envelope("Poetry evening", newText)));
+
         edit.Post.Links.Single().Duplicate.Should().BeNull();
+
         var reread = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, duplicate.Post.Id));
         var secondReread = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, another.Post.Id));
         var grouped = new[] { reread.Links.Single().Duplicate, secondReread.Links.Single().Duplicate };
@@ -137,12 +143,14 @@ public sealed class PostStoreTests
         var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, post, reading));
         var alias = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             post with { ExternalKey = "same-external-url" }, reading));
+
         alias.Post.Id.Should().Be(original.Post.Id);
         alias.Post.Links.Should().OnlyContain(link => link.Duplicate == null);
 
         var other = Capture(host, "second-media", text) with { OriginKey = "https://example.com/post/two" };
         var differentMedia = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, other,
             reading with { Media = [new() { Kind = MediaKind.Image, Url = "https://example.com/media/two.jpg" }] }));
+
         differentMedia.Post.Id.Should().NotBe(original.Post.Id);
         differentMedia.Post.Links.Single().Duplicate.Should().BeNull();
     }
@@ -202,12 +210,15 @@ public sealed class PostStoreTests
         var missing = new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
 
         var suspect = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId, missing));
+
         suspect.State.Should().Be(PostState.Suspect);
         host.Clock.Advance(TimeSpan.FromHours(6));
         var gone = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId, missing));
+
         gone.State.Should().Be(PostState.Gone);
         host.Clock.Advance(TimeSpan.FromHours(6));
         var restored = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Delete me", capture.ContentProjection)));
+
         restored.Changed.Should().BeFalse(); restored.Post.Id.Should().Be(original.Post.Id);
         restored.Post.State.Should().Be(PostState.Live); restored.Post.Links[0].State.Should().Be(LinkState.Relisted);
     }
@@ -221,6 +232,7 @@ public sealed class PostStoreTests
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, capture, Envelope("Feed", capture.ContentProjection)));
         var post = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source,
             new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+
         post.State.Should().Be(PostState.Live); post.Links[0].State.Should().Be(LinkState.Live);
     }
 
@@ -233,13 +245,16 @@ public sealed class PostStoreTests
         var second = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             Capture(host, "two", "Second event"), Envelope("Second", "Second event")));
         var merge = PostHost.Value(await host.Posts.MergeAsync(host.ContainerId, first.Post.Id, second.Post.Id));
+
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, first.Post.Id)).Links.Should().HaveCount(2);
 
         PostHost.Value(await host.Posts.UnmergeAsync(host.ContainerId, merge.Id)).Undone.Should().BeTrue();
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, first.Post.Id)).Links.Should().ContainSingle();
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, second.Post.Id)).Links.Should().ContainSingle();
+
         var changed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
             Capture(host, "two", "First event"), Envelope("First", "First event")));
+
         changed.Post.Id.Should().Be(second.Post.Id);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_post_keep_apart")).Should().Be(1);
     }
@@ -250,6 +265,7 @@ public sealed class PostStoreTests
         await using var host = await PostHost.StartAsync();
         var capture = Capture(host, "private", "Scoped post");
         var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, Envelope("Scoped", capture.ContentProjection)));
+
         (await host.Posts.GetPostAsync(Guid.NewGuid(), post.Post.Id)).Should().BeOfType<WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostModel>.Failure>();
     }
 

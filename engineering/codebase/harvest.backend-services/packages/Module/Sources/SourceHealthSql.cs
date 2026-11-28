@@ -38,6 +38,7 @@ internal static class SourceHealthSql
                 reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
                 reader.IsDBNull(6) ? null : reader.GetString(6),
                 reader.GetInt32(7));
+
         return states;
     }
 
@@ -64,6 +65,7 @@ internal static class SourceHealthSql
                 Outcome = SnakeCaseEnum<FetchOutcome>.Parse(reader.GetString(2)),
                 Message = reader.IsDBNull(3) ? null : reader.GetString(3),
             };
+
         return refusals;
     }
 }

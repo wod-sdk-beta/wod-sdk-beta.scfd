@@ -15,12 +15,14 @@ public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> optio
     {
         if (origin.Scheme != "https")
             throw new FetchTransportUnavailableException("Account sessions require an HTTPS source origin.");
+
         lock (gate)
         {
             if (options.Value.Sessions is null || options.Value.Sessions.Any(session => session is null))
                 throw new FetchTransportUnavailableException("Account-session settings are missing.");
             if (options.Value.Sessions.Select(session => session.Id).Distinct(StringComparer.Ordinal).Count() != options.Value.Sessions.Count)
                 throw new FetchTransportUnavailableException("Account-session identifiers must be unique.");
+
             List<AccountSessionOptions> candidates = options.Value.Sessions
                 .Where(session => allowedIds.Contains(session.Id, StringComparer.Ordinal)
                     && session.ExpiresAtUtc > clock.GetUtcNow()
@@ -35,8 +37,10 @@ public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> optio
                     entry = Create(session, origin);
                     sessions.Add(session.Id, entry);
                 }
+
                 if (entry.Busy)
                     continue;
+
                 entry.Busy = true;
                 next = (next + offset + 1) % candidates.Count;
                 return new AccountSessionLease(entry.Cookies, session.ExpiresAtUtc, () => Release(entry));
@@ -49,7 +53,9 @@ public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> optio
     {
         if (string.IsNullOrWhiteSpace(session.Id) || session.Id.Length > 80 || session.Cookies is null || session.Cookies.Count is 0 or > 100)
             throw new FetchTransportUnavailableException("Account-session settings are incomplete.");
+
         var jar = new CookieContainer(100, 100, 16_384);
+
         try
         {
             foreach (SessionCookieOptions configured in session.Cookies)
@@ -57,6 +63,7 @@ public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> optio
                 if (configured is null || string.IsNullOrWhiteSpace(configured.Name) || string.IsNullOrEmpty(configured.Value)
                     || string.IsNullOrEmpty(configured.Path) || !configured.Path.StartsWith('/') || configured.Value.Length > 16_384)
                     throw new CookieException();
+
                 jar.Add(origin, new Cookie(configured.Name, configured.Value, configured.Path)
                 {
                     Secure = true,
@@ -68,6 +75,7 @@ public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> optio
         {
             throw new FetchTransportUnavailableException("Account-session cookies are invalid.");
         }
+
         return new Entry(jar);
     }
 

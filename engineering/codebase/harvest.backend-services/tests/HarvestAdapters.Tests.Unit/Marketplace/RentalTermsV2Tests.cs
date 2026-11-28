@@ -91,6 +91,7 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(evidence, Money(amount, currency)))));
         var result = await Process(model, Input(description));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
         result.Retryable.Should().BeFalse();
@@ -147,6 +148,7 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(quote, Money(amount, "UZS")))));
         var result = await Process(model, Input(quote + "."));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         Value(result.Output!.Value, "deposit").GetProperty("amount").GetDecimal().Should().Be(amount);
     }
@@ -159,6 +161,7 @@ public sealed class RentalTermsV2Tests
         {
             var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(text, Money(amount, "USD")))));
             var result = await Process(model, Input(text));
+
             result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         }
     }
@@ -175,6 +178,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(deposit: Term("present",
             Claim(evidence, new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null }))));
         var result = await Process(model, Input(description));
+
         result.StepResult.Outcome.Should().Be(valid ? FetchOutcome.Ok : FetchOutcome.UnexpectedContent);
         if (valid)
         {
@@ -192,6 +196,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(advanceRent: Term("present", Claim("Предоплата обязательна",
             new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null, duration = (object?)null }))));
         var result = await Process(model, Input(text));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         Value(result.Output!.Value, "advanceRent").GetProperty("duration").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -205,6 +210,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(minimumStay: Term("present",
             Claim(evidence ?? description, new { count, unit }))));
         var result = await Process(model, Input(description));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         Value(result.Output!.Value, "minimumStay").GetProperty("unit").GetString().Should().Be(unit);
     }
@@ -216,6 +222,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(
             minimumStay: Term("present", Claim("Минимум 3-5 ночей", new { count = 5, unit = "night" }))));
         var result = await Process(model, Input(text));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
     }
@@ -226,6 +233,7 @@ public sealed class RentalTermsV2Tests
         const string text = "Аренда без коммунальных платежей.";
         var model = new ScriptedRunner(Answer(utilities: Term("absent", Claim("без коммунальных платежей", null))));
         var result = await Process(model, Input(text));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
     }
@@ -239,6 +247,7 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(evidence, new { billing = "included" }))));
         var result = await Process(model, Input(description));
+
         result.StepResult.Outcome.Should().Be(valid ? FetchOutcome.Ok : FetchOutcome.UnexpectedContent);
     }
 
@@ -280,6 +289,7 @@ public sealed class RentalTermsV2Tests
         const string text = "Залог не нужен.";
         var waived = await Process(new ScriptedRunner(Answer(deposit: Term("absent", Claim("Залог не нужен", null)))), Input(text));
         var invalid = await Process(new ScriptedRunner("{}"), Input(text));
+
         waived.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         Field(waived.Output!.Value, "deposit").GetProperty("status").GetString().Should().Be("absent");
         invalid.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
@@ -292,6 +302,7 @@ public sealed class RentalTermsV2Tests
         const string text = "Depozit olinmaydi.";
         var model = new ScriptedRunner(Answer(deposit: Term("absent", Claim("Depozit olinmaydi", null))));
         var result = await Process(model, Input(text));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         Field(result.Output!.Value, "deposit").GetProperty("status").GetString().Should().Be("absent");
     }
@@ -301,12 +312,14 @@ public sealed class RentalTermsV2Tests
     {
         var unused = new ScriptedRunner(Answer());
         var blank = await Process(unused, Input(" "));
+
         blank.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         unused.Requests.Should().BeEmpty();
         blank.Output!.Value.GetProperty("inferences").GetArrayLength().Should().Be(0);
         Field(blank.Output.Value, "deposit").GetProperty("status").GetString().Should().Be("unknown");
 
         var unpinned = await Process(new ScriptedRunner(Answer(), promptVersion: PromptVersion + 1), Input("Toshkent."));
+
         unpinned.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         unpinned.Output.Should().BeNull();
     }
@@ -316,6 +329,7 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer());
         var result = await Process(model, Input("Toshkent."), new ScriptedPrompts(PromptVersion - 1));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         result.Output.Should().BeNull();
         result.Retryable.Should().BeTrue();
@@ -350,6 +364,7 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer());
         var result = await Process(model, Input("Toshkent."), new ScriptedPrompts(keepOutputs: true));
+
         result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         model.Requests.Should().BeEmpty();
     }
@@ -406,6 +421,7 @@ public sealed class RentalTermsV2Tests
     {
         await using var host = BuildHost(model, prompts ?? new ScriptedPrompts(), budget);
         await using var scope = host.CreateAsyncScope();
+
         return await scope.ServiceProvider.GetRequiredKeyedService<ICaptureProcessor>(RentalTermsDefinition.ProcessorKey).ProcessAsync(input);
     }
 

@@ -33,10 +33,12 @@ public sealed class SourceCatalogGateTests
         var engine = scope.ServiceProvider.GetRequiredService<HarvestEngine>();
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
+
         (await engine.QueueDueAsync()).Should().Be(0, "an off source is never a candidate");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_runs")).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
+
         (await engine.QueueDueAsync()).Should().Be(1, "turning on resumes the schedule as it was");
     }
 
@@ -50,7 +52,9 @@ public sealed class SourceCatalogGateTests
         await CatalogSql.TurnOffAsync(host.ConnectionString, await SourceOfAsync(scope, registration.PipelineId));
 
         var started = await runs.StartAsync(registration.PipelineId, WorkKind.Discover);
+
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true)).State.Should().Be(PipelineState.Paused, "a pause is never refused");
+
         var resumed = await runs.SetPausedAsync(registration.PipelineId, false);
 
         foreach (var refusal in new[] { started.Should().BeOfType<Result<RunModel>.Failure>().Subject.Error, resumed.Should().BeOfType<Result<PipelineModel>.Failure>().Subject.Error })
@@ -78,7 +82,9 @@ public sealed class SourceCatalogGateTests
 
         host.Fetcher.Calls.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_work_item WHERE state='queued'")).Should().Be(1);
+
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
+
         (await host.ProcessAsync()).Should().BeTrue();
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml");
     }
@@ -91,7 +97,9 @@ public sealed class SourceCatalogGateTests
         using var scope = host.Services.CreateScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var source = await SourceOfAsync(scope, registration.PipelineId);
+
         EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "one"), EnvelopeOf("One"))).Created.Should().BeTrue();
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
         var refused = await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "two"), EnvelopeOf("Two"));
@@ -99,7 +107,9 @@ public sealed class SourceCatalogGateTests
         refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Subject.Error.Message.Should().StartWith(SourceCatalogConstants.TurnedOffReason);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_posts")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_captures")).Should().Be(1);
+
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
+
         EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "two"), EnvelopeOf("Two"))).Created.Should().BeTrue();
     }
 
@@ -112,6 +122,7 @@ public sealed class SourceCatalogGateTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var overview = scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
         var source = await SourceOfAsync(scope, registration.PipelineId);
+
         EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().ContainSingle(item => item.SourceId == source && item.CatalogKey == null);
         EngineHost.Data(await registry.GetSourceAsync(source)).Should().Match<SourceModel>(model => model.TurnedOn && model.CatalogKey == null);
 
@@ -120,11 +131,14 @@ public sealed class SourceCatalogGateTests
         EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().BeEmpty("the Sources page lists turned-on sources only");
         EngineHost.Data(await registry.GetSourceAsync(source)).Should().Match<SourceModel>(model => !model.TurnedOn && model.CatalogKey == CatalogSql.Key);
         EngineHost.Data(await registry.ListSourcesAsync(registration.ContainerId)).Should().ContainSingle(model => model.Id == source && !model.TurnedOn);
+
         var sections = EngineHost.Data(await registry.ListPipelinesAsync(registration.ContainerId));
+
         sections.Should().HaveCount(1, "the pipelines stay");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         var back = EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().ContainSingle().Subject;
+
         back.CatalogKey.Should().Be(CatalogSql.Key);
     }
 
@@ -150,7 +164,9 @@ public sealed class SourceCatalogGateTests
         var broker = scope.ServiceProvider.GetRequiredService<SourceCatalogBroker>();
 
         var off = EngineHost.Data(await broker.SwitchAsync(CatalogSql.Key, false, "subject-1"));
+
         (await SnapshotAsync(host, registry, registration.PipelineId, source)).Should().Be(before, "turning off changes no row");
+
         var on = EngineHost.Data(await broker.SwitchAsync(CatalogSql.Key, true, "subject-2"));
 
         off.State.Should().Be(CatalogState.Off);
@@ -181,6 +197,7 @@ public sealed class SourceCatalogGateTests
             SELECT (SELECT count(*) FROM harvest_sources) || ',' || (SELECT count(*) FROM harvest_pipelines) || ',' || (SELECT count(*) FROM harvest_posts)
                 || ',' || (SELECT count(*) FROM harvest_runs) || ',' || (SELECT count(*) FROM harvest_schedules)
             """);
+
         return new Snapshot(source.ModelProcessing, source.State, pipeline.State, pipeline.PauseReason,
             string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Kind}/{schedule.Enabled}/{schedule.Every}/{schedule.Mode}")), counts);
     }

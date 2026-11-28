@@ -19,10 +19,13 @@ public sealed class PageCaptureReader : ICaptureReader
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document)) return Task.FromResult(ReaderSupport.Invalid("HTML"));
+
         var html = ReaderSupport.Html(ReaderSupport.Decode(document));
+
         string? Meta(string property) => html.QuerySelectorAll("meta")
             .FirstOrDefault(element => element.GetAttribute("property")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true
                 || element.GetAttribute("name")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true)?.GetAttribute("content");
+
         var canonical = ReaderSupport.Url(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         var url = canonical ?? document.FinalUrl.AbsoluteUri;
         var title = ReaderSupport.Text(Meta("og:title") ?? html.QuerySelector("h1")?.TextContent ?? html.Title);

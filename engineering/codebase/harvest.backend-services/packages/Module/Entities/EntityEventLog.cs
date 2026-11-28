@@ -64,6 +64,7 @@ internal static class EntityEventLog
         foreach (var row in live)
         {
             var now = Model(row);
+
             if (!known.TryGetValue(row.Id, out var old))
             {
                 if (!now.Predicted)
@@ -73,6 +74,7 @@ internal static class EntityEventLog
                         replaces: withdrawn.TryDequeue(out var replaced) ? replaced.Id : null));
                 continue;
             }
+
             var changes = Changes(old, now);
             if (old.Predicted && !now.Predicted)
                 events.Add(Event(EntityEventTypes.OccurrenceConfirmed, entity, postId, at, now, old, changes));
@@ -94,6 +96,7 @@ internal static class EntityEventLog
             if (changed.Count > 0)
                 events.Add(Event(EntityEventTypes.EntityChanged, entity, postId, at, changes: changed));
         }
+
         return events;
     }
 
@@ -130,6 +133,7 @@ internal static class EntityEventLog
     {
         if (place is null)
             return null;
+
         var model = new OccurrencePlaceModel
         {
             Venue = EntityJson.Text(place, "venue"), City = EntityJson.Text(place, "city"), Country = EntityJson.Text(place, "country"),
@@ -147,6 +151,7 @@ internal static class EntityEventLog
             changes.Add("status");
         if (old.Place != now.Place)
             changes.Add("place");
+
         return changes;
     }
 
@@ -169,6 +174,7 @@ internal static class EntityEventLog
             payload["relatedEntityId"] = relatedId.ToString("D");
         if (replaces is { } replacedId)
             payload["replacesOccurrenceId"] = replacedId.ToString("D");
+
         return new EntityEventRow(Guid.CreateVersion7(at), type, entity.ContainerId, entity.Id, entity.EntityType, entity.PrimaryDomain,
             occurrence?.Id, postId, at, payload);
     }

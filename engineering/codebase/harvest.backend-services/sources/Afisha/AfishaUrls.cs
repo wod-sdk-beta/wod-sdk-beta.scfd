@@ -30,6 +30,7 @@ internal static partial class AfishaUrls
             || uri.Scheme is not ("http" or "https") || !uri.IsDefaultPort || !string.IsNullOrEmpty(uri.UserInfo)
             || !IsHost(uri.IdnHost))
             return null;
+
         return new UriBuilder(uri) { Fragment = string.Empty }.Uri;
     }
 
@@ -45,6 +46,7 @@ internal static partial class AfishaUrls
     {
         if (!IsHost(uri.IdnHost))
             return null;
+
         Match match = CategoryPath().Match(uri.AbsolutePath);
         return match.Success && Sections.ContainsKey(match.Groups[1].Value) ? match.Groups[1].Value : null;
     }

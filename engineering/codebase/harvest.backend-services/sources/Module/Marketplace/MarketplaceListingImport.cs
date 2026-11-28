@@ -30,6 +30,7 @@ public sealed class MarketplaceListingImporter(
         MarketplaceListingImport item, CancellationToken cancellationToken)
     {
         var search = profile.Searches.SingleOrDefault(search => search.Key == searchKey && search.Site.ImportOnly);
+
         if (search is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("No marketplace import matches this search."));
         if (!Uri.TryCreate(item.Url, UriKind.Absolute, out var url) || !IsHttps(url)
@@ -38,6 +39,7 @@ public sealed class MarketplaceListingImporter(
 
         var externalId = item.ExternalId?.Trim();
         var title = item.Title?.Trim();
+
         if (externalId is not { Length: > 0 and <= 128 } || title is not { Length: > 0 and <= 500 })
             return Invalid("A marketplace listing requires its original ID and a title.");
         if (item.Description?.Length > 24000 || item.PriceText?.Length > 128 || item.City?.Length > 256
@@ -51,17 +53,23 @@ public sealed class MarketplaceListingImporter(
             return Invalid("Use the original Domtut listing URL.");
 
         var images = item.ImageUrls ?? [];
+
         if (images.Count > 30 || images.Any(image => !IsListingImage(search.Site, image)))
             return Invalid("Use up to 30 HTTPS image URLs hosted by the marketplace.");
+
         var attributes = item.Attributes ?? new Dictionary<string, string>();
+
         if (attributes.Count > 40 || attributes.Any(pair => pair.Key.Length > 100 || pair.Value is null || pair.Value.Length > 500))
             return Invalid("A marketplace listing exceeds the allowed attribute count or length.");
 
         var status = await provisioner.ReadAsync(profile, cancellationToken);
+
         if (status is Result<MarketplaceStatus>.Failure failure)
             return Result<CaptureSaveResult>.Fail(failure.Error);
+
         var registration = ((Result<MarketplaceStatus>.Success)status).Value;
         var target = registration.Searches.Single(row => row.Key == searchKey);
+
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
         if (await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var registered }
@@ -104,6 +112,7 @@ public sealed class MarketplaceListingImporter(
             Extras = new Dictionary<string, JsonElement> { ["source"] = source },
             Extraction = new() { NormVersion = "marketplace-import@1", RulesVersion = "marketplace-import@1" },
         };
+
         return await posts.SaveCaptureAsync(registration.ContainerId, pipeline.SourceId, null, capture, envelope, cancellationToken);
     }
 

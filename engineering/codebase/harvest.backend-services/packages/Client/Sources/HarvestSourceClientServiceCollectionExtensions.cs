@@ -13,6 +13,7 @@ public static class HarvestSourceClientServiceCollectionExtensions
     public static IServiceCollection AddHarvestSourceClient(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         services.AddHttpClient<ISourceOverviewBroker, ApiSourceOverviewBroker>(HarvestHttp.Configure).WithCredentials();
         return services;
     }

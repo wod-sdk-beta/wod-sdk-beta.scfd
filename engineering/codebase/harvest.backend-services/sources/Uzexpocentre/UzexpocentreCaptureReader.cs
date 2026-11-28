@@ -29,10 +29,13 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
             return Failure("The document is not the public Uzexpocentre exhibition calendar.");
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
         IElement? content = html.QuerySelector(".content");
+
         if (content is null)
             return Failure("The exhibition calendar content is missing.");
+
         string canonical = new UriBuilder(document.FinalUrl) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
         var captures = new List<Capture>();
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -43,9 +46,12 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
             {
                 if (row.Length < 5 || !RowNumber().IsMatch(Clean(row[0]?.TextContent)))
                     continue;
+
                 string title = Clean(row[1]?.TextContent);
+
                 if (title.Length == 0)
                     continue;
+
                 string organizer = Clean(row[2]?.TextContent);
                 var (organizerName, organizerUrl) = Organizer(row[2], organizer, document.FinalUrl);
                 string rawDate = Clean(row[3]?.TextContent);
@@ -97,6 +103,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
                 });
             }
         }
+
         return captures.Count == 0 ? Failure("No readable exhibition rows were found.")
             : Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false });
     }
@@ -123,9 +130,12 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
         for (IElement? element = table.PreviousElementSibling; element is not null; element = element.PreviousElementSibling)
         {
             if (element.LocalName == "table") break;
+
             Match year = Year().Match(Clean(element.TextContent));
+
             if (year.Success) return int.Parse(year.Value, CultureInfo.InvariantCulture);
         }
+
         return null;
     }
 
@@ -145,7 +155,9 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
             foreach (IElement cell in row.Children.Where(child => child.LocalName is "td" or "th"))
             {
                 while (index < cells.Length && cells[index] is not null) index++;
+
                 if (index >= cells.Length) break;
+
                 int span = int.TryParse(cell.GetAttribute("colspan"), out int columns) ? Math.Clamp(columns, 1, 5) : 1;
                 int rowSpan = int.TryParse(cell.GetAttribute("rowspan"), out int rows) ? Math.Clamp(rows, 1, 500) : 1;
                 for (int offset = 0; offset < span && index + offset < cells.Length; offset++)
@@ -162,12 +174,16 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
     private static (string? Start, string? End) Dates(string raw, int? year)
     {
         if (year is null) return (null, null);
+
         Match match = DottedRange().Match(raw.Replace(" ", string.Empty, StringComparison.Ordinal));
+
         if (!match.Success) return (null, null);
+
         int firstDay = int.Parse(match.Groups["first"].Value, CultureInfo.InvariantCulture);
         int lastDay = match.Groups["last"].Success ? int.Parse(match.Groups["last"].Value, CultureInfo.InvariantCulture) : firstDay;
         int month = int.Parse(match.Groups["month"].Value, CultureInfo.InvariantCulture);
         int firstMonth = match.Groups["firstMonth"].Success ? int.Parse(match.Groups["firstMonth"].Value, CultureInfo.InvariantCulture) : month;
+
         try
         {
             var start = new DateOnly(year.Value, firstMonth, firstDay);

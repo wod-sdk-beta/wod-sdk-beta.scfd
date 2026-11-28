@@ -22,13 +22,16 @@ internal sealed class HarvestWorker(
     {
         if (!options.Value.Enabled)
             return;
+
         Task? shared = null;
         var parallel = new List<Task>();
+
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
                 bool claimed = false;
+
                 try
                 {
                     await using AsyncServiceScope scope = scopes.CreateAsyncScope();
@@ -56,6 +59,7 @@ internal sealed class HarvestWorker(
                 {
                     logger.LogError(error, "Harvest queue tick failed; expired work remains recoverable");
                 }
+
                 // A finished claim is dropped here, so the wait below never hands the finished task to WhenAny, which would
                 // return at once and make an idle worker re-query the queue with no poll interval.
                 if (shared is { IsCompleted: true })
@@ -78,6 +82,7 @@ internal sealed class HarvestWorker(
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         Task poll = Task.Delay(options.Value.PollInterval, clock, cancel.Token);
+
         try
         {
             var running = new List<Task>(parallel.Count + 2) { poll };
@@ -93,6 +98,7 @@ internal sealed class HarvestWorker(
         finally
         {
             await cancel.CancelAsync();
+
             try { await poll; } catch (OperationCanceledException) { /* The poll was only a timer for this wait. */ }
         }
     }

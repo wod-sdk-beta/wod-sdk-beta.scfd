@@ -35,6 +35,7 @@ internal static class SourceOverviewRules
             return SourceHarvestState.Harvesting;
         if (health.ConsecutiveFailures >= AttentionFailures || lastHarvest?.Status == RunStatus.Failed)
             return SourceHarvestState.NeedsAttention;
+
         return sections.Any(section => section.Harvesting) ? SourceHarvestState.Healthy : SourceHarvestState.Idle;
     }
 
@@ -55,6 +56,7 @@ internal static class SourceOverviewRules
         var series = new int[SourceConstants.OverviewDays];
         for (var index = 0; index < series.Length; index++)
             series[index] = counts.GetValueOrDefault(today.AddDays(index - (series.Length - 1)));
+
         return series;
     }
 
@@ -83,6 +85,7 @@ internal static class SourceOverviewRules
             (pausedUntil, reason) = (hostUntil, host.PauseReason ?? host.LaneReason);
         if (host?.LanePausedUntil is { } laneUntil && laneUntil > now && (pausedUntil is null || laneUntil > pausedUntil))
             (pausedUntil, reason) = (laneUntil, host.LaneReason ?? host.PauseReason);
+
         return new SourceHealthModel
         {
             HostKey = hostKey,

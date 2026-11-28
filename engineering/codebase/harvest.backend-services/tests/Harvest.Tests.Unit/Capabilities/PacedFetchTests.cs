@@ -94,16 +94,19 @@ public sealed class PacedFetchTests
         host.Transport.SendOverride = async (_, cancellation) =>
         {
             int index;
+
             lock (starts)
             {
                 starts.Add(clock.ElapsedMilliseconds);
                 index = starts.Count;
             }
+
             // The first reply waits for the second request to start: with the lock held through a request, this never ends.
             if (index == 1)
                 await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
             else
                 secondStarted.TrySetResult();
+
             return FetchTestHost.Response();
         };
 
@@ -132,6 +135,7 @@ public sealed class PacedFetchTests
         {
             sent.TrySetResult();
             await release.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+
             return FetchTestHost.Response();
         };
 

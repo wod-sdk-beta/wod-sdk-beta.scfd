@@ -55,6 +55,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             || await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
             || pipeline.ContainerId != declaration.ContainerId)
             return Missing<SubscriptionModel>("Pipeline not found in an accessible container.");
+
         lock (posts.Gate)
         {
             var now = time.GetUtcNow();
@@ -71,6 +72,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                              && post.Links.Any(link => link.SourceId == pipeline.SourceId && pipeline.Scope.IncludesUrl(link.Url))
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)))
                     AppendChannel(entry, post, "post.new", null, null, "backfill");
+
             return Result<SubscriptionModel>.Ok(subscription);
         }
     }
@@ -79,6 +81,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (posts.Gate) return Task.FromResult(subscriptions.TryGetValue(subscriptionId, out var entry)
             ? Result<SubscriptionModel>.Ok(entry.Subscription) : Missing<SubscriptionModel>("Subscription not found."));
     }
@@ -87,6 +90,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (posts.Gate) return Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions.Values.Select(entry => entry.Subscription)
             .Where(subscription => tenantId is null || subscription.TenantId == tenantId).OrderBy(subscription => subscription.CreatedAtUtc).ThenBy(subscription => subscription.Id).ToArray()));
     }
@@ -97,9 +101,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         cancellationToken.ThrowIfCancellationRequested();
         if (limit is < 1 or > 500) return Task.FromResult(Invalid<CursorPage<DeliveryEvent>>("The limit must be between 1 and 500."));
         if (!TryCursor(subscriptionId, cursor, out var offset)) return Task.FromResult(Invalid<CursorPage<DeliveryEvent>>("Malformed cursor or wrong subscription."));
+
         lock (posts.Gate)
         {
             if (!subscriptions.TryGetValue(subscriptionId, out var entry)) return Task.FromResult(Missing<CursorPage<DeliveryEvent>>("Subscription not found."));
+
             var data = entry.Events.Skip(offset).Take(limit).Select(item => Rendered(entry, item)).ToArray();
             return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Ok(new CursorPage<DeliveryEvent>
             {
@@ -114,21 +120,29 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         cancellationToken.ThrowIfCancellationRequested();
         if (change?.Selector is null) return Invalid<SelectorChangeModel>("A selector change needs its selector.");
         if (change.ChangedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
+
         Entry? found;
+
         lock (posts.Gate) subscriptions.TryGetValue(subscriptionId, out found);
+
         if (found is null) return Missing<SelectorChangeModel>("Subscription not found.");
         if (found.Subscription.Kind != SubscriptionKind.Selector) return Invalid<SelectorChangeModel>("Only a selector subscription has a selector.");
         if (found.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorChangeModel>("An archived subscription cannot change its selector.");
+
         var selector = SelectorRules.Normalize(change.Selector);
+
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorChangeModel>(shape);
         if (await RefsProblemAsync(registry, found.ContainerId, selector, cancellationToken) is { } problem) return Invalid<SelectorChangeModel>(problem);
 
         lock (posts.Gate)
         {
             var entry = found;
+
             if (entry.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorChangeModel>("An archived subscription cannot change its selector.");
+
             var now = time.GetUtcNow();
             var window = change.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+
             if (window > now) return Invalid<SelectorChangeModel>("The window's lower bound cannot be in the future.");
             if (window < now.AddDays(-SelectorRules.MaxWindowDays))
                 return Invalid<SelectorChangeModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
@@ -138,8 +152,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             var candidates = posts.Snapshot(entry.ContainerId).Where(post => post.MergedInto is null
                     && (entry.Events.Any(item => item.PostId == post.Id) || (post.State == PostState.Live && post.LastChangedAtUtc >= window)))
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
+
             if (candidates.Count > SelectorRules.MaxWindowPosts)
                 return Invalid<SelectorChangeModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
+
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
             var scope = ReadScope(registry, entry.ContainerId, [selector]);
@@ -149,16 +165,21 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             {
                 considered++;
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.Groups), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
+
                 if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
+
                 var (seen, wasUnmatched, _) = History(entry, post);
                 var (type, reason) = !seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostNew : null, "backfill")
                     : !wasUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : null, "resync")
                     : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostChanged : null, "resync");
+
                 if (type is null || !AppendSelector(entry, post, type, null, null, reason, version, evaluation, suffix)) continue;
+
                 if (type == DeliveryEventTypes.PostNew) newMatches++;
                 else if (type == DeliveryEventTypes.PostUnmatched) unmatched++;
                 else rematched++;
             }
+
             return Result<SelectorChangeModel>.Ok(new SelectorChangeModel
             {
                 Subscription = entry.Subscription, Changed = true, WindowSinceUtc = window, Considered = considered, NewMatches = newMatches,
@@ -172,14 +193,18 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(state)) return Task.FromResult(Invalid<SubscriptionModel>("The subscription state is not one of active, suspended or archived."));
+
         lock (posts.Gate)
         {
             if (!subscriptions.TryGetValue(subscriptionId, out var entry)) return Task.FromResult(Missing<SubscriptionModel>("Subscription not found."));
+
             if (entry.Subscription.State != state)
             {
                 if (entry.Subscription.State == SubscriptionState.Archived) return Task.FromResult(Conflict<SubscriptionModel>("An archived subscription stays archived."));
+
                 entry.Subscription = entry.Subscription with { State = state };
             }
+
             return Task.FromResult(Result<SubscriptionModel>.Ok(entry.Subscription));
         }
     }
@@ -192,22 +217,27 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (!SelectorRules.IsName(declaration.Name))
             return Invalid<SubscriptionModel>("A selector subscription needs a name: a lowercase letter or digit, then up to 63 letters, digits or hyphens.");
         if (Malformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
+
         var selector = SelectorRules.Normalize(declaration.Selector!);
+
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
         if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
             return Missing<SubscriptionModel>("Active tenant not found.");
         if (await registry.GetContainerAsync(declaration.ContainerId, cancellationToken) is not Result<ContainerModel>.Success { Value: var container }
             || (container.Kind != ContainerKind.Pool && container.TenantId != declaration.TenantId))
             return Missing<SubscriptionModel>("Container not found or not accessible to the tenant.");
+
         lock (posts.Gate)
             if (NameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
+
         if (await RefsProblemAsync(registry, declaration.ContainerId, selector, cancellationToken) is { } problem) return Invalid<SubscriptionModel>(problem);
 
         lock (posts.Gate)
         {
             if (NameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
+
             var now = time.GetUtcNow();
             var subscription = new SubscriptionModel
             {
@@ -229,6 +259,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                         AppendSelector(entry, post, DeliveryEventTypes.PostNew, null, null, "backfill", 1, evaluation, string.Empty);
                 }
             }
+
             return Result<SubscriptionModel>.Ok(subscription);
         }
     }
@@ -249,7 +280,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             // A selector follows tags and sources, not one pipeline, so every write of its container reaches it.
             var selectors = subscriptions.Values.Where(entry => entry.Subscription.Kind == SubscriptionKind.Selector && entry.Subscription.State == SubscriptionState.Active
                 && entry.ContainerId == post.ContainerId).OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
+
             if (selectors.Count == 0) return;
+
             var scope = ReadScope(registry, post.ContainerId, selectors.Select(entry => entry.Subscription.Selector!));
             var facts = Facts(post, scope.Groups);
             foreach (var entry in selectors)
@@ -280,10 +313,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             : verdict == false ? DeliveryEventTypes.PostUnmatched
             : previous.Data?.GetProperty("state").GetString() != post.State.ToString().ToLowerInvariant() ? type
             : null;
+
         if (delivered is null) return;
+
         type = delivered;
         var itemId = ItemId(post, type, string.Empty);
+
         if (entry.Events.Any(item => item.ItemId == itemId && item.Type == type)) return;
+
         entry.Events.Add(new DeliveryEvent
         {
             EventId = Guid.CreateVersion7(time.GetUtcNow()), ItemId = itemId, SubscriptionId = entry.Subscription.Id, PipelineId = entry.Subscription.PipelineId, Type = type, OccurredAtUtc = time.GetUtcNow(),
@@ -297,7 +334,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private bool AppendSelector(Entry entry, PostModel post, string type, Guid? runId, Guid? linkId, string reason, int version, SelectorEvaluation evaluation, string suffix)
     {
         var itemId = ItemId(post, type, suffix);
+
         if (entry.Events.Any(item => item.ItemId == itemId && item.Type == type)) return false;
+
         var eventId = Guid.CreateVersion7(time.GetUtcNow());
         entry.Events.Add(new DeliveryEvent
         {
@@ -326,6 +365,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         if (key is null) return true;
         if (!postFilters.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.Matches(key, envelope) : null;
+
         try { return filter.Matches(envelope); }
         catch (Exception) { return null; }
     }
@@ -351,6 +391,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         var data = Render(item.Data, entry.Subscription.Schema);
         if (data is { } payload && entry.MatchContexts.TryGetValue(item.EventId, out var context))
             data = WithContext(payload, context);
+
         return item with { Data = data };
     }
 
@@ -358,16 +399,19 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         if (schema != "wow2.event.v1" || data is not { } payload || !payload.TryGetProperty("base", out var envelope)
             || !envelope.TryGetProperty("extras", out var extras) || !extras.TryGetProperty("event", out var mapped) || mapped.ValueKind != JsonValueKind.Object) return data;
+
         var values = mapped.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
         if (values.TryGetValue("links", out var contentLinks)) values["contentLinks"] = contentLinks;
         foreach (var (source, target) in new[] { ("id", "postId"), ("revision", "revision"), ("state", "state"), ("links", "links"), ("fieldSources", "fieldSources"), ("mergedInto", "mergedInto") })
             if (payload.TryGetProperty(source, out var value)) values[target] = value.Clone();
+
         return JsonSerializer.SerializeToElement(values);
     }
 
     private static JsonElement WithContext(JsonElement payload, IReadOnlyDictionary<string, string> context)
     {
         if (payload.ValueKind != JsonValueKind.Object) return payload;
+
         var values = payload.EnumerateObject().Where(property => property.Name != "context").ToDictionary(property => property.Name, property => property.Value.Clone());
         values["context"] = JsonSerializer.SerializeToElement(context);
         return JsonSerializer.SerializeToElement(values);
@@ -394,6 +438,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline } && pipeline.ContainerId == containerId)
                 sections[id] = new SelectorSection(pipeline.Id, pipeline.SourceId, pipeline.Scope);
+
         return (groups, sections);
     }
 
@@ -402,7 +447,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, Guid containerId, SubscriptionSelector selector, CancellationToken ct)
     {
         var refs = Refs(selector).ToList();
+
         if (refs.Count == 0) return null;
+
         var groups = await registry.ListSourceGroupsAsync(containerId, ct) is Result<IReadOnlyList<SourceGroupModel>>.Success { Value: var listed }
             ? listed.Select(group => group.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value).Distinct())
@@ -413,6 +460,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         foreach (var id in refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (await registry.GetPipelineAsync(id, ct) is not Result<PipelineModel>.Success { Value: var pipeline } || pipeline.ContainerId != containerId)
                 return $"Pipeline {id} is not in the subscription's container.";
+
         return null;
     }
 
@@ -423,8 +471,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static bool TryCursor(Guid subscriptionId, string? cursor, out int offset)
     {
         offset = 0;
+
         if (string.IsNullOrEmpty(cursor)) return true;
         if (cursor.Length > 256) return false;
+
         try
         {
             var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split(':');

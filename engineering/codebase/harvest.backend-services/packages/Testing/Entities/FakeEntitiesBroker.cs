@@ -27,6 +27,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     public void Seed(EntitySeed seed)
     {
         ArgumentNullException.ThrowIfNull(seed);
+
         lock (gate)
         {
             entities[seed.Id] = seed;
@@ -41,6 +42,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     public void Append(EntityEvent change)
     {
         ArgumentNullException.ThrowIfNull(change);
+
         lock (gate)
             log.Add((++sequence, change));
     }
@@ -50,6 +52,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
         int limit = EntityRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
         string? text = EntityQueryRules.Text(query), type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Search(text, type, key, limit) is { } invalid)
             return Result<IReadOnlyList<EntitySummaryModel>>.Fail(invalid);
         if (!await ContainerExistsAsync(containerId, cancellationToken))
@@ -74,6 +77,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
                 Sources = bound.SelectMany(post => post.Sources).Distinct().Count(), LastSeenAtUtc = entity.SeenAtUtc,
             });
         }
+
         return Result<IReadOnlyList<EntitySummaryModel>>.Ok(summaries);
     }
 
@@ -81,9 +85,12 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     public async Task<Result<EntityTimelineModel>> GetAsync(Guid containerId, Guid entityId, CancellationToken cancellationToken = default)
     {
         var found = await FindAsync(containerId, entityId, cancellationToken);
+
         if (found is not Result<EntitySeed>.Success { Value: var entity })
             return Result<EntityTimelineModel>.Fail(((Result<EntitySeed>.Failure)found).Error);
+
         var bound = await PostsAsync(entity, cancellationToken);
+
         return Result<EntityTimelineModel>.Ok(new EntityTimelineModel
         {
             Id = entity.Id, ContainerId = containerId, EntityType = entity.EntityType, Name = entity.Name, Aliases = entity.Aliases,
@@ -103,9 +110,12 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
         int limit = EntityRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
         string? kept = EntityQueryRules.Normalize(role);
+
         if (EntityQueryRules.Posts(year, kept, limit) is { } invalid)
             return Result<CursorPage<EntityPostModel>>.Fail(invalid);
+
         var found = await FindAsync(containerId, entityId, cancellationToken);
+
         if (found is not Result<EntitySeed>.Success { Value: var entity })
             return Result<CursorPage<EntityPostModel>>.Fail(((Result<EntitySeed>.Failure)found).Error);
         if (!TryPostsCursor(entity.Id, cursor, out var afterKey, out var afterPost))
@@ -129,6 +139,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
         string? entityType = null, CancellationToken cancellationToken = default)
     {
         string? type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Calendar(from, to, type, key) is { } invalid)
             return Result<IReadOnlyList<EntityCalendarEntryModel>>.Fail(invalid);
         if (!await ContainerExistsAsync(containerId, cancellationToken))
@@ -145,6 +156,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
                     Occurrence = occurrence, Posts = bound.Count(post => post.Model.OccurrenceId == occurrence.Id),
                 });
         }
+
         return Result<IReadOnlyList<EntityCalendarEntryModel>>.Ok([.. entries.OrderBy(entry => entry.Occurrence.Starts)
             .ThenBy(entry => entry.Name, StringComparer.Ordinal).ThenBy(entry => entry.Occurrence.Id.ToString("N"), StringComparer.Ordinal)]);
     }
@@ -154,6 +166,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
         string? entityType = null, string? domain = null, CancellationToken cancellationToken = default)
     {
         string? type = EntityQueryRules.Normalize(entityType), key = EntityQueryRules.Normalize(domain);
+
         if (EntityQueryRules.Events(limit, type, key) is { } invalid)
             return Result<CursorPage<EntityEvent>>.Fail(invalid);
         if (!TryFeedCursor(containerId, cursor, out var after))
@@ -162,9 +175,11 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
             return Result<CursorPage<EntityEvent>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
         List<(long Sequence, EntityEvent Event)> rows;
+
         lock (gate)
             rows = [.. log.Where(row => row.Sequence > after && row.Event.ContainerId == containerId && (type is null || row.Event.EntityType == type)
                 && EntityQueryRules.AtOrUnder(row.Event.PrimaryDomain, key))];
+
         var page = rows.Take(limit).ToList();
         string next = page.Count == 0 ? cursor ?? FeedCursor(containerId, after) : FeedCursor(containerId, page[^1].Sequence);
         return Result<CursorPage<EntityEvent>>.Ok(new CursorPage<EntityEvent> { Data = [.. page.Select(row => row.Event)], Next = next, HasMore = rows.Count > limit });
@@ -177,6 +192,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     {
         if (!await ContainerExistsAsync(containerId, ct))
             return Result<EntitySeed>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
         lock (gate)
             return entities.TryGetValue(entityId, out var entity) && entity.ContainerId == containerId
                 ? Result<EntitySeed>.Ok(entity) : Result<EntitySeed>.Fail(EntityErrors.EntityNotFound(entityId));
@@ -196,6 +212,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
         {
             if (await posts.GetPostAsync(entity.ContainerId, relation.PostId, ct) is not Result<PostModel>.Success { Value: var post } || post.MergedInto is not null)
                 continue;
+
             var link = post.FieldSources.TryGetValue("title", out var titleLink) ? post.Links.FirstOrDefault(candidate => candidate.Id == titleLink) : null;
             link ??= post.Links.FirstOrDefault();
             string? source = link is not null && await registry.GetSourceAsync(link.SourceId, ct) is Result<SourceModel>.Success { Value: var found }
@@ -213,6 +230,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
             }, posted ?? post.FirstSeenAtUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
                 [.. post.Links.Select(candidate => candidate.SourceId).Distinct()]));
         }
+
         return bound;
     }
 
@@ -231,15 +249,19 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     {
         if (text is null)
             return null;
+
         var wanted = Words(text);
+
         if (wanted.Count == 0)
             return 0;
+
         decimal best = 0;
         foreach (var name in entity.Aliases.Prepend(entity.Name))
         {
             var have = Words(name);
             best = Math.Max(best, wanted.Count(have.Contains) / (decimal)wanted.Count);
         }
+
         return Math.Round(best, 3);
     }
 
@@ -254,10 +276,12 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
                 word.Append(character);
                 continue;
             }
+
             if (word.Length > 0)
                 words.Add(word.ToString());
             word.Clear();
         }
+
         return words;
     }
 
@@ -287,8 +311,10 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     private static bool TryFeedCursor(Guid containerId, string? cursor, out long after)
     {
         after = 0;
+
         if (string.IsNullOrEmpty(cursor))
             return true;
+
         var parts = Decode(cursor)?.Split(':');
         return parts is { Length: 2 } && Guid.TryParseExact(parts[0], "N", out var owner) && owner == containerId
             && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out after);
@@ -301,12 +327,16 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     {
         key = null;
         postId = Guid.Empty;
+
         if (string.IsNullOrEmpty(cursor))
             return true;
+
         var parts = Decode(cursor)?.Split(':', 3);
+
         if (parts is not { Length: 3 } || !Guid.TryParseExact(parts[0], "N", out var owner) || owner != entityId
             || !Guid.TryParseExact(parts[1], "N", out postId) || parts[2].Length == 0)
             return false;
+
         key = parts[2];
         return true;
     }
@@ -315,6 +345,7 @@ public sealed class FakeEntitiesBroker(IRegistrationBroker registry, IPostBroker
     {
         if (cursor.Length > 512)
             return null;
+
         try
         {
             return Encoding.UTF8.GetString(Convert.FromBase64String(cursor));

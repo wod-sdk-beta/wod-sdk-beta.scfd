@@ -104,6 +104,7 @@ public sealed class SubscriptionOperationsTests
         diff.Items.Select(item => item.PostId).Should().NotContain(new[] { week.Post.Id, marathon.Post.Id, waiting.Post.Id, failing.Post.Id });
 
         var counts = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Items = false }));
+
         counts.Items.Should().BeEmpty();
         (counts.Posts, counts.FilterOnly, counts.SelectorOnly).Should().Be((9, 2, 2));
 
@@ -111,6 +112,7 @@ public sealed class SubscriptionOperationsTests
         {
             SubscriptionId = subscription.Id, FilterKey = FilterKey, IncludePending = true, Limit = 100,
         }));
+
         withPending.Items.Should().HaveCount(5);
         var pending = withPending.Items[^1];
         pending.PostId.Should().Be(waiting.Post.Id);
@@ -145,6 +147,7 @@ public sealed class SubscriptionOperationsTests
 
         diff.FilterOnly.Should().Be(3);
         diff.Items.Should().HaveCount(2, "the limit caps the list, never the counts");
+
         var all = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey }));
         var byId = all.Items.ToDictionary(item => item.PostId);
         byId[contact.Post.Id].Title.Should().Be("Fashion fair, write … or call … today");
@@ -212,6 +215,7 @@ public sealed class SubscriptionOperationsTests
 
         await ReviseAsync(host, scope, "week", "Tashkent Fashion Week", "Now a marathon.", SportsTags);
         var unmatched = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id));
+
         (unmatched.Revision, unmatched.Held, unmatched.Verdict).Should().Be((2, "unmatched", SelectorVerdict.NoMatch));
         unmatched.Clauses.Should().Equal("no-subject");
         unmatched.Domains.Should().Equal("sports");
@@ -220,10 +224,12 @@ public sealed class SubscriptionOperationsTests
         var late = await SaveAsync(host, scope, "late", "Late Fashion Week", "A fashion week.", FashionTags);
         PostHost.Value(await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active));
         var none = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, late.Post.Id));
+
         (none.Held, none.Verdict).Should().Be(("none", SelectorVerdict.Match), "the log never saw the post, but its current revision passes");
 
         var untagged = await SaveAsync(host, scope, "untagged", "Fashion news", "Not tagged yet.");
         var pending = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, untagged.Post.Id));
+
         (pending.Held, pending.Verdict).Should().Be(("none", SelectorVerdict.Pending));
         pending.Clauses.Should().Equal("untagged");
         pending.EntityType.Should().BeNull();
@@ -258,7 +264,9 @@ public sealed class SubscriptionOperationsTests
         var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending, adopted.DryRun).Should().Be((5, 1, 2, 1, 1, false));
+
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
+
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.B, seed.E);
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostUnmatched);
         page.Data.Select(item => item.Reason).Should().Equal("ingest", "backfill", "resync", "resync");
@@ -284,7 +292,9 @@ public sealed class SubscriptionOperationsTests
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending).Should().Be((3, 1, 0, 1, 1),
             "the filter never delivered the marathon and unmatched the revised expo, so only the fashion week, the news and the gala are considered");
+
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 2);
+
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A);
     }
 
@@ -297,14 +307,17 @@ public sealed class SubscriptionOperationsTests
         var request = new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id, seed.Filtered.Id] };
 
         var dry = PostHost.Value(await scope.Operations.AdoptAsync(request with { DryRun = true }));
+
         (dry.Considered, dry.AlreadyHeld, dry.Unmatched, dry.New, dry.Pending, dry.DryRun).Should().Be((5, 1, 2, 1, 1, true));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(1, "a dry run rolls back");
 
         var real = PostHost.Value(await scope.Operations.AdoptAsync(request));
+
         (real.Considered, real.AlreadyHeld, real.Unmatched, real.New, real.Pending, real.DryRun).Should().Be((5, 1, 2, 1, 1, false));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(4);
 
         var again = PostHost.Value(await scope.Operations.AdoptAsync(request));
+
         (again.Considered, again.AlreadyHeld, again.Unmatched, again.New, again.Pending).Should().Be((5, 4, 0, 0, 1));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(4, "a second run writes nothing");
     }
@@ -317,6 +330,7 @@ public sealed class SubscriptionOperationsTests
         var seed = await SeedAdoptionAsync(host, scope);
         PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
             new LinkObservation { ExternalKey = "b", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+
         (await host.ScalarAsync<string>("SELECT state FROM harvest_posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
 
         var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
@@ -325,7 +339,9 @@ public sealed class SubscriptionOperationsTests
             "the deleted marathon is not considered: the old subscription already told Events it is gone");
         (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.B)))
             .Should().Be(0, "the selector never learns a deleted post");
+
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 3);
+
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.E);
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(3);
     }
@@ -382,6 +398,7 @@ public sealed class SubscriptionOperationsTests
         var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Backfill = BackfillMode.None }));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var d = await SaveAsync(host, scope, "d", "Fashion gala", "A fashion gala.", FashionTags);
+
         return new Adoption(old, filtered, into, a.Post.Id, b.Post.Id, c.Post.Id, d.Post.Id, e.Post.Id);
     }
 
@@ -413,6 +430,7 @@ public sealed class SubscriptionOperationsTests
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)
     {
         host.Clock.Advance(TimeSpan.FromHours(1));
+
         return await SaveAsync(host, scope, key, title, text, tags);
     }
 
@@ -431,7 +449,9 @@ public sealed class SubscriptionOperationsTests
         while (true)
         {
             var page = PostHost.Value(await delivery.PullAsync(subscriptionId));
+
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+
             await Task.Delay(50);
         }
     }
@@ -464,6 +484,7 @@ public sealed class SubscriptionOperationsTests
         {
             if (envelope.Title?.Contains("explode", StringComparison.OrdinalIgnoreCase) is true)
                 throw new InvalidOperationException("The filter failed.");
+
             return new[] { envelope.Title, envelope.Text }.Any(text => text is not null
                 && (text.Contains("fashion", StringComparison.OrdinalIgnoreCase) || text.Contains("аксессуар", StringComparison.OrdinalIgnoreCase)));
         }

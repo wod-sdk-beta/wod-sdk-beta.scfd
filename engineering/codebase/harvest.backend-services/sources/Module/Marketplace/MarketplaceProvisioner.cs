@@ -47,8 +47,10 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         ArgumentNullException.ThrowIfNull(profile);
         if (allowAi && modelProcessing is { } other && other != ModelProcessingMode.Auto)
             return Invalid("allowAi means model processing auto; ask for one or the other.");
+
         bool opensOnly = allowAi && modelProcessing is null;
         modelProcessing ??= allowAi ? ModelProcessingMode.Auto : null;
+
         if (profile.Searches.Count == 0 || profile.Searches.Select(search => search.Key).Distinct(StringComparer.Ordinal).Count() != profile.Searches.Count)
             return Invalid("A marketplace profile needs one or more searches with distinct keys.");
         if (profile.Searches.FirstOrDefault(search => !Uri.TryCreate(search.Url, UriKind.Absolute, out Uri? url)
@@ -60,6 +62,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         if (siteKey is not null)
         {
             selected = [.. profile.Searches.Where(search => search.Site.Key == siteKey)];
+
             if (selected.Count == 0)
                 return Invalid($"The profile {profile.Key} has no searches on the site {siteKey}.");
         }
@@ -74,6 +77,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         }
 
         await SetupGate.WaitAsync(cancellationToken);
+
         try
         {
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
@@ -85,6 +89,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 {
                     Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = profile.ContainerRef, EmbeddingsEnabled = false,
                 }, cancellationToken));
+
             if (container.Kind != ContainerKind.Private || container.TenantId != tenant.Id || container.EmbeddingsEnabled)
                 return Conflict($"The existing {profile.ContainerRef} container is not private, the tenant's own and non-embedded.");
 
@@ -118,6 +123,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
+
                 if (pipeline.Ai != AiMode.Off)
                     return Conflict($"The existing {search.Key} pipeline enables AI. Review it before applying this profile.");
 
@@ -146,6 +152,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                         overrideOff: siteKey is not null, cancellationToken);
 
             MarketplaceConsumerKey? key = await EnsureKeyAsync(tenant.Id, profile.Consumer, keys, cancellationToken);
+
             return Result<MarketplaceSetup>.Ok(new(profile.Key, tenant.Id, container.Id, rows, key) { Skipped = skipped });
         }
         catch (ProvisioningFailure failure) { return Result<MarketplaceSetup>.Fail(failure.Error); }
@@ -161,14 +168,17 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
     public async Task<Result<MarketplaceStatus>> ReadAsync(MarketplaceProfile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
+
         try
         {
             TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == profile.TenantSlug);
             ContainerModel? container = tenant is null ? null
                 : Value(await registry.ListContainersAsync(tenant.Id, cancellationToken)).SingleOrDefault(item => item.ExternalRef == profile.ContainerRef);
+
             if (tenant is null || container is null)
                 return Result<MarketplaceStatus>.Fail(AppErrorFactory.NotFound(
                     $"Tenant {profile.TenantSlug} has no {profile.ContainerRef} container yet; run marketplace setup first."));
+
             var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken));
             var sources = Value(await registry.ListSourcesAsync(container.Id, cancellationToken));
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
@@ -182,6 +192,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
             }).ToList();
             int active = Value(await registry.ListApiKeysAsync(tenant.Id, cancellationToken))
                 .Count(item => item.Name == profile.Consumer && item.State == ApiKeyState.Active);
+
             return Result<MarketplaceStatus>.Ok(new(profile.Key, tenant.Id, container.Id, rows, active));
         }
         catch (ProvisioningFailure failure) { return Result<MarketplaceStatus>.Fail(failure.Error); }
@@ -208,13 +219,16 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 ModelProcessing = requested ?? ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
+
         if (source.PoolShareable || source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI, sharing or robots posture. Review it before applying this profile."));
         if (site.ImportOnly && (source.Posture != SourcePosture.ConsentedIntake || source.Permission != SourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
+
         bool setsMode = requested is { } mode && source.ModelProcessing != mode
             && (!opensOnly || source.ModelProcessing == ModelProcessingMode.Off);
+
         if (source.GroupId is not null && source.Name is not null && !setsMode)
             return source;
 
@@ -225,6 +239,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
             groupId = (groups.FirstOrDefault(item => string.Equals(item.Name, site.Group, StringComparison.OrdinalIgnoreCase))
                 ?? Value(await registry.DeclareSourceGroupAsync(new() { ContainerId = containerId, Name = site.Group }, cancellationToken))).Id;
         }
+
         return Value(await registry.UpdateSourceAsync(source.Id, new()
         {
             Name = source.Name is null ? site.Name : null,
@@ -252,6 +267,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 Value(await registry.RevokeApiKeyAsync(tenantId, key.Id, cancellationToken));
             active.Clear();
         }
+
         if (action == MarketplaceKeyAction.None || active.Count > 0)
             return active.FirstOrDefault() is { } newest ? new(newest.Id, newest.Prefix, null) : null;
 
@@ -259,6 +275,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         {
             Name = consumer, Scopes = [HarvestScopeConstants.EventsRead],
         }, cancellationToken));
+
         return new(issued.Key.Id, issued.Key.Prefix, issued.Secret);
     }
 
@@ -267,12 +284,14 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
     {
         if (site.ImportOnly)
             return [];
+
         var schedules = new List<ScheduleDeclaration>
         {
             new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, Enabled = enabled },
         };
         if (site.CheckPolicy != "none")
             schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, Enabled = enabled });
+
         return schedules;
     }
 

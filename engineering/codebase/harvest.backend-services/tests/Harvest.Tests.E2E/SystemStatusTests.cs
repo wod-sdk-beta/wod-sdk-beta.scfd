@@ -25,6 +25,7 @@ public sealed class SystemStatusTests(HarvestApiFixture fixture)
         using var response = await client.GetAsync("/api/system/status");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var status = body.RootElement.GetProperty("data");
         status.GetProperty("service").GetString().Should().Be("harvest");

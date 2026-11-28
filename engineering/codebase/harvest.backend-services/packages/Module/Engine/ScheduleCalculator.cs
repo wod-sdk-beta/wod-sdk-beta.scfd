@@ -41,6 +41,7 @@ internal static class ScheduleCalculator
             TimeOnly start = schedule.Window.Start;
             TimeOnly end = schedule.Window.End;
             bool allowed = start == end || (start < end ? time >= start && time < end : time >= start || time < end);
+
             if (allowed)
                 return due.Value.ToUniversalTime();
 
@@ -58,6 +59,7 @@ internal static class ScheduleCalculator
     {
         while (zone.IsInvalidTime(local))
             local = local.AddMinutes(1);
+
         return new(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
     }
 }

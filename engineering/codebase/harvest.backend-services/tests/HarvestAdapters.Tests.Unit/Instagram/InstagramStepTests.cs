@@ -19,6 +19,7 @@ public sealed class InstagramStepTests
         var broker = new InstagramStepBroker(client);
         var context = new Context();
         var first = await broker.ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
+
         first.Captures.Should().ContainSingle();
         first.EnumerationComplete.Should().BeFalse();
         first.Next.Should().ContainSingle();
@@ -26,6 +27,7 @@ public sealed class InstagramStepTests
         first.Next.Single().Target.Should().NotContain("opaque-cursor");
         var continuation = first.Next.Single();
         var last = await broker.ExecuteAsync(Item(continuation.Target) with { Payload = continuation.Payload }, context);
+
         last.Next.Should().BeEmpty();
         last.Message.Should().Contain("post limit");
         last.CompletionReason.Should().Be(RunReason.ItemLimit);
@@ -47,6 +49,7 @@ public sealed class InstagramStepTests
         var next = first.Next.Should().ContainSingle().Subject;
         next.Payload!.Value.GetProperty("scanned").GetInt32().Should().Be(50);
         first.Captures.Should().HaveCount(49);
+
         var last = await broker.ExecuteAsync(Item(next.Target) with { Payload = next.Payload }, context);
 
         client.Calls.Select(call => call.Item2).Should().Equal(50, maximum - 50);
@@ -93,6 +96,7 @@ public sealed class InstagramStepTests
         var context = new Context { Limits = new() { MaxItems = 2 } };
 
         var first = await broker.ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
+
         first.Outcome.Should().Be(FetchOutcome.Ok);
         first.Captures.Should().BeEmpty();
         first.Message.Should().Contain("malformed");
@@ -163,6 +167,7 @@ public sealed class InstagramStepTests
     {
         var client = new FixtureClient();
         await new InstagramStepBroker(client).ExecuteAsync(Item(target), new Context());
+
         client.Calls.Should().BeEmpty();
     }
 

@@ -42,7 +42,9 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
     {
         if (linkIds.Count == 0 || services.GetService<HarvestDbContext>() is not { } db)
             return null;
+
         var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is ISourceSectionCatalog).ToArray();
+
         if (adapters.Length == 0)
             return null;
 
@@ -58,6 +60,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 addresses.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
+
         if (addresses.Count != linkIds.Count || addresses.Any(item => item.Address is null))
             return null;
 
@@ -66,17 +69,22 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         {
             if (await db.Sources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == sourceId, ct) is not { } row)
                 return null;
+
             var source = row.ToModel(null);
+
             if (adapters.LastOrDefault(adapter => adapter.Serves(source)) is not ISourceSectionCatalog catalog
                 || catalog.Sections(source).FirstOrDefault(section => PostSections.SameSection(section.Url, address))?.ImpliedTags is not { } implied)
                 return null;
+
             declared.Add(implied);
         }
 
         string entityType = declared[0].EntityType.Trim().ToLowerInvariant();
+
         if (PostExtractionConstants.UseCaseFor(entityType) is null
             || declared.Any(implied => implied.EntityType.Trim().ToLowerInvariant() != entityType))
             return null;
+
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         var known = new HashSet<string>(StringComparer.Ordinal);
         await using (var command = PostSql.Command(connection, transaction,
@@ -84,6 +92,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));
+
         return nodes.All(known.Contains) ? new ImpliedTags(entityType, nodes) : null;
     }
 }

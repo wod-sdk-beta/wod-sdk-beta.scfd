@@ -36,6 +36,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             () => Task.FromResult(input.Source.AiAllowed && !string.IsNullOrWhiteSpace(model)
                 ? services.GetKeyedService<IChatClient>(model) : null),
             route => route is null ? new("failed", Message: reason) : new());
+
         if (chat is null)
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = reason });
 
@@ -60,6 +61,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             _ => new(Input: 1, Output: 1));
         var terms = await input.Trace.RunOperationAsync("deserialize-result",
             () => Task.FromResult(ParseTerms(response.Text, description)), result => new(Input: 1, Output: result.Length));
+
         return Completed(new { schema = Key, title = input.Title, model, terms });
     }
 
@@ -67,6 +69,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     {
         using var document = JsonDocument.Parse(response);
         var root = document.RootElement;
+
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("terms", out var values)
             || values.ValueKind != JsonValueKind.Array)
             throw new JsonException();

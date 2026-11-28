@@ -40,6 +40,7 @@ public sealed class CaexCaptureReaderTests
             .Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var updated = (await reader.ReadAsync(Document(Row("November 26–28, 2026") + Row("November 26–28, 2026"))))
             .Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
+
         updated.ExternalKey.Should().Be(old.ExternalKey);
         updated.ContentProjection.Should().NotBe(old.ContentProjection);
     }

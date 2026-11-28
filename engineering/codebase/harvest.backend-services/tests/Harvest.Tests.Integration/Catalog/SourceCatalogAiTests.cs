@@ -20,7 +20,9 @@ public sealed class SourceCatalogAiTests
     {
         await using var host = await TagsHost.StartAsync();
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Month", "Moda haftaligi dekabrda bo'ladi.");
+
         (await host.ScalarAsync<long>(Work, ("post", saved.Post.Id), ("kind", "post-tags"))).Should().Be(1, "the post queued while its source was on");
+
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1, "the claim takes the row and re-checks the source when it acts, not when the row was queued");
@@ -31,6 +33,7 @@ public sealed class SourceCatalogAiTests
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden, "an operator's explicit run reads the source as off too");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
+
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1, "turning the entry on makes the post eligible again");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);

@@ -85,12 +85,15 @@ public sealed class ModuleRegistrationStoreTests
         {
             var record = await scope.ServiceProvider.GetRequiredService<IApiKeyRepository>()
                 .FindLiveByHashAsync(ApiKeySecretFactory.ToHash(issued.Secret), CancellationToken.None);
+
             record.Should().Match<ApiKeyRecord>(key => key.Id == issued.Key.Id.ToString() && key.Name == "supply");
             record!.Scopes.Should().Equal(HarvestScopeConstants.EventsRead);
+
             await scope.ServiceProvider.GetRequiredService<IApiKeyRepository>().TouchAsync(record.Id, host.Clock.GetUtcNow(), CancellationToken.None);
         }
 
         Value(await broker.GetApiKeyAsync(issued.Key.Id)).LastUsedAtUtc.Should().Be(host.Clock.GetUtcNow());
+
         Value(await broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
 
         await using var after = host.Services.CreateAsyncScope();

@@ -66,15 +66,20 @@ public static partial class SelectorRules
                 return $"Entity type '{type}' is not one of {string.Join(", ", EntityTypes)}.";
 
         var domains = Items(selector.Domains);
+
         if (domains.Count > MaxDomains)
             return $"A selector names at most {MaxDomains} domains.";
+
         foreach (var domain in domains)
         {
             if (domain is null || !IsKey(domain.Key))
                 return $"Domain key '{domain?.Key}' is not a taxonomy key: lowercase words joined by '-' and '/'.";
+
             var except = Items(domain.Except);
+
             if (except.Count > MaxExcept)
                 return $"Domain '{domain.Key}' names at most {MaxExcept} exceptions.";
+
             foreach (string excluded in except)
             {
                 if (!IsKey(excluded))
@@ -88,27 +93,34 @@ public static partial class SelectorRules
             return $"A selector names at most {MaxTopics} topics.";
         if (Items(selector.ExcludeTopics).Count > MaxTopics)
             return $"A selector excludes at most {MaxTopics} topics.";
+
         foreach (string topic in Items(selector.Topics).Concat(Items(selector.ExcludeTopics)))
             if (!IsTopic(topic))
                 return $"Topic '{topic}' is not a lowercase word, or words joined by '-', of at most {MaxTopicLength} characters.";
 
         var excludeDomains = Items(selector.ExcludeDomains);
+
         if (excludeDomains.Count > MaxExcludeDomains)
             return $"A selector excludes at most {MaxExcludeDomains} domains.";
+
         foreach (string key in excludeDomains)
             if (!IsKey(key))
                 return $"Excluded domain key '{key}' is not a taxonomy key: lowercase words joined by '-' and '/'.";
 
         var excludeTimeframes = Items(selector.ExcludeTimeframes);
+
         if (excludeTimeframes.Count > MaxExcludeTimeframes)
             return $"A selector excludes at most {MaxExcludeTimeframes} timeframes.";
+
         foreach (string timeframe in excludeTimeframes)
             if (!Timeframes.Contains(timeframe))
                 return $"Timeframe '{timeframe}' is not one of {string.Join(", ", Timeframes)}.";
 
         var sources = selector.Sources;
+
         if (sources is null)
             return null;
+
         return ValidateRefs(Items(sources.Include), "include", exclude: false) ?? ValidateRefs(Items(sources.Exclude), "exclude", exclude: true);
     }
 
@@ -119,6 +131,7 @@ public static partial class SelectorRules
     public static SubscriptionSelector Normalize(SubscriptionSelector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
+
         return new SubscriptionSelector
         {
             EntityTypes = Clean(selector.EntityTypes),
@@ -147,15 +160,18 @@ public static partial class SelectorRules
     {
         if (topic.Length == 0 || term.Length == 0)
             return false;
+
         string[] tokens = topic.Split('-'), wanted = term.Split('-');
         for (int start = 0; start + wanted.Length <= tokens.Length; start++)
         {
             int offset = 0;
             while (offset < wanted.Length && tokens[start + offset] == wanted[offset])
                 offset++;
+
             if (offset == wanted.Length)
                 return true;
         }
+
         return false;
     }
 
@@ -192,17 +208,21 @@ public static partial class SelectorRules
     {
         if (refs.Count > MaxRefs)
             return $"The {list} list names at most {MaxRefs} source refs.";
+
         foreach (var reference in refs)
         {
             if (reference is null || (reference.GroupId.HasValue ? 1 : 0) + (reference.SourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
                 return "A source ref names exactly one of groupId, sourceId or pipelineId.";
+
             var context = reference.Context;
+
             if (context is null || context.Count == 0)
                 continue;
             if (exclude)
                 return "An excluded source ref carries no context.";
             if (context.Count > MaxRefContext)
                 return $"A source ref's context holds at most {MaxRefContext} pairs.";
+
             foreach (var (key, value) in context)
             {
                 if (string.IsNullOrWhiteSpace(key) || key.Length > MaxContextKeyLength)
@@ -211,6 +231,7 @@ public static partial class SelectorRules
                     return $"The value of context key '{key}' must be at most {MaxContextValueLength} characters.";
             }
         }
+
         return null;
     }
 

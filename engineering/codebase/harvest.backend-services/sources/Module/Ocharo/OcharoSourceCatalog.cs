@@ -36,8 +36,10 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
     {
         if (All.SingleOrDefault(entry => entry.Key == entryKey) is null)
             return Result<CatalogSetUp>.Fail(AppErrorFactory.NotFound($"No Ocharo catalog entry has the key '{entryKey}'."));
+
         var setup = await provisioner.EnsureAsync(enableSchedules: false, cancellationToken, includeInstagram: true,
             groupIds: [entryKey[Prefix.Length..]], modelProcessing: null, recordCatalog: false);
+
         return setup is Result<OcharoSetup>.Success { Value: var value }
             ? Result<CatalogSetUp>.Ok(new CatalogSetUp([.. value.Sources.Select(source => source.SourceId).Distinct()]))
             : Result<CatalogSetUp>.Fail(((Result<OcharoSetup>.Failure)setup).Error);
@@ -52,11 +54,13 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
             || containers.SingleOrDefault(item => item.ExternalRef == "ocharo-events") is not { } container
             || await registry.ListSourcesAsync(container.Id, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
             return [];
+
         var links = new List<CatalogSourceLink>();
         foreach (var entry in All)
             foreach (var host in entry.Hosts)
                 foreach (var source in sources.Where(item => item.Family == host.Family && item.Handle == host.Handle))
                     links.Add(new CatalogSourceLink(entry.Key, source.Id));
+
         return links;
     }
 
@@ -69,8 +73,10 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
         foreach (OcharoSourceGroup group in registry.Groups.OrderBy(group => group.Rank))
         {
             var collectible = routes[group.Id].ToArray();
+
             if (collectible.Length == 0)
                 continue;
+
             entries.Add(new CatalogEntry
             {
                 Key = EntryKey(group.Id), Catalog = CatalogKey, Name = group.Name, Description = group.Coverage, Kind = CatalogKind.Events,
@@ -79,6 +85,7 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
                 Channels = collectible.Length,
             });
         }
+
         return entries;
     }
 

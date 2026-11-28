@@ -13,6 +13,7 @@ public static class HarvestEntityClientServiceCollectionExtensions
     public static IServiceCollection AddHarvestEntityClient(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
         services.AddHttpClient<IEntitiesBroker, ApiEntitiesBroker>(HarvestHttp.Configure).WithCredentials();
         return services;
     }

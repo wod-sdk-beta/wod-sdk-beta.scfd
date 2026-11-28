@@ -47,15 +47,24 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document)) return Invalid("Use public Domtut HTML.");
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (Challenge(html)) return Invalid("Domtut returned an access challenge; no listing evidence was extracted.");
+
         string? slug = DomtutUrls.Slug(document.FinalUrl);
+
         if (DomtutUrls.Slug(document.RequestUrl) is not null && slug is null) return Invalid("The requested listing redirected away from its detail page.");
         if (slug is null) return Discover(html, document.FinalUrl);
+
         IElement? property = Property(html);
+
         if (Removed(html, property)) return Invalid("Domtut says the listing is unavailable.");
+
         string? key = Id(property);
+
         if (key is null) return Invalid("The response did not identify a listing detail page.");
+
         Expand(html);
         foreach (IElement related in html.QuerySelectorAll("article.property-card, #location .markers")) related.Remove();
         // Domtut renders some amounts client-side from a uzs attribute; the attribute is the published figure.
@@ -65,7 +74,9 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         JsonElement? originalOffer = original is { } product && product.TryGetProperty("offers", out JsonElement offers)
             ? offers.ValueKind == JsonValueKind.Array ? offers.EnumerateArray().FirstOrDefault() : offers : null;
         string? title = First(html, ".object[itemprop='name'], h1") ?? Text(original, "name");
+
         if (string.IsNullOrWhiteSpace(title)) return Invalid("The listing has no identifiable title.");
+
         IElement? description = html.QuerySelector("#description .description .content");
         string? bodyHtml = description is not null && Clean(description.TextContent).Length > 0 ? description.InnerHtml : Text(original, "description");
         IElement? body = bodyHtml is null ? null : new HtmlParser().ParseDocument(bodyHtml).Body;
@@ -193,24 +204,32 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanCheck(document) || !NumericId().IsMatch(externalKey)) return null;
+
         string? requested = DomtutUrls.Slug(document.RequestUrl);
         string? landed = DomtutUrls.Slug(document.FinalUrl);
+
         if (document.StatusCode is 404 or 410)
             return landed == requested
                 ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode }
                 : null;
         if (landed is null || !Html(document) || document.StatusCode != 200) return null;
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (Challenge(html)) return null;
+
         IElement? property = Property(html);
         string? id = Id(property);
+
         if (id is not null && id != externalKey) return null;
         if (Removed(html, property))
             return id == externalKey || id is null && landed == requested
                 ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 }
                 : null;
         if (id is null) return null;
+
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
+
         return read is Result<CaptureReadResult>.Success { Value.Captures: [{ } capture] } && capture.ExternalKey == externalKey
             ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
@@ -218,22 +237,29 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     private static Result<CaptureReadResult> Discover(IDocument html, Uri basis)
     {
         bool empty = html.QuerySelector(".property-list .no-results, .property-list .empty-results, .catalog-list .no-results, .catalog-list .empty-results") is not null;
+
         if (empty) return Result<CaptureReadResult>.Ok(new() { Complete = false });
+
         IElement? list = html.QuerySelector(".property-list");
+
         if (list is null) return Invalid("The catalog markup was not recognized; the search is not confirmed empty.");
+
         var listings = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (IElement anchor in list.QuerySelectorAll("article.property-card link[itemprop='url'][href], article.property-card a[href]"))
         {
             Uri? url = DomtutUrls.Resolve(basis, anchor.GetAttribute("href"));
             if (url is not null && DomtutUrls.Slug(url) is { } slug) listings.TryAdd(slug, new() { Url = DomtutUrls.DetailUrl(url) });
         }
+
         if (listings.Count == 0) return Invalid("The catalog exposed no recognizable listings or explicit empty state.");
+
         var targets = listings.Values.ToList();
         foreach (IElement anchor in html.QuerySelectorAll(".pagination .page-next a, a[rel='next']"))
         {
             if (anchor.HasAttribute("disabled") || anchor.GetAttribute("aria-disabled") == "true" || anchor.ParentElement?.ClassList.Contains("disabled") == true) continue;
             if (DomtutUrls.NextPage(basis, anchor.GetAttribute("href")) is { } next) { targets.Add(new() { Url = next.AbsoluteUri, IsListing = true }); break; }
         }
+
         return Result<CaptureReadResult>.Ok(new() { Discovered = targets, Complete = false });
     }
 
@@ -251,6 +277,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     private static bool Removed(IDocument html, IElement? property)
     {
         if (property is not null) return property.ClassList.Any(name => RemovedStatus().IsMatch(name));
+
         return NotFoundTitle().IsMatch(Clean(html.Title))
             || html.QuerySelectorAll("h1, h2").Any(node => NotFoundHeading().IsMatch(Clean(node.TextContent)));
     }
@@ -270,15 +297,18 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     private static Dictionary<string, string> Attributes(IDocument html)
     {
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         void Add(string? name, string? value)
         {
             string key = Clean(name).TrimEnd(':').Trim();
             string text = Clean(value);
             if (key.Length > 0 && text.Length > 0) fields.TryAdd(key, text);
         }
+
         foreach (IElement stat in html.QuerySelectorAll("#important .list-imp .stat")) Add(stat.QuerySelector(".gray")?.TextContent, stat.QuerySelector("b")?.TextContent);
         foreach (IElement item in html.QuerySelectorAll("#specs .spec-list .item")) Add(item.QuerySelector(".name")?.TextContent, item.QuerySelector(".val")?.TextContent);
         foreach (IElement item in html.QuerySelectorAll("#location .map-info .item")) Add(item.QuerySelector("b")?.TextContent, item.QuerySelector("span")?.TextContent);
+
         return fields;
     }
 
@@ -295,12 +325,14 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         {
             if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(basis, raw, out Uri? uri) || uri.Scheme != "https" || !uri.IsDefaultPort
                 || uri.UserInfo.Length > 0 || !DomtutUrls.IsHost(uri.IdnHost) || !Photo().IsMatch(uri.AbsolutePath)) continue;
+
             // A thumbnail and its full photo share the file name under thumbs/ and property/, sometimes in another format.
             string key = ImageExtension().Replace(uri.AbsolutePath.Replace("/thumbs/", "/property/", StringComparison.Ordinal), string.Empty);
             bool thumbnail = uri.AbsolutePath.Contains("/thumbs/", StringComparison.Ordinal);
             if (!urls.TryGetValue(key, out Uri? current) || current.AbsolutePath.Contains("/thumbs/", StringComparison.Ordinal) && !thumbnail)
                 urls[key] = new Uri(uri.GetLeftPart(UriPartial.Path));
         }
+
         return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Kind = MediaKind.Image, Position = index }).ToArray();
     }
 
@@ -316,13 +348,17 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
                     if (!node.TryGetProperty("@type", out JsonElement type) || !(type.ValueKind == JsonValueKind.String && type.GetString() == "Product"
                         || type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(value => value.ValueKind == JsonValueKind.String && value.GetString() == "Product")))
                         continue;
+
                     string? url = Text(node, "url");
+
                     if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out Uri? identity) || DomtutUrls.Slug(identity) != slug)) continue;
+
                     return node.Clone();
                 }
             }
             catch (JsonException) { /* Visible listing fields survive malformed optional metadata. */ }
         }
+
         return null;
     }
 
@@ -344,6 +380,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     private static string? Text(JsonElement? node, string property)
     {
         if (node is not { ValueKind: JsonValueKind.Object } value || !value.TryGetProperty(property, out JsonElement item)) return null;
+
         return item.ValueKind is JsonValueKind.String ? item.GetString()
             : item.ValueKind is JsonValueKind.Number ? item.GetRawText() : null;
     }
@@ -351,10 +388,12 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     private static Dictionary<string, string>? Geo(string? binding)
     {
         Match match = MapPoint().Match(binding ?? string.Empty);
+
         if (!match.Success
             || !double.TryParse(match.Groups["lat"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude) || latitude is < -90 or > 90
             || !double.TryParse(match.Groups["lng"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude) || longitude is < -180 or > 180)
             return null;
+
         return new() { ["latitude"] = match.Groups["lat"].Value, ["longitude"] = match.Groups["lng"].Value };
     }
 
@@ -392,8 +431,10 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         foreach (string selector in selectors.Split(','))
         {
             string value = Clean(html.QuerySelector(selector.Trim())?.TextContent);
+
             if (value.Length > 0) return value;
         }
+
         return null;
     }
 
@@ -425,6 +466,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         Encoding encoding = Encoding.UTF8;
         if (document.Charset is { Length: > 0 } charset)
             try { encoding = Encoding.GetEncoding(charset.Trim('\'', '"')); } catch (ArgumentException) { }
+
         return encoding.GetString(document.Body.Span).TrimStart('﻿');
     }
 

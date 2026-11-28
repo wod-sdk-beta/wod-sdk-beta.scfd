@@ -15,6 +15,7 @@ internal static class PostRevisionLog
             "SELECT base::text,revision FROM harvest_posts WHERE container_id=@container AND id=@post",
             ("container", containerId), ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
+
         return await reader.ReadAsync(ct) ? (reader.GetString(0), reader.GetInt32(1)) : null;
     }
 

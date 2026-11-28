@@ -31,6 +31,7 @@ public static class HarvestProcessingBudgetServiceCollectionExtensions
                 .Validate(options => options.CycleStartDay is >= 1 and <= 28, "Harvest:Processing:Budget:CycleStartDay must be 1 to 28.")
                 .Validate(options => options.RefreshInterval > TimeSpan.Zero && options.RefreshInterval <= TimeSpan.FromHours(1),
                     "Harvest:Processing:Budget:RefreshInterval must be positive and at most one hour.");
+
         return builder;
     }
 }

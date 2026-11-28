@@ -9,6 +9,7 @@ internal sealed record SourceAddress(string HostKey, Uri? Origin)
     internal static SourceAddress? Resolve(SourceModel source, AdapterDescriptor? descriptor)
     {
         Uri? origin = null;
+
         if (descriptor?.SourceUrl is { } declared
             && (declared != declared.Trim() || !Uri.TryCreate(declared, UriKind.Absolute, out origin)
                 || origin.Scheme is not ("http" or "https") || origin.UserInfo.Length != 0
@@ -16,8 +17,10 @@ internal sealed record SourceAddress(string HostKey, Uri? Origin)
             return null;
 
         string host = origin?.IdnHost ?? source.Handle;
+
         if (descriptor?.HostKey is { } key && !string.Equals(key, host, StringComparison.OrdinalIgnoreCase))
             return null;
+
         return new(host.ToLowerInvariant(), origin);
     }
 

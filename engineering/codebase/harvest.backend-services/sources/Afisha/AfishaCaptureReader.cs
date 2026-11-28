@@ -43,7 +43,9 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The document is not public Russian Afisha HTML."));
+
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
         if (!AfishaUrls.IsArticle(document.FinalUrl))
             return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), Complete = false });
 
@@ -52,16 +54,20 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         string? declaredLocale = string.IsNullOrWhiteSpace(materialLocale)
             ? html.DocumentElement?.GetAttribute("lang")?.Trim()
             : materialLocale.Trim();
+
         if (!string.IsNullOrEmpty(declaredLocale)
             && !declaredLocale.Equals(AfishaUrls.HarvestLocale, StringComparison.OrdinalIgnoreCase)
             && !declaredLocale.StartsWith(AfishaUrls.HarvestLocale + "-", StringComparison.OrdinalIgnoreCase))
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha article declares a different language."));
+
         const string locale = AfishaUrls.HarvestLocale;
 
         JsonElement? original = AfishaEmbeddedData.Event(html);
         string title = Clean(AfishaEmbeddedData.String(material, "title") ?? html.QuerySelector("article h1, h1")?.TextContent);
+
         if (title.Length == 0)
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha article has no readable title."));
+
         Uri? canonical = AfishaUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         if (canonical is null || !AfishaUrls.IsRussianPath(canonical) || !AfishaUrls.IsArticle(canonical))
             canonical = document.FinalUrl;
@@ -139,8 +145,10 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         foreach (IElement anchor in html.QuerySelectorAll("a[href]"))
         {
             Uri? url = AfishaUrls.Resolve(basis, anchor.GetAttribute("href"));
+
             if (url is null || !AfishaUrls.IsRussianPath(url))
                 continue;
+
             if (AfishaUrls.IsArticle(url))
             {
                 string identity = AfishaUrls.Identity(url);
@@ -153,6 +161,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
                 targets.TryAdd(listing, new DiscoveredUrl { Url = listing, IsListing = true });
             }
         }
+
         return targets.Values.ToArray();
     }
 
@@ -160,15 +169,21 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     {
         if (body is not null)
             return new HtmlParser().ParseDocument(body).Body;
+
         IElement? content = html.QuerySelector("article [class*='content_content__'], article [data-content]");
+
         if (content is not null)
             return content;
+
         IElement? article = html.QuerySelector("article");
+
         if (article is null)
             return null;
+
         var copy = (IElement)article.Clone();
         foreach (IElement element in copy.QuerySelectorAll("script,style,nav,aside,footer,h1,time,[data-schedule],button"))
             element.Remove();
+
         return copy;
     }
 
@@ -199,6 +214,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         if (raw is null || !Uri.TryCreate(basis, raw, out Uri? uri) || uri.Scheme is not ("http" or "https")
             || !string.IsNullOrEmpty(uri.UserInfo))
             return null;
+
         var builder = new UriBuilder(uri) { Fragment = string.Empty };
         if (builder.Query.Length > 1)
             builder.Query = string.Join('&', builder.Query[1..].Split('&').Where(part =>
@@ -208,6 +224,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
                     && !key.Equals("fbclid", StringComparison.OrdinalIgnoreCase)
                     && !key.Equals("gclid", StringComparison.OrdinalIgnoreCase);
             }).Order(StringComparer.Ordinal));
+
         return builder.Uri.AbsoluteUri;
     }
 
@@ -219,6 +236,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             try { encoding = Encoding.GetEncoding(document.Charset.Trim('"', '\'')); }
             catch (ArgumentException) { /* Unknown character sets fall back to UTF-8. */ }
         }
+
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 
@@ -232,6 +250,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     {
         if (node is null)
             return string.Empty;
+
         return Clean(string.Join(' ', TextNodes(node)));
     }
 
@@ -239,6 +258,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     {
         if (node is null)
             return string.Empty;
+
         return string.Join('\n', string.Join(' ', BodyParts(node)).Split('\n')
             .Select(Clean).Where(line => line.Length > 0));
     }

@@ -44,20 +44,25 @@ public sealed class OcharoPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var provisioner = scope.ServiceProvider.GetRequiredService<OcharoSourceProvisioner>();
         OcharoSetup setup = Value(await provisioner.EnsureAsync(includeInstagram: true));
+
         Value(await provisioner.EnsureAsync(includeInstagram: true)).Should().BeEquivalentTo(setup);
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var fest = setup.Sources.Single(item => item.ChannelId == "fest");
         var store = setup.Sources.Single(item => item.ChannelId == "store-pop-ups-and-reposts");
         fest.SourceId.Should().NotBe(store.SourceId);
+
         var festSource = Value(await registry.GetSourceAsync(fest.SourceId));
         var storeSource = Value(await registry.GetSourceAsync(store.SourceId));
+
         (festSource.Handle, festSource.Name).Should().Be(("teplofest", "Teplo Fest"));
         (storeSource.Handle, storeSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
         storeSource.GroupId.Should().Be(festSource.GroupId);
         Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Single(group => group.Id == festSource.GroupId)
             .Name.Should().Be("Teplo Store");
+
         var festPipeline = Value(await registry.GetPipelineAsync(fest.PipelineId));
         var storePipeline = Value(await registry.GetPipelineAsync(store.PipelineId));
+
         festPipeline.Schedules.Concat(storePipeline.Schedules).Should().OnlyContain(schedule => !schedule.Enabled);
         festPipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule => schedule.Kind == WorkKind.Capture
             && schedule.Mode == ScheduleMode.Cron && schedule.Cron == "0 1,7,13,19 * * *" && schedule.TimeZone == "Asia/Tashkent");
@@ -75,9 +80,12 @@ public sealed class OcharoPipelineTests
         var route = setup.Sources.First(item => item.Seed == "https://www.instagram.com/fwtashkent/");
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = Value(await runs.StartAsync(route.PipelineId));
+
         (await scope.ServiceProvider.GetRequiredService<HarvestEngine>().ProcessNextAsync()).Should().BeTrue();
         Value(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
+
         var page = Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().PullAsync(route.SubscriptionId));
+
         page.Data.Should().ContainSingle();
         JsonElement data = page.Data[0].Data!.Value;
         data.GetProperty("title").GetString().Should().Contain("Fashion Week");
@@ -105,6 +113,7 @@ public sealed class OcharoPipelineTests
         OcharoSourceRegistration route = setup.Sources.First(item => item.SourceKey == "afisha-uz");
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var sections = Value(await registry.ListPipelinesAsync(setup.ContainerId)).Where(row => row.SourceId == route.SourceId);
+
         sections.Should().HaveCount(3).And.OnlyContain(row => row.Scope.Url != null
             && row.Scope.Url.StartsWith("https://www.afisha.uz/ru/", StringComparison.Ordinal)
             && row.Schedules.All(schedule => !schedule.Enabled));
@@ -117,10 +126,14 @@ public sealed class OcharoPipelineTests
         while (await engine.ProcessNextAsync())
             if (++iterations > 12) throw new InvalidOperationException("Fixture frontier did not drain.");
         Value(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
+
         var rawPosts = Value(await posts.ListPostsAsync(setup.ContainerId));
+
         rawPosts.Should().HaveCount(2);
         rawPosts.Select(post => post.Base.Title).Should().Contain("Evening concert");
+
         CursorPage<DeliveryEvent> page = Value(await delivery.PullAsync(route.SubscriptionId));
+
         page.Data.Should().ContainSingle();
         page.Data[0].Context["catalog"].Should().Be("ocharo-fashion");
         JsonElement data = page.Data[0].Data!.Value;
@@ -129,7 +142,9 @@ public sealed class OcharoPipelineTests
         data.GetProperty("starts").GetProperty("value").GetString().Should().StartWith("2026-11-21");
         data.GetProperty("contentLinks").EnumerateArray().Should().Contain(link =>
             link.GetProperty("url").GetString() == "https://registration.example.test/apply?edition=2026");
+
         var replay = Value(await delivery.PullAsync(route.SubscriptionId));
+
         replay.Data[0].EventId.Should().Be(page.Data[0].EventId);
         Value(await delivery.PullAsync(route.SubscriptionId, page.Next)).Data.Should().BeEmpty();
         fetcher.Calls.Should().HaveCount(3);
