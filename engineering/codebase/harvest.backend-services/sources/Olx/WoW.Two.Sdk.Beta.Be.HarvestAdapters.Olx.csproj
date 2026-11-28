@@ -6,4 +6,8 @@
     <PackageReference Include="AngleSharp" />
     <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Harvest.Abstractions.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- OLX.uz's category tree; tools/olx-categories.py regenerates it from a fresh read. -->
+    <EmbeddedResource Include="olx-uz.categories.json" LogicalName="olx-uz.categories.json" />
+  </ItemGroup>
 </Project>
