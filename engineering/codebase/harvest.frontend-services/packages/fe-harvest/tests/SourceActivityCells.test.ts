@@ -4,6 +4,7 @@ import {
   activityCellsOf,
   activityDateOf,
   activityDayRangeOf,
+  activityFiguresOf,
   activityLabelOf,
   activityLevelOf,
   activityTercilesOf,
@@ -52,7 +53,7 @@ describe('a day’s tone and mark', () => {
     expect(clean).toMatchObject({ tone: 'success', level: 1 });
     expect(clean.mark).toBeUndefined();
     const empty = activityCellOf(date, dayOf('2026-11-28'), undefined);
-    expect(empty).toEqual({ date, level: 0, label: '28 Nov' });
+    expect(empty).toEqual({ date, level: 0, label: '28 Nov', heading: '28 Nov', figures: [] });
   });
 
   it('shows a day with new posts but no run as the first success step, since a toneless day draws empty', () => {
@@ -93,6 +94,28 @@ describe('a day’s label', () => {
     );
     expect(activityLabelOf(dayOf('2026-11-28', { process: 2, harvest: 0 }))).toBe('28 Nov · 2 process');
     expect(activityLabelOf(dayOf('2026-01-05'))).toBe('5 Jan');
+  });
+});
+
+describe('a day’s card', () => {
+  it('heads with the date, then one line per figure in the label’s order and words, leaving out every zero', () => {
+    const day = dayOf('2026-11-24', { process: 239, discover: 12, harvest: 26 }, 12, 347);
+    expect(activityFiguresOf(day)).toEqual([
+      { key: 'discover', count: '12', word: 'discover' },
+      { key: 'harvest', count: '26', word: 'harvest' },
+      { key: 'process', count: '239', word: 'process' },
+      { key: 'failed', count: '12', word: 'failed' },
+      { key: 'new', count: '+347', word: 'new' },
+    ]);
+    const cell = activityCellOf(today, day, undefined);
+    expect(cell.heading).toBe('24 Nov');
+    expect(cell.figures.map((figure) => `${figure.count} ${figure.word}`).join(' · ')).toBe(
+      cell.label.replace('24 Nov · ', ''),
+    );
+    expect(activityFiguresOf(dayOf('2026-11-24', { harvest: 0, process: 2 }))).toEqual([
+      { key: 'process', count: '2', word: 'process' },
+    ]);
+    expect(activityFiguresOf(dayOf('2026-11-24'))).toEqual([]);
   });
 });
 

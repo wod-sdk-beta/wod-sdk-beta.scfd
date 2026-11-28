@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { HeatmapCalendarGrid, HeatmapCalendarGridFills } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { HeatmapCalendarGridFills } from '@wow-two-beta/fe/presentation/display';
 import type { SourceSummaryModel } from '../../contracts';
+import CalendarHeatmap from './CalendarHeatmap.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import {
+  ActivityCardWords,
   activityCellsOf,
   activityTotalsWords,
   activityWindowOf,
@@ -13,10 +16,12 @@ import {
 import { OverviewWords, utcDayOf } from './SourceWords';
 
 /**
- * A source's runs and new posts per UTC day over the summary's 53 weeks, in the SDK's day grid: a red day with a cross
- * had a failed run, a green one ran cleanly, and the fill deepens with the day's new posts (`SourceActivityCells`).
- * Choosing a day opens the Activity tab on that day. The grid scrolls sideways inside the card on a narrow screen and
- * opens on the newest week; the key under it reads its fills from the grid's own table.
+ * A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`, the SDK
+ * grid with a card): a red day with a cross had a failed run, a green one ran cleanly, and the fill deepens with the
+ * day's new posts (`SourceActivityCells`). Hovering or focusing a day shows its card, the date over one line per
+ * figure; a click opens the Activity tab on that day. On a touch screen a tap shows the card, held open, and its Open
+ * button opens the day the same way. The grid scrolls sideways inside the card on a narrow screen and opens on the
+ * newest week; the key under it reads its fills from the SDK grid's own table.
  */
 defineOptions({ name: 'SourceActivityGrid' });
 const props = defineProps<{
@@ -68,7 +73,7 @@ function open(date: ActivityDate | null) {
       {{ OverviewWords.ActivityFailed }}
     </p>
     <div v-else class="flex min-w-0 flex-col gap-2 px-2.5 pb-4 sm:px-4.5">
-      <HeatmapCalendarGrid
+      <CalendarHeatmap
         :cells="cells"
         :from="range.from"
         :to="range.to"
@@ -77,7 +82,30 @@ function open(date: ActivityDate | null) {
         :is-live="isLive"
         v-bind="{ 'aria-label': gridLabel }"
         @select="open"
-      />
+      >
+        <template #tooltip="{ day, cell, isTouch }">
+          <div class="flex flex-col gap-1.5" v-bind="{ 'data-activity-card': day.toString() }">
+            <p class="text-sm font-semibold">{{ cell?.heading ?? utcDayOf(day.toString()) }}</p>
+            <ul v-if="cell?.figures.length" class="grid grid-cols-[auto_1fr] gap-x-1.5 gap-y-0.5">
+              <li
+                v-for="figure in cell.figures"
+                :key="figure.key"
+                class="col-span-2 grid grid-cols-subgrid"
+                :class="figure.key === 'failed' && 'text-destructive'"
+                v-bind="{ 'data-activity-figure': figure.key }"
+              >
+                <!-- The space keeps the line's text `3 discover`; a grid draws no item for white space alone. -->
+                <span class="text-end font-medium tabular-nums">{{ figure.count }}</span>
+                {{ ' ' }}
+                <span>{{ figure.word }}</span>
+              </li>
+            </ul>
+            <Button v-if="isTouch" size="sm" variant="outline" is-full-width class="mt-1" @click="open(day)">
+              {{ ActivityCardWords.Open }}
+            </Button>
+          </div>
+        </template>
+      </CalendarHeatmap>
       <div
         class="flex flex-wrap items-center gap-x-4 gap-y-1 px-1.5 text-xs text-muted-foreground"
         v-bind="{ 'data-activity-key': '' }"

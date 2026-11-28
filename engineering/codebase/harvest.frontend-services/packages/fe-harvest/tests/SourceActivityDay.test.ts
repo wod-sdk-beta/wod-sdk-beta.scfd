@@ -3,8 +3,8 @@ import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { HarvestConsole } from '../src/admin/harvestConsole/HarvestConsole';
+import SourceActivityGrid from '../src/admin/harvestConsole/SourceActivityGrid.vue';
 import SourceActivityTab from '../src/admin/harvestConsole/SourceActivityTab.vue';
-import SourceOverviewTab from '../src/admin/harvestConsole/SourceOverviewTab.vue';
 import type { SourceOverviewModel, SourceRunPage, SourceRunQuery, SourceSummaryModel } from '../src/contracts';
 
 let session: HarvestConsole;
@@ -45,29 +45,21 @@ const summary: SourceSummaryModel = {
 };
 
 describe('the Overview’s activity grid', () => {
+  /** The grid on its own, as the Overview places it with the summary it read. */
   async function mountOverview() {
     const go = vi.fn();
-    session = {
-      client: shallowRef({ pipelineStages: {}, getSourceSummary: vi.fn(async () => ResultExtensions.ok(summary)) }),
-      containerId: ref('container'),
-      localWorkerEnabled: ref(true),
-      canOperate: ref(true),
-      canWrite: () => true,
-      focusedPipelineId: ref(''),
-      pipelineOf: () => undefined,
-      sectionLabel: (id: string) => id,
-      navigation: ref({ href: () => '/sources/anons/activity', go }),
-    } as unknown as HarvestConsole;
-    const wrapper = mount(SourceOverviewTab, { props: { source }, attachTo: document.body });
+    session = { navigation: ref({ href: () => '/sources/anons/activity', go }) } as unknown as HarvestConsole;
+    const wrapper = mount(SourceActivityGrid, {
+      props: { sourceId: 'anons', summary, state: 'ready', now },
+      attachTo: document.body,
+    });
     wrappers.push(wrapper);
     await flushPromises();
     return { wrapper, go };
   }
 
-  it('sits after Attention under a plain heading, names each day and totals the window, window first', async () => {
+  it('sits under a plain heading, names each day and totals the window, window first', async () => {
     const { wrapper } = await mountOverview();
-    const panels = wrapper.findAll('[data-overview-panel]').map((panel) => panel.attributes('data-overview-panel'));
-    expect(panels).toEqual(['attention', 'activity']);
     const grid = wrapper.get('[data-overview-panel="activity"]');
     const heading = grid.get('h2');
     expect(heading.text()).toBe('Activity');
@@ -85,6 +77,59 @@ describe('the Overview’s activity grid', () => {
   it('opens the Activity tab on the chosen day', async () => {
     const { wrapper, go } = await mountOverview();
     await wrapper.get('[data-overview-panel="activity"] [data-date="2026-11-27"]').trigger('click');
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-27' });
+  });
+
+  /** The day's card, teleported to `<body>`. */
+  function card() {
+    return document.body.querySelector<HTMLElement>('[data-calendar-card]');
+  }
+
+  /** A card line's text as it reads, white space collapsed. */
+  function lineText(line: Element) {
+    return line.textContent?.replace(/\s+/g, ' ').trim();
+  }
+
+  it('shows a hovered day’s card, the date over one line per figure, and opens the day on a click', async () => {
+    const { wrapper, go } = await mountOverview();
+    const day = wrapper.get('[data-overview-panel="activity"] [data-date="2026-11-20"]').element;
+    day.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    await flushPromises();
+    const shown = card()!;
+    expect(shown.getAttribute('role')).toBe('tooltip');
+    expect(shown.querySelector('p')?.textContent).toBe('20 Nov');
+    const lines = [...shown.querySelectorAll('[data-activity-figure]')];
+    expect(lines.map((line) => line.getAttribute('data-activity-figure'))).toEqual([
+      'discover',
+      'harvest',
+      'process',
+      'failed',
+      'new',
+    ]);
+    expect(lines.map(lineText)).toEqual(['3 discover', '5 harvest', '10 process', '1 failed', '+40 new']);
+    expect(shown.querySelector('button')).toBeNull();
+
+    day.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+    day.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-20' });
+  });
+
+  it('shows a tapped day’s card without opening it, and its Open button opens the day as a click does', async () => {
+    const { wrapper, go } = await mountOverview();
+    const day = wrapper.get('[data-overview-panel="activity"] [data-date="2026-11-27"]').element;
+    day.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    day.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+    day.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    expect(go).not.toHaveBeenCalled();
+    const shown = card()!;
+    expect(shown.getAttribute('role')).toBe('dialog');
+    expect([...shown.querySelectorAll('[data-activity-figure]')].map(lineText)).toEqual(['2 discover', '+4 new']);
+    const open = [...shown.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Open')!;
+    open.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    await flushPromises();
+    open.click();
+    expect(go).toHaveBeenCalledTimes(1);
     expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-27' });
   });
 });

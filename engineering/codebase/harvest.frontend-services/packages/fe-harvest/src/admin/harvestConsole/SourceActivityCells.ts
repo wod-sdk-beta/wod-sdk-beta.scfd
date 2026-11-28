@@ -5,7 +5,7 @@ import {
   type HeatmapCalendarGridCell,
   type HeatmapCalendarGridLevel,
 } from '@wow-two-beta/fe/presentation/display';
-import type { SourceDayActivityModel } from '../../contracts';
+import type { PipelineStageKind, SourceDayActivityModel } from '../../contracts';
 import { WorkLabels } from './PipelineActivity';
 import { SummaryStageKinds } from './SourceSummary';
 import { utcDayOf } from './SourceWords';
@@ -16,6 +16,7 @@ import { utcDayOf } from './SourceWords';
  * follow the day's new posts: none on an empty day, the first step for runs without new posts, then the second to
  * fourth by the new-post terciles of the window's days with new posts. A day with new posts but no finished stage run
  * takes the first success step: the grid draws a toneless day empty, so it could not show that day at all otherwise.
+ * Each cell also carries its day's card: the date as the heading, then one line per figure (`ActivityCell`).
  */
 
 /** A calendar day as the SDK grid takes it. */
@@ -29,6 +30,30 @@ export interface ActivityWindow {
   readonly from: ActivityDate;
   readonly to: ActivityDate;
 }
+
+/** One figure of a day, a line of its card: `3 discover`, `1 failed`, `+40 new`. */
+export interface ActivityFigure {
+  /** What it counts: a stage's runs, the failed runs or the new posts. */
+  readonly key: PipelineStageKind | 'failed' | 'new';
+  /** The count as printed: `3`, `+40`. */
+  readonly count: string;
+  /** The words after the count: `discover`, `failed`, `new`. */
+  readonly word: string;
+}
+
+/** A day as a grid cell, with the lines of its card. */
+export interface ActivityCell extends HeatmapCalendarGridCell {
+  /** The card's heading line, the date: `28 Nov`. */
+  readonly heading: string;
+  /** The card's lines, one per figure in the label's order, every zero left out. */
+  readonly figures: readonly ActivityFigure[];
+}
+
+/** The words of a day's card. */
+export const ActivityCardWords = {
+  /** The touch card's button, which opens the day as a click on it does. */
+  Open: 'Open',
+} as const;
 
 /** The two new-post counts that close the first and second terciles; a day above the second is in the third. */
 export interface ActivityTerciles {
@@ -93,46 +118,63 @@ export function activityLevelOf(
   return day.newPosts <= terciles.second ? 3 : 4;
 }
 
-/** A day's tooltip and accessible name: `28 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new`. */
-export function activityLabelOf(day: SourceDayActivityModel): string {
-  const parts = [utcDayOf(day.day)];
+/** A day's figures, one per card line: each stage's runs, then the failed runs, then the new posts; no zero. */
+export function activityFiguresOf(day: SourceDayActivityModel): ActivityFigure[] {
+  const figures: ActivityFigure[] = [];
   for (const kind of SummaryStageKinds) {
     const count = day.runs[kind] ?? 0;
-    if (count > 0) parts.push(`${count} ${WorkLabels[kind].toLowerCase()}`);
+    if (count > 0) figures.push({ key: kind, count: `${count}`, word: WorkLabels[kind].toLowerCase() });
   }
-  if (day.failed > 0) parts.push(`${day.failed} failed`);
-  if (day.newPosts > 0) parts.push(`+${day.newPosts} new`);
-  return parts.join(' · ');
+  if (day.failed > 0) figures.push({ key: 'failed', count: `${day.failed}`, word: 'failed' });
+  if (day.newPosts > 0) figures.push({ key: 'new', count: `+${day.newPosts}`, word: 'new' });
+  return figures;
 }
 
-/** A day of the summary as a grid cell. */
+/** A figure as one run of words: `3 discover`. @internal */
+function activityFigureWords(figure: ActivityFigure): string {
+  return `${figure.count} ${figure.word}`;
+}
+
+/** A day's tooltip and accessible name: `28 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new`. */
+export function activityLabelOf(day: SourceDayActivityModel): string {
+  return [utcDayOf(day.day), ...activityFiguresOf(day).map(activityFigureWords)].join(' · ');
+}
+
+/** A day of the summary as a grid cell, with its card's heading and lines. */
 export function activityCellOf(
   date: ActivityDate,
   day: SourceDayActivityModel,
   terciles: ActivityTerciles | undefined,
-): HeatmapCalendarGridCell {
+): ActivityCell {
   const level = activityLevelOf(day, terciles);
   const label = activityLabelOf(day);
-  if (level === 0) return { date, level, label };
+  const heading = utcDayOf(day.day);
+  const figures = activityFiguresOf(day);
+  if (level === 0) return { date, level, label, heading, figures };
   if (day.failed > 0)
-    return { date, tone: HeatmapCalendarGridTone.Danger, level, mark: HeatmapCalendarGridMark.Cross, label };
-  return { date, tone: HeatmapCalendarGridTone.Success, level, label };
+    return {
+      date,
+      tone: HeatmapCalendarGridTone.Danger,
+      level,
+      mark: HeatmapCalendarGridMark.Cross,
+      label,
+      heading,
+      figures,
+    };
+  return { date, tone: HeatmapCalendarGridTone.Success, level, label, heading, figures };
 }
 
 /**
  * Every day of the window as a cell, oldest first: a day the summary omits is empty and named by its date alone, so
  * every day reads the same way. A summary day outside the window or with a malformed date is left out.
  */
-export function activityCellsOf(
-  days: readonly SourceDayActivityModel[],
-  window: ActivityWindow,
-): HeatmapCalendarGridCell[] {
+export function activityCellsOf(days: readonly SourceDayActivityModel[], window: ActivityWindow): ActivityCell[] {
   const first = window.from.toString();
   const last = window.to.toString();
   const shown = days.filter((day) => day.day >= first && day.day <= last && activityDateOf(day.day));
   const terciles = activityTercilesOf(shown);
   const byDay = new Map(shown.map((day) => [day.day, day]));
-  const cells: HeatmapCalendarGridCell[] = [];
+  const cells: ActivityCell[] = [];
   for (let date = window.from; date.toString() <= last; date = date.add({ days: 1 })) {
     const key = date.toString();
     const day = byDay.get(key) ?? { day: key, runs: {}, failed: 0, newPosts: 0 };
