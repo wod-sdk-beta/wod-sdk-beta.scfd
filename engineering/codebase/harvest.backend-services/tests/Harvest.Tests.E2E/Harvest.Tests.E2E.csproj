@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <!--
-    E2E tier — boots the real HarvestSources.Api host in-process (WebApplicationFactory via the SDK WebApiTestHost) over a
+    E2E tier — boots the real SCFD.Api host in-process (WebApplicationFactory via the SDK WebApiTestHost) over a
     PostgreSQL in Testcontainers (postgres:18-alpine, Docker): the store's boot and refusal, API key access, the
     registration wire, the hosted pages, /health and the descriptor's dev check. The SDK testing package brings xunit,
     AwesomeAssertions and Testcontainers transitively.
@@ -19,7 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\service\HarvestSources.Api\HarvestSources.Api.csproj" />
+    <ProjectReference Include="..\..\service\SCFD.Api\SCFD.Api.csproj" />
+    <ProjectReference Include="..\..\service\SCFD.RealEstate.Api\SCFD.RealEstate.Api.csproj" />
+    <ProjectReference Include="..\..\packages\Client\WoW.Two.Sdk.Beta.Be.Harvest.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

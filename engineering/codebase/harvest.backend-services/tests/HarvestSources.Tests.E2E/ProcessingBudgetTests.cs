@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Processing;
+using SCFD.Api.Configurations;
+using SCFD.Api.Processing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -35,7 +35,9 @@ public sealed class ProcessingBudgetTests
         var response = await client.GetAsync("/api/processing/budget");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+
         var reading = await DataAsync(response);
+
         reading.GetProperty("state").GetString().Should().Be("open");
         reading.GetProperty("limitMicroUsd").GetInt64().Should().Be(10_000_000);
         reading.GetProperty("softMicroUsd").GetInt64().Should().Be(5_000_000);
@@ -45,11 +47,13 @@ public sealed class ProcessingBudgetTests
         reading.GetProperty("rows").GetArrayLength().Should().Be(0);
 
         using var reader = Client(host, await TenantKeyAsync(client));
+
         (await reader.GetAsync("/api/processing/budget")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         using (var anonymous = host.GetTestClient())
             (await anonymous.GetAsync("/api/processing/budget")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var verb = await VerbAsync(host.Services, "budget");
+
         verb.Exit.Should().Be(0, verb.Error);
         string last = verb.Output.TrimEnd().Split('\n')[^1];
         verb.Output.TrimEnd().Split('\n').Should().ContainSingle("the verb prints one JSON line");
@@ -67,7 +71,9 @@ public sealed class ProcessingBudgetTests
         await using var noLimit = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         using var noLimitClient = Client(noLimit, OperatorKey);
         (await DataAsync(await noLimitClient.GetAsync("/api/processing/budget"))).GetProperty("state").GetString().Should().Be("off");
+
         var noLimitVerb = await VerbAsync(noLimit.Services, "budget");
+
         noLimitVerb.Exit.Should().Be(0, noLimitVerb.Error);
         using (var line = JsonDocument.Parse(noLimitVerb.Output.TrimEnd().Split('\n')[^1]))
             line.RootElement.GetProperty("state").GetString().Should().Be("off");
@@ -75,7 +81,9 @@ public sealed class ProcessingBudgetTests
         await using var noAi = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "false", [Limit] = "10" });
         using var noAiClient = Client(noAi, OperatorKey);
         (await DataAsync(await noAiClient.GetAsync("/api/processing/budget"))).GetProperty("state").GetString().Should().Be("off");
+
         var noAiVerb = await VerbAsync(noAi.Services, "budget");
+
         noAiVerb.Exit.Should().Be(0, noAiVerb.Error);
         using (var line = JsonDocument.Parse(noAiVerb.Output.TrimEnd().Split('\n')[^1]))
             line.RootElement.GetProperty("state").GetString().Should().Be("off");
@@ -154,6 +162,7 @@ public sealed class ProcessingBudgetTests
         var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();
+
         return host;
     }
 
@@ -189,6 +198,7 @@ public sealed class ProcessingBudgetTests
     {
         string tenant = (await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { name = "Reader", slug = "reader" })))
             .GetProperty("id").GetString()!;
+
         return (await DataAsync(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
@@ -196,6 +206,7 @@ public sealed class ProcessingBudgetTests
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         string body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         using var document = JsonDocument.Parse(body);
         return document.RootElement.GetProperty("data").Clone();
@@ -206,6 +217,7 @@ public sealed class ProcessingBudgetTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 
@@ -221,6 +233,7 @@ public sealed class ProcessingBudgetTests
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

@@ -1,3 +1,8 @@
+using SCFD.Domain.Media.Models;
+using SCFD.Infrastructure.Media.Services;
+using SCFD.Application.Media.Repositories;
+using SCFD.Infrastructure.Media.Policies;
+using SCFD.Infrastructure.Media.BackgroundServices;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -5,8 +10,8 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Media;
+using SCFD.Api.Configurations;
+using SCFD.Api.Media;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -39,18 +44,21 @@ public sealed partial class SourceAssetsTests
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.SourceAsync("instagram", "publisher", "official");
         await fixture.CaptureAsync(lane, CdnImage, SecondImage, "https://cdninstagram.com.evil.test/post.jpg");
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
 
         var worker = fixture.Worker();
-        var asset = (await store.ClaimAsync(default))!;
+        var asset = (await fixture.ClaimAssetAsync())!;
+
         asset.Instagram.Should().BeTrue();
         asset.Favicon.Should().BeFalse();
+
         await worker.CopyAsync(asset, default);
-        await worker.CopyAsync((await store.ClaimAsync(default))!, default);
-        (await store.ClaimAsync(default)).Should().BeNull();
+        await worker.CopyAsync((await fixture.ClaimAssetAsync())!, default);
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
@@ -66,24 +74,34 @@ public sealed partial class SourceAssetsTests
         string[] images = posts.EnumerateArray().Single().GetProperty("imageUrls").EnumerateArray().Select(value => value.GetString()!).ToArray();
         images.Take(2).Should().OnlyContain(url => url.StartsWith($"/api/sources/{lane.Source}/assets/", StringComparison.Ordinal));
         images[2].Should().Be("https://cdninstagram.com.evil.test/post.jpg");
+
         using var image = await fixture.Client.GetAsync(images[0]);
+
         image.StatusCode.Should().Be(HttpStatusCode.OK);
         (await image.Content.ReadAsByteArrayAsync()).Should().Equal(FixtureFetcher.Png);
         image.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
         image.Headers.CacheControl!.Private.Should().BeTrue();
+
         using var preset = await fixture.Client.GetAsync(images[0] + "?preset=s3");
+
         preset.StatusCode.Should().Be(HttpStatusCode.OK);
         fixture.Files.RequestedPresets.Should().Equal("s3");
         using var anonymous = fixture.Host.GetTestClient();
         (await anonymous.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
         using var narrow = await fixture.ReaderAsync(lane.Tenant, "pipelines:read");
+
         (await narrow.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         var other = await fixture.SourceAsync("instagram", "otherpublisher", "official");
         using var foreign = await fixture.ReaderAsync(other.Tenant, "posts:read");
+
         (await foreign.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await fixture.Client.GetAsync(images[0].Replace(lane.Source, other.Source, StringComparison.Ordinal))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await store.QueueMissingAsync(default);
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        await fixture.QueueAssetsAsync();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
     }
 
     [Fact]
@@ -93,29 +111,37 @@ public sealed partial class SourceAssetsTests
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.SourceAsync("instagram", "publisher", "official");
         var before = await DataAsync(await fixture.Client.GetAsync(settings));
+
         before.GetProperty("postPresets").EnumerateArray().Select(preset => preset.GetString()).Should().Equal(DefaultPresets);
         before.GetProperty("filesConfigured").GetBoolean().Should().BeTrue();
+
         using var tenant = await fixture.ReaderAsync(lane.Tenant, "posts:read");
         using var forbidden = await tenant.PutAsJsonAsync(settings, new { postPresets = new[] { "s1" } });
+
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         using var invalid = await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "wrong" } });
+
         invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         await fixture.CaptureAsync(lane, CdnImage);
         await fixture.ExecuteAsync("""
             UPDATE harvest_post_links SET first_seen_at = now() - interval '1 day' WHERE source_id = @source
             """, ("source", Guid.Parse(lane.Source)));
         await fixture.CaptureAsync(lane, SecondImage);
         var saved = await DataAsync(await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "s3", "s1" } }));
+
         saved.GetProperty("postPresets").EnumerateArray().Select(preset => preset.GetString()).Should().Equal("s1", "s3");
 
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
-        var asset = (await store.ClaimAsync(default))!;
+        await fixture.QueueAssetsAsync();
+        var asset = (await fixture.ClaimAssetAsync())!;
+
         asset.Url.Should().Be(SecondImage);
         using var worker = fixture.Worker();
         await worker.CopyAsync(asset, default);
+
         fixture.Files.Uploads.Should().ContainSingle().Which.VariantPresets.Should().Equal("s1", "s3");
-        (await store.ClaimAsync(default)).Should().BeNull();
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
     }
 
     [Theory]
@@ -130,11 +156,11 @@ public sealed partial class SourceAssetsTests
         string[] originals = Enumerable.Range(1, count).Select(index => $"https://scontent.example.cdninstagram.com/image-{index}.jpg?signature=fixture").ToArray();
         await fixture.CaptureAsync(instagram, originals);
         await fixture.CaptureAsync(web, "https://web.example.test/post.png");
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(expected + 1);
         using var worker = fixture.Worker();
-        while (await store.ClaimAsync(default) is { } asset) await worker.CopyAsync(asset, default);
+        while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
         fixture.Files.Uploads.Should().HaveCount(expected + 1);
         fixture.Fetcher.Requests.Where(request => request.Uri.Host.EndsWith(".cdninstagram.com", StringComparison.Ordinal))
             .Should().HaveCount(expected).And.OnlyContain(request => request.RobotsPolicy == RobotsPolicy.Ignore);
@@ -159,36 +185,50 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(instagram, CdnImage);
         await fixture.CaptureAsync(web, SecondImage, "https://web.example.test/post.png");
         await fixture.CaptureAsync(unofficial, SecondImage);
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
+
         await fixture.ExecuteAsync("UPDATE harvest_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.Source)));
         await fixture.ExecuteAsync("INSERT INTO harvest_host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
         await fixture.ExecuteAsync("UPDATE harvest_host_state SET paused_until=NULL,retry_after_until=now()+interval '1 hour' WHERE host_key='www.instagram.com'");
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
         await fixture.ExecuteAsync("UPDATE harvest_host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
         await fixture.ExecuteAsync("UPDATE harvest_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
         await fixture.ExecuteAsync("UPDATE harvest_sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
         await fixture.ExecuteAsync("UPDATE harvest_posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) WHERE container_id=@container",
             ("fresh", SecondImage), ("container", Guid.Parse(instagram.Container)));
-        (await store.ClaimAsync(default)).Should().BeNull();
-        await store.QueueMissingAsync(default);
-        var asset = (await store.ClaimAsync(default))!;
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
+        await fixture.QueueAssetsAsync();
+        var asset = (await fixture.ClaimAssetAsync())!;
+
         asset.Url.Should().Be(SecondImage);
         fixture.Fetcher.ContentType = "text/html";
         await fixture.Worker().CopyAsync(asset, default);
+
         fixture.Files.Uploads.Should().BeEmpty();
-        (await store.FindAsync(Guid.Parse(instagram.Source), asset.Id, default)).Should().BeNull();
+        var assets = fixture.Host.Services.GetRequiredService<ISourceAssetRepository>();
+        (await assets.FindAsync(Guid.Parse(instagram.Source), asset.Id, default)).Should().BeNull();
         fixture.Fetcher.ContentType = "image/png";
         fixture.Fetcher.Body = new byte[5 * 1024 * 1024 + 1];
         await fixture.Worker().CopyAsync(asset, default);
+
         fixture.Files.Uploads.Should().BeEmpty();
         fixture.Fetcher.Body = FixtureFetcher.Png;
         fixture.Fetcher.FinalUrl = new Uri("https://untrusted.example/image.png");
         await fixture.Worker().CopyAsync(asset, default);
+
         fixture.Files.Uploads.Should().BeEmpty();
     }
 
@@ -201,23 +241,28 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(off, CdnImage);
         await fixture.CaptureAsync(live, SecondImage);
         await fixture.TurnOffAsync(off);
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2, "the copy is queued for the off source too");
 
         var worker = fixture.Worker();
-        var asset = (await store.ClaimAsync(default))!;
+        var asset = (await fixture.ClaimAssetAsync())!;
+
         asset.Url.Should().Be(SecondImage);
+
         await worker.CopyAsync(asset, default);
 
-        (await store.ClaimAsync(default)).Should().BeNull("the off source's copy stays unclaimed");
+        (await fixture.ClaimAssetAsync()).Should().BeNull("the off source's copy stays unclaimed");
         fixture.Fetcher.Requests.Should().ContainSingle().Which.Uri.ToString().Should().Be(SecondImage, "nothing was fetched for the off source");
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
 
         await fixture.ExecuteAsync("UPDATE harvest_catalog_sources SET turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
-        var resumed = (await store.ClaimAsync(default))!;
+        var resumed = (await fixture.ClaimAssetAsync())!;
+
         resumed.Url.Should().Be(CdnImage, "turning the source on resumes the queued copy as it was");
+
         await worker.CopyAsync(resumed, default);
+
         fixture.Files.Uploads.Should().HaveCount(2);
     }
 
@@ -237,13 +282,13 @@ public sealed partial class SourceAssetsTests
             FROM harvest_post_links WHERE source_id=@off
             """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.Source)));
         await fixture.TurnOffAsync(off);
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
 
-        (await store.ClaimAsync(default)).Should().NotBeNull("the post is not held by off sources alone");
-        (await store.ClaimAsync(default)).Should().NotBeNull("the off source's own copy of the same post fetches as well");
-        (await store.ClaimAsync(default)).Should().BeNull();
+        (await fixture.ClaimAssetAsync()).Should().NotBeNull("the post is not held by off sources alone");
+        (await fixture.ClaimAssetAsync()).Should().NotBeNull("the off source's own copy of the same post fetches as well");
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
     }
 
     [Theory]
@@ -307,26 +352,31 @@ public sealed partial class SourceAssetsTests
             "https://img.cdn.example\\@evil.test/g.jpg", "ftp://img.cdn.example/h.jpg",
         ];
         foreach (var pair in rejected.Chunk(2)) await fixture.CaptureAsync(lane, pair);
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(2);
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets WHERE origin_url IN ('https://img.cdn.example/1.jpg','https://img.cdn.example/2.jpg')"))
             .Should().Be(2);
 
         // A recapture that moves an image past the limit stops its claim; moving it back restores it.
         string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { kind = "image", url }));
+
         const string Reorder = "UPDATE harvest_posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE container_id=@container AND jsonb_array_length(base->'media')=4";
         var container = ("container", (object)Guid.Parse(lane.Container));
         await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])), container);
         using var worker = fixture.Worker();
-        var first = (await store.ClaimAsync(default))!;
+        var first = (await fixture.ClaimAssetAsync())!;
+
         first.SourceId.Should().Be(Guid.Parse(lane.Source));
         first.Url.Should().Be(original[1]);
+
         await worker.CopyAsync(first, default);
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
         await fixture.ExecuteAsync(Reorder, ("media", Media(original)), container);
-        while (await store.ClaimAsync(default) is { } asset) await worker.CopyAsync(asset, default);
+        while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
 
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
@@ -348,10 +398,14 @@ public sealed partial class SourceAssetsTests
             .GetProperty("imageUrls").EnumerateArray().Select(value => value.GetString()!).ToArray();
         images.Take(2).Should().OnlyContain(url => url.StartsWith($"/api/sources/{lane.Source}/assets/", StringComparison.Ordinal));
         images.Skip(2).Should().Equal(original[2], original[3]);
+
         using var image = await fixture.Client.GetAsync(images[0]);
+
         image.StatusCode.Should().Be(HttpStatusCode.OK);
-        await store.QueueMissingAsync(default);
-        (await store.ClaimAsync(default)).Should().BeNull();
+
+        await fixture.QueueAssetsAsync();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
     }
 
     [Fact]
@@ -361,11 +415,11 @@ public sealed partial class SourceAssetsTests
         var lane = await fixture.SourceAsync("site", "shop.example.test", "ownFetch");
         string[] queued = ["https://cdn.example/a.jpg", "https://IMG.CDN.EXAMPLE/b.jpg", "https://deep.img.cdn.example/c.jpg", "https://shop.example.test/own.jpg"];
         await fixture.CaptureAsync(lane, [.. queued, "https://cdn.example.evil.test/d.jpg", "https://notcdn.example/e.jpg"]);
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(4);
         using var worker = fixture.Worker();
-        while (await store.ClaimAsync(default) is { } asset) await worker.CopyAsync(asset, default);
+        while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
         fixture.Files.Uploads.Should().HaveCount(4);
         // The source's own host keeps the host's pacing; only the declared domain's images carry the declared gap.
         fixture.Fetcher.Requests.Where(request => request.Uri.Host == "shop.example.test").Should().ContainSingle().Which.MinDelay.Should().BeNull();
@@ -379,12 +433,16 @@ public sealed partial class SourceAssetsTests
         await using var fixture = await Fixture.CreateAsync();
         var plain = await fixture.SourceAsync("site", "plain.example.test", "ownFetch");
         await fixture.CaptureAsync(plain, "https://img.cdn.example/1.jpg", "https://plain.example.test/own.png", "https://olxcdn.com/2.jpg");
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM harvest_source_assets")).Should().Be(1);
-        var asset = (await store.ClaimAsync(default))!;
+
+        var asset = (await fixture.ClaimAssetAsync())!;
+
         asset.Url.Should().Be("https://plain.example.test/own.png");
+
         await fixture.Worker().CopyAsync(asset, default);
+
         fixture.Fetcher.Requests.Should().ContainSingle().Which.MinDelay.Should().BeNull();
         fixture.Fetcher.Requests.Single().RobotsPolicy.Should().Be(RobotsPolicy.Obey);
         fixture.Fetcher.Requests.Single().DestinationPolicy!.Allows(new Uri("https://img.cdn.example/1.jpg")).Should().BeFalse();
@@ -404,6 +462,7 @@ public sealed partial class SourceAssetsTests
             fixture.Host.Services.GetServices<ISourceAdapter>(), clock);
 
         var found = await rules.ListAsync(default);
+
         found.Should().ContainSingle().Which.Should().BeEquivalentTo(new { SourceId = Guid.Parse(shop.Source), Domains = new[] { "cdn.example" }, Limit = 3, MinDelay = TimeSpan.FromSeconds(5) });
         (await rules.FindAsync(Guid.Parse(shadowed.Source), default)).Should().BeNull();
 
@@ -426,6 +485,7 @@ public sealed partial class SourceAssetsTests
         using (response)
         {
             string body = await response.Content.ReadAsStringAsync();
+
             response.IsSuccessStatusCode.Should().BeTrue(body);
             using var document = JsonDocument.Parse(body);
             return document.RootElement.GetProperty("data").Clone();
@@ -469,11 +529,24 @@ public sealed partial class SourceAssetsTests
             var host = builder.Build();
             await host.ConfigureAsync();
             await host.StartAsync();
+
             return new Fixture(host, database, fetcher, files);
         }
 
-        public SourceAssetWorker Worker() => new(Host.Services.GetRequiredService<SourceAssetStore>(),
-            Host.Services.GetRequiredService<SourceImagePolicyStore>(), Host.Services.GetRequiredService<SourceMediaRules>(),
+        public async Task QueueAssetsAsync()
+        {
+            var rules = await Host.Services.GetRequiredService<SourceMediaRules>().ListAsync(default);
+            await Host.Services.GetRequiredService<ISourceAssetRepository>().QueueMissingAsync(rules, default);
+        }
+
+        public async Task<SourceAsset?> ClaimAssetAsync()
+        {
+            var rules = await Host.Services.GetRequiredService<SourceMediaRules>().ListAsync(default);
+            return await Host.Services.GetRequiredService<ISourceAssetRepository>().ClaimAsync(rules, default);
+        }
+
+        public SourceAssetWorker Worker() => new(Host.Services.GetRequiredService<ISourceAssetRepository>(),
+            Host.Services.GetRequiredService<ISourceImagePolicyRepository>(), Host.Services.GetRequiredService<SourceMediaRules>(),
             Fetcher, Files, TimeProvider.System, NullLogger<SourceAssetWorker>.Instance);
 
         public async Task<Lane> SourceAsync(string family, string handle, string posture)
@@ -483,6 +556,7 @@ public sealed partial class SourceAssetsTests
             var container = await DataAsync(await Client.PostAsJsonAsync("/api/containers", new { kind = "private", tenantId }));
             string containerId = container.GetProperty("id").GetString()!;
             var source = await DataAsync(await Client.PostAsJsonAsync("/api/sources", new { containerId, family, handle, posture, coverage = "filtered", completeness = "window" }));
+
             return new Lane(tenantId, containerId, source.GetProperty("id").GetString()!);
         }
 
@@ -511,6 +585,7 @@ public sealed partial class SourceAssetsTests
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)
         {
             var key = await DataAsync(await Client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys", new { name = "Asset reader", scopes = new[] { scope } }));
+
             return ClientFor(Host, key.GetProperty("secret").GetString()!);
         }
 
@@ -528,6 +603,7 @@ public sealed partial class SourceAssetsTests
             await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
+
             return (T)(await command.ExecuteScalarAsync())!;
         }
 
@@ -570,8 +646,10 @@ public sealed partial class SourceAssetsTests
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
+
             if (Outcome != FetchOutcome.Ok)
                 return Task.FromResult(new FetchResponse { Outcome = Outcome });
+
             return Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Ok, Document = new FetchedDocument
             {
                 RequestUrl = request.Uri, FinalUrl = FinalUrl ?? request.Uri, StatusCode = 200, ContentType = ContentType,
@@ -590,6 +668,7 @@ public sealed partial class SourceAssetsTests
         {
             if (Declines)
                 return Result<FileModel>.Fail(AppErrorFactory.Validation("The Files fixture declined the upload."));
+
             using var bytes = new MemoryStream();
             await stream.CopyToAsync(bytes, cancellationToken);
             var id = new FileId(Guid.NewGuid());

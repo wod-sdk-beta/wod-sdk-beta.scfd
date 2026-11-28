@@ -5,7 +5,8 @@ The code lives in `harvest.backend-services/` (.NET) and `harvest.frontend-servi
 ## Backend
 
 - `SCFD.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
-- `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Harvest.*`: `Abstractions` (the contract, by concept:
+- `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Harvest.*`: `Domain` (shared business types),
+  `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `Pipelines`, `Steps`, `Capabilities.*`, `Readers`, `Extraction`,
   `Posts`, `Runs`, `Delivery`, `Entities`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
@@ -24,11 +25,12 @@ The code lives in `harvest.backend-services/` (.NET) and `harvest.frontend-servi
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
   provisioner and filter; `Marketplace/` for OLX). Not packable: `Directory.Build.props` gives them XML docs and
   warnings as errors, and they ship only inside the image. Each folder's lead doc holds the source's reading rules.
-- `service/HarvestSources.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
+- `service/SCFD.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
   controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `entities`; their shared option
   reading in `Configurations/VerbArguments.cs`); it serves no console. It is the only host, and the E2E and Conformance tiers
   boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
   keys under `Registration/Access/`.
+- `service/SCFD.Domain` owns the host's source asset and media rule models.
 - Tests: `Harvest.Tests.Unit` (package logic, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, entity
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in

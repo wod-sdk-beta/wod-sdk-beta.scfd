@@ -8,7 +8,7 @@ The direct v0.1 engine is implemented: fetching, durable runs, generic readers, 
 provenance, deletion checks, pull delivery and the reusable console. Module, HTTP clients and test fakes share
 conformance suites. The named readers (Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, OLX), the Ocharo
 registry, setup and filter, and the opt-in Instagram and provider integrations build into the same image through
-`HarvestSources.Api`. Fixture tests establish no live source access; developer acceptance stays in the version track.
+`SCFD.Api`. Fixture tests establish no live source access; developer acceptance stays in the version track.
 
 The dev SCFD runs this image. Ocharo pipelines capture on their profile cadence (cron windows for new pipelines; existing ones keep 6 hours
 until reset), with a daily link check for individual-link sources. Events pulls their `wow2.event.v1` subscriptions.

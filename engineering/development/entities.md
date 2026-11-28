@@ -10,7 +10,7 @@ read contract `IEntitiesBroker` in `packages/Abstractions/Entities/`, its routes
 
 ## Host settings
 
-The layer reads stored extraction answers. `service/HarvestSources.Api` composes it on every host. The deterministic
+The layer reads stored extraction answers. `service/SCFD.Api` composes it on every host. The deterministic
 resolver is the default. An internal host can opt into model assistance for ambiguous event identities by configuring
 `Harvest:Entities:MatchModel` and the versioned `resolve-event-match` use case. Its prompt receives the event format
 definitions as `{{eventFormats}}` and the source evidence as `{{evidence}}`. The model can call a scoped read-only lookup
@@ -119,16 +119,16 @@ Each prints one JSON line, except `show`, `search`, `posts` and `calendar`, whic
 post text beyond titles.
 
 ```bash
-dotnet HarvestSources.Api.dll entities resolve --post <post-id> --dry-run
-dotnet HarvestSources.Api.dll entities resolve --post <post-id>
-dotnet HarvestSources.Api.dll entities backfill --since 2026-11-01 --limit 1000
-dotnet HarvestSources.Api.dll entities show --id <entity-id>
-dotnet HarvestSources.Api.dll entities search --q "Visa Fashion Week Tashkent" --type event --domain style-fashion
-dotnet HarvestSources.Api.dll entities merge --from <duplicate-id> --into <entity-id>
-dotnet HarvestSources.Api.dll entities split --a <entity-id> --b <other-id>
-dotnet HarvestSources.Api.dll entities posts --id <entity-id> --year 2025 --limit 50
-dotnet HarvestSources.Api.dll entities calendar --from 2026-01-01 --to 2026-12-31 --domain style-fashion
-dotnet HarvestSources.Api.dll entities report
+dotnet SCFD.Api.dll entities resolve --post <post-id> --dry-run
+dotnet SCFD.Api.dll entities resolve --post <post-id>
+dotnet SCFD.Api.dll entities backfill --since 2026-11-01 --limit 1000
+dotnet SCFD.Api.dll entities show --id <entity-id>
+dotnet SCFD.Api.dll entities search --q "Visa Fashion Week Tashkent" --type event --domain style-fashion
+dotnet SCFD.Api.dll entities merge --from <duplicate-id> --into <entity-id>
+dotnet SCFD.Api.dll entities split --a <entity-id> --b <other-id>
+dotnet SCFD.Api.dll entities posts --id <entity-id> --year 2025 --limit 50
+dotnet SCFD.Api.dll entities calendar --from 2026-01-01 --to 2026-12-31 --domain style-fashion
+dotnet SCFD.Api.dll entities report
 ```
 
 - `resolve` prints the outcome per answer: `created`, `bound` or `unsure`, the entity, occurrence, role, changes,

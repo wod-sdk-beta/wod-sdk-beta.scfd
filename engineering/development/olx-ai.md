@@ -40,7 +40,7 @@ configured routes. Parameters can include `maxOutputTokens`, `temperature` and `
 On the configured source host, run:
 
 ```sh
-dotnet HarvestSources.Api.dll rental-terms prompt --file /private/path/rental-terms-draft.json --by operator
+dotnet SCFD.Api.dll rental-terms prompt --file /private/path/rental-terms-draft.json --by operator
 ```
 
 `--file -` reads the same JSON from standard input. The command creates the versioned use case with the

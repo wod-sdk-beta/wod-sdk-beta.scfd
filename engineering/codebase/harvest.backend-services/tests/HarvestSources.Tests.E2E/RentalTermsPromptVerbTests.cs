@@ -1,8 +1,8 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Marketplace;
+using SCFD.Api.Configurations;
+using SCFD.Api.Marketplace;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -38,7 +38,9 @@ public sealed class RentalTermsPromptVerbTests
         await using var scope = host.Services.CreateAsyncScope();
 
         scope.ServiceProvider.GetService<IAiRunner>().Should().BeNull();
+
         var run = await RunAsync(host.Services, ["prompt", "--file", "-", "--by", "fixture"]);
+
         run.Exit.Should().Be(1);
         run.Output.Should().BeEmpty();
         run.Error.Should().Contain(AiEnabledSetting);
@@ -84,11 +86,13 @@ public sealed class RentalTermsPromptVerbTests
         });
         await host.ConfigureAsync();
         var checks = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
+
         checks.Entries["database"].Status.Should().Be(HealthStatus.Healthy);
         checks.Entries["ai-database"].Status.Should().Be(HealthStatus.Healthy);
 
         string file = Path.GetTempFileName();
         (int Exit, string Output, string Error) first;
+
         try
         {
             await File.WriteAllBytesAsync(file, Draft(PrivateTemplate));
@@ -98,6 +102,7 @@ public sealed class RentalTermsPromptVerbTests
         {
             File.Delete(file);
         }
+
         using var input = new MemoryStream(Draft("Second synthetic prompt"));
         var second = await RunAsync(host.Services, ["prompt", "--by", "stdin-operator", "--file", "-"], input);
 
@@ -110,6 +115,7 @@ public sealed class RentalTermsPromptVerbTests
         await using var scope = host.Services.CreateAsyncScope();
         var prompts = scope.ServiceProvider.GetRequiredService<IPromptsBroker>();
         var useCase = (await prompts.GetUseCaseAsync(RentalTermsDefinition.UseCase)).ValueOrThrow();
+
         useCase.PromptMode.Should().Be(PromptMode.Versioned);
         useCase.KeepOutputs.Should().BeFalse();
         useCase.Route.Should().BeEmpty();
@@ -118,6 +124,7 @@ public sealed class RentalTermsPromptVerbTests
         JsonElement.DeepEquals(actualSchema.RootElement, expectedSchema.RootElement).Should().BeTrue();
 
         var promptsSaved = (await prompts.ListPromptsAsync(RentalTermsDefinition.UseCase)).ValueOrThrow();
+
         promptsSaved.Select(prompt => prompt.Version).Should().Equal(2, 1);
         promptsSaved.Select(prompt => prompt.CreatedBy).Should().Equal("stdin-operator", "file-operator");
         promptsSaved[1].SystemTemplate.Should().Be(PrivateTemplate);
@@ -162,6 +169,7 @@ public sealed class RentalTermsPromptVerbTests
     {
         await using var host = Build(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         var usage = await RunAsync(host.Services, ["prompt", "--file", "-"]);
+
         usage.Exit.Should().Be(2);
         usage.Output.Should().BeEmpty();
         usage.Error.Should().Contain("Usage:");
@@ -169,6 +177,7 @@ public sealed class RentalTermsPromptVerbTests
         using var input = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(
             new { unexpectedPrivateField = PrivateTemplate }));
         var invalid = await RunAsync(host.Services, ["prompt", "--file", "-", "--by", "fixture"], input);
+
         invalid.Exit.Should().Be(1);
         invalid.Output.Should().BeEmpty();
         invalid.Error.Should().Contain("JSON prompt draft").And.NotContain(PrivateTemplate)
@@ -176,6 +185,7 @@ public sealed class RentalTermsPromptVerbTests
 
         using var unbound = new MemoryStream(Draft(PrivateTemplate, "{{title}}"));
         var missing = await RunAsync(host.Services, ["prompt", "--file", "-", "--by", "fixture"], unbound);
+
         missing.Exit.Should().Be(1);
         missing.Output.Should().BeEmpty();
         missing.Error.Should().Contain("{{description}}").And.NotContain(PrivateTemplate);
@@ -230,6 +240,7 @@ public sealed class RentalTermsPromptVerbTests
         using var error = new StringWriter();
         int exit = await RentalTermsPromptVerb.RunAsync(services, args, input ?? Stream.Null, output, error,
             CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

@@ -2,9 +2,9 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Extraction;
-using HarvestSources.Api.Tagging;
+using SCFD.Api.Configurations;
+using SCFD.Api.Extraction;
+using SCFD.Api.Tagging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -97,7 +97,9 @@ public sealed class PostExtractionVerbTests
         Version(await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-", "--by", "operator"], Draft("extract-event")))
             .Should().Be(1);
         Version(await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event"))).Should().Be(2);
+
         var listing = await RunAsync(host.Services, ["prompt", "--use-case", "listing", "--file", "-"], Draft("extract-listing"));
+
         Version(listing).Should().Be(1);
         listing.Output.Should().NotContain(PrivateTemplate);
         await using (var scope = host.Services.CreateAsyncScope())
@@ -106,6 +108,7 @@ public sealed class PostExtractionVerbTests
             foreach (var key in PostExtractionConstants.UseCases)
             {
                 var useCase = (await prompts.GetUseCaseAsync(key)).ValueOrThrow();
+
                 useCase.PromptMode.Should().Be(PromptMode.Versioned);
                 useCase.KeepOutputs.Should().BeTrue();
                 using var actual = JsonDocument.Parse(useCase.OutputSchema!);
@@ -117,12 +120,17 @@ public sealed class PostExtractionVerbTests
         }
 
         var crossed = await RunAsync(host.Services, ["prompt", "--use-case", "listing", "--file", "-"], Draft("extract-event"));
+
         crossed.Exit.Should().Be(1);
         crossed.Error.Should().Contain("extract-listing");
+
         var unknown = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event", "{{text}} {{taxonomy}}"));
+
         unknown.Exit.Should().Be(1);
         unknown.Error.Should().Contain("titleEn").And.NotContain(PrivateTemplate);
+
         var untexted = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event", "{{title}}"));
+
         untexted.Exit.Should().Be(1);
         untexted.Error.Should().Contain("{{text}}");
         (await RunAsync(host.Services, ["prompt", "--file", "-"])).Exit.Should().Be(2);
@@ -142,6 +150,7 @@ public sealed class PostExtractionVerbTests
         const string listingUser = "{{title}}\n{{section}}\n{{seller}}\n{{attributes}}\n{{text}}";
 
         Version(await RunAsync(host.Services, ["prompt", "--use-case", "listing", "--file", "-"], Draft("extract-listing", listingUser))).Should().Be(1);
+
         var attributes = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event", "{{text}}\n{{attributes}}"));
         var section = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event", "{{text}}\n{{section}}"));
         var seller = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event", "{{text}}\n{{seller}}"));
@@ -178,6 +187,7 @@ public sealed class PostExtractionVerbTests
         }
 
         Version(await RunAsync(host.Services, ["prompt", "--use-case", "listing", "--file", "-"], Draft("extract-listing"))).Should().Be(1);
+
         var rewrite = await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event"));
 
         await using var check = host.Services.CreateAsyncScope();
@@ -217,6 +227,7 @@ public sealed class PostExtractionVerbTests
         await using var check = host.Services.CreateAsyncScope();
         var prompts = check.ServiceProvider.GetRequiredService<IPromptsBroker>();
         var stored = (await prompts.GetUseCaseAsync("extract-listing")).ValueOrThrow();
+
         stored.KeepOutputs.Should().BeFalse();
         using var actual = JsonDocument.Parse(stored.OutputSchema!);
         using var expected = JsonDocument.Parse(olderSchema);
@@ -246,9 +257,11 @@ public sealed class PostExtractionVerbTests
             (await PostTagsVerb.RunAsync(host.Services, ["prompt", "--file", "-"], tagsDraft, TextWriter.Null, TextWriter.Null, CancellationToken.None))
                 .Should().Be(0);
         Version(await RunAsync(host.Services, ["prompt", "--use-case", "event", "--file", "-"], Draft("extract-event"))).Should().Be(1);
+
         var postId = await SeedPostAsync(host.Services);
 
         var untagged = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
+
         untagged.Exit.Should().Be(1);
         untagged.Error.Should().Contain("post-tags");
 
@@ -264,6 +277,7 @@ public sealed class PostExtractionVerbTests
         caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
 
         var dry = await RunAsync(host.Services, ["run", "--post", postId.ToString(), "--dry-run"]);
+
         dry.Exit.Should().Be(0, dry.Error);
         using (var answer = JsonDocument.Parse(dry.Output))
         {
@@ -272,9 +286,11 @@ public sealed class PostExtractionVerbTests
             answer.RootElement.GetProperty("role").GetString().Should().Be("announcement");
             answer.RootElement.GetProperty("answer").GetProperty("occurrences").GetArrayLength().Should().Be(1);
         }
+
         (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_extractions")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
+
         run.Exit.Should().Be(0, run.Error);
         using (var stored = JsonDocument.Parse(run.Output))
             stored.RootElement.GetProperty("stored").GetBoolean().Should().BeTrue();
@@ -282,10 +298,12 @@ public sealed class PostExtractionVerbTests
         (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_work WHERE kind='extract-event'")).Should().Be(0);
 
         var backfill = await RunAsync(host.Services, ["backfill", "--since", "2020-01-01", "--limit", "10"]);
+
         backfill.Exit.Should().Be(0, backfill.Error);
         backfill.Output.Trim().Should().Be("""{"queued":0}""");
 
         var report = await RunAsync(host.Services, ["report", "--since", "2020-01-01"]);
+
         report.Exit.Should().Be(0, report.Error);
         report.Output.Trim().Should().NotContain("\n").And.NotContain("Moda").And.NotContain("12-14");
         using (var counts = JsonDocument.Parse(report.Output))
@@ -348,6 +366,7 @@ public sealed class PostExtractionVerbTests
             Kind = PostKind.Event, Title = PostTitle, Text = PostText, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
+
         return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(container.Id, source.Id, null, capture, envelope))
             .ValueOrThrow().Post.Id;
     }
@@ -375,6 +394,7 @@ public sealed class PostExtractionVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
@@ -406,6 +426,7 @@ public sealed class PostExtractionVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await PostExtractionVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

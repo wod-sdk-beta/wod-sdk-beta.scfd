@@ -1,6 +1,6 @@
 # Runtime composition
 
-This repository owns the API, engine, extension contracts and the source readers; `HarvestSources.Api` registers
+This repository owns the API, engine, extension contracts and the source readers; `SCFD.Api` registers
 the readers over Hosting. Pipeline instances are registry data returned by the authenticated API.
 
 ## Standalone UI

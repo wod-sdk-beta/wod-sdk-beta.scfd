@@ -2,8 +2,8 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Entities;
+using SCFD.Api.Configurations;
+using SCFD.Api.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -80,19 +80,24 @@ public sealed class EntitiesVerbTests
         await ExtractAsync(database, p4, Event("Samarkand Fashion Week", null, "2026-04-10", "Samarkand"));
 
         var dry = await RunAsync(host.Services, ["resolve", "--post", p1.ToString(), "--dry-run"]);
+
         dry.Exit.Should().Be(0, dry.Error);
         Line(dry.Output).GetProperty("dryRun").GetBoolean().Should().BeTrue();
         (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_entities")).Should().Be(0);
 
         var one = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()]));
+
         one.GetProperty("outcome").GetString().Should().Be("created");
         var entity = one.GetProperty("entityId").GetGuid();
         Outcome(await RunAsync(host.Services, ["resolve", "--post", p2.ToString()])).GetProperty("entityId").GetGuid().Should().Be(entity);
+
         var other = Outcome(await RunAsync(host.Services, ["resolve", "--post", p3.ToString()])).GetProperty("entityId").GetGuid();
         var samarkand = Outcome(await RunAsync(host.Services, ["resolve", "--post", p4.ToString()])).GetProperty("entityId").GetGuid();
+
         new[] { other, samarkand }.Should().NotContain(entity).And.OnlyHaveUniqueItems();
 
         var show = await RunAsync(host.Services, ["show", "--id", entity.ToString()]);
+
         show.Exit.Should().Be(0, show.Error);
         using (var detail = JsonDocument.Parse(show.Output))
         {
@@ -105,6 +110,7 @@ public sealed class EntitiesVerbTests
         }
 
         var search = await RunAsync(host.Services, ["search", "--q", "Неделя моды Ташкент", "--type", "event", "--domain", "style-fashion"]);
+
         search.Exit.Should().Be(0, search.Error);
         using (var hits = JsonDocument.Parse(search.Output))
         {
@@ -115,20 +121,27 @@ public sealed class EntitiesVerbTests
         }
 
         var merge = await RunAsync(host.Services, ["merge", "--from", other.ToString(), "--into", entity.ToString()]);
+
         merge.Exit.Should().Be(0, merge.Error);
         Line(merge.Output).GetProperty("relations").GetInt32().Should().Be(1);
+
         var split = await RunAsync(host.Services, ["split", "--a", entity.ToString(), "--b", samarkand.ToString()]);
+
         split.Exit.Should().Be(0, split.Error);
         Line(split.Output).GetProperty("created").GetBoolean().Should().BeTrue();
+
         var refused = await RunAsync(host.Services, ["merge", "--from", samarkand.ToString(), "--into", entity.ToString()]);
+
         refused.Exit.Should().Be(1);
         refused.Error.Should().Contain("kept apart");
 
         var backfill = await RunAsync(host.Services, ["backfill", "--since", "2020-01-01", "--limit", "10"]);
+
         backfill.Exit.Should().Be(0, backfill.Error);
         backfill.Output.Trim().Should().Be("""{"queued":0}""");
 
         var report = await RunAsync(host.Services, ["report"]);
+
         report.Exit.Should().Be(0, report.Error);
         var counts = Line(report.Output);
         counts.GetProperty("types").GetProperty("event").GetInt64().Should().Be(2);
@@ -161,6 +174,7 @@ public sealed class EntitiesVerbTests
         });
         await host.ConfigureAsync();
         var noPool = await RunAsync(host.Services, ["calendar", "--from", "2027-01-01", "--to", "2027-12-31"]);
+
         noPool.Exit.Should().Be(1);
         noPool.Error.Should().Contain("--container");
 
@@ -170,9 +184,11 @@ public sealed class EntitiesVerbTests
         await ExtractAsync(database, p1, Event("Tashkent Fashion Week", "Toshkent moda haftaligi", "2025-10-20", "Tashkent"));
         await ExtractAsync(database, p2, Event("Tashkent Fashion Week", "Неделя моды в Ташкенте", "2026-10-19", "Ташкент"));
         var entity = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()])).GetProperty("entityId").GetGuid();
+
         Outcome(await RunAsync(host.Services, ["resolve", "--post", p2.ToString()])).GetProperty("entityId").GetGuid().Should().Be(entity);
 
         var all = await RunAsync(host.Services, ["posts", "--id", entity.ToString()]);
+
         all.Exit.Should().Be(0, all.Error);
         using (var page = JsonDocument.Parse(all.Output))
         {
@@ -181,12 +197,15 @@ public sealed class EntitiesVerbTests
                 .Select(post => (post.GetProperty("postId").GetGuid(), post.GetProperty("source").GetString(), post.GetProperty("year").GetInt32()))
                 .Should().BeEquivalentTo([(p1, "fashion.example", 2025), (p2, "moda.example", 2026)]);
         }
+
         var year = await RunAsync(host.Services, ["posts", "--id", entity.ToString(), "--year", "2025", "--limit", "1"]);
+
         year.Exit.Should().Be(0, year.Error);
         using (var page = JsonDocument.Parse(year.Output))
             page.RootElement.GetProperty("data").EnumerateArray().Select(post => post.GetProperty("title").GetString()).Should().Equal("tfw-2025");
 
         var predicted = await RunAsync(host.Services, ["calendar", "--from", "2027-01-01", "--to", "2027-12-31"]);
+
         predicted.Exit.Should().Be(0, predicted.Error);
         using (var entries = JsonDocument.Parse(predicted.Output))
         {
@@ -194,8 +213,10 @@ public sealed class EntitiesVerbTests
             entry.GetProperty("entityId").GetGuid().Should().Be(entity);
             entry.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
         }
+
         var held = await RunAsync(host.Services, ["calendar", "--from", "2025-01-01", "--to", "2025-12-31", "--container", container.ToString(),
             "--domain", "style-fashion", "--type", "event"]);
+
         held.Exit.Should().Be(0, held.Error);
         using (var entries = JsonDocument.Parse(held.Output))
             entries.RootElement.EnumerateArray().Single().GetProperty("occurrence").GetProperty("starts").GetString().Should().Be("2025-10-20");
@@ -269,6 +290,7 @@ public sealed class EntitiesVerbTests
                 ContainerId = container.Id, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
                 Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
             })).ValueOrThrow().Id);
+
         return (container.Id, sources[0], sources[1]);
     }
 
@@ -286,6 +308,7 @@ public sealed class EntitiesVerbTests
             Kind = PostKind.Event, Title = key, Text = text, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
+
         return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(container, source, null, capture, envelope))
             .ValueOrThrow().Post.Id;
     }
@@ -313,6 +336,7 @@ public sealed class EntitiesVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
@@ -342,6 +366,7 @@ public sealed class EntitiesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await EntitiesVerb.RunAsync(services, args, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

@@ -1,8 +1,8 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Marketplace;
+using SCFD.Api.Configurations;
+using SCFD.Api.Marketplace;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -127,11 +127,16 @@ public sealed class MarketplaceSetupVerbTests
         await using var host = await StartAsync();
 
         (await Run(host.Services, ["setup", "--profile", "haven"])).Exit.Should().Be(0);
+
         var registered = await ModesAsync(host);
+
         (await Run(host.Services, ["setup", "--profile", "haven", "--allow-ai"])).Exit.Should().Be(0);
+
         var opened = await ModesAsync(host);
+
         (await Run(host.Services, ["setup", "--profile", "haven", "--model-processing", "manual"])).Exit.Should().Be(0);
         (await Run(host.Services, ["setup", "--profile", "haven", "--allow-ai"])).Exit.Should().Be(0);
+
         var stillManual = await ModesAsync(host);
 
         registered.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingMode.Off);
@@ -186,6 +191,7 @@ public sealed class MarketplaceSetupVerbTests
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
         var container = Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(await registry.ListContainersAsync(tenant.Id)).Value.Single();
         var sources = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync(container.Id)).Value;
+
         return ([.. sources.Where(source => source.Family != SourceFamily.Manual).Select(source => source.ModelProcessing)],
             [.. sources.Where(source => source.Family == SourceFamily.Manual).Select(source => source.ModelProcessing)]);
     }
@@ -211,6 +217,7 @@ public sealed class MarketplaceSetupVerbTests
         builder.Configure();
         var host = builder.Build();
         await host.ConfigureAsync();
+
         return host;
     }
 
@@ -219,6 +226,7 @@ public sealed class MarketplaceSetupVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await MarketplaceSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

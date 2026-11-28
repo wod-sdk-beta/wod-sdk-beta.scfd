@@ -19,7 +19,7 @@ calls the adapter's brokers.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
   for another route.
 - Adapters register in code (`AddHarvestBroker<T>()`); named-source brokers come from `sources/`, registered by
-  `HarvestSources.Api`.
+  `SCFD.Api`.
 
 ## Execution
 

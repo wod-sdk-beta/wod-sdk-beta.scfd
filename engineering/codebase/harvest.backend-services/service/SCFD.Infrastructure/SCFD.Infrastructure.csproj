@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Client" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Providers" />
+    <ProjectReference Include="../SCFD.Application/SCFD.Application.csproj" />
+    <ProjectReference Include="../SCFD.Domain/SCFD.Domain.csproj" />
+    <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Harvest.Module.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.Api" />
+    <InternalsVisibleTo Include="HarvestSources.Tests.E2E" />
+  </ItemGroup>
+</Project>

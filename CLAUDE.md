@@ -21,7 +21,7 @@ engineering/             ← the HOW
 ├── deployment/          ← deploy.yml · Dockerfile · docker-compose.yml · .env.example · deployment.md
 ├── research/ · scripts/ ← source and provider reviews · release helpers publish-packages.yml calls
 └── codebase/            ← THE CODE — only place code lives
-    ├── harvest.backend-services/    ← SCFD.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/HarvestSources.Api · tests/ · tools/
+    ├── harvest.backend-services/    ← SCFD.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/SCFD.Api · tests/ · tools/
     └── harvest.frontend-services/   ← pnpm workspace: packages/fe-harvest (npm: contracts · kit · admin) · standalone demo
 ```
 
@@ -34,7 +34,7 @@ engineering/             ← the HOW
 - Each engine lane works in its `packages/Module/{Lane}/` folder, whose lead doc names its seam and its tables.
 - A package references only what its layer row allows. Hosting supplies shared startup, machine access and the HTTP
   mirror for both hosts.
-- `service/HarvestSources.Api` is the one deployed host: Hosting, `sources/Module`, the Ocharo routes and the `ocharo`
+- `service/SCFD.Api` is the one deployed host: Hosting, `sources/Module`, the Ocharo routes and the `ocharo`
   host verb; the E2E and Conformance tiers boot it too.
 - `sources/*` are not packable and ship only inside the image. Each reader references `packages/Abstractions` and its
   parser and performs no network I/O; `sources/Module` composes them over `packages/Module`.

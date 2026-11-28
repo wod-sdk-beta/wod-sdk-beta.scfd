@@ -18,17 +18,17 @@ ARG APP_VERSION
 ARG VCS_REF
 RUN pnpm --filter "@harvest/web..." build
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.403 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 ARG TARGETARCH
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src
 COPY harvest.backend-services/ ./
 RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
-    && dotnet publish service/HarvestSources.Api/HarvestSources.Api.csproj -c Release -o /app -r "$rid" \
+    && dotnet publish service/SCFD.Api/SCFD.Api.csproj -c Release -o /app -r "$rid" \
        --self-contained false -p:SourceRevisionId="$VCS_REF"
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 # The Data Protection key ring of console sessions lives on the target's `keys` volume (DataProtection:KeysPath); the
 # folder exists here, owned by the app user, so a new named volume takes that owner.
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
@@ -36,11 +36,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && mkdir -p /var/lib/harvest/keys && chown app:app /var/lib/harvest/keys && chmod 700 /var/lib/harvest/keys
 WORKDIR /app
 COPY --from=build /app ./
-# HarvestSources.Api's web root: the host serves these files and falls back to index.html for client routes.
+# SCFD.Api's web root: the host serves these files and falls back to index.html for client routes.
 COPY --from=console /src/harvest.frontend-services/apps/web/dist/ ./wwwroot/
 ENV ASPNETCORE_HTTP_PORTS=8080
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=4 \
     CMD curl --fail --silent http://localhost:8080/health || exit 1
-ENTRYPOINT ["dotnet", "HarvestSources.Api.dll"]
+ENTRYPOINT ["dotnet", "SCFD.Api.dll"]

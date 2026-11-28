@@ -69,7 +69,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   (`[{field, reason, proposed}]`).
 
 ```sh
-dotnet HarvestSources.Api.dll post-tags prompt --file /private/path/post-tags-draft.json --by operator
+dotnet SCFD.Api.dll post-tags prompt --file /private/path/post-tags-draft.json --by operator
 ```
 
 The verb creates the versioned use case with the code schema and `KeepOutputs=true`, then saves an immutable version,

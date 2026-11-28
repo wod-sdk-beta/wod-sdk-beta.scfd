@@ -4,8 +4,8 @@ Operator controls over SCFD's AI passes — `post-tags` (`post-tags.md`), `extra
 (`extraction.md`) — so a prompt can change and its answers be re-run and re-evaluated safely: a model-processing mode
 per source, re-runs over named posts, listed sources or every source, and eval sets built from stored posts.
 Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend guard in `packages/Module/Budget/` (lead doc
-`budget.md`); routes and verb in `service/HarvestSources.Api/Processing/`; the `sources processing` verb in
-`service/HarvestSources.Api/Sources/`.
+`budget.md`); routes and verb in `service/SCFD.Api/Processing/`; the `sources processing` verb in
+`service/SCFD.Api/Sources/`.
 
 ## Model processing per source
 
@@ -38,9 +38,9 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 operator token; it is the verb form of the `PUT` above, for any source of any tenant.
 
 ```sh
-dotnet HarvestSources.Api.dll sources processing --list [--tenant <slug>]
-dotnet HarvestSources.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
-dotnet HarvestSources.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual --tenant ocharo
+dotnet SCFD.Api.dll sources processing --list [--tenant <slug>]
+dotnet SCFD.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
+dotnet SCFD.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual --tenant ocharo
 ```
 
 - A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **group** is a source group's name
@@ -64,10 +64,10 @@ source modes apply as to any queued post. It needs shared AI (`Harvest:Processin
 `post-tags` needs `Harvest:Processing:Tags:Enabled` as well.
 
 ```sh
-dotnet HarvestSources.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
-dotnet HarvestSources.Api.dll processing rerun --posts <id>,<id> --by operator
-dotnet HarvestSources.Api.dll processing rerun --all-sources --use-case extract-event --since 2026-11-01
-dotnet HarvestSources.Api.dll processing status --run <run-id>
+dotnet SCFD.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
+dotnet SCFD.Api.dll processing rerun --posts <id>,<id> --by operator
+dotnet SCFD.Api.dll processing rerun --all-sources --use-case extract-event --since 2026-11-01
+dotnet SCFD.Api.dll processing status --run <run-id>
 ```
 
 | Route | Verb | Does |
@@ -118,7 +118,7 @@ tags for that revision's title and text. A subject whose tags name another entit
 resolves to nothing.
 
 ```sh
-dotnet HarvestSources.Api.dll processing eval-set --set afisha-tags --use-case post-tags --sources <id> --sample 50 --seed 7 --expected current
+dotnet SCFD.Api.dll processing eval-set --set afisha-tags --use-case post-tags --sources <id> --sample 50 --seed 7 --expected current
 ```
 
 | Route | Verb | Does |
@@ -170,7 +170,7 @@ A value outside its range fails `config check` and a deployed boot (`ValidateOnS
 - Each change of state is logged once, as a warning for `soft` and `hard`.
 
 ```sh
-dotnet HarvestSources.Api.dll processing budget
+dotnet SCFD.Api.dll processing budget
 ```
 
 | Route | Verb | Does |

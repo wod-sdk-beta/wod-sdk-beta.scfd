@@ -4,8 +4,8 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Processing;
+using SCFD.Api.Configurations;
+using SCFD.Api.Processing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -50,16 +50,24 @@ public sealed class ProcessingRoutesTests
             (await anonymous.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { allSources = true, useCases = new[] { "post-tags" }, dryRun = true });
+
         dry.StatusCode.Should().Be(HttpStatusCode.OK);
+
         var counts = await DataAsync(dry);
+
         counts.GetProperty("queued").GetInt64().Should().Be(1);
         (!counts.TryGetProperty("runId", out var noRun) || noRun.ValueKind == JsonValueKind.Null).Should().BeTrue("a dry run queues no run");
 
         var queued = await client.PostAsJsonAsync("/api/processing/reruns", new { postIds = new[] { postId }, useCases = new[] { "post-tags" } });
+
         queued.StatusCode.Should().Be(HttpStatusCode.Accepted);
+
         string runId = (await DataAsync(queued)).GetProperty("runId").GetString()!;
+
         queued.Headers.Location!.ToString().Should().Be($"/api/processing/reruns/{runId}");
+
         var status = await DataAsync(await client.GetAsync($"/api/processing/reruns/{runId}"));
+
         status.GetProperty("remaining").GetProperty("post-tags").GetProperty("waiting").GetInt64().Should().Be(1);
         status.GetProperty("done").GetBoolean().Should().BeFalse();
         (await client.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -67,10 +75,12 @@ public sealed class ProcessingRoutesTests
             .Should().Be(HttpStatusCode.BadRequest);
 
         var verbStatus = await VerbAsync(host.Services, "status", "--run", runId);
+
         verbStatus.Exit.Should().Be(0, verbStatus.Error);
         using (var line = JsonDocument.Parse(verbStatus.Output))
             line.RootElement.GetProperty("runId").GetString().Should().Be(runId);
         var verbDry = await VerbAsync(host.Services, "rerun", "--all-sources", "--use-case", "post-tags", "--dry-run");
+
         verbDry.Exit.Should().Be(0, verbDry.Error);
         verbDry.Output.TrimEnd().Split('\n').Should().ContainSingle();
         using (var line = JsonDocument.Parse(verbDry.Output))
@@ -80,12 +90,17 @@ public sealed class ProcessingRoutesTests
         (await VerbAsync(host.Services, "status", "--run", Guid.NewGuid().ToString())).Exit.Should().Be(1);
 
         var set = await client.PostAsJsonAsync("/api/processing/eval-sets", new { set = "e2e-tags", useCase = "post-tags", sample = 5, seed = 3 });
+
         set.StatusCode.Should().Be(HttpStatusCode.OK);
         (await DataAsync(set)).GetProperty("added").GetInt32().Should().Be(1);
+
         var items = await DataAsync(await client.GetAsync("/api/ai/evals/sets/e2e-tags/items"));
+
         items.GetArrayLength().Should().Be(1, "the AI API serves the set to the operator");
         items[0].GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).Should().Contain("unreviewed");
+
         var verbSet = await VerbAsync(host.Services, "eval-set", "--set", "e2e-tags", "--use-case", "post-tags", "--sample", "5", "--seed", "3");
+
         verbSet.Exit.Should().Be(0, verbSet.Error);
         using (var line = JsonDocument.Parse(verbSet.Output))
             line.RootElement.GetProperty("skipped").GetInt32().Should().Be(1, "the post is in the set already");
@@ -143,6 +158,7 @@ public sealed class ProcessingRoutesTests
                 UseCase = PostTagsConstants.UseCase, SystemTemplate = "Tag.\n{{taxonomy}}", UserTemplate = "{{title}}\n{{text}}", By = "test",
             })).ValueOrThrow();
         }
+
         return host;
     }
 
@@ -157,6 +173,7 @@ public sealed class ProcessingRoutesTests
     {
         string tenant = (await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { name = "Reader", slug = "reader" })))
             .GetProperty("id").GetString()!;
+
         return (await DataAsync(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
@@ -186,12 +203,14 @@ public sealed class ProcessingRoutesTests
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(container.Id, source.Id, null, capture, envelope)).ValueOrThrow();
         (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { ModelProcessing = ModelProcessingMode.Auto })).ValueOrThrow();
+
         return saved.Post.Id;
     }
 
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         string body = await response.Content.ReadAsStringAsync();
+
         response.IsSuccessStatusCode.Should().BeTrue(body);
         using var document = JsonDocument.Parse(body);
         return document.RootElement.GetProperty("data").Clone();
@@ -202,6 +221,7 @@ public sealed class ProcessingRoutesTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

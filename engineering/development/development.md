@@ -11,7 +11,7 @@ Repository-specific development guidance:
 ## Repository
 
 - Created by the hub's `create-library` skill (phase 1), never by hand; `origin` comes from `gh repo clone`.
-- Holds the source readers, their tests and `HarvestSources.Api` since 2026-11-12, when `wow-two-sdk-beta.harvest-adapters`
+- Holds the source readers, their tests and `SCFD.Api` since 2026-11-12, when `wow-two-sdk-beta.harvest-adapters`
   merged in (events-integration #63); that repository stays where it is, read-only.
 - GitHub settings, per wow-two-ws/conventions/development/repo/structure/domain-structure.md § Repository:
   - public in `wow-two-sdk-beta`;

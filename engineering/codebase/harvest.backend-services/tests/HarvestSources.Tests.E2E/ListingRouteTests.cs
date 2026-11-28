@@ -2,10 +2,10 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Extraction;
-using HarvestSources.Api.Marketplace;
-using HarvestSources.Api.Ocharo;
+using SCFD.Api.Configurations;
+using SCFD.Api.Extraction;
+using SCFD.Api.Marketplace;
+using SCFD.Api.Ocharo;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -92,6 +92,7 @@ public sealed class ListingRouteTests
             (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(2);
 
         var flat = await EventsAsync(stack, haven.SubscriptionId("apartments-rent"), expected: 2);
+
         flat.Select(item => item.Type).Should().Equal("post.new", "post.extracted");
         flat.Should().OnlyContain(item => item.PostId == apartments.Post.Id);
         var extracted = flat[1];
@@ -105,6 +106,7 @@ public sealed class ListingRouteTests
         extracted.Context.Should().ContainKey("catalog").WhoseValue.Should().Be("haven-rent-res");
 
         var home = await EventsAsync(stack, haven.SubscriptionId("houses-rent"), expected: 1);
+
         home.Select(item => item.Type).Should().Equal("post.new");
         home.Should().HaveCount(1, "the failed answer delivers nothing");
         home.Should().OnlyContain(item => item.PostId == houses.Post.Id);
@@ -112,6 +114,7 @@ public sealed class ListingRouteTests
         (await EventsAsync(stack, haven.SubscriptionId("daily-rent"))).Should().BeEmpty("a sibling search never receives the other search's ad");
         await using var read = stack.Host.Services.CreateAsyncScope();
         var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(haven.ContainerId, apartments.Post.Id)).ValueOrThrow();
+
         stored.Revision.Should().Be(1, "the answer raised no revision");
         stored.Base.Extras.Keys.Should().NotContain("listingAi");
     }
@@ -151,6 +154,7 @@ public sealed class ListingRouteTests
         var tagging = stack.Host.Services.GetRequiredService<IOptions<PostTagsOptions>>().Value;
         tagging.Enabled = false;
         var ad = await SaveAdAsync(stack, haven, "apartments-rent", "IDquiet");
+
         ad.Post.Base.Tags.Should().BeEmpty("tagging was off when the ad was saved");
         tagging.Enabled = true;
 
@@ -163,6 +167,7 @@ public sealed class ListingRouteTests
 
         await using var read = stack.Host.Services.CreateAsyncScope();
         var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(haven.ContainerId, ad.Post.Id)).ValueOrThrow();
+
         stored.Revision.Should().Be(2, "the backfill's rule tags are a revision of the post");
         stored.Base.Tags.Should().HaveCount(3);
         (await EventsAsync(stack, unfiltered, expected: 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
@@ -225,6 +230,7 @@ public sealed class ListingRouteTests
         }));
         (await PostExtractionVerb.RunAsync(host.Services, ["prompt", "--use-case", "listing", "--file", "-"], draft, TextWriter.Null, TextWriter.Null,
             CancellationToken.None)).Should().Be(0);
+
         return new Stack(host, caller, database);
     }
 
@@ -235,6 +241,7 @@ public sealed class ListingRouteTests
         using var error = new StringWriter();
         int exit = await MarketplaceSetupVerb.RunAsync(stack.Host.Services, ["setup", "--profile", "haven", "--model-processing", mode, "--run"],
             output, error, CancellationToken.None);
+
         exit.Should().Be(0, error.ToString());
         var root = JsonDocument.Parse(output.ToString().TrimEnd().Split('\n')[^1]).RootElement.Clone();
         return new Haven(root.GetProperty("containerId").GetGuid(),
@@ -247,6 +254,7 @@ public sealed class ListingRouteTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await OcharoSetupVerb.RunAsync(stack.Host.Services, arguments, output, error, CancellationToken.None);
+
         exit.Should().Be(0, error.ToString());
         return JsonDocument.Parse(output.ToString().TrimEnd().Split('\n')[^1]).RootElement.Clone();
     }
@@ -257,6 +265,7 @@ public sealed class ListingRouteTests
     {
         var row = haven.Searches[search];
         await using var scope = stack.Host.Services.CreateAsyncScope();
+
         return await SaveAsync(scope.ServiceProvider, haven.ContainerId, row.GetProperty("sourceId").GetGuid(),
             haven.Runs[row.GetProperty("pipelineId").GetGuid()], $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html", key, $"{Title} {key}", Text,
             PostKind.Listing);
@@ -275,6 +284,7 @@ public sealed class ListingRouteTests
             Kind = kind, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
+
         return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(containerId, sourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
@@ -286,8 +296,10 @@ public sealed class ListingRouteTests
         {
             await using var scope = stack.Host.Services.CreateAsyncScope();
             var page = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().PullAsync(subscription)).ValueOrThrow().Data;
+
             if (page.Count >= expected || attempt == 20)
                 return page;
+
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
     }
@@ -298,6 +310,7 @@ public sealed class ListingRouteTests
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

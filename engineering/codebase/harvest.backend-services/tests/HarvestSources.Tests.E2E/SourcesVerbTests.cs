@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Ocharo;
-using HarvestSources.Api.Sources;
+using SCFD.Api.Configurations;
+using SCFD.Api.Ocharo;
+using SCFD.Api.Sources;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -55,7 +55,9 @@ public sealed partial class SourcesVerbTests
         again.Exit.Should().Be(0, again.Error);
         Lines(again.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz auto -> auto");
         again.Error.Should().Contain("0 of 1 source(s) changed");
+
         var modes = (await OcharoSources(host.Services)).ToDictionary(source => $"{source.Family}/{source.Handle}", source => source.ModelProcessing);
+
         modes["Site/www.afisha.uz"].Should().Be(ModelProcessingMode.Auto);
         modes.Where(item => item.Key != "Site/www.afisha.uz").Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
         (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} site/www.afisha.uz auto");
@@ -75,7 +77,9 @@ public sealed partial class SourcesVerbTests
 
         run.Exit.Should().Be(0, run.Error);
         Lines(run.Output).Should().HaveCount(2).And.OnlyContain(line => line.EndsWith(" off -> manual"));
+
         var modes = (await OcharoSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessing);
+
         modes[afisha.Id].Should().Be(ModelProcessingMode.Manual);
         modes[other.Id].Should().Be(ModelProcessingMode.Manual);
         modes.Where(item => item.Key != afisha.Id && item.Key != other.Id).Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
@@ -177,6 +181,7 @@ public sealed partial class SourcesVerbTests
         foreach (var container in Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(
             await registry.ListContainersAsync(tenant.Id)).Value)
             sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync(container.Id)).Value);
+
         return sources;
     }
 
@@ -185,6 +190,7 @@ public sealed partial class SourcesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
         exit.Should().Be(0, error.ToString());
     }
 
@@ -207,6 +213,7 @@ public sealed partial class SourcesVerbTests
         builder.Configure();
         var host = builder.Build();
         await host.ConfigureAsync();
+
         return host;
     }
 
@@ -215,6 +222,7 @@ public sealed partial class SourcesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await SourcesVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 

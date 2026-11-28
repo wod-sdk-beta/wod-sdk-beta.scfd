@@ -2,8 +2,8 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Tagging;
+using SCFD.Api.Configurations;
+using SCFD.Api.Tagging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -88,6 +88,7 @@ public sealed class PostTagsVerbTests
         {
             var prompts = scope.ServiceProvider.GetRequiredService<IPromptsBroker>();
             var useCase = (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase)).ValueOrThrow();
+
             useCase.PromptMode.Should().Be(PromptMode.Versioned);
             useCase.KeepOutputs.Should().BeTrue();
             using var actual = JsonDocument.Parse(useCase.OutputSchema!);
@@ -98,9 +99,12 @@ public sealed class PostTagsVerbTests
         }
 
         var unknown = await RunAsync(host.Services, ["prompt", "--file", "-"], Draft(user: "{{description}} {{text}}"));
+
         unknown.Exit.Should().Be(1);
         unknown.Error.Should().Contain("postedAt").And.NotContain(PrivateTemplate);
+
         var untaxed = await RunAsync(host.Services, ["prompt", "--file", "-"], Draft(system: PrivateTemplate));
+
         untaxed.Exit.Should().Be(1);
         untaxed.Error.Should().Contain("{{taxonomy}}");
         (await RunAsync(host.Services, ["prompt", "--by", "x"])).Exit.Should().Be(2);
@@ -120,7 +124,9 @@ public sealed class PostTagsVerbTests
             [$"{PostTagsConstants.SectionName}:Enabled"] = "true",
         }, services => services.AddSingleton<IAiModelCaller>(caller));
         await host.ConfigureAsync();
+
         Version(await RunAsync(host.Services, ["prompt", "--file", "-", "--by", "operator"], Draft())).Should().Be(1);
+
         var postId = await SeedPostAsync(host.Services);
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
@@ -130,6 +136,7 @@ public sealed class PostTagsVerbTests
         })));
 
         var dry = await RunAsync(host.Services, ["run", "--post", postId.ToString(), "--dry-run"]);
+
         dry.Exit.Should().Be(0, dry.Error);
         using (var answer = JsonDocument.Parse(dry.Output))
         {
@@ -137,18 +144,22 @@ public sealed class PostTagsVerbTests
             answer.RootElement.GetProperty("stored").GetBoolean().Should().BeFalse();
             answer.RootElement.GetProperty("answer").GetProperty("domains")[0].GetProperty("node").GetString().Should().Be("style-fashion");
         }
+
         (await ScalarAsync<long>(database, "SELECT count(*) FROM harvest_post_tags")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
+
         run.Exit.Should().Be(0, run.Error);
         using (var stored = JsonDocument.Parse(run.Output))
             stored.RootElement.GetProperty("newRevision").GetInt32().Should().Be(2);
         caller.Requests.Should().ContainSingle("the run reused the dry run's stored answer");
 
         var backfill = await RunAsync(host.Services, ["backfill", "--since", "2020-01-01", "--limit", "10"]);
+
         backfill.Output.Trim().Should().Be("""{"queued":0}""");
 
         var report = await RunAsync(host.Services, ["report", "--since", "2020-01-01"]);
+
         report.Exit.Should().Be(0, report.Error);
         report.Output.Trim().Should().NotContain("\n").And.NotContain("Moda").And.NotContain("Fashion Week");
         using (var counts = JsonDocument.Parse(report.Output))
@@ -188,6 +199,7 @@ public sealed class PostTagsVerbTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(container.Id, source.Id, null, capture, envelope)).ValueOrThrow();
+
         return saved.Post.Id;
     }
 
@@ -214,6 +226,7 @@ public sealed class PostTagsVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
@@ -245,6 +258,7 @@ public sealed class PostTagsVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await PostTagsVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

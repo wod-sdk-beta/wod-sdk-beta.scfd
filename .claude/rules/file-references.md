@@ -56,7 +56,7 @@
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
 | `sources/Module` | source composition: the Ocharo registry, preset, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace (OLX, Domtut), its profiles and provisioner |
-| `service/HarvestSources.Api` | the deployed host: Hosting, the source readers, the Ocharo routes and the `ocharo` host verb; serves no console |
+| `service/SCFD.Api` | the deployed host: Hosting, the source readers, the Ocharo routes and the `ocharo` host verb; serves no console |
 | `tests/Harvest.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
 | `tests/HarvestAdapters.Tests.{Unit,Integration}` · `tests/HarvestSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
 | `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
@@ -66,4 +66,4 @@
 | Project | What it is |
 |---|---|
 | `packages/fe-harvest` | `@wow-two-beta/fe-harvest`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createHarvestClient`), `./admin` (`HarvestConsoleProvider` and one panel per console page) |
-| `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `HarvestSources.Api` |
+| `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `SCFD.Api` |

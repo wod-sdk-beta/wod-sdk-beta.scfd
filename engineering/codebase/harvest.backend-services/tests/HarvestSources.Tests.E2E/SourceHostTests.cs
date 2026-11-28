@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
+using SCFD.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -41,6 +41,7 @@ public sealed class SourceHostTests
         using HttpClient client = host.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await client.GetAsync("/api/ocharo/sources/presets")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
         string container = (await Data(await client.PostAsJsonAsync("/api/containers", new { kind = "pool" })))
             .GetProperty("id").GetString()!;
         var registration = new
@@ -50,14 +51,17 @@ public sealed class SourceHostTests
         };
         string afisha = (await Data(await client.PostAsJsonAsync("/api/sources", registration))).GetProperty("id").GetString()!;
         JsonElement capabilities = await Data(await client.GetAsync($"/api/sources/{afisha}/capabilities"));
+
         capabilities.GetProperty("adapterKey").GetString().Should().Be("generic-site");
         capabilities.GetProperty("configuration").GetProperty("scopeSchema").TryGetProperty("sections", out _)
             .Should().BeFalse();
 
         string listing = (await Data(await client.PostAsJsonAsync("/api/sources",
             registration with { family = "listing", handle = "olx.uz" }))).GetProperty("id").GetString()!;
+
         (await Data(await client.GetAsync($"/api/sources/{listing}/capabilities"))).GetProperty("configuration")
             .GetProperty("readiness").GetString().Should().Be("unavailable");
+
         string tenant = (await Data(await client.PostAsJsonAsync("/api/tenants", new { name = "Catalog reader", slug = "catalog-reader" })))
             .GetProperty("id").GetString()!;
         JsonElement issued = await Data(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
@@ -91,22 +95,30 @@ public sealed class SourceHostTests
         using HttpClient client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         JsonElement presets = await Data(await client.GetAsync("/api/ocharo/sources/presets"));
+
         presets.GetArrayLength().Should().Be(6);
+
         JsonElement setup = await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = false }));
+
         setup.GetProperty("sources").GetArrayLength().Should().Be(61);
         string tenant = setup.GetProperty("tenantId").GetString()!;
         string container = setup.GetProperty("containerId").GetString()!;
         JsonElement repeated = await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = false }));
+
         repeated.GetProperty("containerId").GetString().Should().Be(container);
         var firstSubscriptions = setup.GetProperty("sources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).ToArray();
         repeated.GetProperty("sources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).Should().Equal(firstSubscriptions);
+
         JsonElement sources = await Data(await client.GetAsync("/api/sources?containerId=" + container));
+
         sources.GetArrayLength().Should().Be(60);
         string afisha = sources.EnumerateArray().Single(item => item.GetProperty("handle").GetString()!.Contains("afisha")).GetProperty("id").GetString()!;
         JsonElement capabilities = await Data(await client.GetAsync($"/api/sources/{afisha}/capabilities"));
+
         capabilities.GetProperty("adapterKey").GetString().Should().Be("afisha-uz");
         capabilities.GetProperty("configuration").GetProperty("displayName").GetString().Should().Be("Afisha Uzbekistan");
         capabilities.GetProperty("workKinds").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
+
         JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = true, includeInstagram = true }));
         var expectedInstagram = OcharoSourceRegistry.Current.Groups.SelectMany(group => group.Channels)
             .Where(channel => channel.AdapterKey == InstagramSourceAdapter.AdapterKey && channel.Setup == "default").ToArray();
@@ -122,9 +134,11 @@ public sealed class SourceHostTests
         instagram.Should().HaveCount(expectedInstagram.Length);
         string instagramSource = instagram[0].GetProperty("sourceId").GetString()!;
         JsonElement disabled = await Data(await client.GetAsync($"/api/sources/{instagramSource}/capabilities"));
+
         disabled.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
         disabled.GetRawText().Should().NotContain("synthetic-provider-token-must-stay-private");
         instagram.Should().OnlyContain(item => item.GetProperty("schedules").EnumerateArray().All(schedule => !schedule.GetProperty("enabled").GetBoolean()));
+
         JsonElement issued = await Data(await client.PostAsJsonAsync("/api/tenants/" + tenant + "/api-keys",
             new { name = "Ocharo reader", scopes = new[] { "events:read", "pipelines:read", "posts:read" } }));
         using HttpClient reader = host.CreateClient();
@@ -152,6 +166,7 @@ public sealed class SourceHostTests
         };
         using HttpClient client = host.CreateClient();
         using HttpResponseMessage page = await client.GetAsync("/");
+
         page.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/harvest-console.json")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/pipelines")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -169,6 +184,7 @@ public sealed class SourceHostTests
         using (response)
         {
             string body = await response.Content.ReadAsStringAsync();
+
             response.IsSuccessStatusCode.Should().BeTrue(body);
             using JsonDocument json = JsonDocument.Parse(body);
             return json.RootElement.GetProperty("data").Clone();

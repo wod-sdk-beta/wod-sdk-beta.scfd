@@ -79,7 +79,7 @@ mapped publication date. The local evidence artifact is `/tmp/harvest-olx-live-r
 
 ### Reusable local run
 
-Start `HarvestSources.Api` with `Harvest__Worker__Enabled=true`, an operator key and the local PostgreSQL connection.
+Start `SCFD.Api` with `Harvest__Worker__Enabled=true`, an operator key and the local PostgreSQL connection.
 Paid integrations and Instagram can remain disabled. Then, from `engineering/codebase/harvest-adapters.backend-services`:
 
 ```sh

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using HarvestAdapters.Tests.Shared;
-using HarvestSources.Api.Configurations;
-using HarvestSources.Api.Ocharo;
-using HarvestSources.Api.Pipelines;
+using SCFD.Api.Configurations;
+using SCFD.Api.Ocharo;
+using SCFD.Api.Pipelines;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -38,7 +38,9 @@ public sealed class PipelinesVerbTests
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
         line.GetProperty("kind").GetString().Should().Be("capture");
         line.GetProperty("status").GetString().Should().Be("queued");
+
         var stored = (await RunsAsync(host.Services, pipelineId)).Should().ContainSingle().Subject;
+
         stored.Id.Should().Be(line.GetProperty("runId").GetGuid());
         (stored.Kind, stored.Status).Should().Be((WorkKind.Capture, RunStatus.Queued));
     }
@@ -105,7 +107,9 @@ public sealed class PipelinesVerbTests
         second.Error.Should().Contain("pipelines run:").And.Contain("already has a discover run").And.Contain("queued");
         second.Output.Should().BeEmpty();
         other.Exit.Should().Be(0, "another kind is not blocked by the queued discover run");
+
         var stored = await RunsAsync(host.Services, pipelineId);
+
         stored.Select(item => item.Kind).Should().BeEquivalentTo([WorkKind.Discover, WorkKind.Capture]);
         stored.Single(item => item.Kind == WorkKind.Discover).Id.Should().Be(line.GetProperty("runId").GetGuid());
     }
@@ -125,7 +129,9 @@ public sealed class PipelinesVerbTests
 
         first.Exit.Should().Be(0, first.Error);
         LastLine(first.Output).GetProperty("kind").GetString().Should().Be("harvest");
+
         var stored = (await RunsAsync(host.Services, pipelineId)).Should().Contain(item => item.Id.ToString("D") == runId).Subject;
+
         stored.Kind.Should().Be(WorkKind.Harvest);
         second.Exit.Should().Be(1);
         second.Error.Should().Contain("pipelines run:").And.Contain("already has a harvest run").And.Contain("running");
@@ -230,6 +236,7 @@ public sealed class PipelinesVerbTests
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "capture", "--every", "15m");
 
         run.Exit.Should().Be(0, run.Error);
+
         var after = await ReadAsync(host.Services, pipelineId);
         var capture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
         (capture.Mode, capture.Every, capture.Cron, capture.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(15), (string?)null, true));
@@ -267,6 +274,7 @@ public sealed class PipelinesVerbTests
 
         off.Exit.Should().Be(0, off.Error);
         added.Exit.Should().Be(0, added.Error);
+
         var after = await ReadAsync(host.Services, pipelineId);
         var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
         (check.Mode, check.Every, check.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
@@ -294,6 +302,7 @@ public sealed class PipelinesVerbTests
         discover.Exit.Should().Be(0, discover.Error);
         harvest.Exit.Should().Be(0, harvest.Error);
         discover.Error.Should().Contain("discover of pipeline").And.Contain("runs every 1h");
+
         var after = await ReadAsync(host.Services, pipelineId);
         var saved = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Discover);
         (saved.Mode, saved.Every, saved.Cron, saved.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
@@ -327,6 +336,7 @@ public sealed class PipelinesVerbTests
 
         off.Exit.Should().Be(0, off.Error);
         off.Error.Should().Contain("harvest of pipeline").And.Contain("runs every 45m, off");
+
         var after = await ReadAsync(host.Services, pipelineId);
         var harvest = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
         (harvest.Mode, harvest.Every, harvest.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
@@ -343,6 +353,7 @@ public sealed class PipelinesVerbTests
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
         var before = await ReadAsync(host.Services, pipelineId);
+
         before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).Enabled.Should().BeTrue();
 
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", "1h");
@@ -378,6 +389,7 @@ public sealed class PipelinesVerbTests
             rows[kind].TryGetProperty("nextDueAtUtc", out _).Should().BeTrue("show lists the next due time of a stage row too");
         }
         var stored = await ReadAsync(host.Services, pipelineId);
+
         stored.Schedules.Where(schedule => schedule.Kind is WorkKind.Discover or WorkKind.Harvest).Should().OnlyContain(schedule => schedule.Enabled);
     }
 
@@ -414,6 +426,7 @@ public sealed class PipelinesVerbTests
         harvest.Error.Should().Contain("harvest of pipeline").And.Contain("runs every 15s").And.Contain("batch 50, gap 250 ms, parallel 4");
         discover.Exit.Should().Be(0, discover.Error);
         discover.Error.Should().Contain("runs every 5m").And.Contain("walk full, gap host pace");
+
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules;
         var saved = stored.Single(schedule => schedule.Kind == WorkKind.Harvest);
         (saved.Every, saved.Enabled).Should().Be((TimeSpan.FromSeconds(15), true));
@@ -430,6 +443,7 @@ public sealed class PipelinesVerbTests
         rows["discover"].GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
         rows["discover"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(1);
         rows["discover"].GetProperty("every").GetString().Should().Be("5m");
+
         var show = await Run(host.Services, "show", "--pipeline", id);
         var shown = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
         shown["harvest"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(4);
@@ -447,14 +461,18 @@ public sealed class PipelinesVerbTests
         var later = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "2m");
 
         later.Exit.Should().Be(0, later.Error);
+
         var kept = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
+
         (kept.Every, kept.Stage!.BatchSize, kept.Stage.GapMs, kept.Stage.Parallel).Should().Be((TimeSpan.FromMinutes(2), 30, 500, 3));
 
         var cleared = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "2m", "--gap-ms", "host");
 
         cleared.Exit.Should().Be(0, cleared.Error);
         cleared.Error.Should().Contain("gap host pace");
+
         var after = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
+
         (after.Stage!.BatchSize, after.Stage.GapMs, after.Stage.Parallel).Should().Be((30, null, 3));
         LastLine(cleared.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "harvest")
             .GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
@@ -535,6 +553,7 @@ public sealed class PipelinesVerbTests
         show.Exit.Should().Be(0, show.Error);
         var line = LastLine(show.Output);
         var stored = await RunsAsync(host.Services, pipelineId);
+
         stored.Should().HaveCount(3);
         var rows = line.GetProperty("runs").EnumerateArray().ToArray();
         rows.Should().HaveCount(3);
@@ -614,6 +633,7 @@ public sealed class PipelinesVerbTests
         string id = pipelineId.ToString("D");
 
         var three = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "3");
+
         three.Exit.Should().Be(0, three.Error);
         var line = LastLine(three.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
@@ -628,12 +648,14 @@ public sealed class PipelinesVerbTests
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM harvest_pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(3);
 
         var never = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "0");
+
         never.Exit.Should().Be(0, never.Error);
         LastLine(never.Output).GetProperty("autoOff").GetProperty("after").GetInt32().Should().Be(0);
         never.Error.Should().Contain($"pipeline {id} never turns its harvesting schedules off");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM harvest_pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(0);
 
         var fallback = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "default");
+
         fallback.Exit.Should().Be(0, fallback.Error);
         var cleared = LastLine(fallback.Output).GetProperty("autoOff");
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("fromDefault").GetBoolean()).Should().Be((10, true));
@@ -711,10 +733,14 @@ public sealed class PipelinesVerbTests
         schedule.Exit.Should().Be(0, schedule.Error);
         schedule.Error.Should().EndWith("; the automatic turn-off is cleared and its failed-run count starts again" + Environment.NewLine);
         (await ReadAsync(host.Services, pipelineId)).AutoOff.Should().BeNull();
+
         var after = LastLine((await Run(host.Services, "show", "--pipeline", id)).Output).GetProperty("autoOff");
+
         after.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
         after.GetProperty("failures").GetInt32().Should().Be(0, "the failed run was queued before the row was turned on");
+
         var again = await Run(host.Services, "schedule", "--pipeline", id, "--kind", kind, "--every", "2h");
+
         again.Error.Should().NotContain("automatic turn-off");
     }
 
@@ -837,6 +863,7 @@ public sealed class PipelinesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await OcharoSetupVerb.RunAsync(services, ["setup", "--group", "afisha", .. extra], output, error, CancellationToken.None);
+
         exit.Should().Be(0, error.ToString());
         return LastLine(output.ToString()).GetProperty("subscriptions")[0].GetProperty("pipelineId").GetGuid();
     }
@@ -869,12 +896,14 @@ public sealed class PipelinesVerbTests
     private static async Task<PipelineModel> ReadAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
+
         return Value(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId));
     }
 
     private static async Task<IReadOnlyList<RunModel>> RunsAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
+
         return Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync(pipelineId));
     }
 
@@ -895,6 +924,7 @@ public sealed class PipelinesVerbTests
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
             command.Parameters.AddWithValue(name, value);
+
         return await command.ExecuteNonQueryAsync();
     }
 
@@ -906,6 +936,7 @@ public sealed class PipelinesVerbTests
         foreach (var (name, value) in parameters)
             command.Parameters.AddWithValue(name, value);
         var scalar = await command.ExecuteScalarAsync();
+
         return scalar is null or DBNull ? default : (T)scalar;
     }
 
@@ -913,6 +944,7 @@ public sealed class PipelinesVerbTests
     {
         using var scope = services.CreateScope();
         var overview = Value(await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>().ListOverviewAsync(source.ContainerId));
+
         return overview.Single(item => item.SourceId == source.Id).Health.MinDelayMs;
     }
 
@@ -924,6 +956,7 @@ public sealed class PipelinesVerbTests
         var sources = new List<SourceModel>();
         foreach (var container in Value(await registry.ListContainersAsync(tenant.Id)))
             sources.AddRange(Value(await registry.ListSourcesAsync(container.Id)));
+
         return sources;
     }
 
@@ -932,6 +965,7 @@ public sealed class PipelinesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
         exit.Should().Be(0, error.ToString());
     }
 
@@ -956,6 +990,7 @@ public sealed class PipelinesVerbTests
         builder.Configure();
         var host = builder.Build();
         await host.ConfigureAsync();
+
         return host;
     }
 
@@ -964,6 +999,7 @@ public sealed class PipelinesVerbTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await PipelinesVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }

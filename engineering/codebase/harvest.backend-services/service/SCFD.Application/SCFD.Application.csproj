@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <ProjectReference Include="../SCFD.Domain/SCFD.Domain.csproj" />
+    <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Harvest.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.Infrastructure" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SCFD.Api" />
+  </ItemGroup>
+</Project>

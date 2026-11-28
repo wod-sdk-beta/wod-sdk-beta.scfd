@@ -11,7 +11,7 @@ or `followRegistry` for every provisioned publisher, resolved to a container's s
 repeatable source setup (`Ocharo/`); OLX and Domtut listings, the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
 `AddHarvestListingSources`, `MarketplaceProvisioner`).
 
-Not packable: `HarvestSources.Api` references this project and the image ships it.
+Not packable: `SCFD.Api` references this project and the image ships it.
 
 ```csharp
 // After the Harvest engine, readers, posts and delivery registrations:

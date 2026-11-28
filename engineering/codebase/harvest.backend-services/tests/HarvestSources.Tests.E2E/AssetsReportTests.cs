@@ -1,7 +1,10 @@
+using SCFD.Domain.Media.Models;
+using SCFD.Application.Media.Repositories;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
-using HarvestSources.Api.Media;
+using SCFD.Api.Media;
+using SCFD.Infrastructure.Media.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
@@ -20,11 +23,11 @@ public sealed partial class SourceAssetsTests
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.SourceAsync("site", "web.example.test", "ownFetch");
         await fixture.CaptureAsync(lane, "https://web.example.test/post.png");
-        var store = fixture.Host.Services.GetRequiredService<SourceAssetStore>();
-        await store.QueueMissingAsync(default);
+        await fixture.QueueAssetsAsync();
+
         (await RecordAsync(fixture, "kind='image'")).Should().Be("-|-|false|false", "a queued copy has no attempt on record");
 
-        var asset = (await store.ClaimAsync(default))!;
+        var asset = (await fixture.ClaimAssetAsync())!;
         fixture.Fetcher.Body = new byte[2345];
         await fixture.Worker().CopyAsync(asset, default);
 
@@ -57,6 +60,7 @@ public sealed partial class SourceAssetsTests
         fixture.Files.Uploads.Should().BeEmpty("no refused attempt reached Files");
 
         var declined = await JobAsync(fixture, lane, "https://web.example.test/declined.png");
+
         (await AttemptAsync(fixture, declined, declines: true)).Should().Be("files_declined|-|false|15", "the Files failure keeps its 15-minute retry");
         (await AttemptAsync(fixture, declined)).Should().Be($"copied|{FixtureFetcher.Png.Length}|true|0", "a later success replaces the failure on record");
         fixture.Files.Uploads.Should().ContainSingle();
@@ -99,6 +103,7 @@ public sealed partial class SourceAssetsTests
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));
         await PostAsync(fixture, otherLane);
         await PostAsync(fixture, quiet);
+
         (await fixture.ScalarAsync<int>($"SELECT jsonb_array_length(base->'contacts') FROM harvest_posts WHERE id='{first}'"))
             .Should().Be(2, "the report reads the contacts the resolved post carries");
 
@@ -161,6 +166,7 @@ public sealed partial class SourceAssetsTests
         Same(totals.GetProperty("posts"), """{"total":9,"withContact":6,"withPhone":4,"withEmail":2}""");
 
         var limited = await ReportAsync(fixture, "report", "--sources", $"{otherLane.Source},{quiet.Source},{Guid.NewGuid()}");
+
         limited.Exit.Should().Be(0, limited.Error);
         using var limitedDocument = JsonDocument.Parse(limited.Output);
         limitedDocument.RootElement.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("handle").GetString())
@@ -208,6 +214,7 @@ public sealed partial class SourceAssetsTests
     {
         Guid id = Guid.NewGuid();
         await fixture.ExecuteAsync($"INSERT INTO harvest_source_assets(id,source_id,kind,origin_url) VALUES('{id}','{lane.Source}','image','{url}')");
+
         return new SourceAsset(id, Guid.Parse(lane.Source), false, url, "web.example.test", false);
     }
 
@@ -222,6 +229,7 @@ public sealed partial class SourceAssetsTests
         fixture.Files.Declines = declines;
         configure?.Invoke(fixture.Fetcher);
         await fixture.Worker().CopyAsync(asset, default);
+
         return await fixture.ScalarAsync<string>($"""
             SELECT concat_ws('|', outcome, COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, abs(round(extract(epoch FROM retry_at-now())/60))::text)
             FROM harvest_source_assets WHERE id='{asset.Id}'
@@ -239,6 +247,7 @@ public sealed partial class SourceAssetsTests
             INSERT INTO harvest_source_assets(id,source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
             VALUES(gen_random_uuid(),'{lane.Source}','{kind}','{url}','{file}',{size},{recorded},{finished})
             """);
+
         return file.ToString("D");
     }
 
@@ -265,6 +274,7 @@ public sealed partial class SourceAssetsTests
                 contacts = contacts.Select(contact => new { kind = contact.Kind, value = contact.Value, raw = contact.Value }).ToArray(),
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
         }));
+
         return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM harvest_post_links WHERE source_id='{lane.Source}' AND external_key='{url}'"));
     }
 
@@ -273,6 +283,7 @@ public sealed partial class SourceAssetsTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await AssetsVerb.RunAsync(fixture.Host.Services, arguments, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 

@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using HarvestSources.Api.Configurations;
+using SCFD.Api.Configurations;
 using Microsoft.Extensions.Configuration;
 using WoW.Two.Sdk.Beta.Be.Meta;
 
@@ -11,6 +11,7 @@ public sealed class DeploymentVerbsTests
     public async Task Source_image_describes_its_migrations_without_target_secrets_or_startup()
     {
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
+
         run.Exit.Should().Be(0, run.Error);
         run.Output.Should().Contain("\"harvest\"").And.Contain("migrate-result ").And.NotContain("\"distributed_cache\"");
     }
@@ -25,6 +26,7 @@ public sealed class DeploymentVerbsTests
             ["HarvestInstagram:AccessToken"] = credential,
             ["HarvestInstagram:Enabeld"] = "true",
         });
+
         run.Exit.Should().Be(1, run.Error);
         run.Output.Should().Contain("config-result ").And.Contain("HarvestInstagram:Enabeld").And.NotContain(credential);
     }
@@ -49,6 +51,7 @@ public sealed class DeploymentVerbsTests
                 }
                 """,
         });
+
         run.Exit.Should().Be(expected, run.Output + run.Error);
         (run.Output + run.Error).Should().Contain("config-result ").And.NotContain(credential);
     }
@@ -65,6 +68,7 @@ public sealed class DeploymentVerbsTests
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None);
+
         return (exit, output.ToString(), error.ToString());
     }
 }
