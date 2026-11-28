@@ -18,7 +18,6 @@ import { computed } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
 import { useHarvestConsole } from './HarvestConsole';
-import { touchTargetClass } from './TouchStyles';
 
 /**
  * Who may do what: this session's permissions in words, and the workspaces it sees — the shared pool every subscriber
@@ -40,7 +39,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
 <template>
   <div class="grid gap-6 xl:grid-cols-2">
     <Card class="self-start p-6" v-bind="{ 'aria-label': 'This session' }">
-      <h2 class="text-base font-semibold">This session</h2>
+      <h2 class="text-lg font-semibold">This session</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         {{
           isOperator === undefined
@@ -87,12 +86,11 @@ function workspaceName(item: (typeof containers.value)[number]) {
 
     <Card class="self-start p-6" v-bind="{ 'aria-label': 'Workspaces' }">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-base font-semibold">Workspaces</h2>
+        <h2 class="text-lg font-semibold">Workspaces</h2>
         <Button
           v-if="can('tenants:manage') && can('containers:manage') && !containers.some((item) => item.kind === 'pool')"
           size="sm"
           variant="outline"
-          :class="touchTargetClass"
           :is-loading="pending"
           @click="createPool"
         >
@@ -106,7 +104,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
       <ul v-if="containers.length" class="mt-4 divide-y divide-border" aria-label="Workspace list">
         <li v-for="item in containers" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
           <div class="min-w-0">
-            <p class="truncate font-medium">{{ workspaceName(item) }}</p>
+            <p class="truncate text-sm font-medium">{{ workspaceName(item) }}</p>
             <p class="mt-1 text-xs text-muted-foreground">{{ item.kind === 'pool' ? 'Shared pool' : 'Private' }}</p>
           </div>
           <Badge v-if="item.id === containerId">open</Badge>

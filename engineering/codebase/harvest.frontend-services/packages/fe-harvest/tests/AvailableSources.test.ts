@@ -243,7 +243,7 @@ describe('Available sources', () => {
       panels: () => h(AvailableSources),
     });
     await flushPromises();
-    expect(wrapper.text()).toContain('Registered sources this instance has not turned on.');
+    expect(wrapper.text()).not.toContain('Registered sources this instance has not turned on.');
     expect(wrapper.findAll('section h2').map((heading) => heading.text())).toEqual(['Events', 'Listings']);
     expect(wrapper.findAll('article').map((card) => card.attributes('aria-label'))).toEqual([
       'City Philharmonic',

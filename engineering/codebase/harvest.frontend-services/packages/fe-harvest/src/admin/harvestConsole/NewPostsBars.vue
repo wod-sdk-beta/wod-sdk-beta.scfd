@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { trendDayOf } from './SourceWords';
-import { touchHeightClass } from './TouchStyles';
 
 /**
  * Daily post counts as one strip that reads by position, with an immediate date and value readout: the pointer, a tap
  * or the arrow keys pick the day. One target, not one per bar — 14 bars cannot each be 44px wide on a phone — so it is
- * a single tab stop and, under a coarse pointer, at least 44px high.
+ * a single tab stop and, under a coarse pointer, an invisible pseudo-element stretches its hit area to at least 44px
+ * high while the strip keeps its drawn height, so the layout does not move.
  */
 defineOptions({ name: 'NewPostsBars' });
 const props = withDefaults(
@@ -32,6 +32,14 @@ const columns = computed(() =>
   })),
 );
 const last = computed(() => props.values.length - 1);
+/** The coarse-pointer hit area above and below the strip: `-inset-y-2` lifts the default 28px to 44px; another height sets its own. */
+const TouchTarget = 44;
+const hitArea = computed(() => {
+  const reach = Math.max(0, Math.ceil((TouchTarget - props.height) / 2));
+  const base = "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:content-['']";
+  if (reach === 8) return { class: `${base} pointer-coarse:after:-inset-y-2`, style: undefined };
+  return { class: `${base} pointer-coarse:after:inset-y-(--posts-hit)`, style: { '--posts-hit': `-${reach}px` } };
+});
 /** The day under the pointer, and the day a tap or the keys picked while the strip has focus. */
 const hovered = ref<number>();
 const picked = ref<number>();
@@ -99,8 +107,9 @@ function clear() {
       {{ readout }}
     </div>
     <div
-      class="flex min-w-0 touch-pan-y items-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-      :class="touchHeightClass"
+      class="relative flex min-w-0 touch-pan-y items-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+      :class="hitArea.class"
+      :style="hitArea.style"
       role="slider"
       tabindex="0"
       aria-orientation="horizontal"

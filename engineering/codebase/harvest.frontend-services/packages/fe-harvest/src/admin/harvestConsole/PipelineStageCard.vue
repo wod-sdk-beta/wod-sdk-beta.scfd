@@ -12,7 +12,7 @@ import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
 import PipelineStageSettings from './PipelineStageSettings.vue';
 import { clockOf } from './SourceWords';
-import { touchLinkClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 const props = withDefaults(
   defineProps<{
@@ -157,12 +157,12 @@ async function run() {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-base font-semibold">
+          <h3 class="text-lg font-semibold">
             <ConsoleLink
               v-if="showDetailLink"
               :to="{ kind: 'pipeline', id: pipelineId, stage: stage.kind }"
               class="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
-              :class="touchLinkClass"
+              :class="['relative', CoarseHitArea.After]"
               v-bind="{ 'aria-label': `Open ${name} pipeline` }"
             >
               {{ name }}

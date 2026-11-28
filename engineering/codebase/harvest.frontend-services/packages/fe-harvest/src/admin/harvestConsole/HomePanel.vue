@@ -8,7 +8,7 @@ import WorkerOffNotice from './WorkerOffNotice.vue';
 import { isActiveRun, isFailedRun } from './ConsoleFormat';
 import { useHarvestConsole } from './HarvestConsole';
 import { plural, runFoundWords, StateWords, statusWords, whenOf } from './SourceWords';
-import { touchLineClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /** The console's home: how the open workspace is doing — harvests, failures, sources needing attention, delivery. */
 defineOptions({ name: 'HomePanel' });
@@ -63,18 +63,20 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
       <WorkerOffNotice />
       <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card class="p-6">
-          <h2 class="mb-4 text-base font-semibold">Latest harvests</h2>
+          <h2 class="mb-4 text-lg font-semibold">Latest harvests</h2>
           <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest harvests">
             <li v-for="run in latestRuns" :key="run.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <HarvestPill>{{ statusWords(run.status) }}</HarvestPill>
               <ConsoleLink
                 v-if="session.pipelineOf(run.pipelineId)"
                 :to="{ kind: 'source', id: session.pipelineOf(run.pipelineId)!.sourceId, tab: 'activity' }"
-                class="min-w-0 truncate text-sm font-medium text-primary hover:underline"
-                :class="touchLineClass"
+                class="relative min-w-0 text-sm font-medium text-primary hover:underline"
+                :class="CoarseHitArea.After"
               >
-                {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
-                {{ session.sectionLabel(run.pipelineId) }}
+                <span class="block truncate">
+                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
+                  {{ session.sectionLabel(run.pipelineId) }}
+                </span>
               </ConsoleLink>
               <span class="text-xs text-muted-foreground">{{ whenOf(run.finishedAtUtc ?? run.queuedAtUtc) }}</span>
               <span class="basis-full text-sm text-muted-foreground">{{ runFoundWords(run) }}</span>
@@ -83,7 +85,7 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
           <p v-else class="text-sm text-muted-foreground">No harvests yet.</p>
         </Card>
         <Card class="self-start p-6">
-          <h2 class="mb-4 text-base font-semibold">Needs attention</h2>
+          <h2 class="mb-4 text-lg font-semibold">Needs attention</h2>
           <ul v-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
             <li v-for="source in attention" :key="source.sourceId" class="flex items-center justify-between gap-3 py-3">
               <ConsoleLink

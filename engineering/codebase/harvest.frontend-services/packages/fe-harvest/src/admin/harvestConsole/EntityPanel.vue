@@ -111,7 +111,7 @@ function postPlace(post: EntityPostModel) {
     <ConsoleLink :to="{ kind: 'entities' }" class="text-sm text-primary hover:underline">← All entities</ConsoleLink>
     <section class="grid gap-3 rounded-2xl border border-border bg-card p-5" aria-label="Entity">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 class="min-w-0 text-xl font-semibold">{{ entity.name }}</h2>
+        <h2 class="min-w-0 text-lg font-semibold">{{ entity.name }}</h2>
         <HarvestPill tone="info">
           <PillIcon :name="kindGlyphOf(entity.entityType)" />
           {{ entityKindWords(entity.entityType) }}
@@ -162,9 +162,9 @@ function postPlace(post: EntityPostModel) {
       class="grid gap-3 rounded-2xl border border-border bg-card p-5"
       :aria-label="String(row.year)"
     >
-      <h3 class="flex items-baseline gap-2 text-base font-semibold">
+      <h3 class="flex items-baseline gap-2 text-lg font-semibold">
         {{ row.year }}
-        <span class="text-[13px] font-normal text-muted-foreground">
+        <span class="text-xs font-normal text-muted-foreground">
           {{ row.count }} {{ row.count === 1 ? 'post' : 'posts' }}
         </span>
       </h3>

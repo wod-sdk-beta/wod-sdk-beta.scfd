@@ -27,7 +27,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
     :aria-label="props.group.name"
   >
     <div class="flex min-w-0 items-baseline gap-2">
-      <h3 class="min-w-0 flex-1 truncate text-[15px] font-semibold">
+      <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
         <Tooltip :content="`Show the sources of ${props.group.name}`" :open-delay="200">
           <button
             type="button"
@@ -48,7 +48,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
         }}
       </span>
     </div>
-    <p class="line-clamp-2 min-h-[2lh] text-[13px] leading-snug text-muted-foreground">
+    <p class="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground">
       {{ props.group.description ?? 'No description yet.' }}
     </p>
     <ul class="flex min-h-7 flex-wrap items-center gap-1.5" aria-label="How its sources are read">

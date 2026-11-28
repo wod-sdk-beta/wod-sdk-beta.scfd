@@ -5,7 +5,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import HarvestPill from './HarvestPill.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { dateTimeOf } from './SourceWords';
-import { touchLinkClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { PostProcessingModel } from '../../contracts';
 
 /** Displays processor-owned fields and their evidence without presenting a consumer listing. */
@@ -98,7 +98,7 @@ function jsonOf(output: unknown): string {
   <section aria-label="Processing results" class="min-w-0 rounded-2xl border border-border bg-card p-5">
     <div class="flex items-center justify-between gap-3">
       <div>
-        <h2 class="text-[15px] font-semibold">Processing results</h2>
+        <h2 class="text-lg font-semibold">Processing results</h2>
         <p class="mt-1 text-sm text-muted-foreground">Derived fields with the captured statements that support them.</p>
       </div>
       <Button size="sm" variant="outline" :is-disabled="state === 'loading'" @click="refresh">Refresh</Button>
@@ -125,7 +125,7 @@ function jsonOf(output: unknown): string {
           <ConsoleLink
             :to="{ kind: 'source', id: sourceId, tab: 'activity', run: result.runId }"
             class="text-sm font-medium text-primary hover:underline"
-            :class="touchLinkClass"
+            :class="['relative', CoarseHitArea.After]"
           >
             View run
           </ConsoleLink>

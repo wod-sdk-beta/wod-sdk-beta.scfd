@@ -36,7 +36,6 @@ onMounted(() => void session.loadCatalog());
 
 <template>
   <div class="flex flex-col gap-6" role="region" aria-label="Available sources">
-    <p class="text-sm text-muted-foreground">Registered sources this instance has not turned on.</p>
     <div v-if="!canOperate" class="rounded-2xl border border-border bg-card p-2">
       <EmptyState
         title="Available is for operators"

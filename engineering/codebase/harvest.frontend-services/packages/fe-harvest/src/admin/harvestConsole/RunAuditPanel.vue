@@ -189,7 +189,7 @@ function movePage(delta: number) {
         aria-label="Step attempts"
         :class="{ 'rounded-2xl border border-border bg-card p-5': !embedded }"
       >
-        <component :is="embedded ? 'h3' : 'h2'" class="text-base font-semibold">Step attempts</component>
+        <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">Step attempts</component>
         <p v-if="!attempts.length && !error" class="text-sm text-muted-foreground">
           {{ active ? 'Waiting for the worker.' : 'No recorded attempts on this page.' }}
         </p>
@@ -252,7 +252,7 @@ function movePage(delta: number) {
       :aria-label="canvas ? 'Pipeline canvas' : 'Attempt operations'"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-semibold">
+        <h2 class="text-lg font-semibold">
           {{ canvas ? (planned ? 'Planned steps' : 'Pipeline steps') : 'Attempt operations' }}
         </h2>
         <div v-if="canvas && attempts.length > 1" class="w-full min-w-0 sm:w-96">

@@ -163,7 +163,7 @@ function placeOf(entityId: string) {
           <div class="flex min-w-0 flex-wrap items-center gap-2">
             <ConsoleLink
               :to="placeOf(entity.id)"
-              class="min-w-0 truncate text-[15px] font-semibold outline-none after:absolute after:inset-0 after:content-['']"
+              class="min-w-0 truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:content-['']"
             >
               {{ entity.name }}
             </ConsoleLink>
@@ -174,9 +174,9 @@ function placeOf(entityId: string) {
             <HarvestPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
               {{ domainWords(entity.primaryDomain) }}
             </HarvestPill>
-            <span class="text-[13px] text-muted-foreground">{{ cadenceWords(entity.cadence) }}</span>
+            <span class="text-xs text-muted-foreground">{{ cadenceWords(entity.cadence) }}</span>
           </div>
-          <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <HarvestPill
               v-for="row in entity.years"
               :key="row.year"
@@ -204,14 +204,14 @@ function placeOf(entityId: string) {
             :key="entry.occurrence.id"
             class="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40"
           >
-            <span class="w-32 shrink-0 text-[13px] tabular-nums">{{ occurrenceDates(entry.occurrence) }}</span>
+            <span class="w-32 shrink-0 text-xs tabular-nums">{{ occurrenceDates(entry.occurrence) }}</span>
             <ConsoleLink
               :to="placeOf(entry.entityId)"
               class="min-w-0 flex-1 truncate font-semibold outline-none after:absolute after:inset-0 after:content-['']"
             >
               {{ entry.name }}
             </ConsoleLink>
-            <span v-if="entry.occurrence.place?.city" class="text-[13px] text-muted-foreground">
+            <span v-if="entry.occurrence.place?.city" class="text-xs text-muted-foreground">
               {{ entry.occurrence.place.city }}
             </span>
             <HarvestPill :tone="occurrenceTone(entry.occurrence)">

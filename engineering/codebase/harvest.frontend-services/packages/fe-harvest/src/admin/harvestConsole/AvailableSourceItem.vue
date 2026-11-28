@@ -52,11 +52,11 @@ async function turnOn() {
     <SourceIcon :family="family" :size="isRow ? 'sm' : 'md'" decorative />
     <div class="flex min-w-0 flex-col gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <h3 class="min-w-0 truncate text-[15px] font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
+        <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
         <HarvestPill>{{ kind }}</HarvestPill>
         <HarvestPill v-if="isOff" tone="warning">{{ catalogOffText(props.entry) }}</HarvestPill>
       </div>
-      <p v-if="props.entry.description" class="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+      <p v-if="props.entry.description" class="line-clamp-2 text-sm text-muted-foreground">
         {{ props.entry.description }}
       </p>
       <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">

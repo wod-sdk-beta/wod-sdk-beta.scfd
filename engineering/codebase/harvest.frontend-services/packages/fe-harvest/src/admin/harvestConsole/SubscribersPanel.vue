@@ -7,7 +7,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useHarvestConsole } from './HarvestConsole';
 import { dateOf } from './SourceWords';
-import { touchLinkClass } from './TouchStyles';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Who receives posts: the subscribers — the products that follow SCFD — and their subscriptions, each naming the
@@ -90,19 +90,19 @@ function create() {
       <ConsoleLink
         :to="{ kind: 'subscribers' }"
         class="text-sm font-semibold text-primary hover:underline"
-        :class="touchLinkClass"
+        :class="['relative', CoarseHitArea.After]"
       >
         All subscribers
       </ConsoleLink>
     </div>
     <div class="grid gap-6 @min-[54rem]:grid-cols-2">
       <Card class="min-w-0 self-start p-5 sm:p-6">
-        <h2 class="text-base font-semibold">Subscribers</h2>
+        <h2 class="text-lg font-semibold">Subscribers</h2>
         <p class="mt-1 text-sm text-muted-foreground">The products that receive posts.</p>
         <ul v-if="visibleTenants.length" class="mt-4 divide-y divide-border" aria-label="Subscribers">
           <li v-for="tenant in visibleTenants" :key="tenant.id" class="flex items-center justify-between gap-3 py-3">
             <div class="min-w-0">
-              <p class="truncate font-medium">{{ tenant.name }}</p>
+              <p class="truncate text-sm font-medium">{{ tenant.name }}</p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ tenant.slug }} · since {{ dateOf(tenant.createdAtUtc) }}
               </p>
@@ -130,7 +130,7 @@ function create() {
       </Card>
 
       <Card class="@container min-w-0 self-start p-5 sm:p-6">
-        <h2 class="text-base font-semibold">Subscriptions</h2>
+        <h2 class="text-lg font-semibold">Subscriptions</h2>
         <p class="mt-1 text-sm text-muted-foreground">Which source and section each subscriber follows.</p>
         <ul v-if="visibleSubscriptions.length" class="mt-4 divide-y divide-border" aria-label="Subscriptions">
           <li
@@ -139,12 +139,12 @@ function create() {
             class="flex flex-wrap items-center justify-between gap-3 py-3"
           >
             <div class="min-w-0">
-              <p class="font-medium">
+              <p class="text-sm font-medium">
                 <ConsoleLink
                   v-if="followed(subscription.pipelineId)"
                   :to="{ kind: 'source', id: followed(subscription.pipelineId)!.sourceId }"
                   class="hover:underline"
-                  :class="touchLinkClass"
+                  :class="['relative', CoarseHitArea.After]"
                 >
                   {{ followed(subscription.pipelineId)!.source }} · {{ followed(subscription.pipelineId)!.section }}
                 </ConsoleLink>

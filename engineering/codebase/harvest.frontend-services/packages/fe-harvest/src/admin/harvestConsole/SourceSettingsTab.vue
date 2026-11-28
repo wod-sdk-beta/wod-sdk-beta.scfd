@@ -253,9 +253,11 @@ function saveName() {
         <SourceProfilePipelines :source="source" :schema="profileSchema" />
       </div>
       <div v-else>
-        <table class="block w-full text-sm @min-[43rem]/sections:table" role="table">
+        <!-- `relative` anchors the head that turns sr-only on narrow panes; unanchored, it sits against the page root and
+             makes the whole document scroll. -->
+        <table class="relative block w-full text-sm @min-[43rem]/sections:table" role="table">
           <thead class="@max-[43rem]/sections:sr-only" role="rowgroup">
-            <tr class="border-b border-border text-left text-[13px] text-muted-foreground">
+            <tr class="border-b border-border text-left text-xs text-muted-foreground">
               <th class="px-6 py-2.5 font-semibold">Section</th>
               <th class="px-3 py-2.5 font-semibold">Harvest</th>
               <th class="px-3 py-2.5 font-semibold">Every</th>

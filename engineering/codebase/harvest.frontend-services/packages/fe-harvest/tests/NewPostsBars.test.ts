@@ -42,10 +42,26 @@ describe('NewPostsBars', () => {
     expect(strip.attributes('aria-valuetext')).toMatch(/· 4 new posts$/);
   });
 
-  it('asks for a 44px high strip under a coarse pointer only', () => {
+  it('keeps its drawn height and reaches 44px under a coarse pointer through a pseudo-element hit area', () => {
     const strip = render().get('[role="slider"]');
-    expect(strip.classes()).toContain('pointer-coarse:min-h-11');
-    expect(strip.classes()).toContain('touch-pan-y');
+    expect(strip.classes()).not.toContain('pointer-coarse:min-h-11');
+    expect(strip.classes()).toEqual(
+      expect.arrayContaining([
+        'relative',
+        'touch-pan-y',
+        'pointer-coarse:after:absolute',
+        'pointer-coarse:after:inset-x-0',
+        "pointer-coarse:after:content-['']",
+        'pointer-coarse:after:-inset-y-2',
+      ]),
+    );
+  });
+
+  it('sizes the hit area from a height other than 28px', () => {
+    const strip = render({ height: 20 }).get('[role="slider"]');
+    expect(strip.classes()).not.toContain('pointer-coarse:min-h-11');
+    expect(strip.classes()).toContain('pointer-coarse:after:inset-y-(--posts-hit)');
+    expect((strip.element as HTMLElement).style.getPropertyValue('--posts-hit')).toBe('-12px');
   });
 
   it('reads the day under the pointer, and keeps the one a tap picked', async () => {

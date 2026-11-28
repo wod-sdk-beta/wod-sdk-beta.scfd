@@ -50,7 +50,7 @@ function captureProfile(pipeline: PipelineModel) {
 
 <template>
   <article class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-    <h3 class="text-base font-semibold">Capture</h3>
+    <h3 class="text-sm font-semibold">Capture</h3>
     <div v-if="!schema" class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-muted-foreground" role="status">
         {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
