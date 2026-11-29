@@ -17,9 +17,21 @@ names (developer, 2026-11-29).
     `OlxInternalCategories.RealEstate.Apartments` merges long-term rent, sale, exchange and daily-rent apartments.
   - `ScfdCategories` — SCFD's abstract tree across every source ever added, so it holds more categories than any
     one registry: `ScfdCategories.RealEstate.Apartments`.
+- must keep an internal or SCFD category abstract: one subject, cut at SCFD's level-2 grain, never one per registry
+  section (OLX: 60 internal categories under 11 verticals) (developer, 2026-11-29).
+  - Apartments covers every deal, building height and building age; the request's filter parameters carry that
+    specificity, never a finer category.
+  - An apartment is residential: a flat used commercially belongs to Commercial premises, as on OLX.uz, uybor,
+    domtut, Cian and Rightmove (developer, 2026-11-29).
+  - The External → Internal map lists every external route of the subject, so one internal category walks several
+    routes (Apartments: long-term rent, sale, exchange, daily rent).
 - must ship External, Internal and the External → Internal map inside the registry library, so a product that
   integrates only that registry (no SCFD) can send a request with either an external or an internal category.
-- must keep the Internal → `ScfdCategories` map in SCFD; the registry library never references SCFD.
+- must keep the Internal → `ScfdCategories` map in SCFD; the registry library references no SCFD package,
+  `Harvest.Abstractions` included, and the types both use live in a registry-neutral package (developer, 2026-11-29:
+  split now, for strict separation).
+- must name a category by its subject noun, never by an adjective or a deal that reads as a filter:
+  `real-estate/residential-complexes` (ЖК, one page per complex), never `new-developments` (developer, 2026-11-29).
 - may give an internal category the same key as an SCFD category when both mean the same set
   (`real-estate/apartments`); they stay separate constants in separate packages, joined by the map.
 - must not name any layer `{Registry}Categories`: the External or Internal word states which tree a constant comes
