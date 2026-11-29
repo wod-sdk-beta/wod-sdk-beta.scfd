@@ -1,6 +1,6 @@
 using System.Xml;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
 

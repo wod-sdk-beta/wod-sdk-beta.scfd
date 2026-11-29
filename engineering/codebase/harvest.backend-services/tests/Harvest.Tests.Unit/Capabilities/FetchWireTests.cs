@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 

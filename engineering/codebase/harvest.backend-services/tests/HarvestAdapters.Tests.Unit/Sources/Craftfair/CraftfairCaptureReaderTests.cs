@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Craftfair;
 
 namespace HarvestAdapters.Tests.Unit.Sources.Craftfair;

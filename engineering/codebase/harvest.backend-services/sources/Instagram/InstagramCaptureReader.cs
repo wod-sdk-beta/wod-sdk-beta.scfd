@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Harvest.Readers.Capture;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
 

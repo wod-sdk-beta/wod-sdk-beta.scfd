@@ -5,8 +5,8 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24;
 

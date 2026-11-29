@@ -7,10 +7,10 @@ using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using Capture = WoW.Two.Sdk.Beta.Be.Harvest.Readers.Capture;
+using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
 

@@ -1,5 +1,5 @@
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace HarvestAdapters.Tests.Unit.Sources.Realting;
 

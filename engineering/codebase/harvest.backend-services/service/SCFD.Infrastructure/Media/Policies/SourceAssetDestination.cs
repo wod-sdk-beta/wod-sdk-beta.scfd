@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace SCFD.Infrastructure.Media.Policies;
 

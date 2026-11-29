@@ -17,7 +17,7 @@ public sealed record InstagramMediaPage
     /// <summary>Gets the actual HTTP status, absent for a fixture or an unavailable capability.</summary>
     public int? HttpStatus { get; init; }
     /// <summary>Gets actual request and byte usage.</summary>
-    public StepUsage Usage { get; init; } = new();
+    public FetchUsage Usage { get; init; } = new();
     /// <summary>Gets the requested backoff.</summary>
     public TimeSpan? RetryAfter { get; init; }
     /// <summary>Gets an actionable message without provider-supplied text or secrets.</summary>

@@ -1,5 +1,5 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 

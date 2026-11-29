@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 

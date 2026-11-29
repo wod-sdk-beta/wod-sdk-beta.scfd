@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 

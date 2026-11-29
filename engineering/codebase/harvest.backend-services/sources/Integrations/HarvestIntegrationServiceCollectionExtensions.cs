@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Captcha;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;

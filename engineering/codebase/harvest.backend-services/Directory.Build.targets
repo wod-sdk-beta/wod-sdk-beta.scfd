@@ -1,0 +1,33 @@
+<Project>
+
+  <!--
+    The Sources family's layer rules, checked before any reference resolves (engineering/development/sources-family.md):
+      - a WoW.Two.Sdk.Beta.Be.Sources.* or Sources.Tests.* project references no Harvest, HarvestAdapters or SCFD
+        project and no WoW2.Sdk.Beta.Be.Harvest.* package (an analyzer, ReferenceOutputAssembly=false, is no reference);
+      - Sources.Abstractions takes the kernel alone: no framework reference beyond the runtime, no other package, no project;
+      - a Sources.* project opens its internals to Sources.Tests.* only.
+    SourcesSeparationTests (tests/Sources.Tests.Unit) checks the built assemblies, verify-release-packages.sh the nuspecs.
+  -->
+  <Target Name="CheckSourcesFamilySeparation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(IsSourcesFamily)' == 'true'">
+    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Harvest')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('SCFD.')))"
+           Text="$(MSBuildProjectName): the Sources family must not reference the SCFD project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
+    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Harvest'))"
+           Text="$(MSBuildProjectName): the Sources family must not reference the SCFD package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
+    <Error Condition="'$(MSBuildProjectName)' != 'Sources.Tests.Unit' And '%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Sources.Tests.'))"
+           Text="$(MSBuildProjectName): a Sources project opens its internals to Sources.Tests.* only, not %(InternalsVisibleTo.Identity)." />
+  </Target>
+
+  <Target Name="CheckSourcesContractKernelOnly"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Sources.Abstractions'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
+           Text="$(MSBuildProjectName): the Sources contract takes no project reference: %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions'"
+           Text="$(MSBuildProjectName): the Sources contract takes the kernel alone, not %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName): the Sources contract carries no framework reference: %(FrameworkReference.Identity)." />
+  </Target>
+
+</Project>

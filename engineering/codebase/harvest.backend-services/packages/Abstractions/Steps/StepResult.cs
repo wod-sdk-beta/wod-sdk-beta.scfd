@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
-using WoW.Two.Sdk.Beta.Be.Harvest.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
@@ -32,7 +32,7 @@ public sealed record StepResult
     public RunReason? CompletionReason { get; init; }
 
     /// <summary>Gets what the step spent.</summary>
-    public StepUsage Usage { get; init; } = new();
+    public FetchUsage Usage { get; init; } = new();
 
     /// <summary>Gets how long the host asked to wait.</summary>
     public TimeSpan? RetryAfter { get; init; }

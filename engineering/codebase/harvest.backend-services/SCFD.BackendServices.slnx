@@ -8,6 +8,7 @@
     <Project Path="packages/Testing/WoW.Two.Sdk.Beta.Be.Harvest.Testing.csproj" />
   </Folder>
   <Folder Name="/Sources/">
+    <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons.csproj" />
     <Project Path="sources/BirBir/WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir.csproj" />
@@ -46,6 +47,7 @@
     <Project Path="tests/HarvestAdapters.Tests.Integration/HarvestAdapters.Tests.Integration.csproj" />
     <Project Path="tests/HarvestAdapters.Tests.Unit/HarvestAdapters.Tests.Unit.csproj" />
     <Project Path="tests/HarvestSources.Tests.E2E/HarvestSources.Tests.E2E.csproj" />
+    <Project Path="tests/Sources.Tests.Unit/Sources.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/InterfaceDocumentation/SCFD.InterfaceDocumentation.csproj" />

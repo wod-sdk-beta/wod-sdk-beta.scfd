@@ -1,5 +1,6 @@
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   job be  the NuGet family WoW2.Sdk.Beta.Be.Harvest.*, line 10.y.z-beta, tag be-v{version}, nuget.org
+#   job be  the NuGet families WoW2.Sdk.Beta.Be.Harvest.* and the registry-neutral WoW2.Sdk.Beta.Be.Sources.*, one
+#           line 10.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
 #   job fe  @wow-two-beta/fe-harvest, line 0.0.z, tag fe-v{version}, npm
 #   job unlist  a manual dispatch with `unlist` hides versions on nuget.org instead (engineering/scripts/unlist-packages.sh)
 # Each job runs only when its sources changed since its newest tag. The tag is pushed before the publish, so a failed
@@ -16,7 +17,9 @@ on:
     branches: [main]
     paths:
       - 'engineering/codebase/harvest.backend-services/packages/**'
+      - 'engineering/codebase/harvest.backend-services/sources/**'
       - 'engineering/codebase/harvest.backend-services/Directory.*.props'
+      - 'engineering/codebase/harvest.backend-services/Directory.Build.targets'
       - 'engineering/codebase/harvest.backend-services/global.json'
       - 'engineering/codebase/harvest.frontend-services/packages/**'
       - 'engineering/codebase/harvest.frontend-services/pnpm-lock.yaml'
@@ -68,7 +71,8 @@ jobs:
             shift
             if [ -z "$tag" ] || ! git diff --quiet "$tag" HEAD -- "$@"; then echo true; else echo false; fi
           }
-          be=$(changed 'be-v*' "$BACKEND/packages" "$BACKEND"/Directory.*.props "$BACKEND/global.json")
+          be=$(changed 'be-v*' "$BACKEND/packages" "$BACKEND/sources" "$BACKEND"/Directory.*.props \
+            "$BACKEND/Directory.Build.targets" "$BACKEND/global.json")
           fe=$(changed 'fe-v*' "$FRONTEND/packages")
           # npm creates a package only by hand: its first version has no trusted publisher to accept this workflow.
           # The answer is read before grep: under pipefail, `npm view | grep` takes npm's failing exit and never skips.
@@ -115,8 +119,9 @@ jobs:
           dotnet build SCFD.BackendServices.slnx -c Release -p:Version="$VERSION"
           -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA"
 
-      - name: Test the package gate (unit, integration, migrations, in-process conformance)
+      - name: Test the package gate (Sources unit and layer guard; Harvest unit, integration, migrations, conformance)
         run: |
+          dotnet test tests/Sources.Tests.Unit -c Release --no-build
           for tier in Unit Integration Migrations Conformance; do
             dotnet test "tests/Harvest.Tests.$tier" -c Release --no-build
           done
@@ -125,10 +130,11 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          for project in packages/*/*.csproj; do
+          bash ../../scripts/packable-projects.sh > "$RUNNER_TEMP/packable-projects.txt"
+          while IFS= read -r project; do
             dotnet pack "$project" -c Release --no-build -p:Version="$VERSION" \
               -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA" -o "$RUNNER_TEMP/packages"
-          done
+          done < "$RUNNER_TEMP/packable-projects.txt"
 
       - name: Verify the packages and restore them in a throwaway consumer
         env:

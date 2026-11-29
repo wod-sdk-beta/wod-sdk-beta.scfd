@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;
 using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Sessions;

@@ -260,7 +260,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
     }
 
-    private static StepUsage Usage(AiRunModel? run) => new()
+    private static FetchUsage Usage(AiRunModel? run) => new()
     {
         EstimatedUsd = run is { FromCache: false } ? run.CostMicroUsd / 1_000_000m : 0,
     };

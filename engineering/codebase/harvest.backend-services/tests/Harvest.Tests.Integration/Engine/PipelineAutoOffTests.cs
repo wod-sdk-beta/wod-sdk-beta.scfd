@@ -3,13 +3,13 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using FetchResponse = WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching.FetchResponse;
+using FetchResponse = WoW.Two.Sdk.Beta.Be.Sources.Fetching.FetchResponse;
 
 namespace Harvest.Tests.Integration.Engine;
 

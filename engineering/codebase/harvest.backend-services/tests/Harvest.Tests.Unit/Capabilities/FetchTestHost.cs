@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 
 namespace Harvest.Tests.Unit.Capabilities;

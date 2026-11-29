@@ -1,5 +1,5 @@
 using System.Globalization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;

@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Challenges;
-using WoW.Two.Sdk.Beta.Be.Harvest.Capabilities.Rendering;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
 using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
 

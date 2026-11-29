@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Restores the packed nupkgs in a throwaway consumer, as a product would take them, and compiles a composition root
-# that wires both forms behind the contract plus the test kit. A private packages folder keeps the local versions
-# out of the machine's NuGet cache.
+# that wires both forms behind the contract plus the test kit, and names a type of the registry-neutral Sources
+# contract the Harvest family builds on. A private packages folder keeps the local versions out of the machine's NuGet
+# cache.
 #
 #   pack-smoke.sh <artifact-dir> <version>
 set -euo pipefail
@@ -37,6 +38,7 @@ cat > "$consumer/Consumer.csproj" <<XML
     <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Hosting" Version="$version" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Client" Version="$version" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Testing" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Sources.Abstractions" Version="$version" />
   </ItemGroup>
 </Project>
 XML
@@ -61,6 +63,7 @@ using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Runs;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 var formOne = new ServiceCollection().AddLogging();
 formOne.AddHarvest().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");
@@ -86,7 +89,7 @@ foreach (var collection in new[] { formOne, formThree })
     scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
 }
 
-Console.WriteLine(\$"pack smoke: {nameof(RegistrationBrokerConformance)}, {nameof(PostDeliveryBrokerConformance)} and {nameof(RunBrokerConformance)}; all brokers resolve in both packed forms");
+Console.WriteLine(\$"pack smoke: {nameof(RegistrationBrokerConformance)}, {nameof(PostDeliveryBrokerConformance)} and {nameof(RunBrokerConformance)}; all brokers resolve in both packed forms over the Sources contract ({nameof(ICaptureReader)})");
 CS
 
 # No HTTP cache: a core version published minutes ago must resolve, not a cached index that predates it.
