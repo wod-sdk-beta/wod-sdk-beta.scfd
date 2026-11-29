@@ -4,25 +4,29 @@
 #
 #   unlist-packages.sh <version>                 every package of the family at that version
 #   unlist-packages.sh <id>@<version> [...]      the named versions only
+#   unlist-packages.sh --list <selection>        prints the targets; calls nothing and needs no key
 #
+# The family is what packable-projects.sh prints (Harvest.* and Sources.*).
 # Env: NUGET_API_KEY   the temporary key NuGet/login returns; the policy needs the "Unlist or relist" scope
 set -euo pipefail
 
-[ "$#" -gt 0 ] || { echo "usage: unlist-packages.sh <version> | <id>@<version> [...]" >&2; exit 2; }
-: "${NUGET_API_KEY:?NUGET_API_KEY is not set}"
+usage='usage: unlist-packages.sh [--list] <version> | <id>@<version> [...]'
+list=false
+[ "${1:-}" = --list ] && { list=true; shift; }
+[ "$#" -gt 0 ] || { echo "$usage" >&2; exit 2; }
+[ "$list" = true ] || : "${NUGET_API_KEY:?NUGET_API_KEY is not set}"
 
 version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 id_pattern='^[A-Za-z0-9_.-]+$'
 
 targets=()
 if [ "$#" -eq 1 ] && [[ "$1" =~ $version_pattern ]]; then
-  root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
-  shopt -s nullglob
-  for project in "$root"/engineering/codebase/*.backend-services/packages/*/*.csproj; do
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  while IFS= read -r project; do
     assembly=$(basename "$project" .csproj)
     targets+=("${assembly/WoW.Two.Sdk./WoW2.Sdk.}@$1")
-  done
-  [ "${#targets[@]}" -gt 0 ] || { echo "::error::no packages/*/*.csproj under $root" >&2; exit 2; }
+  done < <(cd "$here" && bash packable-projects.sh)
+  [ "${#targets[@]}" -gt 0 ] || { echo "::error::packable-projects.sh printed no project" >&2; exit 2; }
 else
   for target in "$@"; do
     id=${target%@*} version=${target#*@}
@@ -32,6 +36,11 @@ else
     fi
     targets+=("$target")
   done
+fi
+
+if [ "$list" = true ]; then
+  printf '%s\n' "${targets[@]}"
+  exit 0
 fi
 
 failed=0

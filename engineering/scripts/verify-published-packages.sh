@@ -1,19 +1,28 @@
 #!/usr/bin/env bash
-# Polls nuget.org until every package of the family shows at <version>; one deadline for the whole family.
+# Polls nuget.org until every package of the family shows at <version>; one deadline for the whole family. The family
+# is what packable-projects.sh prints (Harvest.* and Sources.*); --list prints its ids and calls nothing.
 #
 #   verify-published-packages.sh <version> [timeout-seconds] [poll-seconds]
+#   verify-published-packages.sh --list
 set -euo pipefail
 
-version=${1:?usage: verify-published-packages.sh <version> [timeout-seconds] [poll-seconds]}
+version=${1:?usage: verify-published-packages.sh <version> [timeout-seconds] [poll-seconds] | --list}
 timeout=${2:-900}
 poll=${3:-15}
 
-root=$(git rev-parse --show-toplevel)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 pending=()
-for project in "$root"/engineering/codebase/*.backend-services/packages/*/*.csproj; do
+while IFS= read -r project; do
   assembly=$(basename "$project" .csproj)
   pending+=("$(tr '[:upper:]' '[:lower:]' <<< "${assembly/WoW.Two.Sdk./WoW2.Sdk.}")")
-done
+done < <(cd "$here" && bash packable-projects.sh)
+[ "${#pending[@]}" -gt 0 ] || { echo "::error::packable-projects.sh printed no project" >&2; exit 1; }
+
+if [ "$version" = --list ]; then
+  printf '%s\n' "${pending[@]}"
+  exit 0
+fi
+
 deadline=$((SECONDS + timeout))
 
 while [ "${#pending[@]}" -gt 0 ] && [ "$SECONDS" -lt "$deadline" ]; do
