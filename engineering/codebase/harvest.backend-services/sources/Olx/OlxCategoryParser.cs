@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Sources.Categories;
 
 namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
 

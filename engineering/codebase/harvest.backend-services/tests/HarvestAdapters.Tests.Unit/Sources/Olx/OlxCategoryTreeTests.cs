@@ -20,7 +20,6 @@ public sealed partial class OlxCategoryTreeTests
         Tree.Nodes.Count(node => node.Depth == 1).Should().Be(12);
         Tree.Nodes.Should().OnlyContain(node => node.Labels.Count == 2
             && !string.IsNullOrWhiteSpace(node.Labels["uz"]) && !string.IsNullOrWhiteSpace(node.Labels["ru"]));
-        Tree.Nodes.Should().OnlyContain(node => node.TaxonomyKey == null, "no category is mapped yet");
     }
 
     [Fact]
