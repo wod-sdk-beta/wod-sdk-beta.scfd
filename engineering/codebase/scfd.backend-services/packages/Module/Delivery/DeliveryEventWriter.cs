@@ -102,7 +102,8 @@ internal static class DeliveryEventWriter
     /// and <see cref="SubscriptionSelectorMatcher.Choose"/> names what its log receives, with the verdict beside it.</summary>
     /// <remarks>A selector subscription follows tags and sources, not one pipeline, so every write of the container reaches
     /// it whatever run caused it. A post the selector cannot judge yet is pending: no event, until the tags' own
-    /// <c>post.changed</c> arrives.</remarks>
+    /// <c>post.changed</c> arrives. A pool post reaches a selector without its links from sources that are not
+    /// pool-shareable, and not at all when it has no other link (<see cref="AppendOneAsync"/>).</remarks>
     private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId,
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
@@ -146,12 +147,25 @@ internal static class DeliveryEventWriter
     /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>
     /// <remarks>It writes nothing, an unmatch included, for a post whose every link is a source the instance turned off in its
     /// source catalog: this is the one insert every delivery write reaches, ingest, extraction, backfill, selector change and adopt.
-    /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>.
-    /// An item suffix such as <c>:s2</c>, a selector change's version, joins the item hash input so a second unmatch or
-    /// re-match at the same revision stays a distinct item.</remarks>
-    internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
-        string? matched = null, string? itemSuffix = null) =>
-        PostSql.ExecuteAsync(connection, transaction, $"""
+    /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>, and
+    /// the post without its links from sources that may not serve a tenant and the field sources that named them
+    /// (<see cref="PostSourceTrim.Trim"/>, the rule a tenant's post read applies); a post that has links and none left is
+    /// not written, an unmatch included, so a tenant's selector over the pool never receives a source that is not
+    /// pool-shareable. An item suffix such as <c>:s2</c>, a selector change's version, joins the item hash input so a
+    /// second unmatch or re-match at the same revision stays a distinct item.</remarks>
+    internal static async Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
+        string? matched = null, string? itemSuffix = null)
+    {
+        var payload = post;
+        if (matched is not null && post.Links.Count > 0)
+        {
+            payload = PostSourceTrim.Trim(post, await TenantSourcesAsync(connection, transaction, post, ct));
+
+            if (payload.Links.Count == 0)
+                return 0;
+        }
+
+        return await PostSql.ExecuteAsync(connection, transaction, $"""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
             SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
             WHERE NOT {CatalogGate.PostOff}
@@ -159,5 +173,22 @@ internal static class DeliveryEventWriter
             """, ct, ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
             ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type}{itemSuffix}"))).ToLowerInvariant()),
             ("type", type), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
-            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched));
+            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(payload)), ("matched", matched));
+    }
+
+    /// <summary>Reads which of a post's link sources may serve a tenant: a pool source only when it is pool-shareable, a
+    /// private source its own.</summary>
+    private static async Task<IReadOnlySet<Guid>> TenantSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post,
+        CancellationToken ct)
+    {
+        var sources = new HashSet<Guid>();
+        await using var command = PostSql.Command(connection, transaction, """
+            SELECT s.id FROM scfd.sources s JOIN scfd.containers c ON c.id=s.container_id
+            WHERE s.id=ANY(@sources) AND (c.kind<>'pool' OR s.pool_shareable)
+            """, ("sources", post.Links.Select(link => link.SourceId).Distinct().ToArray()));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) sources.Add(reader.GetGuid(0));
+
+        return sources;
+    }
 }

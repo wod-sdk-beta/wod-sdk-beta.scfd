@@ -26,7 +26,7 @@ internal sealed class ModuleDeliveryBroker(
     ListingFieldMaps listingMaps,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
-    private readonly DeliveryPostFilters postFilters = new(filters);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
 
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
@@ -46,9 +46,10 @@ internal sealed class ModuleDeliveryBroker(
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", declaration.TenantId)) is null)
             return Missing<SubscriptionModel>("Active tenant not found.");
+        // A pool pipeline serves a tenant only when its source is pool-shareable; another is as absent as a foreign one.
         if (await PostSql.ScalarAsync(connection, transaction, """
-                SELECT p.scope::text FROM scfd.containers c JOIN scfd.pipelines p ON p.container_id=c.id
-                WHERE c.id=@container AND p.id=@pipeline AND (c.kind='pool' OR c.tenant_id=@tenant)
+                SELECT p.scope::text FROM scfd.containers c JOIN scfd.pipelines p ON p.container_id=c.id JOIN scfd.sources s ON s.id=p.source_id
+                WHERE c.id=@container AND p.id=@pipeline AND (c.kind='pool' OR c.tenant_id=@tenant) AND (c.kind<>'pool' OR s.pool_shareable)
                 """, cancellationToken, ("container", declaration.ContainerId), ("pipeline", declaration.PipelineId), ("tenant", declaration.TenantId)) is not string scopeJson)
             return Missing<SubscriptionModel>("Pipeline not found in a container accessible to the tenant.");
 

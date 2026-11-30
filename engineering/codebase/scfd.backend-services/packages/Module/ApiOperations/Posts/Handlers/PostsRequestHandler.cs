@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
@@ -32,7 +33,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
         var read = await posts.ListPostsAsync(containerId, limit, ct);
 
         return readable is not null && read is Result<IReadOnlyList<PostModel>>.Success { Value: var listed }
-            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Where(post => Shown(post, readable)).Select(post => Trim(post, readable)).ToArray())
+            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Where(post => Shown(post, readable)).Select(post => PostSourceTrim.Trim(post, readable)).ToArray())
             : read.ToAppResult();
     }
 
@@ -50,7 +51,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
             return read.ToAppResult();
 
         return Shown(post, readable)
-            ? AppResult<PostModel>.Ok(Trim(post, readable))
+            ? AppResult<PostModel>.Ok(PostSourceTrim.Trim(post, readable))
             : AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
     }
 
@@ -100,11 +101,4 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
 
     /// <summary>Tells whether a post has a link from a readable source.</summary>
     private static bool Shown(PostModel post, HashSet<Guid> readable) => post.Links.Any(link => readable.Contains(link.SourceId));
-
-    /// <summary>Keeps only a post's links and field sources from readable sources.</summary>
-    private static PostModel Trim(PostModel post, HashSet<Guid> readable) => post with
-    {
-        Links = post.Links.Where(link => readable.Contains(link.SourceId)).ToArray(),
-        FieldSources = post.FieldSources.Where(pair => readable.Contains(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value),
-    };
 }

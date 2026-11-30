@@ -126,6 +126,8 @@ public static partial class HostConfiguration
         {
             options.AddPolicy(AccessPolicies.AnyCaller, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement()));
+            options.AddPolicy(AccessPolicies.Operator, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
+                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(RequireOperator: true)));
             options.AddPolicy(AccessPolicies.TenantsRead, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
                     ScfdScopeConstants.TenantsManage, AllowIdentitySession: true)));

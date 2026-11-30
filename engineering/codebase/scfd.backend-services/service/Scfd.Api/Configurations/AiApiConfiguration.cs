@@ -9,9 +9,11 @@ namespace Scfd.Api.Configurations;
 /// <summary>Mounts the shared AI module's HTTP API (<c>api/ai/</c>: use cases, prompts, the inference log, eval sets, runs
 /// and reports) on the internal source host whose shared AI is on (<see cref="SharedAiConfiguration.EnabledSetting"/>).</summary>
 /// <remarks>
-///   - every route keeps its own <c>ai.*</c> scope (<see cref="AiApiPolicies"/>) and needs a live SCFD caller as well
-///   - an SCFD operator holds every <c>ai.*</c> scope, as it holds every registry scope; a tenant key holds none, so a tenant
-///     reaches no AI route; a service token reaches one when it lists the route's scope
+///   - the group needs a live SCFD operator (<see cref="AccessPolicies.Operator"/>), and every route keeps its own
+///     <c>ai.*</c> scope (<see cref="AiApiPolicies"/>) as well: both must pass
+///   - an SCFD operator holds every <c>ai.*</c> scope, as it holds every registry scope; a tenant caller (key, session or
+///     service token) gets 403 even when its token lists an <c>ai.*</c> scope, and
+///     <c>Ai:Api:AllowAnonymousInDevelopment</c> lifts only the route scopes, never the operator
 ///   - data scopes stay the AI package's default: the unscoped bucket, where the passes' calls and eval sets live
 ///   - the AI eval worker runs queued eval matrices beside the engine; <c>Scfd:Worker:Enabled=false</c> stops it too
 /// </remarks>
@@ -37,11 +39,13 @@ internal static class AiApiConfiguration
         if (!SharedAiConfiguration.IsEnabled(app.Configuration))
             return;
 
-        app.MapAiApi().RequireAuthorization(AccessPolicies.AnyCaller);
+        // Group and route policies are ANDed: the operator gate holds whatever ai.* scope a token lists.
+        app.MapAiApi().RequireAuthorization(AccessPolicies.Operator);
     }
 
     /// <summary>Grants an <c>ai.*</c> scope to an SCFD operator: the operator key, an operator's console session or an
-    /// operator service grant.</summary>
+    /// operator service grant. It only lets an operator pass the route scopes; the group's operator policy is what keeps
+    /// every other caller out.</summary>
     private sealed class OperatorAiScopeHandler(CallerResolver callers, IHttpContextAccessor contexts) : AuthorizationHandler<AiScopeRequirement>
     {
         protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, AiScopeRequirement requirement)
