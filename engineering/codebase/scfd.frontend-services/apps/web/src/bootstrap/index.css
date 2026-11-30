@@ -1,5 +1,5 @@
 @import 'tailwindcss';
 @import '@wow-two-beta/fe/styles.css';
-@import '@wow-two-beta/fe/themes.css';
+/* The one theme's custom properties come from `virtual:scfd-theme.css` (vite.config.ts), imported by main.ts. */
 @source '../../node_modules/@wow-two-beta/fe/dist';
 @source '../../node_modules/@wow-two-beta/fe-scfd/dist';

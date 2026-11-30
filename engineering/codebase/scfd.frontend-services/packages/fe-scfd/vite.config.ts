@@ -10,7 +10,11 @@ const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.u
 const peers = Object.keys(manifest.peerDependencies ?? {});
 const isExternal = (id: string) => peers.some((name) => id === name || id.startsWith(`${name}/`));
 
-/** Library build: one entry per public export; declarations come from vue-tsc (tsconfig.build.json). */
+/**
+ * Library build: one entry per public export; declarations come from vue-tsc (tsconfig.build.json). Every source module
+ * is emitted as its own file under its `src/` path, so a consumer's bundler places each panel in the chunk of the route
+ * that uses it instead of loading the whole admin export up front.
+ */
 export default defineConfig({
   plugins: [vue()],
   build: {
@@ -29,7 +33,7 @@ export default defineConfig({
     },
     rollupOptions: {
       external: isExternal,
-      output: { entryFileNames: '[name].js', chunkFileNames: 'chunks/[name]-[hash].js' },
+      output: { preserveModules: true, preserveModulesRoot: 'src', entryFileNames: '[name].js' },
     },
   },
 });
