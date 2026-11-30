@@ -138,6 +138,26 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BoundSession_ShouldBeRefusedTheOperatorsPostureSwitches_WhenRegisteringASource()
+    {
+        using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
+        client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
+
+        (await PostAsync(client, "/api/sources", Source(_container, "\"robotsPolicy\":\"ignore\"")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PostAsync(client, "/api/sources", Source(_container, "\"capabilityPolicy\":{\"monthUsd\":5}")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PostAsync(client, "/api/sources", Source(_container, "\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\",\"poolShareable\":false")))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+
+        using var operatorClient = await SessionAsync(Guid.NewGuid(), [], _operator);
+        operatorClient.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(operatorClient));
+
+        (await PostAsync(operatorClient, "/api/sources", Source(_container, "\"robotsPolicy\":\"ignore\"")))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task ReadOnlySession_ShouldBeForbiddenWrites_EvenWithValidCsrf()
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read");
@@ -243,6 +263,11 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private static string Source(Guid container) => $$"""
         {"containerId":"{{container}}","family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
          "coverage":"single","completeness":"none","posture":"ownFetch"}
+        """;
+
+    private static string Source(Guid container, string fields) => $$"""
+        {"containerId":"{{container}}","family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
+         "coverage":"single","completeness":"none","posture":"ownFetch",{{fields}}}
         """;
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string body) =>
