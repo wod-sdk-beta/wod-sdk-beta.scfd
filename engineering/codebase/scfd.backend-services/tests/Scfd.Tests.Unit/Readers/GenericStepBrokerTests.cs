@@ -1,5 +1,8 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
@@ -145,6 +148,194 @@ public sealed class GenericStepBrokerTests
         result.Captures.Should().BeEmpty();
     }
 
+    private const string Prefix = "The source document could not be parsed: ";
+
+    [Theory]
+    [InlineData("https://example.com/events")]
+    [InlineData("https://example.com/")]
+    [InlineData("https://example.com/page?lang=ru")]
+    public async Task Check_ShouldReportARedirectAwayFromTheLinkAsUnrecognized_WhenNoReaderChecksAvailability(string landed)
+    {
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Events</h1>") with { FinalUrl = new Uri(landed) } });
+
+        StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.Links.Should().BeEmpty();
+        result.Message.Should().Be("The known link redirected to another page; its availability is unknown.");
+    }
+
+    [Theory]
+    [InlineData("https://example.com/page")]
+    [InlineData("https://example.com/page/")]
+    [InlineData("http://example.com/page")]
+    [InlineData("https://example.com/page?utm_source=feed&fbclid=1")]
+    [InlineData("https://example.com/page#tickets")]
+    public async Task Check_ShouldKeepTheLinkPresent_WhenTheLandingPageIsTheTarget(string landed)
+    {
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Show</h1>") with { FinalUrl = new Uri(landed) } });
+
+        StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.Present);
+    }
+
+    [Fact]
+    public async Task Check_ShouldReportARedirectedNotModifiedAnswerAsUnrecognized()
+    {
+        var document = CaptureReaderTests.Document(string.Empty, "https://example.com/") with { RequestUrl = new Uri("https://example.com/page"), StatusCode = 304 };
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = document });
+
+        StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.Links.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Check_ShouldKeepANotModifiedLinkPresent_WhenItAnsweredForTheTarget()
+    {
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = CaptureReaderTests.Document(string.Empty) with { StatusCode = 304 } });
+
+        StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Links.Should().ContainSingle().Which.HttpStatus.Should().Be(304);
+    }
+
+    [Fact]
+    public async Task Detail_ShouldCarryTheReadersFailureMessage_IntoTheResultAndTheTrace()
+    {
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+        var context = new Context();
+
+        StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("Fixture says the page is a teaser.", null)])
+            .ExecuteAsync(Item(stepKey: "detail"), context);
+
+        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
+        context.Operations.Should().ContainSingle(operation => operation.Key == "parse-response")
+            .Which.Result!.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
+    }
+
+    [Fact]
+    public async Task Detail_ShouldFlattenAndShortenALongReaderMessage()
+    {
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+        var reader = new RefusingReader("Line one.\nLine\ttwo " + new string('x', 400), null);
+
+        StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [reader]).ExecuteAsync(Item(stepKey: "detail"), new Context());
+
+        result.Message.Should().StartWith(Prefix + "Line one. Line two x").And.EndWith("…").And.HaveLength(Prefix.Length + 301);
+    }
+
+    [Fact]
+    public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageTheSourceMarksRemoved()
+    {
+        var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Removed</h1>") });
+
+        StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("The item is unavailable.", evidence)])
+            .ExecuteAsync(Item(stepKey: "detail"), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Gone);
+        result.Links.Should().ContainSingle().Which.Should().BeSameAs(evidence);
+        result.Captures.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LinkSignal.Present)]
+    [InlineData(LinkSignal.WeakNegative)]
+    public async Task Detail_ShouldKeepTheParseFailure_WhenAvailabilityIsInconclusive(LinkSignal? signal)
+    {
+        LinkObservation? evidence = signal is { } value ? new() { ExternalKey = "stable-id", Signal = value, Reason = "fixture", HttpStatus = 200 } : null;
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+
+        StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("Teaser only.", evidence)])
+            .ExecuteAsync(Item(stepKey: "detail"), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.Message.Should().Be(Prefix + "Teaser only.");
+        result.Links.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Enumerate_ShouldKeepAReaderRefusalAsAParseFailure()
+    {
+        var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Catalog</h1>") });
+
+        StepResult result = await new GenericStepBroker("fixture", "enumerate", fetcher, [new RefusingReader("Catalog markup drifted.", evidence)])
+            .ExecuteAsync(Item(stepKey: "enumerate"), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.Links.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Detail_ShouldMarkARemovedOlxAdGone()
+    {
+        const string ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) });
+
+        StepResult result = await new GenericStepBroker("olx-uz", "detail", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12", "detail"), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Gone);
+        result.Links.Should().ContainSingle().Which.Reason.Should().Be("soft_404");
+        result.Captures.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("enumerate")]
+    [InlineData("detail")]
+    public async Task Capture_ShouldReadACached304Replay_WhenTheReaderAcceptsOnly200(string step)
+    {
+        var fetcher = new Fetcher(new()
+        {
+            Outcome = FetchOutcome.Ok, NotModified = true,
+            Document = CaptureReaderTests.Document("<h1>Unchanged</h1><p>Body</p>") with { StatusCode = 304 },
+        });
+        var context = new Context();
+
+        StepResult result = await new GenericStepBroker("fixture", step, fetcher, [new OkOnlyReader()]).ExecuteAsync(Item(stepKey: step), context);
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Captures.Should().NotBeEmpty();
+        context.Signals.Single().HttpStatus.Should().Be(304);
+    }
+
+    [Fact]
+    public async Task Check_ShouldLetTheSourceReaderJudgeACached304Replay()
+    {
+        var fetcher = new Fetcher(new()
+        {
+            Outcome = FetchOutcome.Ok, NotModified = true,
+            Document = CaptureReaderTests.Document("<h1>Show</h1>") with { StatusCode = 304 },
+        });
+        var context = new Context();
+
+        StepResult result = await new GenericStepBroker("fixture", "check", fetcher, [new OkOnlyAvailabilityReader()]).ExecuteAsync(Item(), context);
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.Present);
+        context.Signals.Single().HttpStatus.Should().Be(304);
+    }
+
+    [Fact]
+    public async Task Check_ShouldRetireARemovedOlxAdFromItsCached304Replay()
+    {
+        const string ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";
+        var document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) with { StatusCode = 304 };
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = document });
+
+        StepResult result = await new GenericStepBroker("olx-uz", "check", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12"), new Context());
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.StrongNegative);
+    }
+
     private sealed class AvailabilityReader(LinkObservation? observation) : ICaptureReader, ILinkAvailabilityReader
     {
         public string Key => "fixture";
@@ -156,11 +347,43 @@ public sealed class GenericStepBrokerTests
             => Task.FromResult(observation);
     }
 
-    private static StepItem Item() => new()
+    private sealed class RefusingReader(string reason, LinkObservation? evidence) : ICaptureReader, ILinkAvailabilityReader
+    {
+        public string Key => "refusing";
+        public bool CanRead(FetchedDocument document) => true;
+        public bool CanCheck(FetchedDocument document) => true;
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
+            => Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(reason)));
+        public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+            => Task.FromResult(evidence);
+    }
+
+    private sealed class OkOnlyReader : ICaptureReader
+    {
+        private readonly PageCaptureReader page = new();
+        public string Key => "ok-only";
+        public bool CanRead(FetchedDocument document) => document.StatusCode == 200 && page.CanRead(document);
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
+            => page.ReadAsync(document, cancellationToken);
+    }
+
+    private sealed class OkOnlyAvailabilityReader : ICaptureReader, ILinkAvailabilityReader
+    {
+        public string Key => "ok-only-check";
+        public bool CanRead(FetchedDocument document) => document.StatusCode == 200;
+        public bool CanCheck(FetchedDocument document) => true;
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("An availability check must not create a capture.");
+        public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+            => Task.FromResult<LinkObservation?>(document.StatusCode == 200
+                ? new LinkObservation { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null);
+    }
+
+    private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), ContainerId = Guid.NewGuid(),
-        SourceId = Guid.NewGuid(), StepKey = "check", Lane = "default", HostKey = "example.com", Target = "https://example.com/page",
-        Payload = JsonSerializer.SerializeToElement(new { externalKey = "stable-id" }),
+        SourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
+        Payload = JsonSerializer.SerializeToElement(new { externalKey }),
     };
 
     private sealed class Fetcher(FetchResponse response) : IPageFetcher
@@ -176,6 +399,13 @@ public sealed class GenericStepBrokerTests
     private sealed class Context : IStepContext
     {
         public List<StepSignal> Signals { get; } = [];
+        public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];
+        public async Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+        {
+            T value = await execute();
+            Operations.Add((key, describe?.Invoke(value)));
+            return value;
+        }
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public SourceModel Source { get; } = new()
         {

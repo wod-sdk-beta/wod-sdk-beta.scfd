@@ -5,9 +5,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Fetches one direct web step, selects a generic parser and reports refusal or link evidence unchanged.</summary>
+/// <summary>Fetches one direct web step, selects a parser and reports refusal or link evidence unchanged. A check that lands
+/// on another page proves nothing about the link, a detail page the source marks removed retires it, and a parse failure
+/// carries the reader's own reason.</summary>
 public sealed class GenericStepBroker : IStepBroker
 {
+    private const string NoReader = "No reader recognized this response.";
+    private const int ReasonLimit = 300;
+
     private readonly IPageFetcher fetcher;
     private readonly IReadOnlyList<ICaptureReader> readers;
 
@@ -66,6 +71,11 @@ public sealed class GenericStepBroker : IStepBroker
             Outcome = response.Outcome, HttpStatus = document?.StatusCode, Bytes = bytes,
             Challenge = response.Challenge, RetryAfter = response.RetryAfter,
         });
+
+        // A 304 replays the stored body of the last 200 from this address: readers judge it as that 200, so a reader that
+        // accepts only 200 still reads an unchanged page. The fetch trace and the signal above keep the 304.
+        if (response.NotModified && document is { Body.IsEmpty: false })
+            document = document with { StatusCode = 200 };
         var usage = response.Usage;
         var externalKey = item.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } payload
             && payload.TryGetProperty("externalKey", out var key) && key.ValueKind == System.Text.Json.JsonValueKind.String
@@ -92,12 +102,18 @@ public sealed class GenericStepBroker : IStepBroker
                 Links = response.Outcome == FetchOutcome.Gone && document?.StatusCode is 404 or 410
                     ? [new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode }] : [],
             };
+        // A check proves only the page it asked for: a redirect to a listing or the home page says nothing about the link.
+        bool landedElsewhere = document is not null && !SamePage(uri, document.FinalUrl);
         if (response.NotModified && (document is null || document.Body.IsEmpty))
+        {
+            if (StepKey == "check" && landedElsewhere) return Redirected(usage);
+
             return new()
             {
                 Outcome = FetchOutcome.Ok, Usage = usage,
                 Links = StepKey == "check" ? [new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 304 }] : [],
             };
+        }
         if (document is null) return new() { Outcome = FetchOutcome.UnexpectedContent, Usage = usage };
         if (StepKey == "check" && availability is not null)
         {
@@ -111,11 +127,15 @@ public sealed class GenericStepBroker : IStepBroker
             };
         }
         if (StepKey == "check")
+        {
+            if (landedElsewhere) return Redirected(usage);
+
             return new()
             {
                 Outcome = FetchOutcome.Ok, Usage = usage,
                 Links = [new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = document.StatusCode }],
             };
+        }
 
         var parsed = await context.RunOperationAsync("parse-response", async () =>
         {
@@ -126,12 +146,24 @@ public sealed class GenericStepBroker : IStepBroker
         {
             Result<CaptureReadResult>.Success parsedResponse => new(Input: 1,
                 Output: parsedResponse.Value.Captures.Count + parsedResponse.Value.Discovered.Count),
-            null => new("failed", Input: 1, Message: "No reader recognized this response."),
-            _ => new("failed", Input: 1, Message: "The source document could not be parsed."),
+            null => new("failed", Input: 1, Message: NoReader),
+            _ => new("failed", Input: 1, Message: ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error.Message)),
         });
 
-        if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, Usage = usage, Message = "No generic reader understood the response." };
-        if (parsed is not Result<CaptureReadResult>.Success success) return new() { Outcome = FetchOutcome.UnexpectedContent, Usage = usage, Message = "The source document could not be parsed." };
+        if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, Usage = usage, Message = NoReader };
+        if (parsed is not Result<CaptureReadResult>.Success success)
+        {
+            // A source that marks the item removed answers 200 with a page its reader refuses; that page retires the link.
+            if (StepKey == "detail" && availability is not null
+                && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { Signal: LinkSignal.StrongNegative } removed)
+                return new() { Outcome = FetchOutcome.Gone, Usage = usage, Links = [removed] };
+
+            return new()
+            {
+                Outcome = FetchOutcome.UnexpectedContent, Usage = usage,
+                Message = ParseFailure((parsed as Result<CaptureReadResult>.Failure)?.Error.Message),
+            };
+        }
 
         var read = success.Value;
 
@@ -173,6 +205,31 @@ public sealed class GenericStepBroker : IStepBroker
         => context.RunOperationAsync("inspect-link", () => availability.ReadAvailabilityAsync(document, externalKey, ct),
             evidence => new(evidence is null ? "failed" : "completed", Input: 1, Output: evidence is null ? 0 : 1,
                 Message: evidence is null ? "No availability evidence was found." : null));
+
+    private static StepResult Redirected(FetchUsage usage) => new()
+    {
+        Outcome = FetchOutcome.Unrecognized, Usage = usage,
+        Message = "The known link redirected to another page; its availability is unknown.",
+    };
+
+    /// <summary>Tells whether a response landed on the page a step asked for: path and query after normalisation, tracking
+    /// parameters, the fragment and a trailing slash ignored. Scheme and host are not compared: redirects stay on the host.</summary>
+    private static bool SamePage(Uri target, Uri landed) => PageKey(target) is { } expected && expected == PageKey(landed);
+
+    private static string? PageKey(Uri address) =>
+        ReaderSupport.Url(address, address.AbsoluteUri) is { } normalized && Uri.TryCreate(normalized, UriKind.Absolute, out var page)
+            ? Uri.UnescapeDataString(page.AbsolutePath.TrimEnd('/')) + Uri.UnescapeDataString(page.Query)
+            : null;
+
+    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most <see cref="ReasonLimit"/> characters.</summary>
+    private static string ParseFailure(string? reason)
+    {
+        string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length > ReasonLimit) text = text[..ReasonLimit].TrimEnd() + "…";
+
+        return text.Length == 0 ? "The source document could not be parsed." : "The source document could not be parsed: " + text;
+    }
 
     private sealed record StepDestinationPolicy(IStepContext Context, IFetchDestinationPolicy? Adapter) : IFetchDestinationPolicy
     {
