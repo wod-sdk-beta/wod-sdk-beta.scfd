@@ -16,7 +16,7 @@ import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
 import type { SourcePostModel } from '../../contracts';
 import {
-  agoOf,
+  ageOf,
   changedWords,
   dateTimeOf,
   imageSrcOf,
@@ -263,7 +263,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
                     class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <span class="text-muted-foreground">{{ timestamp.label }}</span>
-                    <time :datetime="timestamp.value">{{ agoOf(timestamp.value) }}</time>
+                    <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
                   </HarvestPill>
                 </Tooltip>
                 <PostAgePill
