@@ -1,6 +1,6 @@
 # Readers/
 
-Generic family readers parse fetched bytes without I/O. Named-source brokers compose the same readers.
+Generic family readers parse fetched bytes without I/O. Named-source brokers reuse the same web broker with their own reader.
 
 | Implements (Abstractions) | Readers |
 |---|---|
@@ -23,9 +23,11 @@ unpaced `HttpClient`.
 - every fetch outcome reaches the engine; only direct 404/410 responses emit strong negative evidence
 - cached 304 bodies are reparsed, so a crash after the HTTP validator was saved cannot lose a capture
 - an empty JavaScript shell returns `renderRequired`; rendering remains an optional, unbound capability
-- a named reader composes through the same web broker ahead of these generic ones: `telegram-preview`
-  (`sources/Telegram/telegram.md`) reads a channel's `t.me/s/{username}` preview, one capture per message, and no generic
-  reader ever sees a `t.me` answer
+- a named reader composes through the same web broker alone, never ahead of these generic ones: a page it cannot read is
+  unrecognized, not a generic post. `telegram-preview` (`sources/Telegram/telegram.md`) reads a channel's
+  `t.me/s/{username}` preview, one capture per message
+- a named reader that also implements `IChallengeDetector` joins the fetch's challenge chain behind the generic detector:
+  OLX and Domtut flag their own challenge pages, a 200 included, so the host backs off instead of the page failing to parse
 
 ## Format boundaries
 

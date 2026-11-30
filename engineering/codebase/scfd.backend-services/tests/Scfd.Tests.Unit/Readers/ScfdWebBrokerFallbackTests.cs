@@ -1,0 +1,159 @@
+using System.Text;
+using System.Text.Json;
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+
+namespace Scfd.Tests.Unit.Readers;
+
+/// <summary>Checks that a named source's broker reads with its own reader alone and that a reader which detects challenges joins
+/// the fetch's challenge chain.</summary>
+public sealed class ScfdWebBrokerFallbackTests
+{
+    private const string Event = "https://named.example/events/1";
+
+    [Fact]
+    public async Task Detail_ShouldBeUnrecognized_WhenTheNamedReaderCannotReadThePage()
+    {
+        // The generic page reader would read this news page; the named broker must not hand it over.
+        StepResult result = await RunDetailAsync<NamedReader>(Document("<html><body><h1>News</h1><p>Unrelated story.</p></body></html>",
+            "https://named.example/news/1"));
+
+        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.Captures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Detail_ShouldCaptureWithTheNamedReader_WhenItCanReadThePage()
+    {
+        StepResult result = await RunDetailAsync<NamedReader>(Document("<html><body><h1>Fair</h1></body></html>", Event));
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.Captures.Should().ContainSingle().Which.ExternalKey.Should().Be("named-1");
+    }
+
+    [Fact]
+    public void AddScfdWebBroker_ShouldJoinAReaderThatDetectsChallengesToTheChallengeChain()
+    {
+        var services = new ServiceCollection();
+        services.AddSourceCollection();
+        services.AddScfdWebBroker<NamedAdapter, DetectingReader>();
+        using var provider = services.BuildServiceProvider();
+
+        ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(Probe("<html><head><title>Access denied</title></head></html>"));
+
+        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict.DetectorKey.Should().Be("named");
+    }
+
+    [Fact]
+    public void AddScfdWebBroker_ShouldLeaveTheChainToTheGenericDetector_WhenTheReaderDetectsNothing()
+    {
+        var services = new ServiceCollection();
+        services.AddSourceCollection();
+        services.AddScfdWebBroker<NamedAdapter, NamedReader>();
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IChallengeDetector>().Detect(Probe("<html><head><title>Access denied</title></head></html>")).Should().BeNull();
+    }
+
+    private static async Task<StepResult> RunDetailAsync<TReader>(FetchedDocument document) where TReader : class, ICaptureReader
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IPageFetcher>(new Fetcher(document));
+        services.AddScfdReaders();
+        services.AddScfdWebBroker<NamedAdapter, TReader>();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        IStepBroker broker = scope.ServiceProvider.GetServices<IStepBroker>().Single(step => step.AdapterKey == "named" && step.StepKey == "detail");
+
+        return await broker.ExecuteAsync(Item(), new Context());
+    }
+
+    private static FetchedDocument Document(string html, string finalUrl) => new()
+    {
+        RequestUrl = new Uri(Event), FinalUrl = new Uri(finalUrl), StatusCode = 200, ContentType = "text/html",
+        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero),
+    };
+
+    private static ChallengeProbe Probe(string body) => new()
+    {
+        RequestUri = new Uri(Event), FinalUri = new Uri(Event), StatusCode = 200, ContentType = "text/html", Body = body,
+    };
+
+    private static StepItem Item() => new()
+    {
+        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), ContainerId = Guid.NewGuid(),
+        SourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
+        Payload = JsonSerializer.SerializeToElement(new { externalKey = "named-1" }),
+    };
+
+    private sealed class NamedAdapter : ISourceAdapter
+    {
+        public string Key => "named";
+        public SourceFamily Family => SourceFamily.Page;
+        public bool Serves(SourceModel source) => false;
+        public AdapterDescriptor Describe(SourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
+    }
+
+    private class NamedReader : ICaptureReader
+    {
+        public string Key => "named";
+
+        public bool CanRead(FetchedDocument document) => document.FinalUrl.AbsolutePath.StartsWith("/events/", StringComparison.Ordinal);
+
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<CaptureReadResult>.Ok(new CaptureReadResult
+            {
+                Captures =
+                [
+                    new Capture
+                    {
+                        ExternalKey = "named-1", Url = document.FinalUrl.AbsoluteUri, RequestUrl = document.RequestUrl.AbsoluteUri,
+                        FinalUrl = document.FinalUrl.AbsoluteUri, CapturedAtUtc = document.FetchedAtUtc, Body = document.Body,
+                        ContentProjection = "named-1",
+                    },
+                ],
+            }));
+    }
+
+    private sealed class DetectingReader : NamedReader, IChallengeDetector
+    {
+        public ChallengeVerdict? Detect(ChallengeProbe probe) =>
+            probe.FinalUri.IdnHost == "named.example" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
+                ? new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = "named_title" }
+                : null;
+    }
+
+    private sealed class Fetcher(FetchedDocument document) : IPageFetcher
+    {
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Ok, Document = document });
+    }
+
+    private sealed class Context : IStepContext
+    {
+        public ResolvedPlan Plan { get; } = new() { StepKey = "detail", Lane = "default", HostKey = "named.example", Requirements = new() };
+        public SourceModel Source { get; } = new()
+        {
+            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "named.example",
+            Coverage = default, Completeness = default, Posture = default, Permission = default,
+            AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
+            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+            StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+        public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
+        public IBrowserRenderer? Browser => null;
+        public IChallengeDetector Challenges => throw new InvalidOperationException();
+        public TimeProvider Clock => TimeProvider.System;
+        public void Observe(StepSignal signal) { }
+    }
+}
