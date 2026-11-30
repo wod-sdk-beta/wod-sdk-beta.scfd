@@ -5,10 +5,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 /// <summary>Represents one event of a subscription's log: references to what changed, plus the payload rendered at send
 /// or read time.</summary>
 /// <remarks>Delivery is at least once with no global order; a consumer applies the highest <see cref="Revision"/> per
-/// post and deduplicates on <see cref="EventId"/>.</remarks>
+/// post and deduplicates on <see cref="EventId"/> within one subscription. <see cref="ItemId"/> is the identity across
+/// subscriptions, not the dedupe key.</remarks>
 public sealed record DeliveryEvent
 {
-    /// <summary>Gets the event's identifier, stable across retries and redeliveries — the webhook id.</summary>
+    /// <summary>Gets the event's identifier, unique across logs and stable across redeliveries and cursor replays; the
+    /// dedupe key within one subscription.</summary>
     public required Guid EventId { get; init; }
 
     /// <summary>Gets the content identity, equal across subscriptions and resyncs, such as a hash of post, revision and

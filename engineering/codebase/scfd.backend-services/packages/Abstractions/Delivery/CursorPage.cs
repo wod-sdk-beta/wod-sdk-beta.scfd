@@ -1,7 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents one page of a pull cursor: <c>{ data, next, hasMore }</c>.</summary>
-/// <remarks>The client holds the cursor; passing an older one within retention replays, omitting it starts over.</remarks>
+/// <remarks>The client holds the cursor and commits it only after it stores the page. The log keeps every event while
+/// its subscription exists, so passing an older cursor of the same subscription replays from there; omitting it starts
+/// over. A malformed cursor or one of another subscription is rejected.</remarks>
 /// <typeparam name="T">The item type, such as <see cref="DeliveryEvent"/>.</typeparam>
 public sealed record CursorPage<T>
 {
