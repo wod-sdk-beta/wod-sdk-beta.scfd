@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/Sources/">
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
+    <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons.csproj" />
     <Project Path="sources/BirBir/WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir.csproj" />

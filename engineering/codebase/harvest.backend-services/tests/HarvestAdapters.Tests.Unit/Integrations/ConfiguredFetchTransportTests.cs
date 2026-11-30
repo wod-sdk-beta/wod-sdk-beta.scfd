@@ -97,7 +97,7 @@ public sealed class ConfiguredFetchTransportTests
         lease.Allows(new Uri("https://source.example.test:444/event")).Should().BeFalse();
         lease.Allows(new Uri("http://source.example.test/event")).Should().BeFalse();
         host.Proxies.Calls.Should().BeEmpty(); host.Http.Calls.Should().BeEmpty();
-        host.Http.Clients.Should().Equal("Harvest.Direct");
+        host.Http.Clients.Should().Equal("Sources.Direct");
     }
 
     [Fact]

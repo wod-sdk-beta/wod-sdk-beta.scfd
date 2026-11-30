@@ -127,7 +127,7 @@ public sealed class ConfiguredFetchTransportFactory(
             }
             else if (route.Mode == FetchRouteMode.Direct)
             {
-                client = clients.CreateClient(stopEarly ? "Harvest.Direct.Prefix" : "Harvest.Direct");
+                client = clients.CreateClient(stopEarly ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct);
             }
             else
             {
@@ -161,7 +161,7 @@ public sealed class ConfiguredFetchTransportFactory(
 
     private IFetchTransportLease Direct(Uri source, CookieContainer? runCookies, bool allowPrefix)
     {
-        return new IntegrationFetchLease(clients.CreateClient(allowPrefix ? "Harvest.Direct.Prefix" : "Harvest.Direct"), source, runCookies,
+        return new IntegrationFetchLease(clients.CreateClient(allowPrefix ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct), source, runCookies,
             runCookies is not null, "direct", null, null, clock, supportsEarlyBodyStop: allowPrefix);
     }
 }

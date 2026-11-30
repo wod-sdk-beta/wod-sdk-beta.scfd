@@ -2,12 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Applies the same durable politeness policy to typed fetches and a step's raw HTTP client.</summary>
 /// <remarks>A request holds its host's lock from the permission check through the body it reads, redirects and robots included,
@@ -17,10 +14,10 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 /// A <c>Crawl-delay</c>, a <c>Retry-After</c>, a pause and a delay a refusal raised bind both paths. Every request asks for <c>gzip</c>
 /// and <c>br</c> and reads the raw stream: the usage counts the bytes on the wire, the size limit applies to the decoded bytes, and
 /// everything after the read sees the decoded body.</remarks>
-internal sealed class HarvestFetchHandler(
+internal sealed class SourceFetchHandler(
     IFetchTransportFactory transports,
-    IHostFetchStore hosts,
-    HarvestFetchOptions options,
+    IFetchHostStore hosts,
+    SourceFetchOptions options,
     IChallengeDetector challenges,
     TimeProvider clock,
     CookieContainer? cookies = null,
@@ -38,7 +35,7 @@ internal sealed class HarvestFetchHandler(
         if (!IsWebUri(uri) || request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
             return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Only absolute HTTP(S) page reads are supported.");
 
-        var policy = request.Options.TryGetValue(HarvestFetchMetadata.RequestKey, out var supplied)
+        var policy = request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var supplied)
             ? supplied
             : new FetchRequest { Uri = uri! };
 
@@ -141,7 +138,7 @@ internal sealed class HarvestFetchHandler(
                 if (verdict is not null)
                 {
                     var backoff = Pause(lease.State, verdict.Outcome, verdict.RetryAfter);
-                    request.Options.Set(HarvestFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
+                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
                     return response;
                 }
 
@@ -160,7 +157,7 @@ internal sealed class HarvestFetchHandler(
                         (int)(lease.State.AdaptiveDelayMilliseconds * 0.9));
                     if (response.IsSuccessStatusCode && request.Method == HttpMethod.Get && sharedCache && policy.CacheResponse)
                     {
-                        bool cacheable = !HarvestFetchMetadata.IsBodyPrefix(response)
+                        bool cacheable = !SourceFetchMetadata.IsBodyPrefix(response)
                             && response.Headers.CacheControl?.NoStore != true && response.Headers.CacheControl?.Private != true
                             && !response.Headers.Vary.Any(value => !value.Equals("Accept-Encoding", StringComparison.OrdinalIgnoreCase))
                             && (response.Headers.ETag is not null || response.Content.Headers.LastModified is not null);
@@ -169,7 +166,7 @@ internal sealed class HarvestFetchHandler(
                             : new(null, null), cancellationToken);
                     }
                 }
-                request.Options.Set(HarvestFetchMetadata.ResponseKey, new(outcome, RetryAfter: retryAfter));
+                request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, RetryAfter: retryAfter));
                 return response;
             }
         }
@@ -271,7 +268,7 @@ internal sealed class HarvestFetchHandler(
                 if (verdict is not null)
                 {
                     var backoff = await RecordPauseAsync(host, verdict.Outcome, verdict.RetryAfter);
-                    request.Options.Set(HarvestFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
+                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
                     return response;
                 }
 
@@ -282,7 +279,7 @@ internal sealed class HarvestFetchHandler(
                     retryAfter = await RecordPauseAsync(host, outcome, retryAfter);
                 else
                     await RecordSuccessAsync(host, uri, request.Method, policy, response, body, retryAfter, reserved);
-                request.Options.Set(HarvestFetchMetadata.ResponseKey, new(outcome, RetryAfter: retryAfter));
+                request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, RetryAfter: retryAfter));
                 return response;
             }
         }
@@ -416,7 +413,7 @@ internal sealed class HarvestFetchHandler(
 
     /// <summary>Answers a request the host's pause stops: the outcome that set the pause, for as long as the pause or a
     /// <c>Retry-After</c> lasts; null when the host is open.</summary>
-    private static HttpResponseMessage? PausedResponse(HttpRequestMessage request, HostFetchState state, DateTimeOffset now)
+    private static HttpResponseMessage? PausedResponse(HttpRequestMessage request, FetchHostState state, DateTimeOffset now)
     {
         var pausedUntil = Later(state.PausedUntil, state.RetryAfterUntil);
 
@@ -478,7 +475,7 @@ internal sealed class HarvestFetchHandler(
                 (int)(state.AdaptiveDelayMilliseconds * 0.9));
             if (response.IsSuccessStatusCode && method == HttpMethod.Get && reserved.SharedCache && policy.CacheResponse)
             {
-                bool cacheable = !HarvestFetchMetadata.IsBodyPrefix(response)
+                bool cacheable = !SourceFetchMetadata.IsBodyPrefix(response)
                     && response.Headers.CacheControl?.NoStore != true && response.Headers.CacheControl?.Private != true
                     && !response.Headers.Vary.Any(value => !value.Equals("Accept-Encoding", StringComparison.OrdinalIgnoreCase))
                     && (response.Headers.ETag is not null || response.Content.Headers.LastModified is not null);
@@ -506,18 +503,18 @@ internal sealed class HarvestFetchHandler(
     /// <summary>Picks where a request's robots are cached: the host's durable state on a shared route, the route's own slot on a
     /// fixed exit that no session or credential changes (<see cref="IFetchTransportLease.CachesRobotsByRoute"/>), else a slot that
     /// lasts only this fetch.</summary>
-    private HostFetchState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool sharedCache, HostFetchState hostState, string host)
+    private FetchHostState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool sharedCache, FetchHostState hostState, string host)
     {
         if (sharedCache)
             return hostState;
 
         return route.CachesRobotsByRoute && route.Cookies is null
             && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")
-            ? RouteRobots.For(host, route.RouteKey) : new HostFetchState();
+            ? RouteRobots.For(host, route.RouteKey) : new FetchHostState();
     }
 
     private async Task<(HttpResponseMessage? Failure, bool Loaded)> EnsureRobotsAsync(
-        Uri uri, IFetchTransportLease route, IHostFetchLease lease, HostFetchState robotsState, TimeSpan gap, HttpRequestMessage original, FetchUsageCounters usage, CancellationToken cancellationToken)
+        Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchUsageCounters usage, CancellationToken cancellationToken)
     {
         string origin = uri.GetLeftPart(UriPartial.Authority);
         TimeSpan lifetime = robotsState.RobotsStatus >= 500 ? TimeSpan.FromMinutes(5) : options.RobotsCacheDuration;
@@ -570,7 +567,7 @@ internal sealed class HarvestFetchHandler(
     }
 
     private async Task<HttpResponseMessage> ReadNetworkAsync(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage? original,
-        ResponseValidators? validators, IHostFetchLease lease, TimeSpan gap, FetchUsageCounters usage, CancellationToken cancellationToken)
+        ResponseValidators? validators, IFetchHostLease lease, TimeSpan gap, FetchUsageCounters usage, CancellationToken cancellationToken)
     {
         if (!route.Allows(uri))
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
@@ -615,7 +612,7 @@ internal sealed class HarvestFetchHandler(
     }
 
     private static IFetchHtmlPrefixPolicy? PrefixPolicy(HttpRequestMessage? request, Uri uri) =>
-        request?.Method == HttpMethod.Get && request.Options.TryGetValue(HarvestFetchMetadata.RequestKey, out var policy)
+        request?.Method == HttpMethod.Get && request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var policy)
         && policy.HtmlPrefixPolicy is { } prefix && prefix.AllowsPrefix(uri) ? prefix : null;
 
     private async Task<HttpResponseMessage> SendAndReadAsync(HttpRequestMessage message, Uri uri, IFetchTransportLease route, HttpMethod method,
@@ -714,7 +711,7 @@ internal sealed class HarvestFetchHandler(
             response.Content = content;
             response.RequestMessage = message;
             if (stoppedEarly)
-                message.Options.Set(HarvestFetchMetadata.BodyPrefixKey, true);
+                message.Options.Set(SourceFetchMetadata.BodyPrefixKey, true);
 
             return response;
         }
@@ -751,7 +748,7 @@ internal sealed class HarvestFetchHandler(
         Body = Decode(body.AsSpan(0, Math.Min(body.Length, ChallengeBodyBytes)).ToArray(), response.Content.Headers.ContentType?.CharSet)
     });
 
-    private TimeSpan Pause(HostFetchState state, FetchOutcome outcome, TimeSpan? retryAfter)
+    private TimeSpan Pause(FetchHostState state, FetchOutcome outcome, TimeSpan? retryAfter)
     {
         state.ConsecutiveFailures++;
         double factor = Math.Pow(2, Math.Min(state.ConsecutiveFailures - 1, 10));
@@ -804,7 +801,7 @@ internal sealed class HarvestFetchHandler(
     private static HttpResponseMessage Synthetic(HttpRequestMessage request, FetchOutcome outcome, HttpStatusCode status,
         string message, TimeSpan? retryAfter = null, ChallengeKind? challenge = null)
     {
-        request.Options.Set(HarvestFetchMetadata.ResponseKey, new(outcome, challenge, retryAfter, message));
+        request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, challenge, retryAfter, message));
         var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new ByteArrayContent([]) };
         if (retryAfter is { } delay)
             response.Headers.RetryAfter = new RetryConditionHeaderValue(delay);
@@ -812,7 +809,7 @@ internal sealed class HarvestFetchHandler(
         return response;
     }
 
-    private const string DecodeMessage = "The response used a content encoding Harvest cannot decode, or its encoded body was corrupt.";
+    private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
 
     private sealed class ResponseTooLargeException : Exception;
 

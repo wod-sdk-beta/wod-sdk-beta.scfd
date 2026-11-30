@@ -1,8 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Turns guarded HTTP responses into the engine's fetch outcomes.</summary>
 internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider clock) : IPageFetcher
@@ -14,12 +12,12 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
 
         using var client = factory.CreateClient(request.Cookies);
         using var message = new HttpRequestMessage(HttpMethod.Get, request.Uri);
-        message.Options.Set(HarvestFetchMetadata.RequestKey, request);
+        message.Options.Set(SourceFetchMetadata.RequestKey, request);
 
         try
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            message.Options.TryGetValue(HarvestFetchMetadata.ResponseKey, out var metadata);
+            message.Options.TryGetValue(SourceFetchMetadata.ResponseKey, out var metadata);
             byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
 
             return new FetchResponse
@@ -40,7 +38,7 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
                     Headers = response.Headers.Concat(response.Content.Headers)
                         .SelectMany(header => header.Value.Select(value => new KeyValuePair<string, string>(header.Key, value))).ToArray(),
                     Body = body,
-                    IsBodyPrefix = HarvestFetchMetadata.IsBodyPrefix(response),
+                    IsBodyPrefix = SourceFetchMetadata.IsBodyPrefix(response),
                     FetchedAtUtc = clock.GetUtcNow()
                 }
             };

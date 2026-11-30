@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Harvest.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
   </ItemGroup>
 
   <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->

@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 
-namespace Harvest.Tests.Unit.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Sources.Tests.Unit.Fetching;
 
 /// <summary>Runs real policy handlers over scripted responses and an in-memory durable-store substitute.</summary>
 internal sealed class FetchTestHost
@@ -14,7 +17,7 @@ internal sealed class FetchTestHost
     internal readonly RouteRobotsCache RouteRobots = new();
     internal IFetchTransportFactory? TransportFactory { get; set; }
     internal bool SupportsEarlyBodyStop { get; set; }
-    internal HarvestFetchOptions Options { get; } = new() { MinimumDelay = TimeSpan.Zero };
+    internal SourceFetchOptions Options { get; } = new() { MinimumDelay = TimeSpan.Zero };
     internal IPageFetcher Fetcher => new PageFetcher(new Factory(this), Clock);
 
     internal static HttpResponseMessage Response(HttpStatusCode status = HttpStatusCode.OK, string body = "content", string type = "text/html") =>
@@ -33,7 +36,7 @@ internal sealed class FetchTestHost
 
     private sealed class Factory(FetchTestHost host) : IFetchClientFactory
     {
-        public HttpClient CreateClient(CookieContainer? cookies = null) => new(new HarvestFetchHandler(
+        public HttpClient CreateClient(CookieContainer? cookies = null) => new(new SourceFetchHandler(
             host.TransportFactory ?? new TestTransportFactory(host.Transport, host.SupportsEarlyBodyStop), host.Hosts, host.Options, new GenericChallengeDetector(host.Clock), host.Clock, cookies,
             host.RouteRobots));
     }
@@ -80,24 +83,24 @@ internal sealed class FetchTestHost
         }
     }
 
-    internal sealed class MemoryHosts : IHostFetchStore
+    internal sealed class MemoryHosts : IFetchHostStore
     {
-        internal HostFetchState State { get; } = new() { AdaptiveDelayMilliseconds = 0, MinimumDelayMilliseconds = 0 };
+        internal FetchHostState State { get; } = new() { AdaptiveDelayMilliseconds = 0, MinimumDelayMilliseconds = 0 };
         internal int Acquisitions { get; private set; }
         internal int Disposals { get; private set; }
         private readonly Dictionary<string, ResponseValidators> _validators = [];
         private readonly SemaphoreSlim _gate = new(1, 1);
 
-        public async Task<IHostFetchLease> AcquireAsync(string host, CancellationToken cancellationToken)
+        public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
         {
             await _gate.WaitAsync(cancellationToken);
             Acquisitions++;
             return new Lease(this);
         }
 
-        private sealed class Lease(MemoryHosts host) : IHostFetchLease
+        private sealed class Lease(MemoryHosts host) : IFetchHostLease
         {
-            public HostFetchState State => host.State;
+            public FetchHostState State => host.State;
             public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
             public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
                 Task.FromResult(host._validators.GetValueOrDefault(url));

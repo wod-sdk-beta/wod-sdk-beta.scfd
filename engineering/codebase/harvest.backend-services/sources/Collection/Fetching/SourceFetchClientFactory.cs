@@ -1,24 +1,20 @@
 using System.Net;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Creates isolated direct clients over core's guarded, proxy-free transport.</summary>
-internal sealed class HarvestFetchClientFactory(
+internal sealed class SourceFetchClientFactory(
     IFetchTransportFactory transports,
-    IHostFetchStore hosts,
-    IOptions<HarvestFetchOptions> options,
+    IFetchHostStore hosts,
+    IOptions<SourceFetchOptions> options,
     IChallengeDetector challenges,
     TimeProvider clock,
     RouteRobotsCache robotsByRoute) : IFetchClientFactory
 {
-    internal const string TransportName = "Harvest.Direct";
-    internal const string PrefixTransportName = "Harvest.Direct.Prefix";
-
     public HttpClient CreateClient(CookieContainer? cookies = null) => new(
-        new HarvestFetchHandler(transports, hosts, options.Value, challenges, clock, cookies, robotsByRoute), disposeHandler: true)
+        new SourceFetchHandler(transports, hosts, options.Value, challenges, clock, cookies, robotsByRoute), disposeHandler: true)
     {
         Timeout = options.Value.Timeout
     };

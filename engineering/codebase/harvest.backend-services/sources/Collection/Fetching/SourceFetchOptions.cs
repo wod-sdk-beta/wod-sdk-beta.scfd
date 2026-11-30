@@ -1,10 +1,15 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Configures direct fetching without any external transport integration.</summary>
-public sealed class HarvestFetchOptions
+/// <remarks>Defaults, then the code of <c>AddSourceCollection</c>, then the section <see cref="SectionName"/> when the host passes
+/// its configuration.</remarks>
+public sealed class SourceFetchOptions
 {
-    /// <summary>Gets or sets the transparent user agent; it must identify Harvest.</summary>
-    public string UserAgent { get; set; } = "Harvest/0.1";
+    /// <summary>The configuration section a product binds: <c>Sources:Fetch</c>.</summary>
+    public const string SectionName = "Sources:Fetch";
+
+    /// <summary>Gets or sets the transparent user agent; a product names itself and a contact here.</summary>
+    public string UserAgent { get; set; } = "WoW2.Sources/0.1";
 
     /// <summary>Gets or sets the minimum host gap; registrations require at least two seconds.</summary>
     public TimeSpan MinimumDelay { get; set; } = TimeSpan.FromSeconds(2);

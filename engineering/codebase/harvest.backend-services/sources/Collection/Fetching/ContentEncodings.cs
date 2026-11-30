@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Decodes a response body whose <c>Content-Encoding</c> is <c>gzip</c> or <c>br</c>, the two a fetch asks for, and
 /// says whether the encoded stream ended where it should.</summary>

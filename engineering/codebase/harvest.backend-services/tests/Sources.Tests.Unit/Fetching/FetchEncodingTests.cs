@@ -3,11 +3,12 @@ using System.Net;
 using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace Harvest.Tests.Unit.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Sources.Tests.Unit.Fetching;
 
 /// <summary>Every harvest fetch asks for <c>gzip</c> and <c>br</c>, meters the bytes on the wire, and reads the decoded body under the
 /// size limit; the downstream sees the bytes an unencoded reply would have carried.</summary>

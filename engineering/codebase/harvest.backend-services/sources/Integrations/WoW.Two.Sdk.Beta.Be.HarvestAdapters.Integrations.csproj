@@ -8,6 +8,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Harvest.Abstractions.csproj" />
+    <!-- The direct route's named guarded clients (SourceFetchClientNames), which a configured route falls back to. -->
+    <ProjectReference Include="../Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HarvestAdapters.Tests.Unit" />

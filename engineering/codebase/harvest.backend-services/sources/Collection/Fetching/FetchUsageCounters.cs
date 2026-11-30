@@ -1,11 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Accumulates one policy fetch's actual transport work, including robots and redirect hops.</summary>
 internal sealed class FetchUsageCounters
 {
-    internal static readonly HttpRequestOptionsKey<FetchUsageCounters> Key = new("Harvest.FetchUsage");
+    internal static readonly HttpRequestOptionsKey<FetchUsageCounters> Key = new("Sources.FetchUsage");
     internal long Requests { get; set; }
     internal long Bytes { get; set; }
     internal FetchUsage Snapshot() => new() { Requests = Requests, Bytes = Bytes };

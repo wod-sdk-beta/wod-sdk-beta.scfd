@@ -110,21 +110,17 @@ public sealed class PostgresHostFetchStoreTests
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("content") };
         });
-        var routes = new Routes(transport);
+        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System);
+        services.AddSingleton<IFetchHostStore>(store);
+        services.AddSingleton<IFetchTransportFactory>(new Routes(transport));
+        services.AddHarvestFetching();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        var fetcher = provider.GetRequiredService<IPageFetcher>();
 
-        async Task<FetchOutcome> SendAsync()
+        async Task<FetchOutcome> SendAsync() => (await fetcher.FetchAsync(new FetchRequest
         {
-            using var client = new HttpClient(new HarvestFetchHandler(routes, store, new HarvestFetchOptions(),
-                new GenericChallengeDetector(TimeProvider.System), TimeProvider.System));
-            using var message = new HttpRequestMessage(HttpMethod.Get, "https://paced.example/event");
-            message.Options.Set(HarvestFetchMetadata.RequestKey, new FetchRequest
-            {
-                Uri = new Uri("https://paced.example/event"), RobotsPolicy = RobotsPolicy.Ignore, Pace = new RequestPace { Gap = gap },
-            });
-            using var response = await client.SendAsync(message);
-            message.Options.TryGetValue(HarvestFetchMetadata.ResponseKey, out var metadata);
-            return metadata!.Outcome;
-        }
+            Uri = new Uri("https://paced.example/event"), RobotsPolicy = RobotsPolicy.Ignore, Pace = new RequestPace { Gap = gap },
+        })).Outcome;
 
         var first = SendAsync();
         while (true)

@@ -7,9 +7,9 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
 internal sealed class PostgresHostFetchStore(
     [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider clock) : IHostFetchStore
+    TimeProvider clock) : IFetchHostStore
 {
-    public async Task<IHostFetchLease> AcquireAsync(string host, CancellationToken cancellationToken)
+    public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
     {
         var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -40,7 +40,7 @@ internal sealed class PostgresHostFetchStore(
             read.Parameters.AddWithValue(host);
             await using var reader = await read.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
-            var state = new HostFetchState
+            var state = new FetchHostState
             {
                 NextAllowedAt = reader.GetFieldValue<DateTimeOffset>(0),
                 RetryAfterUntil = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
@@ -66,9 +66,9 @@ internal sealed class PostgresHostFetchStore(
         }
     }
 
-    private sealed class Lease(NpgsqlConnection connection, string host, HostFetchState state) : IHostFetchLease
+    private sealed class Lease(NpgsqlConnection connection, string host, FetchHostState state) : IFetchHostLease
     {
-        public HostFetchState State { get; } = state;
+        public FetchHostState State { get; } = state;
 
         public async Task SaveAsync(CancellationToken cancellationToken)
         {

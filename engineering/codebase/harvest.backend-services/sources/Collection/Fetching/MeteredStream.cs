@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Counts every byte read from a response's wire stream into a fetch's usage, before any decoder sees it.</summary>
 /// <remarks>Reading through this stream is what makes <see cref="FetchUsageCounters.Bytes"/> the bytes a host or proxy sent,

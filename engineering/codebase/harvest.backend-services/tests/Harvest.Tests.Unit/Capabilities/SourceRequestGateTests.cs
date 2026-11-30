@@ -103,19 +103,19 @@ public sealed class SourceRequestGateTests
     {
         public override DateTimeOffset GetUtcNow() => Now;
     }
-    private sealed class Store : IHostFetchStore
+    private sealed class Store : IFetchHostStore
     {
         internal Lease Lease { get; } = new();
         internal string? Host { get; private set; }
-        public Task<IHostFetchLease> AcquireAsync(string host, CancellationToken cancellationToken)
+        public Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
         {
             Host = host;
-            return Task.FromResult<IHostFetchLease>(Lease);
+            return Task.FromResult<IFetchHostLease>(Lease);
         }
     }
-    private sealed class Lease : IHostFetchLease
+    private sealed class Lease : IFetchHostLease
     {
-        public HostFetchState State { get; } = new() { NextAllowedAt = Now };
+        public FetchHostState State { get; } = new() { NextAllowedAt = Now };
         internal int Saves { get; private set; }
         internal bool Disposed { get; private set; }
         public Task SaveAsync(CancellationToken cancellationToken) { Saves++; return Task.CompletedTask; }

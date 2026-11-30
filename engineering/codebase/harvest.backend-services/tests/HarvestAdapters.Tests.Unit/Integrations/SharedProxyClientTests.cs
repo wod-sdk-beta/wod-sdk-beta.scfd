@@ -132,7 +132,7 @@ public sealed class SharedProxyClientTests
         }
 
         host.Proxies.Requests.Should().Be(1, "the disabled integration sent nothing through the proxy");
-        host.Http.Clients.Should().Equal("Harvest.Direct");
+        host.Http.Clients.Should().Equal("Sources.Direct");
         host.Options.Enabled = true;
         await using IFetchTransportLease back = await host.Routes.AcquireAsync(Www);
 

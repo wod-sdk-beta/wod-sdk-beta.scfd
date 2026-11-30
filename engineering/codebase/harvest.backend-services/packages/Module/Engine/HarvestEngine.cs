@@ -156,7 +156,7 @@ public sealed class HarvestEngine(
             renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
             Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
-            HostRequests = services.GetService<IHostFetchStore>(),
+            HostRequests = services.GetService<IFetchHostStore>(),
         };
         StepResult result;
         bool resumableCapture = false;

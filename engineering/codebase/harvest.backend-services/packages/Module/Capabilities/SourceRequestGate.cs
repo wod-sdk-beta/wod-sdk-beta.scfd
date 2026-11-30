@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
 /// <summary>Reuses the HTTP host store for provider SDK calls without replacing their transport.</summary>
 internal static class SourceRequestGate
 {
-    internal static async Task<ISourceRequestLease> AcquireAsync(IHostFetchStore hosts, string host, TimeProvider clock,
+    internal static async Task<ISourceRequestLease> AcquireAsync(IFetchHostStore hosts, string host, TimeProvider clock,
         CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
     {
         var lease = await hosts.AcquireAsync(host, cancellationToken);
@@ -51,7 +51,7 @@ internal static class SourceRequestGate
         }
     }
 
-    private sealed class RequestLease(IHostFetchLease lease, TimeProvider clock, TimeSpan gap, FetchOutcome outcome,
+    private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcome outcome,
         TimeSpan? retryAfter) : ISourceRequestLease
     {
         public FetchOutcome Outcome { get; } = outcome;

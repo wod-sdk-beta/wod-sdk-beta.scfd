@@ -1,7 +1,6 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Provides the default guarded route from the host's own public connection.</summary>
 internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : IFetchTransportFactory
@@ -18,7 +17,7 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        string transport = allowPrefix ? HarvestFetchClientFactory.PrefixTransportName : HarvestFetchClientFactory.TransportName;
+        string transport = allowPrefix ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct;
         IFetchTransportLease lease = new DirectLease(clients.CreateClient(transport), destination, runCookies, allowPrefix);
         return ValueTask.FromResult(lease);
     }

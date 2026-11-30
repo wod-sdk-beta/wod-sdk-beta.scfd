@@ -35,7 +35,7 @@ public static partial class HostConfiguration
     {
         builder.AddHarvestStore();
         builder.Services.AddHarvestFetching();
-        builder.Services.AddValidatedSettings<HarvestFetchOptions>(builder.Configuration, "Harvest:Fetch", options => options
+        builder.Services.AddValidatedSettings<SourceFetchOptions>(builder.Configuration, "Harvest:Fetch", options => options
             .Validate(value => value.Timeout > TimeSpan.Zero && value.MaximumResponseBytes > 0 && value.MaximumRedirects >= 0,
                 "Harvest:Fetch requires a positive timeout and response limit, and a nonnegative redirect limit."));
         builder.Services.AddHarvestReaders();

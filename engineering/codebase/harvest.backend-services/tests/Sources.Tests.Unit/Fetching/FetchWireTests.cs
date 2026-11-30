@@ -5,10 +5,12 @@ using System.Net.Sockets;
 using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace Harvest.Tests.Unit.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Sources.Tests.Unit.Fetching;
 
 /// <summary>Runs the fetch handler over real sockets against a local HTTP/1.1 server, so the encodings, the wire meter and the
 /// connection pool are the runtime's own, not a script's.</summary>

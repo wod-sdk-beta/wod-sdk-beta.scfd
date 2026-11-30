@@ -4,11 +4,12 @@ using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace Harvest.Tests.Unit.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Sources.Tests.Unit.Fetching;
 
 public sealed class FetchTransportTests
 {
@@ -243,7 +244,7 @@ public sealed class FetchTransportTests
     {
         var (host, factory) = Create();
         factory.IsPrivate = true; factory.CachesRobots = true;
-        using var client = new HttpClient(new HarvestFetchHandler(factory, host.Hosts, host.Options, new GenericChallengeDetector(host.Clock),
+        using var client = new HttpClient(new SourceFetchHandler(factory, host.Hosts, host.Options, new GenericChallengeDetector(host.Clock),
             host.Clock, null, host.RouteRobots));
         for (int read = 0; read < 2; read++)
         {
@@ -251,7 +252,7 @@ public sealed class FetchTransportTests
             host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "page"));
             using var message = new HttpRequestMessage(HttpMethod.Get, "https://example.com/event");
             message.Headers.TryAddWithoutValidation("Authorization", "Bearer test-only");
-            message.Options.Set(HarvestFetchMetadata.RequestKey, Request() with { RobotsPolicy = RobotsPolicy.Obey });
+            message.Options.Set(SourceFetchMetadata.RequestKey, Request() with { RobotsPolicy = RobotsPolicy.Obey });
             using var reply = await client.SendAsync(message);
 
             reply.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -339,11 +340,11 @@ public sealed class FetchTransportTests
     }
 
     [Fact]
-    public void AddHarvestFetching_ShouldRetainAnExplicitTransportFactory_WhenTheHostRegistersOne()
+    public void AddSourceCollection_ShouldRetainAnExplicitTransportFactory_WhenTheHostRegistersOne()
     {
         var (_, factory) = Create();
         var services = new ServiceCollection().AddSingleton<IFetchTransportFactory>(factory);
-        services.AddHarvestFetching();
+        services.AddSourceCollection();
         using var provider = services.BuildServiceProvider();
 
         provider.GetRequiredService<IFetchTransportFactory>().Should().BeSameAs(factory);

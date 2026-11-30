@@ -4,11 +4,12 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
 
-namespace Harvest.Tests.Unit.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Sources.Tests.Unit.Fetching;
 
 public sealed class PageFetcherTests
 {
@@ -16,7 +17,7 @@ public sealed class PageFetcherTests
     public async Task Fetch_ShouldKeepTheGuardAndUseANoDrainClientOnlyForOptedInRequests()
     {
         var services = new ServiceCollection();
-        services.AddHarvestFetching();
+        services.AddSourceCollection();
         using var provider = services.BuildServiceProvider();
         var transports = provider.GetRequiredService<IFetchTransportFactory>();
         var address = new Uri("https://example.com/catalog");
@@ -27,8 +28,8 @@ public sealed class PageFetcherTests
         prefix.SupportsEarlyBodyStop.Should().BeTrue();
 
         var handlers = provider.GetRequiredService<IHttpMessageHandlerFactory>();
-        HttpMessageHandler prefixHandler = handlers.CreateHandler(HarvestFetchClientFactory.PrefixTransportName);
-        HttpMessageHandler fullHandler = handlers.CreateHandler(HarvestFetchClientFactory.TransportName);
+        HttpMessageHandler prefixHandler = handlers.CreateHandler(SourceFetchClientNames.DirectPrefix);
+        HttpMessageHandler fullHandler = handlers.CreateHandler(SourceFetchClientNames.Direct);
         SocketsTransport(prefixHandler).MaxResponseDrainSize.Should().Be(0);
         SocketsTransport(fullHandler).MaxResponseDrainSize.Should().BeGreaterThan(0);
 
@@ -144,7 +145,7 @@ public sealed class PageFetcherTests
 
         result.Outcome.Should().Be(FetchOutcome.RobotsDisallowed);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
-        host.Transport.Requests[0].Headers["User-Agent"].Should().Be("Harvest/0.1");
+        host.Transport.Requests[0].Headers["User-Agent"].Should().Be("WoW2.Sources/0.1");
     }
 
     [Fact]
@@ -363,14 +364,14 @@ public sealed class PageFetcherTests
     }
 
     [Theory]
-    [InlineData("Mozilla/5.0")]
-    [InlineData("Mozilla/5.0 Harvest/0.1")]
-    public void AddHarvestFetching_ShouldRejectAnAnonymousUserAgent_AndAnImpoliteGap(string userAgent)
+    [InlineData("")]
+    [InlineData("(anonymous)")]
+    public void AddSourceCollection_ShouldRejectAnAnonymousUserAgent_AndAnImpoliteGap(string userAgent)
     {
         var services = new ServiceCollection();
-        services.AddHarvestFetching(options => { options.UserAgent = userAgent; options.MinimumDelay = TimeSpan.Zero; });
+        services.AddSourceCollection(options => { options.UserAgent = userAgent; options.MinimumDelay = TimeSpan.Zero; });
         using var provider = services.BuildServiceProvider();
-        var read = () => provider.GetRequiredService<IOptions<HarvestFetchOptions>>().Value;
+        var read = () => provider.GetRequiredService<IOptions<SourceFetchOptions>>().Value;
         read.Should().Throw<OptionsValidationException>().Which.Failures.Should().HaveCount(2);
     }
 }
