@@ -32,7 +32,7 @@ describe('ToggleTileGrid', () => {
     const tiles = wrapper.findAll('button');
     expect(tiles.map((button) => button.attributes('type'))).toEqual(['button', 'button', 'button']);
     expect(tiles.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false', 'false']);
-    expect(tiles.map((button) => button.text())).toEqual(options.map((option) => option.label));
+    expect(tiles.map((button) => button.text())).toEqual(options.map((option) => option.label.toLowerCase()));
     expect(tile(wrapper, 'a').classes()).toEqual(
       expect.arrayContaining(['border', 'border-primary', 'ring-1', 'ring-primary', 'bg-primary/12']),
     );
@@ -51,6 +51,19 @@ describe('ToggleTileGrid', () => {
     const words = tile(wrapper, 'b').get('[data-tile-label]');
     expect(words.classes()).toEqual(expect.arrayContaining(['min-w-0', 'wrap-break-word']));
     expect(words.classes().some((name) => /^(truncate|whitespace-nowrap|line-clamp)/.test(name))).toBe(false);
+  });
+
+  it('displays every label lowercase, as a pill does, and leaves the option and the emitted value as given', async () => {
+    const wrapper = mountGrid({
+      options: [
+        { value: 'Fashion', label: 'Fashion' },
+        { value: 'concerts', label: 'Concerts' },
+      ],
+      modelValue: [],
+    });
+    expect(wrapper.findAll('[data-tile-label]').map((label) => label.text())).toEqual(['fashion', 'concerts']);
+    await tile(wrapper, 'Fashion').trigger('click');
+    expect(wrapper.emitted('toggle')).toEqual([['Fashion', true]]);
   });
 
   it('is reached by the keyboard and gives a coarse pointer a 44px hit area', () => {

@@ -23,7 +23,7 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * `toggle(value, on)`, `on` being the state the tile asks for; the grid holds no selection of its own, so the parent
  * applies the change and passes the new `modelValue` back. A tile listed in `pendingValues` shows a small spinner at
  * its trailing edge, reads `aria-busy` and takes no taps until it leaves the list; `isDisabled` stops every tile, an option's own `isDisabled` stops that tile. Labels wrap inside their
- * tile. Tab, Enter and Space reach and press the tiles; under a coarse pointer each tile's hit area is at least 44px.
+ * tile and display lowercase, as pill labels do; the option's own `label` is kept as given. Tab, Enter and Space reach and press the tiles; under a coarse pointer each tile's hit area is at least 44px.
  * The group's accessible name comes from the caller's `aria-label` or `aria-labelledby`.
  *
  * SDK extraction candidate (dev-cycle Cycle 1): built here first, generic, and moved to `@wow-two-beta/fe` once the
@@ -90,7 +90,9 @@ function press(option: ToggleTileOption) {
       v-bind="{ 'data-tile': option.value, 'data-pending': isPending(option) ? '' : undefined }"
       @click="press(option)"
     >
-      <span class="min-w-0 flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">{{ option.label }}</span>
+      <span class="min-w-0 flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">
+        {{ option.label.toLowerCase() }}
+      </span>
       <Spinner
         v-if="isPending(option)"
         aria-hidden="true"

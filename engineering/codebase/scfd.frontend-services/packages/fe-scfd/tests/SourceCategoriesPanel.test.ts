@@ -101,7 +101,7 @@ describe('the Overview’s Categories panel', () => {
     expect(panel.attributes('aria-labelledby')).toBe(heading.attributes('id'));
     expect(panel.get('[role="group"]').attributes('aria-labelledby')).toBe(heading.attributes('id'));
     const tiles = panel.findAll('[data-tile]');
-    expect(tiles.map((button) => button.text())).toEqual(['Concerts', 'Theatre', 'Expo', 'Other']);
+    expect(tiles.map((button) => button.text())).toEqual(['concerts', 'theatre', 'expo', 'other']);
     expect(tiles.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false', 'false', 'true']);
     expect(panel.get('[role="group"]').attributes('data-columns')).toBe('2');
     expect(tiles.every((button) => button.attributes('disabled') === undefined)).toBe(true);
