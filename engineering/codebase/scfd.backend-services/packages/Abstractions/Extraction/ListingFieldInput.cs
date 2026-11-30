@@ -439,18 +439,25 @@ public sealed partial class ListingFieldInput
     /// <returns>The period, or null when absent or unmapped.</returns>
     public ListingPeriod? Period(ListingNativeValue? stated) => Enum("/offers/0/period", stated, Periods);
 
-    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c> or <c>сум</c>.</summary>
+    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c>, <c>сум</c> or the conventional
+    /// units <c>у.е.</c> (also <c>у. е.</c>, <c>уе</c>, <c>y.e.</c>, <c>ue</c>, <c>uye</c>), which Tashkent listings use for US
+    /// dollars; a trailing dot is ignored.</summary>
     /// <param name="raw">The native currency.</param>
     /// <returns>The code, or null when unknown.</returns>
-    public static string? Currency(string? raw) => AliasKey(raw) switch
+    public static string? Currency(string? raw)
     {
-        "usd" or "$" => "USD",
-        "uzs" or "so'm" or "сум" or "сўм" => "UZS",
-        "eur" or "€" => "EUR",
-        "rub" or "₽" => "RUB",
-        "kzt" or "₸" => "KZT",
-        _ => null,
-    };
+        string key = AliasKey(raw).TrimEnd('.');
+
+        return key switch
+        {
+            "usd" or "$" => "USD",
+            "uzs" or "so'm" or "som" or "сум" or "сўм" => "UZS",
+            "eur" or "€" => "EUR",
+            "rub" or "₽" => "RUB",
+            "kzt" or "₸" => "KZT",
+            _ => ConventionalUnits().IsMatch(key) ? "USD" : null,
+        };
+    }
 
     /// <summary>Reads a yes-or-no value in English, Russian or Uzbek.</summary>
     /// <param name="value">The native value.</param>
@@ -546,4 +553,7 @@ public sealed partial class ListingFieldInput
 
     [GeneratedRegex(@"^(?:(?<before>старше|до)\s+)?(?<from>\d{4})(?:\s*[-–—]\s*(?<to>\d{4}))?$", RegexOptions.CultureInvariant)]
     private static partial Regex Years();
+
+    [GeneratedRegex(@"^(?:[уyu]\.?\s?[еe]|uye)$", RegexOptions.CultureInvariant)]
+    private static partial Regex ConventionalUnits();
 }

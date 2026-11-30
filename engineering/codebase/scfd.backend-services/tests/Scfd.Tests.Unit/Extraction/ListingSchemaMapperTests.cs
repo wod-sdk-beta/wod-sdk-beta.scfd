@@ -47,9 +47,9 @@ public sealed class ListingSchemaMapperTests
         offer.Transaction.Should().Be(ListingTransaction.Rent);
         offer.Period.Should().BeNull();
         offer.Price!.Amount.Should().Be(1234.56m);
-        offer.Price.Currency.Should().BeNull();
+        offer.Price.Currency.Should().Be("USD");
         offer.HasCommission.Should().BeFalse();
-        projection.UnknownValues.Should().Contain(item => item.Reason == "unresolvedCurrency");
+        projection.UnknownValues.Should().NotContain(item => item.Reason == "unresolvedCurrency");
         projection.Features.Select(item => item.Code).Should().BeEquivalentTo(["park", "school"]);
         projection.Evidence.Should().Contain(item => item.Path == "/unit/ceilingHeightM" && item.Method == "unitConvention");
         projection.QualityFlags.Should().BeEmpty();
