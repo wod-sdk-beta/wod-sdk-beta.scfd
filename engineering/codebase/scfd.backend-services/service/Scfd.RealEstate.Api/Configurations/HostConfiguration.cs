@@ -12,6 +12,12 @@ namespace Scfd.RealEstate.Api.Configurations;
 
 internal static class HostConfiguration
 {
+    /// <summary>Names the host that owns the <c>ai</c> schema in SCFD's database: <c>Scfd.Api</c>, the deployed host, whose
+    /// <c>migrate</c> step and every internal local boot apply the set.</summary>
+    private const string AiSchemaOwnerApplication = "Scfd.Api";
+
+    private const string DeployEnvironment = "DEPLOY_ENVIRONMENT";
+
     internal static void Configure(this WebApplicationBuilder builder)
     {
         builder.ConfigureRealEstateSearch(typeof(Program).Assembly);
@@ -24,8 +30,23 @@ internal static class HostConfiguration
             builder.Services.AddAi().BindConfiguration("Ai:Module")
                 .Configure<IOptions<ScfdModuleOptions>>((options, scfd) =>
                     options.ConnectionString = scfd.Value.ConnectionString);
+            builder.Services.Configure<MigrationOptions>(AiModuleConstants.MigrationSetName,
+                options => options.OwnerInstance = AiSchemaOwnerInstance(builder.Configuration));
         }
     }
+
+    /// <summary>Gets the instance this host applies and checks the <c>ai</c> set as: the owner's, never its own, so the schema
+    /// has one owner and either host may create it first on one database.</summary>
+    /// <remarks>The SDK's default for the owner: <c>Migrations:OwnerInstance</c> when set, else
+    /// <c>Scfd.Api@{DEPLOY_ENVIRONMENT}</c>, <c>@local</c> when not deployed.</remarks>
+    private static string AiSchemaOwnerInstance(IConfiguration configuration)
+    {
+        var environment = NonBlank(configuration[DeployEnvironment])
+            ?? NonBlank(Environment.GetEnvironmentVariable(DeployEnvironment)) ?? "local";
+        return NonBlank(configuration[MigrationConstants.OwnerInstanceConfigurationKey]) ?? $"{AiSchemaOwnerApplication}@{environment}";
+    }
+
+    private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     internal static async Task ConfigureAsync(this WebApplication app)
     {

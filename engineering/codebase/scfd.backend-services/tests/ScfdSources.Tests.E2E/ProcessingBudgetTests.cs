@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Ai.Providers;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
@@ -66,7 +67,7 @@ public sealed class ProcessingBudgetTests
     }
 
     [Fact]
-    public async Task Budget_is_off_without_a_limit_or_without_shared_ai_and_the_verb_still_exits_zero()
+    public async Task Budget_is_off_without_a_limit_or_without_shared_ai_though_the_host_reads_the_log_and_the_verb_still_exits_zero()
     {
         await using var noLimit = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         using var noLimitClient = Client(noLimit, OperatorKey);
@@ -80,6 +81,9 @@ public sealed class ProcessingBudgetTests
 
         await using var noAi = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "false", [Limit] = "10" });
         using var noAiClient = Client(noAi, OperatorKey);
+        await using (var scope = noAi.Services.CreateAsyncScope())
+            scope.ServiceProvider.GetService<IInferencesBroker>().Should().NotBeNull("every internal host reads the log whatever the switch");
+        // Nothing calls a model without shared AI, so the guard stays off though a limit is set and the log is there.
         (await DataAsync(await noAiClient.GetAsync("/api/processing/budget"))).GetProperty("state").GetString().Should().Be("off");
 
         var noAiVerb = await VerbAsync(noAi.Services, "budget");

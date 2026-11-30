@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
+using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
@@ -55,7 +56,9 @@ internal sealed class ProcessingBudget(
         var settings = options.Value;
         await using var scope = scopes.CreateAsyncScope();
 
-        if (scope.ServiceProvider.GetService<IInferencesBroker>() is not { } inferences)
+        // Without the runner (shared AI off) nothing calls a model, so the guard stays off though the host reads the log.
+        if (scope.ServiceProvider.GetService<IAiRunner>() is null
+            || scope.ServiceProvider.GetService<IInferencesBroker>() is not { } inferences)
             return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Off, ProjectedMicroUsd = null };
 
         var to = now.AddSeconds(1);

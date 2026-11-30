@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
+using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
@@ -127,6 +128,18 @@ public sealed class ProcessingBudgetTests
 
         reading.State.Should().Be(BudgetState.Off);
         reading.SpentMicroUsd.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Read_ShouldBeOff_WhenTheHostComposesTheLogButNoRunner()
+    {
+        var log = new FakeLog(Totals("post-tags", "anthropic", "claude-haiku-5-5", 1, 700));
+        using var host = Build(log, options => options.LimitUsd = 10m, runner: false);
+
+        var reading = await host.Budget.ReadAsync();
+
+        reading.State.Should().Be(BudgetState.Off, "with shared AI off nothing calls a model, so nothing needs guarding");
+        log.Queries.Should().BeEmpty();
     }
 
     [Theory]
@@ -275,12 +288,17 @@ public sealed class ProcessingBudgetTests
         UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
     };
 
-    private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null)
+    /// <summary>Builds the guard; a given log comes with a runner (shared AI on) unless <paramref name="runner"/> is false.</summary>
+    private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true)
     {
         var clock = new TestClock(Start);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         if (log is not null)
+        {
             services.AddScoped<IInferencesBroker>(_ => log);
+            if (runner)
+                services.AddSingleton<IAiRunner, StubRunner>();
+        }
         services.AddScfdProcessingBudget().Configure(options => configure?.Invoke(options));
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new Host(provider, clock);
@@ -303,6 +321,12 @@ public sealed class ProcessingBudgetTests
         internal void Advance(TimeSpan by) => current += by;
 
         internal void SetUtcNow(DateTimeOffset value) => current = value;
+    }
+
+    private sealed class StubRunner : IAiRunner
+    {
+        public Task<Result<AiRunModel>> RunAsync(AiRunRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeLog(params InferenceTotals[] totals) : IInferencesBroker

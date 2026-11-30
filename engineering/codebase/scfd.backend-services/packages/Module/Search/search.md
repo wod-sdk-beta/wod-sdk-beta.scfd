@@ -109,7 +109,9 @@ To enable AI search,
 set `Scfd:Processing:Ai:Enabled` and `Scfd:Search:AnswersEnabled` to true. The host seeds the
 `harvest-search-rank` and `harvest-search-answer` use cases if missing. `Scfd:Search:AnswerModel` sets their
 initial route and defaults to Haiku. The shared AI registry owns the prompts and routes. The inference log
-keeps usage and scope with output retention disabled. The existing processing budget applies.
+keeps usage and scope with output retention disabled. The existing processing budget applies. The `ai` schema has
+one owner, `Scfd.Api`: this host applies and checks the `ai` set as that host's instance (`Migrations:OwnerInstance`,
+else `Scfd.Api@{DEPLOY_ENVIRONMENT}`, `@local` when not deployed), so either host may boot first on one database.
 
 Enable embeddings for the container and set `Scfd:Search:EmbeddingModel` to a configured
 `<provider>/<model>` under `Ai:Providers`. The source host uses OpenAI-compatible embedding providers.
