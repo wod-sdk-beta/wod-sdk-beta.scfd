@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -14,7 +15,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Ports ListingShelf's OLX extraction into pure SCFD reading and source-aware availability evidence.</summary>
-public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy
+public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy, IChallengeDetector
 {
     private const string ParserVersion = "olx-html@2";
     private static readonly string[] NativeFields =
@@ -192,6 +193,28 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
+    /// <inheritdoc />
+    /// <remarks>Reads OLX's own HTML only. OLX's access challenge (its title or challenge form) is a
+    /// <see cref="FetchOutcome.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    public ChallengeVerdict? Detect(ChallengeProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        if (!OlxUrls.IsHost(probe.FinalUri.IdnHost) || !MayBeChallenge(probe)) return null;
+
+        string? marker = ChallengeMarker(new HtmlParser().ParseDocument(probe.Body));
+
+        return marker is null ? null
+            : new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaFriction, DetectorKey = Key, Evidence = marker };
+    }
+
+    private static bool MayBeChallenge(ChallengeProbe probe)
+    {
+        bool html = probe.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true || probe.Body.TrimStart().StartsWith('<');
+
+        return html && (ChallengeTitle().IsMatch(probe.Body) || probe.Body.Contains("challenge-form", StringComparison.OrdinalIgnoreCase)
+            || probe.Body.Contains("cf-challenge-running", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static Result<CaptureReadResult> Discover(IDocument html, Uri basis)
     {
         IElement? grid = html.QuerySelector("[data-testid='listing-grid']");
@@ -256,10 +279,9 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             {
                 fields["price"] = match.Groups["amount"].Value.Replace(" ", string.Empty, StringComparison.Ordinal)
                     .Replace("\u00a0", string.Empty, StringComparison.Ordinal).Replace(',', '.');
-                string unit = match.Groups["currency"].Value.ToLowerInvariant();
-                if (unit is "usd" or "$") fields["priceCurrency"] = "USD";
-                else if (unit is "eur" or "€") fields["priceCurrency"] = "EUR";
-                else if (unit.Length > 0) fields["priceCurrency"] = "UZS";
+                string unit = match.Groups["currency"].Value;
+                // The shared listing map reads codes, signs and conventional units; any other OLX unit is a som spelling.
+                if (unit.Length > 0) fields["priceCurrency"] = WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(unit) ?? "UZS";
             }
         }
         bool explicitlyNotFree = native is { } known && known.TryGetProperty("price", out JsonElement nativePrice)
@@ -340,7 +362,14 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
 
     private static bool Challenge(IDocument html)
     {
-        return ChallengeTitle().IsMatch(html.Title ?? string.Empty) || html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null;
+        return ChallengeMarker(html) is not null;
+    }
+
+    private static string? ChallengeMarker(IDocument html)
+    {
+        if (ChallengeTitle().IsMatch(html.Title ?? string.Empty)) return "challenge_title";
+
+        return html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null ? "challenge_element" : null;
     }
 
     private static Dictionary<string, string> Attributes(IDocument html)
@@ -472,7 +501,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     private static partial Regex ChallengeTitle();
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex OffsetTimestamp();
-    [GeneratedRegex(@"^\s*(?<amount>\d+(?:[ \u00a0]\d{3})*(?:[.,]\d{1,2})?)\s*(?<currency>USD|UZS|EUR|\$|€|so['‘’ʻ`]?m|сўм|сум)?(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*(?<amount>\d+(?:[ \u00a0]\d{3})*(?:[.,]\d{1,2})?)\s*(?<currency>USD|UZS|EUR|\$|€|so['‘’ʻ`]?m|сўм|сум|[уy]\.?\s?[еe]\.?|uye|ue)?(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VisiblePrice();
     [GeneratedRegex(@"договорн|келиш|kelish|negotiab|обмен|ayirboshlash", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Negotiation();

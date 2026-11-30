@@ -7,6 +7,7 @@ using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -17,7 +18,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 /// <summary>Ports ListingShelf's Domtut extraction into pure SCFD reading and source-aware availability evidence.</summary>
 /// <remarks>A Domtut listing is a residential-complex page under <c>/nedvizhimost/{slug}</c>. Its key is the numeric post
 /// ID the page carries, not the slug, so a renamed slug keeps the post.</remarks>
-public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy
+public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IChallengeDetector
 {
     private const string ParserVersion = "domtut-html@1";
 
@@ -90,7 +91,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             ?? Amount(block?.QuerySelector("meta[itemprop='lowPrice']")?.GetAttribute("content"))
             ?? Amount(block?.QuerySelector("meta[itemprop='price']")?.GetAttribute("content"))
             ?? Amount(Text(originalOffer, "lowPrice")) ?? Amount(Text(originalOffer, "price"));
-        string? currency = Currency(NonEmpty(main?.QuerySelector(".price_postfix")))
+        string? currency = WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(NonEmpty(main?.QuerySelector(".price_postfix")))
             ?? Code(block?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content")) ?? Code(Text(originalOffer, "priceCurrency"));
         bool from = main?.QuerySelector(".price-from") is not null || priceText?.StartsWith("от ", StringComparison.OrdinalIgnoreCase) == true;
         string? perMeter = block?.Children.Where(child => child.LocalName == "span").Select(child => Clean(child.TextContent))
@@ -234,6 +235,28 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
+    /// <inheritdoc />
+    /// <remarks>Reads Domtut's own HTML only. A Domtut challenge page (its title or challenge form) is a
+    /// <see cref="FetchOutcome.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    public ChallengeVerdict? Detect(ChallengeProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        if (!DomtutUrls.IsHost(probe.FinalUri.IdnHost) || !MayBeChallenge(probe)) return null;
+
+        string? marker = ChallengeMarker(new HtmlParser().ParseDocument(probe.Body));
+
+        return marker is null ? null
+            : new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = marker };
+    }
+
+    private static bool MayBeChallenge(ChallengeProbe probe)
+    {
+        bool html = probe.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true || probe.Body.TrimStart().StartsWith('<');
+
+        return html && (ChallengeTitle().IsMatch(probe.Body) || probe.Body.Contains("challenge-form", StringComparison.OrdinalIgnoreCase)
+            || probe.Body.Contains("cf-challenge-running", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static Result<CaptureReadResult> Discover(IDocument html, Uri basis)
     {
         bool empty = html.QuerySelector(".property-list .no-results, .property-list .empty-results, .catalog-list .no-results, .catalog-list .empty-results") is not null;
@@ -284,7 +307,14 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
 
     private static bool Challenge(IDocument html)
     {
-        return ChallengeTitle().IsMatch(html.Title ?? string.Empty) || html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null;
+        return ChallengeMarker(html) is not null;
+    }
+
+    private static string? ChallengeMarker(IDocument html)
+    {
+        if (ChallengeTitle().IsMatch(html.Title ?? string.Empty)) return "challenge_title";
+
+        return html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null ? "challenge_element" : null;
     }
 
     /// <summary>Moves Vue <c>template</c> contents into the document: Domtut hides most listing specs inside them.</summary>
@@ -402,17 +432,6 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         string digits = Space().Replace(raw ?? string.Empty, string.Empty).Replace(',', '.');
         return PlainAmount().IsMatch(digits) && decimal.TryParse(digits, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value) && value > 0
             ? digits : null;
-    }
-
-    private static string? Currency(string? unit)
-    {
-        return unit?.ToLowerInvariant().Trim('.', ' ') switch
-        {
-            "сум" or "сўм" or "so'm" or "so‘m" or "so’m" or "soʻm" or "som" or "uzs" => "UZS",
-            "$" or "usd" or "у.е" or "y.e" => "USD",
-            "€" or "eur" => "EUR",
-            _ => null,
-        };
     }
 
     private static string? Code(string? value)

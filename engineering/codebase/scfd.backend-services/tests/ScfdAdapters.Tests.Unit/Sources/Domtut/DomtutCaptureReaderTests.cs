@@ -4,6 +4,8 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -270,6 +272,46 @@ public sealed class DomtutCaptureReaderTests
         result!.Signal.Should().Be(LinkSignal.StrongNegative);
         result.Reason.Should().Be("direct_" + status);
         result.HttpStatus.Should().Be(status);
+    }
+
+    private static ChallengeProbe Probe(string html, string url = Detail, string contentType = "text/html") => new()
+    {
+        RequestUri = new Uri(url), FinalUri = new Uri(url), StatusCode = 200, ContentType = contentType, Body = html,
+    };
+
+    [Theory]
+    [InlineData("<html><head><title>Access denied</title></head></html>", "challenge_title")]
+    [InlineData("<html><body><form id='challenge-form'></form></body></html>", "challenge_element")]
+    public void Detect_ShouldReportDomtutChallengePagesAsChallenges(string html, string evidence)
+    {
+        ChallengeVerdict? verdict = new DomtutCaptureReader().Detect(Probe(html));
+
+        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict.Kind.Should().Be(ChallengeKind.CaptchaOther);
+        verdict.DetectorKey.Should().Be("domtut-uz");
+        verdict.Evidence.Should().Be(evidence);
+    }
+
+    [Fact]
+    public void Detect_ShouldPassOrdinaryPagesAndOtherHosts()
+    {
+        var reader = new DomtutCaptureReader();
+
+        reader.Detect(Probe(DomtutPages.Detail)).Should().BeNull();
+        reader.Detect(Probe("<title>Access denied</title>", "https://example.com/nedvizhimost/x")).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("у.е.", "USD")]
+    [InlineData("у. е.", "USD")]
+    [InlineData("сум", "UZS")]
+    public async Task Read_ShouldReadTheShownCurrency_ConventionalUnitsIncluded(string postfix, string currency)
+    {
+        string html = DomtutPages.Detail.Replace("<span class=\"price_postfix\">сум</span> <span class=\"warning-actual-price",
+            $"<span class=\"price_postfix\">{postfix}</span> <span class=\"warning-actual-price", StringComparison.Ordinal);
+        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(html))).Captures.Single();
+
+        capture.Structured[0].GetProperty("offers").GetProperty("priceCurrency").GetString().Should().Be(currency);
     }
 
     [Fact]

@@ -10,7 +10,10 @@ The key is the page's numeric post ID (`.property[data-id]`), so a renamed slug 
 description, the published "from" price and currency, per-m² price, developer, address and district, coordinates,
 specs, layouts, labels and photos (full `property/` photos over `thumbs/` twins). Original fields use `domtut.ad.v1`.
 Domtut states no publication time. `/filter/` searches, rent included, are JavaScript shells and are not fetched.
+Its price units read through the shared listing currency map, so `у.е.` is USD.
 
 Direct 404/410 responses, a non-published post status and a not-found page at the requested listing feed the
 disappearance policy. Removed listings redirect to `/404`, which robots.txt disallows, so such a redirect stays
-inconclusive; so do unknown layouts, challenges and unrelated redirects. No contact-reveal endpoint is used.
+inconclusive; so do unknown layouts, challenges and unrelated redirects. No contact-reveal endpoint is used. The reader is
+also the source's `IChallengeDetector`, joined to the fetch's chain by `AddScfdWebBroker`: a Domtut challenge page pauses
+the host as a challenge, a 200 included.

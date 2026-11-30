@@ -1,9 +1,14 @@
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -353,6 +358,68 @@ public sealed class OlxCaptureReaderTests
 
         result!.Reason.Should().Be("direct_" + status);
         result.HttpStatus.Should().Be(status);
+    }
+
+    private static ChallengeProbe Probe(string html, string url = Ad, string contentType = "text/html") => new()
+    {
+        RequestUri = new Uri(url), FinalUri = new Uri(url), StatusCode = 200, ContentType = contentType, Body = html,
+    };
+
+    [Theory]
+    [InlineData("<html><head><title>Access denied</title></head></html>", "challenge_title")]
+    [InlineData("<title>Just a moment...</title><form id='challenge-form'></form>", "challenge_title")]
+    [InlineData("<html><body><form action='/captcha/verify'></form></body></html>", "challenge_element")]
+    [InlineData("<html><body><div id='cf-challenge-running'></div></body></html>", "challenge_element")]
+    public void Detect_ShouldReportOlxChallengePagesAsChallenges(string html, string evidence)
+    {
+        ChallengeVerdict? verdict = new OlxCaptureReader().Detect(Probe(html));
+
+        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict.Kind.Should().Be(ChallengeKind.CaptchaFriction);
+        verdict.DetectorKey.Should().Be("olx-uz");
+        verdict.Evidence.Should().Be(evidence);
+    }
+
+    [Fact]
+    public void Detect_ShouldPassOrdinaryPagesOtherHostsAndNonHtml()
+    {
+        var reader = new OlxCaptureReader();
+
+        reader.Detect(Probe(Visible() + Product())).Should().BeNull();
+        reader.Detect(Probe("<title>Access denied</title>", "https://example.com/d/obyavlenie/desk-IDAb12.html")).Should().BeNull();
+        reader.Detect(Probe("{\"title\":\"Access denied\"}", contentType: "application/json")).Should().BeNull();
+    }
+
+    [Fact]
+    public void AddScfdWebBroker_ShouldPauseOnAnOlxChallengeThatTheGenericDetectorPasses()
+    {
+        var services = new ServiceCollection();
+        services.AddSourceCollection();
+        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+        using var provider = services.BuildServiceProvider();
+        ChallengeProbe probe = Probe("<html><head><title>Access denied</title></head></html>");
+
+        new GenericChallengeDetector(TimeProvider.System).Detect(probe).Should().BeNull();
+        ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(probe);
+        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict.DetectorKey.Should().Be("olx-uz");
+    }
+
+    [Theory]
+    [InlineData("350 у.е.", "USD")]
+    [InlineData("350 у. е.", "USD")]
+    [InlineData("350 y.e.", "USD")]
+    [InlineData("350 UE", "USD")]
+    [InlineData("350 сум", "UZS")]
+    [InlineData("350 USD", "USD")]
+    public async Task Read_ShouldReadTheShownPriceCurrency_ConventionalUnitsIncluded(string shown, string currency)
+    {
+        string html = Visible().Replace("700 USD", shown, StringComparison.Ordinal);
+        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        JsonElement offer = capture.Structured[0].GetProperty("offers");
+
+        offer.GetProperty("price").GetString().Should().Be("350");
+        offer.GetProperty("priceCurrency").GetString().Should().Be(currency);
     }
 
     [Fact]
