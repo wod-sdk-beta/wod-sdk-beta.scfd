@@ -71,14 +71,16 @@ Return one JSON object with decision and entityId. Use "link" only with the exac
   prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` only attaches.
   An estimated date never overrides a stated one.
 - **Cadence**: from two or more stated starts — ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, else
-  irregular — with a confidence; one `predicted` occurrence follows the last real one and is replaced when a real one
-  arrives.
+  irregular — with a confidence; one `predicted` occurrence follows the last real one, on or after today: when the next
+  run's date passes without a post, the prediction moves one period on, and an event two runs overdue predicts nothing.
+  The worker re-checks predictions once a day; a real run replaces the prediction.
 - **Listings**: the same post or the same `(source_id, external_key)` is an `update`. Otherwise item identity scores the
   ad — offer type, category path, city, district, and from the answer's `item` the rooms, `areaM2.total` within 5%,
   floor, floors, building and `yearBuilt`, then the price band — and the same author adds to it (`ListingIdentity`;
   `extract-listing@2` has no brand, model or year, `extraction.md`); the listing's stored facts keep the same `item`
   paths. The same author's ad is an `update`; another author's is an `announcement` with its own offer (author kind,
-  price, link, source, first seen). `facts.priceSpread` keeps each author's latest price per currency and period.
+  price, link, source, first seen). `facts.priceSpread` keeps each author's latest price per currency and period: the
+  offer the author updated last.
 - **Unsure**: a best match under `MinMatchConfidence`, or two too close to call, binds nothing and records a flag with
   the candidate for review; a false merge is worse than a duplicate. `entities report` counts the open flags.
 - **Keep-apart**: a split pair is never merged, and resolution never binds a post to an entity kept apart from the one

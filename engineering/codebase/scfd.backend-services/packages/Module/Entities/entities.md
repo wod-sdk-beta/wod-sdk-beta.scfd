@@ -18,9 +18,12 @@ never writes the post and never calls a model.
   (`EntityReadStore`) page it on `(tx, id)` below the snapshot horizon; cursors (`EntityCursors`) bind to their container
   or entity. Subscription delivery never reads it.
 - Queue: `PostExtractionStore.WriteAsync` queues `entity-resolve` for the answer's content in its own transaction when
-  `Scfd:Entities:Enabled` is set (`EntityGate`), carrying a re-run's `run_id` so its status follows the resolution; `entities backfill` queues answered posts with neither a relation
-  nor a flag. The worker re-checks the post and its hash, resolves under the container's advisory lock
-  (`entities:{container}`) and drops a row whose post moved on.
+  `Scfd:Entities:Enabled` is set (`EntityGate`), carrying a re-run's `run_id` so its status follows the resolution; a
+  re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
+  moves on. `entities backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
+  and its hash, resolves under the container's advisory lock (`entities:{container}`) and drops a row whose post moved
+  on; it settles a row only while its own lease and the claimed `queued_at` still hold it, so a row re-queued or
+  re-claimed meanwhile stays for the next claim.
 - Names (`EntityNames`): `name_key` is the sorted Latin words of a name, Cyrillic transliterated to Uzbek Latin,
   apostrophes dropped, years, numbers, ordinals and stopwords removed, and a small glossary of event and place words
   mapped to English. `aliases` keep the sources' names; `alias_keys` their keys. Places compare by `PlaceKey` stems.
@@ -30,13 +33,16 @@ never writes the post and never calls a model.
   confirms occurrences (a predicted one turns real), `update` applies `changes` (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only
   attach. An estimated date never overrides a stated one.
-- Cadence (`EntityCadence`): from two or more stated starts; one `predicted` occurrence after the last real one while
-  the cadence's confidence reaches `Cadence:PredictMinConfidence`, replaced when a real run arrives.
+- Cadence (`EntityCadence`): from two or more stated starts; one `predicted` occurrence while the cadence's confidence
+  reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once that date has passed,
+  and none once both have passed. A real run replaces it. Resolution and merge recompute it, and the worker re-checks
+  stored predictions once a UTC day (`EntityBroker.RollPredictionsAsync`), appending `occurrence.predicted` or
+  `occurrence.removed`.
 - Listings: the same post or the same `(source_id, external_key)` is an `update` on its listing; otherwise
   `ListingIdentity` scores item identity, the same author (a hash of the post's author url, handle or name on its
   source) adding 0.2. The same author's ad is an `update`, another author's an `announcement`; each relation keeps its
   own `offer` (author kind and key, price, link, source, external key, first seen), and `facts.priceSpread` keeps each
-  author's latest price per currency and period.
+  author's latest price per currency and period, latest by the relation's last update.
 - Unsure (#9): a best candidate under `MinMatchConfidence`, or two within `AmbiguityMargin`, binds nothing and upserts a
   `scfd.entity_flags` row (`match`, `weak-match` or `ambiguous`, the candidate and its confidence); a name with no
   key flags `name` / `no-name`. A later binding of the post closes its flags.
