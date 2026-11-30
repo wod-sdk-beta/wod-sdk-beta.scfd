@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
@@ -23,21 +24,34 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
     public async ValueTask<AppResult<IReadOnlyList<PostModel>>> HandleAsync(ListPostsQuery message, CancellationToken ct)
     {
         var (containerId, limit, resolvedCaller) = message;
+        var (visible, readable) = await ScopeAsync(containerId, resolvedCaller, ct);
 
-        if (!await VisibleAsync(containerId, ct, resolvedCaller))
+        if (!visible)
             return AppResult<IReadOnlyList<PostModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
-        return (await posts.ListPostsAsync(containerId, limit, ct)).ToAppResult();
+        var read = await posts.ListPostsAsync(containerId, limit, ct);
+
+        return readable is not null && read is Result<IReadOnlyList<PostModel>>.Success { Value: var listed }
+            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Where(post => Shown(post, readable)).Select(post => Trim(post, readable)).ToArray())
+            : read.ToAppResult();
     }
 
     public async ValueTask<AppResult<PostModel>> HandleAsync(GetPostByIdQuery message, CancellationToken ct)
     {
         var (postId, containerId, resolvedCaller) = message;
+        var (visible, readable) = await ScopeAsync(containerId, resolvedCaller, ct);
 
-        if (!await VisibleAsync(containerId, ct, resolvedCaller))
+        if (!visible)
             return AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
-        return (await posts.GetPostAsync(containerId, postId, ct)).ToAppResult();
+        var read = await posts.GetPostAsync(containerId, postId, ct);
+
+        if (readable is null || read is not Result<PostModel>.Success { Value: var post })
+            return read.ToAppResult();
+
+        return Shown(post, readable)
+            ? AppResult<PostModel>.Ok(Trim(post, readable))
+            : AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
     }
 
     public async ValueTask<AppResult<CaptureSaveResult>> HandleAsync(SavePostCaptureCommand message, CancellationToken ct)
@@ -68,11 +82,29 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
         return (await posts.UnmergeAsync(containerId, mergeId, ct)).ToAppResult();
     }
 
-    private async Task<bool> VisibleAsync(Guid containerId, CancellationToken ct, Caller? resolvedCaller)
+    /// <summary>Reads whether the caller may see the container and, for a tenant reading the pool, the sources whose links it
+    /// may see; null means every source.</summary>
+    private async Task<(bool Visible, HashSet<Guid>? Readable)> ScopeAsync(Guid containerId, Caller? resolvedCaller, CancellationToken ct)
     {
-        Caller? caller = resolvedCaller;
+        if (resolvedCaller is not { } caller
+            || await registry.GetContainerAsync(containerId, ct) is not Result<ContainerModel>.Success { Value: var container }
+            || !caller.CanRead(container))
+            return (false, null);
+        if (caller.IsOperator || container.Kind != ContainerKind.Pool)
+            return (true, null);
 
-        return caller is not null && await registry.GetContainerAsync(containerId, ct) is Result<ContainerModel>.Success { Value: var container }
-            && caller.CanRead(container);
+        return await registry.ListSourcesAsync(containerId, ct) is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
+            ? (true, sources.Where(source => caller.CanRead(container, source)).Select(source => source.Id).ToHashSet())
+            : (false, null);
     }
+
+    /// <summary>Tells whether a post has a link from a readable source.</summary>
+    private static bool Shown(PostModel post, HashSet<Guid> readable) => post.Links.Any(link => readable.Contains(link.SourceId));
+
+    /// <summary>Keeps only a post's links and field sources from readable sources.</summary>
+    private static PostModel Trim(PostModel post, HashSet<Guid> readable) => post with
+    {
+        Links = post.Links.Where(link => readable.Contains(link.SourceId)).ToArray(),
+        FieldSources = post.FieldSources.Where(pair => readable.Contains(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value),
+    };
 }

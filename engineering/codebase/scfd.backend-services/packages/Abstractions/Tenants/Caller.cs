@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
@@ -17,6 +18,14 @@ public sealed record Caller(bool IsOperator, Guid? TenantId)
     /// <param name="container">The container.</param>
     public bool CanRead(ContainerModel container) =>
         IsOperator || container.Kind == ContainerKind.Pool || container.TenantId == TenantId;
+
+    /// <summary>Tells whether the caller may read a source: the operator any, a tenant the sources of its own containers and
+    /// the pool's sources marked <see cref="SourceModel.PoolShareable"/>; a source outside <paramref name="container"/> never.</summary>
+    /// <param name="container">The source's container.</param>
+    /// <param name="source">The source.</param>
+    public bool CanRead(ContainerModel container, SourceModel source) =>
+        source.ContainerId == container.Id && CanRead(container)
+        && (IsOperator || container.Kind != ContainerKind.Pool || source.PoolShareable);
 
     /// <summary>Tells whether the caller may declare in a container: the operator any, a tenant its private ones.</summary>
     /// <param name="container">The container.</param>

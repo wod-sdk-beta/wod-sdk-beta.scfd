@@ -44,7 +44,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         if (resolvedCaller is not { } caller
             || await registry.GetSourceAsync(sourceId, ct) is not Result<SourceModel>.Success { Value: var source }
             || await registry.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
+            || !caller.CanRead(container, source))
             return AppResult<SourceRunPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         return (await runs.ListBySourceAsync(sourceId, query, ct)).ToAppResult();
@@ -122,7 +122,11 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
             || await registry.GetContainerAsync(pipeline.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container })
             return false;
 
-        return write ? caller.CanWrite(container) : caller.CanRead(container);
+        if (write)
+            return caller.CanWrite(container);
+
+        return await registry.GetSourceAsync(pipeline.SourceId, ct) is Result<SourceModel>.Success { Value: var source }
+            && caller.CanRead(container, source);
     }
 
     public async ValueTask<AppResult<RunModel>> HandleAsync(StartPipelineRunCommand message, CancellationToken ct)

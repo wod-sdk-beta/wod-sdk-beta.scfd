@@ -32,7 +32,16 @@ internal sealed class SourceOverviewRequestHandler(ISourceOverviewBroker overvie
             || !caller.CanRead(container))
             return AppResult<IReadOnlyList<SourceOverviewModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
-        return (await overview.ListOverviewAsync(containerId, ct)).ToAppResult();
+        var read = await overview.ListOverviewAsync(containerId, ct);
+
+        if (caller.IsOperator || container.Kind != ContainerKind.Pool
+            || read is not Result<IReadOnlyList<SourceOverviewModel>>.Success { Value: var rows })
+            return read.ToAppResult();
+        if (await registry.ListSourcesAsync(containerId, ct) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
+            return AppResult<IReadOnlyList<SourceOverviewModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+
+        var readable = sources.Where(source => caller.CanRead(container, source)).Select(source => source.Id).ToHashSet();
+        return AppResult<IReadOnlyList<SourceOverviewModel>>.Ok(rows.Where(row => readable.Contains(row.SourceId)).ToArray());
     }
 
     public async ValueTask<AppResult<SourceSummaryModel>> HandleAsync(GetSourceSummaryQuery message, CancellationToken ct)
@@ -114,7 +123,7 @@ internal sealed class SourceOverviewRequestHandler(ISourceOverviewBroker overvie
             return AppErrorFactory.Unauthorized();
         if (await registry.GetSourceAsync(sourceId, ct) is not Result<SourceModel>.Success { Value: var source }
             || await registry.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
+            || !caller.CanRead(container, source))
             return RegistrationErrors.SourceNotFound(sourceId);
 
         return null;

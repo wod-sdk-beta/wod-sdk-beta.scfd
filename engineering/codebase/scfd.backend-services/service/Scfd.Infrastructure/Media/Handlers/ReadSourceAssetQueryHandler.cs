@@ -29,7 +29,7 @@ internal sealed class ReadSourceAssetQueryHandler(IRegistrationBroker registry, 
             || files is null
             || await registry.GetSourceAsync(query.SourceId, ct) is not Result<SourceModel>.Success { Value: var source }
             || await registry.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container)
+            || !caller.CanRead(container, source)
             || await assets.FindAsync(query.SourceId, query.AssetId, ct) is not { } asset)
         {
             return AppResult<SourceAssetDownload>.Fail(AppErrorFactory.NotFound());
