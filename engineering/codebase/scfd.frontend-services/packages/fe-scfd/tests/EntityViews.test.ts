@@ -1,4 +1,4 @@
-import { defineComponent, h, ref, type PropType } from 'vue';
+import { defineComponent, h, ref, shallowRef, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
@@ -251,22 +251,26 @@ describe('entity page', () => {
   it('shows the names, cadence and next run, then each year with its runs and its posts by role', async () => {
     const read = vi.fn(async () => ResultExtensions.ok(timeline));
     const page = vi.fn(async () => ResultExtensions.ok({ data: posts, next: 'n', hasMore: false }));
-    session = { containerId: ref('pool'), readEntity: read, readEntityPosts: page } as unknown as ScfdConsole;
+    session = {
+      containerId: ref('pool'),
+      pageTitle: shallowRef(),
+      readEntity: read,
+      readEntityPosts: page,
+    } as unknown as ScfdConsole;
     const wrapper = mount(EntityPanel, { props: { entityId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
 
     expect(read).toHaveBeenCalledWith('week', expect.any(AbortSignal));
     expect(page).toHaveBeenCalledWith('week', { limit: 200 }, expect.any(AbortSignal));
-    const head = wrapper.get('[aria-label="Entity"]');
-    expect(head.text()).toContain('Tashkent Fashion Week');
-    expect(head.text()).toContain('Ташкентская неделя моды · Toshkent moda haftaligi');
-    expect(head.text()).toContain('Every year');
-    expect(head.text()).toContain('86% sure');
-    expect(head.text()).toContain('21 Nov 2027 · predicted');
-    expect(head.text()).toContain('3 from 2 sources');
+    expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
+    const facts = wrapper.get('aside[aria-label="Entity facts"]');
+    expect(facts.text()).toContain('Ташкентская неделя моды · Toshkent moda haftaligi');
+    expect(facts.text()).toContain('Every year');
+    expect(facts.text()).toContain('86% sure');
+    expect(facts.text()).toContain('21 Nov 2027 · predicted');
+    expect(facts.text()).toContain('3 from 2 sources');
     expect(wrapper.findAll('section[aria-label]').map((section) => section.attributes('aria-label'))).toEqual([
-      'Entity',
       '2027',
       '2026',
       '2025',
@@ -289,6 +293,7 @@ describe('entity page', () => {
   it('says an entity another workspace holds is not found', async () => {
     session = {
       containerId: ref('pool'),
+      pageTitle: shallowRef(),
       readEntity: vi.fn(async () =>
         ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
       ),

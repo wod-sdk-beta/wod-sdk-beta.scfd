@@ -1,19 +1,38 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
-import { activeRun, needsAttention, runCounts, RunTones, WorkLabels } from './PipelineActivity';
+import SourceFilterPills from './SourceFilterPills.vue';
+import { isFailedRun } from './ConsoleFormat';
+import { activeRun, runCounts, runKindWords, RunTones, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
-import { clockOf, plural, statusWords } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { sourceFilterSummaryLabels } from './SourceHeadStyles';
+import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWords';
 
+/**
+ * Every section of the open workspace, one row each: its name and source, a chip per stage toned by that stage's own
+ * latest run, and the Last run cell. The Last run cell holds what shows at every width: the run in flight, the
+ * section's state, an auto-off with its reason and its run, and how the run history read (loading, failed with a
+ * retry, stale). A section needs attention when a stage's latest run, or its newest run of any kind, needs an
+ * operator's eye by the console's one rule (`isFailedRun`), or when its schedules turned off after failed runs.
+ *
+ * The filters sit in one strip: the search, the pill group, then the `N of M` summary that clears them.
+ */
+defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
 const search = ref('');
 const filter = ref<'all' | 'active' | 'attention'>('all');
+const retrying = ref(new Set<string>());
 const canRead = computed(() => session.can('pipelines:read'));
 const workKinds = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const;
+
+/** When a run last moved: its end, else its start, else its queueing. @internal */
+const movedAt = (run: RunModel) => run.finishedAtUtc ?? run.startedAtUtc ?? run.queuedAtUtc;
 
 const pipelines = computed(() => {
   const byPipeline = new Map<string, RunModel[]>();
@@ -26,15 +45,34 @@ const pipelines = computed(() => {
     .map((pipeline) => {
       const runs = byPipeline.get(pipeline.id) ?? [];
       const active = activeRun(runs);
-      const last = runs[0];
+      const label = session.pipelineLabel(pipeline);
+      const stages = workKinds.map((kind) => {
+        const run = runs.find((item) => item.kind === kind);
+        const at = run ? movedAt(run) : undefined;
+        return {
+          kind,
+          run,
+          at,
+          name: `Open ${WorkLabels[kind]} pipeline for ${label}${run ? `: ${statusWords(run.status)} ${agoOf(at)}` : ''}`,
+        };
+      });
       return {
         pipeline,
         source: session.sourceName(pipeline.sourceId),
-        label: session.pipelineLabel(pipeline),
+        label,
         active,
-        run: active ?? last,
-        attention: needsAttention(last) || !!pipeline.autoOff,
-        autoOff: pipeline.autoOff ? autoOffWords(pipeline.autoOff) : undefined,
+        stages,
+        hasRuns: runs.length > 0,
+        read: session.runStateOf(pipeline.id),
+        attention:
+          [runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) || !!pipeline.autoOff,
+        autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
+        state:
+          pipeline.state === 'active'
+            ? undefined
+            : pipeline.state === 'pendingApproval'
+              ? 'pending approval'
+              : pipeline.state,
         next: pipeline.state === 'active' ? nextAutomaticSchedule(pipeline.schedules) : undefined,
       };
     })
@@ -47,14 +85,28 @@ const pipelines = computed(() => {
     );
 });
 
-const filters = computed(
-  () =>
-    [
-      { key: 'all', label: 'All', count: pipelines.value.length },
-      { key: 'active', label: 'In flight', count: pipelines.value.filter((row) => row.active).length },
-      { key: 'attention', label: 'Needs attention', count: pipelines.value.filter((row) => row.attention).length },
-    ] as const,
-);
+const filters = computed(() => [
+  { value: 'all', label: 'All', count: pipelines.value.length, icon: 'all' as const },
+  {
+    value: 'active',
+    label: 'In flight',
+    count: pipelines.value.filter((row) => row.active).length,
+    icon: 'history' as const,
+  },
+  {
+    value: 'attention',
+    label: 'Needs attention',
+    count: pipelines.value.filter((row) => row.attention).length,
+    icon: 'attention' as const,
+  },
+]);
+const filterModel = computed({
+  get: () => [filter.value] as readonly string[],
+  set: (values) => {
+    const value = values[0];
+    filter.value = value === 'active' || value === 'attention' ? value : 'all';
+  },
+});
 
 const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
@@ -65,38 +117,58 @@ const visible = computed(() => {
       `${row.source} ${row.label} ${row.pipeline.name ?? ''}`.toLocaleLowerCase().includes(query),
   );
 });
+const isFiltered = computed(() => search.value.trim() !== '' || filter.value !== 'all');
+
+/** Empties the search and goes back to every section. */
+function clearAll() {
+  search.value = '';
+  filter.value = 'all';
+}
+
+/** Reads one section's run history again; the button stays off while that read runs. */
+async function retry(pipelineId: string) {
+  retrying.value = new Set([...retrying.value, pipelineId]);
+  try {
+    await session.retryRuns([pipelineId]);
+  } finally {
+    const next = new Set(retrying.value);
+    next.delete(pipelineId);
+    retrying.value = next;
+  }
+}
 </script>
 
 <template>
-  <section class="grid min-w-0 gap-4" aria-label="Pipelines">
+  <section class="@container/filters grid min-w-0 gap-4" aria-label="Pipelines">
     <p v-if="!canRead" class="text-sm text-muted-foreground">This session cannot read pipelines.</p>
     <p v-else-if="!session.loaded.value" class="text-sm text-muted-foreground" role="status">Loading pipelines…</p>
     <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">
       This workspace has no registered pipelines.
     </p>
     <template v-else>
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="min-w-48 flex-1">
-          <span class="sr-only">Search pipelines</span>
-          <input
+      <div class="flex min-w-0 flex-wrap items-center gap-2.5" v-bind="{ 'data-pipelines-filters': '' }">
+        <div class="min-w-[min(100%,12rem)] flex-1">
+          <SearchInput
             v-model="search"
-            class="w-full rounded-lg border border-border-strong bg-background px-4 py-2.5 text-sm"
-            type="search"
             placeholder="Search sources and sections"
+            v-bind="{ 'aria-label': 'Search pipelines' }"
+            class="[&>input]:rounded-full [&>button]:rounded-full"
+            is-clearable
           />
-        </label>
-        <button
-          v-for="item in filters"
-          :key="item.key"
-          type="button"
-          :aria-pressed="filter === item.key"
-          class="rounded-full border border-border px-3.5 py-2 text-sm font-medium hover:bg-muted"
-          :class="{ 'border-primary/30 bg-primary/15 text-primary': filter === item.key }"
-          @click="filter = item.key"
-        >
-          {{ item.label }}
-          <span class="ml-1 tabular-nums">{{ item.count }}</span>
-        </button>
+        </div>
+        <div class="min-w-0 max-w-full">
+          <SourceFilterPills v-model="filterModel" label="Filter sections" :items="filters" is-single />
+        </div>
+        <div class="ms-auto flex shrink-0 items-center">
+          <FilterSummary
+            :matched="visible.length"
+            :total="pipelines.length"
+            :is-filtered="isFiltered"
+            :labels="sourceFilterSummaryLabels"
+            :has-filters="false"
+            @clear="clearAll"
+          />
+        </div>
       </div>
       <p v-if="!visible.length" class="text-sm text-muted-foreground" role="status">
         No pipelines match these filters.
@@ -111,7 +183,12 @@ const visible = computed(() => {
             </tr>
           </thead>
           <tbody class="divide-y divide-border">
-            <tr v-for="row in visible" :key="row.pipeline.id" class="align-middle hover:bg-muted/30">
+            <tr
+              v-for="row in visible"
+              :key="row.pipeline.id"
+              class="align-top hover:bg-muted/30"
+              v-bind="{ 'data-pipeline-row': row.pipeline.id }"
+            >
               <td class="px-4 py-3 sm:px-5">
                 <ConsoleLink
                   :to="{ kind: 'pipeline', id: row.pipeline.id }"
@@ -121,44 +198,102 @@ const visible = computed(() => {
                   {{ row.label }}
                 </ConsoleLink>
                 <div class="mt-0.5 break-words text-muted-foreground">{{ row.source }}</div>
-                <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium">
+                <div class="mt-2 flex flex-wrap gap-1.5">
                   <ConsoleLink
-                    v-for="stage in workKinds"
-                    :key="stage"
-                    :to="{ kind: 'pipeline', id: row.pipeline.id, stage }"
-                    v-bind="{ 'aria-label': `Open ${WorkLabels[stage]} pipeline for ${row.label}` }"
-                    class="text-primary hover:underline"
+                    v-for="stage in row.stages"
+                    :key="stage.kind"
+                    :to="{ kind: 'pipeline', id: row.pipeline.id, stage: stage.kind }"
+                    v-bind="{
+                      'aria-label': stage.name,
+                      title: stage.run
+                        ? `${WorkLabels[stage.kind]} · ${statusWords(stage.run.status)} · ${dateTimeOf(stage.at)}`
+                        : WorkLabels[stage.kind],
+                      'data-stage-chip': stage.kind,
+                    }"
+                    class="inline-flex max-w-full rounded-full hover:opacity-80"
                     :class="['relative', CoarseHitArea.After]"
                   >
-                    {{ WorkLabels[stage] }}
+                    <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : 'dashed'" wrap>
+                      {{ runKindWords(stage.kind) }}
+                      <span v-if="stage.at" class="font-normal">· {{ shortAgeOf(stage.at) }}</span>
+                    </CollectionPill>
                   </ConsoleLink>
                 </div>
               </td>
               <td class="px-4 py-3 sm:px-5">
-                <div v-if="row.run" class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span class="font-medium">{{ WorkLabels[row.run.kind] }}</span>
-                  <CollectionPill :tone="RunTones[row.run.status]">
-                    {{ statusWords(row.run.status) }}
-                  </CollectionPill>
+                <div class="grid min-w-0 gap-1.5">
+                  <div v-if="row.state || row.read === 'stale'" class="flex flex-wrap gap-1.5">
+                    <CollectionPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.state }">
+                      {{ row.state }}
+                    </CollectionPill>
+                    <CollectionPill
+                      v-if="row.read === 'stale'"
+                      tone="warning"
+                      v-bind="{
+                        title: 'The latest read of these runs failed; the last ones read stay.',
+                        'data-runs-stale': '',
+                      }"
+                    >
+                      stale
+                    </CollectionPill>
+                  </div>
+                  <div v-if="row.active">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="font-medium">{{ WorkLabels[row.active.kind] }}</span>
+                      <CollectionPill :tone="RunTones[row.active.status]">
+                        {{ statusWords(row.active.status) }}
+                      </CollectionPill>
+                    </div>
+                    <p class="mt-0.5 break-words text-xs text-muted-foreground">
+                      {{ runCounts(row.active) }} · {{ clockOf(row.active.queuedAtUtc) }}
+                    </p>
+                  </div>
+                  <div v-if="row.autoOff" class="text-xs" v-bind="{ 'data-auto-off': '' }">
+                    <p class="font-medium text-warning-soft-foreground">{{ row.autoOff.words }}</p>
+                    <p class="break-words text-muted-foreground">
+                      {{ row.autoOff.detail }} ·
+                      <ConsoleLink
+                        :to="{ kind: 'pipeline', id: row.pipeline.id, run: row.autoOff.runId }"
+                        v-bind="{ 'aria-label': `Open the run that turned ${row.label} off` }"
+                        class="text-primary hover:underline"
+                        :class="['relative', CoarseHitArea.After]"
+                      >
+                        the run
+                      </ConsoleLink>
+                    </p>
+                  </div>
+                  <div v-if="row.read === 'loading'" class="py-0.5" v-bind="{ 'data-runs-loading': '' }">
+                    <span
+                      class="block h-4 w-32 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none"
+                      aria-hidden="true"
+                    ></span>
+                    <span class="sr-only">Loading runs…</span>
+                  </div>
+                  <div
+                    v-else-if="row.read === 'unavailable'"
+                    class="flex flex-wrap items-center gap-2"
+                    v-bind="{ 'data-runs-unavailable': '' }"
+                  >
+                    <span class="text-muted-foreground">Runs could not be read</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      :is-disabled="retrying.has(row.pipeline.id)"
+                      v-bind="{ 'aria-label': `Retry the runs of ${row.label}` }"
+                      @click="retry(row.pipeline.id)"
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                  <span v-else-if="!row.hasRuns" class="text-muted-foreground">No runs yet</span>
+                  <span v-else-if="!row.active && !row.autoOff && !row.state" class="text-muted-foreground">
+                    Nothing in flight
+                  </span>
                 </div>
-                <p v-if="row.run" class="mt-0.5 break-words text-xs text-muted-foreground">
-                  {{ runCounts(row.run) }} · {{ clockOf(row.run.queuedAtUtc) }}
-                </p>
-                <span v-else class="text-muted-foreground">No runs yet</span>
               </td>
               <td class="hidden px-5 py-3 md:table-cell">
                 <div v-if="row.next" class="font-medium">
                   {{ WorkLabels[row.next.kind] }} · {{ clockOf(row.next.nextDueAtUtc) }}
-                </div>
-                <div v-else-if="row.pipeline.state !== 'active'" class="capitalize text-muted-foreground">
-                  {{ row.pipeline.state === 'pendingApproval' ? 'Pending approval' : row.pipeline.state }}
-                </div>
-                <div
-                  v-else-if="row.autoOff"
-                  :title="row.autoOff.detail"
-                  class="font-medium text-warning-soft-foreground"
-                >
-                  {{ row.autoOff.words }}
                 </div>
                 <div v-else class="text-muted-foreground">—</div>
               </td>
@@ -166,9 +301,6 @@ const visible = computed(() => {
           </tbody>
         </table>
       </div>
-      <p v-if="visible.length && visible.length !== pipelines.length" class="text-xs text-muted-foreground">
-        {{ plural(visible.length, 'matching pipeline') }}
-      </p>
     </template>
   </section>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { SourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -60,37 +61,35 @@ async function change(value: string, on: boolean) {
 </script>
 
 <template>
-  <section
-    class="min-w-0 rounded-2xl border border-border bg-card"
-    :aria-labelledby="headingId"
-    v-bind="{ 'data-overview-panel': 'categories' }"
-  >
-    <h2 :id="headingId" class="px-4 pt-5 pb-3 text-lg font-semibold sm:px-6">{{ CategoryWords.Heading }}</h2>
-    <div class="px-4 pb-5 sm:px-6">
-      <ToggleTileGrid
-        v-if="options.length"
-        :options="options"
-        :model-value="selected"
-        :pending-values="pendingValues"
-        :is-disabled="isDisabled"
-        v-bind="{ 'aria-labelledby': headingId }"
-        @toggle="(value: string, on: boolean) => void change(value, on)"
-      />
-      <div
-        v-else-if="capabilityError"
-        class="flex flex-wrap items-center gap-3 text-sm"
-        role="status"
-        v-bind="{ 'data-categories-failed': '' }"
-      >
-        <p>{{ CategoryWords.Failed }}</p>
-        <Button variant="outline" size="sm" @click="session.retryCapabilities(props.source.sourceId)">
-          {{ CategoryWords.Retry }}
-        </Button>
+  <section class="min-w-0" :aria-labelledby="headingId" v-bind="{ 'data-overview-panel': 'categories' }">
+    <Card padding="xl" class="min-w-0">
+      <h2 :id="headingId" class="text-lg font-semibold">{{ CategoryWords.Heading }}</h2>
+      <div class="mt-3">
+        <ToggleTileGrid
+          v-if="options.length"
+          :options="options"
+          :model-value="selected"
+          :pending-values="pendingValues"
+          :is-disabled="isDisabled"
+          v-bind="{ 'aria-labelledby': headingId }"
+          @toggle="(value: string, on: boolean) => void change(value, on)"
+        />
+        <div
+          v-else-if="capabilityError"
+          class="flex flex-wrap items-center gap-3 text-sm"
+          role="status"
+          v-bind="{ 'data-categories-failed': '' }"
+        >
+          <p>{{ CategoryWords.Failed }}</p>
+          <Button variant="outline" size="sm" @click="session.retryCapabilities(props.source.sourceId)">
+            {{ CategoryWords.Retry }}
+          </Button>
+        </div>
+        <p v-else class="text-sm text-muted-foreground" role="status">
+          {{ metadata ? CategoryWords.None : CategoryWords.Reading }}
+        </p>
+        <p v-if="options.length && pauseReason" class="mt-3 text-xs text-muted-foreground">{{ pauseReason }}</p>
       </div>
-      <p v-else class="text-sm text-muted-foreground" role="status">
-        {{ metadata ? CategoryWords.None : CategoryWords.Reading }}
-      </p>
-      <p v-if="options.length && pauseReason" class="mt-3 text-xs text-muted-foreground">{{ pauseReason }}</p>
-    </div>
+    </Card>
   </section>
 </template>

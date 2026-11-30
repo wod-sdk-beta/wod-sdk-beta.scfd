@@ -7,7 +7,8 @@ import { useScfdConsole } from './ScfdConsole';
 
 /**
  * The signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form for a console that
- * owns its connection. It shows while the session connects, too.
+ * owns its connection. It shows while the session connects, too; a managed connection that failed for a reason other
+ * than access offers **Retry**.
  */
 defineOptions({ name: 'ScfdConnectPanel' });
 const props = defineProps<{
@@ -16,7 +17,8 @@ const props = defineProps<{
   /** Why the console is not connected, from the embedding app. */
   connectionMessage?: string;
 }>();
-const { connecting, connectionManaged, hasConnectionStorage, pending, failure, connect } = useScfdConsole();
+const { connecting, connectFailed, connectionManaged, hasConnectionStorage, pending, failure, connect, retryConnect } =
+  useScfdConsole();
 const key = ref('');
 
 async function submit() {
@@ -52,9 +54,12 @@ async function submit() {
       <p v-if="props.signInPath && props.connectionMessage" class="mt-4 text-sm" role="status">
         {{ props.connectionMessage }}
       </p>
-      <p v-if="!props.signInPath && connectionManaged" class="mt-7 text-sm">
-        {{ props.connectionMessage ?? 'Restore the connection through the embedding application.' }}
-      </p>
+      <div v-if="!props.signInPath && connectionManaged" class="mt-7 flex flex-wrap items-center gap-3 text-sm">
+        <p v-if="props.connectionMessage || !connectFailed">
+          {{ props.connectionMessage ?? 'Restore the connection through the embedding application.' }}
+        </p>
+        <Button v-if="connectFailed" variant="outline" :is-loading="pending" @click="retryConnect">Retry</Button>
+      </div>
       <form v-else-if="!props.signInPath" class="mt-7 space-y-4" @submit.prevent="submit">
         <label class="block space-y-2 text-sm">
           <span>API key</span>

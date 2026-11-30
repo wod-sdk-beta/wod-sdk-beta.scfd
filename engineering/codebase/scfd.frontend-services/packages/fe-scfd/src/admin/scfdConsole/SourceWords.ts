@@ -4,7 +4,6 @@ import type {
   SourceAttentionModel,
   SourcePostFollowUpCaptureModel,
   SourcePostFollowUpCaptureStatus,
-  SourceOverviewModel,
   SourceOverviewState,
 } from '../../contracts';
 
@@ -263,11 +262,6 @@ export function trendDayOf(index: number, length: number, now = new Date()) {
   return date;
 }
 
-/** The first date of a 14-day trend: `28 Oct`. */
-export function trendStartOf(length: number, now = new Date()) {
-  return trendDayMonth.format(trendDayOf(0, length, now));
-}
-
 /** A UTC calendar day (`2026-11-28`) as the trend reads it, `28 Nov`, or with its year, `28 Nov 2026`. */
 export function utcDayOf(day: string, withYear = false) {
   const date = instant(`${day}T00:00:00Z`);
@@ -300,16 +294,6 @@ export function intervalWords(duration?: string) {
   if (minutes === 60) return 'every hour';
   if (minutes % 60 === 0) return `every ${minutes / 60} hours`;
   return `every ${Math.round(minutes)} minutes`;
-}
-
-/** How often a section is collected: `every 6 hours`, or `on demand` without a schedule. */
-export function collectWords(captureEvery?: string) {
-  return captureEvery ? intervalWords(captureEvery) : 'on demand';
-}
-
-/** How often a section is checked for changes: `checks daily`; nothing when it is not checked. */
-export function checkWords(checkEvery?: string) {
-  return checkEvery ? `checks ${intervalWords(checkEvery)}` : undefined;
 }
 
 /** The check choice a schedule matches: off, daily or weekly. */
@@ -347,6 +331,12 @@ export function reasonWords(reason?: string, maxPages?: number) {
   if (reason === 'exhausted' || reason === 'completed') return undefined;
   return codeWords(reason);
 }
+
+/**
+ * The filter summary's words on the source lists (Sources, Available): `12 of 40 sources`, `12 / 40` when narrow; the
+ * clear and filters names stay the SDK's.
+ */
+export const SourceListSummaryLabels = { match: '{matched} of {total} sources' } as const;
 
 /** A source's state, as its pill reads. */
 export const StateWords: Record<SourceOverviewState, string> = {
@@ -396,20 +386,6 @@ export function lastPostFollowUpCaptureTone(collection?: SourcePostFollowUpCaptu
   return collection ? 'outline' : 'dashed';
 }
 
-/** The line under a source's name: `last collection 13:12 · next 19:12`, or `never collected`. */
-export function postFollowUpCaptureTimesText(
-  source: Pick<SourceOverviewModel, 'lastPostFollowUpCapture' | 'nextPostFollowUpCaptureAt'>,
-  now = new Date(),
-) {
-  const parts = [
-    ...(source.lastPostFollowUpCapture
-      ? [`last collection ${clockOf(source.lastPostFollowUpCapture.at, now)}`]
-      : ['never collected']),
-    ...(source.nextPostFollowUpCaptureAt ? [`next ${clockOf(source.nextPostFollowUpCaptureAt, now)}`] : []),
-  ];
-  return parts.join(' · ');
-}
-
 /** How a source family is read, as its icon shows it. */
 export function readMethodOf(family: string): ReadMethod {
   if (family === 'telegram') return 'telegram';
@@ -427,13 +403,6 @@ export const ReadMethodWords: Record<ReadMethod, string> = {
   social: 'read from a social network',
   branch: 'a branch',
 };
-
-/** A post kind's chip label: `event` gives `Events`. */
-export function kindPlural(kind: string) {
-  const word = codeWords(kind || 'post');
-  const many = word.endsWith('s') ? word : `${word}s`;
-  return many.charAt(0).toUpperCase() + many.slice(1);
-}
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */
 const OutcomeWords: Readonly<Record<string, string>> = {
@@ -531,11 +500,6 @@ export function siteUrlOf(family: string, handle: string) {
   return /^[\w.-]+\.[a-z]{2,}(\/.*)?$/i.test(handle) ? `https://${handle}` : undefined;
 }
 
-/** A URL without its scheme, for a menu row: `www.afisha.uz/ru/fashion`. */
-export function shortUrl(url: string) {
-  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-}
-
 /**
  * An image address the console may draw: a public web address, or an inline raster or SVG image. Anything else —
  * another scheme, embedded credentials, an unreadable value — gives nothing, so no image block shows.
@@ -603,6 +567,18 @@ export function shortAgeOf(value?: string, now = new Date()) {
   return minutes < 1 ? 'just now' : spanWords(minutes, false);
 }
 
+/**
+ * How long a run took, from its start to its end: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both
+ * times are known.
+ */
+export function tookWords(startedAt?: string, finishedAt?: string) {
+  const start = instant(startedAt);
+  const end = instant(finishedAt);
+  if (!start || !end) return undefined;
+  const seconds = Math.max(0, Math.round((end.getTime() - start.getTime()) / 1000));
+  return seconds < 60 ? `took ${seconds} s` : `took ${spanWords(Math.round(seconds / 60))}`;
+}
+
 /** How long until something is due, rounded up to the next minute: `in 5 min`, `in 2 h 10 min`, `in 3 d`. */
 export function dueInWords(value?: string, now = new Date()) {
   const date = instant(value);
@@ -619,15 +595,20 @@ export function distinctReasonWords(status: SourcePostFollowUpCaptureStatus | Ru
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
 }
 
-/** What an attention row's fact names: its stage and that stage's backlog. Its section is the group heading. */
+/**
+ * What an attention row's fact names: its stage and that stage's backlog, split into the items queued and those that
+ * failed. Its section is the group heading.
+ */
 export interface AttentionNames {
   readonly stage?: string;
   readonly pending?: number;
+  readonly failed?: number;
 }
 
 /**
  * One problem in one line, without its section, which heads the row's group: `Post Preview Capture failed · rate limited`,
- * `3 failures in a row`, `The host is paused · rate limited`. A reason that says the same as the status is dropped.
+ * `Post FollowUp Capture backlog · 12 queued · 3 failed`, `3 failures in a row`, `Reading is paused · rate limited`. A
+ * reason that says the same as the status is dropped; a backlog names its failed items only when there are some.
  */
 export function attentionFact(row: SourceAttentionModel, names: AttentionNames = {}) {
   const stage = names.stage ?? 'A stage';
@@ -636,14 +617,16 @@ export function attentionFact(row: SourceAttentionModel, names: AttentionNames =
   switch (row.kind) {
     case 'stageFailed':
       return `${stage} failed${why(distinctReasonWords('failed', row.reason))}`;
-    case 'backlog':
-      return `${names.stage ?? 'Post FollowUp Capture'} backlog · ${row.count ?? names.pending ?? 0} waiting`;
+    case 'backlog': {
+      const failed = names.failed ?? 0;
+      return `${names.stage ?? 'Post FollowUp Capture'} backlog · ${names.pending ?? row.count ?? 0} queued${failed > 0 ? ` · ${failed} failed` : ''}`;
+    }
     case 'consecutiveFailures':
       return `${plural(count, 'failure')} in a row`;
     case 'hostPaused':
-      return `The host is paused${why(row.reason && outcomeWords(row.reason))}`;
+      return `Reading is paused${why(row.reason && outcomeWords(row.reason))}`;
     case 'refusal':
-      return `The host refused a read${why(row.reason && outcomeWords(row.reason))}`;
+      return `The site refused a read${why(row.reason && outcomeWords(row.reason))}`;
     case 'runsNeedAttention':
       return `${plural(count, 'run')} ${count === 1 ? 'needs' : 'need'} attention`;
     default:

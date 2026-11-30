@@ -5,7 +5,6 @@ import type {
   ProcessedEvidenceModel,
   ProcessedExtractionModel,
   ProcessedFlagModel,
-  ProcessedListingSummary,
   ProcessedOccurrenceModel,
   ProcessedPriceModel,
   ProcessedTagsModel,
@@ -188,25 +187,6 @@ export function eventLines(event: ProcessedEventSummary, now = new Date()) {
       : []),
     ...(terms.length ? [{ key: 'terms', text: terms.join(' · ') }] : []),
     ...(languages ? [{ key: 'languages', text: `Event language · ${languages}` }] : []),
-  ];
-}
-
-/** The lines a listing's summary shows: offer and price, rooms and area, then location. */
-export function listingLines(listing: ProcessedListingSummary) {
-  const offer = [listing.offerType, priceText(listing.price, listing.offerType === 'rent')].filter(Boolean).join(' · ');
-  const unit = [
-    listing.rooms !== undefined && listing.rooms !== null
-      ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}`
-      : undefined,
-    listing.areaM2 !== undefined && listing.areaM2 !== null ? `${listing.areaM2} m²` : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const place = placeText(listing.district, listing.city);
-  return [
-    ...(offer ? [{ key: 'offer', text: offer }] : []),
-    ...(unit ? [{ key: 'unit', text: unit }] : []),
-    ...(place ? [{ key: 'place', text: place }] : []),
   ];
 }
 

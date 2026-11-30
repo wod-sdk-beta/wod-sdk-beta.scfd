@@ -782,8 +782,10 @@ export function createDemoScfdClient(): ScfdClient {
     lastRefusal: { at: ago(35), outcome: 'rateLimited', message: 'The host answered 429 Too Many Requests.' },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
-  /** Found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts them. */
-  const backlog = new Map([[concerts.id, 12]]);
+  /** Found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts them: queued and failed apart. */
+  const backlog = new Map([[concerts.id, { pending: 10, failed: 2 }]]);
+  /** The Post FollowUp Capture stage's `pending` and `failed` for a section; none waiting when it has no backlog. */
+  const backlogOf = (pipelineId: string) => backlog.get(pipelineId) ?? { pending: 0, failed: 0 };
 
   /** Mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or item limit. */
   const needsAttention = (row: RunModel) =>
@@ -1039,7 +1041,7 @@ export function createDemoScfdClient(): ScfdClient {
             ...(active ? { activeRun: postFollowUpCaptureOf(active) } : {}),
             ...(nextDueAt ? { nextDueAt } : {}),
             overdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
-            ...(kind === 'postFollowUpCapture' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
+            ...(kind === 'postFollowUpCapture' ? backlogOf(pipeline.id) : {}),
           };
         }),
       }));
@@ -1059,13 +1061,10 @@ export function createDemoScfdClient(): ScfdClient {
             at: last.at,
             ...(last.reason ? { reason: last.reason } : {}),
           });
-        if (
-          stage.kind === 'postFollowUpCapture' &&
-          (stage.pending ?? 0) > 0 &&
-          ended !== 'completed' &&
-          ended !== 'partial'
-        )
-          attention.push({ kind: 'backlog', severity: 'warning', ...where, count: stage.pending! });
+        // The backlog item counts the queued and the failed items together, as the service does.
+        const waiting = (stage.pending ?? 0) + (stage.failed ?? 0);
+        if (stage.kind === 'postFollowUpCapture' && waiting > 0 && ended !== 'completed' && ended !== 'partial')
+          attention.push({ kind: 'backlog', severity: 'warning', ...where, count: waiting });
       }
     const host = health.get(source.id)!;
     const failedRuns = ownRuns.filter((row) => row.status === 'failed');
@@ -1429,7 +1428,7 @@ export function createDemoScfdClient(): ScfdClient {
                   postContentProcessing: { batchSize: 20 },
                 }[kind],
               operationKeys: operations[kind],
-              ...(kind === 'postFollowUpCapture' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
+              ...(kind === 'postFollowUpCapture' ? backlogOf(pipeline.id) : {}),
               ...(kind === 'postContentProcessing'
                 ? {
                     processorKeys: ['saved-reading@1', 'rental-terms@1'],

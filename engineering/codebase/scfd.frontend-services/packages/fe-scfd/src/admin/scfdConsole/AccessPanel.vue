@@ -38,7 +38,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
 
 <template>
   <div class="grid gap-6 xl:grid-cols-2">
-    <Card class="self-start p-6" v-bind="{ 'aria-label': 'This session' }">
+    <Card padding="xl" class="self-start" v-bind="{ 'aria-label': 'This session' }">
       <h2 class="text-lg font-semibold">This session</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         {{
@@ -84,7 +84,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
       </template>
     </Card>
 
-    <Card class="self-start p-6" v-bind="{ 'aria-label': 'Workspaces' }">
+    <Card padding="xl" class="self-start" v-bind="{ 'aria-label': 'Workspaces' }">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold">Workspaces</h2>
         <Button

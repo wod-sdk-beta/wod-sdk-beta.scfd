@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
 import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import type { SubscriptionModel } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -11,8 +12,9 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Who receives posts: the subscribers — the products that follow SCFD — and their subscriptions, each naming the
- * source and section it follows. An operator registers a subscriber and subscribes it by choosing a source and one of
- * its sections; nothing here types a URL or a tag.
+ * source and section it follows, or the tag or keyword it follows when it has no section, with the date it began. An
+ * operator registers a subscriber and subscribes it by choosing a source and one of its sections; nothing here types a
+ * URL or a tag. Until the first read lands the lists say they are loading, never that they are empty.
  */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
@@ -70,6 +72,20 @@ function followed(pipeline?: string) {
     ? { sourceId: row.sourceId, source: session.sourceName(row.sourceId), section: session.sectionLabel(row.id) }
     : undefined;
 }
+/**
+ * What a subscription without a section follows, from its filter key (`tag:{tag}`, `keyword:{word}`): a tag or keyword
+ * subscription is live, not a removed source.
+ */
+function selectionWords(subscription: SubscriptionModel) {
+  const key = subscription.filterKey?.trim();
+  if (!key) return 'A selection of posts';
+  const separator = key.indexOf(':');
+  const kind = separator > 0 ? key.slice(0, separator) : '';
+  const value = key.slice(separator + 1);
+  if (kind === 'tag' && value) return `Tag · ${value}`;
+  if (kind === 'keyword' && value) return `Keyword · ${value}`;
+  return `Filter · ${key}`;
+}
 async function register() {
   if (await registerTenant(name.value.trim())) name.value = '';
 }
@@ -96,7 +112,7 @@ function create() {
       </ConsoleLink>
     </div>
     <div class="grid gap-6 @min-[54rem]:grid-cols-2">
-      <Card class="min-w-0 self-start p-5 sm:p-6">
+      <Card padding="xl" class="min-w-0 self-start">
         <h2 class="text-lg font-semibold">Subscribers</h2>
         <p class="mt-1 text-sm text-muted-foreground">The products that receive posts.</p>
         <ul v-if="visibleTenants.length" class="mt-4 divide-y divide-border" aria-label="Subscribers">
@@ -112,6 +128,9 @@ function create() {
             </Badge>
           </li>
         </ul>
+        <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
+          Loading subscribers…
+        </p>
         <p v-else class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No subscribers follow this section.' : 'No subscribers yet.' }}
         </p>
@@ -129,9 +148,11 @@ function create() {
         </form>
       </Card>
 
-      <Card class="@container min-w-0 self-start p-5 sm:p-6">
+      <Card padding="xl" class="@container min-w-0 self-start">
         <h2 class="text-lg font-semibold">Subscriptions</h2>
-        <p class="mt-1 text-sm text-muted-foreground">Which source and section each subscriber follows.</p>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Which source and section, or which tag or keyword, each subscriber follows.
+        </p>
         <ul v-if="visibleSubscriptions.length" class="mt-4 divide-y divide-border" aria-label="Subscriptions">
           <li
             v-for="subscription in visibleSubscriptions"
@@ -148,11 +169,18 @@ function create() {
                 >
                   {{ followed(subscription.pipelineId)!.source }} · {{ followed(subscription.pipelineId)!.section }}
                 </ConsoleLink>
+                <span
+                  v-else-if="!subscription.pipelineId"
+                  v-bind="{ 'data-selection': '', title: subscription.schema }"
+                >
+                  {{ selectionWords(subscription) }}
+                </span>
                 <span v-else>A source no longer in this workspace</span>
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.mode === 'pull' ? 'pulls its posts' : subscription.mode }}
+                {{ subscription.mode === 'pull' ? 'pulls its posts' : subscription.mode }} · since
+                {{ dateOf(subscription.createdAtUtc) }}
               </p>
             </div>
             <Badge>
@@ -160,6 +188,17 @@ function create() {
             </Badge>
           </li>
         </ul>
+        <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
+          Loading subscriptions…
+        </p>
+        <div
+          v-else-if="session.subscriptionState.value === 'unavailable' || session.subscriptionState.value === 'stale'"
+          class="mt-4 flex flex-wrap items-center gap-3"
+          v-bind="{ 'data-subscriptions-failed': '' }"
+        >
+          <p role="alert" class="text-sm text-destructive">The subscriptions could not be loaded.</p>
+          <Button variant="outline" size="sm" @click="session.retrySubscriptions()">Retry</Button>
+        </div>
         <p v-else class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No active subscriptions to this section.' : 'No subscriptions in this workspace.' }}
         </p>

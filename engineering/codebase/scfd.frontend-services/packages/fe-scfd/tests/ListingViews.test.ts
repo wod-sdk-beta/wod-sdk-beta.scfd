@@ -1,7 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import ListingCardFacts from '../src/admin/scfdConsole/ListingCardFacts.vue';
-import ListingGallery from '../src/admin/scfdConsole/ListingGallery.vue';
 import ListingPostFacts from '../src/admin/scfdConsole/ListingPostFacts.vue';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';
 
@@ -154,17 +153,6 @@ describe('apartment listing views', () => {
     expect(cityOnly.findAll('[data-listing-place]').map((pill) => pill.attributes('data-listing-place'))).toEqual([
       'city',
     ]);
-  });
-
-  it('keeps the chosen photo when a different thumbnail fails', async () => {
-    const images = ['/test/photos/first.png', '/test/photos/second.png', '/test/photos/third.png'];
-    const gallery = mount(ListingGallery, { props: { images, removed: false } });
-    const main = () => gallery.get('img[alt^="Property photo"]');
-    await gallery.get('button[aria-label="Show property photo 2"]').trigger('click');
-    expect(main().attributes('src')).toBe(images[1]);
-    await gallery.get('button[aria-label="Show property photo 1"] img').trigger('error');
-    expect(main().attributes('src')).toBe(images[1]);
-    expect(gallery.findAll('button')).toHaveLength(2);
   });
 });
 

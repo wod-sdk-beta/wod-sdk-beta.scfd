@@ -100,6 +100,7 @@ export function attentionGroups(
       fact: attentionFact(row, {
         ...(row.stageKind ? { stage: WorkLabels[row.stageKind] } : {}),
         ...(stage?.pending !== undefined ? { pending: stage.pending } : {}),
+        ...(stage?.failed !== undefined ? { failed: stage.failed } : {}),
       }),
       ...(row.at ? { at: row.at } : {}),
       tab: attentionTab(row.kind),

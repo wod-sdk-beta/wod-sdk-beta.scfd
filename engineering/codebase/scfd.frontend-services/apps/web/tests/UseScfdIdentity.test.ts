@@ -50,7 +50,7 @@ function runtime({ apiKeyMode = false, hasAccess = true } = {}) {
         },
       });
     if (path === '/api/runs' && (init?.method ?? (input instanceof Request ? input.method : 'GET')) === 'POST')
-      return Response.json({ data: { id: 'run-1' } });
+      return Response.json({ data: { id: 'run-1', status: 'queued', queuedAtUtc: '2026-11-30T12:00:00Z' } });
     return Response.json({ data: [] });
   });
 }

@@ -1,0 +1,125 @@
+import { defineComponent, h, ref, type PropType } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import type { EntityCalendarEntryModel, EntitySummaryModel } from '../src/contracts';
+import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
+import EntitiesPanel from '../src/admin/scfdConsole/EntitiesPanel.vue';
+
+let session: ScfdConsole;
+vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
+const wrappers: ReturnType<typeof mount>[] = [];
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+});
+
+/** Renders a link with the place it names and the classes it was given. */
+const LinkStub = defineComponent({
+  props: { to: { type: Object as PropType<Record<string, unknown>>, required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { 'data-to': JSON.stringify(props.to) }, slots.default?.());
+  },
+});
+
+const entityOf = (id: string, year: number): EntitySummaryModel => ({
+  id,
+  containerId: 'pool',
+  entityType: 'event',
+  name: `Entity ${id}`,
+  aliases: [],
+  status: 'active',
+  cadence: 'annual',
+  years: [{ year, occurrences: 1, posts: 1 }],
+  occurrences: 1,
+  posts: 1,
+  sources: 1,
+  lastSeenAtUtc: '2026-11-19T09:00:00Z',
+});
+const entry: EntityCalendarEntryModel = {
+  entityId: 'week',
+  entityType: 'event',
+  name: 'Tashkent Fashion Week',
+  cadence: 'annual',
+  posts: 1,
+  occurrence: {
+    id: 'o1',
+    label: '2026',
+    starts: '2026-11-21',
+    precision: 'day',
+    certainty: 'stated',
+    status: 'scheduled',
+  },
+};
+
+async function show(found: readonly EntitySummaryModel[]) {
+  session = {
+    containerId: ref('pool'),
+    searchEntities: vi.fn(async () => ResultExtensions.ok(found)),
+    readEntityCalendar: vi.fn(async () => ResultExtensions.ok([entry])),
+  } as unknown as ScfdConsole;
+  const wrapper = mount(EntitiesPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
+  wrappers.push(wrapper);
+  await flushPromises();
+  return wrapper;
+}
+const countOf = (wrapper: Awaited<ReturnType<typeof show>>) => wrapper.get('[data-entities-count]').text();
+
+describe('entities list count', () => {
+  it('says how many entities it found, and how many the year filter leaves', async () => {
+    const wrapper = await show([entityOf('a', 2026), entityOf('b', 2025)]);
+    expect(countOf(wrapper)).toBe('2 entities');
+    expect(countOf(wrapper)).not.toContain('Narrow the search');
+
+    const [, year] = wrapper.findAllComponents(ChoicePicker);
+    year!.vm.$emit('update:modelValue', '2025');
+    await flushPromises();
+    expect(countOf(wrapper)).toBe('1 of 2 entities');
+  });
+
+  it('says the list is only the first 100 when the search returns its limit', async () => {
+    const wrapper = await show(Array.from({ length: 100 }, (_, index) => entityOf(`e${index}`, 2026)));
+    expect(countOf(wrapper)).toContain('100 entities');
+    expect(countOf(wrapper)).toContain('First 100 only. Narrow the search to see the rest.');
+
+    const [, year] = wrapper.findAllComponents(ChoicePicker);
+    year!.vm.$emit('update:modelValue', '2024');
+    await flushPromises();
+    expect(countOf(wrapper)).toContain('0 of 100 entities');
+    expect(countOf(wrapper)).toContain('Narrow the search');
+    expect(wrapper.text()).toContain('No entity matches.');
+  });
+
+  it('shows no count when nothing was found', async () => {
+    const wrapper = await show([]);
+    expect(wrapper.find('[data-entities-count]').exists()).toBe(false);
+  });
+});
+
+describe('entities row links', () => {
+  const ring = [
+    'focus-visible:after:outline-2',
+    'focus-visible:after:-outline-offset-2',
+    'focus-visible:after:outline-ring',
+  ];
+
+  it('keep a visible focus ring over the whole row in the list', async () => {
+    const wrapper = await show([entityOf('a', 2026)]);
+    const link = wrapper.get('[aria-label="Entities"] a[data-to]');
+    expect(link.classes()).toEqual(expect.arrayContaining(ring));
+    expect(link.classes()).toContain('after:inset-0');
+  });
+
+  it('keep it on the calendar too, under month headings one level below the page title', async () => {
+    const wrapper = await show([]);
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Calendar')!
+      .trigger('click');
+    await flushPromises();
+    const month = wrapper.get('section[aria-label="November 2026"]');
+    expect(month.get('h2').text()).toBe('November 2026');
+    expect(wrapper.find('h3').exists()).toBe(false);
+    expect(month.get('a[data-to]').classes()).toEqual(expect.arrayContaining(ring));
+  });
+});

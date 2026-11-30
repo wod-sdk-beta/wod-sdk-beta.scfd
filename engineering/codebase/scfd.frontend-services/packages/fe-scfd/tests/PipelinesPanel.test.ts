@@ -1,0 +1,220 @@
+import { defineComponent, h, shallowRef, type PropType } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import type { PipelineModel, RunModel } from '../src/contracts';
+import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
+
+let session: ScfdConsole;
+vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
+const wrappers: ReturnType<typeof mount>[] = [];
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+});
+
+/** Renders a link with the place it names, so a test can read where it goes. */
+const LinkStub = defineComponent({
+  inheritAttrs: true,
+  props: { to: { type: Object as PropType<Record<string, unknown>>, required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { 'data-to': JSON.stringify(props.to) }, slots.default?.());
+  },
+});
+
+type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
+
+const pipelineOf = (id: string, fields: Partial<PipelineModel> = {}): PipelineModel =>
+  ({ id, sourceId: 'afisha', state: 'active', schedules: [], ...fields }) as PipelineModel;
+let runIds = 0;
+const runOf = (pipelineId: string, fields: Partial<RunModel>): RunModel =>
+  ({
+    id: `r${++runIds}`,
+    pipelineId,
+    kind: 'postPreviewCapture',
+    status: 'completed',
+    queuedAtUtc: '2026-11-30T08:00:00Z',
+    finishedAtUtc: '2026-11-30T08:05:00Z',
+    captured: 0,
+    unchanged: 0,
+    discovered: 0,
+    failed: 0,
+    pages: 1,
+    requests: 1,
+    bytes: 0,
+    ...fields,
+  }) as RunModel;
+
+function show(
+  pipelines: readonly PipelineModel[],
+  runs: readonly RunModel[] = [],
+  reads: Readonly<Record<string, ReadState>> = {},
+) {
+  const retryRuns = vi.fn(() => Promise.resolve());
+  session = {
+    loaded: shallowRef(true),
+    pipelines: shallowRef(pipelines),
+    runs: shallowRef(runs),
+    can: () => true,
+    sourceName: () => 'Afisha.uz',
+    pipelineLabel: (pipeline: PipelineModel) => pipeline.name ?? pipeline.id,
+    runStateOf: (id: string) => reads[id] ?? 'ready',
+    retryRuns,
+  } as unknown as ScfdConsole;
+  const wrapper = mount(PipelinesPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
+  wrappers.push(wrapper);
+  return { wrapper, retryRuns };
+}
+const rowOf = (wrapper: ReturnType<typeof mount>, id: string) => wrapper.get(`[data-pipeline-row="${id}"]`);
+const filterNamed = (wrapper: ReturnType<typeof mount>, value: string) =>
+  wrapper.get(`[aria-label="Filter sections"] [data-filter-option="${value}"]`);
+
+describe('needs attention', () => {
+  it('counts sections by the console rule: a limit stop is normal, a failing stage and an auto-off are not', () => {
+    const { wrapper } = show(
+      [
+        pipelineOf('limit', { name: 'Limit' }),
+        pipelineOf('partial', { name: 'Partial' }),
+        pipelineOf('stage', { name: 'Stage' }),
+        pipelineOf('off', {
+          name: 'Off',
+          autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: 'blocked' },
+        }),
+        pipelineOf('quiet', { name: 'Quiet' }),
+      ],
+      [
+        runOf('limit', { status: 'partial', completionReason: 'page_limit', failed: 2 }),
+        runOf('partial', { status: 'partial', completionReason: 'blocked' }),
+        runOf('stage', { kind: 'postPreviewCapture', queuedAtUtc: '2026-11-30T09:00:00Z' }),
+        runOf('stage', { kind: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:30:00Z' }),
+        runOf('quiet', { status: 'paused', failed: 1 }),
+      ],
+    );
+
+    expect(filterNamed(wrapper, 'attention').attributes('aria-label')).toBe('Needs attention 3');
+    expect(filterNamed(wrapper, 'active').attributes('aria-label')).toBe('In flight 1');
+  });
+
+  it("takes the server's own verdict when the run carries one", () => {
+    const { wrapper } = show(
+      [pipelineOf('p1')],
+      [runOf('p1', { status: 'partial', completionReason: 'blocked', needsAttention: false })],
+    );
+    expect(filterNamed(wrapper, 'attention').attributes('aria-label')).toBe('Needs attention 0');
+  });
+});
+
+describe('stage chips', () => {
+  it("tones each stage by that stage's own latest run and keeps its full name", () => {
+    const { wrapper } = show(
+      [pipelineOf('p1', { name: 'Fashion' })],
+      [
+        runOf('p1', { kind: 'postPreviewCapture', status: 'completed', queuedAtUtc: '2026-11-30T09:00:00Z' }),
+        runOf('p1', { kind: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:00:00Z' }),
+        runOf('p1', { kind: 'postContentProcessing', status: 'completed', queuedAtUtc: '2026-11-29T08:00:00Z' }),
+      ],
+    );
+    const chip = (kind: string) => rowOf(wrapper, 'p1').get(`[data-stage-chip="${kind}"]`);
+
+    expect(chip('postPreviewCapture').get('[data-tone]').attributes('data-tone')).toBe('success');
+    expect(chip('postContentProcessing').get('[data-tone]').attributes('data-tone')).toBe('danger');
+    expect(chip('postFollowUpCapture').get('[data-tone]').attributes('data-tone')).toBe('dashed');
+    expect(chip('postContentProcessing').text()).toContain('post content processing');
+    expect(chip('postContentProcessing').text()).not.toContain('PCP');
+    expect(chip('postContentProcessing').attributes('aria-label')).toMatch(
+      /^Open Post Content Processing pipeline for Fashion: failed /,
+    );
+    expect(chip('postFollowUpCapture').attributes('aria-label')).toBe(
+      'Open Post FollowUp Capture pipeline for Fashion',
+    );
+    expect(JSON.parse(chip('postContentProcessing').attributes('data-to')!)).toEqual({
+      kind: 'pipeline',
+      id: 'p1',
+      stage: 'postContentProcessing',
+    });
+  });
+
+  it('keeps the Last run cell for the run in flight', () => {
+    const { wrapper } = show(
+      [pipelineOf('busy'), pipelineOf('idle')],
+      [
+        runOf('busy', { kind: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
+        runOf('idle', { status: 'completed' }),
+      ],
+    );
+    expect(wrapper.findAll('thead th').map((header) => header.text())).toEqual([
+      'Section and pipelines',
+      'Last run',
+      'Next run',
+    ]);
+    expect(rowOf(wrapper, 'busy').text()).toContain('Post FollowUp Capture');
+    expect(rowOf(wrapper, 'busy').text()).toContain('running');
+    expect(rowOf(wrapper, 'idle').text()).toContain('Nothing in flight');
+  });
+});
+
+describe('auto-off and state', () => {
+  it('shows the auto-off reason at every width and links its run', () => {
+    const { wrapper } = show([
+      pipelineOf('p1', {
+        autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: 'rate_limited' },
+      }),
+    ]);
+    const autoOff = rowOf(wrapper, 'p1').get('[data-auto-off]');
+    expect(autoOff.element.closest('td')!.classList.contains('hidden')).toBe(false);
+    expect(autoOff.text()).toContain('Turned off after 3 failed runs');
+    expect(autoOff.text()).toContain('Last run ended rate limited');
+    expect(JSON.parse(autoOff.get('a').attributes('data-to')!)).toEqual({ kind: 'pipeline', id: 'p1', run: 'r-off' });
+  });
+
+  it('shows a section that is not active as a lowercase state pill in the Last run cell', () => {
+    const { wrapper } = show([pipelineOf('p1', { state: 'pendingApproval' })]);
+    expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').text()).toBe('pending approval');
+  });
+});
+
+describe('run history reads', () => {
+  it('says "No runs yet" only after a successful empty read', () => {
+    const { wrapper } = show([pipelineOf('ready'), pipelineOf('loading')], [], { loading: 'loading' });
+    expect(rowOf(wrapper, 'ready').text()).toContain('No runs yet');
+    expect(rowOf(wrapper, 'loading').text()).not.toContain('No runs yet');
+    expect(rowOf(wrapper, 'loading').find('[data-runs-loading]').exists()).toBe(true);
+  });
+
+  it('offers a retry of that section when its history could not be read', async () => {
+    const { wrapper, retryRuns } = show([pipelineOf('p1', { name: 'Fashion' })], [], { p1: 'unavailable' });
+    const row = rowOf(wrapper, 'p1');
+    expect(row.text()).toContain('Runs could not be read');
+    expect(row.text()).not.toContain('No runs yet');
+    await row.get('button[aria-label="Retry the runs of Fashion"]').trigger('click');
+    await flushPromises();
+    expect(retryRuns).toHaveBeenCalledWith(['p1']);
+  });
+
+  it('marks a history whose latest read failed as stale and keeps its runs', () => {
+    const { wrapper } = show([pipelineOf('p1')], [runOf('p1', { status: 'completed' })], { p1: 'stale' });
+    const row = rowOf(wrapper, 'p1');
+    expect(row.get('[data-runs-stale]').text()).toBe('stale');
+    expect(row.get('[data-stage-chip="postPreviewCapture"] [data-tone]').attributes('data-tone')).toBe('success');
+  });
+});
+
+describe('filter strip', () => {
+  it('holds the search, the pills and the count in one strip, and clears them', async () => {
+    const { wrapper } = show(
+      [pipelineOf('a', { name: 'Fashion' }), pipelineOf('b', { name: 'Events' })],
+      [runOf('a', { status: 'failed' })],
+    );
+    const strip = wrapper.get('[data-pipelines-filters]');
+    expect(strip.find('input[aria-label="Search pipelines"]').exists()).toBe(true);
+    expect(strip.find('[aria-label="Filter sections"]').exists()).toBe(true);
+    expect(strip.get('[data-filter-summary-count]').text()).toContain('2 of 2');
+
+    await filterNamed(wrapper, 'attention').trigger('click');
+    expect(wrapper.findAll('[data-pipeline-row]')).toHaveLength(1);
+    expect(strip.get('[data-filter-summary-count]').text()).toContain('1 of 2');
+
+    await strip.get('[data-filter-summary-clear]').trigger('click');
+    expect(wrapper.findAll('[data-pipeline-row]')).toHaveLength(2);
+    expect(filterNamed(wrapper, 'all').attributes('data-pressed')).toBe('true');
+  });
+});

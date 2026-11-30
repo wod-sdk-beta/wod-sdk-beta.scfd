@@ -1,0 +1,274 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computed, ref, shallowRef } from 'vue';
+import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
+import type { PipelineModel, RunModel, SourceOverviewModel, SubscriptionModel } from '../src/contracts';
+
+let session: ScfdConsole;
+vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
+
+const wrappers: VueWrapper[] = [];
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+});
+
+type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
+
+const pipeline = { id: 'fashion', sourceId: 'afisha' } as PipelineModel;
+
+function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> = {}): RunModel {
+  return {
+    id,
+    containerId: 'pool',
+    pipelineId: 'fashion',
+    kind: 'postPreviewCapture',
+    status,
+    queuedAtUtc: '2026-11-28T10:00:00Z',
+    finishedAtUtc: '2026-11-28T10:05:00Z',
+    captured: 0,
+    unchanged: 0,
+    discovered: 23,
+    failed: 0,
+    pages: 5,
+    requests: 5,
+    bytes: 0,
+    ...extra,
+  };
+}
+
+const troubled: SourceOverviewModel = {
+  sourceId: 'afisha',
+  name: 'Afisha.uz',
+  handle: 'afisha.uz',
+  family: 'site',
+  state: 'needsAttention',
+  sourceState: 'active',
+  newPostsDaily: [],
+  sections: [],
+  lastPostFollowUpCapture: {
+    runId: 'run-failed',
+    pipelineId: 'fashion',
+    at: '2026-11-28T10:05:00Z',
+    status: 'failed',
+    newPosts: 0,
+    found: 0,
+  },
+  health: {
+    hostKey: 'afisha.uz',
+    minDelayMs: 5000,
+    consecutiveFailures: 3,
+    pausedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+    pauseReason: 'rate_limited',
+  },
+};
+
+interface Setup {
+  overviewState?: ReadState;
+  runState?: ReadState;
+  subscriptionState?: ReadState;
+  overviews?: SourceOverviewModel[];
+  runs?: RunModel[];
+  subscriptions?: SubscriptionModel[];
+}
+
+/** A place's address: a source's run at `/sources/{id}/runs/{run}`, any other place at `/{kind}`. */
+function hrefOf(place: ConsolePlace) {
+  if (place.kind !== 'source') return `/${place.kind}`;
+  return `/sources/${place.id}${place.run ? `/runs/${place.run}` : ''}`;
+}
+
+/** Mounts Home over a session whose reads stand where `setup` says. */
+async function mountHome(setup: Setup = {}) {
+  const go = vi.fn();
+  const overviewState = ref<ReadState>(setup.overviewState ?? 'ready');
+  session = {
+    containers: shallowRef([{ id: 'pool' }]),
+    runs: computed(() => setup.runs ?? []),
+    overviews: shallowRef(setup.overviews ?? []),
+    overviewState,
+    subscriptions: computed(() => setup.subscriptions ?? []),
+    pipelines: shallowRef([pipeline]),
+    subscriptionState: ref<ReadState>(setup.subscriptionState ?? 'ready'),
+    retrySubscriptions: vi.fn(async () => undefined),
+    localWorkerEnabled: computed(() => undefined),
+    navigation: computed(() => ({ href: hrefOf, go })),
+    can: () => true,
+    pending: ref(false),
+    createPool: vi.fn(),
+    refresh: vi.fn(async () => undefined),
+    runStateOf: () => setup.runState ?? 'ready',
+    pipelineOf: (id: string) => (id === 'fashion' ? pipeline : undefined),
+    sourceName: () => 'Afisha.uz',
+    sectionLabel: () => 'Fashion',
+  } as unknown as ScfdConsole;
+  const wrapper = mount(HomePanel, { attachTo: document.body });
+  wrappers.push(wrapper);
+  await flushPromises();
+  return { wrapper, go };
+}
+
+/** The value a health card shows under its label. */
+function valueOf(wrapper: VueWrapper, label: string) {
+  const card = wrapper.findAll('[aria-label="Health"] > div').find((item) => item.get('p').text() === label);
+  return card?.get('h3').text();
+}
+
+describe('Home while its reads are on their way', () => {
+  it('shows no zero and no "fine" while the sources and runs load', async () => {
+    const { wrapper } = await mountHome({
+      overviewState: 'loading',
+      runState: 'loading',
+      subscriptionState: 'loading',
+    });
+    for (const label of [
+      'Collections running',
+      'Failed collections',
+      'Sources needing attention',
+      'Active subscriptions',
+    ])
+      expect(valueOf(wrapper, label)).toBe('—');
+    expect(wrapper.get('[aria-label="Health"]').text()).toContain('Loading…');
+    expect(wrapper.text()).toContain('Loading collections…');
+    expect(wrapper.text()).toContain('Loading sources…');
+    expect(wrapper.text()).not.toContain('Every source is fine');
+    expect(wrapper.text()).not.toContain('No collections yet');
+  });
+
+  it('waits for every section’s runs once the sources arrived', async () => {
+    const { wrapper } = await mountHome({ runState: 'loading' });
+    expect(valueOf(wrapper, 'Failed collections')).toBe('—');
+    expect(valueOf(wrapper, 'Sources needing attention')).toBe('0');
+    expect(wrapper.text()).toContain('Loading collections…');
+  });
+});
+
+describe('Home after a failed read', () => {
+  it('says the source list could not load, with a Retry, and shows no figure as zero', async () => {
+    const { wrapper } = await mountHome({
+      overviewState: 'unavailable',
+      runState: 'loading',
+      subscriptionState: 'loading',
+    });
+    const strip = wrapper.get('[data-home-failed]');
+    expect(strip.text()).toContain('Could not load the source list.');
+    await strip.get('button').trigger('click');
+    expect(session.refresh).toHaveBeenCalledTimes(1);
+    expect(valueOf(wrapper, 'Sources needing attention')).toBe('—');
+    expect(valueOf(wrapper, 'Failed collections')).toBe('—');
+    expect(wrapper.get('[aria-label="Health"]').text()).toContain('Could not load');
+    expect(wrapper.text()).toContain('Could not load the sources.');
+    expect(wrapper.text()).not.toContain('Every source is fine');
+    // The strip above already retries everything, so the collections card offers no second button.
+    expect(wrapper.get('[data-runs-failed]').find('button').exists()).toBe(false);
+  });
+
+  it('keeps the last figures after a failed refresh and says they are the last ones', async () => {
+    const { wrapper } = await mountHome({ overviewState: 'stale', overviews: [troubled] });
+    expect(wrapper.get('[data-home-stale]').text()).toContain(
+      'Showing the last source list. The latest refresh failed.',
+    );
+    expect(valueOf(wrapper, 'Sources needing attention')).toBe('1');
+  });
+
+  it('offers a Retry when only the runs could not be read', async () => {
+    const { wrapper } = await mountHome({ runState: 'unavailable' });
+    expect(valueOf(wrapper, 'Collections running')).toBe('—');
+    const failed = wrapper.get('[data-runs-failed]');
+    expect(failed.text()).toContain('Could not load the collections.');
+    await failed.get('button').trigger('click');
+    expect(session.refresh).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('No collections yet');
+  });
+
+  it('says every source is fine only after the sources were read', async () => {
+    const { wrapper } = await mountHome({ overviews: [{ ...troubled, state: 'healthy' }] });
+    expect(wrapper.text()).toContain('Every source is fine.');
+    expect(wrapper.text()).toContain('No collections yet.');
+  });
+});
+
+describe('Home rows', () => {
+  it('says why a source needs attention: its last run, a reading pause and its failures in a row', async () => {
+    const { wrapper } = await mountHome({ overviews: [troubled] });
+    const row = wrapper.get('[aria-label="Sources needing attention"] [data-attention-source="afisha"]');
+    expect(row.get('a').text()).toBe('Afisha.uz');
+    const last = row.get('[data-pill="last-collection"]');
+    expect(last.attributes('data-tone')).toBe('danger');
+    // A failed last collection opens its run.
+    expect(row.find('a[href="/sources/afisha/runs/run-failed"]').exists()).toBe(true);
+    expect(row.get('[data-attention-reason="paused"]').text()).toBe('reading paused · rate limited');
+    expect(row.get('[data-attention-reason="failures"]').text()).toBe('3 failures in a row');
+    expect(row.text()).not.toContain('needs attention');
+  });
+
+  it('names a source that cannot be read', async () => {
+    const { wrapper } = await mountHome({
+      overviews: [
+        { ...troubled, sourceState: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
+      ],
+    });
+    const row = wrapper.get('[data-attention-source="afisha"]');
+    expect(row.get('[data-attention-reason="state"]').text()).toBe('retired');
+    expect(row.find('[data-attention-reason="failures"]').exists()).toBe(false);
+  });
+
+  it('tones each latest collection by how it ended, links its run and counts what it read', async () => {
+    const { wrapper, go } = await mountHome({
+      runs: [runOf('run-1', 'failed', { failed: 2 }), runOf('run-2', 'completed'), runOf('run-3', 'queued')],
+    });
+    const rows = wrapper.findAll('[aria-label="Latest collections"] li');
+    expect(rows.map((row) => row.get('[data-tone]').attributes('data-tone'))).toEqual(['danger', 'success', 'info']);
+    expect(rows[0]!.text()).toContain('5 pages · 23 found · 2 failed');
+    expect(rows[2]!.text()).toContain('waiting to start');
+    await rows[0]!.get('a').trigger('click');
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'afisha', run: 'run-1' });
+  });
+
+  it('says the subscriptions could not be read, with a Retry that reads them alone, instead of 0', async () => {
+    const { wrapper, go } = await mountHome({ subscriptionState: 'unavailable' });
+    expect(valueOf(wrapper, 'Active subscriptions')).toBe('—');
+    const failed = wrapper.get('[aria-label="Health"] [data-subscriptions-failed="unavailable"]');
+    expect(failed.text()).toContain('Could not load');
+    await failed.get('button').trigger('click');
+    expect(session.retrySubscriptions).toHaveBeenCalledTimes(1);
+    expect(session.refresh).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last subscriptions count after a failed read and says so', async () => {
+    const subscription = { id: 's1', tenantId: 't', pipelineId: 'fashion', mode: 'pull', state: 'active' };
+    const { wrapper } = await mountHome({
+      subscriptionState: 'stale',
+      subscriptions: [{ ...subscription, context: {}, createdAtUtc: '' }],
+    });
+    expect(valueOf(wrapper, 'Active subscriptions')).toBe('1');
+    const failed = wrapper.get('[data-subscriptions-failed="stale"]');
+    expect(failed.text()).toContain('Following 1 section · the latest read failed');
+    expect(failed.find('button').exists()).toBe(true);
+  });
+
+  it('counts the active subscriptions in place of the delivery lag and opens Subscribers', async () => {
+    const subscription = (id: string, state: string) =>
+      ({
+        id,
+        tenantId: 't',
+        pipelineId: 'fashion',
+        mode: 'pull',
+        state,
+        context: {},
+        createdAtUtc: '',
+      }) as SubscriptionModel;
+    const { wrapper, go } = await mountHome({
+      subscriptions: [subscription('s1', 'active'), subscription('s2', 'active'), subscription('s3', 'paused')],
+    });
+    const health = wrapper.get('[aria-label="Health"]');
+    expect(health.text()).not.toContain('Delivery lag');
+    expect(valueOf(wrapper, 'Active subscriptions')).toBe('2');
+    expect(health.text()).toContain('Following 1 section');
+    const link = health.get('a[href="/subscribers"]');
+    expect(link.text()).toBe('Active subscriptions');
+    await link.trigger('click');
+    expect(go).toHaveBeenCalledWith({ kind: 'subscribers' });
+  });
+});

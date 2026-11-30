@@ -1,6 +1,8 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef } from 'vue';
+import { Card } from '@wow-two-beta/fe/presentation/display';
+import { TextInput } from '@wow-two-beta/fe/presentation/forms';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import SourceSettingsTab from '../src/admin/scfdConsole/SourceSettingsTab.vue';
@@ -143,10 +145,7 @@ function mountProfiles(
       throw new Error(`Unexpected write: ${method} ${path}`);
     }
     if (path.endsWith('/capabilities')) {
-      if (capabilitiesUnavailable) {
-        capabilitiesUnavailable = false;
-        return new Response(null, { status: 503 });
-      }
+      if (capabilitiesUnavailable) return new Response(null, { status: 503 });
       return Response.json({
         data: {
           sourceId: source.sourceId,
@@ -207,7 +206,11 @@ function mountProfiles(
   });
   const wrapper = mount(Root, { attachTo: document.body });
   wrappers.push(wrapper);
-  return { wrapper, writes, fetch };
+  /** Lets a capabilities read that keeps failing succeed from the next request on. */
+  const recoverCapabilities = () => {
+    capabilitiesUnavailable = false;
+  };
+  return { wrapper, writes, fetch, recoverCapabilities };
 }
 
 describe('stored source profiles', () => {
@@ -388,7 +391,7 @@ describe('stored source profiles', () => {
   it('keeps Capture and Post Content Processing visible when the Instagram capabilities request fails', async () => {
     const publisher = { name: 'Teplo Store', handle: 'teplostore_2022' };
     const pipeline = { ...existing, scope: { ...existing.scope, url: 'https://www.instagram.com/teplostore_2022/' } };
-    const { wrapper, writes, fetch } = mountProfiles([pipeline], {
+    const { wrapper, writes, fetch, recoverCapabilities } = mountProfiles([pipeline], {
       publisher,
       surface: 'pipelines',
       capabilitiesUnavailable: true,
@@ -400,6 +403,7 @@ describe('stored source profiles', () => {
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stages'))).toBe(false);
 
     const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry capture settings')!;
+    recoverCapabilities();
     await retry.trigger('click');
     await flushPromises();
     expect(wrapper.get('[aria-label="Capture Saved publisher now"]').attributes('disabled')).toBeUndefined();
@@ -524,5 +528,43 @@ describe('stored source profiles', () => {
     draft.value = { sourceId: 'another-legacy', schema: sourceProfileSchema(schema)! };
     await flushPromises();
     expect((wrapper.get('input[type="url"]').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('draws the URL and every bound with the SDK text input, each named by its label and described by its hint', async () => {
+    const { wrapper } = mountProfiles();
+    await flushPromises();
+    const form = wrapper.get('form[aria-label="Add profile"]');
+    const inputs: VueWrapper[] = form.findAllComponents(TextInput);
+    expect(inputs.map((input) => input.attributes('type'))).toEqual(['url', 'number', 'number']);
+    for (const input of inputs) {
+      const id = input.attributes('id')!;
+      expect(form.get(`label[for="${id}"]`).text()).not.toBe('');
+      expect(form.find(`#${CSS.escape(input.attributes('aria-describedby')!)}`).exists()).toBe(true);
+    }
+    expect(form.get('label[for="' + inputs[0]!.attributes('id') + '"]').text()).toBe('Publisher profile URL');
+  });
+
+  it('sits flat in the Settings Profiles panel and is its own content card on Pipelines', async () => {
+    const cardsAround = (wrapper: ReturnType<typeof mount>) =>
+      wrapper
+        .findAllComponents(Card)
+        .filter((card) => card.findAll('h3').some((heading) => heading.text() === 'Capture'));
+
+    const settings = mountProfiles([existing]);
+    await flushPromises();
+    const panels = cardsAround(settings.wrapper);
+    // One card only, the Profiles panel itself: no card nests in a card.
+    expect(panels).toHaveLength(1);
+    expect(panels[0]!.attributes('aria-label')).toBe('Profiles');
+    expect(panels[0]!.props('padding')).toBe('xl');
+
+    const publisher = { name: 'Teplo Fest', handle: 'teplofest' };
+    const pipeline = { ...existing, scope: { ...existing.scope, url: 'https://www.instagram.com/teplofest/' } };
+    const pipelines = mountProfiles([pipeline], { publisher, surface: 'pipelines' });
+    await flushPromises();
+    const own = cardsAround(pipelines.wrapper);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
+    expect(own[0]!.classes()).not.toEqual(expect.arrayContaining(['p-4', 'sm:p-5']));
   });
 });

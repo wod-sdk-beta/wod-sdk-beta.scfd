@@ -33,7 +33,10 @@ export interface PipelineStageModel {
   readonly available: boolean;
   readonly schedule?: ScheduleModel;
   readonly options: PipelineStageOptions;
+  /** Post Preview Capture: open catalog pages; Post FollowUp Capture: discovered items queued for a details capture. */
   readonly pending?: number;
+  /** Post FollowUp Capture only: discovered items whose details capture failed, the parked ones included. */
+  readonly failed?: number;
   readonly runs: readonly RunModel[];
   readonly operationKeys?: readonly string[];
   readonly processorKeys?: readonly string[];

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import { SwitchInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
 import {
   AlertModal,
@@ -29,7 +30,17 @@ import {
   type SectionRow,
 } from './UseSourceSectionRows';
 import { sourcePauseReason, sourceStateLabel } from './SourcePresentation';
-import { checkChoiceOf, hoursOf, intervalWords, paceWords, plural } from './SourceWords';
+import {
+  checkChoiceOf,
+  dateTimeOf,
+  dueInWords,
+  hoursOf,
+  intervalWords,
+  outcomeWords,
+  paceWords,
+  plural,
+  whenOf,
+} from './SourceWords';
 
 /** The intervals a section can be collected at, in hours. @internal */
 const EveryHours = [1, 3, 6, 12, 24];
@@ -42,10 +53,12 @@ const NoGroup = 'none';
 
 /**
  * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
- * it is collected and checked for changes and where it stops; how the source is read — on or off, and its pace; and
- * its group and name. Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A
- * source its catalog entry set up also reads "Turned on for this instance" with **Turn off**, after a confirm that names
- * every source the entry covers.
+ * it is collected and checked for changes and where it stops; how the source is read — on or off, its pace, and the
+ * pause, failures in a row and last refusal that hold it back; and its group and name. Catalog sections use the
+ * adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog entry set up also reads
+ * "Turned on for this instance" with **Turn off**, after a confirm that names every source the entry covers. Wide, the
+ * sections take the main column and Reading and Group stack in a 22rem column beside it, as the post page lays out
+ * its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding step.
  */
 defineOptions({ name: 'SourceSettingsTab' });
 const props = defineProps<{ source: SourceOverviewModel }>();
@@ -60,6 +73,11 @@ const metadata = computed(() => capabilities.value[props.source.sourceId]);
 const profileSchema = computed(() => sourceProfileSchema(metadata.value?.configuration.scopeSchema));
 const canCapture = computed(() => session.canCapture(props.source.sourceId));
 const canCheck = computed(() => metadata.value?.workKinds.includes('check') ?? false);
+const sectionsLabel = computed(() =>
+  profileSchema.value?.fixedUrl ? 'Publisher' : profileSchema.value ? 'Profiles' : 'Sections',
+);
+/** The panels sit in two columns only when both the sections and the source panels show. */
+const twoColumns = computed(() => canManagePipelines.value && canManageSource.value);
 
 function everyOf(row: SectionRow) {
   return String(hoursOf(scheduleOf(row.pipeline, 'capture')?.every) ?? 6);
@@ -111,6 +129,24 @@ const modelNotes: Readonly<Record<ModelProcessingMode, string>> = {
   auto: 'New posts queue model processing, and scheduled Post Content Processing stages send saved text to their configured model.',
 };
 const pace = computed(() => String(Math.round(props.source.health.minDelayMs / 1000)));
+/* What holds the reading back: a pause still running, failures in a row, the newest refusal. */
+const pause = computed(() => {
+  const { pausedUntil, pauseReason } = props.source.health;
+  if (!pausedUntil || !(Date.parse(pausedUntil) > Date.now())) return undefined;
+  return {
+    until: whenOf(pausedUntil),
+    due: dueInWords(pausedUntil),
+    exact: dateTimeOf(pausedUntil),
+    reason: pauseReason ? outcomeWords(pauseReason) : undefined,
+  };
+});
+const failuresInRow = computed(() => props.source.health.consecutiveFailures);
+const refusal = computed(() => {
+  const last = props.source.health.lastRefusal;
+  return last
+    ? { what: outcomeWords(last.outcome), when: whenOf(last.at), exact: dateTimeOf(last.at), message: last.message }
+    : undefined;
+});
 const paceChoices = computed(() =>
   [...new Set([...PaceSeconds, Number(pace.value)])]
     .sort((a, b) => a - b)
@@ -179,16 +215,20 @@ function saveName() {
 </script>
 
 <template>
-  <div class="@container/settings grid min-w-0 gap-5">
-    <section
-      v-if="canManagePipelines"
-      class="@container/sections min-w-0 self-start rounded-2xl border border-border bg-card"
-      :aria-label="profileSchema?.fixedUrl ? 'Publisher' : profileSchema ? 'Profiles' : 'Sections'"
+  <div class="@container/settings min-w-0">
+    <div
+      class="grid min-w-0 items-start gap-5"
+      :class="twoColumns && '@5xl/settings:grid-cols-[minmax(0,1fr)_22rem]'"
+      v-bind="{ 'data-settings-grid': '' }"
     >
-      <div class="px-6 pt-5 pb-3">
-        <h2 class="text-lg font-semibold">
-          {{ profileSchema?.fixedUrl ? 'Publisher' : profileSchema ? 'Profiles' : 'Sections' }}
-        </h2>
+      <Card
+        v-if="canManagePipelines"
+        padding="xl"
+        radius="2xl"
+        class="@container/sections min-w-0"
+        v-bind="{ role: 'region', 'aria-label': sectionsLabel }"
+      >
+        <h2 class="text-lg font-semibold">{{ sectionsLabel }}</h2>
         <p class="mt-1 text-sm text-muted-foreground">
           {{
             profileSchema?.fixedUrl
@@ -209,278 +249,320 @@ function saveName() {
               : 'Reading the sections this source’s reader lists…'
           }}
         </p>
-      </div>
-      <div v-if="profileSchema?.fixedUrl" class="grid gap-3 px-6 pb-5">
-        <p class="text-sm wrap-anywhere">{{ profileSchema.fixedUrl }}</p>
-        <ConsoleLink
-          :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
-          class="text-sm font-semibold text-primary underline-offset-2 hover:underline"
-        >
-          Manage publisher pipeline
-        </ConsoleLink>
-      </div>
-      <div v-else-if="profileSchema" class="px-6 pb-5">
-        <SourceProfilePipelines :source="source" :schema="profileSchema" />
-      </div>
-      <div v-else>
-        <!-- `relative` anchors the head that turns sr-only on narrow panes; unanchored, it sits against the page root and
-             makes the whole document scroll. -->
-        <table class="relative block w-full text-sm @min-[43rem]/sections:table" role="table">
-          <thead class="@max-[43rem]/sections:sr-only" role="rowgroup">
-            <tr class="border-b border-border text-left text-xs text-muted-foreground">
-              <th class="px-6 py-2.5 font-semibold">Section</th>
-              <th class="px-3 py-2.5 font-semibold">Collect</th>
-              <th class="px-3 py-2.5 font-semibold">Every</th>
-              <th class="px-3 py-2.5 font-semibold">Check for changes</th>
-              <th class="px-3 py-2.5 pe-6 font-semibold">Stop after</th>
-            </tr>
-          </thead>
-          <tbody class="@max-[43rem]/sections:block" role="rowgroup">
-            <tr
-              v-for="row in rows"
-              :key="row.key"
-              class="border-b border-border last:border-b-0 @max-[43rem]/sections:grid @max-[43rem]/sections:grid-cols-[repeat(2,minmax(0,1fr))] @max-[43rem]/sections:gap-x-3 @max-[43rem]/sections:gap-y-3 @max-[43rem]/sections:p-4"
-              role="row"
-              v-bind="{ 'data-section': row.label }"
-            >
-              <th
-                scope="row"
-                role="rowheader"
-                class="min-w-0 wrap-anywhere text-start font-semibold @max-[43rem]/sections:col-span-full @min-[43rem]/sections:px-6 @min-[43rem]/sections:py-3"
+        <div v-if="profileSchema?.fixedUrl" class="mt-4 grid gap-3">
+          <p class="text-sm wrap-anywhere">{{ profileSchema.fixedUrl }}</p>
+          <ConsoleLink
+            :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
+            class="text-sm font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            Manage publisher pipeline
+          </ConsoleLink>
+        </div>
+        <div v-else-if="profileSchema" class="mt-4">
+          <SourceProfilePipelines :source="source" :schema="profileSchema" is-flat />
+        </div>
+        <div v-else class="mt-4">
+          <!-- `relative` anchors the head that turns sr-only on narrow panes; unanchored, it sits against the page root and
+               makes the whole document scroll. The panel's own padding insets the first and last columns. -->
+          <table class="relative block w-full text-sm @min-[40rem]/sections:table" role="table">
+            <thead class="@max-[40rem]/sections:sr-only" role="rowgroup">
+              <tr class="border-b border-border text-left text-xs text-muted-foreground">
+                <th class="py-2.5 pe-3 ps-0 font-semibold">Section</th>
+                <th class="px-3 py-2.5 font-semibold">Collect</th>
+                <th class="px-3 py-2.5 font-semibold">Every</th>
+                <th class="px-3 py-2.5 font-semibold">Check for changes</th>
+                <th class="py-2.5 pe-0 ps-3 font-semibold">Stop after</th>
+              </tr>
+            </thead>
+            <tbody class="@max-[40rem]/sections:block" role="rowgroup">
+              <tr
+                v-for="row in rows"
+                :key="row.key"
+                class="border-b border-border last:border-b-0 @max-[40rem]/sections:grid @max-[40rem]/sections:grid-cols-[repeat(2,minmax(0,1fr))] @max-[40rem]/sections:gap-x-3 @max-[40rem]/sections:gap-y-3 @max-[40rem]/sections:py-4"
+                role="row"
+                v-bind="{ 'data-section': row.label }"
               >
-                {{ row.label }}
-              </th>
-              <td role="cell" class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3">
-                <span aria-hidden="true" class="mb-1 block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Collect
-                </span>
-                <SwitchInput
-                  v-if="!isCollectedByStages(row)"
-                  :model-value="isCollected(row)"
-                  :is-disabled="pending || (!row.pipeline && !canCapture)"
-                  v-bind="{ 'aria-label': `Collect ${row.label}` }"
-                  @update:model-value="(on: boolean) => void toggle(row, on)"
-                />
-              </td>
-              <template v-if="row.pipeline">
-                <td
-                  role="cell"
-                  class="min-w-0 @min-[43rem]/sections:w-44 @min-[43rem]/sections:px-3 @min-[43rem]/sections:py-2"
+                <th
+                  scope="row"
+                  role="rowheader"
+                  class="min-w-0 wrap-anywhere text-start font-semibold @max-[40rem]/sections:col-span-full @min-[40rem]/sections:py-3 @min-[40rem]/sections:pe-3"
                 >
+                  {{ row.label }}
+                </th>
+                <td role="cell" class="@min-[40rem]/sections:px-3 @min-[40rem]/sections:py-3">
                   <span
                     aria-hidden="true"
-                    class="mb-1 block text-xs text-muted-foreground @min-[43rem]/sections:hidden"
+                    class="mb-1 block text-xs text-muted-foreground @min-[40rem]/sections:hidden"
                   >
-                    Every
+                    Collect
                   </span>
-                  <ConsoleLink
-                    v-if="isCollectedByStages(row)"
-                    :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
-                    class="text-sm font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    Collected by stages
-                  </ConsoleLink>
-                  <ChoicePicker
-                    v-else
-                    :model-value="everyOf(row)"
-                    :choices="everyChoices(row)"
-                    :label="`How often ${row.label} is collected`"
-                    :is-disabled="pending"
-                    @update:model-value="
-                      (value) => session.saveSectionSchedule(row.pipeline!.id, { everyHours: Number(value) })
-                    "
+                  <SwitchInput
+                    v-if="!isCollectedByStages(row)"
+                    :model-value="isCollected(row)"
+                    :is-disabled="pending || (!row.pipeline && !canCapture)"
+                    v-bind="{ 'aria-label': `Collect ${row.label}` }"
+                    @update:model-value="(on: boolean) => void toggle(row, on)"
                   />
                 </td>
+                <template v-if="row.pipeline">
+                  <td
+                    role="cell"
+                    class="min-w-0 @min-[40rem]/sections:w-44 @min-[40rem]/sections:px-3 @min-[40rem]/sections:py-2"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="mb-1 block text-xs text-muted-foreground @min-[40rem]/sections:hidden"
+                    >
+                      Every
+                    </span>
+                    <ConsoleLink
+                      v-if="isCollectedByStages(row)"
+                      :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
+                      class="text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Collected by stages
+                    </ConsoleLink>
+                    <ChoicePicker
+                      v-else
+                      :model-value="everyOf(row)"
+                      :choices="everyChoices(row)"
+                      :label="`How often ${row.label} is collected`"
+                      :is-disabled="pending"
+                      @update:model-value="
+                        (value) => session.saveSectionSchedule(row.pipeline!.id, { everyHours: Number(value) })
+                      "
+                    />
+                  </td>
+                  <td
+                    role="cell"
+                    class="min-w-0 @min-[40rem]/sections:w-36 @min-[40rem]/sections:px-3 @min-[40rem]/sections:py-2"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="mb-1 block text-xs text-muted-foreground @min-[40rem]/sections:hidden"
+                    >
+                      Check for changes
+                    </span>
+                    <ChoicePicker
+                      :model-value="checkOf(row)"
+                      :choices="checkChoices"
+                      :label="`How often ${row.label} is checked for changes`"
+                      :is-disabled="pending || !canCheck"
+                      @update:model-value="
+                        (value) => session.saveSectionSchedule(row.pipeline!.id, { check: value as SectionCheck })
+                      "
+                    />
+                  </td>
+                  <td
+                    role="cell"
+                    class="min-w-0 @min-[40rem]/sections:w-36 @min-[40rem]/sections:py-2 @min-[40rem]/sections:ps-3 @min-[40rem]/sections:pe-0"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="mb-1 block text-xs text-muted-foreground @min-[40rem]/sections:hidden"
+                    >
+                      Stop after
+                    </span>
+                    <ChoicePicker
+                      :model-value="pagesOf(row)"
+                      :choices="pageChoices(row)"
+                      :label="`Pages ${row.label} stops after`"
+                      placeholder="no limit"
+                      :is-disabled="pending"
+                      @update:model-value="
+                        (value) => session.saveSectionSchedule(row.pipeline!.id, { maxPages: Number(value) })
+                      "
+                    />
+                  </td>
+                </template>
                 <td
+                  v-else
+                  colspan="3"
                   role="cell"
-                  class="min-w-0 @min-[43rem]/sections:w-36 @min-[43rem]/sections:px-3 @min-[43rem]/sections:py-2"
+                  class="text-sm text-muted-foreground @max-[40rem]/sections:col-span-full @min-[40rem]/sections:px-3 @min-[40rem]/sections:py-3"
                 >
-                  <span
-                    aria-hidden="true"
-                    class="mb-1 block text-xs text-muted-foreground @min-[43rem]/sections:hidden"
-                  >
-                    Check for changes
-                  </span>
-                  <ChoicePicker
-                    :model-value="checkOf(row)"
-                    :choices="checkChoices"
-                    :label="`How often ${row.label} is checked for changes`"
-                    :is-disabled="pending || !canCheck"
-                    @update:model-value="
-                      (value) => session.saveSectionSchedule(row.pipeline!.id, { check: value as SectionCheck })
-                    "
-                  />
+                  Not configured
                 </td>
-                <td
-                  role="cell"
-                  class="min-w-0 @min-[43rem]/sections:w-36 @min-[43rem]/sections:px-3 @min-[43rem]/sections:py-2 @min-[43rem]/sections:pe-6"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="mb-1 block text-xs text-muted-foreground @min-[43rem]/sections:hidden"
-                  >
-                    Stop after
-                  </span>
-                  <ChoicePicker
-                    :model-value="pagesOf(row)"
-                    :choices="pageChoices(row)"
-                    :label="`Pages ${row.label} stops after`"
-                    placeholder="no limit"
-                    :is-disabled="pending"
-                    @update:model-value="
-                      (value) => session.saveSectionSchedule(row.pipeline!.id, { maxPages: Number(value) })
-                    "
-                  />
-                </td>
-              </template>
-              <td
-                v-else
-                colspan="3"
-                role="cell"
-                class="text-sm text-muted-foreground @max-[43rem]/sections:col-span-full @min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3"
-              >
-                Not configured
-              </td>
-            </tr>
-            <tr v-if="!rows.length && metadata && !capabilityError">
-              <td colspan="5" class="px-6 py-4 text-sm text-muted-foreground">
-                This source’s reader lists no sections.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+              </tr>
+              <tr v-if="!rows.length && metadata && !capabilityError">
+                <td colspan="5" class="py-4 text-sm text-muted-foreground">This source’s reader lists no sections.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
-    <div v-if="canManageSource" class="grid min-w-0 gap-5 @min-[54rem]/settings:grid-cols-2">
-      <section
-        class="@container/fields min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
-        aria-label="Reading"
+      <aside
+        v-if="canManageSource"
+        class="grid min-w-0 items-start gap-5 @2xl/settings:grid-cols-2"
+        :class="twoColumns && '@5xl/settings:grid-cols-1'"
+        aria-label="Reading and group"
       >
-        <h2 class="text-lg font-semibold">Reading</h2>
-        <dl
-          class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
+        <Card
+          padding="xl"
+          radius="2xl"
+          class="@container/fields min-w-0"
+          v-bind="{ role: 'region', 'aria-label': 'Reading' }"
         >
-          <dt class="text-muted-foreground">Source</dt>
-          <dd class="flex items-center gap-2 font-semibold">
-            <SwitchInput
-              :model-value="!readingReason && sourceOn"
-              :is-disabled="pending || !!readingReason"
-              v-bind="{ 'aria-label': `Read ${props.source.name}` }"
-              @update:model-value="setSourceReading"
-            />
-            {{ readingReason ? sourceStateLabel({ ...props.source, sourceState }) : sourceOn ? 'Enabled' : 'Disabled' }}
-          </dd>
-          <dt class="text-muted-foreground">Reading pace</dt>
-          <dd>
-            <ChoicePicker
-              :model-value="pace"
-              :choices="paceChoices"
-              label="Reading pace"
-              :is-disabled="pending"
-              @update:model-value="(value) => session.setReadingPace(props.source.sourceId, Number(value) * 1000)"
-            />
-          </dd>
-          <dt class="text-muted-foreground">Model processing</dt>
-          <dd>
-            <ChoicePicker
-              :model-value="modelProcessing ?? 'off'"
-              :choices="ModelProcessingChoices"
-              :label="`Model processing for ${props.source.name}`"
-              :is-disabled="!canChangeModelProcessing"
-              placeholder="Unavailable"
-              @update:model-value="setModelProcessing"
-            />
-          </dd>
-          <template v-if="catalogKey">
-            <dt class="text-muted-foreground">Instance</dt>
-            <dd class="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span class="font-semibold">Turned on for this instance</span>
-              <Button variant="outline" :is-disabled="pending" @click="confirmOff = true">Turn off</Button>
-            </dd>
-          </template>
-        </dl>
-        <p class="mt-3 text-xs text-muted-foreground">
-          {{ readingReason || 'Disabling the source preserves each section’s settings.' }}
-        </p>
-        <p class="mt-2 text-xs text-muted-foreground">
-          {{
-            modelProcessing ? modelNotes[modelProcessing] : 'Model processing is unavailable until the source loads.'
-          }}
-        </p>
-        <AlertModal v-if="catalogKey" v-model:open="confirmOff">
-          <AlertModalContent>
-            <ModalHeader>
-              <ModalTitle class="flex items-center gap-2">
-                <PillIcon name="attention" :size="18" />
-                Turn off {{ entryName }}?
-              </ModalTitle>
-              <ModalDescription>
-                It stops collecting, processing and delivering on this instance. Its posts, runs and settings stay, and
-                Available can turn it back on.
-              </ModalDescription>
-            </ModalHeader>
-            <ModalBody class="space-y-2 text-sm">
-              <p>It covers {{ coveredNames.length === 1 ? 'this source' : `these ${coveredNames.length} sources` }}:</p>
-              <ul class="list-disc ps-5" aria-label="Sources it covers">
-                <li v-for="covered in coveredNames" :key="covered">{{ covered }}</li>
-              </ul>
-            </ModalBody>
-            <ModalFooter>
-              <AlertModalCancel>Cancel</AlertModalCancel>
-              <AlertModalAction @action="turnOff">Turn off</AlertModalAction>
-            </ModalFooter>
-          </AlertModalContent>
-        </AlertModal>
-      </section>
-
-      <section class="@container/fields min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Group">
-        <h2 class="text-lg font-semibold">Group</h2>
-        <dl
-          class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
-        >
-          <dt class="text-muted-foreground">Group</dt>
-          <dd>
-            <ChoicePicker
-              :model-value="groupValue"
-              :choices="groupChoices"
-              label="Group"
-              :is-disabled="pending"
-              @update:model-value="fileUnder"
-            />
-          </dd>
-          <dt class="text-muted-foreground">New group</dt>
-          <dd>
-            <form class="flex min-w-0 flex-wrap gap-2" aria-label="New group" @submit.prevent="createAndFile">
-              <TextInput
-                v-model="newGroup"
-                placeholder="Name a new group"
-                maxlength="120"
-                class="min-w-0 flex-1"
-                v-bind="{ 'aria-label': 'New group name' }"
+          <h2 class="text-lg font-semibold">Reading</h2>
+          <dl
+            class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
+          >
+            <dt class="text-muted-foreground">Source</dt>
+            <dd class="flex items-center gap-2 font-semibold">
+              <SwitchInput
+                :model-value="!readingReason && sourceOn"
+                :is-disabled="pending || !!readingReason"
+                v-bind="{ 'aria-label': `Read ${props.source.name}` }"
+                @update:model-value="setSourceReading"
               />
-              <Button type="submit" variant="outline" :is-disabled="pending || !newGroup.trim()">Create</Button>
-            </form>
-          </dd>
-          <dt class="text-muted-foreground">Name</dt>
-          <dd>
-            <form class="flex min-w-0 flex-wrap gap-2" aria-label="Name" @submit.prevent="saveName">
-              <TextInput v-model="name" maxlength="120" class="min-w-0 flex-1" v-bind="{ 'aria-label': 'Name' }" />
-              <Button
-                type="submit"
-                variant="outline"
-                :is-disabled="pending || !name.trim() || name.trim() === props.source.name"
-              >
-                Save
-              </Button>
-            </form>
-          </dd>
-          <dt class="text-muted-foreground">Reader</dt>
-          <dd class="font-semibold">
-            {{ metadata ? `${metadata.configuration.displayName}, from an adapter release` : '—' }}
-          </dd>
-        </dl>
-      </section>
+              {{
+                readingReason ? sourceStateLabel({ ...props.source, sourceState }) : sourceOn ? 'Enabled' : 'Disabled'
+              }}
+            </dd>
+            <dt class="text-muted-foreground">Reading pace</dt>
+            <dd>
+              <ChoicePicker
+                :model-value="pace"
+                :choices="paceChoices"
+                label="Reading pace"
+                :is-disabled="pending"
+                @update:model-value="(value) => session.setReadingPace(props.source.sourceId, Number(value) * 1000)"
+              />
+            </dd>
+            <template v-if="pause">
+              <dt class="text-muted-foreground">Paused until</dt>
+              <dd class="flex flex-wrap items-baseline gap-x-1.5" v-bind="{ 'data-fact': 'paused-until' }">
+                <span class="font-semibold" :title="pause.exact">{{ pause.until }}</span>
+                <span v-if="pause.due" class="text-muted-foreground">· {{ pause.due }}</span>
+              </dd>
+              <template v-if="pause.reason">
+                <dt class="text-muted-foreground">Pause reason</dt>
+                <dd class="font-semibold" v-bind="{ 'data-fact': 'pause-reason' }">{{ pause.reason }}</dd>
+              </template>
+            </template>
+            <template v-if="failuresInRow > 0">
+              <dt class="text-muted-foreground">Failures in a row</dt>
+              <dd class="font-semibold" v-bind="{ 'data-fact': 'failures-in-a-row' }">{{ failuresInRow }}</dd>
+            </template>
+            <template v-if="refusal">
+              <dt class="text-muted-foreground">Last refusal</dt>
+              <dd class="flex flex-wrap items-baseline gap-x-1.5" v-bind="{ 'data-fact': 'last-refusal' }">
+                <span class="font-semibold" :title="refusal.exact">{{ refusal.what }}</span>
+                <span class="text-muted-foreground">· {{ refusal.when }}</span>
+                <span v-if="refusal.message" class="mt-1 basis-full text-xs text-muted-foreground wrap-anywhere">
+                  {{ refusal.message }}
+                </span>
+              </dd>
+            </template>
+            <dt class="text-muted-foreground">Model processing</dt>
+            <dd>
+              <ChoicePicker
+                :model-value="modelProcessing ?? 'off'"
+                :choices="ModelProcessingChoices"
+                :label="`Model processing for ${props.source.name}`"
+                :is-disabled="!canChangeModelProcessing"
+                placeholder="Unavailable"
+                @update:model-value="setModelProcessing"
+              />
+            </dd>
+            <template v-if="catalogKey">
+              <dt class="text-muted-foreground">Instance</dt>
+              <dd class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span class="font-semibold">Turned on for this instance</span>
+                <Button variant="outline" :is-disabled="pending" @click="confirmOff = true">Turn off</Button>
+              </dd>
+            </template>
+          </dl>
+          <p class="mt-3 text-xs text-muted-foreground">
+            {{ readingReason || 'Disabling the source preserves each section’s settings.' }}
+          </p>
+          <p class="mt-2 text-xs text-muted-foreground">
+            {{
+              modelProcessing ? modelNotes[modelProcessing] : 'Model processing is unavailable until the source loads.'
+            }}
+          </p>
+          <AlertModal v-if="catalogKey" v-model:open="confirmOff">
+            <AlertModalContent>
+              <ModalHeader>
+                <ModalTitle class="flex items-center gap-2">
+                  <PillIcon name="attention" :size="18" />
+                  Turn off {{ entryName }}?
+                </ModalTitle>
+                <ModalDescription>
+                  It stops collecting, processing and delivering on this instance. Its posts, runs and settings stay,
+                  and Available can turn it back on.
+                </ModalDescription>
+              </ModalHeader>
+              <ModalBody class="space-y-2 text-sm">
+                <p>
+                  It covers {{ coveredNames.length === 1 ? 'this source' : `these ${coveredNames.length} sources` }}:
+                </p>
+                <ul class="list-disc ps-5" aria-label="Sources it covers">
+                  <li v-for="covered in coveredNames" :key="covered">{{ covered }}</li>
+                </ul>
+              </ModalBody>
+              <ModalFooter>
+                <AlertModalCancel>Cancel</AlertModalCancel>
+                <AlertModalAction @action="turnOff">Turn off</AlertModalAction>
+              </ModalFooter>
+            </AlertModalContent>
+          </AlertModal>
+        </Card>
+
+        <Card
+          padding="xl"
+          radius="2xl"
+          class="@container/fields min-w-0"
+          v-bind="{ role: 'region', 'aria-label': 'Group' }"
+        >
+          <h2 class="text-lg font-semibold">Group</h2>
+          <dl
+            class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
+          >
+            <dt class="text-muted-foreground">Group</dt>
+            <dd>
+              <ChoicePicker
+                :model-value="groupValue"
+                :choices="groupChoices"
+                label="Group"
+                :is-disabled="pending"
+                @update:model-value="fileUnder"
+              />
+            </dd>
+            <dt class="text-muted-foreground">New group</dt>
+            <dd>
+              <form class="flex min-w-0 flex-wrap gap-2" aria-label="New group" @submit.prevent="createAndFile">
+                <TextInput
+                  v-model="newGroup"
+                  placeholder="Name a new group"
+                  maxlength="120"
+                  class="min-w-0 flex-1"
+                  v-bind="{ 'aria-label': 'New group name' }"
+                />
+                <Button type="submit" variant="outline" :is-disabled="pending || !newGroup.trim()">Create</Button>
+              </form>
+            </dd>
+            <dt class="text-muted-foreground">Name</dt>
+            <dd>
+              <form class="flex min-w-0 flex-wrap gap-2" aria-label="Name" @submit.prevent="saveName">
+                <TextInput v-model="name" maxlength="120" class="min-w-0 flex-1" v-bind="{ 'aria-label': 'Name' }" />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  :is-disabled="pending || !name.trim() || name.trim() === props.source.name"
+                >
+                  Save
+                </Button>
+              </form>
+            </dd>
+            <dt class="text-muted-foreground">Reader</dt>
+            <dd class="font-semibold">
+              {{ metadata ? `${metadata.configuration.displayName}, from an adapter release` : '—' }}
+            </dd>
+          </dl>
+        </Card>
+      </aside>
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import { SwitchInput } from '@wow-two-beta/fe/presentation/forms';
 import type { PipelineModel, SourceOverviewModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
@@ -10,9 +11,18 @@ import SourceProfileForm from './SourceProfileForm.vue';
 import type { SourceProfileSchema } from './SourceProfileSchema';
 import { sameSection } from './SourceSections';
 
-/** Runs and bounds the current source's saved publisher pipelines without creating schedules. */
+/**
+ * Runs and bounds the current source's saved publisher pipelines without creating schedules. On its own it is a content
+ * card; with `isFlat` it sits in a panel that already is one, so no card nests in a card.
+ */
 defineOptions({ name: 'SourceProfilePipelines' });
-const props = defineProps<{ source: SourceOverviewModel; schema?: SourceProfileSchema; pipelineId?: string }>();
+const props = defineProps<{
+  source: SourceOverviewModel;
+  schema?: SourceProfileSchema;
+  pipelineId?: string;
+  /** Draws no shell of its own: the parent panel is the card. */
+  isFlat?: boolean;
+}>();
 const session = useScfdConsole();
 const { pending } = session;
 const pipelines = computed(() =>
@@ -49,7 +59,11 @@ function captureProfile(pipeline: PipelineModel) {
 </script>
 
 <template>
-  <article class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+  <component
+    :is="isFlat ? 'div' : Card"
+    class="grid min-w-0 gap-3"
+    v-bind="isFlat ? {} : { padding: 'xl', radius: '2xl' }"
+  >
     <h3 class="text-sm font-semibold">Capture</h3>
     <div v-if="!schema" class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-muted-foreground" role="status">
@@ -106,5 +120,5 @@ function captureProfile(pipeline: PipelineModel) {
         </ConsoleLink>
       </div>
     </template>
-  </article>
+  </component>
 </template>

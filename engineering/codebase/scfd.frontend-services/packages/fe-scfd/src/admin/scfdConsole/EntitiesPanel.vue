@@ -41,6 +41,7 @@ const year = ref('');
 const entities = shallowRef<readonly EntitySummaryModel[]>([]);
 const calendar = shallowRef<readonly EntityCalendarEntryModel[]>([]);
 const state = ref<'loading' | 'ready' | 'unavailable'>('loading');
+const SearchLimit = 100;
 let read: AbortController | undefined;
 let typing: ReturnType<typeof setTimeout> | undefined;
 
@@ -60,6 +61,13 @@ const shown = computed(() =>
     ? entities.value.filter((entity) => entity.years.some((row) => String(row.year) === year.value))
     : entities.value,
 );
+/** The search returns at most `SearchLimit` entities, newest first, and the year filter reads only those. */
+const partial = computed(() => entities.value.length >= SearchLimit);
+const countWords = computed(() => {
+  const total = entities.value.length;
+  const noun = total === 1 ? 'entity' : 'entities';
+  return shown.value.length === total ? `${total} ${noun}` : `${shown.value.length} of ${total} ${noun}`;
+});
 const months = computed(() => {
   const groups = new Map<string, EntityCalendarEntryModel[]>();
   for (const entry of calendar.value) {
@@ -88,7 +96,7 @@ async function load() {
     return;
   }
   const result = await session.searchEntities(
-    { ...(query.value ? { q: query.value } : {}), ...(type.value ? { type: type.value } : {}), limit: 100 },
+    { ...(query.value ? { q: query.value } : {}), ...(type.value ? { type: type.value } : {}), limit: SearchLimit },
     controller.signal,
   );
   if (controller.signal.aborted) return;
@@ -105,6 +113,13 @@ onScopeDispose(() => {
   read?.abort();
   if (typing) clearTimeout(typing);
 });
+
+/**
+ * A row's link stretches over the whole row through its `::after`, so the keyboard ring is drawn on that overlay, inside
+ * the row where the list's rounded edge cannot clip it.
+ */
+const RowLinkClass =
+  "min-w-0 truncate font-semibold outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
 
 function placeOf(entityId: string) {
   return { kind: 'entity', id: entityId } as const;
@@ -151,6 +166,10 @@ function placeOf(entityId: string) {
     </div>
 
     <template v-else-if="view === 'list'">
+      <p v-if="entities.length" class="text-sm text-muted-foreground" v-bind="{ 'data-entities-count': '' }">
+        {{ countWords }}
+        <template v-if="partial">· First {{ SearchLimit }} only. Narrow the search to see the rest.</template>
+      </p>
       <p v-if="!shown.length" class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
         {{ query || type || year ? 'No entity matches.' : 'No entities yet. They appear once posts are extracted.' }}
       </p>
@@ -161,10 +180,7 @@ function placeOf(entityId: string) {
           class="relative grid gap-1.5 border-b border-border px-5 py-3 last:border-b-0 hover:bg-muted/40"
         >
           <div class="flex min-w-0 flex-wrap items-center gap-2">
-            <ConsoleLink
-              :to="placeOf(entity.id)"
-              class="min-w-0 truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:content-['']"
-            >
+            <ConsoleLink :to="placeOf(entity.id)" :class="[RowLinkClass, 'text-sm']">
               {{ entity.name }}
             </ConsoleLink>
             <CollectionPill tone="info">
@@ -197,7 +213,7 @@ function placeOf(entityId: string) {
         Nothing on the calendar for the next twelve months.
       </p>
       <section v-for="month in months" :key="month.key" class="grid gap-2" :aria-label="month.heading">
-        <h3 class="text-sm font-semibold text-muted-foreground">{{ month.heading }}</h3>
+        <h2 class="text-sm font-semibold text-muted-foreground">{{ month.heading }}</h2>
         <ul class="overflow-hidden rounded-2xl border border-border bg-card">
           <li
             v-for="entry in month.entries"
@@ -205,10 +221,7 @@ function placeOf(entityId: string) {
             class="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40"
           >
             <span class="w-32 shrink-0 text-xs tabular-nums">{{ occurrenceDates(entry.occurrence) }}</span>
-            <ConsoleLink
-              :to="placeOf(entry.entityId)"
-              class="min-w-0 flex-1 truncate font-semibold outline-none after:absolute after:inset-0 after:content-['']"
-            >
+            <ConsoleLink :to="placeOf(entry.entityId)" :class="[RowLinkClass, 'flex-1']">
               {{ entry.name }}
             </ConsoleLink>
             <span v-if="entry.occurrence.place?.city" class="text-xs text-muted-foreground">

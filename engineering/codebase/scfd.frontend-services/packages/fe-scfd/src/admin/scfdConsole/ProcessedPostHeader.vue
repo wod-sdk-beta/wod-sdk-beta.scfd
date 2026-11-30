@@ -8,6 +8,7 @@ import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
 import { listingOfferOf } from './ListingWords';
+import OpenOriginalButton from './OpenOriginalButton.vue';
 import PhotoGallery from './PhotoGallery.vue';
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
@@ -118,7 +119,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           placement="bottom-start"
         />
       </li>
-      <slot name="listingStatus" />
+      <slot name="listingStatus"></slot>
     </ul>
     <SourceImage
       v-if="props.to && image"
@@ -171,36 +172,12 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
         </CollectionPill>
       </div>
     </div>
-    <Tooltip
+    <OpenOriginalButton
       v-if="original"
-      :content="
-        props.post.state === 'suspect'
-          ? 'Open the original — the last check could not confirm it is still there'
-          : 'Open the original'
-      "
-      :open-delay="200"
-    >
-      <a
-        :href="original"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="absolute top-3 right-3 z-20 inline-flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        :aria-label="props.to ? 'Open the original post' : `Open the original of ${props.post.title ?? 'this post'}`"
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M7 17 17 7M8 7h9v9" />
-        </svg>
-      </a>
-    </Tooltip>
+      :href="original"
+      :label="props.to ? 'Open the original post' : `Open the original of ${props.post.title ?? 'this post'}`"
+      :suspect="props.post.state === 'suspect'"
+      class="absolute top-3 right-3 z-20"
+    />
   </header>
 </template>

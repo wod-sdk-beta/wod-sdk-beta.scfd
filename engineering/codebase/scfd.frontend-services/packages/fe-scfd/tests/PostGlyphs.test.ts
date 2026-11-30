@@ -1,3 +1,4 @@
+import { ArrowUpRight, FilePlus, FileX, FolderDown, Network } from 'lucide-vue-next';
 import { describe, expect, it } from 'vitest';
 import { Glyphs, kindGlyphOf, sectionGlyphOf } from '../src/admin/scfdConsole/PostGlyphs';
 import { sourceSections } from '../src/admin/scfdConsole/SourceSections';
@@ -21,17 +22,13 @@ describe('post pill glyphs', () => {
     expect(sectionGlyphOf('Whole source')).toBe('section');
   });
 
-  it('has a drawn path for every glyph name', () => {
-    for (const name of [
-      kindGlyphOf('event'),
-      sectionGlyphOf('Fashion'),
-      'language',
-      'history',
-      'collected',
-      'posted',
-      'deleted',
-    ] as const)
-      expect(Glyphs[name]).toMatch(/^M/);
+  it('maps every glyph name to a lucide component, never a pasted path', () => {
+    for (const glyph of Object.values(Glyphs)) expect(typeof glyph).toBe('function');
+    expect(Glyphs.posted).toBe(FilePlus);
+    expect(Glyphs.collected).toBe(FolderDown);
+    expect(Glyphs.deleted).toBe(FileX);
+    expect(Glyphs.external).toBe(ArrowUpRight);
+    expect(Glyphs.group).toBe(Network);
   });
 });
 

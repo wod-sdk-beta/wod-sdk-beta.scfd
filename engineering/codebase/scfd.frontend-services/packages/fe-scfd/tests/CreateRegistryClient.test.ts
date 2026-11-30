@@ -47,4 +47,27 @@ describe('registry client', () => {
 
     expect(result.ok).toBe(false);
   });
+
+  it('passes pipelines with their scope and schedules and fails one without them', async () => {
+    const pipeline = { id: 'pl', scope: { parameters: {} }, schedules: [] };
+    expect((await clientAnswering(() => Response.json({ data: [pipeline] })).client.listPipelines('c-1')).ok).toBe(
+      true,
+    );
+    for (const bad of [
+      { ...pipeline, scope: undefined },
+      { ...pipeline, scope: [] },
+      { ...pipeline, schedules: undefined },
+      { ...pipeline, schedules: 'none' },
+      { ...pipeline, id: undefined },
+    ]) {
+      const result = await clientAnswering(() => Response.json({ data: [bad] })).client.listPipelines('c-1');
+      expect(!result.ok && result.failure.code).toBe('protocol');
+    }
+  });
+
+  it('keeps sources and containers to their id check', async () => {
+    const { client } = clientAnswering(() => Response.json({ data: [{ id: 's-1' }] }));
+    expect((await client.listSources('c-1')).ok).toBe(true);
+    expect((await client.listContainers()).ok).toBe(true);
+  });
 });

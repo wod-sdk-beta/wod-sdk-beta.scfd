@@ -15,6 +15,7 @@ import {
 import type { ScheduleModel } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import ChoicePicker from './ChoicePicker.vue';
+import { failureText } from './FailureText';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { WorkLabels } from './PipelineActivity';
@@ -238,7 +239,7 @@ async function save() {
     if (result.ok) {
       open.value = false;
       emit('saved', stage.batchSize);
-    } else error.value = result.failure.message || 'Stage settings could not be saved.';
+    } else error.value = failureText(result.failure) || 'Stage settings could not be saved.';
   } finally {
     busy.value = false;
   }

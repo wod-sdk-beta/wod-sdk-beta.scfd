@@ -36,7 +36,12 @@ import type {
   SourceSummaryModel,
 } from '../contracts';
 import { createEntitiesClient, type EntitiesClient } from './CreateEntitiesClient';
-import { createRegistryClient, type RegistryClient, type RegistryClientOptions } from './CreateRegistryClient';
+import {
+  createRegistryClient,
+  hasPipelineShape,
+  type RegistryClient,
+  type RegistryClientOptions,
+} from './CreateRegistryClient';
 import type { ScheduleModel } from '../contracts/PipelineModel';
 import type { SourceImagePolicy, SourceImagePreset } from '../contracts/SourceImagePolicy';
 import type {
@@ -176,8 +181,15 @@ export interface ScfdClient extends RegistryClient {
   ): Promise<Result<SourcePostPage, ApiFailure>>;
   /** Reads one post with its links, inside the container that holds it. */
   getPost(postId: string, containerId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
-  /** Reads a post's revisions, newest first; empty for a post older than revision tracking. */
-  listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
+  /**
+   * Reads a post's revisions, newest first; empty for a post older than revision tracking. Naming the post's container
+   * reads that one container; without it the service searches every container the caller may read.
+   */
+  listPostRevisions(
+    postId: string,
+    signal?: AbortSignal,
+    containerId?: string,
+  ): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
   /** Reads one page of a source's processed posts under the general query: search, filters, sort and facets. */
   querySourceProcessed?(
     sourceId: string,
@@ -211,6 +223,37 @@ function list<T>(value: unknown): Result<readonly T[], ApiFailure> {
   return Array.isArray(value) && value.every((item) => item !== null && typeof item === 'object')
     ? ResultExtensions.ok(value as readonly T[])
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+}
+
+/** Whether a value is a plain object, not null or a list. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Rejects an object missing the fields `isShape` checks, at the transport boundary. */
+function objectWhere<T>(isShape: (item: Record<string, unknown>) => boolean) {
+  return (value: unknown): Result<T, ApiFailure> =>
+    isRecord(value) && isShape(value)
+      ? ResultExtensions.ok(value as T)
+      : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+}
+
+/** Rejects a list whose items miss the fields `isShape` checks, at the transport boundary. */
+function listWhere<T>(isShape: (item: Record<string, unknown>) => boolean) {
+  return (value: unknown): Result<readonly T[], ApiFailure> =>
+    Array.isArray(value) && value.every((item) => isRecord(item) && isShape(item))
+      ? ResultExtensions.ok(value as readonly T[])
+      : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+}
+
+/** Whether a post carries the `links` list the post page filters. */
+function hasPostShape(post: Record<string, unknown>): boolean {
+  return Array.isArray(post['links']);
+}
+
+/** Whether a run carries the `id`, `status` and `queuedAtUtc` the console keys, labels and sorts by. */
+function hasRunShape(run: Record<string, unknown>): boolean {
+  return typeof run['id'] === 'string' && typeof run['status'] === 'string' && typeof run['queuedAtUtc'] === 'string';
 }
 
 /** Accepts a list whose items carry the string field `key`. */
@@ -396,7 +439,7 @@ function sourceRunQuery(query: SourceRunQuery): Record<string, string> {
   );
 }
 
-/** Validates a source runs page's rows, token, total and counts before Activity reads them. */
+/** Validates a source runs page's rows, token, total and counts before Runs reads them. */
 function sourceRunPage(value: unknown): Result<SourceRunPage, ApiFailure> {
   const page = value as Partial<SourceRunPage> | null;
   const countOf = (count: unknown): count is number =>
@@ -513,7 +556,10 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
           decode: list<PipelineDiscoveryModel>,
         }),
       run: (id, signal) =>
-        api.get(`/api/runs/${encodeURIComponent(id)}`, { ...signalOf(signal), decode: object<RunModel> }),
+        api.get(`/api/runs/${encodeURIComponent(id)}`, {
+          ...signalOf(signal),
+          decode: objectWhere<RunModel>(hasRunShape),
+        }),
       audit: (id, offset, limit, signal, newestFirst) =>
         api.get(`/api/runs/${encodeURIComponent(id)}/audit`, {
           query: { offset: String(offset), limit: String(limit), ...(newestFirst ? { newestFirst: 'true' } : {}) },
@@ -534,25 +580,32 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
     registerSource: (body, signal) =>
       api.post('/api/sources', { body, ...signalOf(signal), decode: object<SourceModel> }),
     declarePipeline: (body, signal) =>
-      api.post('/api/pipelines', { body, ...signalOf(signal), decode: object<PipelineModel> }),
+      api.post('/api/pipelines', { body, ...signalOf(signal), decode: objectWhere<PipelineModel>(hasPipelineShape) }),
     updatePipeline: (id, body, signal) =>
-      api.put(`/api/pipelines/${encodeURIComponent(id)}`, { body, ...signalOf(signal), decode: object<PipelineModel> }),
+      api.put(`/api/pipelines/${encodeURIComponent(id)}`, {
+        body,
+        ...signalOf(signal),
+        decode: objectWhere<PipelineModel>(hasPipelineShape),
+      }),
     setPipelinePaused: (id, paused, signal) =>
       api.post(`/api/pipelines/${encodeURIComponent(id)}/pause`, {
         body: { paused },
         ...signalOf(signal),
-        decode: object<PipelineModel>,
+        decode: objectWhere<PipelineModel>(hasPipelineShape),
       }),
     startRun: (pipelineId, kind = 'capture', signal) =>
       api.post('/api/runs', {
         body: { pipelineId, kind },
         ...signalOf(signal),
-        decode: object<RunModel>,
+        decode: objectWhere<RunModel>(hasRunShape),
       }),
     cancelRun: (id, signal) =>
-      api.post(`/api/runs/${encodeURIComponent(id)}/cancel`, { ...signalOf(signal), decode: object<RunModel> }),
+      api.post(`/api/runs/${encodeURIComponent(id)}/cancel`, {
+        ...signalOf(signal),
+        decode: objectWhere<RunModel>(hasRunShape),
+      }),
     listRuns: (pipelineId, signal) =>
-      api.get('/api/runs', { query: { pipelineId }, ...signalOf(signal), decode: list<RunModel> }),
+      api.get('/api/runs', { query: { pipelineId }, ...signalOf(signal), decode: listWhere<RunModel>(hasRunShape) }),
     listSourceRuns: (sourceId, query, signal) =>
       api.get(`/api/sources/${encodeURIComponent(sourceId)}/runs`, {
         query: sourceRunQuery(query),
@@ -567,7 +620,11 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
     listHosts: (containerId, signal) =>
       api.get('/api/hosts', { query: { containerId }, ...signalOf(signal), decode: list<HostHealthModel> }),
     listPosts: (containerId, signal) =>
-      api.get('/api/posts', { query: { containerId }, ...signalOf(signal), decode: list<PostModel> }),
+      api.get('/api/posts', {
+        query: { containerId },
+        ...signalOf(signal),
+        decode: listWhere<PostModel>(hasPostShape),
+      }),
     listSubscriptions: (signal) =>
       api.get('/api/subscriptions', { ...signalOf(signal), decode: list<SubscriptionModel> }),
     subscribe: (body, signal) =>
@@ -632,10 +689,11 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       api.get(`/api/posts/${encodeURIComponent(postId)}`, {
         query: { containerId },
         ...signalOf(signal),
-        decode: object<PostModel>,
+        decode: objectWhere<PostModel>(hasPostShape),
       }),
-    listPostRevisions: (postId, signal) =>
+    listPostRevisions: (postId, signal, containerId) =>
       api.get(`/api/posts/${encodeURIComponent(postId)}/revisions`, {
+        ...(containerId ? { query: { containerId } } : {}),
         ...signalOf(signal),
         decode: list<PostRevisionModel>,
       }),

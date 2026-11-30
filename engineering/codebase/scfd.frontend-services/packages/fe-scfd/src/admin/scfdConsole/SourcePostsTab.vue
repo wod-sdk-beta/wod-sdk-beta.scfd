@@ -25,6 +25,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import { ListingCategoryWord } from './ListingWords';
+import OpenOriginalButton from './OpenOriginalButton.vue';
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
 import { postGalleryMinColumnWidth } from './PostGalleryStyles';
@@ -37,14 +38,24 @@ import SourceImage from './SourceImage.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { SourceFilterBarAttribute, sourceFilterBarClass, sourceNewItemsClass } from './SourceHeadStyles';
 import { useSourcePostPages } from './UseSourcePostPages';
-import { agoOf, eventDatesOf, imageSrcOf, sourcePostPlace, timingOf, webUrlOf, type GalleryView } from './SourceWords';
+import {
+  agoOf,
+  dateTimeOf,
+  eventDatesOf,
+  imageSrcOf,
+  sourcePostPlace,
+  timingOf,
+  webUrlOf,
+  type GalleryView,
+} from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A source's posts under the shared `SourceFilterBar` (search, type pills, the Posted · Collected · Deleted sort, and
  * the summary counting the matches against the source's posts, `12 of 88`, whose filters button opens the section,
  * language and availability panel), as rows or cards. A card drops a pill a single-value filter, or the source's one
- * language, already states. A card is filled edge to edge by the post's first image, its text at the bottom where the blur
+ * language, already states. A row's dates cell reads the publication and first collection ages, each with its exact
+ * time on hover; the section and dates columns drop when the tab is narrower than 46rem. A card is filled edge to edge by the post's first image, its text at the bottom where the blur
  * fades into the image. The publication and first collection ages share a line when they fit. Missing images show the source icon
  * and failed images show an unavailable-image icon. The grid shares its card width with the Processed tab. The pool
  * keeps posts of every kind; a subscriber receives only its matches. A post opens on its own page, with its facts and
@@ -208,32 +219,36 @@ function sectionOf(post: SourcePostModel) {
       >
         <div
           role="row"
-          class="grid grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] gap-4 border-b border-border px-5 py-2.5 text-xs font-semibold text-muted-foreground max-md:grid-cols-[minmax(0,1fr)_6rem]"
+          class="grid grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] gap-4 border-b border-border px-5 py-2.5 text-xs font-semibold text-muted-foreground @max-[46rem]/filters:grid-cols-[minmax(0,1fr)_6rem]"
         >
           <span role="columnheader">Post</span>
           <span role="columnheader">Kind</span>
-          <span role="columnheader" class="max-md:hidden">Collection section</span>
-          <span role="columnheader" class="max-md:hidden">Posted</span>
+          <span role="columnheader" class="@max-[46rem]/filters:hidden">Collection section</span>
+          <span role="columnheader" class="@max-[46rem]/filters:hidden">Dates</span>
         </div>
         <div ref="post-list" role="rowgroup" v-bind="loader.listAttrs.value">
           <template v-for="{ item: post, index, key } in loader.rows.value" :key="key">
             <div
               v-if="!post"
               aria-hidden="true"
-              class="grid min-h-16 grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)_6rem]"
+              class="grid min-h-16 grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0 @max-[46rem]/filters:grid-cols-[minmax(0,1fr)_6rem]"
               v-bind="loader.itemAttrs(index)"
             >
               <span class="h-4 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none"></span>
               <span class="h-5 w-16 animate-pulse rounded-full bg-muted motion-reduce:animate-none"></span>
-              <span class="h-4 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none max-md:hidden"></span>
-              <span class="h-4 w-14 animate-pulse rounded bg-muted motion-reduce:animate-none max-md:hidden"></span>
+              <span
+                class="h-4 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none @max-[46rem]/filters:hidden"
+              ></span>
+              <span
+                class="h-4 w-14 animate-pulse rounded bg-muted motion-reduce:animate-none @max-[46rem]/filters:hidden"
+              ></span>
             </div>
             <div
               v-else
               role="row"
               :aria-rowindex="index + 2"
               v-bind="loader.itemAttrs(index)"
-              class="relative grid min-h-16 grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40 has-[a[data-post-link]:focus-visible]:outline-2 has-[a[data-post-link]:focus-visible]:-outline-offset-2 has-[a[data-post-link]:focus-visible]:outline-ring max-md:grid-cols-[minmax(0,1fr)_6rem]"
+              class="relative grid min-h-16 grid-cols-[minmax(0,1fr)_7rem_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40 has-[a[data-post-link]:focus-visible]:outline-2 has-[a[data-post-link]:focus-visible]:-outline-offset-2 has-[a[data-post-link]:focus-visible]:outline-ring @max-[46rem]/filters:grid-cols-[minmax(0,1fr)_6rem]"
             >
               <span role="cell" class="min-w-0">
                 <ConsoleLink
@@ -252,7 +267,7 @@ function sectionOf(post: SourcePostModel) {
                     class="text-xs"
                     v-bind="{ title: sourcePostPlace(post.venue, post.city) }"
                   >
-                    <template #icon><MapPin :size="13" /></template>
+                    <template #icon><Icon :icon="MapPin" :size="12" /></template>
                     {{ sourcePostPlace(post.venue, post.city) }}
                   </MetaInlineItem>
                 </template>
@@ -268,8 +283,30 @@ function sectionOf(post: SourcePostModel) {
                   {{ post.kind.toLowerCase() }}
                 </CollectionPill>
               </span>
-              <span role="cell" class="truncate max-md:hidden">{{ sectionOf(post) }}</span>
-              <span role="cell" class="max-md:hidden">{{ post.postedAt ? agoOf(post.postedAt) : '—' }}</span>
+              <span role="cell" class="truncate @max-[46rem]/filters:hidden">{{ sectionOf(post) }}</span>
+              <span role="cell" class="grid min-w-0 justify-items-start gap-0.5 @max-[46rem]/filters:hidden">
+                <Tooltip v-if="post.postedAt" :content="dateTimeOf(post.postedAt)" :open-delay="200">
+                  <span
+                    class="relative z-10 inline-flex items-center gap-1.5 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    :aria-label="`Posted ${agoOf(post.postedAt)}`"
+                    v-bind="{ tabindex: 0, 'data-post-date': 'posted' }"
+                  >
+                    <PillIcon name="posted" class="text-muted-foreground" />
+                    <time :datetime="post.postedAt">{{ agoOf(post.postedAt) }}</time>
+                  </span>
+                </Tooltip>
+                <span v-else>—</span>
+                <Tooltip :content="dateTimeOf(post.firstSeenAt)" :open-delay="200">
+                  <span
+                    class="relative z-10 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    :aria-label="`Collected ${agoOf(post.firstSeenAt)}`"
+                    v-bind="{ tabindex: 0, 'data-post-date': 'collected' }"
+                  >
+                    <PillIcon name="collected" />
+                    <time :datetime="post.firstSeenAt">{{ agoOf(post.firstSeenAt) }}</time>
+                  </span>
+                </Tooltip>
+              </span>
             </div>
           </template>
         </div>
@@ -309,7 +346,7 @@ function sectionOf(post: SourcePostModel) {
               <CollectionPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</CollectionPill>
               <ListingCardFacts v-if="post.listing" :listing="post.listing" on-image />
               <p v-else-if="post.venue || post.city" class="flex items-center gap-1.5 text-xs text-white/80">
-                <MapPin :size="13" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="MapPin" :size="12" />
                 {{ sourcePostPlace(post.venue, post.city) }}
               </p>
               <PostCardDates
@@ -321,7 +358,7 @@ function sectionOf(post: SourcePostModel) {
               />
               <template v-if="hasTopPills(post)" #topStart>
                 <CollectionPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">
-                  <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
+                  <template #icon><Icon :icon="House" :size="12" /></template>
                   {{ ListingCategoryWord }}
                 </CollectionPill>
                 <PostPills
@@ -393,61 +430,13 @@ function sectionOf(post: SourcePostModel) {
                 />
               </template>
               <template #topEnd>
-                <Tooltip
-                  v-if="webUrlOf(post.url) && post.state !== 'gone'"
-                  :content="
-                    post.state === 'suspect'
-                      ? 'Open the original — the last check could not confirm it is still there'
-                      : 'Open the original'
-                  "
-                  :open-delay="200"
-                >
-                  <a
-                    :href="webUrlOf(post.url)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    :class="['relative', CoarseHitArea.After]"
-                    :aria-label="`Open the original of ${post.title ?? 'this post'}`"
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M7 17 17 7M8 7h9v9" />
-                    </svg>
-                  </a>
-                </Tooltip>
-                <Tooltip v-else :content="unavailableWords(post)" :open-delay="200">
-                  <span
-                    class="inline-flex size-8 items-center justify-center rounded-full border border-dashed border-white/30 bg-black/25 text-white/60 backdrop-blur-md"
-                    :class="['relative', CoarseHitArea.After]"
-                    role="img"
-                    tabindex="0"
-                    :aria-label="unavailableWords(post)"
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M7 17 17 7M8 7h9v9M4 4l16 16" />
-                    </svg>
-                  </span>
-                </Tooltip>
+                <OpenOriginalButton
+                  :href="post.state === 'gone' ? undefined : webUrlOf(post.url)"
+                  :label="`Open the original of ${post.title ?? 'this post'}`"
+                  :suspect="post.state === 'suspect'"
+                  :unavailable="unavailableWords(post)"
+                  class="relative"
+                />
               </template>
             </MediaCard>
           </li>

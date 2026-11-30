@@ -1,0 +1,117 @@
+import { defineComponent, h, shallowRef, type PropType } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Card, Table } from '@wow-two-beta/fe/presentation/display';
+import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import type { PipelineDiscoveryModel } from '../src/contracts/PipelineStagesModel';
+import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';
+import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/SourceWords';
+
+let session: ScfdConsole;
+vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
+const wrappers: ReturnType<typeof mount>[] = [];
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+});
+
+/** Renders a link with the place it names, so a test can read where it goes. */
+const LinkStub = defineComponent({
+  props: { to: { type: Object as PropType<Record<string, unknown>>, required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { 'data-to': JSON.stringify(props.to) }, slots.default?.());
+  },
+});
+
+const discoveryOf = (id: string, fields: Partial<PipelineDiscoveryModel> = {}): PipelineDiscoveryModel => ({
+  id,
+  externalKey: `key-${id}`,
+  url: `https://example.test/${id}`,
+  lastSeenAtUtc: '2026-11-29T10:15:00Z',
+  catalogUrl: 'https://example.test/catalog?page=2',
+  state: 'captured',
+  nextDetailAtUtc: '2026-11-30T12:00:00Z',
+  ...fields,
+});
+
+async function show(rows: readonly PipelineDiscoveryModel[]) {
+  const discoveries = vi.fn(() => Promise.resolve({ ok: true, value: rows }));
+  session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
+  const wrapper = mount(PipelineDiscoveries, {
+    props: { sourceId: 'olx', pipelineId: 'p1' },
+    global: { stubs: { ConsoleLink: LinkStub } },
+  });
+  wrappers.push(wrapper);
+  await flushPromises();
+  return { wrapper, discoveries };
+}
+const rowOf = (wrapper: ReturnType<typeof mount>, id: string) => wrapper.get(`[data-discovery="${id}"]`);
+
+describe('discoveries', () => {
+  it('is one content card holding an SDK table that stacks below md', async () => {
+    const { wrapper } = await show([discoveryOf('d1')]);
+    const card = wrapper.getComponent(Card);
+    expect(card.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
+    expect(card.classes()).not.toEqual(expect.arrayContaining(['p-4', 'sm:p-5']));
+    const table = wrapper.getComponent(Table);
+    expect(table.props()).toMatchObject({ phoneLayout: 'stack', stackBreakpoint: 'md' });
+    expect(wrapper.find('.overflow-x-auto > table.w-full.text-left').exists()).toBe(true);
+  });
+
+  it('names an untitled post as such, never by its external key', async () => {
+    const { wrapper } = await show([
+      discoveryOf('linked', { postId: 'post-1' }),
+      discoveryOf('open'),
+      discoveryOf('titled', { title: 'Two rooms, Chilonzor' }),
+    ]);
+    expect(rowOf(wrapper, 'linked').text()).toContain('Untitled post');
+    expect(rowOf(wrapper, 'linked').text()).not.toContain('key-linked');
+    expect(JSON.parse(rowOf(wrapper, 'linked').get('a[data-to]').attributes('data-to')!)).toEqual({
+      kind: 'source',
+      id: 'olx',
+      post: 'post-1',
+    });
+    const external = rowOf(wrapper, 'open').get('a[href="https://example.test/open"]');
+    expect(external.text()).toBe('Untitled post');
+    expect(external.attributes()).toMatchObject({ target: '_blank', rel: 'noopener noreferrer' });
+    expect(rowOf(wrapper, 'titled').text()).toContain('Two rooms, Chilonzor');
+  });
+
+  it('links only web addresses: a javascript: post or catalog URL shows as plain text', async () => {
+    const { wrapper } = await show([
+      discoveryOf('bad', { url: 'javascript:alert(1)', catalogUrl: 'javascript:alert(2)', title: 'Studio' }),
+    ]);
+    const row = rowOf(wrapper, 'bad');
+    expect(row.findAll('a')).toHaveLength(0);
+    expect(row.html()).not.toContain('javascript:');
+    expect(row.text()).toContain('Studio');
+    expect(row.text()).toContain('Page');
+  });
+
+  it('shows when a post was last seen and published in the console date format, its age on hover', async () => {
+    const published = '2026-11-20T08:00:00Z';
+    const { wrapper } = await show([discoveryOf('d1', { publishedAtUtc: published })]);
+    const times = rowOf(wrapper, 'd1').findAll('time');
+    const seen = times.find((time) => time.attributes('datetime') === '2026-11-29T10:15:00Z')!;
+    expect(seen.text()).toBe(dateTimeOf('2026-11-29T10:15:00Z'));
+    expect(seen.attributes('title')).toBe(agoOf('2026-11-29T10:15:00Z'));
+    const posted = times.find((time) => time.attributes('datetime') === published)!;
+    expect(posted.text()).toBe(dateTimeOf(published));
+  });
+
+  it('shows the state as a toned lowercase pill, with the next capture of a pending post', async () => {
+    const { wrapper } = await show([
+      discoveryOf('wait', { state: 'pending' }),
+      discoveryOf('done', { state: 'captured' }),
+      discoveryOf('bad', { state: 'failed' }),
+      discoveryOf('gone', { state: 'gone' }),
+    ]);
+    const pill = (id: string) => rowOf(wrapper, id).get('[data-discovery-state]');
+    expect(pill('wait').attributes('data-tone')).toBe('info');
+    expect(pill('done').attributes('data-tone')).toBe('success');
+    expect(pill('bad').attributes('data-tone')).toBe('danger');
+    expect(pill('gone').attributes('data-tone')).toBe('neutral');
+    expect(pill('done').text()).toBe('captured');
+    expect(rowOf(wrapper, 'wait').text()).toContain(`next capture ${clockOf('2026-11-30T12:00:00Z')}`);
+    expect(rowOf(wrapper, 'done').text()).not.toContain('next capture');
+  });
+});

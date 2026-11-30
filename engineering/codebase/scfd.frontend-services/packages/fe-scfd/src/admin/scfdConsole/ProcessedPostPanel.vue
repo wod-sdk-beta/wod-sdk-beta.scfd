@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
+import { ArrowUpRight } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import type { SourcePostModel, SourceProcessedPostDetailsModel } from '../../contracts';
+import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
 import CollectionPill from './CollectionPill.vue';
@@ -98,23 +100,10 @@ const LinkClass =
 
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Processed post">
-    <ConsoleLink
+    <BackLink
       :to="{ kind: 'source', id: props.sourceId, tab: 'processed' }"
-      class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        aria-hidden="true"
-      >
-        <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      Processed posts of {{ source?.name ?? 'the source' }}
-    </ConsoleLink>
+      :label="`Processed posts of ${source?.name ?? 'the source'}`"
+    />
 
     <header
       v-if="post && tags"
@@ -260,19 +249,7 @@ const LinkClass =
             </ConsoleLink>
             <a v-if="original" :href="original" target="_blank" rel="noopener noreferrer" :class="LinkClass">
               Open original
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
+              <Icon :icon="ArrowUpRight" :size="14" />
             </a>
           </div>
         </section>

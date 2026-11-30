@@ -142,13 +142,13 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
             :size="13"
             class="shrink-0 text-muted-foreground"
           />
-          <Calendar
-            v-else-if="line.key === 'dates'"
-            :size="12"
+          <Icon v-else-if="line.key === 'dates'" :icon="Calendar" :size="12" class="shrink-0 text-muted-foreground" />
+          <Icon
+            v-else-if="LineGlyphs[line.key] === 'place'"
+            :icon="MapPin"
+            :size="13"
             class="shrink-0 text-muted-foreground"
-            aria-hidden="true"
           />
-          <MapPin v-else-if="LineGlyphs[line.key] === 'place'" :size="13" class="shrink-0 text-muted-foreground" />
           <PillIcon
             v-else-if="LineGlyphs[line.key]"
             :name="LineGlyphs[line.key] as GlyphName"

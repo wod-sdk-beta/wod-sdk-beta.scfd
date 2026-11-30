@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CircleAlert, Clock, FastForward, Plug, Square } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { RunTrigger, SourceOverviewModel } from '../../contracts';
+import type { RunTrigger, SourceHealthModel, SourceOverviewModel } from '../../contracts';
 import { groupLabel } from './GroupLabel';
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -22,6 +22,8 @@ import {
   lastPostFollowUpCaptureNote,
   lastPostFollowUpCaptureTone,
   nextPostFollowUpCaptureWords,
+  outcomeWords,
+  plural,
   readMethodOf,
   siteUrlOf,
   tipText,
@@ -162,6 +164,40 @@ const lastHint = computed<TipLine[]>(() => {
         .join(' · '),
       tone: collection.status === 'failed' ? 'danger' : 'warning',
     });
+  return lines;
+});
+/**
+ * What holds the source back, one fact per line: a pause that still lasts, with why and until when; the newest refusal,
+ * with when it came, unless a later successful collection outdates it; and the failures in a row. Empty while the
+ * source reads normally, so its state line carries no tooltip.
+ */
+const healthTip = computed<TipLine[]>(() => {
+  // An overview from a server that predates the health block carries none.
+  const health: Partial<SourceHealthModel> = props.source.health ?? {};
+  const { pausedUntil, pauseReason, lastRefusal, consecutiveFailures = 0 } = health;
+  const paused = !!pausedUntil && Date.parse(pausedUntil) > now.value.getTime();
+  const successAt = props.source.lastSuccessfulPostFollowUpCapture?.at;
+  const refused =
+    !!lastRefusal &&
+    Number.isFinite(Date.parse(lastRefusal.at)) &&
+    !(Date.parse(successAt ?? '') >= Date.parse(lastRefusal.at));
+  if (!paused && !refused) return [];
+  const lines: TipLine[] = [];
+  if (paused)
+    lines.push({
+      text: [`Reading paused until ${whenOf(pausedUntil, now.value)}`, pauseReason && outcomeWords(pauseReason)]
+        .filter(Boolean)
+        .join(' · '),
+      tone: 'warning',
+    });
+  if (refused)
+    lines.push({
+      text: [`The site refused a read ${whenOf(lastRefusal.at, now.value)}`, outcomeWords(lastRefusal.outcome)]
+        .filter(Boolean)
+        .join(' · '),
+      tone: 'danger',
+    });
+  if (consecutiveFailures > 0) lines.push({ text: `${plural(consecutiveFailures, 'failure')} in a row` });
   return lines;
 });
 const stageSchedules = computed(() =>
@@ -438,14 +474,30 @@ function pressRun() {
           <h1 class="truncate text-lg leading-6 font-semibold tracking-tight" :title="props.source.name">
             {{ props.source.name }}
           </h1>
-          <p
-            class="truncate text-xs font-medium"
-            :class="needsAttention ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
-            v-bind="{ 'data-source-state': '' }"
-          >
-            <span class="sr-only">{{ sourceTypeLabel(props.source.family) }} ·</span>
-            {{ stateLabel }}
-          </p>
+          <Tooltip :content="tipText(healthTip)" :is-disabled="!healthTip.length" :open-delay="200">
+            <template #content>
+              <span
+                v-for="(line, index) in healthTip"
+                :key="index"
+                class="block"
+                :class="line.tone && TipLineClass[line.tone]"
+              >
+                {{ line.text }}
+              </span>
+            </template>
+            <p
+              class="truncate text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              :class="needsAttention ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
+              v-bind="{
+                'data-source-state': '',
+                'data-source-health': healthTip.length ? '' : undefined,
+                tabindex: healthTip.length ? 0 : undefined,
+              }"
+            >
+              <span class="sr-only">{{ sourceTypeLabel(props.source.family) }} ·</span>
+              {{ stateLabel }}
+            </p>
+          </Tooltip>
         </div>
       </div>
       <div
@@ -489,9 +541,9 @@ function pressRun() {
               @click="setReading(!readingActive)"
             >
               <template #knob>
-                <CircleAlert v-if="readingState === 'failed'" :size="16" aria-hidden="true" />
+                <Icon v-if="readingState === 'failed'" :icon="CircleAlert" :size="16" />
                 <SlashedPlugIcon v-else-if="readingActive" :size="SourcePlugIconSize" />
-                <Plug v-else :size="SourcePlugIconSize" class="rotate-45" fill="currentColor" aria-hidden="true" />
+                <Icon v-else :icon="Plug" :size="SourcePlugIconSize" class="rotate-45" fill="currentColor" />
               </template>
               <span v-if="readingState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.ChangeFailed">
                 {{ SourceControlLabels.ChangeFailed }}
@@ -542,9 +594,9 @@ function pressRun() {
               @click="pressRun"
             >
               <template #knob>
-                <CircleAlert v-if="runState === 'failed'" :size="16" aria-hidden="true" />
-                <Square v-else-if="runActive" :size="12" fill="currentColor" aria-hidden="true" />
-                <FastForward v-else :size="16" fill="currentColor" aria-hidden="true" />
+                <Icon v-if="runState === 'failed'" :icon="CircleAlert" :size="16" />
+                <Icon v-else-if="runActive" :icon="Square" :size="12" fill="currentColor" />
+                <Icon v-else :icon="FastForward" :size="16" fill="currentColor" />
               </template>
               <span v-if="stopFailed" class="min-w-0 truncate" :title="SourceControlLabels.StopFailed">
                 {{ SourceControlLabels.StopFailed }}

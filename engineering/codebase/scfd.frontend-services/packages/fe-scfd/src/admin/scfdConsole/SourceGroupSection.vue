@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ChevronDown } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { SourceOverviewModel } from '../../contracts';
 import SourceCard from './SourceCard.vue';
@@ -39,16 +41,12 @@ const emit = defineEmits<{ toggle: [] }>();
         :aria-controls="`${props.group.elementId}-list`"
         @click="emit('toggle')"
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          class="shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none"
+        <Icon
+          :icon="ChevronDown"
+          :size="14"
+          class="text-muted-foreground transition-transform duration-150 motion-reduce:transition-none"
           :class="props.isExpanded ? '' : '-rotate-90'"
-          aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
+        />
         <h3
           :id="`${props.group.elementId}-title`"
           tabindex="-1"

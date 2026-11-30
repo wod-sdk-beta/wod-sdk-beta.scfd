@@ -36,15 +36,17 @@ export interface SourceStageSummaryModel {
   readonly nextDueAt?: string;
   /** `nextDueAt` lies more than one `every` interval in the past. */
   readonly overdue: boolean;
-  /** Post FollowUp Capture stage: discovered items waiting for a details capture. */
+  /** Post FollowUp Capture stage: discovered items queued for a details capture. */
   readonly pending?: number;
+  /** Post FollowUp Capture stage: discovered items whose details capture failed, the parked ones included. */
+  readonly failed?: number;
 }
 
 /** What a row of the Overview's attention list is about. */
 export type SourceAttentionKind =
   /** A stage's lastRun failed (danger); a cancelled or interrupted run raises none. */
   | 'stageFailed'
-  /** A Post FollowUp Capture stage has pending > 0 and its lastRun is not completed/partial (warning). */
+  /** A Post FollowUp Capture stage has pending + failed > 0 and its lastRun is not completed/partial (warning); count is that total. */
   | 'backlog'
   /** `health.consecutiveFailures`: warning from 1, danger from 3. */
   | 'consecutiveFailures'

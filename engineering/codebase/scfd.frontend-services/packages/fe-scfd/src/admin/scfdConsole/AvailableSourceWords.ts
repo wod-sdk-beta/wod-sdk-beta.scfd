@@ -1,14 +1,17 @@
 import type { CatalogSourceKind, CatalogSourceModel } from '../../contracts';
 import { dateOf, plural } from './SourceWords';
 
-/** The catalog sections of Available, in order, each with the pill and the heading a kind reads as. @internal */
+/**
+ * The catalog sections of Available, in order, each with the pill and the heading a kind reads as. A pill is
+ * lowercase like every pill label; the heading keeps its capital. @internal
+ */
 export const CatalogKinds: readonly {
   readonly kind: CatalogSourceKind;
   readonly pill: string;
   readonly heading: string;
 }[] = [
-  { kind: 'events', pill: 'Events', heading: 'Events' },
-  { kind: 'listings', pill: 'Listings', heading: 'Listings' },
+  { kind: 'events', pill: 'events', heading: 'Events' },
+  { kind: 'listings', pill: 'listings', heading: 'Listings' },
 ];
 
 /** How many handles a line names before it counts the rest. @internal */
@@ -26,9 +29,9 @@ export function catalogChannelsText(entry: Pick<CatalogSourceModel, 'channels'>)
   return plural(entry.channels, 'channel');
 }
 
-/** Says when an off entry was turned off: `Turned off 18 Nov 2026`, or `Turned off` when the date is unknown. */
+/** Says when an off entry was turned off, as a pill label: `turned off 18 Nov 2026`, or `turned off` when the date is unknown. */
 export function catalogOffText(entry: Pick<CatalogSourceModel, 'changedAtUtc'>) {
-  return entry.changedAtUtc ? `Turned off ${dateOf(entry.changedAtUtc)}` : 'Turned off';
+  return entry.changedAtUtc ? `turned off ${dateOf(entry.changedAtUtc)}` : 'turned off';
 }
 
 /** Whether the entry matches a lower-cased search over its name, key and addresses. */

@@ -19,7 +19,8 @@ async function fixture(legacy = false) {
       state = JSON.parse(String(init?.body)).paused ? 'paused' : 'active';
       return Response.json({ data: { id: 'source', state } });
     }
-    if (method === 'POST' && path === '/api/runs') return Response.json({ data: { id: 'new-run', status: 'queued' } });
+    if (method === 'POST' && path === '/api/runs')
+      return Response.json({ data: { id: 'new-run', status: 'queued', queuedAtUtc: '2026-11-17T00:00:00Z' } });
     const source = { id: 'source', state, permission: 'open', family: 'site', handle: 'example.test' };
     const data =
       path === '/api/containers'

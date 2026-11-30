@@ -3,9 +3,14 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { SourceImagePolicy, SourceImagePreset } from '../../contracts/SourceImagePolicy';
+import { failureText } from './FailureText';
 import { useScfdConsole } from './ScfdConsole';
+import ToggleTileGrid from './ToggleTileGrid.vue';
 
-/** Configures the sizes the media worker generates for newly collected post photos and posters. */
+/**
+ * Configures the sizes the media worker generates for newly collected post photos and posters. Each size is an
+ * outlined tile with its plain name; a failed load offers **Retry**.
+ */
 defineOptions({ name: 'SourceImagePolicyPanel' });
 const session = useScfdConsole();
 const presets: readonly { name: SourceImagePreset; label: string }[] = [
@@ -18,9 +23,14 @@ const presets: readonly { name: SourceImagePreset; label: string }[] = [
 const policy = shallowRef<SourceImagePolicy>();
 const selection = ref<SourceImagePreset[]>([]);
 const failure = ref('');
+/** Whether `failure` is the policy failing to load, which a retry can answer. */
+const loadFailed = ref(false);
+/** Counts the loads asked for, so **Retry** runs the load again. */
+const attempt = ref(0);
 const status = ref('');
 const saving = ref(false);
 const canEdit = computed(() => session.canOperate.value && session.can('tenants:manage'));
+const options = presets.map(({ name, label }) => ({ value: name, label }));
 const isDirty = computed(() =>
   policy.value
     ? presets.some(({ name }) => selection.value.includes(name) !== policy.value?.postPresets.includes(name))
@@ -33,14 +43,25 @@ function apply(value: SourceImagePolicy) {
   selection.value = [...value.postPresets];
 }
 
+/** Turns one size on or off, keeping the sizes in the order the list names them. */
+function setPreset(value: string, on: boolean) {
+  selection.value = presets
+    .map(({ name }) => name)
+    .filter((name) => (name === value ? on : selection.value.includes(name)));
+}
+function retry() {
+  attempt.value += 1;
+}
+
 watch(
-  [session.client, canEdit],
+  [session.client, canEdit, attempt],
   async ([api, allowed], _before, onCleanup) => {
     const controller = new AbortController();
     request = controller;
     onCleanup(() => controller.abort());
     policy.value = undefined;
     failure.value = '';
+    loadFailed.value = false;
     status.value = '';
     saving.value = false;
     if (!allowed || !api) return;
@@ -51,7 +72,10 @@ watch(
     const result = await api.getSourceImagePolicy(controller.signal);
     if (controller.signal.aborted) return;
     if (result.ok) apply(result.value);
-    else failure.value = result.failure.message || 'The media policy could not be loaded.';
+    else {
+      failure.value = failureText(result.failure) || 'The media policy could not be loaded.';
+      loadFailed.value = true;
+    }
   },
   { immediate: true },
 );
@@ -69,12 +93,12 @@ async function save() {
   if (result.ok) {
     apply(result.value);
     status.value = 'Saved for newly collected posts.';
-  } else failure.value = result.failure.message || 'The media policy could not be saved.';
+  } else failure.value = failureText(result.failure) || 'The media policy could not be saved.';
 }
 </script>
 
 <template>
-  <Card class="max-w-2xl p-6">
+  <Card padding="xl" class="max-w-2xl">
     <p v-if="!canEdit" class="text-sm text-muted-foreground">Only SCFD operators can change this policy.</p>
     <form v-else-if="policy" class="space-y-5" @submit.prevent="save">
       <p v-if="!policy.filesConfigured" role="status" class="text-sm text-muted-foreground">
@@ -86,17 +110,15 @@ async function save() {
           Generate one WebP per selected size for new post images. Files keeps the original and skips sizes wider than
           it.
         </p>
-        <div class="mt-4 grid gap-2">
-          <label
-            v-for="preset in presets"
-            :key="preset.name"
-            class="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 hover:bg-muted"
-          >
-            <input v-model="selection" type="checkbox" :value="preset.name" class="size-4 accent-primary" />
-            <span class="font-mono text-sm font-semibold">{{ preset.name }}</span>
-            <span class="text-sm">{{ preset.label }}</span>
-          </label>
-        </div>
+        <ToggleTileGrid
+          class="mt-4"
+          :options="options"
+          :model-value="selection"
+          :columns="2"
+          :is-disabled="saving"
+          v-bind="{ 'aria-label': 'Post image sizes' }"
+          @toggle="setPreset"
+        />
       </fieldset>
       <p class="text-sm text-muted-foreground">Source branding keeps its original size.</p>
       <div class="flex flex-wrap items-center gap-3">
@@ -105,6 +127,9 @@ async function save() {
       </div>
     </form>
     <p v-else-if="!failure" role="status" class="text-sm text-muted-foreground">Loading media policy…</p>
-    <p v-if="failure" role="alert" class="mt-3 text-sm text-destructive">{{ failure }}</p>
+    <div v-if="failure" class="mt-3 flex flex-wrap items-center gap-3">
+      <p role="alert" class="text-sm text-destructive">{{ failure }}</p>
+      <Button v-if="loadFailed" variant="outline" size="sm" @click="retry">Retry</Button>
+    </div>
   </Card>
 </template>

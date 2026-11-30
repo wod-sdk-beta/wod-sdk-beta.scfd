@@ -3,12 +3,14 @@ import {
   autoOffWords,
   calendarCron,
   defaultCalendar,
+  durationWords,
   gapWords,
   minimumInterval,
   parallelWords,
   postBatchLimit,
   readCalendar,
   scheduleWords,
+  TriggerWords,
   walkWords,
 } from '../src/admin/scfdConsole/PipelineSchedule';
 import { clockOf } from '../src/admin/scfdConsole/SourceWords';
@@ -86,5 +88,23 @@ describe('a stage tuned for fast, small requests', () => {
     expect(gapWords(250)).toBe('250 ms apart');
     expect(gapWords(0)).toBe('0 ms apart');
     expect(parallelWords(4)).toBe('4 at once');
+  });
+});
+
+describe('run durations and triggers', () => {
+  it('reads a duration in the shortest unit that fits, and nothing until both ends are known', () => {
+    const start = '2026-11-10T08:00:00Z';
+    expect(durationWords(start, '2026-11-10T08:00:00.850Z')).toBe('850ms');
+    expect(durationWords(start, '2026-11-10T08:00:12.300Z')).toBe('12.3s');
+    expect(durationWords(start, '2026-11-10T08:04:12Z')).toBe('4m 12s');
+    expect(durationWords(start, '2026-11-10T09:05:00Z')).toBe('1h 5m');
+    expect(durationWords(start)).toBeUndefined();
+    expect(durationWords(undefined, start)).toBeUndefined();
+  });
+
+  it('names what queued a run in words a person reads', () => {
+    expect(TriggerWords.manual).toBe('run now');
+    expect(TriggerWords.schedule).toBe('schedule');
+    expect(TriggerWords.continuation).toBe('previous run');
   });
 });

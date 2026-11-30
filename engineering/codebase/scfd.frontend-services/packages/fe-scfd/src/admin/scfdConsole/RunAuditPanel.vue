@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { RunModel } from '../../contracts/EngineModels';
 import type { PipelineStageKind, RunAttemptModel } from '../../contracts/PipelineStagesModel';
 import { useScfdConsole } from './ScfdConsole';
+import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
-import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
-import { activeRun, runCounts, RunTones, WorkLabels } from './PipelineActivity';
+import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
 import PipelineFlow from './PipelineFlow.vue';
-import { webUrlOf } from './SourceWords';
+import { durationWords } from './PipelineSchedule';
+import RunFacts from './RunFacts.vue';
+import { agoOf, dateTimeOf, statusWords, webUrlOf, type PillTone } from './SourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
 
 const props = defineProps<{
@@ -21,7 +24,16 @@ const props = defineProps<{
   embedded?: boolean;
   canvas?: boolean;
   operationKeys?: readonly string[];
+  /** The model a Post Content Processing stage calls; the canvas draws its brand on the model call. */
+  model?: string;
 }>();
+
+/** One work item's attempts: the final one, and the earlier ones newest first. */
+interface AttemptGroup {
+  readonly id: string;
+  readonly final: RunAttemptModel;
+  readonly previous: readonly RunAttemptModel[];
+}
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
 const snapshot = shallowRef<RunModel>();
@@ -61,6 +73,19 @@ const attemptChoices = computed(() => [
     return { value: attemptKey(row), label, text: `${label} ${row.target}` };
   }),
 ]);
+/** The attempts by work item, in the order the audit lists them; the highest attempt number is the final one. */
+const groups = computed<AttemptGroup[]>(() => {
+  const byItem = new Map<string, RunAttemptModel[]>();
+  for (const row of attempts.value) {
+    const rows = byItem.get(row.workItemId);
+    if (rows) rows.push(row);
+    else byItem.set(row.workItemId, [row]);
+  }
+  return [...byItem].map(([id, rows]) => {
+    const [final, ...previous] = [...rows].sort((a, b) => b.attempt - a.attempt);
+    return { id, final: final!, previous };
+  });
+});
 
 watch(
   [() => props.runId, () => props.sourceId, () => props.pipelineId, session.containerId],
@@ -119,13 +144,38 @@ watch(
   { immediate: true },
 );
 
-function timestamp(value: string) {
-  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
-}
-
 function outcome(value?: string) {
   if (!value) return 'Running';
   return value.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
+/** An attempt's outcome as a pill reads it: lowercase, `running` until it ends. */
+function outcomeWords(value?: string) {
+  return outcome(value).toLowerCase();
+}
+
+/** An attempt's pill tint: running, a clean fetch, a stop nobody needs to read, or one to look at. */
+function outcomeTone(value?: string): PillTone {
+  if (!value) return 'info';
+  if (/^(ok|completed|succeeded|not_?modified|unchanged)$/i.test(value)) return 'success';
+  if (/^(cancelled|skipped)$/i.test(value)) return 'neutral';
+  return 'warning';
+}
+
+/** The figures under an attempt: its step, when it started and for how long, the answer, finds and the next try. */
+function attemptFigures(row: RunAttemptModel) {
+  return [
+    { label: 'Step', value: row.step },
+    { label: 'Duration', value: durationWords(row.startedAtUtc, row.finishedAtUtc) },
+    { label: 'Response', value: row.httpStatus ? `HTTP ${row.httpStatus}` : undefined },
+    { label: 'Found', value: row.discovered ? String(row.discovered) : undefined },
+    { label: 'Retry after', value: row.retryAtUtc ? dateTimeOf(row.retryAtUtc) : undefined },
+  ].filter((figure): figure is { label: string; value: string } => !!figure.value);
+}
+
+/** What an earlier attempt said, in one line: its answer and its message. */
+function previousLine(row: RunAttemptModel) {
+  return [row.httpStatus ? `HTTP ${row.httpStatus}` : undefined, row.message].filter(Boolean).join(' · ');
 }
 
 function attemptKey(row: RunAttemptModel) {
@@ -149,143 +199,201 @@ function movePage(delta: number) {
 
 <template>
   <div class="grid min-w-0 gap-5">
-    <ConsoleLink
+    <BackLink
       v-if="!embedded"
-      :to="{ kind: 'source', id: sourceId, tab: 'pipelines' }"
-      class="w-fit text-sm text-primary hover:underline"
-    >
-      Back to pipelines
-    </ConsoleLink>
+      :to="{ kind: 'source', id: sourceId, tab: 'activity' }"
+      :label="`Runs of ${session.sourceName(sourceId)}`"
+    />
     <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
       {{ run ? 'Some run details could not be loaded.' : 'The run audit could not be loaded.' }}
     </p>
     <p v-else-if="runId && !run" class="text-sm text-muted-foreground" role="status">Loading run…</p>
     <template v-if="run">
-      <header class="rounded-xl border border-border bg-background/45 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <component :is="embedded ? 'h3' : 'h1'" class="text-lg font-semibold">
-              {{ WorkLabels[run.kind] }} run
-            </component>
-            <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
-              {{ outcome(run.status) }}
-            </CollectionPill>
-          </div>
-          <p class="text-sm tabular-nums" aria-live="polite">{{ runCounts(run) }} · {{ run.requests }} requests</p>
+      <header class="grid min-w-0 gap-2">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <component
+            :is="embedded ? 'h3' : 'h1'"
+            :class="embedded ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight wrap-anywhere'"
+          >
+            {{ WorkLabels[run.kind] }} run
+          </component>
+          <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
+            {{ statusWords(run.status) }}
+          </CollectionPill>
         </div>
-        <p class="mt-1 text-xs text-muted-foreground">
-          Queued {{ timestamp(run.queuedAtUtc) }}
-          <template v-if="run.finishedAtUtc">· Finished {{ timestamp(run.finishedAtUtc) }}</template>
-          <template v-if="run.completionReason && !run.message">· {{ outcome(run.completionReason) }}</template>
-        </p>
-        <p v-if="run.message" class="mt-2 text-sm wrap-anywhere text-muted-foreground">
-          <template v-if="run.completionReason">{{ outcome(run.completionReason) }} ·</template>
-          {{ run.message }}
+        <div aria-live="polite"><RunFacts :run="run" /></div>
+        <p v-if="run.completionReason || run.message" class="text-sm wrap-anywhere text-muted-foreground">
+          {{ [run.completionReason ? outcome(run.completionReason) : '', run.message].filter(Boolean).join(' · ') }}
         </p>
       </header>
-      <section
-        v-if="client && !canvas"
-        class="grid min-w-0 gap-3"
-        aria-label="Step attempts"
-        :class="{ 'rounded-2xl border border-border bg-card p-5': !embedded }"
-      >
-        <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">Step attempts</component>
-        <p v-if="!attempts.length && !error" class="text-sm text-muted-foreground">
-          {{ active ? 'Waiting for the worker.' : 'No recorded attempts on this page.' }}
-        </p>
-        <div v-else-if="attempts.length" class="relative overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="text-muted-foreground">
-              <tr class="border-b border-border">
-                <th scope="col" class="py-2 pr-4">Step</th>
-                <th scope="col" class="py-2 pr-4">Target</th>
-                <th scope="col" class="py-2 pr-4">Started</th>
-                <th scope="col" class="py-2">Outcome</th>
-                <th scope="col" class="py-2"><span class="sr-only">Operations</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="step in attempts"
-                :key="attemptKey(step)"
-                class="border-b border-border align-top"
-                :class="{ 'bg-primary/8': step === attempt }"
-              >
-                <td class="whitespace-nowrap py-3 pr-4">{{ step.step }} · #{{ step.attempt }}</td>
-                <td class="min-w-48 max-w-96 break-all py-3 pr-4 text-muted-foreground">{{ step.target }}</td>
-                <td class="whitespace-nowrap py-3 pr-4">{{ timestamp(step.startedAtUtc) }}</td>
-                <td class="min-w-40 py-3">
-                  <div class="capitalize">
-                    {{ outcome(step.outcome) }}
-                    <template v-if="step.httpStatus">· HTTP {{ step.httpStatus }}</template>
+      <section v-if="client && !canvas" class="min-w-0" aria-label="Step attempts">
+        <component
+          :is="embedded ? 'div' : Card"
+          v-bind="embedded ? {} : { padding: 'xl' }"
+          class="@container grid min-w-0 gap-3"
+        >
+          <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">Step attempts</component>
+          <p v-if="!attempts.length && !error" class="text-sm text-muted-foreground">
+            {{ active ? 'Waiting for the worker.' : 'No recorded attempts on this page.' }}
+          </p>
+          <ul v-else-if="groups.length" class="grid min-w-0 divide-y divide-border">
+            <li
+              v-for="group in groups"
+              :key="group.id"
+              class="grid min-w-0 gap-2 py-3"
+              v-bind="{ 'data-work-item': group.id }"
+            >
+              <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
+                  <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="text-sm font-semibold wrap-anywhere">{{ targetLabel(group.final.target) }}</span>
+                    <CollectionPill :tone="outcomeTone(group.final.outcome)">
+                      {{ outcomeWords(group.final.outcome) }}
+                    </CollectionPill>
+                    <CollectionPill v-if="group.previous.length" tone="outline" v-bind="{ 'data-final-attempt': '' }">
+                      final attempt {{ group.final.attempt }}
+                    </CollectionPill>
                   </div>
-                  <div v-if="step.discovered" class="text-muted-foreground">{{ step.discovered }} found</div>
-                  <div v-if="step.message" class="text-muted-foreground">{{ step.message }}</div>
-                  <div v-if="step.retryAtUtc" class="text-muted-foreground">
-                    Retry after {{ timestamp(step.retryAtUtc) }}
-                  </div>
-                </td>
-                <td class="py-3 pl-3">
-                  <Button
-                    v-if="step.operations?.length"
-                    size="sm"
-                    variant="outline"
-                    v-bind="{ 'aria-pressed': step === attempt }"
-                    @click="selected = attemptKey(step)"
+                  <a
+                    v-if="webUrlOf(group.final.target)"
+                    :href="webUrlOf(group.final.target)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="w-fit rounded-sm text-xs wrap-anywhere text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    Inspect steps
-                  </Button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-if="offset || attempts.length === limit" class="flex gap-2">
-          <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Previous</Button>
-          <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">Next</Button>
-        </div>
+                    {{ group.final.target }}
+                  </a>
+                  <span
+                    v-else-if="group.final.target !== targetLabel(group.final.target)"
+                    class="text-xs wrap-anywhere text-muted-foreground"
+                  >
+                    {{ group.final.target }}
+                  </span>
+                </div>
+                <Button
+                  v-if="group.final.operations?.length"
+                  size="sm"
+                  variant="outline"
+                  v-bind="{ 'aria-pressed': group.final === attempt }"
+                  @click="selected = attemptKey(group.final)"
+                >
+                  Inspect steps
+                </Button>
+              </div>
+              <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                <div class="flex gap-1.5">
+                  <dt class="text-muted-foreground">Started</dt>
+                  <dd class="font-semibold tabular-nums">
+                    <time :datetime="group.final.startedAtUtc" :title="agoOf(group.final.startedAtUtc)">
+                      {{ dateTimeOf(group.final.startedAtUtc) }}
+                    </time>
+                  </dd>
+                </div>
+                <div v-for="figure in attemptFigures(group.final)" :key="figure.label" class="flex min-w-0 gap-1.5">
+                  <dt class="text-muted-foreground">{{ figure.label }}</dt>
+                  <dd class="min-w-0 font-semibold tabular-nums wrap-anywhere">{{ figure.value }}</dd>
+                </div>
+              </dl>
+              <p v-if="group.final.message" class="text-sm wrap-anywhere text-muted-foreground">
+                {{ group.final.message }}
+              </p>
+              <details v-if="group.previous.length" class="text-xs" v-bind="{ 'data-previous-attempts': '' }">
+                <summary
+                  class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Previous attempts · {{ group.previous.length }}
+                </summary>
+                <ul class="mt-2 grid gap-1.5">
+                  <li
+                    v-for="earlier in group.previous"
+                    :key="attemptKey(earlier)"
+                    class="grid min-w-0 gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2 @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:items-center"
+                    v-bind="{ 'data-attempt': earlier.attempt }"
+                  >
+                    <span class="font-medium whitespace-nowrap tabular-nums">
+                      #{{ earlier.attempt }} ·
+                      <time :datetime="earlier.startedAtUtc" :title="agoOf(earlier.startedAtUtc)">
+                        {{ dateTimeOf(earlier.startedAtUtc) }}
+                      </time>
+                    </span>
+                    <CollectionPill :tone="outcomeTone(earlier.outcome)" class="w-fit">
+                      {{ outcomeWords(earlier.outcome) }}
+                    </CollectionPill>
+                    <span class="min-w-0 break-words text-muted-foreground">{{ previousLine(earlier) }}</span>
+                    <span class="flex flex-wrap items-center gap-2 tabular-nums">
+                      {{ durationWords(earlier.startedAtUtc, earlier.finishedAtUtc) }}
+                      <Button
+                        v-if="earlier.operations?.length"
+                        size="xs"
+                        variant="outline"
+                        v-bind="{ 'aria-pressed': earlier === attempt }"
+                        :aria-label="`Inspect the steps of attempt ${earlier.attempt}`"
+                        @click="selected = attemptKey(earlier)"
+                      >
+                        Inspect steps
+                      </Button>
+                    </span>
+                  </li>
+                </ul>
+              </details>
+            </li>
+          </ul>
+          <div v-if="offset || attempts.length === limit" class="flex gap-2">
+            <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Previous</Button>
+            <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">
+              Next
+            </Button>
+          </div>
+        </component>
       </section>
     </template>
     <section
       v-if="canvas || operations.length"
-      class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
+      class="min-w-0"
       :aria-label="canvas ? 'Pipeline canvas' : 'Attempt operations'"
     >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">
-          {{ canvas ? (planned ? 'Planned steps' : 'Pipeline steps') : 'Attempt operations' }}
-        </h2>
-        <div v-if="canvas && attempts.length > 1" class="w-full min-w-0 sm:w-96">
-          <ChoicePicker
-            v-model="selected"
-            :choices="attemptChoices"
-            label="Attempt target"
-            has-trigger-width
-            is-searchable
-          />
+      <component
+        :is="embedded && !canvas ? 'div' : Card"
+        v-bind="embedded && !canvas ? {} : { padding: 'xl' }"
+        class="grid min-w-0 gap-3"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold">
+            {{ canvas ? (planned ? 'Planned steps' : 'Pipeline steps') : 'Attempt operations' }}
+          </h2>
+          <div v-if="canvas && attempts.length > 1" class="w-full min-w-0 sm:w-96">
+            <ChoicePicker
+              v-model="selected"
+              :choices="attemptChoices"
+              label="Attempt target"
+              has-trigger-width
+              is-searchable
+            />
+          </div>
         </div>
-      </div>
-      <div v-if="attempt" class="grid min-w-0 gap-0.5 text-sm wrap-anywhere text-muted-foreground">
-        <span>{{ attempt.target }} · attempt {{ attempt.attempt }} · {{ outcome(attempt.outcome) }}</span>
-        <span v-if="attempt.message">{{ attempt.message }}</span>
-        <span v-if="attempt.retryAtUtc">Retry after {{ timestamp(attempt.retryAtUtc) }}</span>
-      </div>
-      <PipelineFlow
-        v-if="operations.length || operationKeys?.length"
-        :key="attempt ? attemptKey(attempt) : 'plan'"
-        :operation-keys="operationKeys ?? []"
-        :operations="operations"
-        :show-pending="planned || !attempt || !attempt.finishedAtUtc"
-        :pending-state="planned ? 'planned' : 'pending'"
-      />
-      <p v-else-if="attempt" class="text-sm text-muted-foreground">This attempt has an outcome record.</p>
-      <p v-else class="text-sm text-muted-foreground">Waiting for the pipeline plan.</p>
-      <div v-if="canvas && (offset || attempts.length === limit)" class="flex gap-2">
-        <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Newer attempts</Button>
-        <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">
-          Older attempts
-        </Button>
-      </div>
+        <div v-if="attempt" class="grid min-w-0 gap-0.5 text-sm wrap-anywhere text-muted-foreground">
+          <span>{{ attempt.target }} · attempt {{ attempt.attempt }} · {{ outcomeWords(attempt.outcome) }}</span>
+          <span v-if="attempt.message">{{ attempt.message }}</span>
+          <span v-if="attempt.retryAtUtc">Retry after {{ dateTimeOf(attempt.retryAtUtc) }}</span>
+        </div>
+        <PipelineFlow
+          v-if="operations.length || operationKeys?.length"
+          :key="attempt ? attemptKey(attempt) : 'plan'"
+          :operation-keys="operationKeys ?? []"
+          :operations="operations"
+          :show-pending="planned || !attempt || !attempt.finishedAtUtc"
+          :pending-state="planned ? 'planned' : 'pending'"
+          v-bind="model ? { model } : {}"
+        />
+        <p v-else-if="attempt" class="text-sm text-muted-foreground">This attempt has an outcome record.</p>
+        <p v-else class="text-sm text-muted-foreground">Waiting for the pipeline plan.</p>
+        <div v-if="canvas && (offset || attempts.length === limit)" class="flex gap-2">
+          <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Newer attempts</Button>
+          <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">
+            Older attempts
+          </Button>
+        </div>
+      </component>
     </section>
   </div>
 </template>

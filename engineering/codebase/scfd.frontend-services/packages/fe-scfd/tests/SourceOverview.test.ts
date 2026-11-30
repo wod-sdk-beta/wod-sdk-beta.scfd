@@ -1,7 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref, shallowRef } from 'vue';
+import { ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import SourceOverviewTab from '../src/admin/scfdConsole/SourceOverviewTab.vue';
 import { attentionGroups } from '../src/admin/scfdConsole/SourceSummary';
@@ -127,11 +128,11 @@ describe('attention', () => {
         '3 failures in a row',
         'The SCFD worker is off on this server · queued runs wait',
         '1 run needs attention',
-        'The host is paused · rate limited',
+        'Reading is paused · rate limited',
       ],
       ['Post Content Processing failed'],
-      ['Post Preview Capture failed · rate limited', 'Post FollowUp Capture backlog · 12 waiting'],
-      ['Post FollowUp Capture backlog · 4 waiting'],
+      ['Post Preview Capture failed · rate limited', 'Post FollowUp Capture backlog · 12 queued'],
+      ['Post FollowUp Capture backlog · 4 queued'],
     ]);
     expect(groups.flatMap((group) => group.rows.map((row) => row.tab))).toEqual([
       'activity',
@@ -162,6 +163,21 @@ describe('attention', () => {
       [undefined, ['refusal']],
       ['Concerts', ['backlog']],
     ]);
+  });
+
+  it('splits a backlog into queued and failed items, and leaves the failed part out at none', () => {
+    const backlogOf = (failed: number): SourceSummaryModel => ({
+      sourceId: 'anons',
+      sections: [sectionOf('concerts', { ...quiet('postFollowUpCapture'), pending: 240, failed })],
+      attention: [
+        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 265 },
+      ],
+      days: [],
+    });
+    const factOf = (summaryOf: SourceSummaryModel) =>
+      attentionGroups(summaryOf, { workerOff: false, sectionLabel }).flatMap((group) => group.rows)[0]!.fact;
+    expect(factOf(backlogOf(25))).toBe('Post FollowUp Capture backlog · 240 queued · 25 failed');
+    expect(factOf(backlogOf(0))).toBe('Post FollowUp Capture backlog · 240 queued');
   });
 
   it('says one muted line when nothing needs the operator, and the worker row instead when the worker is off', async () => {
@@ -218,26 +234,59 @@ describe('attention', () => {
 });
 
 describe('layout', () => {
-  it('opens with Attention then Categories in one row, two equal columns from 54rem, Activity full width below', async () => {
+  it('sets Categories then Activity in a main column beside a 22rem Attention column from 64rem, Attention first below', async () => {
     const wrapper = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
-    const root = wrapper.get('[data-overview-row]').element.parentElement!;
-    expect(root.classList).toContain('@container/overview');
     const row = wrapper.get('[data-overview-row]');
+    expect(row.element.parentElement!.classList).toContain('@container/overview');
     // Below the breakpoint the row is one column, so the panels stack in their order, Attention first.
-    expect(row.classes()).toEqual(expect.arrayContaining(['grid', '@min-[54rem]/overview:grid-cols-2']));
+    expect(row.classes()).toEqual(
+      expect.arrayContaining([
+        'grid',
+        '@5xl/overview:grid-cols-[minmax(0,1fr)_22rem]',
+        'gap-3',
+        'sm:gap-6',
+        'xl:gap-8',
+      ]),
+    );
     expect(row.classes().some((name) => /^(sm|md|lg|xl|2xl):grid-cols|^grid-cols-/.test(name))).toBe(false);
-    expect(Array.from(row.element.children).map((panel) => panel.getAttribute('data-overview-panel'))).toEqual([
-      'attention',
+    const [side, main] = Array.from(row.element.children);
+    expect(side!.tagName).toBe('ASIDE');
+    expect(side!.getAttribute('data-overview-panel')).toBe('attention');
+    expect(Array.from(side!.classList)).toEqual(
+      expect.arrayContaining(['@5xl/overview:col-start-2', '@5xl/overview:row-start-1']),
+    );
+    expect(Array.from(main!.classList)).toEqual(
+      expect.arrayContaining(['@5xl/overview:col-start-1', '@5xl/overview:row-start-1']),
+    );
+    expect(Array.from(main!.children).map((panel) => panel.getAttribute('data-overview-panel'))).toEqual([
       'categories',
+      'activity',
     ]);
+    // Attention carries a visible heading, as its two siblings do.
+    expect(wrapper.get('[aria-label="Attention"] h2').text()).toBe('Attention');
+    expect(wrapper.get('[aria-label="Attention"] h2').classes()).not.toContain('sr-only');
     expect(row.get('[data-overview-panel="categories"] h2').text()).toBe('Categories');
-    // Activity is the root's next child, outside the row, so it spans the full width.
-    expect(row.element.nextElementSibling?.getAttribute('data-overview-panel')).toBe('activity');
     expect(wrapper.findAll('[data-overview-panel]').map((panel) => panel.attributes('data-overview-panel'))).toEqual([
       'attention',
       'categories',
       'activity',
     ]);
+  });
+
+  it('follows an attention row through its own link, with no click handler around it', async () => {
+    const wrapper = await mountOverview({
+      sourceId: 'anons',
+      sections: [sectionOf('concerts')],
+      attention: [
+        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 2 },
+      ],
+      days: [],
+    });
+    const link = wrapper.get('[data-attention="backlog"] a');
+    expect(link.element.parentElement!.tagName).not.toBe('SPAN');
+    (link.element as HTMLAnchorElement).click();
+    expect(session.focusedPipelineId.value).toBe('concerts');
+    expect(session.navigation.value?.go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'pipelines' });
   });
 
   it('turns a category on through the session from its tile', async () => {
@@ -271,6 +320,26 @@ describe('reasons', () => {
 });
 
 describe('the summary read', () => {
+  it('offers a Retry on the activity grid when the read fails, and says when the server reports no summary', async () => {
+    const wrapper = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
+    const failing = vi.fn(async () =>
+      ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 500 }))),
+    );
+    (session.client as ShallowRef<unknown>).value = { pipelineStages: {}, getSourceSummary: failing };
+    await flushPromises();
+    const activity = () => wrapper.get('[data-overview-panel="activity"]');
+    expect(activity().get('[data-activity-failed]').text()).toContain('Could not load the activity.');
+    expect(failing).toHaveBeenCalledTimes(1);
+    await activity().get('[data-activity-failed] button').trigger('click');
+    await flushPromises();
+    expect(failing).toHaveBeenCalledTimes(2);
+
+    (session.client as ShallowRef<unknown>).value = { pipelineStages: {} };
+    await flushPromises();
+    expect(activity().find('[data-activity-failed]').exists()).toBe(false);
+    expect(activity().get('[data-activity-unavailable]').text()).toBe('This server does not report what needs you.');
+  });
+
   it('reads the summary again when a section’s last run changes', async () => {
     const wrapper = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] });
     const read = session.client.value!.getSourceSummary as ReturnType<typeof vi.fn>;

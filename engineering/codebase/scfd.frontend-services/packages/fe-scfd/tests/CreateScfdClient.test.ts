@@ -24,7 +24,7 @@ describe('SCFD console client', () => {
               ? [{ postId: 'p', kind: 'event' }]
               : path.endsWith('/revisions') || path === '/api/sources/groups'
                 ? []
-                : { id: 'x' },
+                : { id: 'x', links: [] },
       });
     });
     const api = createScfdClient({ fetch });
@@ -51,6 +51,68 @@ describe('SCFD console client', () => {
       'PUT /api/sources/s/reading',
     ]);
     expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({ groupId: null, clearGroup: true });
+  });
+
+  it('names the post’s container on the revisions read only when given one', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
+    const api = createScfdClient({ fetch });
+    expect((await api.listPostRevisions('p', undefined, 'c')).ok).toBe(true);
+    expect((await api.listPostRevisions('p')).ok).toBe(true);
+    const requests = fetch.mock.calls.map(([url]) => new URL(String(url), 'https://console.example/source/post'));
+    expect(requests.map((url) => `${url.pathname}${url.search}`)).toEqual([
+      '/api/posts/p/revisions?containerId=c',
+      '/api/posts/p/revisions',
+    ]);
+  });
+
+  describe('shape guards on the fields the console reads', () => {
+    const answering = (data: unknown) => createScfdClient({ fetch: async () => Response.json({ data }) });
+    const post = { id: 'p', links: [] };
+    const pipeline = { id: 'pl', scope: { parameters: {} }, schedules: [] };
+    const run = { id: 'r', status: 'queued', queuedAtUtc: '2026-11-30T00:00:00Z' };
+    const isProtocol = (result: { ok: boolean; failure?: { code?: string } }) =>
+      !result.ok && result.failure?.code === 'protocol';
+
+    it('passes a post with its links and fails one without them', async () => {
+      expect((await answering(post).getPost('p', 'c')).ok).toBe(true);
+      expect((await answering([post]).listPosts('c')).ok).toBe(true);
+      for (const bad of [{ id: 'p' }, { id: 'p', links: 'x' }]) {
+        expect(isProtocol(await answering(bad).getPost('p', 'c'))).toBe(true);
+        expect(isProtocol(await answering([bad]).listPosts('c'))).toBe(true);
+      }
+    });
+
+    it('passes a pipeline with its scope and schedules and fails one without them', async () => {
+      expect((await answering(pipeline).setPipelinePaused('pl', true)).ok).toBe(true);
+      for (const bad of [
+        { ...pipeline, scope: undefined },
+        { ...pipeline, scope: null },
+        { ...pipeline, scope: [] },
+        { ...pipeline, schedules: undefined },
+        { ...pipeline, schedules: {} },
+      ]) {
+        const api = answering(bad);
+        expect(isProtocol(await api.setPipelinePaused('pl', true))).toBe(true);
+        expect(isProtocol(await api.declarePipeline({}))).toBe(true);
+        expect(isProtocol(await api.updatePipeline('pl', { scope: { parameters: {} }, schedules: [] }))).toBe(true);
+      }
+    });
+
+    it('passes a run with its id, status and queued time and fails one without them', async () => {
+      expect((await answering([run]).listRuns('pl')).ok).toBe(true);
+      expect((await answering(run).startRun('pl')).ok).toBe(true);
+      for (const bad of [
+        { ...run, id: 7 },
+        { ...run, status: undefined },
+        { ...run, queuedAtUtc: null },
+      ]) {
+        const api = answering(bad);
+        expect(isProtocol(await answering([bad]).listRuns('pl'))).toBe(true);
+        expect(isProtocol(await api.startRun('pl'))).toBe(true);
+        expect(isProtocol(await api.cancelRun('r'))).toBe(true);
+        expect(isProtocol(await api.pipelineStages!.run('r'))).toBe(true);
+      }
+    });
   });
 
   describe('source catalog', () => {

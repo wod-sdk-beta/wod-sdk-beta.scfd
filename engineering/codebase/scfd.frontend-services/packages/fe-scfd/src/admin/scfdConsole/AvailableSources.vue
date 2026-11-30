@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { RefreshCw } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
-import { SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import AvailableSourceItem from './AvailableSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableSourceWords';
 import { useScfdConsole } from './ScfdConsole';
-import { plural, type GalleryView } from './SourceWords';
+import { plural, SourceListSummaryLabels, type GalleryView } from './SourceWords';
 
 /**
  * Collect › Available, for operators: the registered sources this instance has not turned on — never turned on, or
  * turned off — under Events and Listings, as cards or rows, with search and **Turn on** on each. The page reads the
  * instance's catalog when it opens and again after every switch, never on the workspace refresh. The host owns the
  * Cards | Rows choice and passes it as `view`.
+ *
+ * The filter bar is one strip: the search, then the filter summary — `3 of 12 sources`, the icon-only refresh that
+ * reads the catalog again, and clear, which empties the search.
  */
 defineOptions({ name: 'AvailableSources' });
 const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: 'cards' });
@@ -30,6 +36,18 @@ const sections = computed(() =>
     entries: matching.value.filter((entry) => entry.kind === item.kind).sort((a, b) => a.name.localeCompare(b.name)),
   })).filter((section) => section.entries.length > 0),
 );
+/** The count waits while the catalog first loads, and after a failed read with nothing to show. */
+const counting = computed(() => catalogState.value === 'loading' || catalogState.value === 'unavailable');
+
+const refreshing = ref(false);
+async function refresh() {
+  refreshing.value = true;
+  try {
+    await session.loadCatalog();
+  } finally {
+    refreshing.value = false;
+  }
+}
 
 onMounted(() => void session.loadCatalog());
 </script>
@@ -43,7 +61,7 @@ onMounted(() => void session.loadCatalog());
       />
     </div>
     <template v-else>
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5 desktop:flex-nowrap">
         <div class="min-w-[min(100%,15rem)] flex-1">
           <SearchInput
             v-model="search"
@@ -52,6 +70,34 @@ onMounted(() => void session.loadCatalog());
             class="[&>input]:rounded-full [&>button]:rounded-full"
             is-clearable
           />
+        </div>
+        <div class="ms-auto flex shrink-0 items-center">
+          <FilterSummary
+            :matched="matching.length"
+            :total="available.length"
+            :is-filtered="query !== ''"
+            :is-counting="counting"
+            :labels="SourceListSummaryLabels"
+            :has-filters="false"
+            @clear="search = ''"
+          >
+            <template #actions>
+              <Tooltip content="Refresh available sources">
+                <Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  shape="circle"
+                  aria-label="Refresh available sources"
+                  :is-disabled="refreshing"
+                  :aria-busy="refreshing || undefined"
+                  @click="refresh"
+                >
+                  <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
+                </Button>
+              </Tooltip>
+            </template>
+          </FilterSummary>
         </div>
       </div>
 
@@ -81,9 +127,6 @@ onMounted(() => void session.loadCatalog());
           <p>Showing the last list. The latest refresh failed.</p>
           <Button variant="outline" @click="session.loadCatalog">Retry</Button>
         </div>
-        <p v-if="query" class="text-sm text-muted-foreground" role="status">
-          {{ matching.length }} of {{ plural(available.length, 'source') }}
-        </p>
         <EmptyState v-if="!matching.length" title="No source matches" description="Try another search.">
           <template #actions>
             <Button variant="outline" @click="search = ''">Clear search</Button>

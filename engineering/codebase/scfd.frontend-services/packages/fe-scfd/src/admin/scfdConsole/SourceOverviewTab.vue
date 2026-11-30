@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { Icon, SeverityIconClasses, SeverityIcons } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Heading } from '@wow-two-beta/fe/presentation/display';
+import { Card, Heading } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel, SourceSummaryModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
@@ -15,13 +15,13 @@ import { attentionGroups, type AttentionTab } from './SourceSummary';
 import { AttentionTabWords, attentionAgeOf, dateTimeOf, OverviewWords, SeverityWords } from './SourceWords';
 
 /**
- * A source's Overview answers "is this source healthy, and does it need me?". It opens with a row of two equal panels,
- * Attention then Categories, side by side once the tab is 54rem wide (the console's two-column width, as on Settings)
- * and stacked below that, Attention first. Attention lists only the problems that need action, each with the tab that
- * owns it: the source-wide ones first, then one group per section under its name, worst first; or one muted line when
- * nothing needs attention. Categories turns each section's collecting on or off (`SourceCategoriesPanel`). Activity, full
- * width below the row, draws the summary's days as a day grid; a day opens the Runs tab on it
- * (`SourceActivityGrid`). Each section's stages now and next live on the Pipelines tab. The summary is read only while
+ * A source's Overview answers "is this source healthy, and does it need me?". Once the tab is 64rem wide it is a main
+ * column beside a 22rem side column, as on the post page: Categories then Activity in the main column, Attention in the
+ * side column. Narrower, one column, Attention first. Attention lists only the problems that need action, each with the
+ * tab that owns it: the source-wide ones first, then one group per section under its name, worst first; or one muted
+ * line when nothing needs attention. Categories turns each section's collecting on or off (`SourceCategoriesPanel`).
+ * Activity draws the summary's days as a day grid; a day opens the Runs tab on it (`SourceActivityGrid`), and its Retry
+ * reads the summary again. Each section's stages now and next live on the Pipelines tab. The summary is read only while
  * this tab is open, and again whenever a section's last run changes.
  */
 defineOptions({ name: 'SourceOverviewTab' });
@@ -109,96 +109,119 @@ const groups = computed(() =>
   attentionGroups(summary.value, { workerOff: session.localWorkerEnabled.value === false, sectionLabel: labelOf }),
 );
 
-/** Pipelines opens on the section a problem belongs to. */
+/** Pipelines opens on the section a problem belongs to; the row's link calls it as it is followed. */
 function focusSection(pipelineId?: string) {
   if (pipelineId) session.focusedPipelineId.value = pipelineId;
 }
 </script>
 
 <template>
-  <div class="@container/overview grid min-w-0 gap-5">
-    <div class="grid min-w-0 gap-5 @min-[54rem]/overview:grid-cols-2" v-bind="{ 'data-overview-row': '' }">
-      <section
-        class="min-w-0 rounded-2xl border border-border bg-card"
+  <div class="@container/overview min-w-0">
+    <!--
+      Wide: the main column (Categories, then Activity) beside a 22rem side column holding Attention. Narrow: one
+      column, Attention first.
+    -->
+    <div
+      class="grid min-w-0 items-start gap-3 sm:gap-6 xl:gap-8 @5xl/overview:grid-cols-[minmax(0,1fr)_22rem]"
+      v-bind="{ 'data-overview-row': '' }"
+    >
+      <aside
+        class="min-w-0 @5xl/overview:col-start-2 @5xl/overview:row-start-1"
         aria-label="Attention"
         v-bind="{ 'data-overview-panel': 'attention' }"
       >
-        <h2 class="sr-only">Attention</h2>
-        <div v-if="groups.length" class="divide-y divide-border">
-          <div
-            v-for="group in groups"
-            :key="group.key"
-            v-bind="{ 'data-attention-group': group.pipelineId ?? 'source' }"
-          >
-            <Heading
-              v-if="group.label"
-              :level="3"
-              size="xs"
-              weight="semibold"
-              class="truncate px-4 pt-3 text-muted-foreground sm:px-6"
-              v-bind="{ title: group.label, 'data-attention-heading': '' }"
+        <Card padding="xl" class="min-w-0">
+          <h2 class="text-lg font-semibold">Attention</h2>
+          <!-- The last row's bottom padding gives way to the card's own. -->
+          <div v-if="groups.length" class="mt-1 -mb-3 divide-y divide-border">
+            <div
+              v-for="group in groups"
+              :key="group.key"
+              v-bind="{ 'data-attention-group': group.pipelineId ?? 'source' }"
             >
-              {{ group.label }}
-            </Heading>
-            <ul class="divide-y divide-border" :aria-label="group.label ?? OverviewWords.WholeSource">
-              <li
-                v-for="row in group.rows"
-                :key="row.key"
-                class="flex items-start gap-3 px-4 py-3 text-sm sm:px-6"
-                v-bind="{ 'data-attention': row.kind, 'data-severity': row.severity }"
+              <Heading
+                v-if="group.label"
+                :level="3"
+                size="xs"
+                weight="semibold"
+                class="truncate pt-3 text-muted-foreground"
+                v-bind="{ title: group.label, 'data-attention-heading': '' }"
               >
-                <Icon
-                  :icon="SeverityIcons[row.severity]!"
-                  :size="16"
-                  class="mt-0.5 shrink-0"
-                  :class="SeverityIconClasses[row.severity]"
-                  :aria-label="SeverityWords[row.severity]"
-                />
-                <p class="min-w-0 flex-1 wrap-anywhere">{{ row.fact }}</p>
-                <Tooltip v-if="attentionAgeOf(row.at, now)" :content="dateTimeOf(row.at)" :open-delay="200">
-                  <span class="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground" v-bind="{ tabindex: 0 }">
-                    {{ attentionAgeOf(row.at, now) }}
-                  </span>
-                </Tooltip>
-                <span v-if="tabShown(row.tab)" class="shrink-0" @click="focusSection(row.pipelineId)">
-                  <ConsoleLink
-                    :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
-                    class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
-                    :class="CoarseHitArea.After"
-                  >
-                    {{ AttentionTabWords[row.tab] }}
-                    <PillIcon name="arrowRight" :size="12" />
-                  </ConsoleLink>
-                </span>
-              </li>
-            </ul>
+                {{ group.label }}
+              </Heading>
+              <ul class="divide-y divide-border" :aria-label="group.label ?? OverviewWords.WholeSource">
+                <li
+                  v-for="row in group.rows"
+                  :key="row.key"
+                  class="flex items-start gap-3 py-3 text-sm"
+                  v-bind="{ 'data-attention': row.kind, 'data-severity': row.severity }"
+                >
+                  <Icon
+                    :icon="SeverityIcons[row.severity]!"
+                    :size="16"
+                    class="mt-0.5 shrink-0"
+                    :class="SeverityIconClasses[row.severity]"
+                    :aria-label="SeverityWords[row.severity]"
+                  />
+                  <div class="min-w-0 flex-1">
+                    <p class="wrap-anywhere">{{ row.fact }}</p>
+                    <div
+                      v-if="attentionAgeOf(row.at, now) || tabShown(row.tab)"
+                      class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
+                    >
+                      <Tooltip v-if="attentionAgeOf(row.at, now)" :content="dateTimeOf(row.at)" :open-delay="200">
+                        <span class="text-xs leading-5 tabular-nums text-muted-foreground" v-bind="{ tabindex: 0 }">
+                          {{ attentionAgeOf(row.at, now) }}
+                        </span>
+                      </Tooltip>
+                      <ConsoleLink
+                        v-if="tabShown(row.tab)"
+                        :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
+                        class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
+                        :class="CoarseHitArea.After"
+                        @click="focusSection(row.pipelineId)"
+                      >
+                        {{ AttentionTabWords[row.tab] }}
+                        <PillIcon name="arrowRight" :size="12" />
+                      </ConsoleLink>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </div>
           </div>
-        </div>
-        <p v-if="state === 'loading'" class="px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
-          {{ OverviewWords.Checking }}
-        </p>
-        <div
-          v-else-if="state === 'failed'"
-          class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-6"
-          role="status"
-        >
-          <p>{{ OverviewWords.SummaryFailed }}</p>
-          <Button variant="outline" size="sm" @click="load">{{ OverviewWords.Retry }}</Button>
-        </div>
-        <p v-else-if="state === 'unavailable'" class="px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
-          {{ OverviewWords.SummaryUnavailable }}
-        </p>
-        <p
-          v-else-if="!groups.length"
-          class="px-4 py-3 text-sm text-muted-foreground sm:px-6"
-          v-bind="{ 'data-attention-healthy': '' }"
-        >
-          {{ OverviewWords.NothingNeedsAttention }}
-        </p>
-      </section>
-      <SourceCategoriesPanel :source="props.source" />
+          <p v-if="state === 'loading'" class="mt-3 text-sm text-muted-foreground" role="status">
+            {{ OverviewWords.Checking }}
+          </p>
+          <div v-else-if="state === 'failed'" class="mt-3 flex flex-wrap items-center gap-3 text-sm" role="status">
+            <p>{{ OverviewWords.SummaryFailed }}</p>
+            <Button variant="outline" size="sm" @click="load">{{ OverviewWords.Retry }}</Button>
+          </div>
+          <p v-else-if="state === 'unavailable'" class="mt-3 text-sm text-muted-foreground" role="status">
+            {{ OverviewWords.SummaryUnavailable }}
+          </p>
+          <p
+            v-else-if="!groups.length"
+            class="mt-3 text-sm text-muted-foreground"
+            v-bind="{ 'data-attention-healthy': '' }"
+          >
+            {{ OverviewWords.NothingNeedsAttention }}
+          </p>
+        </Card>
+      </aside>
+      <div
+        class="grid min-w-0 gap-3 sm:gap-6 xl:gap-8 @5xl/overview:col-start-1 @5xl/overview:row-start-1"
+        v-bind="{ 'data-overview-main': '' }"
+      >
+        <SourceCategoriesPanel :source="props.source" />
+        <SourceActivityGrid
+          :source-id="props.source.sourceId"
+          :summary="summary"
+          :state="state"
+          :now="now"
+          @retry="load"
+        />
+      </div>
     </div>
-
-    <SourceActivityGrid :source-id="props.source.sourceId" :summary="summary" :state="state" :now="now" />
   </div>
 </template>

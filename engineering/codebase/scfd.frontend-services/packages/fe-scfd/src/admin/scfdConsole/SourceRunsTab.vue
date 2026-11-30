@@ -21,9 +21,9 @@ import {
   type SourceRunCounts,
   type SourceRunQuery,
 } from '../../contracts';
-import FilterToggleGroup from './FilterToggleGroup.vue';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
+import SourceFilterPills from './SourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { sectionGlyphOf } from './PostGlyphs';
@@ -34,16 +34,19 @@ import {
   sourceFilterSummaryLabels,
   sourceNewItemsClass,
 } from './SourceHeadStyles';
-import { runKindWords, WorkLabels } from './PipelineActivity';
-import { ageOf, dateTimeOf, runFoundWords, runProblem, statusWords, utcDayOf } from './SourceWords';
+import { runCountParts, runKindWords, RunTones, WorkLabels, type RunCountPart } from './PipelineActivity';
+import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
- * A source's runs, newest first: when, which section, what ran, how it ended and what it found. A failure's kind is a
- * small label and its message its own sentence. Chips narrow the list on the server to the runs that need attention or
- * one section, and count the source's whole history. On desktop the chips, the day tag and the count pill (its icon-only
- * refresh inside) are one strip; below desktop the strip wraps. The filter summary counts the runs the chip matches against all
- * of them and clears the chip back to All; the tab has no advanced filters, so it shows no filters button. A `day`
+ * A source's runs, newest first: when (its tooltip adds how long the run took), which section with the stage's full
+ * name under it, how it ended as a toned pill, and what it found by its stage — pages and found posts for Post Preview
+ * Capture, captured or processed and unchanged items for the others — with its failed items in red and why it stopped.
+ * A failure's kind is a small label and its message its own sentence. The pills narrow the list on the server to the
+ * runs that need attention or one section, and count the source's whole history. On desktop the pills, the day tag and
+ * the count pill (its icon-only refresh inside) are one strip, the pills scrolling sideways when the strip is short;
+ * below desktop the strip wraps. The filter summary counts the runs the pill matches against all
+ * of them and clears the pill back to All; the tab has no advanced filters, so it shows no filters button. A `day`
  * (`?day=YYYY-MM-DD`, from the Overview's activity grid) narrows the read to the runs that finished on that UTC day, on
  * top of the chip, and shows as a removable tag beside the summary; removing it, or clearing, drops it from the
  * address. Pages load
@@ -163,23 +166,49 @@ const filters = computed(() => {
   const sections = (known?.pipelines ?? [])
     .filter((pipeline) => pipeline.all > 0 || pipeline.pipelineId === filter.value)
     .map((pipeline) => ({
-      key: pipeline.pipelineId,
+      value: pipeline.pipelineId,
       label: session.sectionLabel(pipeline.pipelineId),
       icon: sectionGlyphOf(session.sectionParts(pipeline.pipelineId).name),
       count: pipeline.all,
     }));
   return [
-    { key: 'all', label: 'All', count: known?.all, icon: 'all' as const },
-    { key: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: 'attention' as const },
+    { value: 'all', label: 'All', count: known?.all, icon: 'all' as const },
+    { value: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: 'attention' as const },
     ...sections,
   ];
 });
+/** The one pill chosen, as the pill group holds it. */
+const filterModel = computed({
+  get: () => [filter.value] as readonly string[],
+  set: (values: readonly string[]) => (filter.value = values[0] ?? 'all'),
+});
+/**
+ * What a run found: a waiting or working run says so, since its counts are not final; a finished one gives its counts,
+ * its failed items and why it stopped.
+ */
+function foundOf(run: RunModel): RunCountPart[] {
+  if (run.status === 'queued') return [{ text: 'waiting to start' }];
+  if (run.status === 'running') return [{ text: 'reading the source' }];
+  return runCountParts(run, true);
+}
 const rows = computed(() =>
-  loader.rows.value.map((row) => ({
-    ...row,
-    problem: row.item ? runProblem(row.item) : undefined,
-    found: row.item ? runFoundWords(row.item) : '',
-  })),
+  loader.rows.value.map((row) => {
+    const found = row.item ? foundOf(row.item) : [];
+    return {
+      ...row,
+      problem: row.item ? runProblem(row.item) : undefined,
+      found,
+      foundText: found.map((part) => part.text).join(' · '),
+      when: row.item
+        ? [
+            dateTimeOf(row.item.finishedAtUtc ?? row.item.queuedAtUtc),
+            tookWords(row.item.startedAtUtc, row.item.finishedAtUtc),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : '',
+    };
+  }),
 );
 /** The runs the chip matches, as the read counts them. */
 const matchedRuns = computed(() => loader.total.value ?? 0);
@@ -199,13 +228,13 @@ const countingRuns = computed(
   <div class="@container/filters flex min-w-0 flex-col gap-4">
     <div class="flex flex-col gap-4" :class="sourceFilterBarClass" v-bind="{ [SourceFilterBarAttribute]: '' }">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 desktop:flex-nowrap">
-        <div class="min-w-0 max-w-full">
-          <FilterToggleGroup
-            :model-value="filter"
+        <div class="flex min-w-0 max-w-full">
+          <SourceFilterPills
+            v-model="filterModel"
             label="Filter runs"
             :items="filters"
             :is-counting="!counts && loader.region.value.isFirstLoad"
-            @update:model-value="filter = $event ?? 'all'"
+            is-single
           />
         </div>
         <Tag
@@ -275,24 +304,23 @@ const countingRuns = computed(
           <thead class="@max-[46rem]:sr-only" role="rowgroup">
             <tr class="border-b border-border text-left text-xs text-muted-foreground" aria-rowindex="1">
               <th class="w-[9rem] px-4 py-2.5 font-semibold">When</th>
-              <th class="w-[24%] px-3 py-2.5 font-semibold">Section</th>
-              <th class="w-[5.5rem] px-3 py-2.5 font-semibold">Stage</th>
+              <th class="w-[30%] px-3 py-2.5 font-semibold">Section</th>
               <th class="w-[7rem] px-3 py-2.5 font-semibold">Result</th>
               <th class="px-3 py-2.5 pe-5 font-semibold">What it found</th>
             </tr>
           </thead>
           <tbody v-if="loader.window.value.paddingStart" aria-hidden="true" class="@max-[46rem]:block">
-            <tr><td colspan="5" :style="{ height: `${loader.window.value.paddingStart}px` }"></td></tr>
+            <tr><td colspan="4" :style="{ height: `${loader.window.value.paddingStart}px` }"></td></tr>
           </tbody>
           <tbody
-            v-for="{ item: run, index, key, problem, found } in rows"
+            v-for="{ item: run, index, key, problem, found, foundText, when } in rows"
             :key="key"
             class="border-b border-border last:border-b-0 @max-[46rem]:block"
             role="rowgroup"
             v-bind="loader.itemAttrs(index)"
           >
             <tr v-if="!run" class="@min-[46rem]:h-12" aria-hidden="true">
-              <td colspan="5" class="px-4 py-3">
+              <td colspan="4" class="px-4 py-3">
                 <div class="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none"></div>
               </td>
             </tr>
@@ -306,7 +334,7 @@ const countingRuns = computed(
                   class="whitespace-nowrap @min-[46rem]:px-4 @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
                   role="cell"
                 >
-                  <Tooltip :content="dateTimeOf(run.finishedAtUtc ?? run.queuedAtUtc)" :open-delay="200">
+                  <Tooltip :content="when" :open-delay="200">
                     <ConsoleLink
                       :to="{ kind: 'source', id: props.source.sourceId, run: run.id }"
                       class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline"
@@ -321,52 +349,69 @@ const countingRuns = computed(
                     </ConsoleLink>
                   </Tooltip>
                 </td>
-                <td class="min-w-0 truncate font-semibold @min-[46rem]:px-3 @max-[46rem]:order-3" role="cell">
+                <td
+                  class="min-w-0 truncate @min-[46rem]:px-3 @max-[46rem]:order-3 @max-[46rem]:col-span-full"
+                  role="cell"
+                >
                   <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
                     <ConsoleLink
                       :to="{ kind: 'pipeline', id: run.pipelineId }"
-                      class="block rounded hover:text-primary hover:underline"
+                      class="block rounded font-semibold hover:text-primary hover:underline"
                       :class="denseHitArea"
                     >
                       <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
                     </ConsoleLink>
                   </Tooltip>
-                </td>
-                <td
-                  class="@min-[46rem]:px-3 @max-[46rem]:order-4 @max-[46rem]:text-end @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
-                  role="cell"
-                  :title="WorkLabels[run.kind]"
-                >
-                  {{ runKindWords(run.kind, true) }}
+                  <span class="block truncate text-xs text-muted-foreground" v-bind="{ 'data-run-stage': run.kind }">
+                    {{ WorkLabels[run.kind] }}
+                  </span>
                 </td>
                 <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
-                  <CollectionPill>{{ statusWords(run.status) }}</CollectionPill>
+                  <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'data-run-status': run.status }">
+                    {{ statusWords(run.status) }}
+                  </CollectionPill>
                 </td>
                 <td
                   class="min-w-0 @min-[46rem]:px-3 @min-[46rem]:pe-5 @max-[46rem]:order-5 @max-[46rem]:col-span-full"
                   role="cell"
                 >
-                  <button
-                    v-if="problem?.sentence"
-                    type="button"
-                    class="inline-flex max-w-full items-center gap-1.5 rounded py-1 text-start font-medium text-primary hover:underline"
-                    :class="denseHitArea"
-                    :aria-expanded="expanded === run.id"
-                    :aria-controls="`run-detail-${run.id}`"
-                    @click="expanded = expanded === run.id ? undefined : run.id"
-                  >
-                    <span class="truncate">{{ problem.label }}</span>
-                    <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
-                  </button>
-                  <Tooltip v-else :content="found" :open-delay="200">
-                    <span
-                      tabindex="0"
-                      class="block rounded focus-visible:outline-2 focus-visible:outline-ring"
+                  <div class="flex min-w-0 items-center gap-2">
+                    <button
+                      v-if="problem?.sentence"
+                      type="button"
+                      class="inline-flex max-w-[60%] shrink-0 items-center gap-1.5 rounded py-1 text-start font-medium text-primary hover:underline"
                       :class="denseHitArea"
+                      :aria-expanded="expanded === run.id"
+                      :aria-controls="`run-detail-${run.id}`"
+                      @click="expanded = expanded === run.id ? undefined : run.id"
                     >
-                      <span class="block truncate">{{ problem?.label ?? found }}</span>
+                      <span class="truncate">{{ problem.label }}</span>
+                      <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
+                    </button>
+                    <span v-else-if="problem" class="max-w-[60%] shrink-0 truncate font-medium">
+                      {{ problem.label }}
                     </span>
-                  </Tooltip>
+                    <Tooltip :content="foundText" :open-delay="200">
+                      <span
+                        tabindex="0"
+                        class="block min-w-0 flex-1 rounded focus-visible:outline-2 focus-visible:outline-ring"
+                        :class="denseHitArea"
+                        v-bind="{ 'data-run-found': '' }"
+                      >
+                        <span class="block truncate">
+                          <template v-for="(part, at) in found" :key="at">
+                            <template v-if="at">·</template>
+                            <span
+                              :class="part.isFailure && 'font-medium text-destructive'"
+                              v-bind="part.isFailure ? { 'data-run-failed': '' } : {}"
+                            >
+                              {{ part.text }}
+                            </span>
+                          </template>
+                        </span>
+                      </span>
+                    </Tooltip>
+                  </div>
                 </td>
               </tr>
               <tr
@@ -375,7 +420,7 @@ const countingRuns = computed(
                 class="border-t border-border bg-muted/40 @max-[46rem]:block"
                 role="row"
               >
-                <td :id="`run-detail-${run.id}`" colspan="5" class="px-4 py-3 @max-[46rem]:block" role="cell">
+                <td :id="`run-detail-${run.id}`" colspan="4" class="px-4 py-3 @max-[46rem]:block" role="cell">
                   <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm" v-bind="{ 'data-run-problem': '' }">
                     <span class="font-semibold" v-bind="{ 'data-problem-label': '' }">{{ problem.label }}</span>
                     <span class="min-w-0 wrap-anywhere text-muted-foreground" v-bind="{ 'data-problem-sentence': '' }">
@@ -387,7 +432,7 @@ const countingRuns = computed(
             </template>
           </tbody>
           <tbody v-if="loader.window.value.paddingEnd" aria-hidden="true" class="@max-[46rem]:block">
-            <tr><td colspan="5" :style="{ height: `${loader.window.value.paddingEnd}px` }"></td></tr>
+            <tr><td colspan="4" :style="{ height: `${loader.window.value.paddingEnd}px` }"></td></tr>
           </tbody>
         </table>
       </div>

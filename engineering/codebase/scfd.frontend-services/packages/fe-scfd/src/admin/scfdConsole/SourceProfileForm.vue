@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { TextInput } from '@wow-two-beta/fe/presentation/forms';
 import type { PipelineModel, PipelineUpdate } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type SourceProfileSchema } from './SourceProfileSchema';
@@ -8,7 +9,6 @@ import { profileLimitValue, type SourceProfileSchema } from './SourceProfileSche
 /** Saves a profile and its run bounds; creating a profile never enables a schedule. */
 defineOptions({ name: 'SourceProfileForm' });
 const props = defineProps<{ sourceId: string; schema: SourceProfileSchema; pipeline?: PipelineModel }>();
-const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
 const session = useScfdConsole();
 const formId = useId();
 const url = ref('');
@@ -66,32 +66,30 @@ async function save() {
     <div v-if="!pipeline" class="grid gap-1.5">
       <p v-if="schema.fixedUrl" class="text-sm wrap-anywhere">{{ schema.fixedUrl }}</p>
       <label v-else :for="`${formId}-url`" class="text-sm font-medium">{{ schema.title }}</label>
-      <input
+      <TextInput
         v-if="!schema.fixedUrl"
         :id="`${formId}-url`"
         v-model="url"
-        type="url"
-        required
-        :class="inputClass"
-        :disabled="disabled"
-        :aria-describedby="`${formId}-description`"
+        :is-required="true"
+        :is-disabled="disabled"
+        class="min-w-0"
+        v-bind="{ type: 'url', 'aria-describedby': `${formId}-description` }"
       />
       <p :id="`${formId}-description`" class="text-xs text-muted-foreground">{{ schema.description }}</p>
     </div>
     <div class="flex flex-wrap items-end gap-3">
       <div v-for="bound in schema.limits" :key="bound.key" class="grid min-w-28 flex-1 gap-1.5">
         <label :for="`${formId}-${bound.key}`" class="text-sm font-medium">{{ bound.title }}</label>
-        <input
+        <TextInput
           :id="`${formId}-${bound.key}`"
           v-model="values[bound.key]"
-          type="number"
-          required
+          :is-required="true"
+          :is-disabled="disabled"
           step="1"
           :min="bound.minimum"
           :max="bound.maximum"
-          :class="inputClass"
-          :disabled="disabled"
-          :aria-describedby="`${formId}-${bound.key}-range`"
+          class="min-w-0"
+          v-bind="{ type: 'number', 'aria-describedby': `${formId}-${bound.key}-range` }"
         />
         <p :id="`${formId}-${bound.key}-range`" class="text-xs text-muted-foreground">
           {{ bound.minimum }}–{{ bound.maximum }}

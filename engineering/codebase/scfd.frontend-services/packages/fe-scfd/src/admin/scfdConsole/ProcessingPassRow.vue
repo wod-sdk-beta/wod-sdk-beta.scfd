@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { ProcessedPassModel } from '../../contracts';
+import type { ProcessedAttemptModel, ProcessedPassModel } from '../../contracts';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
@@ -48,6 +48,10 @@ const figures = computed(() => {
   ].filter((figure): figure is { label: string; value: string; title?: string } => !!figure.value);
 });
 const othersCost = computed(() => totalCostText(calls.value.others));
+/** An other call's detail: its error kind and message, else the model that answered it. */
+const attemptDetail = (attempt: ProcessedAttemptModel) =>
+  [errorKindWords(attempt.errorKind), attempt.error].filter(Boolean).join(' · ') ||
+  markLabel(attempt.provider, attempt.model);
 const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
 </script>
 
@@ -102,12 +106,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
             <CollectionPill :tone="attempt.outcome === 'succeeded' ? 'success' : 'warning'" class="w-fit">
               {{ OutcomeWords[attempt.outcome] ?? attempt.outcome }}
             </CollectionPill>
-            <span class="min-w-0 break-words text-muted-foreground">
-              {{
-                [errorKindWords(attempt.errorKind), attempt.error].filter(Boolean).join(' · ') ||
-                markLabel(attempt.provider, attempt.model)
-              }}
-            </span>
+            <span class="min-w-0 break-words text-muted-foreground">{{ attemptDetail(attempt) }}</span>
             <span class="whitespace-nowrap tabular-nums">
               {{ latencyText(attempt.latencyMs) }} · {{ attemptCostText(attempt) }}
             </span>

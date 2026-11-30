@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { ModelProcessingMode, SourceOverviewModel } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -41,30 +42,32 @@ const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId
 <template>
   <div v-if="usesPublisherProfile" class="grid min-w-0 gap-4">
     <SourceProfilePipelines :source="source" :schema="profileSchema" :pipeline-id="profilePipelineId" />
-    <article v-if="isInstagram" class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold">Post Content Processing</h3>
-        <div v-if="canManage && mode" class="w-44 max-w-full">
-          <ChoicePicker
-            :model-value="mode"
-            :choices="ModelProcessingChoices"
-            :label="`Model processing for ${source.name}`"
-            :is-disabled="!canChange"
-            @update:model-value="setMode"
-          />
+    <article v-if="isInstagram" class="min-w-0">
+      <Card padding="xl" radius="2xl" class="grid min-w-0 gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-sm font-semibold">Post Content Processing</h3>
+          <div v-if="canManage && mode" class="w-44 max-w-full">
+            <ChoicePicker
+              :model-value="mode"
+              :choices="ModelProcessingChoices"
+              :label="`Model processing for ${source.name}`"
+              :is-disabled="!canChange"
+              @update:model-value="setMode"
+            />
+          </div>
+          <span v-else-if="processLabel" class="text-sm font-medium">{{ processLabel }}</span>
         </div>
-        <span v-else-if="processLabel" class="text-sm font-medium">{{ processLabel }}</span>
-      </div>
-      <p class="text-sm text-muted-foreground">
-        {{ mode ? processNotes[mode] : 'Model processing status is unavailable.' }}
-      </p>
-      <ConsoleLink
-        v-if="session.canReadProcessed.value"
-        :to="{ kind: 'source', id: source.sourceId, tab: 'processed' }"
-        class="text-sm text-primary underline-offset-2 hover:underline"
-      >
-        View processed posts
-      </ConsoleLink>
+        <p class="text-sm text-muted-foreground">
+          {{ mode ? processNotes[mode] : 'Model processing status is unavailable.' }}
+        </p>
+        <ConsoleLink
+          v-if="session.canReadProcessed.value"
+          :to="{ kind: 'source', id: source.sourceId, tab: 'processed' }"
+          class="text-sm text-primary underline-offset-2 hover:underline"
+        >
+          View processed posts
+        </ConsoleLink>
+      </Card>
     </article>
   </div>
   <div v-else class="grid min-w-0 gap-4">

@@ -49,7 +49,7 @@ const places = [
   ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
   [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines', 'Fashion'],
   ['/entities', 'Entities', 'Entities', 'Entities', 'Entities'],
-  [`/entities/${FashionWeek}`, 'Entity', 'Entities', 'Entity', 'Entities'],
+  [`/entities/${FashionWeek}`, 'Tashkent Fashion Week', 'Entities', 'Entity facts', 'Entities'],
   ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
   ['/access', 'Access', 'Access', 'This session', 'Access'],
 ] as const;
@@ -115,7 +115,7 @@ describe('console routes', () => {
     expect(href).toMatch(new RegExp(`^${Afisha}/processed/`));
 
     await router.push(`/entities/${FashionWeek}`);
-    await vi.waitFor(() => expect(wrapper.find('[aria-label="Entity"]').exists()).toBe(true));
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Entity facts"]').exists()).toBe(true));
     const postHref = href.replace('/processed/', '/posts/');
     expect(wrapper.get(`a[href="${postHref}"]`).text()).toContain(FashionShowTitle);
   });
@@ -423,7 +423,7 @@ describe('Available', () => {
     expect(wrapper.findAll('article')).toHaveLength(6);
     expect(wrapper.findAll('section h2').map((heading) => heading.text())).toEqual(['Events', 'Listings']);
     expect(card(wrapper, 'Afisha').exists()).toBe(false);
-    expect(card(wrapper, 'Kultura').text()).toContain('Turned off');
+    expect(card(wrapper, 'Kultura').text()).toContain('turned off');
     expect(card(wrapper, 'Kultura').get('a').attributes('href')).toMatch(/^\/sources\/[0-9a-f-]+$/);
     expect(entry(wrapper).text()).toContain('6');
   });
@@ -468,7 +468,7 @@ describe('Available', () => {
     [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Turn off')!.click();
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('available'));
     await vi.waitFor(() => expect(card(wrapper, 'Afisha').exists()).toBe(true));
-    expect(card(wrapper, 'Afisha').text()).toContain('Turned off');
+    expect(card(wrapper, 'Afisha').text()).toContain('turned off');
   });
 
   it('carries the Cards | Rows switch in the bar, sharing the remembered choice', async () => {

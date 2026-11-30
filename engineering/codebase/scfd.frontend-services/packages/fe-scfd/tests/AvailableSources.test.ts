@@ -253,17 +253,17 @@ describe('Available sources', () => {
     expect(wrapper.find('article[aria-label="Afisha"]').exists()).toBe(false);
 
     const fresh = wrapper.get('article[aria-label="BirBir"]');
-    expect(fresh.text()).toContain('Listings');
+    expect(fresh.text()).toContain('listings');
     expect(fresh.text()).toContain('birbir.uz');
     expect(fresh.text()).toContain('3 channels');
-    expect(fresh.text()).not.toContain('Turned off');
+    expect(fresh.text()).not.toContain('turned off');
     expect(fresh.find('a').exists()).toBe(false);
     expect(fresh.get('[data-read-method]').attributes('data-read-method')).toBe('site');
 
     const off = wrapper.get('article[aria-label="Kultura"]');
-    expect(off.text()).toContain('Events');
+    expect(off.text()).toContain('events');
     expect(off.text()).toContain('2 channels');
-    expect(off.get('[data-tone="warning"]').text()).toBe('Turned off 8 Nov 2026');
+    expect(off.get('[data-tone="warning"]').text()).toBe('turned off 8 Nov 2026');
     expect(off.get('a').text()).toBe('Kultura.uz');
     expect(off.get('a').attributes('href')).toBe('/#source');
   });
@@ -280,7 +280,7 @@ describe('Available sources', () => {
       'Kultura',
       'BirBir',
     ]);
-    expect(wrapper.get('li[aria-label="Kultura"]').text()).toContain('Turned off 8 Nov 2026');
+    expect(wrapper.get('li[aria-label="Kultura"]').text()).toContain('turned off 8 Nov 2026');
   });
 
   it('turns an entry on with a PUT, reads the catalog again and drops the entry from the list', async () => {
@@ -391,6 +391,34 @@ describe('Available sources', () => {
     expect(wrapper.text()).toContain('No source matches');
     await button(wrapper, 'Clear search')!.trigger('click');
     expect(names()).toHaveLength(3);
+  });
+
+  it('keeps the count, refresh and clear in the filter bar, never as a line under it', async () => {
+    const api = service();
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch: api.fetch }) },
+      panels: () => h(AvailableSources),
+    });
+    await flushPromises();
+    const count = () => wrapper.get('[data-filter-summary-count] > span > span').text();
+    const clear = () => wrapper.get('[data-filter-summary-clear]');
+    expect(count()).toBe('3 of 3 sources');
+    expect(clear().attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-filter-summary] [data-filter-summary-filters]').exists()).toBe(false);
+    expect(wrapper.find('p[role="status"]').exists()).toBe(false);
+
+    await wrapper.get('input[aria-label="Search available sources"]').setValue('birbir');
+    expect(count()).toBe('1 of 3 sources');
+    expect(wrapper.find('p[role="status"]').exists()).toBe(false);
+    await clear().trigger('click');
+    expect(count()).toBe('3 of 3 sources');
+    expect(wrapper.findAll('article')).toHaveLength(3);
+
+    const reads = () => catalogCalls(api.calls).filter((call) => call === 'GET /api/sources/catalog').length;
+    const before = reads();
+    await wrapper.get('button[aria-label="Refresh available sources"]').trigger('click');
+    await flushPromises();
+    expect(reads()).toBe(before + 1);
   });
 
   it('says the list is unavailable, with Retry, instead of an empty one', async () => {

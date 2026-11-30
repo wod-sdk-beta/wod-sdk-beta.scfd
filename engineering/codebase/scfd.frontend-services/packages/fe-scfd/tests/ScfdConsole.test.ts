@@ -13,7 +13,9 @@ import SourcePanel from '../src/admin/scfdConsole/SourcePanel.vue';
 import SourcePostsTab from '../src/admin/scfdConsole/SourcePostsTab.vue';
 import SourcesGallery from '../src/admin/scfdConsole/SourcesGallery.vue';
 import AccessPanel from '../src/admin/scfdConsole/AccessPanel.vue';
+import AvailableSources from '../src/admin/scfdConsole/AvailableSources.vue';
 import ContainerSwitch from '../src/admin/scfdConsole/ContainerSwitch.vue';
+import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import type { ScfdConsole, ScfdConsoleOptions } from '../src/admin';
 import type {
   RunModel,
@@ -449,6 +451,11 @@ function button(wrapper: ReturnType<typeof mount>, text: string) {
   return wrapper.findAll('button').find((item) => item.text() === text);
 }
 
+/** A failure that carries the server's own reason in its problem details, as the Hosting controllers send it. */
+function refusal(detail: string, status = 409) {
+  return ApiFailureFactory.create('http', { status, headers: new Headers() }, { title: 'Refused', status, detail });
+}
+
 describe('SCFD console session', () => {
   it('offers Identity sign-in without requesting an integration key', async () => {
     const wrapper = mountConsole({
@@ -526,7 +533,7 @@ describe('SCFD console session', () => {
     });
     await flushPromises();
 
-    api.startRun = async () => unavailable;
+    api.startRun = async () => ResultExtensions.fail(refusal('Enable this source first.'));
     // The header's run control shows its failure inline, with no notice.
     await wrapper.get('[data-source-strip] button[aria-label="Collect now"]').trigger('click');
     await flushPromises();
@@ -534,7 +541,7 @@ describe('SCFD console session', () => {
     await current.collectNow('source-1');
     await flushPromises();
     expect(notices).toHaveBeenCalledWith(
-      expect.objectContaining({ tone: NoticeTone.Danger, title: 'The operation is unavailable.' }),
+      expect.objectContaining({ tone: NoticeTone.Danger, title: 'Enable this source first.' }),
     );
 
     api.listSources = async () => unavailable;
@@ -554,6 +561,149 @@ describe('SCFD console session', () => {
     await button(wrapper, 'Refresh')!.trigger('click');
     await flushPromises();
     expect(notices).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows the server’s own reason for a failed refresh and, without a feedback bus, for a refused action', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const feedback = createFeedbackBus();
+    const notices = vi.fn();
+    feedback.subscribe(notices);
+    let current!: ScfdConsole;
+    mountConsole({
+      options: { client: api, feedback, refreshIntervalMs: 60000 },
+      panels: (session) => {
+        current = session;
+        return h(SourcesGallery);
+      },
+    });
+    await flushPromises();
+    api.listSources = async () => ResultExtensions.fail(refusal('The registry is being migrated.', 503));
+    await current.refresh();
+    await flushPromises();
+    expect(notices).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'Could not refresh the workspace.',
+        description: 'The registry is being migrated.',
+      }),
+    );
+
+    const quiet = createScfdClient({ fetch: fixtureFetch() });
+    let bare!: ScfdConsole;
+    mountConsole({
+      options: { client: quiet, refreshIntervalMs: 60000 },
+      panels: (session) => {
+        bare = session;
+        return h(SourcesGallery);
+      },
+    });
+    await flushPromises();
+    quiet.startRun = async () => ResultExtensions.fail(refusal('Enable this source first.'));
+    await bare.collectNow('source-1');
+    await flushPromises();
+    expect(bare.failure.value).toBe('Enable this source first.');
+  });
+
+  it('keeps a managed connection through a transient connect failure and connects on Retry', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const listContainers = api.listContainers;
+    api.listContainers = async () => ResultExtensions.fail(refusal('The service is restarting.', 502));
+    const wrapper = mountConsole({
+      options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
+      panels: () => h(SourcesGallery),
+    });
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toBe('The service is restarting.');
+    expect(wrapper.text()).not.toContain('Restore the connection through the embedding application.');
+
+    api.listContainers = listContainers;
+    await button(wrapper, 'Retry')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Afisha.uz');
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it('drops a refused managed connection without a retry', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    api.listContainers = async () => ResultExtensions.fail(refusal('Your sign-in has expired.', 401));
+    const wrapper = mountConsole({
+      options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
+      panels: () => h(SourcesGallery),
+    });
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toBe('Sign in or reconnect to continue.');
+    expect(wrapper.text()).toContain('Restore the connection through the embedding application.');
+    expect(button(wrapper, 'Retry')).toBeUndefined();
+  });
+
+  it('shows the overview before the slower lists land', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    api.listSubscriptions = () => new Promise(() => {});
+    let current!: ScfdConsole;
+    mountConsole({
+      options: { client: api, refreshIntervalMs: 60000 },
+      panels: (session) => {
+        current = session;
+        return null;
+      },
+    });
+    await flushPromises();
+    expect(current.loaded.value).toBe(false);
+    expect(current.overviewState.value).toBe('ready');
+    expect(current.overviews.value.map((overview) => overview.sourceId)).toEqual(['source-1', 'source-2']);
+  });
+
+  it('asks again on the next refresh for capabilities whose read failed', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const getSourceCapabilities = api.getSourceCapabilities;
+    const reads = vi.fn(getSourceCapabilities);
+    api.getSourceCapabilities = reads;
+    reads.mockImplementationOnce(async () => ResultExtensions.fail(ApiFailureFactory.create('transport')));
+    let current!: ScfdConsole;
+    mountConsole({
+      options: { client: api, refreshIntervalMs: 60000 },
+      panels: (session) => {
+        current = session;
+        return null;
+      },
+    });
+    await flushPromises();
+    const failed = Object.keys(current.capabilityErrors.value).filter((id) => current.capabilityErrors.value[id]);
+    expect(failed).toHaveLength(1);
+    const before = reads.mock.calls.length;
+    await current.refresh();
+    await flushPromises();
+    expect(reads.mock.calls.slice(before).map(([id]) => id)).toEqual(failed);
+    expect(current.capabilityErrors.value[failed[0]!]).toBe('');
+  });
+
+  it('reads the catalog once when the Available page opens during the first refresh', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const reads = vi.fn(api.listSourceCatalog);
+    api.listSourceCatalog = reads;
+    mountConsole({ options: { client: api, refreshIntervalMs: 60000 }, panels: () => h(AvailableSources) });
+    await flushPromises();
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the subscriptions read failed instead of none, and reads them again on Retry', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const listSubscriptions = api.listSubscriptions;
+    api.listSubscriptions = async () => ResultExtensions.fail(ApiFailureFactory.create('transport'));
+    const wrapper = mountConsole({
+      options: { client: api, refreshIntervalMs: 60000 },
+      panels: () => h(SubscribersPanel),
+    });
+    await flushPromises();
+    expect(wrapper.get('[data-subscriptions-failed] [role="alert"]').text()).toBe(
+      'The subscriptions could not be loaded.',
+    );
+    expect(wrapper.text()).not.toContain('No subscriptions in this workspace.');
+
+    api.listSubscriptions = listSubscriptions;
+    await wrapper.get('[data-subscriptions-failed] button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-subscriptions-failed]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('No subscriptions in this workspace.');
   });
 });
 
@@ -682,13 +832,8 @@ describe('pipeline activity', () => {
     expect(monitor().text()).toContain('Latest run');
     await vi.waitFor(() => expect(monitor().text()).toContain('1 captured'));
     expect(monitor().get('[aria-label="Step attempts"]').text()).toContain('ok');
-    const target = monitor()
-      .get('[aria-label="Step attempts"]')
-      .findAll('td')
-      .find((cell) => cell.text().endsWith('fashion/show'));
-    expect(target?.classes(), 'a long target keeps a readable column instead of one letter per line').toContain(
-      'min-w-48',
-    );
+    expect(monitor().get('[aria-label="Step attempts"]').find('table').exists()).toBe(false);
+    expect(monitor().get('[data-work-item="item"]').text()).toContain('https://www.afisha.uz/ru/fashion/show');
     view.value = 'overview';
     await vi.waitFor(() => expect(operation().attributes('data-state')).toBe('completed'));
 
@@ -1646,7 +1791,7 @@ describe('access and home', () => {
     await flushPromises();
     const health = wrapper.get('[aria-label="Health"]');
     expect(health.text()).toContain('Failed collections');
-    expect(health.text()).toContain('Delivery lag');
+    expect(health.text()).toContain('Active subscriptions');
     expect(wrapper.get('[aria-label="Latest collections"]').text()).toContain('Afisha.uz · Fashion');
   });
 

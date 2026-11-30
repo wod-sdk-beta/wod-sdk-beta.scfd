@@ -20,16 +20,22 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-vue-next';
+import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
 import CollectionPill from './CollectionPill.vue';
+import { modelLabel } from './ProcessedWords';
 
 const props = defineProps<{
   operationKeys: readonly string[];
   operations: readonly RunOperationModel[];
   showPending: boolean;
   pendingState: 'planned' | 'pending';
+  /** The model the stage calls; the model call draws its brand mark and names it in the step details. */
+  model?: string;
 }>();
+/** The step that calls the model. @internal */
+const CallModel = 'call-model';
 
 const operationAppearance: Readonly<Partial<Record<string, { label: string; icon: LucideIcon; color: string }>>> = {
   'prepare-authentication': { label: 'Prepare authentication', icon: KeyRound, color: 'text-warning' },
@@ -103,6 +109,18 @@ const selected = computed(
     steps.value[0],
 );
 const result = computed(() => selected.value?.operation?.result);
+const selectedModel = computed(() =>
+  selected.value?.key === CallModel && props.model ? modelLabel(props.model) : undefined,
+);
+/** Whether the selected step has a figure to list: its model, duration, counts or answer. */
+const hasDetails = computed(
+  () =>
+    !!selectedModel.value ||
+    !!selected.value?.operation?.finishedAtUtc ||
+    result.value?.input != null ||
+    result.value?.output != null ||
+    !!result.value?.httpStatus,
+);
 
 function labelOf(key: string) {
   const label = key.replace(/[-_]/g, ' ');
@@ -152,7 +170,13 @@ function elapsed(operation?: RunOperationModel) {
                   { 'ring-2 ring-primary/55 ring-offset-2 ring-offset-background': step === selected },
                 ]"
               >
-                <Icon :icon="step.icon" :size="20" :class="step.color" />
+                <AiBrandMark
+                  v-if="step.key === CallModel && model"
+                  :model="model"
+                  :size="20"
+                  v-bind="{ 'data-step-brand': '' }"
+                />
+                <Icon v-else :icon="step.icon" :size="20" :class="step.color" />
                 <span
                   v-if="index > 0"
                   aria-hidden="true"
@@ -194,12 +218,11 @@ function elapsed(operation?: RunOperationModel) {
           <h3 class="text-sm font-semibold wrap-anywhere">{{ selected.label }}</h3>
           <CollectionPill :tone="tones[selected.state]">{{ selected.state.toLowerCase() }}</CollectionPill>
         </div>
-        <dl
-          v-if="
-            selected.operation?.finishedAtUtc || result?.input != null || result?.output != null || result?.httpStatus
-          "
-          class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums"
-        >
+        <dl v-if="hasDetails" class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
+          <template v-if="selectedModel">
+            <dt class="text-muted-foreground">Model</dt>
+            <dd class="text-right wrap-anywhere" :title="model">{{ selectedModel }}</dd>
+          </template>
           <template v-if="selected.operation?.finishedAtUtc">
             <dt class="text-muted-foreground">Duration</dt>
             <dd class="text-right">{{ elapsed(selected.operation) }}</dd>

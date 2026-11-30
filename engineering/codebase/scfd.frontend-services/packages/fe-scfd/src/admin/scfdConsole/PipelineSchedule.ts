@@ -1,6 +1,32 @@
-import type { PipelineAutoOffModel, ScheduleModel } from '../../contracts';
+import type { PipelineAutoOffModel, RunTrigger, ScheduleModel } from '../../contracts';
 import type { DiscoveryWalk } from '../../contracts/PipelineStagesModel';
+import { latencyText } from './ProcessedWords';
 import { clockOf, plural } from './SourceWords';
+
+/** What queued a run, in words. */
+export const TriggerWords: Record<RunTrigger, string> = {
+  manual: 'run now',
+  schedule: 'schedule',
+  continuation: 'previous run',
+  join: 'new subscriber',
+  intake: 'submission',
+  link: 'submitted link',
+};
+
+/**
+ * How long something took, from its start to its end: `850ms` and `12.3s` under a minute, then `4m 12s` and `1h 5m`.
+ * Nothing until both ends are known.
+ */
+export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
+  if (!startedAtUtc || !finishedAtUtc) return undefined;
+  const ms = Date.parse(finishedAtUtc) - Date.parse(startedAtUtc);
+  if (!Number.isFinite(ms)) return undefined;
+  if (ms < 60_000) return latencyText(Math.max(0, ms));
+  const seconds = Math.round(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m ${seconds % 60}s`;
+}
 
 export const Weekdays = [
   { value: 1, label: 'Mon', name: 'Monday' },

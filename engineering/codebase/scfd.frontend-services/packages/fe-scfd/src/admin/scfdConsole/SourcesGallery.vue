@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { RefreshCw } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
-import { SearchInput, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel } from '../../contracts';
-import FilterToggleGroup from './FilterToggleGroup.vue';
-import PillIcon from './PillIcon.vue';
+import type { GlyphName } from './PostGlyphs';
+import SourceFilterPills from './SourceFilterPills.vue';
 import SourceGroupSection from './SourceGroupSection.vue';
 import SourceGroupsDialog from './SourceGroupsDialog.vue';
 import SourceGroupTile from './SourceGroupTile.vue';
 import { galleryGroupsOf, groupElementId } from './SourceGroups';
 import { useScfdConsole } from './ScfdConsole';
 import { useSourcesView, type SourcesGalleryState } from './UseSourcesView';
-import type { GalleryView } from './SourceWords';
+import { SourceListSummaryLabels, type GalleryView } from './SourceWords';
 
 /** The state filters, each with the source states it keeps. @internal */
 const Filters = [
@@ -38,12 +41,22 @@ const Filters = [
   },
 ] as const;
 
+/** The one pill that limits the page to active sources. @internal */
+const ActiveItems: readonly { value: string; label: string; icon: GlyphName }[] = [
+  { value: 'active', label: 'Active only', icon: 'active' },
+];
+
 /**
  * The Sources page, built as Wheelhouse's Products page: the groups first — each a tile with its source count,
  * description, read methods, one pill and a 14-day chart, a click scrolling to its sources — then a collapsible section
  * per group, as a three-column grid of cards or a bordered list of rows. Search and the state filters narrow both;
  * a narrowed page keeps only the groups with a match. Sources in no group come last, under `Other`. A page with a single
  * named group keeps its heading above the sources; only a lone ungrouped section omits the separator.
+ *
+ * The filter bar is one strip on desktop, wrapping below it: the search, the `Active only` pill and the state pills,
+ * each a pill group in its own track (the state pills scroll sideways when the strip is short), then Groups and the
+ * filter summary — `12 of 40 sources`, the icon-only refresh, and clear, which empties the search, the state and
+ * `Active only`.
  */
 defineOptions({ name: 'SourcesGallery' });
 const props = withDefaults(
@@ -69,6 +82,15 @@ const activeOnly = computed({
 const collapsed = computed({
   get: () => saved.value.collapsed,
   set: (value: Set<string>) => (saved.value.collapsed = value),
+});
+/** The state filter and `Active only`, as their pill groups hold them. */
+const filterModel = computed({
+  get: () => [filter.value] as readonly string[],
+  set: (values: readonly string[]) => (filter.value = values[0] ?? 'all'),
+});
+const activeModel = computed({
+  get: () => (activeOnly.value ? ['active'] : []) as readonly string[],
+  set: (values: readonly string[]) => (activeOnly.value = values.includes('active')),
 });
 const snapshot = computed<SourcesGalleryState>(() => ({
   ...saved.value,
@@ -107,6 +129,10 @@ const single = computed(() => all.value.length <= 1);
 const query = computed(() => search.value.trim().toLowerCase());
 /** Whether search or a state filter narrows the page. */
 const narrowed = computed(() => query.value !== '' || filter.value !== 'all');
+/** Whether anything hides a source: the search, a state, or `Active only`; clear is live only then. */
+const filtered = computed(() => narrowed.value || activeOnly.value);
+/** The count waits while the list first loads, and after a failed read with nothing to show. */
+const counting = computed(() => overviewState.value === 'loading' || unavailable.value);
 /** The sources the search keeps, before the state filter, so each chip counts what it would show. */
 const searched = computed(() =>
   eligible.value.filter((source) => {
@@ -116,8 +142,14 @@ const searched = computed(() =>
     return texts.some((text) => text.toLowerCase().includes(query.value));
   }),
 );
+/** Each state pill with the sources it would show; no count, but a stand-in, until the list is read. */
 const chips = computed(() =>
-  Filters.map((item) => ({ ...item, count: searched.value.filter((source) => item.keeps(source)).length })),
+  Filters.map((item) => ({
+    value: item.key,
+    label: item.label,
+    icon: item.icon,
+    ...(counting.value ? {} : { count: searched.value.filter((source) => item.keeps(source)).length }),
+  })),
 );
 const kept = computed(() => {
   const keeps = (Filters.find((item) => item.key === filter.value) ?? Filters[0]).keeps;
@@ -136,6 +168,16 @@ function clearFilters() {
   search.value = '';
   filter.value = 'all';
   activeOnly.value = false;
+}
+
+const refreshing = ref(false);
+async function refresh() {
+  refreshing.value = true;
+  try {
+    await session.refresh();
+  } finally {
+    refreshing.value = false;
+  }
 }
 
 function toggle(key: string) {
@@ -230,7 +272,7 @@ watch(overviewState, () => void restoreView());
 
 <template>
   <div ref="element" class="@container/filters flex flex-col gap-6" aria-label="Sources" role="region">
-    <div class="flex flex-wrap items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2.5 desktop:flex-nowrap">
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
@@ -240,17 +282,45 @@ watch(overviewState, () => void restoreView());
           is-clearable
         />
       </div>
-      <ToggleInput v-model="activeOnly" variant="solid" class="min-h-9 shrink-0 gap-1.5 rounded-full px-3">
-        <PillIcon name="active" :size="15" />
-        Active only
-      </ToggleInput>
-      <FilterToggleGroup
-        :model-value="filter"
-        label="Filter by state"
-        :items="chips"
-        @update:model-value="filter = $event ?? 'all'"
-      />
-      <Button variant="outline" @click="groupsOpen = true">Groups</Button>
+      <SourceFilterPills v-model="activeModel" label="Limit to active sources" :items="ActiveItems" />
+      <div class="flex min-w-0 max-w-full">
+        <SourceFilterPills
+          v-model="filterModel"
+          label="Filter by state"
+          :items="chips"
+          :is-counting="counting"
+          is-single
+        />
+      </div>
+      <div class="ms-auto flex shrink-0 items-center gap-2.5">
+        <Button variant="outline" @click="groupsOpen = true">Groups</Button>
+        <FilterSummary
+          :matched="kept.size"
+          :total="overviews.length"
+          :is-filtered="filtered"
+          :is-counting="counting"
+          :labels="SourceListSummaryLabels"
+          :has-filters="false"
+          @clear="clearFilters"
+        >
+          <template #actions>
+            <Tooltip content="Refresh sources">
+              <Button
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                shape="circle"
+                aria-label="Refresh sources"
+                :is-disabled="refreshing"
+                :aria-busy="refreshing || undefined"
+                @click="refresh"
+              >
+                <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
+              </Button>
+            </Tooltip>
+          </template>
+        </FilterSummary>
+      </div>
     </div>
 
     <p v-if="overviewState === 'loading'" class="text-sm text-muted-foreground" role="status">Loading sources…</p>
@@ -273,7 +343,6 @@ watch(overviewState, () => void restoreView());
         <p>Showing the last source list. The latest refresh failed.</p>
         <Button variant="outline" @click="session.refresh">Retry sources</Button>
       </div>
-      <p class="text-sm text-muted-foreground" role="status">{{ kept.size }} of {{ overviews.length }} sources</p>
       <!-- `relative` anchors the sr-only heading: unanchored, it sits at its static place against the page root and,
            below the fold, makes the whole document scroll (WebKit, 15px at phone sizes). -->
       <section v-if="!single" aria-labelledby="source-groups-heading" class="relative flex min-w-0 flex-col gap-3">

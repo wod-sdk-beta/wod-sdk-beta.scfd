@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { runCountParts, runCounts, runKindWords } from '../src/admin/scfdConsole/PipelineActivity';
 import {
   ageOf,
   agoOf,
+  attentionFact,
   eventDatesOf,
   changedWords,
   checkChoiceOf,
-  postFollowUpCaptureTimesText,
   intervalWords,
   lastPostFollowUpCaptureNote,
   lastPostFollowUpCaptureText,
@@ -15,8 +16,9 @@ import {
   runProblem,
   siteUrlOf,
   timingOf,
+  tookWords,
 } from '../src/admin/scfdConsole/SourceWords';
-import type { RunModel, SourcePostFollowUpCaptureModel } from '../src/contracts';
+import type { RunModel, SourceAttentionModel, SourcePostFollowUpCaptureModel } from '../src/contracts';
 
 const run = (change: Partial<RunModel>): RunModel => ({
   id: 'r',
@@ -77,9 +79,64 @@ describe('source words', () => {
     expect(changedWords(['location', 'dates'])).toBe('the place and the dates changed');
   });
 
-  it('writes the collection line and pill of a never-collected source', () => {
-    expect(postFollowUpCaptureTimesText({})).toBe('never collected');
+  it('writes the collection pill of a never-collected source', () => {
     expect(lastPostFollowUpCaptureText(undefined)).toBe('no collection yet');
+  });
+
+  it('counts a run by its stage, its failed items marked, then why it stopped when that says more', () => {
+    expect(
+      runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: 'page_limit' }), true),
+    ).toBe('5 pages · 23 found · page limit');
+    expect(
+      runCountParts(
+        run({ kind: 'postFollowUpCapture', status: 'partial', captured: 3, unchanged: 2, failed: 4 }),
+        true,
+      ),
+    ).toEqual([{ text: '3 captured' }, { text: '2 unchanged' }, { text: '4 failed', isFailure: true }]);
+    expect(
+      runCounts(run({ kind: 'postContentProcessing', captured: 6, unchanged: 1, completionReason: 'exhausted' }), true),
+    ).toBe('6 processed · 1 unchanged');
+    expect(runCounts(run({ newPosts: 2, status: 'cancelled', completionReason: 'cancelled' }), true)).toBe(
+      '2 new of 23 found · 2 updated',
+    );
+    expect(runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: 'page_limit' }))).toBe(
+      '5 pages · 23 found',
+    );
+  });
+
+  it('names a stage in full words, never its initials', () => {
+    expect(runKindWords('postPreviewCapture')).toBe('post preview capture');
+    expect(runKindWords('capture')).toBe('collection');
+  });
+
+  it('says how long a run took, once it has a start and an end', () => {
+    expect(tookWords('2026-11-10T08:00:00Z', '2026-11-10T08:00:40Z')).toBe('took 40 s');
+    expect(tookWords('2026-11-10T08:00:00Z', '2026-11-10T08:04:10Z')).toBe('took 4 min');
+    expect(tookWords('2026-11-10T08:00:00Z', '2026-11-10T09:05:00Z')).toBe('took 1 h 5 min');
+    expect(tookWords('2026-11-10T08:00:00Z', undefined)).toBeUndefined();
+  });
+
+  it('words a backlog as queued and failed items, and a paused or refused read without engine words', () => {
+    const backlog: SourceAttentionModel = {
+      kind: 'backlog',
+      severity: 'warning',
+      pipelineId: 'concerts',
+      stageKind: 'postFollowUpCapture',
+      count: 12,
+    };
+    expect(attentionFact(backlog, { stage: 'Post FollowUp Capture', pending: 12, failed: 3 })).toBe(
+      'Post FollowUp Capture backlog · 12 queued · 3 failed',
+    );
+    expect(attentionFact(backlog, { stage: 'Post FollowUp Capture', pending: 12, failed: 0 })).toBe(
+      'Post FollowUp Capture backlog · 12 queued',
+    );
+    expect(attentionFact(backlog)).toBe('Post FollowUp Capture backlog · 12 queued');
+    expect(attentionFact({ kind: 'hostPaused', severity: 'warning', reason: 'rateLimited' })).toBe(
+      'Reading is paused · rate limited',
+    );
+    expect(attentionFact({ kind: 'refusal', severity: 'danger', reason: 'challenge' })).toBe(
+      'The site refused a read · bot check',
+    );
   });
 
   it('rounds a collection countdown up to a minute and marks a due collection', () => {

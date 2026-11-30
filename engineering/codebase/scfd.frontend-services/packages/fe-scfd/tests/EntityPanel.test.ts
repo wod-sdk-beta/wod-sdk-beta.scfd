@@ -1,0 +1,240 @@
+import { defineComponent, h, ref, shallowRef, type PropType } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import type { EntityPostModel, EntityTimelineModel } from '../src/contracts';
+import BackLink from '../src/admin/scfdConsole/BackLink.vue';
+import EntityPanel from '../src/admin/scfdConsole/EntityPanel.vue';
+
+let session: ScfdConsole;
+vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
+const wrappers: ReturnType<typeof mount>[] = [];
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+});
+
+/** Renders a link with the place it names, so a test can read where it goes. */
+const LinkStub = defineComponent({
+  props: { to: { type: Object as PropType<Record<string, unknown>>, required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { 'data-to': JSON.stringify(props.to) }, slots.default?.());
+  },
+});
+
+const timeline: EntityTimelineModel = {
+  id: 'week',
+  containerId: 'pool',
+  entityType: 'event',
+  name: 'Tashkent Fashion Week',
+  aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
+  primaryDomain: 'style-fashion/womens-fashion',
+  status: 'active',
+  cadence: 'annual',
+  cadenceConfidence: 0.86,
+  firstSeenAtUtc: '2025-10-01T09:00:00Z',
+  lastSeenAtUtc: '2026-11-19T09:00:00Z',
+  posts: 3,
+  sources: 2,
+  years: [
+    {
+      year: 2025,
+      posts: 1,
+      occurrences: [
+        {
+          id: 'o25',
+          label: '2025',
+          starts: '2025-11-24',
+          ends: '2025-11-26',
+          precision: 'day',
+          certainty: 'stated',
+          status: 'held',
+          place: { venue: 'Hilton', city: 'Tashkent', country: 'UZ' },
+        },
+      ],
+    },
+    {
+      year: 2027,
+      posts: 0,
+      occurrences: [
+        {
+          id: 'o27',
+          label: '2027',
+          starts: '2027-11-21',
+          precision: 'day',
+          certainty: 'estimated',
+          predicted: true,
+          status: 'scheduled',
+        },
+      ],
+    },
+  ],
+};
+const post = (postId: string, year: number, title: string): EntityPostModel => ({
+  postId,
+  role: 'report',
+  changes: [],
+  year,
+  title,
+  sourceId: 'afisha',
+  source: 'Afisha.uz',
+  postedAt: `${year}-11-27`,
+  firstSeenAtUtc: `${year}-11-27T09:00:00Z`,
+  boundAtUtc: `${year}-11-27T09:05:00Z`,
+});
+const failure = () => ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 500 })));
+
+type Read = ScfdConsole['readEntity'];
+type Page = ScfdConsole['readEntityPosts'];
+
+async function show(read: Read, page: Page) {
+  session = {
+    containerId: ref('pool'),
+    pageTitle: shallowRef<string>(),
+    readEntity: read,
+    readEntityPosts: page,
+  } as unknown as ScfdConsole;
+  const wrapper = mount(EntityPanel, { props: { entityId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
+  wrappers.push(wrapper);
+  await flushPromises();
+  return wrapper;
+}
+const readOk = (value: EntityTimelineModel = timeline) =>
+  vi.fn(async () => ResultExtensions.ok(value)) as unknown as Read;
+const pageOk = (data: EntityPostModel[] = [], hasMore = false) =>
+  vi.fn(async () => ResultExtensions.ok({ data, next: 'n', hasMore })) as unknown as Page;
+const buttonNamed = (wrapper: Awaited<ReturnType<typeof show>>, name: string) =>
+  wrapper.findAll('button').find((button) => button.text() === name);
+
+describe('entity page header', () => {
+  it("titles the page with the entity's own name and links back through the shared back link", async () => {
+    const wrapper = await show(readOk(), pageOk());
+    expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
+    expect(session.pageTitle.value).toBe('Tashkent Fashion Week');
+    expect(wrapper.findComponent(BackLink).props()).toEqual({ to: { kind: 'entities' }, label: 'All entities' });
+    const back = wrapper.findComponent(BackLink).get('a[data-to]');
+    expect(back.text()).toBe('All entities');
+    expect(JSON.parse(back.attributes('data-to')!)).toEqual({ kind: 'entities' });
+
+    wrapper.unmount();
+    wrappers.splice(0);
+    expect(session.pageTitle.value).toBeUndefined();
+  });
+
+  it('keeps the generic word when the entity carries no name', async () => {
+    const wrapper = await show(readOk({ ...timeline, name: '  ' }), pageOk());
+    expect(wrapper.get('h1').text()).toBe('Entity');
+    expect(session.pageTitle.value).toBeUndefined();
+  });
+});
+
+describe('entity page layout', () => {
+  it('puts the facts in a 22rem side column beside the years, the facts first on a narrow page', async () => {
+    const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
+    expect(wrapper.classes()).toContain('@container');
+    const aside = wrapper.get('aside[aria-label="Entity facts"]');
+    const grid = aside.element.parentElement!;
+    expect([...grid.classList]).toContain('@5xl:grid-cols-[minmax(0,1fr)_22rem]');
+    expect(aside.classes()).toEqual(expect.arrayContaining(['@5xl:col-start-2', '@5xl:row-start-1']));
+
+    const main = wrapper.get('.\\@container\\/main');
+    expect(main.classes()).toEqual(expect.arrayContaining(['@5xl:col-start-1', '@5xl:row-start-1']));
+    expect(main.find('aside').exists()).toBe(false);
+    expect(main.findAll('section[aria-label]').map((section) => section.attributes('aria-label'))).toEqual([
+      '2027',
+      '2025',
+    ]);
+    expect(aside.element.compareDocumentPosition(main.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const facts = aside.text();
+    expect(facts).toContain('Every year');
+    expect(facts).toContain('86% sure');
+    expect(facts).toContain('21 Nov 2027 · predicted');
+    expect(facts).toContain('3 from 2 sources');
+    expect(facts).toContain('Seen');
+    expect(facts).toContain('Also known as');
+    expect(facts).toContain('Ташкентская неделя моды · Toshkent moda haftaligi');
+  });
+
+  it('pads every card through the SDK card and keeps heading levels in order', async () => {
+    const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
+    const cards = [
+      wrapper.get('aside[aria-label="Entity facts"] > div'),
+      wrapper.get('section[aria-label="2025"] > div'),
+    ];
+    for (const card of cards) {
+      expect(card.classes()).toContain('p-6');
+      expect(card.classes()).not.toContain('p-5');
+    }
+    expect(wrapper.findAll('h1')).toHaveLength(1);
+    expect(wrapper.find('h3').exists()).toBe(false);
+    expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual([
+      'Facts',
+      expect.stringMatching(/^2027/),
+      expect.stringMatching(/^2025/),
+    ]);
+  });
+});
+
+describe('entity page partial posts', () => {
+  it('says the posts failed and reads them again on Retry', async () => {
+    const page = vi
+      .fn()
+      .mockResolvedValueOnce(failure())
+      .mockResolvedValueOnce(
+        ResultExtensions.ok({ data: [post('p1', 2025, 'Collections')], next: '', hasMore: false }),
+      );
+    const wrapper = await show(readOk(), page as unknown as Page);
+    expect(wrapper.get('[data-posts-failed]').text()).toContain("Could not load this entity's posts.");
+
+    await buttonNamed(wrapper, 'Retry')!.trigger('click');
+    await flushPromises();
+    expect(page).toHaveBeenLastCalledWith('week', { limit: 200 }, expect.any(AbortSignal));
+    expect(wrapper.find('[data-posts-failed]').exists()).toBe(false);
+    expect(wrapper.get('section[aria-label="2025"] [aria-label="Posts"]').text()).toContain('Collections');
+  });
+
+  it('says when more posts failed to load and retries from the same page', async () => {
+    const page = vi
+      .fn()
+      .mockResolvedValueOnce(ResultExtensions.ok({ data: [post('p1', 2025, 'First')], next: 'n2', hasMore: true }))
+      .mockResolvedValueOnce(failure())
+      .mockResolvedValueOnce(ResultExtensions.ok({ data: [post('p2', 2025, 'Second')], next: '', hasMore: false }));
+    const wrapper = await show(readOk(), page as unknown as Page);
+
+    await buttonNamed(wrapper, 'Show more posts')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-more-failed]').text()).toBe('Could not load more posts.');
+    expect(buttonNamed(wrapper, 'Show more posts')).toBeUndefined();
+
+    await buttonNamed(wrapper, 'Retry')!.trigger('click');
+    await flushPromises();
+    expect(page).toHaveBeenLastCalledWith('week', { limit: 200, cursor: 'n2' }, expect.any(AbortSignal));
+    expect(wrapper.find('[data-more-failed]').exists()).toBe(false);
+    expect(wrapper.get('section[aria-label="2025"] [aria-label="Posts"]').text()).toContain('Second');
+    expect(buttonNamed(wrapper, 'Retry')).toBeUndefined();
+  });
+});
+
+describe('entity page states', () => {
+  it('offers a retry when the entity could not be read', async () => {
+    const read = vi.fn().mockResolvedValueOnce(failure()).mockResolvedValueOnce(ResultExtensions.ok(timeline));
+    const wrapper = await show(read as unknown as Read, pageOk());
+    expect(wrapper.text()).toContain('Could not load this entity.');
+    expect(wrapper.classes()).toContain('p-4');
+
+    await buttonNamed(wrapper, 'Retry')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
+  });
+
+  it('says an entity another workspace holds is not found and sets no page title', async () => {
+    const read = vi.fn(async () =>
+      ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
+    );
+    const wrapper = await show(read as unknown as Read, pageOk());
+    expect(wrapper.text()).toContain('Entity not found');
+    expect(session.pageTitle.value).toBeUndefined();
+  });
+});

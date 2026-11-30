@@ -22,7 +22,6 @@ import {
   eventLines,
   extractionRows,
   latencyText,
-  listingLines,
   markLabel,
   provenanceLines,
   shortRunId,
@@ -378,7 +377,7 @@ describe('processed words', () => {
     expect(tagFlagLabel('x.y')).toBe('x.y');
   });
 
-  it('summarizes an event and a listing extraction in a few lines', () => {
+  it('summarizes an event extraction in a few lines', () => {
     const now = new Date('2026-11-19T00:00:00Z');
     expect(eventLines(runway.extraction!.event!, now).map((line) => line.text)).toEqual([
       'The Fashion Show Line · 2026',
@@ -386,16 +385,6 @@ describe('processed words', () => {
       'Youth Creativity Palace, Tashkent, UZ',
       'runway · ticketed · 150,000 UZS entry',
     ]);
-    expect(
-      listingLines({
-        offerType: 'rent',
-        price: { amount: 500, currency: 'USD', label: 'month' },
-        rooms: 2,
-        areaM2: 54,
-        district: 'Chilonzor',
-        city: 'Tashkent',
-      }).map((line) => line.text),
-    ).toEqual(['rent · 500 USD/month', '2 rooms · 54 m²', 'Chilonzor, Tashkent']);
   });
 });
 
@@ -815,7 +804,7 @@ describe('processed card', () => {
         'backdrop-blur-md',
       ]),
     );
-    expect(open.get('svg path').attributes('d')).toBe('M7 17 17 7M8 7h9v9');
+    expect(open.find('svg.lucide-arrow-up-right-icon').exists()).toBe(true);
     await open.trigger('focus');
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('Open the original');

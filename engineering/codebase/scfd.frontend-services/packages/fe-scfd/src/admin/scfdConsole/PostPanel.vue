@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import { Sparkles } from 'lucide-vue-next';
+import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import ListingOfferPanel from './ListingOfferPanel.vue';
@@ -137,23 +138,10 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
 
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Post">
-    <ConsoleLink
+    <BackLink
       :to="{ kind: 'source', id: props.sourceId, tab: 'posts' }"
-      class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        aria-hidden="true"
-      >
-        <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      Posts of {{ source?.name ?? 'the source' }}
-    </ConsoleLink>
+      :label="`Posts of ${source?.name ?? 'the source'}`"
+    />
 
     <p v-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Reading the post…</p>
     <div v-else-if="state === 'unavailable'" class="rounded-2xl border border-border bg-card p-2">
@@ -187,35 +175,11 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
           <Button v-if="original && !gone" as-child variant="outline">
             <a :href="original" target="_blank" rel="noopener noreferrer">
               Open the original
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
+              <Icon :icon="ArrowUpRight" :size="14" />
             </a>
           </Button>
           <Button v-else variant="outline" is-unavailable :unavailable-label="unavailable">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7M8 7h9v9M4 4l16 16" />
-            </svg>
+            <Icon :icon="Unlink" :size="14" />
             {{ unavailable }}
           </Button>
         </div>

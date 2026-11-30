@@ -449,3 +449,69 @@ describe('source header controls', () => {
     ]);
   });
 });
+
+describe('source header reading health', () => {
+  /** The content of the tooltip around the state line. */
+  function stateTip(wrapper: ReturnType<typeof mount>) {
+    const state = wrapper.get('[data-source-state]').element;
+    return wrapper
+      .findAllComponents(Tooltip)
+      .find((tooltip) => tooltip.findAll('[data-source-state]').some((found) => found.element === state))
+      ?.props();
+  }
+
+  it('says on the state line why reading is held back and since when: the pause, the refusal and the streak', () => {
+    const now = Date.now();
+    const pausedUntil = new Date(now + 90 * 60_000).toISOString();
+    const refusedAt = new Date(now - 20 * 60_000).toISOString();
+    const { wrapper } = mountHeader({
+      shown: {
+        state: 'needsAttention',
+        health: {
+          hostKey: 'www.afisha.uz',
+          minDelayMs: 5000,
+          pausedUntil,
+          pauseReason: 'rateLimited',
+          consecutiveFailures: 3,
+          lastRefusal: { at: refusedAt, outcome: 'challenge' },
+        },
+      },
+    });
+    const state = wrapper.get('[data-source-state]');
+    expect(state.attributes()).toMatchObject({ tabindex: '0', 'data-source-health': '' });
+    const tip = stateTip(wrapper)!;
+    expect(tip.isDisabled).toBe(false);
+    expect(tip.content).toMatch(
+      /^Reading paused until today \d\d:\d\d · rate limited\nThe site refused a read today \d\d:\d\d · bot check\n3 failures in a row$/,
+    );
+    expect(String(tip.content)).not.toMatch(/host|pipeline|tenant/i);
+  });
+
+  it('drops a pause that ended and a refusal a later collection outdates, and then has no tooltip', () => {
+    const now = Date.now();
+    const { wrapper } = mountHeader({
+      shown: {
+        lastSuccessfulPostFollowUpCapture: {
+          runId: 'run-1',
+          pipelineId: 'pipeline-1',
+          status: 'completed',
+          at: new Date(now - 5 * 60_000).toISOString(),
+          newPosts: 2,
+          found: 2,
+        },
+        health: {
+          hostKey: 'www.afisha.uz',
+          minDelayMs: 5000,
+          pausedUntil: new Date(now - 60_000).toISOString(),
+          pauseReason: 'rateLimited',
+          consecutiveFailures: 0,
+          lastRefusal: { at: new Date(now - 60 * 60_000).toISOString(), outcome: 'blocked' },
+        },
+      },
+    });
+    const state = wrapper.get('[data-source-state]');
+    expect(state.attributes('tabindex')).toBeUndefined();
+    expect(state.attributes('data-source-health')).toBeUndefined();
+    expect(stateTip(wrapper)).toMatchObject({ isDisabled: true, content: '' });
+  });
+});

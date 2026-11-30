@@ -35,12 +35,30 @@ export interface RegistryClient {
   listPipelines(containerId: string, signal?: AbortSignal): Promise<Result<readonly PipelineModel[], ApiFailure>>;
 }
 
-/** Accepts an array whose items carry a string `id`; the shapes behind it are the be contract's. */
-function decodeList<T>(value: unknown) {
-  return Array.isArray(value) &&
-    value.every((item) => item !== null && typeof item === 'object' && 'id' in item && typeof item.id === 'string')
-    ? ResultExtensions.ok<readonly T[]>(value as readonly T[])
-    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+/** Accepts an array whose items carry a string `id` and pass `isItem`; the shapes behind it are the be contract's. */
+function decodeList<T>(isItem: (item: Record<string, unknown>) => boolean = () => true) {
+  return (value: unknown) =>
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        'id' in item &&
+        typeof item.id === 'string' &&
+        isItem(item as Record<string, unknown>),
+    )
+      ? ResultExtensions.ok<readonly T[]>(value as readonly T[])
+      : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+}
+
+/** Whether a pipeline carries the `scope` object and `schedules` list the console reads on every page. */
+export function hasPipelineShape(item: Record<string, unknown>): boolean {
+  return (
+    item['scope'] !== null &&
+    typeof item['scope'] === 'object' &&
+    !Array.isArray(item['scope']) &&
+    Array.isArray(item['schedules'])
+  );
 }
 
 /** Creates a client for the registry at `baseUrl` (same origin by default). */
@@ -60,21 +78,21 @@ export function createRegistryClient(options: RegistryClientOptions = {}): Regis
     listContainers(signal) {
       return client.get(RegistrationRouteConstants.containers, {
         ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<ContainerModel>,
+        decode: decodeList<ContainerModel>(),
       });
     },
     listSources(containerId, signal) {
       return client.get(RegistrationRouteConstants.sources, {
         query: byContainer(containerId),
         ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<SourceModel>,
+        decode: decodeList<SourceModel>(),
       });
     },
     listPipelines(containerId, signal) {
       return client.get(RegistrationRouteConstants.pipelines, {
         query: byContainer(containerId),
         ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<PipelineModel>,
+        decode: decodeList<PipelineModel>(hasPipelineShape),
       });
     },
   };

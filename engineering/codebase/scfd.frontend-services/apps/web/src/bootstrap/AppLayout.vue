@@ -201,7 +201,7 @@ watch(
         <ContainerSwitch />
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
-      <RoutePageHeader v-if="!isSource && !isPipeline" size="xl" />
+      <RoutePageHeader v-if="!isSource && !isPipeline && routeName !== 'entity'" size="xl" />
       <slot></slot>
     </div>
   </AppFrame>
