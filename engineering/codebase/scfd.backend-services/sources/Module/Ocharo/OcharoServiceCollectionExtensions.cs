@@ -16,8 +16,9 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 public static class OcharoServiceCollectionExtensions
 {
     /// <summary>Registers source brokers and the Ocharo delivery filters, <c>ocharo-fashion-v1</c> (rules) and
-    /// <c>ocharo-relevance-v1</c> (rules plus a relevant tag verdict), the provisioner and the publisher catalog
-    /// (<see cref="OcharoSourceCatalog"/>); registration performs no I/O.</summary>
+    /// <c>ocharo-relevance-v1</c> (rules plus the model's <c>type:event</c> and <c>domain:style-fashion</c> tags),
+    /// the provisioner and the publisher catalog (<see cref="OcharoSourceCatalog"/>); registration performs no
+    /// I/O.</summary>
     public static IServiceCollection AddOcharoEventSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();

@@ -138,8 +138,8 @@ show the tags alone. Migration `037-drop-post-verdict` removed the stored verdic
 - A selector subscription (`subscription-selectors.md`) decides delivery from the tags themselves (`type:`, `domain:`,
   `topic:`, `timeframe:`), and a post it cannot judge yet is pending.
 - A registered filter that wants the AI's view reads the tags too: `ocharo-relevance-v1` passes what `ocharo-fashion-v1`
-  passes plus a post the model tagged `type:event` and `domain:style-fashion` with a score of 0.5 or above, the same posts
-  the retired verdict let through. The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once
+  passes plus a post the model tagged `type:event` and `domain:style-fashion` with a score of 0.5 or above.
+  The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once
   Ocharo's cutover to its selector is done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for
   `ocharo-fashion-v1`; `ocharo-relevance-v1` is registered but has no subscription.
 - The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `format` of a done `extract-event` answer
