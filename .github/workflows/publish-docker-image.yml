@@ -35,15 +35,43 @@ jobs:
     uses: wow-two-platform/wow-two-platform.pipelines/.github/workflows/delivery.yml@v0.15.0
     with:
       commit: ${{ inputs.commit }}
-      # Database test tiers use PostgreSQL in Testcontainers and require Docker.
+      # The nine backend test projects in three parallel checks with the same paths, each project run once. Backend unit
+      # builds the whole solution first, so every host and tool still compiles, then runs the tiers that need no Docker;
+      # Backend database and Backend hosts run PostgreSQL in Testcontainers and require Docker. A check runs all its
+      # projects and fails after the last if any failed; a test that hangs 5 minutes is dumped and stopped, and every
+      # project writes a TRX log. Deployment validates deploy.yml with the release generator, so a deployment-only
+      # change runs it alone; deploy.yml stays in the backend paths because HostFilteringTests reads it.
       backends: |
-        [{"name": "Backend", "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": "dotnet test engineering/codebase/scfd.backend-services/Scfd.BackendServices.slnx",
+        [{"name": "Backend unit", "dir": "engineering/codebase/scfd.backend-services",
+          "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": ["dotnet build Scfd.BackendServices.slnx",
+                  "failed=0",
+                  "for project in Scfd.Tests.Unit Sources.Tests.Unit ScfdAdapters.Tests.Unit; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "exit $failed"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
+         {"name": "Backend database", "dir": "engineering/codebase/scfd.backend-services",
+          "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": ["failed=0",
+                  "for project in Scfd.Tests.Integration Scfd.Tests.Migrations Scfd.Tests.Conformance ScfdAdapters.Tests.Integration; do dotnet test \"tests/$project\" --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "exit $failed"],
+          "paths": ["engineering/codebase/scfd.backend-services/**",
+                    "engineering/deployment/deploy.yml"]},
+         {"name": "Backend hosts", "dir": "engineering/codebase/scfd.backend-services",
+          "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": ["failed=0",
+                  "for project in Scfd.Tests.E2E ScfdSources.Tests.E2E; do dotnet test \"tests/$project\" --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "exit $failed"],
+          "paths": ["engineering/codebase/scfd.backend-services/**",
+                    "engineering/deployment/deploy.yml"]},
+         {"name": "Deployment", "timeout": 10, "python": "3.12", "pip": "pyyaml", "pipelines": true,
+          "run": "python \"$PIPELINES_DIR/generator/release.py\" validate --repo .",
+          "paths": ["engineering/deployment/**",
+                    "engineering/codebase/.dockerignore"]},
          {"name": "Release scripts", "timeout": 10,
           "run": ["bash engineering/scripts/test-next-version.sh",
                   "bash engineering/scripts/test-verify-release-packages.sh",
+                  "bash engineering/scripts/test-lanes-instagram.sh",
                   "command -v shellcheck >/dev/null || sudo apt-get install --yes --no-install-recommends shellcheck",
                   "shellcheck engineering/scripts/*.sh"],
           "paths": ["engineering/scripts/**"]}]
