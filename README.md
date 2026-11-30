@@ -21,15 +21,20 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 
 | Artifact | Registry | Line · tag | Install |
 |---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` — the contract | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease` |
-| `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Module --prerelease` |
-| `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease` |
-| `WoW2.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Domain` — provider-free domain types | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Domain --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` — the contract | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Module --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Hosting` — shared HTTP hosting, machine access and database startup | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Hosting --prerelease` |
+| `WoW2.Sdk.Beta.Be.Sources.Abstractions` — the Sources contract, free of any registry | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Abstractions --prerelease` |
+| `WoW2.Sdk.Beta.Be.Sources.Collection` — paced, robots-aware fetching | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Collection --prerelease` |
+| `WoW2.Sdk.Beta.Be.Sources.Testing` — Sources fakes and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Testing --prerelease` |
 | `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 
 - A product consuming the NuGet family pins it with one `ScfdSdkVersion` property beside `BackendSdkVersion`.
-- The source readers under `sources/` are not packages; they ship only inside the image.
+- The readers under `sources/` (`ScfdAdapters.*`) are not packages; they ship only inside the image.
 
 ## Forms
 
@@ -93,7 +98,7 @@ subscriptions, schedules off unless asked. [Provisioning](engineering/deployment
 product/                 ← the capability: spec, state, features, flows, brand (no code)
 engineering/             ← the how: architecture (contract, package registry), planning, deployment, research, scripts
 └── codebase/
-    ├── scfd.backend-services/       ← packages/ (NuGet) · sources/ (readers, image only) · service/ · tests/ · tools/
+    ├── scfd.backend-services/       ← packages/ (NuGet) · sources/ (Sources family NuGet; readers, image only) · service/ · tests/ · tools/
     └── scfd.frontend-services/      ← packages/fe-scfd (npm) · standalone demo
 ```
 
