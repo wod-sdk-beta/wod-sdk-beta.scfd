@@ -89,6 +89,15 @@ public sealed class SourceCollectionBrokerTests
     }
 
     [Fact]
+    public async Task GetById_ShouldCarryTheReadersReason_WhenTheReaderRefusesThePage()
+    {
+        pages.Page(TestRegistry.Ad("1"), "bad");
+
+        Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })).Message
+            .Should().Be("The source document could not be parsed: bad page");
+    }
+
+    [Fact]
     public async Task GetById_ShouldReadByUrl_AndPlaceTheAdInNoCategoryByDefault()
     {
         pages.Page(TestRegistry.Ad("7"), "ad 7");

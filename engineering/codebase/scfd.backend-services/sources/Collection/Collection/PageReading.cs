@@ -8,6 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
 internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
+    private const int ReasonLimit = 300;
 
     internal static bool IsWebUrl(Uri url) => url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
 
@@ -54,13 +55,29 @@ internal static class PageReading
         var reader = request.Readers.FirstOrDefault(candidate => candidate.CanRead(document));
         if (reader is null)
             return new() { Outcome = FetchOutcome.Unrecognized, Document = document, Usage = usage, Message = "No reader understood the response." };
-        if (await reader.ReadAsync(document, cancellationToken) is not Result<CaptureReadResult>.Success parsed)
-            return new() { Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage, Message = "The source document could not be parsed." };
+        var read = await reader.ReadAsync(document, cancellationToken);
+        if (read is not Result<CaptureReadResult>.Success parsed)
+            return new()
+            {
+                Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage,
+                Message = ParseFailure((read as Result<CaptureReadResult>.Failure)?.Error.Message),
+            };
         if (parsed.Value.Captures.Any(capture => capture.Warnings.Contains(RenderRequiredWarning)))
             return rendered
                 ? new() { Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage, Message = "The rendered page still shows only a JavaScript shell." }
                 : new() { Outcome = FetchOutcome.RenderRequired, Document = document, Usage = usage, Message = "The page exposes only a JavaScript shell; read it with a browser-rendered broker." };
 
         return new() { Outcome = FetchOutcome.Ok, Document = document, Read = parsed.Value, Usage = usage };
+    }
+
+    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most 300 characters; the text matches
+    /// SCFD's step broker.</summary>
+    private static string ParseFailure(string? reason)
+    {
+        string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length > ReasonLimit) text = text[..ReasonLimit].TrimEnd() + "…";
+
+        return text.Length == 0 ? "The source document could not be parsed." : "The source document could not be parsed: " + text;
     }
 }
