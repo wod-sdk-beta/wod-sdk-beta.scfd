@@ -6,7 +6,7 @@ import type { ScheduleModel } from '../../contracts/PipelineModel';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
@@ -42,7 +42,7 @@ const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
 const batchText = computed(() => editedBatch.value ?? String(savedBatch.value));
 const batchLimit = computed(() =>
-  props.stage.kind === 'discover' ? undefined : postBatchLimit(props.stage.kind, props.stage.options.model),
+  props.stage.kind === 'postPreviewCapture' ? undefined : postBatchLimit(props.stage.kind, props.stage.options.model),
 );
 const inputMax = computed(() => Math.max(batchLimit.value ?? 0, savedBatch.value));
 const batchChanged = computed(
@@ -170,10 +170,10 @@ async function run() {
             </ConsoleLink>
             <template v-else>{{ name }}</template>
           </h3>
-          <HarvestPill v-if="latest" :tone="RunTones[latest.status]">
+          <CollectionPill v-if="latest" :tone="RunTones[latest.status]">
             {{ latest.status.toLowerCase() }}
-          </HarvestPill>
-          <HarvestPill v-if="!enabled" tone="neutral">disabled</HarvestPill>
+          </CollectionPill>
+          <CollectionPill v-if="!enabled" tone="neutral">disabled</CollectionPill>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2">
           <form
@@ -181,7 +181,7 @@ async function run() {
             class="flex flex-wrap items-center gap-1.5"
             @submit.prevent="saveBatch"
           >
-            <HarvestPill tone="outline" size="md" class="tabular-nums focus-within:border-ring">
+            <CollectionPill tone="outline" size="md" class="tabular-nums focus-within:border-ring">
               <template #icon><PillIcon name="all" /></template>
               <input
                 type="number"
@@ -199,14 +199,14 @@ async function run() {
                 @keydown.esc.stop="editedBatch = undefined"
               />
               <span>posts per run</span>
-            </HarvestPill>
+            </CollectionPill>
             <span :id="batchHint" class="sr-only">1–{{ batchLimit }} posts per run. Press Enter to save.</span>
             <Button v-if="batchChanged" type="submit" size="xs" variant="outline" :is-loading="busy">Apply</Button>
           </form>
-          <HarvestPill v-else-if="batchLimit !== undefined" tone="outline" size="md" class="tabular-nums">
+          <CollectionPill v-else-if="batchLimit !== undefined" tone="outline" size="md" class="tabular-nums">
             <template #icon><PillIcon name="all" /></template>
             {{ savedBatch }} posts per run
-          </HarvestPill>
+          </CollectionPill>
           <PipelineStageSettings
             v-if="canEdit"
             :stage="stageForSettings"
@@ -214,39 +214,39 @@ async function run() {
             :is-disabled="busy"
             @saved="batchSaved"
           />
-          <HarvestPill v-else tone="outline" size="md" wrap>
+          <CollectionPill v-else tone="outline" size="md" wrap>
             <template #icon><PillIcon name="clock" /></template>
             {{ scheduleWords(schedule) }}
-          </HarvestPill>
-          <HarvestPill v-if="stage.kind === 'discover'" tone="outline" size="md">
+          </CollectionPill>
+          <CollectionPill v-if="stage.kind === 'postPreviewCapture'" tone="outline" size="md">
             <template #icon><PillIcon name="section" /></template>
             {{ walkWords(stage.options.walk) }}
-          </HarvestPill>
-          <HarvestPill v-if="stage.kind !== 'process'" tone="outline" size="md" class="tabular-nums">
+          </CollectionPill>
+          <CollectionPill v-if="stage.kind !== 'postContentProcessing'" tone="outline" size="md" class="tabular-nums">
             <template #icon><PillIcon name="clock" /></template>
             {{ gapWords(stage.options.gapMs) }}
-          </HarvestPill>
-          <HarvestPill
-            v-if="stage.kind === 'harvest' && (stage.options.parallel ?? 1) > 1"
+          </CollectionPill>
+          <CollectionPill
+            v-if="stage.kind === 'postFollowUpCapture' && (stage.options.parallel ?? 1) > 1"
             tone="outline"
             size="md"
             class="tabular-nums"
           >
             <template #icon><PillIcon name="all" /></template>
             {{ parallelWords(stage.options.parallel ?? 1) }}
-          </HarvestPill>
-          <HarvestPill v-if="stage.pending !== undefined" tone="outline" size="md" class="tabular-nums">
+          </CollectionPill>
+          <CollectionPill v-if="stage.pending !== undefined" tone="outline" size="md" class="tabular-nums">
             <template #icon><PillIcon name="section" /></template>
             {{ stage.pending }} pending
-          </HarvestPill>
-          <HarvestPill
+          </CollectionPill>
+          <CollectionPill
             v-if="stage.available && enabled && schedule?.enabled && schedule.nextDueAtUtc"
             tone="outline"
             size="md"
           >
             <template #icon><PillIcon name="history" /></template>
             next {{ clockOf(schedule.nextDueAtUtc) }}
-          </HarvestPill>
+          </CollectionPill>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -274,7 +274,7 @@ async function run() {
     <p v-if="stage.readinessError" class="mt-2 text-sm text-muted-foreground">{{ stage.readinessError }}</p>
     <p v-else-if="!stage.available" class="mt-2 text-sm text-muted-foreground">
       {{
-        stage.kind === 'discover' && !stage.catalog
+        stage.kind === 'postPreviewCapture' && !stage.catalog
           ? 'This section has no published discovery catalog.'
           : 'This stage is unavailable.'
       }}

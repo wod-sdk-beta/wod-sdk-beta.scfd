@@ -22,8 +22,8 @@ import { sourceProfileSchema } from './SourceProfileSchema';
 import { useScfdConsole, type SectionCheck } from './ScfdConsole';
 import { ModelProcessingChoices, useSourceModelProcessing } from './UseSourceModelProcessing';
 import {
-  isHarvested,
-  isHarvestedByStages,
+  isCollected,
+  isCollectedByStages,
   scheduleOf,
   useSourceSectionRows,
   type SectionRow,
@@ -31,7 +31,7 @@ import {
 import { sourcePauseReason, sourceStateLabel } from './SourcePresentation';
 import { checkChoiceOf, hoursOf, intervalWords, paceWords, plural } from './SourceWords';
 
-/** The intervals a section can be harvested at, in hours. @internal */
+/** The intervals a section can be collected at, in hours. @internal */
 const EveryHours = [1, 3, 6, 12, 24];
 /** The reading paces an operator picks from, in seconds. @internal */
 const PaceSeconds = [2, 5, 10, 30];
@@ -41,8 +41,8 @@ const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 const NoGroup = 'none';
 
 /**
- * A source's Settings, for operators only: every section the adapter lists, each with its harvest on or off, how often
- * it is harvested and checked for changes and where it stops; how the source is read — on or off, and its pace; and
+ * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
+ * it is collected and checked for changes and where it stops; how the source is read — on or off, and its pace; and
  * its group and name. Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A
  * source its catalog entry set up also reads "Turned on for this instance" with **Turn off**, after a confirm that names
  * every source the entry covers.
@@ -107,8 +107,8 @@ const {
 const modelNotes: Readonly<Record<ModelProcessingMode, string>> = {
   off: 'Nothing from this source is sent to a model, not even on an operator run.',
   manual:
-    'Nothing queues on its own; operator runs that name its posts or list this source, and Process stages started by hand, may use a model.',
-  auto: 'New posts queue model processing, and scheduled Process stages send saved text to their configured model.',
+    'Nothing queues on its own; operator runs that name its posts or list this source, and Post Content Processing stages started by hand, may use a model.',
+  auto: 'New posts queue model processing, and scheduled Post Content Processing stages send saved text to their configured model.',
 };
 const pace = computed(() => String(Math.round(props.source.health.minDelayMs / 1000)));
 const paceChoices = computed(() =>
@@ -195,7 +195,7 @@ function saveName() {
               ? 'This source follows its declared publisher. Manage captures and limits in Pipelines.'
               : profileSchema
                 ? 'Add a profile, then capture its posts when needed. Open its pipeline to inspect runs.'
-                : 'Turn a section on to harvest it. A section also turns on when a subscriber follows it.'
+                : 'Turn a section on to collect it. A section also turns on when a subscriber follows it.'
           }}
         </p>
         <div v-if="capabilityError" class="mt-2 flex flex-wrap items-center gap-3 text-sm" role="status">
@@ -205,7 +205,7 @@ function saveName() {
         <p v-else-if="!canCapture" class="mt-2 text-sm text-muted-foreground" role="status">
           {{
             metadata
-              ? 'This source’s reader cannot harvest on this server yet.'
+              ? 'This source’s reader cannot collect on this server yet.'
               : 'Reading the sections this source’s reader lists…'
           }}
         </p>
@@ -229,7 +229,7 @@ function saveName() {
           <thead class="@max-[43rem]/sections:sr-only" role="rowgroup">
             <tr class="border-b border-border text-left text-xs text-muted-foreground">
               <th class="px-6 py-2.5 font-semibold">Section</th>
-              <th class="px-3 py-2.5 font-semibold">Harvest</th>
+              <th class="px-3 py-2.5 font-semibold">Collect</th>
               <th class="px-3 py-2.5 font-semibold">Every</th>
               <th class="px-3 py-2.5 font-semibold">Check for changes</th>
               <th class="px-3 py-2.5 pe-6 font-semibold">Stop after</th>
@@ -252,13 +252,13 @@ function saveName() {
               </th>
               <td role="cell" class="@min-[43rem]/sections:px-3 @min-[43rem]/sections:py-3">
                 <span aria-hidden="true" class="mb-1 block text-xs text-muted-foreground @min-[43rem]/sections:hidden">
-                  Harvest
+                  Collect
                 </span>
                 <SwitchInput
-                  v-if="!isHarvestedByStages(row)"
-                  :model-value="isHarvested(row)"
+                  v-if="!isCollectedByStages(row)"
+                  :model-value="isCollected(row)"
                   :is-disabled="pending || (!row.pipeline && !canCapture)"
-                  v-bind="{ 'aria-label': `Harvest ${row.label}` }"
+                  v-bind="{ 'aria-label': `Collect ${row.label}` }"
                   @update:model-value="(on: boolean) => void toggle(row, on)"
                 />
               </td>
@@ -274,17 +274,17 @@ function saveName() {
                     Every
                   </span>
                   <ConsoleLink
-                    v-if="isHarvestedByStages(row)"
+                    v-if="isCollectedByStages(row)"
                     :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
                     class="text-sm font-medium text-primary underline-offset-2 hover:underline"
                   >
-                    Harvested by stages
+                    Collected by stages
                   </ConsoleLink>
                   <ChoicePicker
                     v-else
                     :model-value="everyOf(row)"
                     :choices="everyChoices(row)"
-                    :label="`How often ${row.label} is harvested`"
+                    :label="`How often ${row.label} is collected`"
                     :is-disabled="pending"
                     @update:model-value="
                       (value) => session.saveSectionSchedule(row.pipeline!.id, { everyHours: Number(value) })

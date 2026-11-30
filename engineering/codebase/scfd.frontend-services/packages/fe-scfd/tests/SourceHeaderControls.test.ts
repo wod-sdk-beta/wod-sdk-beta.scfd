@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Afisha.uz with one harvested section, last harvested 3 hours ago, next due in 2 hours. */
+/** Afisha.uz with one collected section, last collected 3 hours ago, next due in 2 hours. */
 const source = {
   sourceId: 'source-1',
   name: 'Afisha.uz',
@@ -28,7 +28,7 @@ const source = {
   state: 'healthy',
   sourceState: 'active',
   permission: 'open',
-  lastHarvest: {
+  lastPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T09:00:00Z',
@@ -36,7 +36,7 @@ const source = {
     newPosts: 4,
     found: 23,
   },
-  lastSuccessfulHarvest: {
+  lastSuccessfulPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T09:00:00Z',
@@ -44,8 +44,8 @@ const source = {
     newPosts: 4,
     found: 23,
   },
-  nextHarvestAt: '2026-11-10T14:00:00Z',
-  sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', harvesting: true, paused: false }],
+  nextPostFollowUpCaptureAt: '2026-11-10T14:00:00Z',
+  sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', collecting: true, paused: false }],
   newPostsDaily: [],
 } as unknown as SourceOverviewModel;
 
@@ -62,8 +62,8 @@ function run(id: string, status: RunModel['status'], pipelineId = 'pipeline-1', 
     ...(trigger ? { trigger } : {}),
   } as RunModel;
 }
-/** The tooltip and accessible name of a reading switch held by a run-now harvest. */
-const StopRunNow = 'Stop the run-now harvest before pausing this source';
+/** The tooltip and accessible name of a reading switch held by a run-now collection. */
+const StopRunNow = 'Stop the run-now collection before pausing this source';
 
 /** One promise per call that the test settles: a start or stop the server has not answered yet. */
 function deferred() {
@@ -76,7 +76,7 @@ function mountHeader({
   shown = {} as Partial<SourceOverviewModel>,
   operator = true,
   runs = [] as RunModel[],
-  harvestNow = vi.fn<(id: string, options?: { quiet?: boolean }) => Promise<boolean>>(async () => true),
+  collectNow = vi.fn<(id: string, options?: { quiet?: boolean }) => Promise<boolean>>(async () => true),
   stopSourceRuns = vi.fn<(id: string, options?: { quiet?: boolean }) => Promise<boolean>>(async () => true),
   setSourcePaused = vi.fn<(id: string, paused: boolean, options?: { quiet?: boolean }) => Promise<boolean>>(
     async () => true,
@@ -94,7 +94,7 @@ function mountHeader({
     client: ref(undefined),
     sourceOf: () => undefined,
     setSourcePaused,
-    harvestNow,
+    collectNow,
     stopSourceRuns,
   };
   const wrapper = mount(SourceHeader, {
@@ -135,26 +135,33 @@ function tooltipOf(wrapper: ReturnType<typeof mount>, control: ReturnType<typeof
 
 describe('the reading switch', () => {
   it('stacks its tooltip one fact per line: the last success, the latest run when it did not succeed, then the action', () => {
-    const lastHarvest = { ...source.lastHarvest!, runId: 'run-2', status: 'cancelled', reason: 'cancelled' } as const;
-    const { wrapper } = mountHeader({ shown: { lastHarvest } as Partial<SourceOverviewModel> });
+    const lastPostFollowUpCapture = {
+      ...source.lastPostFollowUpCapture!,
+      runId: 'run-2',
+      status: 'cancelled',
+      reason: 'cancelled',
+    } as const;
+    const { wrapper } = mountHeader({ shown: { lastPostFollowUpCapture } as Partial<SourceOverviewModel> });
     const control = reading(wrapper);
     expect(tooltipOf(wrapper, control)).toMatch(
-      /^Last successful harvest\ntoday \d\d:\d\d · 4 new\nLatest run today \d\d:\d\d · cancelled\nPause source$/,
+      /^Last successful collection\ntoday \d\d:\d\d · 4 new\nLatest run today \d\d:\d\d · cancelled\nPause source$/,
     );
-    expect(control.get('[data-knob-words]').text()).toBe('last successful harvest 3 h');
+    expect(control.get('[data-knob-words]').text()).toBe('last successful collection 3 h');
     expect(control.find('[data-knob-words] svg.lucide-folder-down-icon').exists()).toBe(true);
     const failed = mountHeader({
-      shown: { lastHarvest: { ...lastHarvest, status: 'failed', reason: undefined } } as Partial<SourceOverviewModel>,
+      shown: {
+        lastPostFollowUpCapture: { ...lastPostFollowUpCapture, status: 'failed', reason: undefined },
+      } as Partial<SourceOverviewModel>,
     });
     expect(failed.wrapper.get('[data-source-reading] [data-knob-words] svg').classes()).toContain(
       'lucide-folder-down-icon',
     );
     const never = mountHeader({
-      shown: { lastHarvest, lastSuccessfulHarvest: undefined } as Partial<SourceOverviewModel>,
+      shown: { lastPostFollowUpCapture, lastSuccessfulPostFollowUpCapture: undefined } as Partial<SourceOverviewModel>,
     });
     expect(reading(never.wrapper).get('[data-knob-words]').text()).toBe('on');
     expect(tooltipOf(never.wrapper, reading(never.wrapper))).toMatch(
-      /^no harvest yet\nLatest run .+ · cancelled\nPause source$/,
+      /^no collection yet\nLatest run .+ · cancelled\nPause source$/,
     );
     const paused = mountHeader({ shown: { sourceState: 'paused' } as Partial<SourceOverviewModel> });
     expect(tooltipOf(paused.wrapper, reading(paused.wrapper))).toBe('off\nResume source');
@@ -174,23 +181,27 @@ describe('the reading switch', () => {
       'aria-label': 'Read Afisha.uz',
     });
     expect(control.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-3.5', 'pe-[46px]']));
-    expect(control.get('[data-knob-words]').text()).toBe('last successful harvest 3 h');
+    expect(control.get('[data-knob-words]').text()).toBe('last successful collection 3 h');
     expect(control.get('[data-knob-words] svg').attributes('aria-hidden')).toBe('true');
     expect(control.attributes('aria-describedby')).toBe(control.get('[data-knob-words]').attributes('id'));
-    expect(tooltipOf(wrapper, control)).toContain('Last successful harvest');
+    expect(tooltipOf(wrapper, control)).toContain('Last successful collection');
   });
 
-  it('shows the plain word "on", with no last-harvest icon, before the first harvest', () => {
-    const { wrapper } = mountHeader({ shown: { lastHarvest: undefined, lastSuccessfulHarvest: undefined } });
+  it('shows the plain word "on", with no last-collection icon, before the first collection', () => {
+    const { wrapper } = mountHeader({
+      shown: { lastPostFollowUpCapture: undefined, lastSuccessfulPostFollowUpCapture: undefined },
+    });
     const control = reading(wrapper);
     expect(control.get('[data-knob-words]').text()).toBe('on');
     expect(control.find('[data-knob-words] svg').exists()).toBe(false);
-    expect(wrapper.text()).not.toContain('no harvest yet');
+    expect(wrapper.text()).not.toContain('no collection yet');
   });
 
   it('tints the words red when the last run failed', () => {
-    const failed = { ...source.lastHarvest!, status: 'failed' as const };
-    const words = reading(mountHeader({ shown: { lastHarvest: failed } }).wrapper).get('[data-knob-words] > span');
+    const failed = { ...source.lastPostFollowUpCapture!, status: 'failed' as const };
+    const words = reading(mountHeader({ shown: { lastPostFollowUpCapture: failed } }).wrapper).get(
+      '[data-knob-words] > span',
+    );
     expect(words.classes()).toContain('text-destructive');
     expect(reading(mountHeader().wrapper).get('[data-knob-words] > span').classes()).not.toContain('text-destructive');
   });
@@ -269,7 +280,7 @@ describe('the reading switch', () => {
     expect(reading(wrapper).attributes('disabled')).toBeUndefined();
   });
 
-  it('is disabled while a run-now harvest of the source is queued or running: stop it before pausing', async () => {
+  it('is disabled while a run-now collection of the source is queued or running: stop it before pausing', async () => {
     for (const runs of [
       [run('run-2', 'running', 'pipeline-1', 'manual')],
       [run('run-2', 'queued', 'pipeline-1', 'manual')],
@@ -289,9 +300,12 @@ describe('the reading switch', () => {
     }
   });
 
-  it('counts a run with no trigger, from a server that names none, as a run-now harvest', () => {
-    for (const shown of [{}, { lastHarvest: { ...source.lastHarvest!, status: 'running' as const } }]) {
-      const runs = 'lastHarvest' in shown ? [] : [run('run-2', 'running')];
+  it('counts a run with no trigger, from a server that names none, as a run-now collection', () => {
+    for (const shown of [
+      {},
+      { lastPostFollowUpCapture: { ...source.lastPostFollowUpCapture!, status: 'running' as const } },
+    ]) {
+      const runs = 'lastPostFollowUpCapture' in shown ? [] : [run('run-2', 'running')];
       const { wrapper } = mountHeader({ runs, shown });
       const control = reading(wrapper);
       expect(look(control).state).toBe('disabled');
@@ -309,7 +323,7 @@ describe('the reading switch', () => {
     expect(look(control)).toEqual({ state: 'on', side: 'end', track: 'on', knob: 'soft', icon: true });
     expect(control.attributes('disabled')).toBeUndefined();
     expect(control.element.parentElement!.getAttribute('aria-label')).toBeNull();
-    expect(tooltipOf(wrapper, control)).toMatch(/^Last successful harvest\ntoday \d\d:\d\d · 4 new\nPause source$/);
+    expect(tooltipOf(wrapper, control)).toMatch(/^Last successful collection\ntoday \d\d:\d\d · 4 new\nPause source$/);
     expect(look(runControl(wrapper))).toMatchObject({ state: 'running', side: 'end', knob: 'stop' });
 
     await control.trigger('click');
@@ -326,11 +340,11 @@ describe('the reading switch', () => {
     expect(session.stopSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
   });
 
-  it('reads the trigger of an active last harvest the loaded runs do not hold', () => {
-    const scheduled = { ...source.lastHarvest!, status: 'running' as const, trigger: 'schedule' as const };
-    expect(look(reading(mountHeader({ shown: { lastHarvest: scheduled } }).wrapper)).state).toBe('on');
+  it('reads the trigger of an active last collection the loaded runs do not hold', () => {
+    const scheduled = { ...source.lastPostFollowUpCapture!, status: 'running' as const, trigger: 'schedule' as const };
+    expect(look(reading(mountHeader({ shown: { lastPostFollowUpCapture: scheduled } }).wrapper)).state).toBe('on');
     const manual = { ...scheduled, trigger: 'manual' as const };
-    expect(look(reading(mountHeader({ shown: { lastHarvest: manual } }).wrapper)).state).toBe('disabled');
+    expect(look(reading(mountHeader({ shown: { lastPostFollowUpCapture: manual } }).wrapper)).state).toBe('disabled');
   });
 
   it('is drawn without an action to a viewer who cannot change the source', async () => {
@@ -341,7 +355,7 @@ describe('the reading switch', () => {
     expect(control.attributes('disabled')).toBeUndefined();
     expect(control.attributes('type')).toBeUndefined();
     expect(look(control)).toMatchObject({ state: 'on', side: 'end' });
-    expect(control.text()).toBe('last successful harvest 3 h');
+    expect(control.text()).toBe('last successful collection 3 h');
     await control.trigger('click');
     expect(session.setSourcePaused).not.toHaveBeenCalled();
   });
@@ -369,14 +383,16 @@ describe('the run control', () => {
       width: '16',
     });
     expect(control.find('[data-knob] svg.lucide-play-icon').exists()).toBe(false);
-    expect(control.attributes('aria-label')).toBe('Harvest now');
+    expect(control.attributes('aria-label')).toBe('Collect now');
     expect(control.get('[data-knob-words]').text()).toBe('next scheduled run 2 h');
     expect(control.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-[46px]', 'pe-3.5']));
-    expect(tooltipOf(wrapper, control)).toMatch(/^Next harvest\ntoday \d\d:\d\d\nRun the configured harvest now$/);
+    expect(tooltipOf(wrapper, control)).toMatch(
+      /^Next collection\ntoday \d\d:\d\d\nRun the configured collection now$/,
+    );
   });
 
   it('keeps the plain track and the solid knob once the next run is due, its words saying how late', () => {
-    const { wrapper } = mountHeader({ shown: { nextHarvestAt: '2026-11-10T11:56:00Z' } });
+    const { wrapper } = mountHeader({ shown: { nextPostFollowUpCaptureAt: '2026-11-10T11:56:00Z' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
     expect(control.find('[data-knob-words] svg').exists()).toBe(true);
@@ -384,7 +400,7 @@ describe('the run control', () => {
   });
 
   it('reads "run now", with no clock, while nothing is scheduled', () => {
-    const { wrapper } = mountHeader({ shown: { nextHarvestAt: undefined } });
+    const { wrapper } = mountHeader({ shown: { nextPostFollowUpCaptureAt: undefined } });
     const control = runControl(wrapper);
     expect(control.attributes('data-state')).toBe('scheduled');
     expect(control.get('[data-knob-words]').text()).toBe('run now');
@@ -393,18 +409,18 @@ describe('the run control', () => {
     expect(tooltipOf(wrapper, control)).toContain('No runs scheduled');
   });
 
-  it('spins the knob while the harvest starts, then moves it to the end once the run shows', async () => {
+  it('spins the knob while the collection starts, then moves it to the end once the run shows', async () => {
     const start = deferred();
-    const harvestNow = vi.fn(() => start.promise);
-    const { wrapper, session } = mountHeader({ harvestNow });
+    const collectNow = vi.fn(() => start.promise);
+    const { wrapper, session } = mountHeader({ collectNow });
     await runControl(wrapper).trigger('click');
-    expect(harvestNow).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(collectNow).toHaveBeenCalledWith('source-1', { quiet: true });
     expect(look(runControl(wrapper))).toMatchObject({ state: 'starting', side: 'start' });
     expect(runControl(wrapper).attributes('aria-busy')).toBe('true');
     expect(runControl(wrapper).find('[data-knob-spinner]').exists()).toBe(true);
     expect(look(reading(wrapper)).state).toBe('disabled');
     await runControl(wrapper).trigger('click');
-    expect(harvestNow).toHaveBeenCalledTimes(1);
+    expect(collectNow).toHaveBeenCalledTimes(1);
 
     session.runs.value = [run('run-2', 'queued')];
     start.settle(true);
@@ -415,12 +431,12 @@ describe('the run control', () => {
     expect(control.attributes('aria-busy')).toBeUndefined();
     expect(control.get('[data-knob-words]').text()).toBe('queued');
     expect(control.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-3.5', 'pe-[46px]']));
-    expect(control.attributes('aria-label')).toBe('Stop the harvest');
+    expect(control.attributes('aria-label')).toBe('Stop the collection');
   });
 
   it('turns red and says so when the start fails, and tries again on the next press', async () => {
-    const harvestNow = vi.fn(async () => false);
-    const { wrapper } = mountHeader({ harvestNow });
+    const collectNow = vi.fn(async () => false);
+    const { wrapper } = mountHeader({ collectNow });
     await runControl(wrapper).trigger('click');
     await flushPromises();
     const control = runControl(wrapper);
@@ -432,10 +448,10 @@ describe('the run control', () => {
       icon: true,
     });
     expect(control.get('[data-knob-words]').text()).toBe("couldn't start");
-    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe("Couldn't start the harvest");
+    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe("Couldn't start the collection");
     await control.trigger('click');
     await flushPromises();
-    expect(harvestNow).toHaveBeenCalledTimes(2);
+    expect(collectNow).toHaveBeenCalledTimes(2);
   });
 
   it('runs with a stop square at the end and "queued" while every run waits', () => {
@@ -446,14 +462,16 @@ describe('the run control', () => {
     const other = runControl(mountHeader({ runs: [run('c', 'running', 'pipeline-9')] }).wrapper);
     expect(look(other).state).toBe('scheduled');
 
-    const lastQueued = { ...source.lastHarvest!, status: 'queued' as const };
-    const queued = runControl(mountHeader({ shown: { lastHarvest: lastQueued } }).wrapper);
+    const lastQueued = { ...source.lastPostFollowUpCapture!, status: 'queued' as const };
+    const queued = runControl(mountHeader({ shown: { lastPostFollowUpCapture: lastQueued } }).wrapper);
     expect(look(queued)).toMatchObject({ state: 'running', side: 'end' });
     expect(queued.get('[data-knob-words]').text()).toBe('queued');
 
     const finished = runControl(
-      mountHeader({ shown: { lastHarvest: { ...lastQueued, status: 'running' } }, runs: [run('run-1', 'completed')] })
-        .wrapper,
+      mountHeader({
+        shown: { lastPostFollowUpCapture: { ...lastQueued, status: 'running' } },
+        runs: [run('run-1', 'completed')],
+      }).wrapper,
     );
     expect(look(finished).state).toBe('scheduled');
   });
@@ -466,7 +484,7 @@ describe('the run control', () => {
     expect(stopSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
     expect(look(runControl(wrapper))).toMatchObject({ state: 'stopping', side: 'end', knob: 'stop' });
     expect(runControl(wrapper).find('[data-knob-spinner]').exists()).toBe(true);
-    expect(runControl(wrapper).attributes('aria-label')).toBe('Stop the harvest');
+    expect(runControl(wrapper).attributes('aria-label')).toBe('Stop the collection');
 
     stop.settle(true);
     await flushPromises();
@@ -494,8 +512,8 @@ describe('the run control', () => {
       icon: true,
     });
     expect(runControl(wrapper).get('[data-knob-words]').text()).toBe("couldn't stop");
-    expect(runControl(wrapper).attributes('aria-label')).toBe('Stop the harvest');
-    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe("Couldn't stop the harvest");
+    expect(runControl(wrapper).attributes('aria-label')).toBe('Stop the collection');
+    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe("Couldn't stop the collection");
 
     vi.advanceTimersByTime(4000);
     await flushPromises();
@@ -503,7 +521,7 @@ describe('the run control', () => {
     expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe('');
   });
 
-  it('shows "off" by a dimmed knob that keeps its icon in both controls and disables harvesting when paused', async () => {
+  it('shows "off" by a dimmed knob that keeps its icon in both controls and disables collecting when paused', async () => {
     const { wrapper, session } = mountHeader({ shown: { sourceState: 'paused' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'disabled', side: 'start', track: 'off', knob: 'off', icon: true });
@@ -515,11 +533,11 @@ describe('the run control', () => {
     expect(reading(wrapper).get('[data-knob-words]').text()).toBe('off');
     expect(reading(wrapper).findAll('svg')).toHaveLength(1);
     expect(reading(wrapper).find('[data-knob] svg.lucide-plug-icon').exists()).toBe(true);
-    const reason = 'Enable this source to run a harvest. Section choices are preserved.';
+    const reason = 'Enable this source to run a collection. Section choices are preserved.';
     expect(control.element.parentElement!.getAttribute('aria-label')).toBe(reason);
     expect(tooltipOf(wrapper, control)).toBe(reason);
     await control.trigger('click');
-    expect(session.harvestNow).not.toHaveBeenCalled();
+    expect(session.collectNow).not.toHaveBeenCalled();
   });
 
   it('is dimmed with an off knob while the source is off, for a viewer who cannot run it too', () => {

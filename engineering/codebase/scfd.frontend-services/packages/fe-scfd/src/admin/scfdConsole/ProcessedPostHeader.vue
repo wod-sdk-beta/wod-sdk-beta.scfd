@@ -4,7 +4,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import type { ConsolePlace } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
 import { listingOfferOf } from './ListingWords';
@@ -104,10 +104,10 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       </li>
       <li v-else class="min-w-0">
         <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
-          <HarvestPill :tone="tone" class="max-w-full" v-bind="{ tabindex: entityHelp ? 0 : undefined }">
+          <CollectionPill :tone="tone" class="max-w-full" v-bind="{ tabindex: entityHelp ? 0 : undefined }">
             <template #icon><PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" class="shrink-0" /></template>
             {{ entityLabel.toLowerCase() }}
-          </HarvestPill>
+          </CollectionPill>
         </Tooltip>
       </li>
       <li v-if="props.to && postLanguage && !props.listing" class="shrink-0">
@@ -170,7 +170,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       >
         <PostCardDates
           :posted-at="props.post.postedAt"
-          :harvested-at="props.post.firstSeenAt"
+          :collected-at="props.post.firstSeenAt"
           :listing="props.listing"
           :tone="panelTone"
         />
@@ -182,10 +182,10 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           <PillIcon name="language" />
           Post language · {{ languageName(postLanguage) }}
         </span>
-        <HarvestPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
+        <CollectionPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
           <template #icon><PillIcon name="deleted" /></template>
           removed
-        </HarvestPill>
+        </CollectionPill>
       </div>
     </div>
     <Tooltip

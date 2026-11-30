@@ -6,7 +6,7 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import type { GlyphName } from './PostGlyphs';
@@ -75,14 +75,14 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
       <template v-if="listing" #listingStatus>
         <li v-if="extraction && extraction.status !== 'done'">
           <Tooltip :content="extraction.error ?? extraction.status" :open-delay="150">
-            <HarvestPill tone="glass" v-bind="{ tabindex: 0 }">{{ extraction.status }}</HarvestPill>
+            <CollectionPill tone="glass" v-bind="{ tabindex: 0 }">{{ extraction.status }}</CollectionPill>
           </Tooltip>
         </li>
         <li v-else-if="flags.length">
           <Tooltip :content="flagNames" :open-delay="150">
-            <HarvestPill tone="glass" v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }">
+            <CollectionPill tone="glass" v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }">
               ? {{ flags.length }}
-            </HarvestPill>
+            </CollectionPill>
           </Tooltip>
         </li>
       </template>
@@ -101,17 +101,17 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
       >
         <span v-if="extraction.role">{{ extraction.role }}</span>
         <template v-if="extraction.status !== 'done'">
-          <HarvestPill tone="warning">{{ extraction.status.toLowerCase() }}</HarvestPill>
+          <CollectionPill tone="warning">{{ extraction.status.toLowerCase() }}</CollectionPill>
           <span v-if="extraction.error" class="font-normal">{{ extraction.error }}</span>
         </template>
         <Tooltip v-if="flags.length" :open-delay="150" placement="top-end">
-          <HarvestPill
+          <CollectionPill
             tone="warning"
             class="relative z-10 ms-auto"
             v-bind="{ tabindex: 0, role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
           >
             ? {{ flags.length }} unsure
-          </HarvestPill>
+          </CollectionPill>
           <template #content>
             <span class="grid max-w-72 gap-1 text-xs leading-4">
               <span v-for="flag in flags" :key="flag.field" class="grid">
@@ -132,7 +132,7 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
         v-bind="{ 'data-line': line.key }"
       >
         <component
-          :is="extraction.listing ? HarvestPill : 'span'"
+          :is="extraction.listing ? CollectionPill : 'span'"
           class="inline-flex min-w-0 items-center gap-1.5"
           v-bind="extraction.listing ? { tone: 'outline', shrinkable: true, title: line.text } : {}"
         >

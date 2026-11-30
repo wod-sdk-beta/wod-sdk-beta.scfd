@@ -2,14 +2,14 @@ import type { PostDuplicateModel, RunTrigger } from './EngineModels';
 import type { SourceListingSummary } from './ListingModels';
 import type { ModelProcessingMode, SourcePermission, SourceFamily, SourceState, WorkKind } from './RegistrationEnums';
 
-/** How a source is doing, as the overview decides it: a run in flight, a host or harvest problem, harvesting, or idle. */
-export type SourceOverviewState = 'harvesting' | 'healthy' | 'needsAttention' | 'idle';
+/** How a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
+export type SourceOverviewState = 'collecting' | 'healthy' | 'needsAttention' | 'idle';
 
-/** The statuses a harvest summary reports. */
-export type SourceHarvestStatus = 'completed' | 'partial' | 'failed' | 'cancelled' | 'running' | 'queued';
+/** The statuses a collection summary reports. */
+export type SourcePostFollowUpCaptureStatus = 'completed' | 'partial' | 'failed' | 'cancelled' | 'running' | 'queued';
 
 /** Mirrors the overview's newest capture run of a source or a section: when, how it ended and what it found. */
-export interface SourceHarvestModel {
+export interface SourcePostFollowUpCaptureModel {
   readonly runId: string;
   readonly pipelineId: string;
   /** The run's kind; present on a section's last run. */
@@ -18,7 +18,7 @@ export interface SourceHarvestModel {
   readonly trigger?: RunTrigger;
   /** `finishedAt`, else `queuedAt` (UTC ISO-8601). */
   readonly at: string;
-  readonly status: SourceHarvestStatus;
+  readonly status: SourcePostFollowUpCaptureStatus;
   /** The run's `RunReason`, snake_case as stored, such as `page_limit`. */
   readonly reason?: string;
   /** Posts first seen in the run (`run.captured`). */
@@ -33,9 +33,9 @@ export interface SourceSectionOverviewModel {
   readonly name: string;
   readonly url?: string;
   /** The pipeline is not paused and has an enabled capture schedule. */
-  readonly harvesting: boolean;
+  readonly collecting: boolean;
   /** The configured stage that a manual source run should queue. */
-  readonly harvestKind?: WorkKind;
+  readonly postFollowUpCaptureKind?: WorkKind;
   /** The work kind of the earliest enabled schedule. */
   readonly nextWorkKind?: WorkKind;
   readonly paused: boolean;
@@ -44,7 +44,7 @@ export interface SourceSectionOverviewModel {
   /** The enabled check schedule's interval, ISO-8601 (`P1D`); omitted when off. */
   readonly checkEvery?: string;
   readonly maxPages?: number;
-  readonly lastRun?: SourceHarvestModel;
+  readonly lastRun?: SourcePostFollowUpCaptureModel;
   readonly nextDueAt?: string;
   /** Posts whose first link capture came from this section's runs. */
   readonly posts: number;
@@ -88,11 +88,11 @@ export interface SourceOverviewModel {
   readonly sourceState?: SourceState;
   readonly permission?: SourcePermission;
   /** The newest capture run across the source's sections; omitted when none ran. */
-  readonly lastHarvest?: SourceHarvestModel;
+  readonly lastPostFollowUpCapture?: SourcePostFollowUpCaptureModel;
   /** The newest of those runs that succeeded, completed or partial; omitted before the first one or by an older host. */
-  readonly lastSuccessfulHarvest?: SourceHarvestModel;
+  readonly lastSuccessfulPostFollowUpCapture?: SourcePostFollowUpCaptureModel;
   /** The earliest next capture among enabled schedules of unpaused sections. */
-  readonly nextHarvestAt?: string;
+  readonly nextPostFollowUpCaptureAt?: string;
   readonly postCount?: number;
   /** The source's posts that carry a tags answer of any status: the total of its unfiltered processed list. Omitted by an older host. */
   readonly processedCount?: number;

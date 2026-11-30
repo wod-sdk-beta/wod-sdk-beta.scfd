@@ -5,7 +5,7 @@ import { SearchInput } from '@wow-two-beta/fe/presentation/forms';
 import type { EntityCalendarEntryModel, EntitySummaryModel, EntityType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { kindGlyphOf } from './PostGlyphs';
 import {
@@ -167,24 +167,24 @@ function placeOf(entityId: string) {
             >
               {{ entity.name }}
             </ConsoleLink>
-            <HarvestPill tone="info">
+            <CollectionPill tone="info">
               <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
               {{ entityKindWords(entity.entityType) }}
-            </HarvestPill>
-            <HarvestPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
+            </CollectionPill>
+            <CollectionPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
               {{ domainWords(entity.primaryDomain) }}
-            </HarvestPill>
+            </CollectionPill>
             <span class="text-xs text-muted-foreground">{{ cadenceWords(entity.cadence) }}</span>
           </div>
           <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <HarvestPill
+            <CollectionPill
               v-for="row in entity.years"
               :key="row.year"
               :tone="row.predicted && !row.occurrences ? 'dashed' : 'neutral'"
               v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.predicted ? ' · predicted' : ''}` }"
             >
               {{ row.year }}
-            </HarvestPill>
+            </CollectionPill>
             <span v-if="entity.predicted">· next {{ dateOf(entity.predicted) }}</span>
             <span>· {{ countsText(entity) }}</span>
           </div>
@@ -214,9 +214,9 @@ function placeOf(entityId: string) {
             <span v-if="entry.occurrence.place?.city" class="text-xs text-muted-foreground">
               {{ entry.occurrence.place.city }}
             </span>
-            <HarvestPill :tone="occurrenceTone(entry.occurrence)">
+            <CollectionPill :tone="occurrenceTone(entry.occurrence)">
               {{ occurrenceStatusWords(entry.occurrence) }}
-            </HarvestPill>
+            </CollectionPill>
           </li>
         </ul>
       </section>

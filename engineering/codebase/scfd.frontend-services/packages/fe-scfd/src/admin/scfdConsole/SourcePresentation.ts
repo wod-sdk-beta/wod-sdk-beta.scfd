@@ -37,7 +37,7 @@ export function sourceStateLabel(source: SourceOverviewModel) {
   if (source.sourceState === 'retired') return 'Retired';
   if (source.permission === 'restricted' || source.permission === 'denied') return 'Access required';
   if (source.state === 'needsAttention') return 'Needs attention';
-  if (source.state === 'harvesting') return 'Running';
+  if (source.state === 'collecting') return 'Running';
   if (source.state === 'healthy') return 'Idle';
   if (!source.sections.length) return 'Not configured';
   return source.sections.some((section) => !section.paused) ? 'Manual' : 'Sections paused';

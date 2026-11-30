@@ -5,7 +5,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { CatalogSourceModel } from '../../contracts';
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableSourceWords';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import { useScfdConsole } from './ScfdConsole';
 import SourceIcon from './SourceIcon.vue';
 import type { GalleryView } from './SourceWords';
@@ -53,8 +53,8 @@ async function turnOn() {
     <div class="flex min-w-0 flex-col gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
-        <HarvestPill>{{ kind }}</HarvestPill>
-        <HarvestPill v-if="isOff" tone="warning">{{ catalogOffText(props.entry) }}</HarvestPill>
+        <CollectionPill>{{ kind }}</CollectionPill>
+        <CollectionPill v-if="isOff" tone="warning">{{ catalogOffText(props.entry) }}</CollectionPill>
       </div>
       <p v-if="props.entry.description" class="line-clamp-2 text-sm text-muted-foreground">
         {{ props.entry.description }}

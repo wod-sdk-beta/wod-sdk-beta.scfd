@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
 import PillIcon from './PillIcon.vue';
 import { sourceTypeLabel } from './SourcePresentation';
-import { groupFamiliesOf, groupHarvestPill, groupTrendOf, type GalleryGroup } from './SourceGroups';
+import { groupFamiliesOf, groupCollectionPill, groupTrendOf, type GalleryGroup } from './SourceGroups';
 import { plural } from './SourceWords';
 
 /**
  * A publisher at a glance above the sources, as Wheelhouse draws a workspace: its name and source count, its
- * description, how its sources are read, one pill for what their last harvests found and their 14-day chart. The whole
+ * description, how its sources are read, one pill for what their last collections found and their 14-day chart. The whole
  * card is one button that scrolls to the group's sources below; a group has no page of its own.
  */
 defineOptions({ name: 'SourceGroupTile' });
 const props = defineProps<{ group: GalleryGroup; matchingCount?: number }>();
 const emit = defineEmits<{ open: [] }>();
-const pill = computed(() => groupHarvestPill(props.group.sources));
+const pill = computed(() => groupCollectionPill(props.group.sources));
 const trend = computed(() => groupTrendOf(props.group.sources));
 </script>
 
@@ -62,7 +62,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
       </li>
     </ul>
     <div class="mt-auto flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1">
-      <HarvestPill :tone="pill.tone" v-bind="{ 'data-pill': 'group-harvest' }">{{ pill.text }}</HarvestPill>
+      <CollectionPill :tone="pill.tone" v-bind="{ 'data-pill': 'group-collection' }">{{ pill.text }}</CollectionPill>
       <span class="ms-auto flex min-w-12 max-w-36 flex-1 justify-end">
         <NewPostsBars :values="trend" fill />
       </span>

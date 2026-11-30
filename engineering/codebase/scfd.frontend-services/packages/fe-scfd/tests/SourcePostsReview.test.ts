@@ -24,7 +24,7 @@ const source = (id = 'source-1', runId = 'run-1'): SourceOverviewModel => ({
   state: 'healthy',
   sections: [],
   newPostsDaily: [],
-  lastHarvest: {
+  lastPostFollowUpCapture: {
     runId,
     pipelineId: 'pipeline-1',
     status: 'completed',
@@ -214,7 +214,7 @@ describe('remembered post browsing', () => {
     expect(query().mock.calls.at(-1)?.[1].search).toBe('Missing');
   });
 
-  it('refreshes the head on a new harvest and keeps the continued pages, holding the arrival behind the pill', async () => {
+  it('refreshes the head on a new collection and keeps the continued pages, holding the arrival behind the pill', async () => {
     query().mockResolvedValueOnce(ok(page([post('one')], { matched: 2, total: 2, nextCursor: 'next' })));
     query().mockResolvedValueOnce(ok(page([post('two')], { matched: 2, total: 2 })));
     const { result, current } = mountPages();
@@ -231,11 +231,11 @@ describe('remembered post browsing', () => {
     expect(idsOf(result)).toEqual(['new', 'one', 'two']);
   });
 
-  it('refreshes the head when a section’s last run moves to a finished process run, not on an unchanged refresh', async () => {
+  it('refreshes the head when a section’s last run moves to a finished Post Content Processing run, not on an unchanged refresh', async () => {
     const run = (runId: string, status: 'running' | 'completed') => ({
       runId,
       pipelineId: 'pipeline-1',
-      kind: 'process',
+      kind: 'postContentProcessing',
       status,
       at: '2026-11-17T00:00:00Z',
       newPosts: 0,
@@ -246,13 +246,13 @@ describe('remembered post browsing', () => {
         ...source(),
         sections: [{ pipelineId: 'pipeline-1', lastRun: run(runId, status) }],
       }) as unknown as SourceOverviewModel;
-    const { current } = mountPages(shallowRef(withRun('process-1', 'completed')));
+    const { current } = mountPages(shallowRef(withRun('processing-1', 'completed')));
     await flushPromises();
     const calls = query().mock.calls.length;
-    current.value = withRun('process-1', 'completed');
+    current.value = withRun('processing-1', 'completed');
     await flushPromises();
     expect(query()).toHaveBeenCalledTimes(calls);
-    current.value = withRun('process-2', 'completed');
+    current.value = withRun('processing-2', 'completed');
     await flushPromises();
     expect(query()).toHaveBeenCalledTimes(calls + 1);
     expect(query().mock.calls.at(-1)?.[1].cursor).toBeUndefined();
@@ -384,11 +384,11 @@ describe('post list review refinements', () => {
     await wrapper.get('input[aria-label="Search posts"]').setValue('concert');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    await wrapper.get('[data-filter-option="harvested"]').trigger('click');
+    await wrapper.get('[data-filter-option="collected"]').trigger('click');
     await clear().trigger('click');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: '', filters: {}, sort: 'harvested' });
+    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: '', filters: {}, sort: 'collected' });
     expect((wrapper.get('input[aria-label="Search posts"]').element as HTMLInputElement).value).toBe('');
     expect(clear().attributes('disabled')).toBeDefined();
   });
@@ -452,7 +452,7 @@ describe('post list review refinements', () => {
     expect(language.props('options')).toHaveLength(2);
   });
 
-  it('shows posted and harvested ages on cards and event timing in rows', async () => {
+  it('shows posted and collected ages on cards and event timing in rows', async () => {
     const now = Date.now();
     const postedAt = new Date(now - 16 * 60 * 60_000).toISOString();
     const firstSeenAt = new Date(now - 8 * 60 * 60_000).toISOString();
@@ -473,15 +473,15 @@ describe('post list review refinements', () => {
     const card = wrapper.get('ul[aria-label="Posts"] > li');
     expect(card.text()).not.toContain('finished');
     expect(card.text()).not.toContain('concerts');
-    const [posted, harvested] = card.findAll('[data-post-age]');
+    const [posted, collected] = card.findAll('[data-post-age]');
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
     expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
-    expect(harvested!.text()).toBe('8 h');
-    expect(harvested!.attributes('aria-label')).toBe('Harvested 8 hours ago');
-    expect(harvested!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(harvested!.get('svg').classes()).toContain('lucide-folder-down-icon');
+    expect(collected!.text()).toBe('8 h');
+    expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
+    expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
+    expect(collected!.get('svg').classes()).toContain('lucide-folder-down-icon');
     expect(wrapper.get('[role="img"][aria-label="Removed from the source"]').attributes('tabindex')).toBe('0');
     expect(wrapper.find('[title]').exists()).toBe(false);
   });
@@ -507,7 +507,7 @@ describe('post list review refinements', () => {
     expect(updated.attributes('aria-label')).toBe('Updated 2 hours ago');
     expect(updated.get('time').attributes('datetime')).toBe(lastChangedAt);
     expect(updated.get('svg').classes()).toContain('lucide-folder-sync-icon');
-    expect(same!.find('[data-post-age="harvested"]').exists()).toBe(true);
+    expect(same!.find('[data-post-age="collected"]').exists()).toBe(true);
     expect(same!.find('[data-post-age="updated"]').exists()).toBe(false);
   });
 

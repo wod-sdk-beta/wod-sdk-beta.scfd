@@ -56,7 +56,7 @@ describe('SourceFilterBar', () => {
   it('shows every type option with its count, zero counts kept, and the three sorts', () => {
     const { wrapper } = render();
     const options = wrapper.findAll('[data-filter-option]').map((option) => option.attributes('data-filter-option'));
-    expect(options).toEqual(expect.arrayContaining(['event', 'news', 'posted', 'harvested', 'deleted']));
+    expect(options).toEqual(expect.arrayContaining(['event', 'news', 'posted', 'collected', 'deleted']));
     expect(wrapper.get('[data-filter-option="news"]').attributes('aria-label')).toBe('News 0');
   });
 
@@ -79,7 +79,7 @@ describe('SourceFilterBar', () => {
     );
     expect(track.classes()).not.toContain('[--coarse-hit-gap-x:10px]');
     const chosen = track.get('[data-filter-option="posted"]');
-    const idle = track.get('[data-filter-option="harvested"]');
+    const idle = track.get('[data-filter-option="collected"]');
     expect(chosen.attributes('data-pressed')).toBe('true');
     expect(idle.attributes('data-pressed')).toBe('false');
     for (const option of [chosen, idle]) {
@@ -119,7 +119,7 @@ describe('SourceFilterBar', () => {
 
   it('reads a shared address on mount and leaves the default sort out of it', async () => {
     window.history.replaceState(null, '', '/sources/a?q=show&language=ru&availability=gone');
-    const { search, filters, sort } = render({ sort: 'harvested' });
+    const { search, filters, sort } = render({ sort: 'collected' });
     await nextTick();
     expect(search.value).toBe('show');
     expect(filters.value).toEqual({ language: ['ru'], availability: ['gone'] });
@@ -131,7 +131,7 @@ describe('SourceFilterBar', () => {
     const { wrapper, search, filters, sort } = render({
       search: 'show',
       filters: { type: ['event'], section: ['s1'], availability: ['gone'] },
-      sort: 'harvested',
+      sort: 'collected',
     });
     const chips = wrapper.findAll('button[aria-label^="Remove "]');
     expect(chips.map((chip) => chip.text())).toEqual(['Section: Fashion', 'Availability: Gone']);
@@ -140,6 +140,6 @@ describe('SourceFilterBar', () => {
     await wrapper.get('[data-filter-summary-clear]').trigger('click');
     expect(search.value).toBe('');
     expect(filters.value).toEqual({});
-    expect(sort.value).toBe('harvested');
+    expect(sort.value).toBe('collected');
   });
 });

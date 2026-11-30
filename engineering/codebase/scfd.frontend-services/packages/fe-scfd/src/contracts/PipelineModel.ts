@@ -33,7 +33,7 @@ export interface PipelineLimits {
   readonly [key: string]: number | string | undefined;
 }
 
-/** Mirrors `PipelineAutoOffModel`: the turn-off of a pipeline's harvesting schedules after failed runs in a row. */
+/** Mirrors `PipelineAutoOffModel`: the turn-off of a pipeline's collecting schedules after failed runs in a row. */
 export interface PipelineAutoOffModel {
   /** When the schedules turned off (UTC). */
   readonly atUtc: string;
@@ -45,7 +45,7 @@ export interface PipelineAutoOffModel {
   readonly reason: string;
 }
 
-/** Mirrors `PipelineModel`: a standing harvest of a source, identified by container, source and scope key. */
+/** Mirrors `PipelineModel`: a standing collection of a source, identified by container, source and scope key. */
 export interface PipelineModel {
   readonly id: string;
   readonly containerId: string;

@@ -43,7 +43,7 @@ const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId
     <SourceProfilePipelines :source="source" :schema="profileSchema" :pipeline-id="profilePipelineId" />
     <article v-if="isInstagram" class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold">Process</h3>
+        <h3 class="text-sm font-semibold">Post Content Processing</h3>
         <div v-if="canManage && mode" class="w-44 max-w-full">
           <ChoicePicker
             :model-value="mode"

@@ -461,7 +461,7 @@ describe('processed tab', () => {
       'listing',
       'news',
       'posted',
-      'harvested',
+      'collected',
       'deleted',
     ]);
     expect(countOf(wrapper)).toBe('2 of 2');
@@ -579,9 +579,9 @@ describe('processed tab', () => {
       more: () => ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
     });
     await flushPromises();
-    const asked = { search: 'runway', filters: { type: ['event'], language: ['ru'] }, sort: 'harvested', limit: 30 };
+    const asked = { search: 'runway', filters: { type: ['event'], language: ['ru'] }, sort: 'collected', limit: 30 };
     choose(wrapper, asked.filters);
-    await wrapper.get('[data-filter-option="harvested"]').trigger('click');
+    await wrapper.get('[data-filter-option="collected"]').trigger('click');
     await wrapper.get('input[aria-label="Search processed posts"]').setValue('runway');
     await vi.waitFor(() => expect(query).toHaveBeenLastCalledWith('afisha', asked, expect.any(AbortSignal)));
     await flushPromises();
@@ -917,7 +917,7 @@ describe('processed card', () => {
     expect(facts.map((pill) => pill.attributes('title'))).toContain('500 USD / month');
     const metadata = header.get('[data-post-metadata]').findAll('[data-tone]');
     expect(metadata.map((pill) => pill.attributes('data-post-age') ?? pill.text())).toEqual([
-      'harvested',
+      'collected',
       'available',
       'removed',
     ]);
@@ -982,15 +982,15 @@ describe('processed card', () => {
     expect(pills.findAll('li').map((item) => item.text())).toEqual(['event', 'ru', '']);
     expect(pills.get('[data-post-language]').attributes('aria-label')).toBe('Russian');
     const metadata = wrapper.get('[data-post-metadata]');
-    const [posted, harvested] = metadata.findAll('[data-post-age]');
+    const [posted, collected] = metadata.findAll('[data-post-age]');
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
     expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
-    expect(harvested!.text()).toBe('8 h');
-    expect(harvested!.attributes('aria-label')).toBe('Harvested 8 hours ago');
-    expect(harvested!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(harvested!.get('svg').classes()).toContain('lucide-folder-down-icon');
+    expect(collected!.text()).toBe('8 h');
+    expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
+    expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
+    expect(collected!.get('svg').classes()).toContain('lucide-folder-down-icon');
     expect(metadata.find('[data-post-language]').exists()).toBe(false);
     expect(wrapper.get('[data-line="dates"] svg').classes()).toContain('lucide-calendar-icon');
     expect(wrapper.get('[data-line="languages"]').text()).toBe('Event language · Uzbek, English');
@@ -1185,7 +1185,7 @@ describe('processed and entity routes', () => {
       return Response.json({ data });
     });
     const api = createScfdClient({ fetch });
-    const query = { filters: { type: ['event'] }, sort: 'harvested', limit: 30, cursor: 'c1' } as const;
+    const query = { filters: { type: ['event'] }, sort: 'collected', limit: 30, cursor: 'c1' } as const;
     const page = await api.querySourceProcessed!('s', query);
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
     expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);

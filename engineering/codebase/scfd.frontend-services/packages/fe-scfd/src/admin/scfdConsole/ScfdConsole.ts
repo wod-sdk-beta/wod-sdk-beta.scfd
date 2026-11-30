@@ -94,9 +94,9 @@ export type ConsolePlace =
 /** How often a section is checked for changes. */
 export type SectionCheck = 'off' | 'daily' | 'weekly';
 
-/** A change to one section's harvest: how often, how often it is checked, and its page limit. */
+/** A change to one section's collecting: how often, how often it is checked, and its page limit. */
 export interface SectionScheduleChange {
-  /** Harvest every this many hours. */
+  /** Collect every this many hours. */
   readonly everyHours?: number;
   readonly check?: SectionCheck;
   /** Stop after this many pages, 1 to 20. */
@@ -166,7 +166,7 @@ function failedState(previous: ListState): ListState {
 
 /** The time zone a new schedule keeps when the console creates it. @internal */
 const DefaultTimeZone = 'Asia/Tashkent';
-/** A section turned on harvests every six hours until an operator changes it. @internal */
+/** A section turned on collects every six hours until an operator changes it. @internal */
 const DefaultCaptureEvery = 'PT6H';
 /** The intervals a check for changes runs at. @internal */
 const CheckEvery: Record<Exclude<SectionCheck, 'off'>, string> = { daily: 'P1D', weekly: 'P7D' };
@@ -242,7 +242,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   let refreshFailed = false;
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
-  /** The runs `harvestNow` started, by id, watched until they end: their source, and since when they are not loaded. */
+  /** The runs `collectNow` started, by id, watched until they end: their source, and since when they are not loaded. */
   const watchedRuns = new Map<string, { sourceId: string; missingSince?: number }>();
 
   const container = computed(() => containers.value.find((item) => item.id === containerId.value));
@@ -301,7 +301,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return metadata?.configuration.readiness === 'ready' && metadata.workKinds.includes('capture');
   }
 
-  /** The source as the Sources area shows it: sections, last harvest and health. */
+  /** The source as the Sources area shows it: sections, last collection and health. */
   function overviewOf(sourceId: string) {
     return overviews.value.find((item) => item.sourceId === sourceId);
   }
@@ -331,7 +331,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return { pipeline, section, url, adapter: sourceId ? adapterSectionOf(sourceId, url) : undefined };
   }
 
-  /** Names a section as the adapter does (`Fashion`), else by the name its harvest was given. */
+  /** Names a section as the adapter does (`Fashion`), else by the name its collection was given. */
   function sectionLabel(pipelineId: string) {
     const { pipeline, section, url, adapter } = adapterOf(pipelineId);
     if (adapter) return adapter.label;
@@ -408,7 +408,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       }
       if (run.status !== 'failed' && run.status !== 'interrupted') continue;
       watchedRuns.delete(id);
-      const title = `${sourceName(watched.sourceId)} harvest failed`;
+      const title = `${sourceName(watched.sourceId)} collection failed`;
       const problem = runProblem(run);
       const description = problem ? problem.sentence || problem.label : undefined;
       if (options.feedback)
@@ -787,7 +787,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return mutate((api, signal) => api.updatePipeline(id, update, signal), 'Section saved.');
   }
 
-  /** Saves a custom URL as a pinned pipeline without starting or scheduling a harvest. */
+  /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
   async function declareCustomPipeline(sourceId: string, url: string, limits: PipelineUpdate['limits']) {
     if (!canOperate.value || !canWrite('pipelines:manage') || !containerId.value) return undefined;
     const profileUrl = url.trim();
@@ -815,7 +815,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       );
       if (result.ok && !signal.aborted) created = result.value;
       return result;
-    }, 'Profile saved. No harvest is scheduled.');
+    }, 'Profile saved. No collection is scheduled.');
     return created;
   }
 
@@ -827,11 +827,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   function startRun(pipelineId: string, kind: WorkKind = 'capture') {
-    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), 'Harvest queued.');
+    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), 'Collection queued.');
   }
 
   function cancelRun(id: string) {
-    return mutate((api, signal) => api.cancelRun(id, signal), 'Harvest cancelled.');
+    return mutate((api, signal) => api.cancelRun(id, signal), 'Collection cancelled.');
   }
 
   function setPipelinePaused(id: string, paused: boolean) {
@@ -884,10 +884,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /**
-   * Turns a section's harvest on or off. On, a section nobody harvests yet gets its own pipeline from the section's
+   * Turns a section's collecting on or off. On, a section nobody collects yet gets its own pipeline from the section's
    * URL, never a typed one; an existing one enables its capture and resumes. Off disables its capture schedule.
    */
-  async function setSectionHarvest(sourceId: string, section: SourceSection, on: boolean): Promise<boolean> {
+  async function setSectionCollecting(sourceId: string, section: SourceSection, on: boolean): Promise<boolean> {
     const existing = pipelines.value.find(
       (pipeline) =>
         pipeline.sourceId === sourceId && !!pipeline.scope.url && sameSection(pipeline.scope.url, section.url),
@@ -904,11 +904,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       });
       return created !== undefined;
     }
-    return setPipelineHarvest(existing.id, on, section.label);
+    return setPipelineCollecting(existing.id, on, section.label);
   }
 
-  /** Turns an existing section's harvest on — its capture enabled, the section resumed — or off. */
-  function setPipelineHarvest(pipelineId: string, on: boolean, label = sectionLabel(pipelineId)) {
+  /** Turns an existing section's collecting on — its capture enabled, the section resumed — or off. */
+  function setPipelineCollecting(pipelineId: string, on: boolean, label = sectionLabel(pipelineId)) {
     const existing = pipelineOf(pipelineId);
     if (!existing) return Promise.resolve(false);
     const capture = existing.schedules.find((row) => row.kind === 'capture');
@@ -919,11 +919,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         if (!saved.ok || !on || existing.state !== 'paused') return saved;
         return api.setPipelinePaused(existing.id, false, signal);
       },
-      on ? `${label} is harvested.` : `${label} is no longer harvested.`,
+      on ? `${label} is collected.` : `${label} is no longer collected.`,
     );
   }
 
-  /** Changes how often a section is harvested and checked, and where it stops. */
+  /** Changes how often a section is collected and checked, and where it stops. */
   function saveSectionSchedule(pipelineId: string, change: SectionScheduleChange) {
     const pipeline = pipelineOf(pipelineId);
     if (!pipeline) return Promise.resolve(false);
@@ -953,12 +953,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Queues the configured entry stage for each enabled section, including legacy capture. The session watches each
    * run it starts and reports one that later ends failed.
    */
-  function harvestNow(sourceId: string, options?: ActionOptions) {
+  function collectNow(sourceId: string, options?: ActionOptions) {
     const source = sourceOf(sourceId);
     if (source && source.state !== 'active') return Promise.resolve(false);
     const sections = overviewOf(sourceId)
-      ?.sections.filter((section) => !section.paused && (section.harvestKind || section.harvesting))
-      .map((item) => ({ id: item.pipelineId, kind: item.harvestKind ?? 'capture' }));
+      ?.sections.filter((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
+      .map((item) => ({ id: item.pipelineId, kind: item.postFollowUpCaptureKind ?? 'capture' }));
     if (!sections?.length) return Promise.resolve(false);
     return mutate(
       async (api, signal) => {
@@ -977,7 +977,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /**
    * Cancels each queued or running run of a source's sections, one after another, as one action: the loaded runs of
-   * its pipelines, and its last harvest while that is active and not among them. Resolves `true` once all stopped.
+   * its pipelines, and its last collection while that is active and not among them. Resolves `true` once all stopped.
    */
   function stopSourceRuns(sourceId: string, options?: ActionOptions) {
     const active = (status: string) => status === 'queued' || status === 'running';
@@ -986,7 +986,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       .flatMap((pipeline) => runsOf(pipeline.id))
       .filter((run) => active(run.status))
       .map((run) => run.id);
-    const last = overviewOf(sourceId)?.lastHarvest;
+    const last = overviewOf(sourceId)?.lastPostFollowUpCapture;
     if (last && active(last.status) && !runs.value.some((run) => run.id === last.runId)) ids.push(last.runId);
     if (!ids.length) return Promise.resolve(false);
     return mutate(
@@ -998,7 +998,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         }
         return result!;
       },
-      'Harvest stopped.',
+      'Collection stopped.',
       options,
     );
   }
@@ -1293,10 +1293,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setPipelinePaused,
     subscribe,
     pull,
-    setSectionHarvest,
-    setPipelineHarvest,
+    setSectionCollecting,
+    setPipelineCollecting,
     saveSectionSchedule,
-    harvestNow,
+    collectNow,
     stopSourceRuns,
     setSourcePaused,
     setCatalogSourceTurnedOn,
@@ -1323,7 +1323,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 /** One console session: the connection, the open container's data and its actions. */
 export type ScfdConsole = ReturnType<typeof createScfdConsole>;
 
-export const ScfdConsoleKey: InjectionKey<ScfdConsole> = Symbol('harvest.console');
+export const ScfdConsoleKey: InjectionKey<ScfdConsole> = Symbol('scfd.console');
 
 /** Shares a console session with every panel below the calling component. */
 export function provideScfdConsole(session: ScfdConsole) {

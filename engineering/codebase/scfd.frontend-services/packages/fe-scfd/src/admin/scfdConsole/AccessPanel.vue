@@ -1,10 +1,10 @@
 <script lang="ts">
 /** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
 export const PermissionWords: readonly { readonly scope: string; readonly words: string }[] = [
-  { scope: 'pipelines:read', words: 'See sources, their sections and harvests' },
-  { scope: 'pipelines:run', words: 'Start and cancel harvests' },
-  { scope: 'pipelines:manage', words: 'Change which sections are harvested and how often' },
-  { scope: 'posts:read', words: 'Read harvested posts' },
+  { scope: 'pipelines:read', words: 'See sources, their sections and collections' },
+  { scope: 'pipelines:run', words: 'Start and cancel collections' },
+  { scope: 'pipelines:manage', words: 'Change which sections are collected and how often' },
+  { scope: 'posts:read', words: 'Read collected posts' },
   { scope: 'sources:manage', words: 'Name sources and file them under groups' },
   { scope: 'subscriptions:manage', words: 'Subscribe a subscriber to a section' },
   { scope: 'events:read', words: 'Pull what a subscription delivers' },

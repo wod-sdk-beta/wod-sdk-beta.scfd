@@ -10,7 +10,7 @@ const normalStops = new Set(['page_limit', 'item_limit']);
 
 /**
  * Whether a run needs an operator's eye: it failed, was interrupted, or ended partial for a reason other than its page
- * or item limit. A run that stops at its limit is a normal stop (Afisha's 5-page harvests end that way every time).
+ * or item limit. A run that stops at its limit is a normal stop (Afisha's 5-page collections end that way every time).
  */
 export function isFailedRun(run: RunModel) {
   if (run.needsAttention !== undefined) return run.needsAttention;

@@ -31,13 +31,13 @@ export interface ActivityWindow {
   readonly to: ActivityDate;
 }
 
-/** One figure of a day, a line of its card: `3 discover`, `1 failed`, `+40 new`. */
+/** One figure of a day, a line of its card: `3 post preview capture`, `1 failed`, `+40 new`. */
 export interface ActivityFigure {
   /** What it counts: a stage's runs, the failed runs or the new posts. */
   readonly key: PipelineStageKind | 'failed' | 'new';
   /** The count as printed: `3`, `+40`. */
   readonly count: string;
-  /** The words after the count: `discover`, `failed`, `new`. */
+  /** The words after the count: `post preview capture`, `failed`, `new`. */
   readonly word: string;
 }
 
@@ -130,12 +130,12 @@ export function activityFiguresOf(day: SourceDayActivityModel): ActivityFigure[]
   return figures;
 }
 
-/** A figure as one run of words: `3 discover`. @internal */
+/** A figure as one run of words: `3 post preview capture`. @internal */
 function activityFigureWords(figure: ActivityFigure): string {
   return `${figure.count} ${figure.word}`;
 }
 
-/** A day's tooltip and accessible name: `28 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new`. */
+/** A day's tooltip and accessible name: `28 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new`. */
 export function activityLabelOf(day: SourceDayActivityModel): string {
   return [utcDayOf(day.day), ...activityFiguresOf(day).map(activityFigureWords)].join(' · ');
 }

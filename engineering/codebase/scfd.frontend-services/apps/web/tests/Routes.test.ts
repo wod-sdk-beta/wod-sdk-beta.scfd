@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The demo's Afisha.uz, the one harvested source. */
+/** The demo's Afisha.uz, the one collected source. */
 const Afisha = '/sources/00000000-0000-4000-8000-000000000200';
 const FashionPipeline = '/pipelines/00000000-0000-4000-8000-000000000005';
 /** The demo's Tashkent Fashion Week entity. */
@@ -106,7 +106,7 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(showCard()).toBeDefined());
     const show = showCard()!;
     expect(show.get('ul[aria-label="Processed post badges"] li:first-child').text()).toBe('event');
-    expect(show.get('[data-post-age="harvested"]').attributes('aria-label')).toMatch(/^Harvested /);
+    expect(show.get('[data-post-age="collected"]').attributes('aria-label')).toMatch(/^Collected /);
     expect(show.get('header [data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
     expect(show.get('header [data-provider-pill]').attributes('aria-label')).toBe('Claude Haiku 5.5');
     expect(show.find('footer').exists()).toBe(false);
@@ -166,9 +166,9 @@ describe('console routes', () => {
     await wrapper.get(pipeline).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(FashionPipeline));
     await vi.waitFor(() =>
-      expect(wrapper.find('[aria-label="Section pipelines"] a[aria-label="Open Process pipeline"]').exists()).toBe(
-        true,
-      ),
+      expect(
+        wrapper.find('[aria-label="Section pipelines"] a[aria-label="Open Post Content Processing pipeline"]').exists(),
+      ).toBe(true),
     );
     const views = () => wrapper.get('nav[aria-label="Pipeline views"]');
     expect(views().get('[aria-current="page"]').text()).toBe('Overview');
@@ -192,10 +192,12 @@ describe('console routes', () => {
     expect(sidebar().get('[aria-current="page"]').attributes('href')).toBe('/subscribers');
     await sidebar().get('a[aria-label="Open Fashion pipelines"]').trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(FashionPipeline));
-    const node = '[aria-label="Section pipelines"] a[aria-label="Open Harvest pipeline"]';
+    const node = '[aria-label="Section pipelines"] a[aria-label="Open Post FollowUp Capture pipeline"]';
     await vi.waitFor(() => expect(wrapper.find(node).exists()).toBe(true));
     await wrapper.get(node).trigger('click');
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/stages/harvest`));
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/stages/postFollowUpCapture`),
+    );
     await vi.waitFor(() =>
       expect(wrapper.find('[aria-label="Pipeline steps"] [data-operation="save-capture"]').exists()).toBe(true),
     );
@@ -204,26 +206,28 @@ describe('console routes', () => {
     expect(wrapper.find('[aria-label="Section pipelines"]').exists()).toBe(false);
     await sidebar().get('a[href="/subscribers"]').trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/subscribers'));
-    await sidebar().get('a[aria-label="Open Harvest pipeline for Fashion"]').trigger('click');
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/stages/harvest`));
+    await sidebar().get('a[aria-label="Open Post FollowUp Capture pipeline for Fashion"]').trigger('click');
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/stages/postFollowUpCapture`),
+    );
   });
 
   it('opens stage details from the source card and edits its schedule in a dialog', async () => {
     const { router, wrapper } = await renderAt(`${Afisha}/pipelines`);
-    const link = 'a[aria-label="Open Discover pipeline"]';
+    const link = 'a[aria-label="Open Post Preview Capture pipeline"]';
     await vi.waitFor(() => expect(wrapper.find(link).exists()).toBe(true));
     expect(wrapper.find('details').exists()).toBe(false);
-    expect(wrapper.get(link).attributes('href')).toBe(`${FashionPipeline}/stages/discover`);
+    expect(wrapper.get(link).attributes('href')).toBe(`${FashionPipeline}/stages/postPreviewCapture`);
     await wrapper.get(link).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('pipeline-stage'));
-    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Discover pipeline'));
-    expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Discover');
-    const settings = 'button[aria-label="Schedule for Discover"]';
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Post Preview Capture pipeline'));
+    expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Post Preview Capture');
+    const settings = 'button[aria-label="Schedule for Post Preview Capture"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
     expect(wrapper.get(settings).element.closest('article')?.querySelector('input[type="number"]')).toBeNull();
     await wrapper.get(settings).trigger('click');
     await vi.waitFor(() =>
-      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Discover schedule'),
+      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Post Preview Capture schedule'),
     );
     const dialog = document.body.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Fixed interval');
@@ -260,9 +264,9 @@ describe('console routes', () => {
     );
   });
 
-  it('edits and saves the Harvest batch on its card within the field limits', async () => {
+  it('edits and saves the Post FollowUp Capture batch on its card within the field limits', async () => {
     const { wrapper } = await renderAt(`${Afisha}/pipelines`);
-    const field = 'input[aria-label="Batch size for Harvest"]';
+    const field = 'input[aria-label="Batch size for Post FollowUp Capture"]';
     await vi.waitFor(() => expect(wrapper.find(field).exists()).toBe(true));
     const batch = wrapper.get<HTMLInputElement>(field);
     const original = batch.element.value;
@@ -329,7 +333,7 @@ describe('console routes', () => {
   it('starts a stage from its source card without leaving the source page', async () => {
     const path = `${Afisha}/pipelines`;
     const { router, wrapper } = await renderAt(path);
-    const run = 'button[aria-label="Run discover now"]';
+    const run = 'button[aria-label="Run post preview capture now"]';
     await vi.waitFor(() => expect(wrapper.get<HTMLButtonElement>(run).element.disabled).toBe(false));
     await wrapper.get(run).trigger('click');
     await vi.waitFor(() =>
@@ -339,9 +343,9 @@ describe('console routes', () => {
   });
 
   it('lets the operator disable an on-demand stage and pause its subscribed pipeline', async () => {
-    const { router, wrapper } = await renderAt(`${FashionPipeline}/stages/process`);
-    const stageButton = (label: string) => `button[aria-label="${label} process stage"]`;
-    const run = 'button[aria-label="Run process now"]';
+    const { router, wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing`);
+    const stageButton = (label: string) => `button[aria-label="${label} post content processing stage"]`;
+    const run = 'button[aria-label="Run post content processing now"]';
     await vi.waitFor(() => expect(wrapper.find(stageButton('Disable')).exists()).toBe(true));
     await wrapper.get(stageButton('Disable')).trigger('click');
     await vi.waitFor(() => expect(wrapper.find(stageButton('Enable')).exists()).toBe(true));
@@ -357,11 +361,11 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(control('Pause pipeline')).toBeDefined());
   });
 
-  it('limits the Process batch when a model is selected', async () => {
-    const { wrapper } = await renderAt(`${FashionPipeline}/stages/process`);
-    const settings = 'button[aria-label="Schedule for Process"]';
+  it('limits the Post Content Processing batch when a model is selected', async () => {
+    const { wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing`);
+    const settings = 'button[aria-label="Schedule for Post Content Processing"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
-    const batch = wrapper.get<HTMLInputElement>('input[aria-label="Batch size for Process"]');
+    const batch = wrapper.get<HTMLInputElement>('input[aria-label="Batch size for Post Content Processing"]');
     expect(batch.element.max).toBe('100');
     await batch.setValue('40');
     const form = batch.element.closest('form')!;
@@ -369,7 +373,7 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(form.querySelector('button[type="submit"]')).toBeNull());
     await wrapper.get(settings).trigger('click');
     await vi.waitFor(() =>
-      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Process schedule'),
+      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Post Content Processing schedule'),
     );
     const dialog = document.body.querySelector('[role="dialog"]')!;
     expect(dialog.querySelector('input[placeholder="Local processor"]')).toBeNull();

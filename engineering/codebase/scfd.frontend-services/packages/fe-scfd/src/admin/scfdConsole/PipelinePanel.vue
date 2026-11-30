@@ -6,7 +6,7 @@ import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole, type PipelineTab } from './ScfdConsole';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import { activeRun, runCounts, RunTones, WorkLabels } from './PipelineActivity';
 import { autoOffWords } from './PipelineSchedule';
 import PipelineDiscoveries from './PipelineDiscoveries.vue';
@@ -129,10 +129,12 @@ async function togglePipeline() {
         </h1>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <HarvestPill v-if="pipeline.state !== 'active'" tone="warning">
+        <CollectionPill v-if="pipeline.state !== 'active'" tone="warning">
           {{ pipeline.state === 'pendingApproval' ? 'pending approval' : pipeline.state.toLowerCase() }}
-        </HarvestPill>
-        <HarvestPill v-if="autoOff" tone="warning" v-bind="{ title: autoOff.detail }">{{ autoOff.words }}</HarvestPill>
+        </CollectionPill>
+        <CollectionPill v-if="autoOff" tone="warning" v-bind="{ title: autoOff.detail }">
+          {{ autoOff.words }}
+        </CollectionPill>
         <Button
           v-if="!stage && canPause"
           size="sm"
@@ -221,7 +223,7 @@ async function togglePipeline() {
           >
             Follow live
           </ConsoleLink>
-          <HarvestPill v-else tone="outline">following live</HarvestPill>
+          <CollectionPill v-else tone="outline">following live</CollectionPill>
         </div>
         <RunAuditPanel
           v-if="selectedId"
@@ -254,9 +256,9 @@ async function togglePipeline() {
             >
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <span class="text-sm font-medium">{{ workLabel(run.kind) }}</span>
-                <HarvestPill :tone="RunTones[run.status]">
+                <CollectionPill :tone="RunTones[run.status]">
                   {{ statusWords(run.status) }}
-                </HarvestPill>
+                </CollectionPill>
               </div>
               <div class="mt-1 break-words text-xs text-muted-foreground">
                 {{ clockOf(run.queuedAtUtc) }} · {{ runCounts(run) }}

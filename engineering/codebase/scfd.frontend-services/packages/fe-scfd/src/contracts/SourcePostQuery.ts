@@ -2,13 +2,13 @@ import type { SourcePostModel } from './SourceOverviewModel';
 
 /**
  * The order of a source's posts, each newest first: `posted` is the publisher's date, falling back to first
- * harvested; `harvested` is first harvested; `deleted` is the time a post went gone, with live posts after the gone
+ * collected; `collected` is first collected; `deleted` is the time a post went gone, with live posts after the gone
  * ones.
  */
-export type SourcePostSort = 'posted' | 'harvested' | 'deleted';
+export type SourcePostSort = 'posted' | 'collected' | 'deleted';
 
 /** The sorts in their pill order; `posted` is the default and is never written to the address. */
-export const SourcePostSorts: readonly SourcePostSort[] = ['posted', 'harvested', 'deleted'];
+export const SourcePostSorts: readonly SourcePostSort[] = ['posted', 'collected', 'deleted'];
 
 /** The general filter keys every source answers, on the Posts and Processed tabs alike. */
 export type SourcePostFilterKey = 'type' | 'section' | 'language' | 'availability';

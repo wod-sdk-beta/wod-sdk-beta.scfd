@@ -18,10 +18,10 @@ import type { GalleryView } from './SourceWords';
 const Filters = [
   { key: 'all', label: 'All', icon: 'all', keeps: () => true },
   {
-    key: 'harvesting',
+    key: 'collecting',
     label: 'Running',
     icon: 'history',
-    keeps: (source: SourceOverviewModel) => source.state === 'harvesting',
+    keeps: (source: SourceOverviewModel) => source.state === 'collecting',
   },
   {
     key: 'needsAttention',

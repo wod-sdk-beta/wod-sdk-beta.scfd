@@ -7,7 +7,7 @@ import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import type { SourcePostModel, SourceProcessedPostDetailsModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -158,9 +158,9 @@ const LinkClass =
             <div>
               <dt :class="TermClass">Verdict</dt>
               <dd class="mt-1">
-                <HarvestPill :tone="verdictTone(classification.verdict)">
+                <CollectionPill :tone="verdictTone(classification.verdict)">
                   {{ VerdictWords[classification.verdict] }}
-                </HarvestPill>
+                </CollectionPill>
               </dd>
             </div>
             <div v-if="classification.reason">
@@ -199,13 +199,13 @@ const LinkClass =
                 <div>
                   <dt :class="TermClass">Entity type</dt>
                   <dd class="mt-1">
-                    <HarvestPill tone="info">{{ entityTypeWords(tags.entityType) }}</HarvestPill>
+                    <CollectionPill tone="info">{{ entityTypeWords(tags.entityType) }}</CollectionPill>
                   </dd>
                 </div>
                 <div v-if="tags.timeframe">
                   <dt :class="TermClass">Timeframe</dt>
                   <dd class="mt-1">
-                    <HarvestPill tone="dashed">{{ tags.timeframe }}</HarvestPill>
+                    <CollectionPill tone="dashed">{{ tags.timeframe }}</CollectionPill>
                   </dd>
                 </div>
                 <div v-if="typeof tags.confidence === 'number'">
@@ -216,7 +216,7 @@ const LinkClass =
               <div v-if="primary">
                 <dt :class="TermClass">Primary domain</dt>
                 <dd class="mt-1 grid min-w-0 justify-items-start gap-1">
-                  <HarvestPill tone="outline" shrinkable>{{ primary.label }}</HarvestPill>
+                  <CollectionPill tone="outline" shrinkable>{{ primary.label }}</CollectionPill>
                   <span class="font-mono text-xs break-all text-muted-foreground">{{ primary.key }}</span>
                 </dd>
               </div>
@@ -225,7 +225,7 @@ const LinkClass =
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Other domains">
                     <li v-for="domain in otherDomains" :key="domain.key">
-                      <HarvestPill shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</HarvestPill>
+                      <CollectionPill shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</CollectionPill>
                     </li>
                   </ul>
                 </dd>
@@ -235,7 +235,7 @@ const LinkClass =
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Topics">
                     <li v-for="topic in tags.topics" :key="topic">
-                      <HarvestPill tone="dashed" shrinkable>#{{ topic }}</HarvestPill>
+                      <CollectionPill tone="dashed" shrinkable>#{{ topic }}</CollectionPill>
                     </li>
                   </ul>
                 </dd>
@@ -246,11 +246,11 @@ const LinkClass =
               </div>
             </dl>
             <p v-if="!tags.current" class="mt-3">
-              <HarvestPill tone="warning">tags from an earlier text</HarvestPill>
+              <CollectionPill tone="warning">tags from an earlier text</CollectionPill>
             </p>
             <ul v-if="tags.flags.length" class="mt-3 grid gap-2" aria-label="Unsure tags">
               <li v-for="flag in tags.flags" :key="flag.field" class="grid justify-items-start gap-1 text-xs">
-                <HarvestPill tone="warning">? {{ tagFlagLabel(flag.field) }}</HarvestPill>
+                <CollectionPill tone="warning">? {{ tagFlagLabel(flag.field) }}</CollectionPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -293,11 +293,11 @@ const LinkClass =
         <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold">Extraction</h2>
-            <HarvestPill v-if="extraction.role" tone="neutral" v-bind="{ 'data-role': '' }">
+            <CollectionPill v-if="extraction.role" tone="neutral" v-bind="{ 'data-role': '' }">
               {{ extraction.role }}
-            </HarvestPill>
+            </CollectionPill>
             <template v-if="extraction.status !== 'done'">
-              <HarvestPill tone="warning" v-bind="{ 'data-status': '' }">{{ extraction.status }}</HarvestPill>
+              <CollectionPill tone="warning" v-bind="{ 'data-status': '' }">{{ extraction.status }}</CollectionPill>
               <span v-if="extraction.error" class="text-sm text-muted-foreground">{{ extraction.error }}</span>
             </template>
           </div>
@@ -314,13 +314,13 @@ const LinkClass =
                   <Icon v-if="row.key === 'format' && formatIcon" :icon="formatIcon" :size="13" class="shrink-0" />
                   <span class="min-w-0 break-words">{{ row.value }}</span>
                   <MapLinks v-if="row.key === 'place' || row.key === 'location'" :query="row.value" />
-                  <HarvestPill
+                  <CollectionPill
                     v-if="row.certainty"
                     :tone="certaintyTone(row.certainty)"
                     v-bind="{ 'data-certainty': '' }"
                   >
                     {{ row.certainty }}
-                  </HarvestPill>
+                  </CollectionPill>
                 </p>
                 <p
                   v-for="flag in row.flags"
@@ -328,7 +328,7 @@ const LinkClass =
                   class="flex flex-wrap items-center gap-2 text-xs"
                   v-bind="{ 'data-flag': flag.field }"
                 >
-                  <HarvestPill tone="warning">? unsure</HarvestPill>
+                  <CollectionPill tone="warning">? unsure</CollectionPill>
                   <span class="min-w-0 break-words">
                     {{ flag.reason }}
                     <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -356,7 +356,7 @@ const LinkClass =
                 :key="flag.field"
                 class="grid justify-items-start gap-1 @lg/main:col-span-2 @lg/main:grid-cols-subgrid @lg/main:items-start"
               >
-                <HarvestPill tone="warning" shrinkable>? {{ flag.field }}</HarvestPill>
+                <CollectionPill tone="warning" shrinkable>? {{ flag.field }}</CollectionPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>

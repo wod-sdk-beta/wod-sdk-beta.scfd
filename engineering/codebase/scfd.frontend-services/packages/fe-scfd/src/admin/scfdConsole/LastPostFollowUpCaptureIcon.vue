@@ -2,16 +2,16 @@
 import { computed } from 'vue';
 import { Activity, Clock, FolderDown } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
-import type { SourceHarvestStatus } from '../../contracts';
+import type { SourcePostFollowUpCaptureStatus } from '../../contracts';
 
 /**
- * Identifies a run in flight, or a past run. A past run always shows the harvest icon: its outcome lives in the tone
+ * Identifies a run in flight, or a past run. A past run always shows the collection icon: its outcome lives in the tone
  * and the tooltip, since an outcome icon beside the age reads as part of it (`⊖ 1 day`).
  */
-defineOptions({ name: 'LastHarvestIcon' });
-const props = defineProps<{ status?: SourceHarvestStatus | undefined }>();
+defineOptions({ name: 'LastPostFollowUpCaptureIcon' });
+const props = defineProps<{ status?: SourcePostFollowUpCaptureStatus | undefined }>();
 
-const Icons: Partial<Record<SourceHarvestStatus, IconAdapter>> = {
+const Icons: Partial<Record<SourcePostFollowUpCaptureStatus, IconAdapter>> = {
   queued: Clock,
   running: Activity,
 };

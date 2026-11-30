@@ -41,8 +41,8 @@ const busy = ref(false);
 const error = ref('');
 const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
 const name = computed(() => WorkLabels[props.stage.kind]);
-/** A harvest stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind sets minutes. */
-const inSeconds = computed(() => props.stage.kind === 'harvest');
+/** A Post FollowUp Capture stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind sets minutes. */
+const inSeconds = computed(() => props.stage.kind === 'postFollowUpCapture');
 const everyMinimum = computed(() => minimumInterval(props.stage.kind) / (inSeconds.value ? 1 : 60));
 /** The gap and the parallel fetches pace a host every tenant shares, so only an operator edits them; a tenant's save keeps them. */
 const canSetPacing = computed(() => session.canOperate.value);
@@ -104,9 +104,9 @@ function fieldsOf(stage: PipelineStageModel) {
   };
 }
 
-/** A count of the kind's interval unit: seconds for harvest, minutes for every other kind. */
+/** A count of the kind's interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 function intervalCount(minutes: number, kind: PipelineStageModel['kind']) {
-  return kind === 'harvest' ? Math.round(minutes * 60) : Math.ceil(minutes);
+  return kind === 'postFollowUpCapture' ? Math.round(minutes * 60) : Math.ceil(minutes);
 }
 const draft = ref(fieldsOf(props.stage));
 const processorChoices = computed(() =>
@@ -115,14 +115,18 @@ const processorChoices = computed(() =>
     label: props.stage.processorLabels?.[key] ?? key,
   })),
 );
-const showsModel = computed(() => props.stage.kind === 'process' && draft.value.processor !== SavedReading);
-const usesSharedModel = computed(() => props.stage.kind === 'process' && draft.value.processor === SharedRentalTerms);
+const showsModel = computed(
+  () => props.stage.kind === 'postContentProcessing' && draft.value.processor !== SavedReading,
+);
+const usesSharedModel = computed(
+  () => props.stage.kind === 'postContentProcessing' && draft.value.processor === SharedRentalTerms,
+);
 const selectedModel = computed(() => (showsModel.value ? draft.value.model.trim() : ''));
 const batchSize = computed(() => {
   const current = props.stage.options.batchSize;
-  if (props.stage.kind !== 'process' || selectedModel.value === (props.stage.options.model ?? '').trim())
+  if (props.stage.kind !== 'postContentProcessing' || selectedModel.value === (props.stage.options.model ?? '').trim())
     return current;
-  return Math.min(current, postBatchLimit('process', selectedModel.value));
+  return Math.min(current, postBatchLimit('postContentProcessing', selectedModel.value));
 });
 const hasCalendar = computed(() => draft.value.mode === 'cron' || draft.value.mode === 'saved');
 const needsTimeZone = computed(
@@ -158,7 +162,7 @@ function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOption
   const gap = fields.gapMs === '' ? undefined : Number(fields.gapMs);
   if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > MaxGapMs))
     return `Enter a whole gap from 0 to ${MaxGapMs} ms, or leave it empty for the host pace.`;
-  const parallel = props.stage.kind === 'harvest' ? Number(fields.parallel) : undefined;
+  const parallel = props.stage.kind === 'postFollowUpCapture' ? Number(fields.parallel) : undefined;
   if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1 || parallel > MaxParallel))
     return `Enter a whole number of parallel fetches from 1 to ${MaxParallel}.`;
   return {
@@ -196,17 +200,17 @@ async function save() {
       ? props.stage.options.publishedSinceUtc
       : `${fields.publishedSince}T00:00:00Z`
     : undefined;
-  const pacing = props.stage.kind === 'process' ? {} : pacingOf(fields);
+  const pacing = props.stage.kind === 'postContentProcessing' ? {} : pacingOf(fields);
   if (typeof pacing === 'string') {
     error.value = pacing;
     return;
   }
   const stage: PipelineStageOptions = {
     batchSize: batchSize.value,
-    ...(props.stage.kind === 'discover' ? { walk: fields.walk } : {}),
+    ...(props.stage.kind === 'postPreviewCapture' ? { walk: fields.walk } : {}),
     ...pacing,
     ...(mode === 'cron' && fields.startsOn ? { startsOn: fields.startsOn } : {}),
-    ...(props.stage.kind === 'process'
+    ...(props.stage.kind === 'postContentProcessing'
       ? {
           ...(fields.titleContains.trim() ? { titleContains: fields.titleContains.trim() } : {}),
           ...(publishedSinceUtc ? { publishedSinceUtc } : {}),
@@ -335,11 +339,11 @@ async function save() {
             </label>
           </template>
           <fieldset
-            v-if="stage.kind !== 'process'"
+            v-if="stage.kind !== 'postContentProcessing'"
             class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Requests</legend>
-            <div v-if="stage.kind === 'discover'" class="grid min-w-0 gap-1.5 text-sm sm:col-span-2">
+            <div v-if="stage.kind === 'postPreviewCapture'" class="grid min-w-0 gap-1.5 text-sm sm:col-span-2">
               <span>Walk</span>
               <ChoicePicker v-model="draft.walk" :choices="Walks" label="Walk" :is-disabled="busy" />
             </div>
@@ -356,7 +360,7 @@ async function save() {
                 :class="inputClass"
               />
             </label>
-            <label v-if="stage.kind === 'harvest'" class="grid gap-1.5 text-sm">
+            <label v-if="stage.kind === 'postFollowUpCapture'" class="grid gap-1.5 text-sm">
               Parallel fetches
               <input
                 v-model.number="draft.parallel"
@@ -377,7 +381,7 @@ async function save() {
             </p>
           </fieldset>
           <fieldset
-            v-if="stage.kind === 'process'"
+            v-if="stage.kind === 'postContentProcessing'"
             class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Processing</legend>

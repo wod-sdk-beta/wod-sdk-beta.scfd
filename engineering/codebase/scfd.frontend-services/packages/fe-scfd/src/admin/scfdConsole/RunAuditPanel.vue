@@ -6,7 +6,7 @@ import type { PipelineStageKind, RunAttemptModel } from '../../contracts/Pipelin
 import { useScfdConsole } from './ScfdConsole';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import { activeRun, runCounts, RunTones, WorkLabels } from './PipelineActivity';
 import PipelineFlow from './PipelineFlow.vue';
 import { webUrlOf } from './SourceWords';
@@ -167,9 +167,9 @@ function movePage(delta: number) {
             <component :is="embedded ? 'h3' : 'h1'" class="text-lg font-semibold">
               {{ WorkLabels[run.kind] }} run
             </component>
-            <HarvestPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
+            <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
               {{ outcome(run.status) }}
-            </HarvestPill>
+            </CollectionPill>
           </div>
           <p class="text-sm tabular-nums" aria-live="polite">{{ runCounts(run) }} · {{ run.requests }} requests</p>
         </div>

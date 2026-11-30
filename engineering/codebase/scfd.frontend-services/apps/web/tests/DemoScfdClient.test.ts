@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
 
 describe('standalone demo client', () => {
-  it('edits sections, runs harvests and pulls delivery without calling a backend or real source', async () => {
+  it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
     const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No network in demo'));
     const api = createDemoScfdClient();
     const containers = await api.listContainers();
@@ -39,7 +39,7 @@ describe('standalone demo client', () => {
     network.mockRestore();
   });
 
-  it('serves the Sources area: twelve sources in seven groups, Afisha.uz harvested, its posts and revisions', async () => {
+  it('serves the Sources area: twelve sources in seven groups, Afisha.uz collected, its posts and revisions', async () => {
     const api = createDemoScfdClient();
     const containers = await api.listContainers();
     if (!containers.ok) throw new Error('Demo container missing');
@@ -51,11 +51,11 @@ describe('standalone demo client', () => {
     expect(afisha).toMatchObject({
       name: 'Afisha.uz',
       state: 'healthy',
-      lastHarvest: { status: 'partial', newPosts: 4 },
+      lastPostFollowUpCapture: { status: 'partial', newPosts: 4 },
     });
     expect(afisha.newPostsDaily).toHaveLength(14);
-    expect(afisha.sections.filter((section) => section.harvesting)).toHaveLength(2);
-    expect(overview.value.filter((source) => !source.lastHarvest)).toHaveLength(11);
+    expect(afisha.sections.filter((section) => section.collecting)).toHaveLength(2);
+    expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
     const groups = await api.listSourceGroups(container);
     expect(groups.ok && groups.value.map((group) => group.name)).toContain('Teplo');
     const posts = await api.listSourcePosts(afisha.sourceId);
@@ -243,7 +243,7 @@ describe('standalone demo client', () => {
     const show = processed.value.items.find((post) => post.title.startsWith('Показ мод'));
     expect(show).toMatchObject({ kind: 'event', language: 'ru', postedAt: '2026-10-14T09:00:00Z' });
     expect(show?.imageUrl).toBeTruthy();
-    const events = await api.querySourceProcessed!(afisha, { filters: { type: ['event'] }, sort: 'harvested' });
+    const events = await api.querySourceProcessed!(afisha, { filters: { type: ['event'] }, sort: 'collected' });
     if (!events.ok) throw new Error('Demo processed query failed');
     expect(events.value.items.length).toBeGreaterThan(0);
     expect(events.value.items.every((post) => post.kind === 'event')).toBe(true);

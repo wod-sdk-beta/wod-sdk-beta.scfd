@@ -27,7 +27,7 @@ describe('post pill glyphs', () => {
       sectionGlyphOf('Fashion'),
       'language',
       'history',
-      'harvested',
+      'collected',
       'posted',
       'deleted',
     ] as const)

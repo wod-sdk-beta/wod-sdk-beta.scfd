@@ -6,14 +6,14 @@ import { updatedAtOf, type PillTone } from './SourceWords';
 
 const props = defineProps<{
   postedAt?: string;
-  harvestedAt: string;
-  /** When SCFD last updated its stored copy; the updated pill shows only past a minute after `harvestedAt`. */
+  collectedAt: string;
+  /** When SCFD last updated its stored copy; the updated pill shows only past a minute after `collectedAt`. */
   changedAt?: string;
   listing?: SourceListingSummary;
   tone: PillTone;
 }>();
 
-const updatedAt = computed(() => updatedAtOf(props.harvestedAt, props.changedAt));
+const updatedAt = computed(() => updatedAtOf(props.collectedAt, props.changedAt));
 const availableFrom = computed(() => {
   const listing = props.listing;
   return listing?.propertyKind === 'apartment' && listing.transaction === 'rent' ? listing.availableFrom : undefined;
@@ -23,7 +23,7 @@ const availableFrom = computed(() => {
 <template>
   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
     <PostAgePill v-if="props.postedAt" :at="props.postedAt" kind="posted" :tone="props.tone" />
-    <PostAgePill :at="props.harvestedAt" kind="harvested" :tone="props.tone" />
+    <PostAgePill :at="props.collectedAt" kind="collected" :tone="props.tone" />
     <PostAgePill v-if="updatedAt" :at="updatedAt" kind="updated" :tone="props.tone" />
     <PostAgePill v-if="availableFrom" :at="availableFrom" kind="available" :tone="props.tone" />
   </div>

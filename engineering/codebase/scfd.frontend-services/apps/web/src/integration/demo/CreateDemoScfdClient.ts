@@ -37,7 +37,7 @@ interface DemoSource {
 }
 
 /**
- * Twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; only Afisha.uz is harvested.
+ * Twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; only Afisha.uz is collected.
  * A thirteenth, Kultura.uz, belongs to a catalog entry the instance turned off, so the Sources page leaves it out.
  */
 const DemoSources: readonly DemoSource[] = [
@@ -184,11 +184,11 @@ const DemoGroups: readonly { readonly name: string; readonly description: string
 ];
 
 /**
- * The runs that capture post details, as the service's `SourceHarvestSelection.DetailsKinds`: only they cover a
- * source's posts, so a source's last harvest is the newest of them. Discovery pages through the listing without the
+ * The runs that capture post details, as the service's `SourceCollectionSelection.DetailsKinds`: only they cover a
+ * source's posts, so a source's last collection is the newest of them. Discovery pages through the listing without the
  * details, and processing works on stored posts.
  */
-const DemoDetailsKinds: ReadonlySet<RunModel['kind']> = new Set(['capture', 'harvest']);
+const DemoDetailsKinds: ReadonlySet<RunModel['kind']> = new Set(['capture', 'postFollowUpCapture']);
 
 /** A synthetic poster as an inline SVG, so the demo draws a post's images without reaching the network. */
 function poster(from: string, to: string, label: string) {
@@ -618,7 +618,7 @@ export function createDemoScfdClient(): ScfdClient {
   /**
    * Three more sources run by stages, so every state the Overview reads shows somewhere. Anons.uz needs the operator:
    * its host is paused after three refusals in a row, Concerts' discovery failed, its processing was cancelled and
-   * 12 found links wait for a harvest, Exhibitions' discovery is overdue and its processing is running.
+   * 12 found links wait for a Post FollowUp Capture, Exhibitions' discovery is overdue and its processing is running.
    * uzexpocentre.uz failed once. caex.uz is healthy.
    */
   const sourceByHandle = (handle: string) => sources.find((source) => source.handle === handle)!;
@@ -628,9 +628,9 @@ export function createDemoScfdClient(): ScfdClient {
     sourceByHandle('caex.uz'),
   ];
   const StageDefaults = {
-    discover: { batchSize: 5, walk: 'new' as const },
-    harvest: { batchSize: 20, gapMs: 250, parallel: 4 },
-    process: { batchSize: 20 },
+    postPreviewCapture: { batchSize: 5, walk: 'new' as const },
+    postFollowUpCapture: { batchSize: 20, gapMs: 250, parallel: 4 },
+    postContentProcessing: { batchSize: 20 },
   };
   /** An enabled stage schedule; a stored next time stands in for a scheduler that has not caught up. */
   const stageSchedule = (kind: keyof typeof StageDefaults, every: string, nextDueAtUtc?: string): ScheduleModel => ({
@@ -659,22 +659,22 @@ export function createDemoScfdClient(): ScfdClient {
     schedules,
     createdAtUtc: ago(60 * 24 * 14),
   });
-  const concerts = stagePipeline(anons, 7, 'Concerts', '/concerts', [stageSchedule('discover', 'PT15M')]);
+  const concerts = stagePipeline(anons, 7, 'Concerts', '/concerts', [stageSchedule('postPreviewCapture', 'PT15M')]);
   const anonsExhibitions = stagePipeline(anons, 8, 'Exhibitions', '/exhibitions', [
-    stageSchedule('discover', 'PT6H', ago(60 * 24 * 3)),
-    stageSchedule('process', 'PT5M'),
+    stageSchedule('postPreviewCapture', 'PT6H', ago(60 * 24 * 3)),
+    stageSchedule('postContentProcessing', 'PT5M'),
   ]);
   const halls = stagePipeline(uzexpo, 9, 'Exhibitions', '/en/exhibitions', [
-    stageSchedule('discover', 'PT2H'),
-    stageSchedule('process', 'P1D'),
+    stageSchedule('postPreviewCapture', 'PT2H'),
+    stageSchedule('postContentProcessing', 'P1D'),
   ]);
   const calendar = stagePipeline(caex, 10, 'Calendar', '/calendar', [
-    stageSchedule('discover', 'PT1H'),
-    stageSchedule('process', 'PT6H'),
+    stageSchedule('postPreviewCapture', 'PT1H'),
+    stageSchedule('postContentProcessing', 'PT6H'),
   ]);
   pipelines.push(concerts, anonsExhibitions, halls, calendar);
   const refused = {
-    kind: 'discover' as const,
+    kind: 'postPreviewCapture' as const,
     failed: 1,
     fetchOutcome: 'rateLimited',
     completionReason: 'rate_limited',
@@ -682,7 +682,7 @@ export function createDemoScfdClient(): ScfdClient {
   };
   /** The run the demo keeps in progress: it never advances, so the Overview always has a running stage to show. */
   const processing: RunModel = {
-    ...run(anonsExhibitions, 0, 'running', { kind: 'process', captured: 6 }),
+    ...run(anonsExhibitions, 0, 'running', { kind: 'postContentProcessing', captured: 6 }),
     finishedAtUtc: undefined,
   };
   const heldRuns = new Set([processing.id]);
@@ -690,22 +690,22 @@ export function createDemoScfdClient(): ScfdClient {
     run(concerts, 35, 'failed', refused),
     run(concerts, 50, 'failed', refused),
     run(concerts, 65, 'failed', refused),
-    run(concerts, 120, 'cancelled', { kind: 'process', completionReason: 'cancelled', captured: 2 }),
+    run(concerts, 120, 'cancelled', { kind: 'postContentProcessing', completionReason: 'cancelled', captured: 2 }),
     processing,
-    run(anonsExhibitions, 7, 'completed', { kind: 'process', captured: 5, unchanged: 1 }),
-    run(anonsExhibitions, 60 * 24 * 3 + 60 * 6, 'completed', { kind: 'discover', discovered: 18, pages: 2 }),
+    run(anonsExhibitions, 7, 'completed', { kind: 'postContentProcessing', captured: 5, unchanged: 1 }),
+    run(anonsExhibitions, 60 * 24 * 3 + 60 * 6, 'completed', { kind: 'postPreviewCapture', discovered: 18, pages: 2 }),
     run(halls, 25, 'failed', {
-      kind: 'discover',
+      kind: 'postPreviewCapture',
       failed: 1,
       fetchOutcome: 'timeout',
       completionReason: 'timeout',
       message: 'the site did not answer within 30 seconds',
     }),
-    run(halls, 145, 'completed', { kind: 'discover', discovered: 9, pages: 1 }),
-    run(halls, 60 * 5, 'completed', { kind: 'process', captured: 4 }),
-    run(calendar, 20, 'completed', { kind: 'discover', discovered: 14, pages: 2 }),
-    run(calendar, 60, 'completed', { kind: 'process', captured: 3, unchanged: 11 }),
-    run(calendar, 80, 'completed', { kind: 'discover', discovered: 3, pages: 1 }),
+    run(halls, 145, 'completed', { kind: 'postPreviewCapture', discovered: 9, pages: 1 }),
+    run(halls, 60 * 5, 'completed', { kind: 'postContentProcessing', captured: 4 }),
+    run(calendar, 20, 'completed', { kind: 'postPreviewCapture', discovered: 14, pages: 2 }),
+    run(calendar, 60, 'completed', { kind: 'postContentProcessing', captured: 3, unchanged: 11 }),
+    run(calendar, 80, 'completed', { kind: 'postPreviewCapture', discovered: 3, pages: 1 }),
   );
   /**
    * New posts per UTC day the demo keeps no post for, by source, so the Overview's activity grid has a history:
@@ -725,7 +725,7 @@ export function createDemoScfdClient(): ScfdClient {
     ),
   );
   /**
-   * caex.uz's Calendar over 22 earlier weeks, from 9 days back so its last week stays healthy: discover runs most days,
+   * caex.uz's Calendar over 22 earlier weeks, from 9 days back so its last week stays healthy: Post Preview Capture runs most days,
    * processing on three days in four, new posts that vary from none to dozens, two days with a failed discovery and two
    * with new posts but no run. Its ids sit apart from the demo's sequence, so every later id stays put.
    */
@@ -741,12 +741,12 @@ export function createDemoScfdClient(): ScfdClient {
     }
     addPastNewPosts(caex.id, day, newPosts);
     const kinds: RunModel['kind'][] = [
-      ...Array.from({ length: 1 + (daysAgo % 3) }, () => 'discover' as const),
-      ...Array.from({ length: daysAgo % 4 === 0 ? 0 : 1 + (daysAgo % 2) }, () => 'process' as const),
+      ...Array.from({ length: 1 + (daysAgo % 3) }, () => 'postPreviewCapture' as const),
+      ...Array.from({ length: daysAgo % 4 === 0 ? 0 : 1 + (daysAgo % 2) }, () => 'postContentProcessing' as const),
     ];
     kinds.forEach((kind, at) => {
       const finished = new Date(`${day}T${String(9 + at).padStart(2, '0')}:30:00Z`).getTime();
-      const failed = kind === 'discover' && at === 0 && (daysAgo === 23 || daysAgo === 61);
+      const failed = kind === 'postPreviewCapture' && at === 0 && (daysAgo === 23 || daysAgo === 61);
       runs.push({
         id: `00000000-0000-4000-8001-${String((pastSequence += 1)).padStart(12, '0')}`,
         containerId,
@@ -757,9 +757,9 @@ export function createDemoScfdClient(): ScfdClient {
         queuedAtUtc: new Date(finished - 120_000).toISOString(),
         startedAtUtc: new Date(finished - 60_000).toISOString(),
         finishedAtUtc: new Date(finished).toISOString(),
-        captured: kind === 'process' ? newPosts : 0,
-        unchanged: kind === 'process' ? 6 : 0,
-        discovered: kind === 'discover' ? newPosts + 8 : 0,
+        captured: kind === 'postContentProcessing' ? newPosts : 0,
+        unchanged: kind === 'postContentProcessing' ? 6 : 0,
+        discovered: kind === 'postPreviewCapture' ? newPosts + 8 : 0,
         failed: failed ? 1 : 0,
         pages: 1,
         requests: 1,
@@ -782,7 +782,7 @@ export function createDemoScfdClient(): ScfdClient {
     lastRefusal: { at: ago(35), outcome: 'rateLimited', message: 'The host answered 429 Too Many Requests.' },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
-  /** Found links waiting for a details capture, per section, as the harvest stage counts them. */
+  /** Found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts them. */
   const backlog = new Map([[concerts.id, 12]]);
 
   /** Mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or item limit. */
@@ -878,7 +878,7 @@ export function createDemoScfdClient(): ScfdClient {
     });
   };
 
-  /** Minutes in an ISO-8601 interval, for the next harvest. @internal */
+  /** Minutes in an ISO-8601 interval, for the next collection. @internal */
   const minutesOf = (every?: string) => {
     const match = every?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
     return match ? Number(match[1] ?? 0) * 1440 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0) : 0;
@@ -886,7 +886,7 @@ export function createDemoScfdClient(): ScfdClient {
   const enabledEvery = (pipeline: PipelineModel, kind: ScheduleModel['kind']) =>
     pipeline.schedules.find((row) => row.kind === kind && row.enabled)?.every;
   const runAt = (row: RunModel) => row.finishedAtUtc ?? row.queuedAtUtc;
-  const harvestOf = (row: RunModel) => ({
+  const postFollowUpCaptureOf = (row: RunModel) => ({
     runId: row.id,
     pipelineId: row.pipelineId,
     kind: row.kind,
@@ -907,10 +907,10 @@ export function createDemoScfdClient(): ScfdClient {
       const captureEvery = enabledEvery(pipeline, 'capture');
       const checkEvery = enabledEvery(pipeline, 'check');
       const readable = source.state === 'active' && pipeline.state === 'active';
-      const harvesting = readable && !!captureEvery;
-      const harvestKind = readable
+      const collecting = readable && !!captureEvery;
+      const postFollowUpCaptureKind = readable
         ? (pipeline.schedules.find((row) => row.kind === 'capture' && row.enabled)?.kind ??
-          (['harvest', 'discover', 'process'] as const).find((kind) =>
+          (['postFollowUpCapture', 'postPreviewCapture', 'postContentProcessing'] as const).find((kind) =>
             pipeline.schedules.some((row) => row.kind === kind && !row.stage?.disabled),
           ))
         : undefined;
@@ -921,14 +921,14 @@ export function createDemoScfdClient(): ScfdClient {
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.handle,
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
-        harvesting,
-        ...(harvestKind ? { harvestKind } : {}),
+        collecting,
+        ...(postFollowUpCaptureKind ? { postFollowUpCaptureKind } : {}),
         paused: pipeline.state === 'paused',
         ...(captureEvery ? { captureEvery } : {}),
         ...(checkEvery ? { checkEvery } : {}),
         ...(Number.isFinite(maxPages) && maxPages > 0 ? { maxPages } : {}),
-        ...(last ? { lastRun: harvestOf(last) } : {}),
-        ...(harvesting
+        ...(last ? { lastRun: postFollowUpCaptureOf(last) } : {}),
+        ...(collecting
           ? {
               nextDueAt: new Date(
                 new Date(lastCapture ? runAt(lastCapture) : now()).getTime() + minutesOf(captureEvery) * 60_000,
@@ -940,9 +940,11 @@ export function createDemoScfdClient(): ScfdClient {
       };
     });
     const details = ownRuns.filter((row) => DemoDetailsKinds.has(row.kind));
-    const lastHarvest = details[0];
-    const lastSuccessfulHarvest = details.find((row) => row.status === 'completed' || row.status === 'partial');
-    const nextHarvestAt = sectionRows
+    const lastPostFollowUpCapture = details[0];
+    const lastSuccessfulPostFollowUpCapture = details.find(
+      (row) => row.status === 'completed' || row.status === 'partial',
+    );
+    const nextPostFollowUpCaptureAt = sectionRows
       .map((row) => row.nextDueAt)
       .filter((value): value is string => !!value)
       .sort()[0];
@@ -951,10 +953,10 @@ export function createDemoScfdClient(): ScfdClient {
     const state = paused
       ? 'needsAttention'
       : ownRuns.some((row) => row.status === 'queued' || row.status === 'running')
-        ? 'harvesting'
-        : host.consecutiveFailures >= 3 || lastHarvest?.status === 'failed'
+        ? 'collecting'
+        : host.consecutiveFailures >= 3 || lastPostFollowUpCapture?.status === 'failed'
           ? 'needsAttention'
-          : sectionRows.some((row) => row.harvesting)
+          : sectionRows.some((row) => row.collecting)
             ? 'healthy'
             : 'idle';
     const today = new Date().toDateString();
@@ -973,9 +975,11 @@ export function createDemoScfdClient(): ScfdClient {
       state,
       sourceState: source.state,
       permission: source.permission,
-      ...(lastHarvest ? { lastHarvest: harvestOf(lastHarvest) } : {}),
-      ...(lastSuccessfulHarvest ? { lastSuccessfulHarvest: harvestOf(lastSuccessfulHarvest) } : {}),
-      ...(nextHarvestAt ? { nextHarvestAt } : {}),
+      ...(lastPostFollowUpCapture ? { lastPostFollowUpCapture: postFollowUpCaptureOf(lastPostFollowUpCapture) } : {}),
+      ...(lastSuccessfulPostFollowUpCapture
+        ? { lastSuccessfulPostFollowUpCapture: postFollowUpCaptureOf(lastSuccessfulPostFollowUpCapture) }
+        : {}),
+      ...(nextPostFollowUpCaptureAt ? { nextPostFollowUpCaptureAt } : {}),
       processedCount: demoProcessedCount(sourcePosts(source.id)),
       newPostsDaily: [...(demo.history ?? Array.from({ length: 13 }, () => 0)), fresh],
       sections: sectionRows,
@@ -983,7 +987,7 @@ export function createDemoScfdClient(): ScfdClient {
     };
   };
 
-  const StageKinds = ['discover', 'harvest', 'process'] as const;
+  const StageKinds = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const;
   const FinishedStatuses: readonly RunModel['status'][] = [
     'completed',
     'partial',
@@ -1031,11 +1035,11 @@ export function createDemoScfdClient(): ScfdClient {
             kind,
             mode: driver ? 'scheduled' : 'onDemand',
             ...(driver?.every ? { every: driver.every } : {}),
-            ...(last ? { lastRun: harvestOf(last) } : {}),
-            ...(active ? { activeRun: harvestOf(active) } : {}),
+            ...(last ? { lastRun: postFollowUpCaptureOf(last) } : {}),
+            ...(active ? { activeRun: postFollowUpCaptureOf(active) } : {}),
             ...(nextDueAt ? { nextDueAt } : {}),
             overdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
-            ...(kind === 'harvest' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
+            ...(kind === 'postFollowUpCapture' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
           };
         }),
       }));
@@ -1055,7 +1059,12 @@ export function createDemoScfdClient(): ScfdClient {
             at: last.at,
             ...(last.reason ? { reason: last.reason } : {}),
           });
-        if (stage.kind === 'harvest' && (stage.pending ?? 0) > 0 && ended !== 'completed' && ended !== 'partial')
+        if (
+          stage.kind === 'postFollowUpCapture' &&
+          (stage.pending ?? 0) > 0 &&
+          ended !== 'completed' &&
+          ended !== 'partial'
+        )
           attention.push({ kind: 'backlog', severity: 'warning', ...where, count: stage.pending! });
       }
     const host = health.get(source.id)!;
@@ -1237,7 +1246,7 @@ export function createDemoScfdClient(): ScfdClient {
     };
     const sort = query.sort ?? 'posted';
     hits.sort(({ row: a }, { row: b }) => {
-      if (sort === 'harvested') return time(b.firstSeenAt) - time(a.firstSeenAt);
+      if (sort === 'collected') return time(b.firstSeenAt) - time(a.firstSeenAt);
       if (sort === 'deleted') {
         const goneA = a.availability === 'gone' ? time(a.goneAt) || 0 : -Infinity;
         const goneB = b.availability === 'gone' ? time(b.goneAt) || 0 : -Infinity;
@@ -1328,7 +1337,7 @@ export function createDemoScfdClient(): ScfdClient {
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
   const transport: typeof globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : null;
-    const url = new URL(request?.url ?? String(input), 'https://demo.harvest.example.test');
+    const url = new URL(request?.url ?? String(input), 'https://demo.scfd.example.test');
     if (init?.signal?.aborted || request?.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const method = init?.method ?? request?.method ?? 'GET';
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>;
@@ -1378,14 +1387,14 @@ export function createDemoScfdClient(): ScfdClient {
               sourceId: itemId,
               adapterKey: `demo-${demo.group.toLowerCase().replace(/\W+/g, '-')}`,
               supportsPathScope: true,
-              workKinds: ['capture', 'discover', 'refresh', 'check'],
+              workKinds: ['capture', 'postPreviewCapture', 'refresh', 'check'],
               configuration: {
                 displayName: demo.group,
                 readiness: 'ready',
-                message: 'This in-memory demo never executes a real harvest.',
+                message: 'This in-memory demo never executes a real collection.',
                 postView: { showPhotos: true, showSourceText: demo.group === 'Afisha' },
                 scopeSchema: {
-                  schema: 'harvest.scope.v1',
+                  schema: 'scfd.scope.v1',
                   type: 'object',
                   sections: demo.sections.map((section) => ({
                     label: section.label,
@@ -1401,12 +1410,12 @@ export function createDemoScfdClient(): ScfdClient {
         const pipeline = pipelines.find((row) => row.id === itemId);
         if (!pipeline) return missing();
         return reply(
-          (['discover', 'harvest', 'process'] as const).map((kind) => {
+          (['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const).map((kind) => {
             const schedule = pipeline.schedules.find((row) => row.kind === kind);
             const operations = {
-              discover: ['fetch', 'parse-response', 'paginate', 'save-discoveries'],
-              harvest: ['fetch', 'parse-response', 'normalize-capture', 'save-capture'],
-              process: ['load-capture', 'deserialize-capture', 'process-capture', 'save-result'],
+              postPreviewCapture: ['fetch', 'parse-response', 'paginate', 'save-discoveries'],
+              postFollowUpCapture: ['fetch', 'parse-response', 'normalize-capture', 'save-capture'],
+              postContentProcessing: ['load-capture', 'deserialize-capture', 'process-capture', 'save-result'],
             };
             return {
               kind,
@@ -1415,19 +1424,19 @@ export function createDemoScfdClient(): ScfdClient {
               options:
                 schedule?.stage ??
                 {
-                  discover: { batchSize: 5, walk: 'new' as const },
-                  harvest: { batchSize: 20, gapMs: 250, parallel: 4 },
-                  process: { batchSize: 20 },
+                  postPreviewCapture: { batchSize: 5, walk: 'new' as const },
+                  postFollowUpCapture: { batchSize: 20, gapMs: 250, parallel: 4 },
+                  postContentProcessing: { batchSize: 20 },
                 }[kind],
               operationKeys: operations[kind],
-              ...(kind === 'harvest' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
-              ...(kind === 'process'
+              ...(kind === 'postFollowUpCapture' ? { pending: backlog.get(pipeline.id) ?? 0 } : {}),
+              ...(kind === 'postContentProcessing'
                 ? {
                     processorKeys: ['saved-reading@1', 'rental-terms@1'],
                     processorLabels: { 'saved-reading@1': 'Saved reading', 'rental-terms@1': 'Rental terms' },
                   }
                 : {}),
-              ...(kind === 'discover' && pipeline.scope.url
+              ...(kind === 'postPreviewCapture' && pipeline.scope.url
                 ? { catalog: { label: 'Source catalog', url: pipeline.scope.url } }
                 : {}),
               runs: runs.filter((run) => run.pipelineId === itemId && run.kind === kind),

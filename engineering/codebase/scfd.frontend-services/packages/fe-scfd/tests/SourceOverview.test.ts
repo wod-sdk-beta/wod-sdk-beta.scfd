@@ -8,7 +8,7 @@ import { attentionGroups } from '../src/admin/scfdConsole/SourceSummary';
 import { attentionFact, distinctReasonWords } from '../src/admin/scfdConsole/SourceWords';
 import type {
   SourceAttentionModel,
-  SourceHarvestModel,
+  SourcePostFollowUpCaptureModel,
   SourceOverviewModel,
   SourceStageSummaryModel,
   SourceSummaryModel,
@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 /** A run of a stage, `minutesAgo` before the pinned clock. */
-function runOf(status: string, minutesAgo: number, reason?: string): SourceHarvestModel {
+function runOf(status: string, minutesAgo: number, reason?: string): SourcePostFollowUpCaptureModel {
   return {
     runId: `run-${status}-${minutesAgo}`,
     pipelineId: 'concerts',
     at: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
-    status: status as SourceHarvestModel['status'],
+    status: status as SourcePostFollowUpCaptureModel['status'],
     ...(reason ? { reason } : {}),
     newPosts: 4,
     found: 23,
@@ -56,7 +56,7 @@ function sectionOf(pipelineId: string, ...stages: SourceStageSummaryModel[]): So
     pipelineId,
     name: pipelineId,
     subscribers: 0,
-    stages: (['discover', 'harvest', 'process'] as const).map(
+    stages: (['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const).map(
       (kind) => stages.find((stage) => stage.kind === kind) ?? quiet(kind),
     ),
   };
@@ -67,12 +67,12 @@ const sectionLabel = (id: string) => labels[id] ?? id;
 
 describe('attention', () => {
   const attention: SourceAttentionModel[] = [
-    { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'harvest', count: 12 },
+    { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 12 },
     {
       kind: 'stageFailed',
       severity: 'danger',
       pipelineId: 'concerts',
-      stageKind: 'discover',
+      stageKind: 'postPreviewCapture',
       at: runOf('failed', 35).at,
       reason: 'rate_limited',
     },
@@ -83,7 +83,7 @@ describe('attention', () => {
       kind: 'backlog',
       severity: 'warning',
       pipelineId: 'expo',
-      stageKind: 'harvest',
+      stageKind: 'postFollowUpCapture',
       count: 4,
       at: runOf('failed', 5).at,
     },
@@ -91,7 +91,7 @@ describe('attention', () => {
       kind: 'stageFailed',
       severity: 'danger',
       pipelineId: 'theatre',
-      stageKind: 'process',
+      stageKind: 'postContentProcessing',
       at: runOf('failed', 10).at,
     },
   ];
@@ -101,19 +101,19 @@ describe('attention', () => {
       sectionOf(
         'concerts',
         {
-          kind: 'discover',
+          kind: 'postPreviewCapture',
           mode: 'scheduled',
           every: 'PT15M',
           overdue: false,
           lastRun: runOf('failed', 35, 'rate_limited'),
         },
         {
-          ...quiet('harvest'),
+          ...quiet('postFollowUpCapture'),
           pending: 12,
         },
       ),
-      { ...sectionOf('theatre', { ...quiet('process'), lastRun: runOf('failed', 10) }), name: 'Theatre' },
-      { ...sectionOf('expo', { ...quiet('harvest'), pending: 4 }), name: 'Expo' },
+      { ...sectionOf('theatre', { ...quiet('postContentProcessing'), lastRun: runOf('failed', 10) }), name: 'Theatre' },
+      { ...sectionOf('expo', { ...quiet('postFollowUpCapture'), pending: 4 }), name: 'Expo' },
     ],
     attention,
     days: [],
@@ -125,13 +125,13 @@ describe('attention', () => {
     expect(groups.map((group) => group.rows.map((row) => row.fact))).toEqual([
       [
         '3 failures in a row',
-        'The harvest worker is off on this server · queued runs wait',
+        'The SCFD worker is off on this server · queued runs wait',
         '1 run needs attention',
         'The host is paused · rate limited',
       ],
-      ['Process failed'],
-      ['Discover failed · rate limited', 'Harvest backlog · 12 waiting'],
-      ['Harvest backlog · 4 waiting'],
+      ['Post Content Processing failed'],
+      ['Post Preview Capture failed · rate limited', 'Post FollowUp Capture backlog · 12 waiting'],
+      ['Post FollowUp Capture backlog · 4 waiting'],
     ]);
     expect(groups.flatMap((group) => group.rows.map((row) => row.tab))).toEqual([
       'activity',
@@ -154,7 +154,7 @@ describe('attention', () => {
       ...summary,
       attention: [
         { kind: 'refusal', severity: 'danger', pipelineId: 'concerts', at: runOf('failed', 1).at, reason: 'challenge' },
-        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'harvest', count: 12 },
+        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 12 },
       ],
     };
     const groups = attentionGroups(named, { workerOff: false, sectionLabel });
@@ -174,7 +174,7 @@ describe('attention', () => {
     const workerOff = await mountOverview({ sourceId: 'anons', sections: [], attention: [], days: [] }, false);
     const rows = workerOff.get('[aria-label="Attention"]');
     expect(rows.find('[data-attention-healthy]').exists()).toBe(false);
-    expect(rows.get('[data-attention="workerOff"]').text()).toContain('The harvest worker is off');
+    expect(rows.get('[data-attention="workerOff"]').text()).toContain('The SCFD worker is off');
   });
 
   it('draws each row with its severity glyph, age and the tab that owns it, and opens Pipelines on the section', async () => {
@@ -204,7 +204,7 @@ describe('attention', () => {
     ]);
     const failed = concerts.get('[data-attention="stageFailed"]');
     expect(failed.get('svg[role="img"]').attributes('aria-label')).toBe('Problem');
-    expect(failed.text()).toContain('Discover failed · rate limited');
+    expect(failed.text()).toContain('Post Preview Capture failed · rate limited');
     expect(failed.text()).toContain('35 min');
     const link = failed.get('a');
     // A finger reaches 44px around the link; the row's 12px padding holds that reach.
@@ -245,7 +245,7 @@ describe('layout', () => {
     const theatre = wrapper.get('[data-overview-panel="categories"] [data-tile="https://anons.uz/theatre"]');
     expect(theatre.attributes('aria-pressed')).toBe('false');
     await theatre.trigger('click');
-    expect(session.setSectionHarvest).toHaveBeenCalledWith('anons', listed[1], true);
+    expect(session.setSectionCollecting).toHaveBeenCalledWith('anons', listed[1], true);
   });
 });
 
@@ -257,10 +257,16 @@ describe('reasons', () => {
     expect(distinctReasonWords('failed', 'rate_limited')).toBe('rate limited');
     expect(
       attentionFact(
-        { kind: 'stageFailed', severity: 'danger', pipelineId: 'concerts', stageKind: 'process', reason: 'failed' },
-        { stage: 'Process' },
+        {
+          kind: 'stageFailed',
+          severity: 'danger',
+          pipelineId: 'concerts',
+          stageKind: 'postContentProcessing',
+          reason: 'failed',
+        },
+        { stage: 'Post Content Processing' },
       ),
-    ).toBe('Process failed');
+    ).toBe('Post Content Processing failed');
   });
 });
 
@@ -275,7 +281,7 @@ describe('the summary read', () => {
     await wrapper.setProps({
       source: {
         ...source,
-        sections: [{ ...section, lastRun: { ...runOf('completed', 1), kind: 'discover' } }],
+        sections: [{ ...section, lastRun: { ...runOf('completed', 1), kind: 'postPreviewCapture' } }],
       },
     });
     await flushPromises();
@@ -306,7 +312,7 @@ describe('the summary read', () => {
 const section = {
   pipelineId: 'concerts',
   name: 'Anons · Concerts',
-  harvesting: false,
+  collecting: false,
   paused: false,
   posts: 0,
   subscribers: 0,
@@ -351,8 +357,8 @@ async function mountOverview(summary: SourceSummaryModel, worker?: boolean) {
     capabilityErrors: shallowRef({}),
     canCapture: () => true,
     sourceOf: () => undefined,
-    setSectionHarvest: vi.fn(async () => true),
-    setPipelineHarvest: vi.fn(async () => true),
+    setSectionCollecting: vi.fn(async () => true),
+    setPipelineCollecting: vi.fn(async () => true),
     navigation: ref({
       href: (place: { kind: string; id?: string; tab?: string }) => `/sources/${place.id}/${place.tab ?? ''}`,
       go: vi.fn(),

@@ -46,7 +46,7 @@ import type {
   RunAttemptModel,
 } from '../contracts/PipelineStagesModel';
 
-/** Reads and configures the standalone discovery, harvest and processing stages. */
+/** Reads and configures the standalone Post Preview Capture, Post FollowUp Capture and Post Content Processing stages. */
 export interface PipelineStagesClient {
   list(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly PipelineStageModel[], ApiFailure>>;
   save(
@@ -137,7 +137,7 @@ export interface ScfdClient extends RegistryClient {
     signal?: AbortSignal,
   ): Promise<Result<SubscriptionModel, ApiFailure>>;
   pull(id: string, cursor?: string, signal?: AbortSignal): Promise<Result<CursorPage<DeliveryEvent>, ApiFailure>>;
-  /** Reads every source of a container with its sections, last harvest, 14-day trend and health. */
+  /** Reads every source of a container with its sections, last collection, 14-day trend and health. */
   listSourceOverview(
     containerId: string,
     signal?: AbortSignal,
@@ -283,7 +283,18 @@ function sourceCapabilities(value: unknown): Result<SourceCapabilitiesModel, Api
     return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
   const row = value as Partial<SourceCapabilitiesModel>;
   const configuration = row.configuration;
-  const kinds = ['capture', 'discover', 'harvest', 'process', 'refresh', 'sweep', 'check', 'metrics', 'link', 'intake'];
+  const kinds = [
+    'capture',
+    'postPreviewCapture',
+    'postFollowUpCapture',
+    'postContentProcessing',
+    'refresh',
+    'sweep',
+    'check',
+    'metrics',
+    'link',
+    'intake',
+  ];
   return typeof row.sourceId === 'string' &&
     Array.isArray(row.workKinds) &&
     row.workKinds.every((kind) => kinds.includes(kind)) &&
@@ -416,7 +427,7 @@ function sourceSummary(value: unknown): Result<SourceSummaryModel, ApiFailure> {
   const summary = value as Partial<SourceSummaryModel> | null;
   const isObject = (item: unknown): item is Record<string, unknown> =>
     item !== null && typeof item === 'object' && !Array.isArray(item);
-  const stageKinds: readonly unknown[] = ['discover', 'harvest', 'process'];
+  const stageKinds: readonly unknown[] = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'];
   const valid =
     isObject(summary) &&
     typeof summary.sourceId === 'string' &&

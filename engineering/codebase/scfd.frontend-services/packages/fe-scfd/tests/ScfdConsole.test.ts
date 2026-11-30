@@ -31,7 +31,7 @@ import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
 import { statusWords } from '../src/admin/scfdConsole/SourceWords';
 
 const wrappers: ReturnType<typeof mount>[] = [];
-/** The fixture's harvests are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
+/** The fixture's collections are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
@@ -43,15 +43,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The adapter's sections of the fixture source: Fashion is harvested, Theatre and Concerts are not. */
+/** The adapter's sections of the fixture source: Fashion is collected, Theatre and Concerts are not. */
 const sections = [
   { label: 'Fashion', url: 'https://www.afisha.uz/ru/fashion' },
   { label: 'Theatre', url: 'https://www.afisha.uz/ru/theatre' },
   { label: 'Concerts', url: 'https://www.afisha.uz/ru/concerts' },
 ];
 
-/** Afisha.uz, harvested: its last harvest found 4 new of 23 and stopped at its page limit. */
-const harvested = {
+/** Afisha.uz, collected: its last collection found 4 new of 23 and stopped at its page limit. */
+const collected = {
   sourceId: 'source-1',
   name: 'Afisha.uz',
   family: 'site',
@@ -59,7 +59,7 @@ const harvested = {
   groupId: 'group-1',
   state: 'healthy',
   sourceState: 'active',
-  lastHarvest: {
+  lastPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
@@ -68,7 +68,7 @@ const harvested = {
     newPosts: 4,
     found: 23,
   },
-  lastSuccessfulHarvest: {
+  lastSuccessfulPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
@@ -77,7 +77,7 @@ const harvested = {
     newPosts: 4,
     found: 23,
   },
-  nextHarvestAt: '2026-11-10T14:12:00Z',
+  nextPostFollowUpCaptureAt: '2026-11-10T14:12:00Z',
   processedCount: 3,
   newPostsDaily: [0, 1, 0, 2, 0, 0, 3, 1, 0, 0, 1, 0, 2, 4],
   sections: [
@@ -85,7 +85,7 @@ const harvested = {
       pipelineId: 'pipeline-1',
       name: 'Afisha · Ocharo',
       url: 'https://www.afisha.uz/ru/fashion',
-      harvesting: true,
+      collecting: true,
       paused: false,
       captureEvery: 'PT6H',
       checkEvery: 'P1D',
@@ -108,7 +108,7 @@ const harvested = {
   health: { hostKey: 'www.afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
 };
 
-/** Afisha Telegram, never harvested. */
+/** Afisha Telegram, never collected. */
 const idle = {
   sourceId: 'source-2',
   name: 'Afisha Telegram',
@@ -122,7 +122,7 @@ const idle = {
   health: { hostKey: 't.me', minDelayMs: 5000, consecutiveFailures: 0 },
 };
 
-/** Afisha.uz's Overview summary: Fashion discovers every two hours and stopped at its page limit at 08:12. */
+/** Afisha.uz's Overview summary: Fashion runs Post Preview Capture every two hours and stopped at its page limit at 08:12. */
 const summary = {
   sourceId: 'source-1',
   sections: [
@@ -133,7 +133,7 @@ const summary = {
       subscribers: 1,
       stages: [
         {
-          kind: 'discover',
+          kind: 'postPreviewCapture',
           mode: 'scheduled',
           every: 'PT2H',
           nextDueAt: '2026-11-10T14:10:00Z',
@@ -148,8 +148,8 @@ const summary = {
             found: 23,
           },
         },
-        { kind: 'harvest', mode: 'onDemand', overdue: false, pending: 0 },
-        { kind: 'process', mode: 'onDemand', overdue: false },
+        { kind: 'postFollowUpCapture', mode: 'onDemand', overdue: false, pending: 0 },
+        { kind: 'postContentProcessing', mode: 'onDemand', overdue: false },
       ],
     },
   ],
@@ -164,7 +164,7 @@ const summary = {
  */
 function withSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[] = []): typeof globalThis.fetch {
   return async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+    const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
     if (method !== 'GET' || !/^\/api\/sources\/[^/]+\/runs$/.test(url.pathname)) return fetch(input, init);
     pages.push(url.searchParams);
@@ -205,7 +205,7 @@ function withSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[]
 function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; restrictIdle?: boolean } = {}) {
   return vi.fn(
     withSourceRuns(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
       const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
       const queryingPosts = url.pathname === '/api/sources/source-1/posts/query';
       const path = queryingPosts ? '/api/sources/source-1/posts' : url.pathname;
@@ -253,7 +253,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                 },
               ]
             : path === '/api/sources/overview'
-              ? [harvested, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
+              ? [collected, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
               : path === '/api/sources/groups'
                 ? [
                     { id: 'group-1', containerId: 'container-1', name: 'Afisha', description: 'Event listings.' },
@@ -528,10 +528,10 @@ describe('SCFD console session', () => {
 
     api.startRun = async () => unavailable;
     // The header's run control shows its failure inline, with no notice.
-    await wrapper.get('[data-source-strip] button[aria-label="Harvest now"]').trigger('click');
+    await wrapper.get('[data-source-strip] button[aria-label="Collect now"]').trigger('click');
     await flushPromises();
     expect(notices).not.toHaveBeenCalled();
-    await current.harvestNow('source-1');
+    await current.collectNow('source-1');
     await flushPromises();
     expect(notices).toHaveBeenCalledWith(
       expect.objectContaining({ tone: NoticeTone.Danger, title: 'The operation is unavailable.' }),
@@ -568,7 +568,7 @@ describe('pipeline activity', () => {
       id: 'current',
       containerId: 'container-1',
       pipelineId: 'pipeline-1',
-      kind: 'harvest',
+      kind: 'postFollowUpCapture',
       status: 'running',
       queuedAtUtc: startedAt,
       captured: 0,
@@ -594,24 +594,21 @@ describe('pipeline activity', () => {
       finished ? { ...current, status: 'completed', captured: 1, requests: 1, finishedAtUtc: finishedAt } : current;
     const runs = () => [...(includeFollowup ? [followup] : []), live(), past];
     const fetch: typeof globalThis.fetch = async (input, init) => {
-      const { pathname } = new URL(
-        input instanceof Request ? input.url : String(input),
-        'https://harvest.example.test',
-      );
+      const { pathname } = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
       const reply = (data: unknown) => Response.json({ data });
       if (pathname === '/api/runs') return reply(runs());
       if (pathname === '/api/pipelines/pipeline-1/stages') {
         const stages: PipelineStageModel[] = [
-          { kind: 'discover', available: true, options: { batchSize: 5 }, pending: 0, runs: [] },
+          { kind: 'postPreviewCapture', available: true, options: { batchSize: 5 }, pending: 0, runs: [] },
           {
-            kind: 'harvest',
+            kind: 'postFollowUpCapture',
             available: true,
             options: { batchSize: 20 },
             pending: 1,
             runs: runs(),
             operationKeys: ['fetch', 'parse-response', 'save-capture'],
           },
-          { kind: 'process', available: true, options: { batchSize: 20 }, runs: [] },
+          { kind: 'postContentProcessing', available: true, options: { batchSize: 20 }, runs: [] },
         ];
         return reply(stages);
       }
@@ -665,7 +662,7 @@ describe('pipeline activity', () => {
       panels: () =>
         h(PipelinePanel, {
           pipelineId: 'pipeline-1',
-          stage: 'harvest',
+          stage: 'postFollowUpCapture',
           tab: view.value,
           ...(pinned.value ? { runId: pinned.value } : {}),
         }),
@@ -722,23 +719,23 @@ describe('Sources gallery', () => {
     expect(wrapper.find('article[aria-label="Afisha Telegram"]').exists()).toBe(true);
   });
 
-  it('shows what the last harvest found on a harvested card, and no harvest yet on a never-harvested one', async () => {
+  it('shows what the last collection found on a collected card, and no collection yet on a never-collected one', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
       panels: () => h(SourcesGallery, { view: 'cards' }),
     });
     await flushPromises();
     const card = wrapper.get('article[aria-label="Afisha.uz"]');
-    expect(card.get('[data-pill="last-harvest"]').text()).toContain('3 h · 4 new');
-    expect(card.get('[data-pill="last-harvest"]').text()).toContain('partial');
-    expect(card.get('[data-pill="last-harvest"]').attributes('data-tone')).toBe('warning');
+    expect(card.get('[data-pill="last-collection"]').text()).toContain('3 h · 4 new');
+    expect(card.get('[data-pill="last-collection"]').text()).toContain('partial');
+    expect(card.get('[data-pill="last-collection"]').attributes('data-tone')).toBe('warning');
     expect(card.text()).not.toContain('next');
     expect(card.text()).toContain('idle');
     expect(card.text()).toContain('Website');
 
     const never = wrapper.get('article[aria-label="Afisha Telegram"]');
-    expect(never.get('[data-pill="last-harvest"]').text()).toBe('no harvest yet');
-    expect(never.get('[data-pill="last-harvest"]').attributes('data-tone')).toBe('dashed');
+    expect(never.get('[data-pill="last-collection"]').text()).toBe('no collection yet');
+    expect(never.get('[data-pill="last-collection"]').attributes('data-tone')).toBe('dashed');
     expect(never.get('[data-read-method]').attributes('data-read-method')).toBe('telegram');
   });
 
@@ -762,7 +759,7 @@ describe('Sources gallery', () => {
     await flushPromises();
     const tile = wrapper.get('article[aria-label="Afisha"]');
     expect(tile.text()).toContain('1 source');
-    expect(tile.get('[data-pill="group-harvest"]').text()).toBe('+4 new · partial');
+    expect(tile.get('[data-pill="group-collection"]').text()).toBe('+4 new · partial');
     expect(wrapper.findAll('section header')).toHaveLength(2);
   });
 
@@ -787,7 +784,7 @@ describe('source review behavior', () => {
   it('disables the master controls with an explanation on a host without source enablement', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
     vi.spyOn(api, 'listSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([{ ...harvested, sourceState: undefined } as SourceOverviewModel]),
+      ResultExtensions.ok([{ ...collected, sourceState: undefined } as SourceOverviewModel]),
     );
     const write = vi.spyOn(api, 'updateSource');
     const wrapper = mountConsole({
@@ -844,7 +841,7 @@ describe('source review behavior', () => {
     async (sourceState) => {
       const api = createScfdClient({ fetch: fixtureFetch() });
       vi.spyOn(api, 'listSourceOverview').mockResolvedValue(
-        ResultExtensions.ok([{ ...harvested, sourceState } as SourceOverviewModel]),
+        ResultExtensions.ok([{ ...collected, sourceState } as SourceOverviewModel]),
       );
       const write = vi.spyOn(api, 'updateSource');
       const wrapper = mountConsole({
@@ -873,14 +870,14 @@ describe('source review behavior', () => {
       const base = fixtureFetch();
       const read: string[] = [];
       const fetch: typeof globalThis.fetch = (input, init) => {
-        const { pathname } = new URL(String(input), 'https://harvest.example.test');
+        const { pathname } = new URL(String(input), 'https://scfd.example.test');
         if (pathname !== '/api/sources/source-1/summary') return base(input, init);
         read.push(pathname);
         return Promise.resolve(Response.json({ data: summary }));
       };
       const api = createScfdClient({ fetch });
       vi.spyOn(api, 'listSourceOverview').mockResolvedValue(
-        ResultExtensions.ok([{ ...harvested, sourceState: paused ? 'paused' : 'active' } as SourceOverviewModel]),
+        ResultExtensions.ok([{ ...collected, sourceState: paused ? 'paused' : 'active' } as SourceOverviewModel]),
       );
       const tab = shallowRef<'overview' | 'posts'>('posts');
       const wrapper = mountConsole({
@@ -944,7 +941,7 @@ describe('source review behavior', () => {
   it('shows source-load failure instead of an empty match list', async () => {
     const base = fixtureFetch();
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources'
+      new URL(String(input), 'https://scfd.example.test').pathname === '/api/sources'
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -972,11 +969,11 @@ describe('source review behavior', () => {
     expect(wrapper.find('[aria-label="Sections"]').exists()).toBe(pipelines);
   });
 
-  it('shows unavailable activity with retry instead of No harvests yet', async () => {
+  it('shows unavailable activity with retry instead of No collections yet', async () => {
     const base = fixtureFetch();
     let failing = true;
     const fetch: typeof globalThis.fetch = (input, init) =>
-      failing && new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/runs'
+      failing && new URL(String(input), 'https://scfd.example.test').pathname === '/api/sources/source-1/runs'
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -985,7 +982,7 @@ describe('source review behavior', () => {
     });
     await flushPromises();
     expect(wrapper.text()).toContain('Could not load activity');
-    expect(wrapper.text()).not.toContain('No harvests yet');
+    expect(wrapper.text()).not.toContain('No collections yet');
     expect(wrapper.find('table[aria-label="Runs"]').exists()).toBe(false);
     failing = false;
     await wrapper.get('button[aria-label="Refresh activity"]').trigger('click');
@@ -1003,7 +1000,7 @@ async function mountSettings(schedules: (capture: ScheduleModel) => ScheduleMode
   };
   pipelines[0]!.schedules = schedules(pipelines[0]!.schedules[0]!);
   const fetch: typeof globalThis.fetch = (input, init) =>
-    new URL(String(input), 'https://harvest.example.test').pathname === '/api/pipelines'
+    new URL(String(input), 'https://scfd.example.test').pathname === '/api/pipelines'
       ? Promise.resolve(Response.json({ data: pipelines }))
       : base(input, init);
   const wrapper = mountConsole({
@@ -1038,7 +1035,7 @@ describe('a source', () => {
     expect(wrapper.get('table[aria-label="Runs"]').text()).toContain('Fashion');
   });
 
-  it('turns a section on by creating its harvest from the section URL, never a typed one', async () => {
+  it('turns a section on by creating its collection from the section URL, never a typed one', async () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
@@ -1053,7 +1050,7 @@ describe('a source', () => {
     await flushPromises();
     const call = fetch.mock.calls.find(
       ([input, init]) =>
-        new URL(String(input), 'https://harvest.example.test').pathname === '/api/pipelines' && init?.method === 'POST',
+        new URL(String(input), 'https://scfd.example.test').pathname === '/api/pipelines' && init?.method === 'POST',
     );
     expect(call).toBeDefined();
     expect(JSON.parse(String(call![1]?.body))).toMatchObject({
@@ -1064,7 +1061,7 @@ describe('a source', () => {
     });
   });
 
-  it('keeps Settings and Harvest now away from a session that does not operate SCFD', async () => {
+  it('keeps Settings and Collect now away from a session that does not operate SCFD', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }), isOperator: false },
       panels: () => h(SourcePanel, { sourceId: 'source-1' }),
@@ -1077,33 +1074,33 @@ describe('a source', () => {
       'Pipelines',
       'Activity',
     ]);
-    expect(wrapper.find('[data-source-strip] button[aria-label="Harvest now"]').exists()).toBe(false);
+    expect(wrapper.find('[data-source-strip] button[aria-label="Collect now"]').exists()).toBe(false);
   });
 
-  it('queues one harvest for every harvested section', async () => {
+  it('queues one collection for every collected section', async () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
       panels: () => h(SourcePanel, { sourceId: 'source-1' }),
     });
     await flushPromises();
-    await wrapper.get('[data-source-strip] button[aria-label="Harvest now"]').trigger('click');
+    await wrapper.get('[data-source-strip] button[aria-label="Collect now"]').trigger('click');
     await flushPromises();
     const runs = fetch.mock.calls.filter(
       ([input, init]) =>
-        new URL(String(input), 'https://harvest.example.test').pathname === '/api/runs' && init?.method === 'POST',
+        new URL(String(input), 'https://scfd.example.test').pathname === '/api/runs' && init?.method === 'POST',
     );
     expect(runs.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
       { pipelineId: 'pipeline-1', kind: 'capture' },
     ]);
   });
 
-  it('shows compact harvest times and pauses or resumes the source from its top actions', async () => {
+  it('shows compact collection times and pauses or resumes the source from its top actions', async () => {
     const base = fixtureFetch();
     const result = (await (await base('/api/sources')).json()) as { data: { state: string }[] };
     const source = result.data[0]!;
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const { pathname } = new URL(String(input), 'https://harvest.example.test');
+      const { pathname } = new URL(String(input), 'https://scfd.example.test');
       if (pathname === '/api/sources/source-1' && init?.method === 'PUT') {
         const { paused } = JSON.parse(String(init?.body)) as { paused: boolean };
         source.state = paused ? 'paused' : 'active';
@@ -1111,7 +1108,7 @@ describe('a source', () => {
       }
       if (pathname === '/api/sources') return Response.json(result);
       if (pathname === '/api/sources/overview')
-        return Response.json({ data: [{ ...harvested, sourceState: source.state }, idle] });
+        return Response.json({ data: [{ ...collected, sourceState: source.state }, idle] });
       return base(input, init);
     });
     const wrapper = mountConsole({
@@ -1128,11 +1125,11 @@ describe('a source', () => {
     expect(next?.text()).toMatch(/2 h 12 min$/);
     last.element.parentElement!.dispatchEvent(new PointerEvent('pointerenter'));
     await vi.waitFor(() =>
-      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last successful harvest'),
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last successful collection'),
     );
     const lines = [...document.body.querySelectorAll('[role="tooltip"] span.block')];
     expect(lines.map((line) => line.textContent?.trim())).toEqual([
-      'Last successful harvest',
+      'Last successful collection',
       expect.stringMatching(/ · 4 new$/),
       'Pause source',
     ]);
@@ -1151,17 +1148,19 @@ describe('a source', () => {
     expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ paused: true }, { paused: false }]);
   });
 
-  it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now harvest does', async () => {
+  it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now collection does', async () => {
     for (const trigger of ['schedule', 'manual'] as const) {
       const base = fixtureFetch();
       const listed = (await (await base('/api/sources')).json()) as { data: { state: string }[] };
-      const running = { ...harvested.lastHarvest, runId: 'run-7', status: 'running', trigger };
+      const running = { ...collected.lastPostFollowUpCapture, runId: 'run-7', status: 'running', trigger };
       const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const { pathname } = new URL(String(input), 'https://harvest.example.test');
+        const { pathname } = new URL(String(input), 'https://scfd.example.test');
         if (pathname === '/api/sources/source-1' && init?.method === 'PUT')
           return Response.json({ data: { ...listed.data[0]!, state: 'paused' } });
         if (pathname === '/api/sources/overview')
-          return Response.json({ data: [{ ...harvested, state: 'harvesting', lastHarvest: running }, idle] });
+          return Response.json({
+            data: [{ ...collected, state: 'collecting', lastPostFollowUpCapture: running }, idle],
+          });
         return base(input, init);
       });
       const wrapper = mountConsole({
@@ -1183,7 +1182,7 @@ describe('a source', () => {
       } else {
         expect(reading.attributes('data-state')).toBe('disabled');
         expect(reading.element.parentElement!.getAttribute('aria-label')).toBe(
-          'Stop the run-now harvest before pausing this source',
+          'Stop the run-now collection before pausing this source',
         );
         expect(changes).toEqual([]);
       }
@@ -1192,49 +1191,49 @@ describe('a source', () => {
     }
   });
 
-  it('says a section is harvested by stages, and links it to its pipelines, when Discover or Harvest is on', async () => {
+  it('says a section is collected by stages, and links it to its pipelines, when Post Preview Capture or Post FollowUp Capture is on', async () => {
     const wrapper = await mountSettings((capture) => [
       { ...capture, enabled: false },
-      { ...capture, id: 'harvest', kind: 'harvest', stage: { batchSize: 5 } },
+      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5 } },
     ]);
     const staged = wrapper.get('a[href="/sources/source-1/pipelines"]');
-    expect(staged.text()).toBe('Harvested by stages');
+    expect(staged.text()).toBe('Collected by stages');
     const row = staged.element.closest('tr')!;
-    expect(row.querySelector('[aria-label^="How often"][aria-label$="is harvested"]')).toBeNull();
-    expect(row.querySelector('[aria-label="Harvest Fashion"]')).toBeNull();
+    expect(row.querySelector('[aria-label^="How often"][aria-label$="is collected"]')).toBeNull();
+    expect(row.querySelector('[aria-label="Collect Fashion"]')).toBeNull();
     expect(row.querySelector('[aria-label$="is checked for changes"]')).toBeTruthy();
   });
 
-  it('keeps the capture controls on a section whose Discover and Harvest stages are off', async () => {
+  it('keeps the capture controls on a section whose Post Preview Capture and Post FollowUp Capture stages are off', async () => {
     const wrapper = await mountSettings((capture) => [
       capture,
-      { ...capture, id: 'discover', kind: 'discover', stage: { batchSize: 5, disabled: true } },
-      { ...capture, id: 'harvest', kind: 'harvest', stage: { batchSize: 5, disabled: true } },
-      { ...capture, id: 'process', kind: 'process', stage: { batchSize: 5 } },
+      { ...capture, id: 'postPreviewCapture', kind: 'postPreviewCapture', stage: { batchSize: 5, disabled: true } },
+      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5, disabled: true } },
+      { ...capture, id: 'postContentProcessing', kind: 'postContentProcessing', stage: { batchSize: 5 } },
     ]);
-    expect(wrapper.text()).not.toContain('Harvested by stages');
+    expect(wrapper.text()).not.toContain('Collected by stages');
     expect(wrapper.find('a[href="/sources/source-1/pipelines"]').exists()).toBe(false);
-    expect(wrapper.find('[aria-label="Harvest Fashion"]').exists()).toBe(true);
-    expect(wrapper.find('[aria-label^="How often"][aria-label$="is harvested"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Collect Fashion"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label^="How often"][aria-label$="is collected"]').exists()).toBe(true);
   });
 
   it('runs a configured manual stage without requiring an automatic schedule', async () => {
     const base = fixtureFetch();
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const { pathname } = new URL(String(input), 'https://harvest.example.test');
+      const { pathname } = new URL(String(input), 'https://scfd.example.test');
       if (pathname === '/api/sources/overview')
         return Response.json({
           data: [
             {
-              ...harvested,
+              ...collected,
               state: 'idle',
               sourceState: 'active',
               permission: 'open',
-              nextHarvestAt: undefined,
-              sections: harvested.sections.map((section) => ({
+              nextPostFollowUpCaptureAt: undefined,
+              sections: collected.sections.map((section) => ({
                 ...section,
-                harvesting: false,
-                harvestKind: 'discover',
+                collecting: false,
+                postFollowUpCaptureKind: 'postPreviewCapture',
                 captureEvery: undefined,
               })),
             },
@@ -1248,14 +1247,14 @@ describe('a source', () => {
     });
     await flushPromises();
     expect(wrapper.get('header[aria-label="Source"]').text()).toContain('Manual');
-    const harvest = wrapper.get('[data-source-strip] button[aria-label="Harvest now"]');
-    expect(harvest.attributes('disabled')).toBeUndefined();
-    await harvest.trigger('click');
+    const collect = wrapper.get('[data-source-strip] button[aria-label="Collect now"]');
+    expect(collect.attributes('disabled')).toBeUndefined();
+    await collect.trigger('click');
     await flushPromises();
     const run = fetch.mock.calls.find(
       ([input, init]) => String(input).endsWith('/api/runs') && init?.method === 'POST',
     );
-    expect(JSON.parse(String(run?.[1]?.body))).toEqual({ pipelineId: 'pipeline-1', kind: 'discover' });
+    expect(JSON.parse(String(run?.[1]?.body))).toEqual({ pipelineId: 'pipeline-1', kind: 'postPreviewCapture' });
   });
 
   it('shows an enabled stage schedule in the source header', async () => {
@@ -1266,7 +1265,7 @@ describe('a source', () => {
     pipelines[0]!.schedules.push(
       {
         id: 'off',
-        kind: 'discover',
+        kind: 'postPreviewCapture',
         mode: 'interval',
         enabled: false,
         timeZone: 'UTC',
@@ -1274,7 +1273,7 @@ describe('a source', () => {
       },
       {
         id: 'on',
-        kind: 'harvest',
+        kind: 'postFollowUpCapture',
         mode: 'interval',
         enabled: true,
         timeZone: 'UTC',
@@ -1282,7 +1281,7 @@ describe('a source', () => {
       },
     );
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://harvest.example.test').pathname === '/api/pipelines'
+      new URL(String(input), 'https://scfd.example.test').pathname === '/api/pipelines'
         ? Promise.resolve(Response.json({ data: pipelines }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -1307,7 +1306,7 @@ describe('a source', () => {
     expect(capture?.querySelector('time[datetime="2026-11-10T08:11:00Z"]')?.textContent).toBe('3 h');
     expect(page?.textContent).toContain('Revision 2');
     expect(page?.textContent).toContain('the place changed');
-    expect(page?.textContent).toContain('first harvest');
+    expect(page?.textContent).toContain('first collection');
   });
 });
 
@@ -1322,7 +1321,7 @@ describe('post page and cards', () => {
     return document.body.querySelector('[aria-label="Post"]')!;
   }
 
-  it('shows a post’s harvested images on its page, one large and the rest beside it', async () => {
+  it('shows a post’s collected images on its page, one large and the rest beside it', async () => {
     const page = await openPost('post-1');
     const images = [...page.querySelectorAll('[data-post-images] img')].map((image) => image.getAttribute('src'));
     expect(images).toEqual([
@@ -1345,8 +1344,7 @@ describe('post page and cards', () => {
     const base = fixtureFetch();
     const fetch: typeof globalThis.fetch = async (input, init) => {
       const response = await base(input, init);
-      const path = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test')
-        .pathname;
+      const path = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test').pathname;
       if (path !== '/api/sources/source-1/posts/query') return response;
       const body = (await response.json()) as { data: { items: { captureFlags?: string[] }[] } };
       body.data.items[0]!.captureFlags = [
@@ -1415,7 +1413,7 @@ describe('post page and cards', () => {
     const focusStops = several!.findAll('a[href],button:not([disabled]),[tabindex="0"]');
     expect(focusStops.map((el) => el.attributes('aria-label') ?? el.text())).toEqual([
       'Fashion Show Line 2026',
-      'Harvested 3 hours ago',
+      'Collected 3 hours ago',
       'Previous slide',
       'Next slide',
       'Open the original of Fashion Show Line 2026',
@@ -1446,8 +1444,7 @@ describe('post page and cards', () => {
     const base = fixtureFetch();
     const single = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await base(input, init);
-      const path = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test')
-        .pathname;
+      const path = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test').pathname;
       if (path !== '/api/sources/source-1/posts/query') return response;
       const body = (await response.json()) as { data: { items: { imageUrl?: string; imageUrls?: string[] }[] } };
       body.data.items[0]!.imageUrls = [body.data.items[0]!.imageUrl!];
@@ -1465,7 +1462,7 @@ describe('post page and cards', () => {
     expect(card!.find('[role="img"][aria-label="1 of 1"]').exists()).toBe(false);
   });
 
-  it('shows the harvest age on raw cards whose source lacks a publication date', async () => {
+  it('shows the collection age on raw cards whose source lacks a publication date', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'posts', view: 'cards' }),
@@ -1474,8 +1471,8 @@ describe('post page and cards', () => {
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
     expect(cards).toHaveLength(2);
     for (const card of cards) {
-      expect(card.findAll('[data-post-age]').map((pill) => pill.attributes('data-post-age'))).toEqual(['harvested']);
-      expect(card.get('[data-post-age="harvested"] svg').classes()).toContain('lucide-folder-down-icon');
+      expect(card.findAll('[data-post-age]').map((pill) => pill.attributes('data-post-age'))).toEqual(['collected']);
+      expect(card.get('[data-post-age="collected"] svg').classes()).toContain('lucide-folder-down-icon');
     }
     expect(cards[0]!.text()).not.toContain('21 Nov 2099');
   });
@@ -1522,7 +1519,7 @@ describe('post page and cards', () => {
     expect(wrapper.get('[data-filter-summary-count]').text()).toContain('1 of 2');
   });
 
-  it('orders the posts by the Posted, Harvested and Deleted pills, and keeps the type filter across a sort change', async () => {
+  it('orders the posts by the Posted, Collected and Deleted pills, and keeps the type filter across a sort change', async () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
@@ -1537,7 +1534,7 @@ describe('post page and cards', () => {
     const sorts = wrapper.get('[role="group"][aria-label="Sort posts"]');
     expect(sorts.findAll('[data-filter-option]').map((pill) => pill.text())).toEqual([
       'Posted',
-      'Harvested',
+      'Collected',
       'Deleted',
     ]);
     await wrapper.get('[data-filter-option="event"]').trigger('click');
@@ -1545,9 +1542,9 @@ describe('post page and cards', () => {
     await sorts.get('[data-filter-option="deleted"]').trigger('click');
     await flushPromises();
     expect(queries().at(-1)).toMatchObject({ sort: 'deleted', filters: { type: ['event'] } });
-    await sorts.get('[data-filter-option="harvested"]').trigger('click');
+    await sorts.get('[data-filter-option="collected"]').trigger('click');
     await flushPromises();
-    expect(queries().at(-1)).toMatchObject({ sort: 'harvested', filters: { type: ['event'] } });
+    expect(queries().at(-1)).toMatchObject({ sort: 'collected', filters: { type: ['event'] } });
   });
 
   it('starts continuation after Show more and keeps the page through an unchanged workspace refresh', async () => {
@@ -1568,7 +1565,7 @@ describe('post page and cards', () => {
         data: { ...payload.data, matched: 34, total: 34, items, nextCursor: query.cursor ? null : 'next-page' },
       });
     };
-    const source = shallowRef(harvested as SourceOverviewModel);
+    const source = shallowRef(collected as SourceOverviewModel);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
       panels: () => h(SourcePostsTab, { source: source.value, view: 'cards' }),
@@ -1634,8 +1631,8 @@ describe('access and home', () => {
       panels: () => h(AccessPanel),
     });
     await flushPromises();
-    expect(wrapper.get('[aria-label="Allowed"]').text()).toContain('Read harvested posts');
-    expect(wrapper.get('[aria-label="Not allowed"]').text()).toContain('Start and cancel harvests');
+    expect(wrapper.get('[aria-label="Allowed"]').text()).toContain('Read collected posts');
+    expect(wrapper.get('[aria-label="Not allowed"]').text()).toContain('Start and cancel collections');
     expect(wrapper.text()).not.toMatch(/\w+:(read|run|manage)/);
     expect(wrapper.text().toLowerCase()).not.toContain('container');
     expect(wrapper.text().toLowerCase()).not.toContain('tenant');
@@ -1648,9 +1645,9 @@ describe('access and home', () => {
     });
     await flushPromises();
     const health = wrapper.get('[aria-label="Health"]');
-    expect(health.text()).toContain('Failed harvests');
+    expect(health.text()).toContain('Failed collections');
     expect(health.text()).toContain('Delivery lag');
-    expect(wrapper.get('[aria-label="Latest harvests"]').text()).toContain('Afisha.uz · Fashion');
+    expect(wrapper.get('[aria-label="Latest collections"]').text()).toContain('Afisha.uz · Fashion');
   });
 
   it('keeps the home cards inside a phone-width column', async () => {
@@ -1659,15 +1656,15 @@ describe('access and home', () => {
       panels: () => h(HomePanel),
     });
     await flushPromises();
-    const columns = wrapper.get('[aria-label="Latest harvests"]').element.closest('.grid');
-    // One shrinkable column below the wide layout, so a long harvest name truncates rather than widening the card.
+    const columns = wrapper.get('[aria-label="Latest collections"]').element.closest('.grid');
+    // One shrinkable column below the wide layout, so a long collection name truncates rather than widening the card.
     expect(columns?.classList.contains('grid-cols-[minmax(0,1fr)]')).toBe(true);
   });
 
   it('lets the workspace switch shrink in a narrow top bar', async () => {
     const pools = fixtureFetch();
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
       return url.pathname === '/api/containers'
         ? Response.json({
             data: [
@@ -1708,7 +1705,7 @@ function runOf(id: string, status: RunModel['status'], completionReason?: string
 function fetchWithRuns(runs: RunModel[], pages: URLSearchParams[] = []) {
   const base = fixtureFetch();
   const fetch: typeof globalThis.fetch = (input, init) =>
-    new URL(String(input), 'https://harvest.example.test').pathname === '/api/runs'
+    new URL(String(input), 'https://scfd.example.test').pathname === '/api/runs'
       ? Promise.resolve(Response.json({ data: runs }))
       : base(input, init);
   return withSourceRuns(fetch, pages);
@@ -1720,7 +1717,7 @@ function healthValue(wrapper: ReturnType<typeof mount>, label: string) {
   return card?.get('h3').text();
 }
 
-/** Afisha's five-page harvests end `partial` at their limit every time; only the other endings need attention. */
+/** Afisha's five-page collections end `partial` at their limit every time; only the other endings need attention. */
 const mixedRuns = [
   runOf('run-failed', 'failed', 'source_outcome'),
   runOf('run-challenge', 'partial', 'source_outcome'),
@@ -1788,7 +1785,7 @@ describe('runs that need attention', () => {
       panels: () => h(HomePanel),
     });
     await flushPromises();
-    expect(healthValue(wrapper, 'Failed harvests')).toBe('4');
+    expect(healthValue(wrapper, 'Failed collections')).toBe('4');
     expect(wrapper.get('[aria-label="Health"]').text()).toContain('not page or item limits');
   });
 
@@ -1802,7 +1799,7 @@ describe('runs that need attention', () => {
       panels: () => h(HomePanel),
     });
     await flushPromises();
-    expect(healthValue(wrapper, 'Failed harvests')).toBe('0');
+    expect(healthValue(wrapper, 'Failed collections')).toBe('0');
   });
 
   it('shows a stand-in on the Activity chips until the server counts land, then upserts a changed run', async () => {
@@ -1812,7 +1809,7 @@ describe('runs that need attention', () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const fetch: typeof globalThis.fetch = async (input, init) => {
-      if (new URL(String(input), 'https://harvest.example.test').pathname === '/api/sources/source-1/runs') await held;
+      if (new URL(String(input), 'https://scfd.example.test').pathname === '/api/sources/source-1/runs') await held;
       return served(input, init);
     };
     let session!: ScfdConsole;
@@ -1902,7 +1899,7 @@ describe('stopping a source', () => {
     const runs = [runOf('run-a', 'running'), runOf('run-b', 'queued'), runOf('run-c', 'completed', 'exhausted')];
     const cancelled: string[] = [];
     const fetch: typeof globalThis.fetch = (input, init) => {
-      const url = new URL(String(input), 'https://harvest.example.test');
+      const url = new URL(String(input), 'https://scfd.example.test');
       const cancel = /^\/api\/runs\/([^/]+)\/cancel$/.exec(url.pathname);
       if (cancel && init?.method === 'POST') {
         const id = decodeURIComponent(cancel[1]!);
@@ -1936,7 +1933,7 @@ describe('quiet actions and watched runs', () => {
     let listed: RunModel[] = [];
     const base = fetchWithRuns([]);
     const fetch: typeof globalThis.fetch = (input, init) => {
-      const url = new URL(String(input), 'https://harvest.example.test');
+      const url = new URL(String(input), 'https://scfd.example.test');
       if (url.pathname === '/api/runs' && init?.method === 'POST')
         return Promise.resolve(
           options.refuse
@@ -1967,25 +1964,25 @@ describe('quiet actions and watched runs', () => {
   it('sends no success notice and no failure notice for a quiet action', async () => {
     const { notices, session } = mountWatched();
     await flushPromises();
-    expect(await session().harvestNow('source-1', { quiet: true })).toBe(true);
+    expect(await session().collectNow('source-1', { quiet: true })).toBe(true);
     await flushPromises();
     expect(notices).not.toHaveBeenCalled();
     expect(session().notice.value).toBeNull();
 
     const refused = mountWatched({ refuse: true });
     await flushPromises();
-    expect(await refused.session().harvestNow('source-1', { quiet: true })).toBe(false);
+    expect(await refused.session().collectNow('source-1', { quiet: true })).toBe(false);
     await flushPromises();
     expect(refused.notices).not.toHaveBeenCalled();
     expect(refused.session().failure.value).toBeNull();
-    expect(await refused.session().harvestNow('source-1')).toBe(false);
+    expect(await refused.session().collectNow('source-1')).toBe(false);
     expect(refused.notices).toHaveBeenCalledWith(expect.objectContaining({ tone: NoticeTone.Danger }));
   });
 
   it('reports a started run that later fails once, by the source name', async () => {
     const { notices, session, list } = mountWatched();
     await flushPromises();
-    await session().harvestNow('source-1', { quiet: true });
+    await session().collectNow('source-1', { quiet: true });
     list([runOf('run-new', 'running')]);
     await session().refresh();
     expect(notices).not.toHaveBeenCalled();
@@ -1997,7 +1994,7 @@ describe('quiet actions and watched runs', () => {
     expect(notices).toHaveBeenCalledWith(
       expect.objectContaining({
         tone: NoticeTone.Danger,
-        title: 'Afisha.uz harvest failed',
+        title: 'Afisha.uz collection failed',
         description: 'The site refused the request.',
       }),
     );
@@ -2007,7 +2004,7 @@ describe('quiet actions and watched runs', () => {
     for (const status of ['cancelled', 'completed'] as const) {
       const { notices, session, list } = mountWatched();
       await flushPromises();
-      await session().harvestNow('source-1', { quiet: true });
+      await session().collectNow('source-1', { quiet: true });
       list([runOf('run-new', status)]);
       await session().refresh();
       list([runOf('run-new', 'failed')]);

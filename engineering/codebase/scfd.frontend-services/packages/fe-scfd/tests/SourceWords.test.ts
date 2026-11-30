@@ -5,18 +5,18 @@ import {
   eventDatesOf,
   changedWords,
   checkChoiceOf,
-  harvestTimesText,
+  postFollowUpCaptureTimesText,
   intervalWords,
-  lastHarvestNote,
-  lastHarvestText,
-  nextHarvestWords,
+  lastPostFollowUpCaptureNote,
+  lastPostFollowUpCaptureText,
+  nextPostFollowUpCaptureWords,
   paceWords,
   runFoundWords,
   runProblem,
   siteUrlOf,
   timingOf,
 } from '../src/admin/scfdConsole/SourceWords';
-import type { RunModel, SourceHarvestModel } from '../src/contracts';
+import type { RunModel, SourcePostFollowUpCaptureModel } from '../src/contracts';
 
 const run = (change: Partial<RunModel>): RunModel => ({
   id: 'r',
@@ -62,7 +62,7 @@ describe('source words', () => {
     );
     expect(runFoundWords(run({ kind: 'refresh', captured: 1, unchanged: 0 }))).toBe('1 post changed');
     expect(runFoundWords(run({ newPosts: 2 }))).toBe('2 new of 23 found · 2 updated');
-    expect(runFoundWords(run({ status: 'failed', captured: 0, discovered: 0 }))).toBe('nothing harvested');
+    expect(runFoundWords(run({ status: 'failed', captured: 0, discovered: 0 }))).toBe('nothing collected');
   });
 
   it('reads schedules, paces and revisions in words', () => {
@@ -73,29 +73,29 @@ describe('source words', () => {
     expect(checkChoiceOf('P1D')).toBe('daily');
     expect(checkChoiceOf(undefined)).toBe('off');
     expect(paceWords(5000)).toBe('a page every 5 s');
-    expect(changedWords(['created'])).toBe('first harvest');
+    expect(changedWords(['created'])).toBe('first collection');
     expect(changedWords(['location', 'dates'])).toBe('the place and the dates changed');
   });
 
-  it('writes the harvest line and pill of a never-harvested source', () => {
-    expect(harvestTimesText({})).toBe('never harvested');
-    expect(lastHarvestText(undefined)).toBe('no harvest yet');
+  it('writes the collection line and pill of a never-collected source', () => {
+    expect(postFollowUpCaptureTimesText({})).toBe('never collected');
+    expect(lastPostFollowUpCaptureText(undefined)).toBe('no collection yet');
   });
 
-  it('rounds a harvest countdown up to a minute and marks a due harvest', () => {
+  it('rounds a collection countdown up to a minute and marks a due collection', () => {
     const now = new Date('2026-11-12T12:00:00Z');
-    expect(nextHarvestWords('2026-11-12T12:09:20Z', now)).toBe('Next harvest in 10 min');
-    expect(nextHarvestWords('2026-11-12T13:20:00Z', now)).toBe('Next harvest in 1 hour 20 min');
-    expect(nextHarvestWords('2026-11-12T12:00:00Z', now)).toBe('Next harvest due');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T12:09:20Z', now)).toBe('Next collection in 10 min');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T13:20:00Z', now)).toBe('Next collection in 1 hour 20 min');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T12:00:00Z', now)).toBe('Next collection due');
   });
 
   it('says how late a passed run is in the compact words, from a minute on, in the attention rows age', () => {
     const now = new Date('2026-11-12T12:00:00Z');
-    expect(nextHarvestWords('2026-11-12T12:05:00Z', now, true)).toBe('5 min');
-    expect(nextHarvestWords('2026-11-12T11:59:30Z', now, true)).toBe('due');
-    expect(nextHarvestWords('2026-11-12T11:56:00Z', now, true)).toBe('due · 4 min late');
-    expect(nextHarvestWords('2026-11-12T09:00:00Z', now, true)).toBe('due · 3 h late');
-    expect(nextHarvestWords('2026-11-09T12:00:00Z', now, true)).toBe('due · 3 d late');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T12:05:00Z', now, true)).toBe('5 min');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T11:59:30Z', now, true)).toBe('due');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T11:56:00Z', now, true)).toBe('due · 4 min late');
+    expect(nextPostFollowUpCaptureWords('2026-11-12T09:00:00Z', now, true)).toBe('due · 3 h late');
+    expect(nextPostFollowUpCaptureWords('2026-11-09T12:00:00Z', now, true)).toBe('due · 3 d late');
   });
 
   it('counts how long ago something happened, rounding down', () => {
@@ -123,9 +123,9 @@ describe('source words', () => {
     expect(timingOf('2026-10-01', undefined, now)).toBeUndefined();
   });
 
-  it('writes the last-harvest pill as one short line, the icon standing for "last harvest" and the tint for a partial one', () => {
+  it('writes the last-collection pill as one short line, the icon standing for "last collection" and the tint for a partial one', () => {
     const now = new Date('2026-11-12T12:00:00Z');
-    const harvest = (change: Partial<SourceHarvestModel>): SourceHarvestModel => ({
+    const collection = (change: Partial<SourcePostFollowUpCaptureModel>): SourcePostFollowUpCaptureModel => ({
       runId: 'r',
       pipelineId: 'p',
       at: '2026-11-12T08:12:00Z',
@@ -134,16 +134,20 @@ describe('source words', () => {
       found: 23,
       ...change,
     });
-    expect(lastHarvestText(harvest({}), now)).toBe('3 hours ago · +4 new · 23 found');
-    expect(lastHarvestText(harvest({ status: 'partial', newPosts: 0 }), now)).toBe(
+    expect(lastPostFollowUpCaptureText(collection({}), now)).toBe('3 hours ago · +4 new · 23 found');
+    expect(lastPostFollowUpCaptureText(collection({ status: 'partial', newPosts: 0 }), now)).toBe(
       '3 hours ago · 0 new · 23 found · partial',
     );
-    expect(lastHarvestText(harvest({ status: 'failed' }), now)).toBe('3 hours ago · +4 new · 23 found · failed');
-    expect(lastHarvestNote(harvest({ status: 'partial', reason: 'page_limit' }))).toBe('partial · page limit');
-    expect(lastHarvestNote(harvest({}))).toBe('');
-    expect(lastHarvestNote(harvest({ status: 'cancelled', reason: 'Cancelled' }))).toBe('cancelled');
-    expect(lastHarvestNote(harvest({ status: 'failed', reason: 'timeout' }))).toBe('failed · timeout');
-    expect(lastHarvestText(harvest({ status: 'running' }), now)).toBe('harvesting now');
+    expect(lastPostFollowUpCaptureText(collection({ status: 'failed' }), now)).toBe(
+      '3 hours ago · +4 new · 23 found · failed',
+    );
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'partial', reason: 'page_limit' }))).toBe(
+      'partial · page limit',
+    );
+    expect(lastPostFollowUpCaptureNote(collection({}))).toBe('');
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'cancelled', reason: 'Cancelled' }))).toBe('cancelled');
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'failed', reason: 'timeout' }))).toBe('failed · timeout');
+    expect(lastPostFollowUpCaptureText(collection({ status: 'running' }), now)).toBe('collecting now');
   });
 
   it('counts the same age without the word ago, for a label with its own icon', () => {

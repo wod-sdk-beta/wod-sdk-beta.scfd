@@ -31,7 +31,7 @@ function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
 const RemovedPages = ['runs', 'posts', 'subscriptions', 'hosts'];
 
 const PipelinePath = 'pipelines/:id';
-const StagePath = `${PipelinePath}/stages/:stage(discover|harvest|process)`;
+const StagePath = `${PipelinePath}/stages/:stage(postPreviewCapture|postFollowUpCapture|postContentProcessing)`;
 
 function pipelinePage(path: string, id: string, title: string, tab: PipelineTab = 'overview') {
   return {
@@ -60,7 +60,7 @@ export const routes: RouteConfig = [
       {
         index: true,
         id: 'home',
-        handle: { title: 'Home', description: 'How the open workspace is doing: harvests, failures and delivery.' },
+        handle: { title: 'Home', description: 'How the open workspace is doing: collections, failures and delivery.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/HomePage.vue')),
       },
       {

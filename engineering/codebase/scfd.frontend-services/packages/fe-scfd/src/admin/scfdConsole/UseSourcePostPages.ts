@@ -90,7 +90,7 @@ function connectionOf(client: object | null) {
 /**
  * A source's posts through `useLoadMore`: search (250 ms debounce), the general multi-value filters and the sort select
  * the collection, and a change resets it. Browsing is remembered per source when a post or another tab opens and comes back on return; the
- * head refreshes on that return, on tab focus and when the source's last harvest changes — never on a timer.
+ * head refreshes on that return, on tab focus and when the source's last collection changes — never on a timer.
  */
 export function useSourcePostPages(
   source: () => SourceOverviewModel,
@@ -236,13 +236,13 @@ export function useSourcePostPages(
     },
     { flush: 'sync' },
   );
-  // Until run events arrive over SignalR, a new or finished run refreshes the head: the source's last harvest, or any
-  // section's last run of any kind, so a finished process run refreshes the Processed tab too. The section key is one
+  // Until run events arrive over SignalR, a new or finished run refreshes the head: the source's last collection, or any
+  // section's last run of any kind, so a finished Post Content Processing run refreshes the Processed tab too. The section key is one
   // string, since a new array on each overview poll would fire every time.
   watch(
     [
-      () => source().lastHarvest?.runId,
-      () => source().lastHarvest?.status,
+      () => source().lastPostFollowUpCapture?.runId,
+      () => source().lastPostFollowUpCapture?.status,
       () =>
         source()
           .sections.map((section) => `${section.lastRun?.runId ?? ''}:${section.lastRun?.status ?? ''}`)

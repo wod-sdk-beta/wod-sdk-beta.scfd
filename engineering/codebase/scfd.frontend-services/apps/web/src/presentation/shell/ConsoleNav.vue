@@ -3,7 +3,14 @@ import { computed, shallowRef, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { OtherGroupKey, SourceIcon, groupElementId, groupLabel, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import {
+  OtherGroupKey,
+  SourceIcon,
+  WorkLabels,
+  groupElementId,
+  groupLabel,
+  useScfdConsole,
+} from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
@@ -33,7 +40,7 @@ watchEffect(() => {
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
-        stage === 'discover' || stage === 'harvest' || stage === 'process'
+        stage === 'postPreviewCapture' || stage === 'postFollowUpCapture' || stage === 'postContentProcessing'
           ? { pipelineId: id, kind: stage }
           : undefined;
     }
@@ -52,7 +59,7 @@ const trail = computed(() => {
   const pipelineId = focused?.sourceId === id ? focused.id : source.sections[0]?.pipelineId;
   const stage = focusedStage.value?.pipelineId === pipelineId ? focusedStage.value?.kind : undefined;
   const section = pipelineId ? session.sectionLabel(pipelineId) : '';
-  const stageLabel = stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : undefined;
+  const stageLabel = stage ? WorkLabels[stage] : undefined;
   return {
     id,
     source,

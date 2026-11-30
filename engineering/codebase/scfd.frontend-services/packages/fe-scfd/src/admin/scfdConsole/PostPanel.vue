@@ -6,7 +6,7 @@ import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import ListingOfferPanel from './ListingOfferPanel.vue';
 import ListingPostFacts from './ListingPostFacts.vue';
 import { listingOf, placeOfListing } from './ListingWords';
@@ -221,7 +221,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
         </div>
       </header>
       <p v-if="gone" class="rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground">
-        Removed from the source: its last check found no live link. SCFD keeps the post as it was harvested.
+        Removed from the source: its last check found no live link. SCFD keeps the post as it was collected.
       </p>
 
       <!--
@@ -256,7 +256,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.label">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
-                  <HarvestPill
+                  <CollectionPill
                     tone="outline"
                     size="md"
                     v-bind="{ tabindex: 0 }"
@@ -264,7 +264,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
                   >
                     <span class="text-muted-foreground">{{ timestamp.label }}</span>
                     <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
-                  </HarvestPill>
+                  </CollectionPill>
                 </Tooltip>
                 <PostAgePill
                   v-if="timestamp.label === 'First seen' && updatedAt"
@@ -275,9 +275,9 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
               </template>
             </div>
             <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
-              <HarvestPill v-if="photoIssue" tone="warning">{{ photoIssue }}</HarvestPill>
-              <HarvestPill v-if="photoCopyFailed" tone="warning">photo copy failed</HarvestPill>
-              <HarvestPill v-if="phoneNeedsReveal" tone="warning">phone needs manual reveal</HarvestPill>
+              <CollectionPill v-if="photoIssue" tone="warning">{{ photoIssue }}</CollectionPill>
+              <CollectionPill v-if="photoCopyFailed" tone="warning">photo copy failed</CollectionPill>
+              <CollectionPill v-if="phoneNeedsReveal" tone="warning">phone needs manual reveal</CollectionPill>
               <a
                 v-if="phoneNeedsReveal && original && !gone"
                 :href="original"
@@ -301,7 +301,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
               </li>
             </ul>
             <p v-else class="mt-3 text-sm text-muted-foreground">
-              Revision {{ post?.revision }} · harvested before revisions were kept.
+              Revision {{ post?.revision }} · collected before revisions were kept.
             </p>
           </section>
         </aside>

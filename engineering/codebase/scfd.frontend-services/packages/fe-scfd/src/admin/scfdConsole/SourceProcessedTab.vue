@@ -24,7 +24,7 @@ import { sameFilters, withoutEmptyFilters } from './UseSourcePostPages';
 
 /**
  * What the AI passes made of a source's posts, one card per tagged post, under the shared `SourceFilterBar` the Posts
- * tab uses too: a search, type pills, the Posted · Harvested · Deleted sort, and the summary counting the matches
+ * tab uses too: a search, type pills, the Posted · Collected · Deleted sort, and the summary counting the matches
  * against every processed post (`12 of 88`), whose filters button opens the section, language and availability panel.
  * Pages load through `useLoadMore`, 30 to 90 cards at a time: the first page ends in `Show more`, and once pressed the
  * grid loads on by scroll. The tab reads again when it opens and when the browser tab regains focus; it never polls.

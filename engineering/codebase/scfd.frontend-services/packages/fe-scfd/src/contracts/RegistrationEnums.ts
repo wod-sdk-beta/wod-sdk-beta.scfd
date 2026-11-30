@@ -33,6 +33,15 @@ export type SourceState = 'active' | 'paused' | 'unavailable' | 'previewUnavaila
 export type PipelineState = 'proposed' | 'pendingApproval' | 'active' | 'paused' | 'archived';
 export type PipelinePauseReason = 'operator' | 'budgetHard' | 'permission' | 'idle';
 export type WorkKind =
-  'capture' | 'discover' | 'refresh' | 'sweep' | 'check' | 'metrics' | 'link' | 'intake' | 'harvest' | 'process';
+  | 'capture'
+  | 'postPreviewCapture'
+  | 'refresh'
+  | 'sweep'
+  | 'check'
+  | 'metrics'
+  | 'link'
+  | 'intake'
+  | 'postFollowUpCapture'
+  | 'postContentProcessing';
 export type ScheduleMode = 'manual' | 'interval' | 'cron' | 'adaptive';
 export type AiMode = 'off' | 'gaps' | 'full';

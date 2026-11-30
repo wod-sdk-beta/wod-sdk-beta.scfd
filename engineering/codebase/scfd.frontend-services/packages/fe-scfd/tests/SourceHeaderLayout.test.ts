@@ -50,7 +50,7 @@ function mountHeader({
     sourceOf: () => undefined,
     navigation: ref({ href: () => '/sources?group=group-1', go: vi.fn() }),
     setSourcePaused: vi.fn(async () => true),
-    harvestNow: vi.fn(async () => true),
+    collectNow: vi.fn(async () => true),
     stopSourceRuns: vi.fn(async () => true),
   };
   const wrapper = mount(SourceHeader, {
@@ -77,7 +77,7 @@ describe('source header layout', () => {
   it('draws no timing pills: the two controls carry the last and next runs, the type named in the state line', () => {
     const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
     expect(wrapper.find('[data-source-metadata]').exists()).toBe(false);
-    expect(wrapper.find('[aria-label="Harvest timing"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Collection timing"]').exists()).toBe(false);
     expect(wrapper.find('[data-tone]').exists()).toBe(false);
     expect(strip(wrapper).text()).not.toContain('Website');
     expect(wrapper.get('[data-source-state] .sr-only').text()).toBe('Website ·');
@@ -315,7 +315,7 @@ describe('source header controls', () => {
     expect(column.find('a').exists()).toBe(false);
 
     const controls = column.findAll('button');
-    expect(controls.map((control) => control.attributes('aria-label'))).toEqual(['Read Afisha.uz', 'Harvest now']);
+    expect(controls.map((control) => control.attributes('aria-label'))).toEqual(['Read Afisha.uz', 'Collect now']);
     for (const control of controls) {
       expect(control.classes()).toEqual(
         expect.arrayContaining(['h-[42px]', 'rounded-full', 'border', 'text-xs', 'font-semibold']),
@@ -400,18 +400,18 @@ describe('source header controls', () => {
     expect(session.setSourcePaused).not.toHaveBeenCalled();
   });
 
-  it('runs a harvest from the run control', async () => {
+  it('runs a collection from the run control', async () => {
     const { wrapper, session } = mountHeader({
       pipelines: [{ id: 'pipeline-1', sourceId: 'source-1', state: 'active', schedules: [] }],
-      shown: { sections: [{ paused: false, harvesting: true }] } as unknown as Partial<SourceOverviewModel>,
+      shown: { sections: [{ paused: false, collecting: true }] } as unknown as Partial<SourceOverviewModel>,
     });
-    const harvest = strip(wrapper).get('button[aria-label="Harvest now"]');
-    expect(harvest.attributes('disabled')).toBeUndefined();
-    await harvest.trigger('click');
-    expect(session.harvestNow).toHaveBeenCalledWith('source-1', { quiet: true });
+    const collect = strip(wrapper).get('button[aria-label="Collect now"]');
+    expect(collect.attributes('disabled')).toBeUndefined();
+    await collect.trigger('click');
+    expect(session.collectNow).toHaveBeenCalledWith('source-1', { quiet: true });
   });
 
-  it('draws the run control without an action for a source that cannot be harvested by hand', () => {
+  it('draws the run control without an action for a source that cannot be collected by hand', () => {
     const { wrapper } = mountHeader({ family: 'instagram' });
     expect(
       strip(wrapper)
@@ -421,7 +421,7 @@ describe('source header controls', () => {
     const run = strip(wrapper).get('[data-source-run]');
     expect(run.element.tagName).toBe('DIV');
     expect(run.attributes('aria-label')).toBeUndefined();
-    expect(wrapper.text()).not.toContain('Harvest now');
+    expect(wrapper.text()).not.toContain('Collect now');
     expect(wrapper.get('[data-source-home]').attributes('aria-label')).toBe('Open source');
   });
 

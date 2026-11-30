@@ -30,7 +30,7 @@ import { bindSourceFilterAddress } from './UseSourceFilterAddress';
 /**
  * The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query.
  *
- * Row: search · `type` pills · the sort pills (Posted · Harvested · Deleted) · the tab's `#actions` (Refresh) ·
+ * Row: search · `type` pills · the sort pills (Posted · Collected · Deleted) · the tab's `#actions` (Refresh) ·
  * FilterSummary. The summary's filters button opens the advanced panel under the row — `section` pills, a `language`
  * dropdown with pills inside, `availability` pills — and applied advanced values show as removable chips. Clear empties
  * the search and every filter; the sort stays. The search, filters and sort are kept in the address (`q`, `type`,
@@ -78,7 +78,7 @@ const facetLabels: Readonly<Record<SourcePostFilterKey, string>> = {
 const advancedKeys = ['section', 'language', 'availability'] as const;
 const sortItems: readonly { value: SourcePostSort; label: string; icon: GlyphName }[] = [
   { value: 'posted', label: 'Posted', icon: 'posted' },
-  { value: 'harvested', label: 'Harvested', icon: 'harvested' },
+  { value: 'collected', label: 'Collected', icon: 'collected' },
   { value: 'deleted', label: 'Deleted', icon: 'deleted' },
 ];
 

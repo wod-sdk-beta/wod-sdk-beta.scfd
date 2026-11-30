@@ -4,7 +4,11 @@ import { WorkLabels } from './PipelineActivity';
 import { attentionFact, OverviewWords } from './SourceWords';
 
 /** The three stages a section runs, in the order a day's runs are counted and named. */
-export const SummaryStageKinds: readonly PipelineStageKind[] = ['discover', 'harvest', 'process'];
+export const SummaryStageKinds: readonly PipelineStageKind[] = [
+  'postPreviewCapture',
+  'postFollowUpCapture',
+  'postContentProcessing',
+];
 
 /** What an attention row is about: a server problem, or the session's worker being off. */
 export type AttentionRowKind = SourceAttentionKind | 'workerOff';

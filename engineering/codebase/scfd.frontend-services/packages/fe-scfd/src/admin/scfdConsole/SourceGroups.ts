@@ -70,12 +70,14 @@ export function groupFamiliesOf(sources: readonly SourceOverviewModel[]) {
 /** The latest outcomes to surface beside a group's new post count, in priority order. @internal */
 const GroupStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'running', 'queued'] as const;
 
-/** A group's harvest count and latest outcome. */
-export function groupHarvestPill(sources: readonly SourceOverviewModel[]): { text: string; tone: PillTone } {
-  const harvested = sources.flatMap((source) => (source.lastHarvest ? [source.lastHarvest] : []));
-  if (!harvested.length) return { text: 'no harvest yet', tone: 'dashed' };
-  const fresh = harvested.reduce((sum, harvest) => sum + harvest.newPosts, 0);
+/** A group's collection count and latest outcome. */
+export function groupCollectionPill(sources: readonly SourceOverviewModel[]): { text: string; tone: PillTone } {
+  const collected = sources.flatMap((source) =>
+    source.lastPostFollowUpCapture ? [source.lastPostFollowUpCapture] : [],
+  );
+  if (!collected.length) return { text: 'no collection yet', tone: 'dashed' };
+  const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
   const count = fresh ? `+${fresh} new` : 'nothing new';
-  const status = GroupStatuses.find((status) => harvested.some((harvest) => harvest.status === status));
+  const status = GroupStatuses.find((status) => collected.some((collection) => collection.status === status));
   return { text: status ? `${count} · ${statusWords(status)}` : count, tone: 'outline' };
 }

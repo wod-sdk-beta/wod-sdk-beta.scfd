@@ -13,7 +13,7 @@ export const Glyphs = {
   section: 'M4 7h6l2 2h8v10H4z',
   language: 'M4 5h9 M8.5 3v2 M6 5c.5 3 2.5 6 6 7.5 M12 5c-.5 3-2.5 6-6 7.5 M13 21l4-9 4 9 M14.5 18h5',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7.5V12l3 2',
-  harvested:
+  collected:
     'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z M12 10v6 M15 13l-3 3-3-3',
   posted: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M9 15h6 M12 18v-6',
   deleted:

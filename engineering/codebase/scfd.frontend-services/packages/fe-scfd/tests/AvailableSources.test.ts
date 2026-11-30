@@ -112,7 +112,7 @@ function service(catalog: CatalogSourceModel[] = [afisha, kultura, philharmonic,
     calls,
     catalog,
     fetch: vi.fn<typeof globalThis.fetch>(async (input, init) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
       const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, path: url.pathname, ...(body !== undefined ? { body } : {}) });

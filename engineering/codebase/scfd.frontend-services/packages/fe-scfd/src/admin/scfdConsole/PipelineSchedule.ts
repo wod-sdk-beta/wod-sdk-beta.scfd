@@ -111,22 +111,22 @@ export function autoOffWords(autoOff: PipelineAutoOffModel) {
   };
 }
 
-export function postBatchLimit(kind: 'harvest' | 'process', model?: string) {
-  if (kind === 'harvest') return 500;
+export function postBatchLimit(kind: 'postFollowUpCapture' | 'postContentProcessing', model?: string) {
+  if (kind === 'postFollowUpCapture') return 500;
   return model?.trim() ? 20 : 100;
 }
 
-/** The shortest interval a schedule of a kind may run at, in seconds: 15 s for harvest, 5 minutes for every other kind. */
+/** The shortest interval a schedule of a kind may run at, in seconds: 15 s for Post FollowUp Capture, 5 minutes for every other kind. */
 export function minimumInterval(kind: ScheduleModel['kind']) {
-  return kind === 'harvest' ? 15 : 300;
+  return kind === 'postFollowUpCapture' ? 15 : 300;
 }
 
 /** The longest request gap a stage may set, in ms. */
 export const MaxGapMs = 60_000;
-/** The most parallel fetches a harvest stage may run. */
+/** The most parallel fetches a Post FollowUp Capture stage may run. */
 export const MaxParallel = 16;
 
-/** How a discover stage walks its catalog, in words. */
+/** How a Post Preview Capture stage walks its catalog, in words. */
 export function walkWords(walk?: DiscoveryWalk) {
   if (walk === 'full') return 'Whole catalog each run';
   if (walk === 'new') return 'Newest pages until a known page';
@@ -138,7 +138,7 @@ export function gapWords(gapMs?: number) {
   return gapMs === undefined ? 'Host pace' : `${gapMs} ms apart`;
 }
 
-/** The parallel fetches of a harvest stage, in words. */
+/** The parallel fetches of a Post FollowUp Capture stage, in words. */
 export function parallelWords(parallel: number) {
   return `${parallel} at once`;
 }

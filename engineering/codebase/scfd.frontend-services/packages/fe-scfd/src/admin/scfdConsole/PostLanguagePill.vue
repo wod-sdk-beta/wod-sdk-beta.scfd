@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { languageName } from './SourceSections';
 import type { PillTone } from './SourceWords';
@@ -14,7 +14,7 @@ const name = computed(() => languageName(props.language));
 
 <template>
   <Tooltip :content="name" :open-delay="200">
-    <HarvestPill
+    <CollectionPill
       :tone="props.tone"
       class="relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       :class="CoarseHitArea.After"
@@ -22,6 +22,6 @@ const name = computed(() => languageName(props.language));
     >
       <template #icon><PillIcon name="language" /></template>
       {{ (props.compact ? props.language : name).toLowerCase() }}
-    </HarvestPill>
+    </CollectionPill>
   </Tooltip>
 </template>

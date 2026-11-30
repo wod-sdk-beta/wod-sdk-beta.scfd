@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import { activeRun, needsAttention, runCounts, RunTones, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 import { clockOf, plural, statusWords } from './SourceWords';
@@ -13,7 +13,7 @@ const session = useScfdConsole();
 const search = ref('');
 const filter = ref<'all' | 'active' | 'attention'>('all');
 const canRead = computed(() => session.can('pipelines:read'));
-const workKinds = ['discover', 'harvest', 'process'] as const;
+const workKinds = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const;
 
 const pipelines = computed(() => {
   const byPipeline = new Map<string, RunModel[]>();
@@ -137,9 +137,9 @@ const visible = computed(() => {
               <td class="px-4 py-3 sm:px-5">
                 <div v-if="row.run" class="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span class="font-medium">{{ WorkLabels[row.run.kind] }}</span>
-                  <HarvestPill :tone="RunTones[row.run.status]">
+                  <CollectionPill :tone="RunTones[row.run.status]">
                     {{ statusWords(row.run.status) }}
-                  </HarvestPill>
+                  </CollectionPill>
                 </div>
                 <p v-if="row.run" class="mt-0.5 break-words text-xs text-muted-foreground">
                   {{ runCounts(row.run) }} · {{ clockOf(row.run.queuedAtUtc) }}

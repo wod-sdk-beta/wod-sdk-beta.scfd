@@ -2,8 +2,8 @@
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
-import LastHarvestPill from './LastHarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
+import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceMethodIcon from './SourceMethodIcon.vue';
@@ -12,7 +12,7 @@ import { readMethodOf } from './SourceWords';
 
 /**
  * A source at a glance, as Wheelhouse draws a product: how it is read, its name and state, one pill for the last
- * harvest — when it ran and what it found — and the 14-day chart of new posts at the bottom right. The whole card
+ * collection — when it ran and what it found — and the 14-day chart of new posts at the bottom right. The whole card
  * opens the source through its name's stretched link.
  */
 defineOptions({ name: 'SourceCard' });
@@ -34,9 +34,9 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
           {{ props.source.name }}
         </ConsoleLink>
       </Tooltip>
-      <HarvestPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
+      <CollectionPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
         {{ sourceStateLabel(props.source).toLowerCase() }}
-      </HarvestPill>
+      </CollectionPill>
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">
@@ -46,7 +46,10 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
       <span v-if="props.source.handle !== props.source.name" class="min-w-0 truncate">{{ props.source.handle }}</span>
     </div>
     <div class="mt-auto flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 pt-1">
-      <LastHarvestPill :harvest="props.source.lastHarvest" :source-id="props.source.sourceId" />
+      <LastPostFollowUpCapturePill
+        :collection="props.source.lastPostFollowUpCapture"
+        :source-id="props.source.sourceId"
+      />
       <span class="ms-auto flex min-w-12 max-w-36 flex-1 justify-end">
         <NewPostsBars :values="props.source.newPostsDaily" :max="props.trendMax" fill />
       </span>

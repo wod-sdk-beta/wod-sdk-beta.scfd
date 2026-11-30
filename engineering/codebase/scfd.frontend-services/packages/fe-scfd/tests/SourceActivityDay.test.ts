@@ -39,8 +39,13 @@ const summary: SourceSummaryModel = {
   sections: [],
   attention: [],
   days: [
-    { day: '2026-11-20', runs: { discover: 3, harvest: 5, process: 10 }, failed: 1, newPosts: 40 },
-    { day: '2026-11-27', runs: { discover: 2 }, failed: 0, newPosts: 4 },
+    {
+      day: '2026-11-20',
+      runs: { postPreviewCapture: 3, postFollowUpCapture: 5, postContentProcessing: 10 },
+      failed: 1,
+      newPosts: 40,
+    },
+    { day: '2026-11-27', runs: { postPreviewCapture: 2 }, failed: 0, newPosts: 4 },
   ],
 };
 
@@ -66,7 +71,7 @@ describe('the Overview’s activity grid', () => {
     expect(heading.find('a').exists()).toBe(false);
     expect(heading.find('svg').exists()).toBe(false);
     expect(grid.get('[data-date="2026-11-20"]').attributes('aria-label')).toBe(
-      '20 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new',
+      '20 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new',
     );
     expect(grid.find('[data-date="2026-11-20"] [data-mark="cross"]').exists()).toBe(true);
     expect(grid.get('[data-date="2026-11-28"]').attributes('aria-current')).toBe('date');
@@ -100,13 +105,19 @@ describe('the Overview’s activity grid', () => {
     expect(shown.querySelector('p')?.textContent).toBe('20 Nov');
     const lines = [...shown.querySelectorAll('[data-activity-figure]')];
     expect(lines.map((line) => line.getAttribute('data-activity-figure'))).toEqual([
-      'discover',
-      'harvest',
-      'process',
+      'postPreviewCapture',
+      'postFollowUpCapture',
+      'postContentProcessing',
       'failed',
       'new',
     ]);
-    expect(lines.map(lineText)).toEqual(['3 discover', '5 harvest', '10 process', '1 failed', '+40 new']);
+    expect(lines.map(lineText)).toEqual([
+      '3 post preview capture',
+      '5 post followup capture',
+      '10 post content processing',
+      '1 failed',
+      '+40 new',
+    ]);
     expect(shown.querySelector('button')).toBeNull();
 
     day.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
@@ -124,7 +135,10 @@ describe('the Overview’s activity grid', () => {
     expect(go).not.toHaveBeenCalled();
     const shown = card()!;
     expect(shown.getAttribute('role')).toBe('dialog');
-    expect([...shown.querySelectorAll('[data-activity-figure]')].map(lineText)).toEqual(['2 discover', '+4 new']);
+    expect([...shown.querySelectorAll('[data-activity-figure]')].map(lineText)).toEqual([
+      '2 post preview capture',
+      '+4 new',
+    ]);
     const open = [...shown.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Open')!;
     open.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     await flushPromises();

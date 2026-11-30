@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf } from './PostGlyphs';
@@ -74,22 +74,22 @@ const tone = computed<PillTone>(() => props.tone ?? (props.onImage ? 'frost' : '
     class="flex min-h-6 min-w-0 items-center gap-1.5"
     :class="props.wrap ? 'flex-wrap' : 'flex-nowrap'"
   >
-    <HarvestPill v-if="kind" :tone="tone">
+    <CollectionPill v-if="kind" :tone="tone">
       <template #icon><PillIcon :name="kindGlyphOf(kind)" /></template>
       {{ kind.toLowerCase() }}
-    </HarvestPill>
-    <HarvestPill v-if="category" :tone="tone" shrinkable>
+    </CollectionPill>
+    <CollectionPill v-if="category" :tone="tone" shrinkable>
       <template #icon><PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" /></template>
       {{ category.toLowerCase() }}
-    </HarvestPill>
+    </CollectionPill>
     <PostLanguagePill v-if="language" :language="language" :tone="tone" :compact="props.compact" />
-    <HarvestPill v-if="sourceLabel" :tone="tone" shrinkable>
+    <CollectionPill v-if="sourceLabel" :tone="tone" shrinkable>
       <template #icon><PillIcon :name="sourceGlyph" /></template>
       {{ sourceLabel.toLowerCase() }}
-    </HarvestPill>
-    <HarvestPill v-if="removed" :tone="tone">
+    </CollectionPill>
+    <CollectionPill v-if="removed" :tone="tone">
       <template #icon><PillIcon name="deleted" /></template>
       removed
-    </HarvestPill>
+    </CollectionPill>
   </div>
 </template>

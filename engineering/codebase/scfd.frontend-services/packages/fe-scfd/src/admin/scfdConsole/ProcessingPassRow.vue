@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ProcessedPassModel } from '../../contracts';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { costText, latencyText, markLabel, PassWords, shortRunId, tokensDetail } from './ProcessedWords';
@@ -68,12 +68,12 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold">{{ PassWords[props.pass.pass] ?? props.pass.pass }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <HarvestPill v-if="props.pass.status !== 'done'" tone="warning" v-bind="{ 'data-pass-status': '' }">
+        <CollectionPill v-if="props.pass.status !== 'done'" tone="warning" v-bind="{ 'data-pass-status': '' }">
           {{ props.pass.status }}
-        </HarvestPill>
-        <HarvestPill v-if="calls.total > 1" tone="outline" v-bind="{ 'data-final-attempt': '' }">
+        </CollectionPill>
+        <CollectionPill v-if="calls.total > 1" tone="outline" v-bind="{ 'data-final-attempt': '' }">
           final attempt {{ calls.number }} of {{ calls.total }}
-        </HarvestPill>
+        </CollectionPill>
       </div>
       <p v-if="props.pass.error" class="text-sm break-words text-muted-foreground">{{ props.pass.error }}</p>
       <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
@@ -99,9 +99,9 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
             <time :datetime="attempt.atUtc" class="font-medium whitespace-nowrap" :title="agoOf(attempt.atUtc)">
               {{ dateTimeOf(attempt.atUtc) }}
             </time>
-            <HarvestPill :tone="attempt.outcome === 'succeeded' ? 'success' : 'warning'" class="w-fit">
+            <CollectionPill :tone="attempt.outcome === 'succeeded' ? 'success' : 'warning'" class="w-fit">
               {{ OutcomeWords[attempt.outcome] ?? attempt.outcome }}
-            </HarvestPill>
+            </CollectionPill>
             <span class="min-w-0 break-words text-muted-foreground">
               {{
                 [errorKindWords(attempt.errorKind), attempt.error].filter(Boolean).join(' · ') ||

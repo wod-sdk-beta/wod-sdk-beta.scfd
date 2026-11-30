@@ -22,7 +22,7 @@ import {
   type SourceRunQuery,
 } from '../../contracts';
 import FilterToggleGroup from './FilterToggleGroup.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -34,7 +34,8 @@ import {
   sourceFilterSummaryLabels,
   sourceNewItemsClass,
 } from './SourceHeadStyles';
-import { ageOf, dateTimeOf, runFoundWords, runKindWords, runProblem, statusWords, utcDayOf } from './SourceWords';
+import { runKindWords, WorkLabels } from './PipelineActivity';
+import { ageOf, dateTimeOf, runFoundWords, runProblem, statusWords, utcDayOf } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
@@ -251,7 +252,7 @@ const countingRuns = computed(
     <WorkerOffNotice />
     <DataRegion
       v-bind="loader.region.value"
-      :empty-title="isFiltered ? 'No run matches' : 'No harvests yet'"
+      :empty-title="isFiltered ? 'No run matches' : 'No collections yet'"
       :empty-description="isFiltered ? undefined : 'They appear here as soon as one is queued.'"
       unavailable-title="Could not load activity"
       @retry="refresh"
@@ -312,11 +313,11 @@ const countingRuns = computed(
                       :class="denseHitArea"
                       v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
                     >
-                      <HarvestPill tone="outline">
+                      <CollectionPill tone="outline">
                         <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
                           {{ ageOf(run.finishedAtUtc ?? run.queuedAtUtc, undefined, true) }}
                         </time>
-                      </HarvestPill>
+                      </CollectionPill>
                     </ConsoleLink>
                   </Tooltip>
                 </td>
@@ -334,11 +335,12 @@ const countingRuns = computed(
                 <td
                   class="@min-[46rem]:px-3 @max-[46rem]:order-4 @max-[46rem]:text-end @max-[46rem]:text-xs @max-[46rem]:text-muted-foreground"
                   role="cell"
+                  :title="WorkLabels[run.kind]"
                 >
-                  {{ runKindWords(run.kind) }}
+                  {{ runKindWords(run.kind, true) }}
                 </td>
                 <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
-                  <HarvestPill>{{ statusWords(run.status) }}</HarvestPill>
+                  <CollectionPill>{{ statusWords(run.status) }}</CollectionPill>
                 </td>
                 <td
                   class="min-w-0 @min-[46rem]:px-3 @min-[46rem]:pe-5 @max-[46rem]:order-5 @max-[46rem]:col-span-full"

@@ -19,7 +19,7 @@ const theatre: SourceSection = { url: 'https://anons.uz/theatre', label: 'Theatr
 const expo: SourceSection = { url: 'https://anons.uz/expo', label: 'Expo' };
 
 /**
- * A pipeline over `url`, its capture on or off; `stages` turns its Harvest stage on in place of the capture, and
+ * A pipeline over `url`, its capture on or off; `stages` turns its Post FollowUp Capture stage on in place of the capture, and
  * `paused` pauses it.
  */
 function pipelineOf(id: string, url: string, on: boolean, stages = false, paused = false): PipelineModel {
@@ -31,7 +31,7 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
     limits: {},
     schedules: [
       { kind: 'capture', mode: 'interval', every: 'PT6H', enabled: on },
-      ...(stages ? [{ kind: 'harvest', mode: 'interval', every: 'PT1H', enabled: true }] : []),
+      ...(stages ? [{ kind: 'postFollowUpCapture', mode: 'interval', every: 'PT1H', enabled: true }] : []),
     ],
   } as unknown as PipelineModel;
 }
@@ -51,7 +51,7 @@ interface Setup {
   readonly loaded?: boolean;
 }
 
-/** Mounts the panel over a session listing concerts, theatre and expo, concerts harvested and theatre off. */
+/** Mounts the panel over a session listing concerts, theatre and expo, concerts collected and theatre off. */
 async function mountPanel(setup: Setup = {}) {
   const pending = ref(false);
   const pipelines = shallowRef(
@@ -78,8 +78,8 @@ async function mountPanel(setup: Setup = {}) {
     canCapture: () => true,
     sourceOf: () => undefined,
     retryCapabilities: vi.fn(),
-    setSectionHarvest: vi.fn(answer),
-    setPipelineHarvest: vi.fn(answer),
+    setSectionCollecting: vi.fn(answer),
+    setPipelineCollecting: vi.fn(answer),
     setPipelinePaused: vi.fn(answer),
   } as unknown as ScfdConsole;
   const wrapper = mount(SourceCategoriesPanel, {
@@ -93,7 +93,7 @@ async function mountPanel(setup: Setup = {}) {
 const tile = (wrapper: VueWrapper, key: string) => wrapper.get(`[data-tile="${key}"]`);
 
 describe('the Overview’s Categories panel', () => {
-  it('lists every category the source offers, on or off, under its heading, selected meaning harvested', async () => {
+  it('lists every category the source offers, on or off, under its heading, selected meaning collected', async () => {
     const { wrapper } = await mountPanel();
     const panel = wrapper.get('section[data-overview-panel="categories"]');
     const heading = panel.get('h2');
@@ -111,7 +111,7 @@ describe('the Overview’s Categories panel', () => {
     let land!: (saved: boolean) => void;
     const { wrapper } = await mountPanel({ result: new Promise((resolve) => (land = resolve)) });
     await tile(wrapper, theatre.url).trigger('click');
-    expect(session.setSectionHarvest).toHaveBeenCalledWith('anons', theatre, true);
+    expect(session.setSectionCollecting).toHaveBeenCalledWith('anons', theatre, true);
     const theatreTile = tile(wrapper, theatre.url);
     expect(theatreTile.attributes('aria-pressed')).toBe('true');
     expect(theatreTile.attributes('aria-busy')).toBe('true');
@@ -122,13 +122,13 @@ describe('the Overview’s Categories panel', () => {
     expect(tile(wrapper, theatre.url).attributes('aria-busy')).toBeUndefined();
 
     await tile(wrapper, 'p-extra').trigger('click');
-    expect(session.setPipelineHarvest).toHaveBeenCalledWith('p-extra', false);
+    expect(session.setPipelineCollecting).toHaveBeenCalledWith('p-extra', false);
   });
 
   it('turns the tile back when the call fails; the session reports the failure', async () => {
     const { wrapper } = await mountPanel({ result: Promise.resolve(false) });
     await tile(wrapper, concerts.url).trigger('click');
-    expect(session.setSectionHarvest).toHaveBeenCalledWith('anons', concerts, false);
+    expect(session.setSectionCollecting).toHaveBeenCalledWith('anons', concerts, false);
     await flushPromises();
     expect(tile(wrapper, concerts.url).attributes('aria-pressed')).toBe('true');
     expect(tile(wrapper, concerts.url).attributes('aria-busy')).toBeUndefined();
@@ -140,7 +140,7 @@ describe('the Overview’s Categories panel', () => {
       true,
     );
     await viewer.wrapper.get('[data-tile]').trigger('click');
-    expect(session.setSectionHarvest).not.toHaveBeenCalled();
+    expect(session.setSectionCollecting).not.toHaveBeenCalled();
 
     const retired = await mountPanel({ sourceState: 'retired' });
     expect(retired.wrapper.findAll('[data-tile]').every((button) => button.attributes('disabled') !== undefined)).toBe(
@@ -149,14 +149,14 @@ describe('the Overview’s Categories panel', () => {
     expect(retired.wrapper.text()).toContain('This source is retired. Its reading state cannot be changed here.');
   });
 
-  it('pauses a category its stages harvest on a tap, keeping its stages', async () => {
+  it('pauses a category its stages collect on a tap, keeping its stages', async () => {
     const { wrapper } = await mountPanel({ pipelines: [pipelineOf('p-concerts', concerts.url, false, true)] });
     const staged = tile(wrapper, concerts.url);
     expect(staged.attributes('aria-pressed')).toBe('true');
     expect(staged.attributes('disabled')).toBeUndefined();
     await staged.trigger('click');
     expect(session.setPipelinePaused).toHaveBeenCalledWith('p-concerts', true);
-    expect(session.setSectionHarvest).not.toHaveBeenCalled();
+    expect(session.setSectionCollecting).not.toHaveBeenCalled();
   });
 
   it('shows a paused staged category as off and resumes it on a tap', async () => {
@@ -166,7 +166,7 @@ describe('the Overview’s Categories panel', () => {
     expect(staged.attributes('disabled')).toBeUndefined();
     await staged.trigger('click');
     expect(session.setPipelinePaused).toHaveBeenCalledWith('p-concerts', false);
-    expect(session.setSectionHarvest).not.toHaveBeenCalled();
+    expect(session.setSectionCollecting).not.toHaveBeenCalled();
   });
 
   it('turns a staged tile back when its pause fails', async () => {

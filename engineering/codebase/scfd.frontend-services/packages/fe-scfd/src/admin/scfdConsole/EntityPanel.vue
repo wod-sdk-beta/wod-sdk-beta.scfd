@@ -4,7 +4,7 @@ import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import type { EntityPostModel, EntityTimelineModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { kindGlyphOf } from './PostGlyphs';
 import {
@@ -112,14 +112,14 @@ function postPlace(post: EntityPostModel) {
     <section class="grid gap-3 rounded-2xl border border-border bg-card p-5" aria-label="Entity">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <h2 class="min-w-0 text-lg font-semibold">{{ entity.name }}</h2>
-        <HarvestPill tone="info">
+        <CollectionPill tone="info">
           <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
           {{ entityKindWords(entity.entityType) }}
-        </HarvestPill>
-        <HarvestPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
+        </CollectionPill>
+        <CollectionPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
           {{ domainWords(entity.primaryDomain) }}
-        </HarvestPill>
-        <HarvestPill v-if="entity.status !== 'active'" tone="warning">{{ entity.status }}</HarvestPill>
+        </CollectionPill>
+        <CollectionPill v-if="entity.status !== 'active'" tone="warning">{{ entity.status }}</CollectionPill>
       </div>
       <p v-if="entity.requestedId" class="text-sm text-muted-foreground" role="status">
         The entity asked for was merged into this one.
@@ -176,7 +176,7 @@ function postPlace(post: EntityPostModel) {
         >
           <span class="font-semibold">{{ occurrence.label }}</span>
           <span class="tabular-nums">{{ occurrenceDates(occurrence) }}</span>
-          <HarvestPill :tone="occurrenceTone(occurrence)">{{ occurrenceStatusWords(occurrence) }}</HarvestPill>
+          <CollectionPill :tone="occurrenceTone(occurrence)">{{ occurrenceStatusWords(occurrence) }}</CollectionPill>
           <span v-if="occurrence.certainty === 'estimated' && !occurrence.predicted" class="text-muted-foreground">
             estimated
           </span>
@@ -191,7 +191,7 @@ function postPlace(post: EntityPostModel) {
           :key="post.postId"
           class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
         >
-          <HarvestPill :tone="roleTone(post.role)">{{ roleWords(post) }}</HarvestPill>
+          <CollectionPill :tone="roleTone(post.role)">{{ roleWords(post) }}</CollectionPill>
           <ConsoleLink
             v-if="postPlace(post)"
             :to="postPlace(post)!"

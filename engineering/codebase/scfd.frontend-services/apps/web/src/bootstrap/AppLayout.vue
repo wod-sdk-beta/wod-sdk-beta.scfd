@@ -26,7 +26,8 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { ContainerSwitch, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import { ContainerSwitch, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
@@ -85,7 +86,7 @@ const crumbs = computed<TrailItem[]>(() => {
         : routeName.value.endsWith('-discoveries')
           ? 'Discoveries'
           : '';
-    const stageLabel = stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : '';
+    const stageLabel = stage ? WorkLabels[stage as PipelineStageKind] : '';
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
       stage || detail ? { label, href: router.resolve({ name: 'pipeline', params: { id } }).href } : { label },

@@ -5,12 +5,12 @@ import { imagePillTintClass, panelPillTintClass } from './PostGalleryStyles';
 import type { PillTone } from './SourceWords';
 
 /**
- * One rounded pill: a state, what the last harvest found, a kind or a section. A dashed border marks an absence,
- * such as `no harvest yet`, and longer summaries can wrap. On a card the tint follows where the pill sits: `glass` on
+ * One rounded pill: a state, what the last collection found, a kind or a section. A dashed border marks an absence,
+ * such as `no collection yet`, and longer summaries can wrap. On a card the tint follows where the pill sits: `glass` on
  * the photo, `frost` on the blurred panel. An `icon` sits in the badge's leading slot, on the label's line and outside the
  * truncating label; a wrapping pill keeps it inline before its text instead.
  */
-defineOptions({ name: 'HarvestPill' });
+defineOptions({ name: 'CollectionPill' });
 const props = withDefaults(
   defineProps<{ tone?: PillTone; size?: 'sm' | 'md'; shrinkable?: boolean; wrap?: boolean }>(),
   { tone: 'neutral', size: 'sm', shrinkable: false, wrap: false },

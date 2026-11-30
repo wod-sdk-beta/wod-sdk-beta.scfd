@@ -10,7 +10,7 @@ screens a console composes.
 - **Admin** — the console's page panels; the service's own console composes them, and a central console or a
   product's admin page imports the same export.
 - **Console** — `ScfdConsoleProvider` opens one console session (the connection, the open workspace and its data)
-  and shares it with page panels in the operator's words — source, group, section, harvest, subscriber: `HomePanel`;
+  and shares it with page panels in the operator's words — source, group, section, collection, subscriber: `HomePanel`;
   `SourcesGallery` (groups as tiles, then each group's sources as cards or rows, with search and state filters,
   `SourceGroupsDialog` behind its Groups button); `SourcePanel` (a source's header card over its Overview, Posts,
   Processed, Activity and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of

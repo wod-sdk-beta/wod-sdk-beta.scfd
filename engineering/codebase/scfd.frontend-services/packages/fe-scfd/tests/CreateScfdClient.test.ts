@@ -188,7 +188,7 @@ describe('SCFD console client', () => {
   });
   it('carries the key in a header and advances only the server cursor', async () => {
     const fetch = vi.fn(async () => Response.json({ data: { data: [], next: 'opaque-safe-cursor', hasMore: false } }));
-    const api = createScfdClient({ apiKey: 'hv_fixture', baseUrl: 'https://harvest.example.test', fetch });
+    const api = createScfdClient({ apiKey: 'hv_fixture', baseUrl: 'https://scfd.example.test', fetch });
     const result = await api.pull('subscription', 'previous:cursor');
     expect(result.ok && result.value.next).toBe('opaque-safe-cursor');
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];

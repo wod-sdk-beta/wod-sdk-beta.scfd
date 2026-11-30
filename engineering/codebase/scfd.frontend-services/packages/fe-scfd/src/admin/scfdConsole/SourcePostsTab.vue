@@ -22,7 +22,7 @@ import { Grid } from '@wow-two-beta/fe/presentation/layout';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceOverviewModel, SourcePostModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import { ListingCategoryWord } from './ListingWords';
 import PillIcon from './PillIcon.vue';
@@ -41,16 +41,16 @@ import { agoOf, eventDatesOf, imageSrcOf, sourcePostPlace, timingOf, webUrlOf, t
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
- * A source's posts under the shared `SourceFilterBar` (search, type pills, the Posted · Harvested · Deleted sort, and
+ * A source's posts under the shared `SourceFilterBar` (search, type pills, the Posted · Collected · Deleted sort, and
  * the summary counting the matches against the source's posts, `12 of 88`, whose filters button opens the section,
  * language and availability panel), as rows or cards. A card drops a pill a single-value filter, or the source's one
  * language, already states. A card is filled edge to edge by the post's first image, its text at the bottom where the blur
- * fades into the image. The publication and first harvest ages share a line when they fit. Missing images show the source icon
+ * fades into the image. The publication and first collection ages share a line when they fit. Missing images show the source icon
  * and failed images show an unavailable-image icon. The grid shares its card width with the Processed tab. The pool
  * keeps posts of every kind; a subscriber receives only its matches. A post opens on its own page, with its facts and
  * revisions — revisions never show in the list. This is the raw view: only what the source gave and its reader mapped,
  * no AI tag, verdict or extraction; those show on the Processed tab. Pages load through `useLoadMore`: `Show more` once,
- * then by scroll, which stays automatic across a filter, sort or search change. A new or finished harvest, tab focus
+ * then by scroll, which stays automatic across a filter, sort or search change. A new or finished collection, tab focus
  * and a return to the tab refresh the head; new posts wait behind the `N new` pill while the reader is away from the top.
  *
  * Touch: a finger has no hover, so under `(hover: none)` a card's image arrows and its photo dots show at rest
@@ -190,7 +190,7 @@ function sectionOf(post: SourcePostModel) {
     <DataRegion
       v-bind="loader.region.value"
       :empty-title="narrowed ? 'No post matches' : 'No posts yet'"
-      :empty-description="narrowed ? undefined : 'They appear after the first harvest.'"
+      :empty-description="narrowed ? undefined : 'They appear after the first collection.'"
       unavailable-title="Could not load this source's posts"
       @retry="refresh"
     >
@@ -212,7 +212,7 @@ function sectionOf(post: SourcePostModel) {
         >
           <span role="columnheader">Post</span>
           <span role="columnheader">Kind</span>
-          <span role="columnheader" class="max-md:hidden">Harvest section</span>
+          <span role="columnheader" class="max-md:hidden">Collection section</span>
           <span role="columnheader" class="max-md:hidden">Posted</span>
         </div>
         <div ref="post-list" role="rowgroup" v-bind="loader.listAttrs.value">
@@ -256,17 +256,17 @@ function sectionOf(post: SourcePostModel) {
                     {{ sourcePostPlace(post.venue, post.city) }}
                   </MetaInlineItem>
                 </template>
-                <HarvestPill v-if="post.duplicate" tone="outline" class="mt-1">duplicate</HarvestPill>
-                <HarvestPill v-if="post.state === 'gone'" tone="outline" class="mt-1">
+                <CollectionPill v-if="post.duplicate" tone="outline" class="mt-1">duplicate</CollectionPill>
+                <CollectionPill v-if="post.state === 'gone'" tone="outline" class="mt-1">
                   <template #icon><PillIcon name="deleted" /></template>
                   removed
-                </HarvestPill>
+                </CollectionPill>
               </span>
               <span role="cell">
-                <HarvestPill tone="outline">
+                <CollectionPill tone="outline">
                   <template #icon><PillIcon :name="kindGlyphOf(post.kind)" /></template>
                   {{ post.kind.toLowerCase() }}
-                </HarvestPill>
+                </CollectionPill>
               </span>
               <span role="cell" class="truncate max-md:hidden">{{ sectionOf(post) }}</span>
               <span role="cell" class="max-md:hidden">{{ post.postedAt ? agoOf(post.postedAt) : '—' }}</span>
@@ -306,7 +306,7 @@ function sectionOf(post: SourcePostModel) {
                   <template v-if="!isListingCard(post)">{{ post.title ?? 'Untitled post' }}</template>
                 </ConsoleLink>
               </CardLink>
-              <HarvestPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</HarvestPill>
+              <CollectionPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</CollectionPill>
               <ListingCardFacts v-if="post.listing" :listing="post.listing" on-image />
               <p v-else-if="post.venue || post.city" class="flex items-center gap-1.5 text-xs text-white/80">
                 <MapPin :size="13" class="shrink-0" aria-hidden="true" />
@@ -314,16 +314,16 @@ function sectionOf(post: SourcePostModel) {
               </p>
               <PostCardDates
                 :posted-at="post.postedAt"
-                :harvested-at="post.firstSeenAt"
+                :collected-at="post.firstSeenAt"
                 :changed-at="post.lastChangedAt"
                 :listing="post.listing"
                 tone="frost"
               />
               <template v-if="hasTopPills(post)" #topStart>
-                <HarvestPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">
+                <CollectionPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">
                   <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
                   {{ ListingCategoryWord }}
-                </HarvestPill>
+                </CollectionPill>
                 <PostPills
                   v-if="!post.listing || post.state === 'gone'"
                   :publisher-category="post.publisherCategory"

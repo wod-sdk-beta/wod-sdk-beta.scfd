@@ -63,7 +63,7 @@ async function openProcessSettings(
   processorLabels: Readonly<Record<string, string>> = { 'rental-terms@2': 'Extract OLX rental terms' },
 ) {
   const stage: PipelineStageModel = {
-    kind: 'process',
+    kind: 'postContentProcessing',
     available: true,
     options,
     runs: [],
@@ -75,7 +75,7 @@ async function openProcessSettings(
     attachTo: document.body,
   });
   wrappers.push(wrapper);
-  await wrapper.get('button[aria-label="Schedule for Process"]').trigger('click');
+  await wrapper.get('button[aria-label="Schedule for Post Content Processing"]').trigger('click');
   const body = new DOMWrapper(document.body);
   return vi.waitFor(() => body.get('[role="dialog"]'));
 }

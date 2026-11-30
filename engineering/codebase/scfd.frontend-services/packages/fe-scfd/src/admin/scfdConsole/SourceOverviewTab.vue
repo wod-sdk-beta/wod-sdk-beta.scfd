@@ -19,7 +19,7 @@ import { AttentionTabWords, attentionAgeOf, dateTimeOf, OverviewWords, SeverityW
  * Attention then Categories, side by side once the tab is 54rem wide (the console's two-column width, as on Settings)
  * and stacked below that, Attention first. Attention lists only the problems that need action, each with the tab that
  * owns it: the source-wide ones first, then one group per section under its name, worst first; or one muted line when
- * nothing needs attention. Categories turns each section's harvest on or off (`SourceCategoriesPanel`). Activity, full
+ * nothing needs attention. Categories turns each section's collecting on or off (`SourceCategoriesPanel`). Activity, full
  * width below the row, draws the summary's days as a day grid; a day opens the Activity tab on it
  * (`SourceActivityGrid`). Each section's stages now and next live on the Pipelines tab. The summary is read only while
  * this tab is open, and again whenever a section's last run changes.
@@ -65,13 +65,13 @@ watch(
   },
   { immediate: true },
 );
-// Until run events arrive over SignalR, a new or finished run reads the summary again: the source's last harvest, or
+// Until run events arrive over SignalR, a new or finished run reads the summary again: the source's last collection, or
 // any section's last run of any kind. The section key is one string, since a new array on each overview poll would
 // fire every time.
 watch(
   [
-    () => props.source.lastHarvest?.runId,
-    () => props.source.lastHarvest?.status,
+    () => props.source.lastPostFollowUpCapture?.runId,
+    () => props.source.lastPostFollowUpCapture?.status,
     () =>
       props.source.sections
         .map((section) => `${section.lastRun?.runId ?? ''}:${section.lastRun?.status ?? ''}`)

@@ -180,7 +180,7 @@ function choose(value: string) {
         <div v-else class="rounded-2xl border border-border bg-card p-2">
           <EmptyState
             title="Settings are for operators"
-            description="An SCFD operator changes how a source is harvested."
+            description="An SCFD operator changes how a source is collected."
           />
         </div>
       </TabsGroupPanel>

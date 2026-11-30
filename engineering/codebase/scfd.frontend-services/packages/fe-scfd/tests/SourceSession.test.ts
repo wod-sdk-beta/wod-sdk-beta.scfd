@@ -43,15 +43,20 @@ async function fixture(legacy = false) {
                     newPostsDaily: [],
                     health: {},
                     sections: [
-                      { pipelineId: 'pipeline', harvesting: false, paused: false, harvestKind: 'discover' },
-                      { pipelineId: 'paused', harvesting: false, paused: true },
+                      {
+                        pipelineId: 'pipeline',
+                        collecting: false,
+                        paused: false,
+                        postFollowUpCaptureKind: 'postPreviewCapture',
+                      },
+                      { pipelineId: 'paused', collecting: false, paused: true },
                     ],
                   },
                 ]
               : path.endsWith('/capabilities')
                 ? {
                     sourceId: 'source',
-                    workKinds: ['discover'],
+                    workKinds: ['postPreviewCapture'],
                     configuration: { displayName: 'Example', readiness: 'ready', scopeSchema: {} },
                   }
                 : path === '/api/runs'
@@ -111,7 +116,7 @@ describe('source session recovery and master control', () => {
     const { session, fetch } = await fixture();
     expect(await session.setSourcePaused('source', true)).toBe(true);
     expect(session.sourceOf('source')?.state).toBe('paused');
-    expect(await session.harvestNow('source')).toBe(false);
+    expect(await session.collectNow('source')).toBe(false);
     expect(await session.setSourcePaused('source', false)).toBe(true);
     expect(session.pipelineOf('paused')?.state).toBe('paused');
     const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT' || init?.method === 'POST');
@@ -123,10 +128,13 @@ describe('source session recovery and master control', () => {
 
   it('queues a manual staged section using its configured kind without requiring an automatic schedule', async () => {
     const { session, fetch } = await fixture();
-    expect(await session.harvestNow('source')).toBe(true);
+    expect(await session.collectNow('source')).toBe(true);
     const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ pipelineId: 'pipeline', kind: 'discover' });
+    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({
+      pipelineId: 'pipeline',
+      kind: 'postPreviewCapture',
+    });
   });
 
   it('keeps a completed source pause visible when only the overview refresh fails', async () => {

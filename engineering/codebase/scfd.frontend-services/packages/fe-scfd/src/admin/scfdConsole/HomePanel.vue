@@ -3,14 +3,14 @@ import { computed } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Card, EmptyState, StatCard } from '@wow-two-beta/fe/presentation/display';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { isActiveRun, isFailedRun } from './ConsoleFormat';
 import { useScfdConsole } from './ScfdConsole';
 import { plural, runFoundWords, StateWords, statusWords, whenOf } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
-/** The console's home: how the open workspace is doing — harvests, failures, sources needing attention, delivery. */
+/** The console's home: how the open workspace is doing — collections, failures, sources needing attention, delivery. */
 defineOptions({ name: 'HomePanel' });
 const session = useScfdConsole();
 const { containers, runs, overviews, subscriptions, pipelines, can, pending, createPool } = session;
@@ -18,7 +18,7 @@ const { containers, runs, overviews, subscriptions, pipelines, can, pending, cre
 const activeRuns = computed(() => runs.value.filter(isActiveRun).length);
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() => overviews.value.filter((source) => source.state === 'needsAttention'));
-const harvested = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.harvesting)));
+const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.collecting)));
 const activeSubscriptions = computed(() => subscriptions.value.filter((item) => item.state === 'active').length);
 const latestRuns = computed(() => runs.value.slice(0, 6));
 </script>
@@ -40,19 +40,19 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
     <template v-else>
       <section aria-label="Health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Harvests running"
+          label="Collections running"
           :value="activeRuns"
           :helper="`Across ${plural(pipelines.length, 'section')}`"
         />
         <StatCard
-          label="Failed harvests"
+          label="Failed collections"
           :value="failedRuns"
           helper="Failed, interrupted or stopped early, recently; not page or item limits"
         />
         <StatCard
           label="Sources needing attention"
           :value="attention.length"
-          :helper="`${harvested.length} of ${plural(overviews.length, 'source')} harvested`"
+          :helper="`${collected.length} of ${plural(overviews.length, 'source')} collected`"
         />
         <StatCard
           label="Delivery lag"
@@ -63,10 +63,10 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
       <WorkerOffNotice />
       <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card class="p-6">
-          <h2 class="mb-4 text-lg font-semibold">Latest harvests</h2>
-          <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest harvests">
+          <h2 class="mb-4 text-lg font-semibold">Latest collections</h2>
+          <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest collections">
             <li v-for="run in latestRuns" :key="run.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
-              <HarvestPill>{{ statusWords(run.status) }}</HarvestPill>
+              <CollectionPill>{{ statusWords(run.status) }}</CollectionPill>
               <ConsoleLink
                 v-if="session.pipelineOf(run.pipelineId)"
                 :to="{ kind: 'source', id: session.pipelineOf(run.pipelineId)!.sourceId, tab: 'activity' }"
@@ -82,7 +82,7 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
               <span class="basis-full text-sm text-muted-foreground">{{ runFoundWords(run) }}</span>
             </li>
           </ul>
-          <p v-else class="text-sm text-muted-foreground">No harvests yet.</p>
+          <p v-else class="text-sm text-muted-foreground">No collections yet.</p>
         </Card>
         <Card class="self-start p-6">
           <h2 class="mb-4 text-lg font-semibold">Needs attention</h2>
@@ -94,7 +94,7 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
               >
                 {{ source.name }}
               </ConsoleLink>
-              <HarvestPill>{{ StateWords[source.state] }}</HarvestPill>
+              <CollectionPill>{{ StateWords[source.state] }}</CollectionPill>
             </li>
           </ul>
           <p v-else class="text-sm text-muted-foreground">

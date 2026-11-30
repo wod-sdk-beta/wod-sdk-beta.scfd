@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
-  SourceHarvestStatus,
+  SourcePostFollowUpCaptureStatus,
   SourceOverviewModel,
   SourcePostModel,
   SourcePostPage,
@@ -26,7 +26,7 @@ const ViewportHeight = 600;
 const HeaderHeight = 40;
 const RowHeight = 64;
 
-const source = (runId = 'run-1', status: SourceHarvestStatus = 'completed'): SourceOverviewModel => ({
+const source = (runId = 'run-1', status: SourcePostFollowUpCaptureStatus = 'completed'): SourceOverviewModel => ({
   sourceId: 'source-1',
   name: 'Afisha',
   family: 'site',
@@ -35,7 +35,14 @@ const source = (runId = 'run-1', status: SourceHarvestStatus = 'completed'): Sou
   postCount: 120,
   sections: [],
   newPostsDaily: [],
-  lastHarvest: { runId, pipelineId: 'pipeline-1', status, at: '2026-11-17T00:00:00Z', newPosts: 1, found: 1 },
+  lastPostFollowUpCapture: {
+    runId,
+    pipelineId: 'pipeline-1',
+    status,
+    at: '2026-11-17T00:00:00Z',
+    newPosts: 1,
+    found: 1,
+  },
   health: { hostKey: 'afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
 });
 
@@ -245,7 +252,7 @@ describe('Posts load more', () => {
     expect(reads().at(-1)?.cursor).toBeUndefined();
   });
 
-  it('refreshes the head when the source’s harvest changes, and holds new posts behind the pill while away', async () => {
+  it('refreshes the head when the source’s collection changes, and holds new posts behind the pill while away', async () => {
     let fresh: readonly SourcePostModel[] = [];
     query().mockImplementation(serve(120, () => fresh));
     const { wrapper, scroller, loader, current } = mountTab();

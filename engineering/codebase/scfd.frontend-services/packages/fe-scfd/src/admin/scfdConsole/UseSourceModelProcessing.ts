@@ -8,7 +8,7 @@ export const ModelProcessingChoices: readonly { readonly value: ModelProcessingM
   { value: 'auto', label: 'Automatic' },
 ];
 
-/** Reads and updates the source policy shared by Settings and the Instagram Process card. */
+/** Reads and updates the source policy shared by Settings and the Instagram Post Content Processing card. */
 export function useSourceModelProcessing(sourceId: MaybeRefOrGetter<string>) {
   const session = useScfdConsole();
   const mode = computed<ModelProcessingMode | undefined>(() => {

@@ -94,7 +94,7 @@ function open(date: ActivityDate | null) {
                 :class="figure.key === 'failed' && 'text-destructive'"
                 v-bind="{ 'data-activity-figure': figure.key }"
               >
-                <!-- The space keeps the line's text `3 discover`; a grid draws no item for white space alone. -->
+                <!-- The space keeps the line's text `3 post preview capture`; a grid draws no item for white space alone. -->
                 <span class="text-end font-medium tabular-nums">{{ figure.count }}</span>
                 {{ ' ' }}
                 <span>{{ figure.word }}</span>

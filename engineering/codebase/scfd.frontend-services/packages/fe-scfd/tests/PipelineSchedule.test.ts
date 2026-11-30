@@ -28,7 +28,7 @@ describe('pipeline calendar schedules', () => {
     expect(
       scheduleWords({
         id: 'schedule',
-        kind: 'discover',
+        kind: 'postPreviewCapture',
         mode: 'cron',
         cron: calendarCron(calendar)!,
         timeZone: 'Asia/Tashkent',
@@ -61,17 +61,19 @@ describe('a stage tuned for fast, small requests', () => {
   const row = { id: 'schedule', timeZone: 'Asia/Tashkent', enabled: true, stage: { batchSize: 50 } } as const;
 
   it('reads a sub-minute interval in seconds and the others as before', () => {
-    expect(scheduleWords({ ...row, kind: 'harvest', mode: 'interval', every: 'PT15S' })).toBe('Every 15 s');
-    expect(scheduleWords({ ...row, kind: 'harvest', mode: 'interval', every: 'PT45S' })).toBe('Every 45 s');
-    expect(scheduleWords({ ...row, kind: 'discover', mode: 'interval', every: 'PT5M' })).toBe('Every 5 min');
-    expect(scheduleWords({ ...row, kind: 'discover', mode: 'interval', every: 'PT6H' })).toBe('Every 6 hours');
+    expect(scheduleWords({ ...row, kind: 'postFollowUpCapture', mode: 'interval', every: 'PT15S' })).toBe('Every 15 s');
+    expect(scheduleWords({ ...row, kind: 'postFollowUpCapture', mode: 'interval', every: 'PT45S' })).toBe('Every 45 s');
+    expect(scheduleWords({ ...row, kind: 'postPreviewCapture', mode: 'interval', every: 'PT5M' })).toBe('Every 5 min');
+    expect(scheduleWords({ ...row, kind: 'postPreviewCapture', mode: 'interval', every: 'PT6H' })).toBe(
+      'Every 6 hours',
+    );
   });
 
-  it('takes 500 harvest posts per run, and gives each kind its shortest interval', () => {
-    expect(postBatchLimit('harvest')).toBe(500);
-    expect(postBatchLimit('process')).toBe(100);
-    expect(minimumInterval('harvest')).toBe(15);
-    for (const kind of ['capture', 'discover', 'refresh', 'check', 'process'] as const)
+  it('takes 500 posts per Post FollowUp Capture run, and gives each kind its shortest interval', () => {
+    expect(postBatchLimit('postFollowUpCapture')).toBe(500);
+    expect(postBatchLimit('postContentProcessing')).toBe(100);
+    expect(minimumInterval('postFollowUpCapture')).toBe(15);
+    for (const kind of ['capture', 'postPreviewCapture', 'refresh', 'check', 'postContentProcessing'] as const)
       expect(minimumInterval(kind), kind).toBe(300);
   });
 

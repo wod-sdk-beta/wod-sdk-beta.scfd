@@ -2,14 +2,14 @@ import { differenceInMonths } from '@wow-two-beta/fe/foundation/datetime';
 import type {
   RunModel,
   SourceAttentionModel,
-  SourceHarvestModel,
-  SourceHarvestStatus,
+  SourcePostFollowUpCaptureModel,
+  SourcePostFollowUpCaptureStatus,
   SourceOverviewModel,
   SourceOverviewState,
 } from '../../contracts';
 
 /**
- * The words the Sources area speaks: source, group, section, harvest, subscriber. Every engine term — pipeline, host
+ * The words the Sources area speaks: source, group, section, collection, subscriber. Every engine term — pipeline, host
  * lane, tenant, container, scope names — is turned into one of these before it reaches the screen.
  */
 
@@ -38,15 +38,15 @@ const trendFullDate = new Intl.DateTimeFormat(Locale, {
 });
 const fullDate = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** The lowercase labels in a source's reading and harvest controls. */
+/** The lowercase labels in a source's reading and collection controls. */
 export const SourceControlLabels = {
   Off: 'off',
   On: 'on',
   RunNow: 'run now',
-  LastHarvest: 'last harvest',
-  LastSuccessfulHarvest: 'last successful harvest',
+  LastCollection: 'last collection',
+  LastSuccessfulCollection: 'last successful collection',
   NextScheduledRun: 'next scheduled run',
-  NoHarvestYet: 'no harvest yet',
+  NoCollectionYet: 'no collection yet',
   NotScheduled: 'not scheduled',
   Scheduled: 'scheduled',
   Due: 'due',
@@ -93,7 +93,7 @@ export function plural(count: number, word: string, many = `${word}s`) {
   return `${count} ${count === 1 ? word : many}`;
 }
 
-/** The venue and city stated in a harvested post. */
+/** The venue and city stated in a collected post. */
 export function sourcePostPlace(venue?: string, city?: string) {
   return [...new Set([venue?.trim(), city?.trim()].filter(Boolean))].join(' · ');
 }
@@ -166,22 +166,22 @@ export function updatedAtOf(firstSeenAt?: string, lastChangedAt?: string) {
 }
 
 /**
- * A harvest's next scheduled time, rounded up to the next minute, hour or day. Once it has passed, the compact words
+ * A collection's next scheduled time, rounded up to the next minute, hour or day. Once it has passed, the compact words
  * read `due`, and `due · 4 min late` from a minute late on.
  */
-export function nextHarvestWords(value?: string, now = new Date(), compact = false) {
+export function nextPostFollowUpCaptureWords(value?: string, now = new Date(), compact = false) {
   const due = instant(value);
-  if (!due) return compact ? SourceControlLabels.NotScheduled : 'No harvest scheduled';
+  if (!due) return compact ? SourceControlLabels.NotScheduled : 'No collection scheduled';
   const remaining = due.getTime() - now.getTime();
   if (remaining <= 0) {
-    if (!compact) return 'Next harvest due';
+    if (!compact) return 'Next collection due';
     // Late by a minute or more: `due · 4 min late`, in the attention rows' age words.
     return -remaining < 60_000
       ? SourceControlLabels.Due
       : `${SourceControlLabels.Due} · ${attentionAgeOf(value, now)} late`;
   }
   const minutes = Math.ceil(remaining / 60_000);
-  const prefix = compact ? '' : 'Next harvest in ';
+  const prefix = compact ? '' : 'Next collection in ';
   if (minutes < 60) return `${prefix}${minutes} min`;
   if (minutes < 1440) {
     const hours = compact ? `${Math.floor(minutes / 60)} h` : plural(Math.floor(minutes / 60), 'hour');
@@ -302,8 +302,8 @@ export function intervalWords(duration?: string) {
   return `every ${Math.round(minutes)} minutes`;
 }
 
-/** How often a section is harvested: `every 6 hours`, or `on demand` without a schedule. */
-export function harvestWords(captureEvery?: string) {
+/** How often a section is collected: `every 6 hours`, or `on demand` without a schedule. */
+export function collectWords(captureEvery?: string) {
   return captureEvery ? intervalWords(captureEvery) : 'on demand';
 }
 
@@ -350,52 +350,62 @@ export function reasonWords(reason?: string, maxPages?: number) {
 
 /** A source's state, as its pill reads. */
 export const StateWords: Record<SourceOverviewState, string> = {
-  harvesting: 'harvesting',
+  collecting: 'collecting',
   healthy: 'healthy',
   needsAttention: 'needs attention',
   idle: 'idle',
 };
 
 /** A run status in words. */
-export function statusWords(status: SourceHarvestStatus | RunModel['status']) {
+export function statusWords(status: SourcePostFollowUpCaptureStatus | RunModel['status']) {
   return status === 'running' ? 'running' : codeWords(status);
 }
 
 /**
- * What the last harvest found, as one pill reads: `3 hours ago · +4 new · 23 found`. The pill's icon says `last
- * harvest`, `found` counts the links the harvest listed and `new` those never seen before. The last label names
+ * What the last collection found, as one pill reads: `3 hours ago · +4 new · 23 found`. The pill's icon says `last
+ * collection`, `found` counts the links the collection listed and `new` those never seen before. The last label names
  * outcomes such as `partial` or `failed`.
  */
-export function lastHarvestText(harvest?: SourceHarvestModel, now = new Date()) {
-  if (!harvest) return SourceControlLabels.NoHarvestYet;
-  if (harvest.status === 'running') return 'harvesting now';
-  if (harvest.status === 'queued') return 'harvest queued';
-  const found = `${agoOf(harvest.at, now)} · ${harvest.newPosts ? `+${harvest.newPosts}` : '0'} new · ${harvest.found} found`;
-  return harvest.status === 'completed' ? found : `${found} · ${statusWords(harvest.status)}`;
+export function lastPostFollowUpCaptureText(collection?: SourcePostFollowUpCaptureModel, now = new Date()) {
+  if (!collection) return SourceControlLabels.NoCollectionYet;
+  if (collection.status === 'running') return 'collecting now';
+  if (collection.status === 'queued') return 'collection queued';
+  const found = `${agoOf(collection.at, now)} · ${collection.newPosts ? `+${collection.newPosts}` : '0'} new · ${collection.found} found`;
+  return collection.status === 'completed' ? found : `${found} · ${statusWords(collection.status)}`;
 }
 
 /**
- * How the last harvest ended, when it stopped short: `partial · page limit`; nothing for a clean one. A reason that
+ * How the last collection ended, when it stopped short: `partial · page limit`; nothing for a clean one. A reason that
  * says the same as the status (`cancelled · cancelled`) is dropped.
  */
-export function lastHarvestNote(harvest?: SourceHarvestModel) {
-  if (!harvest || harvest.status === 'completed' || harvest.status === 'running' || harvest.status === 'queued')
+export function lastPostFollowUpCaptureNote(collection?: SourcePostFollowUpCaptureModel) {
+  if (
+    !collection ||
+    collection.status === 'completed' ||
+    collection.status === 'running' ||
+    collection.status === 'queued'
+  )
     return '';
-  const status = statusWords(harvest.status);
-  const reason = harvest.reason ? codeWords(harvest.reason) : '';
+  const status = statusWords(collection.status);
+  const reason = collection.reason ? codeWords(collection.reason) : '';
   return [status, reason.toLowerCase() === status.toLowerCase() ? '' : reason].filter(Boolean).join(' · ');
 }
 
-/** The last-harvest pill uses a dashed border when nothing was harvested yet. */
-export function lastHarvestTone(harvest?: SourceHarvestModel): PillTone {
-  return harvest ? 'outline' : 'dashed';
+/** The last-collection pill uses a dashed border when nothing was collected yet. */
+export function lastPostFollowUpCaptureTone(collection?: SourcePostFollowUpCaptureModel): PillTone {
+  return collection ? 'outline' : 'dashed';
 }
 
-/** The line under a source's name: `last harvest 13:12 · next 19:12`, or `never harvested`. */
-export function harvestTimesText(source: Pick<SourceOverviewModel, 'lastHarvest' | 'nextHarvestAt'>, now = new Date()) {
+/** The line under a source's name: `last collection 13:12 · next 19:12`, or `never collected`. */
+export function postFollowUpCaptureTimesText(
+  source: Pick<SourceOverviewModel, 'lastPostFollowUpCapture' | 'nextPostFollowUpCaptureAt'>,
+  now = new Date(),
+) {
   const parts = [
-    ...(source.lastHarvest ? [`last harvest ${clockOf(source.lastHarvest.at, now)}`] : ['never harvested']),
-    ...(source.nextHarvestAt ? [`next ${clockOf(source.nextHarvestAt, now)}`] : []),
+    ...(source.lastPostFollowUpCapture
+      ? [`last collection ${clockOf(source.lastPostFollowUpCapture.at, now)}`]
+      : ['never collected']),
+    ...(source.nextPostFollowUpCaptureAt ? [`next ${clockOf(source.nextPostFollowUpCaptureAt, now)}`] : []),
   ];
   return parts.join(' · ');
 }
@@ -423,15 +433,6 @@ export function kindPlural(kind: string) {
   const word = codeWords(kind || 'post');
   const many = word.endsWith('s') ? word : `${word}s`;
   return many.charAt(0).toUpperCase() + many.slice(1);
-}
-
-/** A run's kind in words. */
-export function runKindWords(kind: RunModel['kind']) {
-  if (kind === 'capture') return 'harvest';
-  if (kind === 'check') return 'check';
-  if (kind === 'refresh') return 'refresh';
-  if (kind === 'discover') return 'find links';
-  return codeWords(kind);
 }
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */
@@ -479,7 +480,7 @@ export function runFoundWords(run: RunModel, maxPages?: number) {
     run.completionReason === 'page_limit'
       ? `stopped at the ${reasonWords(run.completionReason, maxPages)}`
       : reasonWords(run.completionReason);
-  if (run.status === 'failed' && !run.captured && !run.discovered) return 'nothing harvested';
+  if (run.status === 'failed' && !run.captured && !run.discovered) return 'nothing collected';
   if (run.kind === 'capture') {
     const added = run.newPosts ?? run.captured;
     const updated = run.newPosts === undefined ? 0 : Math.max(0, run.captured - added);
@@ -509,10 +510,10 @@ const FieldWords: Readonly<Record<string, string>> = {
   extras: 'other details',
 };
 
-/** What a revision changed, in words: `created` reads `first harvest`, fields `the place and the dates changed`. */
+/** What a revision changed, in words: `created` reads `first collection`, fields `the place and the dates changed`. */
 export function changedWords(changed: readonly string[]) {
   if (!changed.length) return 'no recorded change';
-  if (changed.includes('created')) return 'first harvest';
+  if (changed.includes('created')) return 'first collection';
   const parts = [...new Set(changed.map((field) => FieldWords[field] ?? codeWords(field)))];
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]!;
   return `${list} changed`;
@@ -554,7 +555,7 @@ export function imageSrcOf(value?: string) {
 /** The Overview's lines that stand alone: the healthy attention line, the worker row and the load states. */
 export const OverviewWords = {
   NothingNeedsAttention: 'Nothing needs attention',
-  WorkerOff: 'The harvest worker is off on this server · queued runs wait',
+  WorkerOff: 'The SCFD worker is off on this server · queued runs wait',
   /** The accessible name of the attention rows about the whole source, which carry no heading. */
   WholeSource: 'Whole source',
   Checking: 'Checking what needs you…',
@@ -613,7 +614,7 @@ export function dueInWords(value?: string, now = new Date()) {
  * Why a run stopped, only when that says more than its status: a `cancelled` run's `cancelled` reason is dropped, and
  * a `partial` run's `page_limit` reads `page limit`.
  */
-export function distinctReasonWords(status: SourceHarvestStatus | RunModel['status'], reason?: string) {
+export function distinctReasonWords(status: SourcePostFollowUpCaptureStatus | RunModel['status'], reason?: string) {
   const words = reasonWords(reason);
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
 }
@@ -625,7 +626,7 @@ export interface AttentionNames {
 }
 
 /**
- * One problem in one line, without its section, which heads the row's group: `Discover failed · rate limited`,
+ * One problem in one line, without its section, which heads the row's group: `Post Preview Capture failed · rate limited`,
  * `3 failures in a row`, `The host is paused · rate limited`. A reason that says the same as the status is dropped.
  */
 export function attentionFact(row: SourceAttentionModel, names: AttentionNames = {}) {
@@ -636,7 +637,7 @@ export function attentionFact(row: SourceAttentionModel, names: AttentionNames =
     case 'stageFailed':
       return `${stage} failed${why(distinctReasonWords('failed', row.reason))}`;
     case 'backlog':
-      return `${names.stage ?? 'Harvest'} backlog · ${row.count ?? names.pending ?? 0} waiting`;
+      return `${names.stage ?? 'Post FollowUp Capture'} backlog · ${row.count ?? names.pending ?? 0} waiting`;
     case 'consecutiveFailures':
       return `${plural(count, 'failure')} in a row`;
     case 'hostPaused':

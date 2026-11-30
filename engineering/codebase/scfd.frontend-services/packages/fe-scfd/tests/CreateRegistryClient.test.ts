@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRegistryClient } from '../src/kit';
 
-const serviceUrl = 'https://harvest.example.test';
+const serviceUrl = 'https://scfd.example.test';
 const container = {
   id: 'c-1',
   kind: 'pool',

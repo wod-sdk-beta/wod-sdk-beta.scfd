@@ -22,7 +22,7 @@ import {
 } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 
 const props = defineProps<{
   operationKeys: readonly string[];
@@ -192,7 +192,7 @@ function elapsed(operation?: RunOperationModel) {
       >
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <h3 class="text-sm font-semibold wrap-anywhere">{{ selected.label }}</h3>
-          <HarvestPill :tone="tones[selected.state]">{{ selected.state.toLowerCase() }}</HarvestPill>
+          <CollectionPill :tone="tones[selected.state]">{{ selected.state.toLowerCase() }}</CollectionPill>
         </div>
         <dl
           v-if="

@@ -3,13 +3,13 @@ import { computed } from 'vue';
 import { CalendarCheck, FilePlus, FolderDown, FolderSync } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import { ageOf, agoOf, eventDatesOf, type PillTone } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 const PostDates = {
   posted: { label: 'Posted', icon: FilePlus },
-  harvested: { label: 'Harvested', icon: FolderDown },
+  collected: { label: 'Collected', icon: FolderDown },
   updated: { label: 'Updated', icon: FolderSync },
   available: { label: 'Available from', icon: CalendarCheck },
 } as const;
@@ -29,7 +29,7 @@ const age = computed(() => {
 
 <template>
   <Tooltip v-if="age.compact && age.compact !== '—'" :content="age.hint" :open-delay="200">
-    <HarvestPill
+    <CollectionPill
       :tone="props.tone"
       class="relative z-10 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       :class="CoarseHitArea.After"
@@ -37,6 +37,6 @@ const age = computed(() => {
     >
       <template #icon><Icon :icon="presentation.icon" :size="12" class="shrink-0" /></template>
       <time :datetime="props.at">{{ age.compact }}</time>
-    </HarvestPill>
+    </CollectionPill>
   </Tooltip>
 </template>

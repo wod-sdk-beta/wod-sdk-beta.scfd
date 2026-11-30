@@ -100,7 +100,7 @@ describe('KnobButton', () => {
   });
 
   it('describes a labelled control by its words', () => {
-    const wrapper = mountKnob({}, { 'aria-label': 'Harvest now' });
+    const wrapper = mountKnob({}, { 'aria-label': 'Collect now' });
     expect(wrapper.attributes('aria-describedby')).toBe(wrapper.get('[data-knob-words]').attributes('id'));
     expect(mountKnob().attributes('aria-describedby')).toBeUndefined();
   });

@@ -102,6 +102,6 @@ async function save() {
         {{ pipeline ? 'Save limits' : createLabel }}
       </Button>
     </div>
-    <p v-if="!pipeline" class="text-xs text-muted-foreground">Saved for manual runs. No harvest is scheduled.</p>
+    <p v-if="!pipeline" class="text-xs text-muted-foreground">Saved for manual runs. No collection is scheduled.</p>
   </form>
 </template>

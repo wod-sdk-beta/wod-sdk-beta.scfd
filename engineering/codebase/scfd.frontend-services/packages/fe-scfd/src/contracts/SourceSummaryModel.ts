@@ -1,5 +1,5 @@
 import type { PipelineStageKind } from './PipelineStagesModel';
-import type { SourceHarvestModel } from './SourceOverviewModel';
+import type { SourcePostFollowUpCaptureModel } from './SourceOverviewModel';
 
 /** Mirrors `SourceSummaryModel`: what a source's Overview reads — its sections' stages, what needs the operator, its days. */
 export interface SourceSummaryModel {
@@ -30,13 +30,13 @@ export interface SourceStageSummaryModel {
   /** ISO-8601 interval of the enabled schedule (`PT5M`); omitted on demand. */
   readonly every?: string;
   /** The stage's newest finished run (completed, partial, failed, cancelled, interrupted). */
-  readonly lastRun?: SourceHarvestModel;
+  readonly lastRun?: SourcePostFollowUpCaptureModel;
   /** The stage's queued, running or paused run. */
-  readonly activeRun?: SourceHarvestModel;
+  readonly activeRun?: SourcePostFollowUpCaptureModel;
   readonly nextDueAt?: string;
   /** `nextDueAt` lies more than one `every` interval in the past. */
   readonly overdue: boolean;
-  /** Harvest stage: discovered items waiting for a details capture. */
+  /** Post FollowUp Capture stage: discovered items waiting for a details capture. */
   readonly pending?: number;
 }
 
@@ -44,13 +44,13 @@ export interface SourceStageSummaryModel {
 export type SourceAttentionKind =
   /** A stage's lastRun failed (danger); a cancelled or interrupted run raises none. */
   | 'stageFailed'
-  /** A harvest stage has pending > 0 and its lastRun is not completed/partial (warning). */
+  /** A Post FollowUp Capture stage has pending > 0 and its lastRun is not completed/partial (warning). */
   | 'backlog'
   /** `health.consecutiveFailures`: warning from 1, danger from 3. */
   | 'consecutiveFailures'
   /** `health.pausedUntil` in the future (warning), reason = pauseReason. */
   | 'hostPaused'
-  /** `health.lastRefusal` newer than `lastSuccessfulHarvest.at` (danger). */
+  /** `health.lastRefusal` newer than `lastSuccessfulPostFollowUpCapture.at` (danger). */
   | 'refusal'
   /** Runs with NeedsAttention in the last 7 days (warning), count. */
   | 'runsNeedAttention';

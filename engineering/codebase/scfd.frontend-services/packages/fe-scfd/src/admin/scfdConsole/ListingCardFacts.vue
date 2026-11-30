@@ -4,7 +4,7 @@ import { DollarSign, Euro, House, MapPin, RussianRuble } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import type { SourceListingSummary } from '../../contracts';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
 import {
   cardPriceOf,
@@ -57,7 +57,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
     v-bind="{ 'data-listing-preview': '' }"
   >
     <div v-if="price || rowOffer || rowCategory" class="flex min-w-0 flex-wrap items-center gap-1.5">
-      <HarvestPill
+      <CollectionPill
         v-if="price"
         :tone="tone"
         :size="props.onImage ? 'md' : 'sm'"
@@ -80,27 +80,27 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
           <span v-if="price.per" class="min-w-0 shrink-[2] truncate">/ {{ price.per }}</span>
         </span>
         <span v-else class="truncate">{{ price.title }}</span>
-      </HarvestPill>
+      </CollectionPill>
       <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transaction" :tone="tone" />
-      <HarvestPill v-if="rowCategory" :tone="tone" v-bind="{ 'data-listing-category': '' }">
+      <CollectionPill v-if="rowCategory" :tone="tone" v-bind="{ 'data-listing-category': '' }">
         <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
         {{ ListingCategoryWord }}
-      </HarvestPill>
+      </CollectionPill>
     </div>
     <ul v-if="facts.length" class="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Property facts">
       <li v-for="fact in facts" :key="fact" class="min-w-0">
-        <HarvestPill :tone="tone" shrinkable v-bind="{ title: fact }">
+        <CollectionPill :tone="tone" shrinkable v-bind="{ title: fact }">
           <span class="truncate">{{ fact }}</span>
-        </HarvestPill>
+        </CollectionPill>
       </li>
     </ul>
     <div v-if="places.length" class="flex min-w-0 items-center gap-1.5">
       <ul class="flex min-w-0 items-center gap-1.5" aria-label="Place">
         <li v-for="(place, index) in places" :key="place.key" class="min-w-0">
-          <HarvestPill :tone="tone" shrinkable v-bind="{ title: place.title, 'data-listing-place': place.key }">
+          <CollectionPill :tone="tone" shrinkable v-bind="{ title: place.title, 'data-listing-place': place.key }">
             <template v-if="index === 0" #icon><MapPin :size="12" class="shrink-0" aria-hidden="true" /></template>
             {{ place.text }}
-          </HarvestPill>
+          </CollectionPill>
         </li>
       </ul>
       <MapLinks v-if="mapQuery" :query="mapQuery" class="relative z-10 shrink-0" />

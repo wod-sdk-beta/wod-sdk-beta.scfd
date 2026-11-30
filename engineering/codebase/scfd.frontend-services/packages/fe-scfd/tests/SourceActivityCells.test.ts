@@ -47,9 +47,9 @@ describe('the activity window', () => {
 describe('a day’s tone and mark', () => {
   it('is danger with a cross when a run failed, success when every run succeeded, and empty with nothing', () => {
     const date = today;
-    const failed = activityCellOf(date, dayOf('2026-11-28', { discover: 2 }, 1, 4), undefined);
+    const failed = activityCellOf(date, dayOf('2026-11-28', { postPreviewCapture: 2 }, 1, 4), undefined);
     expect(failed).toMatchObject({ tone: 'danger', mark: 'cross' });
-    const clean = activityCellOf(date, dayOf('2026-11-28', { harvest: 2 }), undefined);
+    const clean = activityCellOf(date, dayOf('2026-11-28', { postFollowUpCapture: 2 }), undefined);
     expect(clean).toMatchObject({ tone: 'success', level: 1 });
     expect(clean.mark).toBeUndefined();
     const empty = activityCellOf(date, dayOf('2026-11-28'), undefined);
@@ -64,19 +64,19 @@ describe('a day’s tone and mark', () => {
 
 describe('a day’s level', () => {
   const days = [
-    dayOf('2026-11-01', { discover: 1 }, 0, 1),
-    dayOf('2026-11-02', { discover: 1 }, 0, 2),
-    dayOf('2026-11-03', { discover: 1 }, 0, 5),
-    dayOf('2026-11-04', { discover: 1 }, 0, 8),
-    dayOf('2026-11-05', { discover: 1 }, 0, 20),
-    dayOf('2026-11-06', { discover: 1 }, 0, 40),
-    dayOf('2026-11-07', { process: 3 }),
+    dayOf('2026-11-01', { postPreviewCapture: 1 }, 0, 1),
+    dayOf('2026-11-02', { postPreviewCapture: 1 }, 0, 2),
+    dayOf('2026-11-03', { postPreviewCapture: 1 }, 0, 5),
+    dayOf('2026-11-04', { postPreviewCapture: 1 }, 0, 8),
+    dayOf('2026-11-05', { postPreviewCapture: 1 }, 0, 20),
+    dayOf('2026-11-06', { postPreviewCapture: 1 }, 0, 40),
+    dayOf('2026-11-07', { postContentProcessing: 3 }),
     dayOf('2026-11-08'),
   ];
 
   it('splits the days with new posts into terciles, ignoring the days without', () => {
     expect(activityTercilesOf(days)).toEqual({ first: 2, second: 8 });
-    expect(activityTercilesOf([dayOf('2026-11-07', { process: 3 })])).toBeUndefined();
+    expect(activityTercilesOf([dayOf('2026-11-07', { postContentProcessing: 3 })])).toBeUndefined();
     expect(activityTercilesOf([dayOf('2026-11-01', {}, 0, 7)])).toEqual({ first: 7, second: 7 });
   });
 
@@ -89,21 +89,32 @@ describe('a day’s level', () => {
 
 describe('a day’s label', () => {
   it('names the date, then each stage’s runs, failures and new posts, leaving out every zero', () => {
-    expect(activityLabelOf(dayOf('2026-11-28', { discover: 3, harvest: 5, process: 10 }, 1, 40))).toBe(
-      '28 Nov · 3 discover · 5 harvest · 10 process · 1 failed · +40 new',
+    expect(
+      activityLabelOf(
+        dayOf('2026-11-28', { postPreviewCapture: 3, postFollowUpCapture: 5, postContentProcessing: 10 }, 1, 40),
+      ),
+    ).toBe(
+      '28 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new',
     );
-    expect(activityLabelOf(dayOf('2026-11-28', { process: 2, harvest: 0 }))).toBe('28 Nov · 2 process');
+    expect(activityLabelOf(dayOf('2026-11-28', { postContentProcessing: 2, postFollowUpCapture: 0 }))).toBe(
+      '28 Nov · 2 post content processing',
+    );
     expect(activityLabelOf(dayOf('2026-01-05'))).toBe('5 Jan');
   });
 });
 
 describe('a day’s card', () => {
   it('heads with the date, then one line per figure in the label’s order and words, leaving out every zero', () => {
-    const day = dayOf('2026-11-24', { process: 239, discover: 12, harvest: 26 }, 12, 347);
+    const day = dayOf(
+      '2026-11-24',
+      { postContentProcessing: 239, postPreviewCapture: 12, postFollowUpCapture: 26 },
+      12,
+      347,
+    );
     expect(activityFiguresOf(day)).toEqual([
-      { key: 'discover', count: '12', word: 'discover' },
-      { key: 'harvest', count: '26', word: 'harvest' },
-      { key: 'process', count: '239', word: 'process' },
+      { key: 'postPreviewCapture', count: '12', word: 'post preview capture' },
+      { key: 'postFollowUpCapture', count: '26', word: 'post followup capture' },
+      { key: 'postContentProcessing', count: '239', word: 'post content processing' },
       { key: 'failed', count: '12', word: 'failed' },
       { key: 'new', count: '+347', word: 'new' },
     ]);
@@ -112,8 +123,8 @@ describe('a day’s card', () => {
     expect(cell.figures.map((figure) => `${figure.count} ${figure.word}`).join(' · ')).toBe(
       cell.label.replace('24 Nov · ', ''),
     );
-    expect(activityFiguresOf(dayOf('2026-11-24', { harvest: 0, process: 2 }))).toEqual([
-      { key: 'process', count: '2', word: 'process' },
+    expect(activityFiguresOf(dayOf('2026-11-24', { postFollowUpCapture: 0, postContentProcessing: 2 }))).toEqual([
+      { key: 'postContentProcessing', count: '2', word: 'post content processing' },
     ]);
     expect(activityFiguresOf(dayOf('2026-11-24'))).toEqual([]);
   });
@@ -123,14 +134,14 @@ describe('the cells', () => {
   it('fills every day of the window in order, leaving out summary days outside it', () => {
     const cells = activityCellsOf(
       [
-        dayOf('2025-11-22', { discover: 9 }, 9, 9),
-        dayOf('2025-11-23', { discover: 1 }),
-        dayOf('2026-11-28', { harvest: 2 }, 1, 3),
-        dayOf('2026-11-29', { harvest: 1 }),
+        dayOf('2025-11-22', { postPreviewCapture: 9 }, 9, 9),
+        dayOf('2025-11-23', { postPreviewCapture: 1 }),
+        dayOf('2026-11-28', { postFollowUpCapture: 2 }, 1, 3),
+        dayOf('2026-11-29', { postFollowUpCapture: 1 }),
       ],
       window,
     );
-    expect(cells[0]).toMatchObject({ tone: 'success', level: 1, label: '23 Nov · 1 discover' });
+    expect(cells[0]).toMatchObject({ tone: 'success', level: 1, label: '23 Nov · 1 post preview capture' });
     expect(cells[0]!.date.toString()).toBe('2025-11-23');
     expect(cells.at(-1)).toMatchObject({ tone: 'danger', level: 2, mark: 'cross' });
     expect(cells.at(-1)!.date.toString()).toBe('2026-11-28');
@@ -140,13 +151,19 @@ describe('the cells', () => {
 
   it('totals the window for the heading line', () => {
     const words = activityTotalsWords(
-      [dayOf('2026-11-27', { discover: 2, process: 1 }, 1, 12), dayOf('2026-11-28', { harvest: 1 }, 0, 1)],
+      [
+        dayOf('2026-11-27', { postPreviewCapture: 2, postContentProcessing: 1 }, 1, 12),
+        dayOf('2026-11-28', { postFollowUpCapture: 1 }, 0, 1),
+      ],
       window,
     );
     expect(words).toBe('53 weeks · 4 runs · 1 failed · 13 new posts');
     expect(activityTotalsWords([], window)).toBe('53 weeks · 0 runs · 0 new posts');
     const busy = activityTotalsWords(
-      [dayOf('2026-11-27', { harvest: 1200 }, 1500, 1901), dayOf('2026-11-28', { process: 1 }, 0, 1)],
+      [
+        dayOf('2026-11-27', { postFollowUpCapture: 1200 }, 1500, 1901),
+        dayOf('2026-11-28', { postContentProcessing: 1 }, 0, 1),
+      ],
       window,
     );
     expect(busy).toBe('53 weeks · 1,201 runs · 1,500 failed · 1,902 new posts');

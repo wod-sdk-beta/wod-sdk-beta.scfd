@@ -97,7 +97,7 @@ function mountProfiles(
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.name,
         url: pipeline.scope.url,
-        harvesting: false,
+        collecting: false,
         paused: pipeline.state === 'paused',
         posts: 0,
         subscribers: 0,
@@ -107,7 +107,7 @@ function mountProfiles(
   const runs: { id: string; pipelineId: string; kind: string; status: string; queuedAtUtc: string }[] = [];
   const writes: { path: string; method: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(String(input), 'https://harvest.example.test').pathname;
+    const path = new URL(String(input), 'https://scfd.example.test').pathname;
     const method = init?.method ?? 'GET';
     if (method !== 'GET') {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
@@ -240,7 +240,7 @@ describe('stored source profiles', () => {
       },
     ]);
     expect(wrapper.findAll('form[aria-label="Profile limits"]')).toHaveLength(1);
-    expect(wrapper.text()).toContain('No harvest is scheduled.');
+    expect(wrapper.text()).toContain('No collection is scheduled.');
   });
 
   it.each([
@@ -343,7 +343,7 @@ describe('stored source profiles', () => {
   it.each([
     { name: 'Teplo Fest', handle: 'teplofest' },
     { name: 'Teplo Store', handle: 'teplostore_2022' },
-  ])('shows Capture and Process for $name with its saved profile limits', async (publisher) => {
+  ])('shows Capture and Post Content Processing for $name with its saved profile limits', async (publisher) => {
     const url = `https://www.instagram.com/${publisher.handle}/`;
     const pipeline = { ...existing, name: publisher.name, scope: { ...existing.scope, url }, schedules: [] };
     const other = { ...existing, id: 'other-pipeline', sourceId: 'another-source', name: 'Another publisher' };
@@ -355,8 +355,8 @@ describe('stored source profiles', () => {
     expect(wrapper.find('form[aria-label="Add profile"]').exists()).toBe(false);
     expect(wrapper.find('form[aria-label="Create pipeline"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Another publisher');
-    expect(wrapper.text()).not.toContain('Harvest now');
-    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Process']);
+    expect(wrapper.text()).not.toContain('Collect now');
+    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
     expect(wrapper.text()).toContain('New posts are queued for tagging automatically.');
     const limits = wrapper.get('form[aria-label="Profile limits"]');
     expect(limits.findAll('input[type="number"]')).toHaveLength(1);
@@ -385,7 +385,7 @@ describe('stored source profiles', () => {
     });
   });
 
-  it('keeps Capture and Process visible when the Instagram capabilities request fails', async () => {
+  it('keeps Capture and Post Content Processing visible when the Instagram capabilities request fails', async () => {
     const publisher = { name: 'Teplo Store', handle: 'teplostore_2022' };
     const pipeline = { ...existing, scope: { ...existing.scope, url: 'https://www.instagram.com/teplostore_2022/' } };
     const { wrapper, writes, fetch } = mountProfiles([pipeline], {
@@ -395,7 +395,7 @@ describe('stored source profiles', () => {
     });
     await flushPromises();
 
-    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Process']);
+    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
     expect(wrapper.text()).toContain('Capture settings are unavailable');
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stages'))).toBe(false);
 

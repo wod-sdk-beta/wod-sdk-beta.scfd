@@ -64,7 +64,7 @@ function captureProfile(pipeline: PipelineModel) {
         {{ schema.fixedUrl }}
       </p>
       <p v-if="!canCapture" class="text-sm text-muted-foreground" role="status">
-        This source’s reader cannot harvest on this server yet.
+        This source’s reader cannot collect on this server yet.
       </p>
       <SourceProfileForm
         v-if="canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"

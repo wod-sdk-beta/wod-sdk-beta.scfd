@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { PostProcessingModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import HarvestPill from './HarvestPill.vue';
+import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { markLabel, shortRunId } from './ProcessedWords';
@@ -108,8 +108,10 @@ const markLines = computed(() =>
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold break-all">{{ processor.schema }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <HarvestPill tone="outline">{{ props.result.isCurrent ? 'current capture' : 'older capture' }}</HarvestPill>
-        <HarvestPill :tone="props.result.output == null ? 'warning' : 'outline'">{{ status }}</HarvestPill>
+        <CollectionPill tone="outline">
+          {{ props.result.isCurrent ? 'current capture' : 'older capture' }}
+        </CollectionPill>
+        <CollectionPill :tone="props.result.output == null ? 'warning' : 'outline'">{{ status }}</CollectionPill>
       </div>
       <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
         <div v-if="props.result.processedAtUtc" class="flex gap-1.5">

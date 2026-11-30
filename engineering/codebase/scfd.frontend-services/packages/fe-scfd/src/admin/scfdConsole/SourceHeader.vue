@@ -6,7 +6,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { RunTrigger, SourceOverviewModel } from '../../contracts';
 import { groupLabel } from './GroupLabel';
 import KnobButton from './KnobButton.vue';
-import LastHarvestIcon from './LastHarvestIcon.vue';
+import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import { WorkLabels } from './PipelineActivity';
 import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
@@ -19,9 +19,9 @@ import { sourceProfileSchema } from './SourceProfileSchema';
 import {
   SourceControlLabels,
   ageOf,
-  lastHarvestNote,
-  lastHarvestTone,
-  nextHarvestWords,
+  lastPostFollowUpCaptureNote,
+  lastPostFollowUpCaptureTone,
+  nextPostFollowUpCaptureWords,
   readMethodOf,
   siteUrlOf,
   tipText,
@@ -41,13 +41,13 @@ import {
  * words show a run in flight ("running", "queued"), else the age of the last successful — completed or partial — run
  * ("3 h"), red if the latest run failed, or "on" before the first success; the tooltip adds the latest run when it did
  * not succeed. Off, the plain plug
- * at the start lets the user resume reading. While a run-now harvest of the source — a run queued by hand, or one whose server names no trigger —
+ * at the start lets the user resume reading. While a run-now collection of the source — a run queued by hand, or one whose server names no trigger —
  * is queued or running, or while the run control starts or stops one, it is disabled: stop that run before pausing. A
  * scheduled run does not hold it: pausing is allowed, and the run control keeps showing that run, its stop knob live,
  * until the run ends or is stopped. A change the server refuses keeps the switch where it was and turns it red for 4 seconds, an alert on its knob, announced.
  *
- * The run control runs a harvest — one per harvested section. Idle, its knob sits at the start with a fast-forward
- * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on. It spins while the harvest starts, then moves
+ * The run control runs a collection — one per collected section. Idle, its knob sits at the start with a fast-forward
+ * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on. It spins while the collection starts, then moves
  * to the end with a stop square by "running" ("queued" while every run waits); a press there stops every run of the
  * source and the knob slides back. A start the server refuses turns the control red, "couldn't start", announced; the
  * next press tries again. A stop the server refuses keeps the knob at the end, red with an alert, "couldn't stop",
@@ -88,8 +88,8 @@ const AvatarSize = 40;
 const SourcePlugIconSize = 20;
 /** How long a refused change or stop stays red on its control. */
 const FailureShownMs = 4000;
-/** @internal The action name shared by the active harvest control and its tooltip. */
-const StopHarvestLabel = 'Stop the harvest';
+/** @internal The action name shared by the active collection control and its tooltip. */
+const StopCollectingLabel = 'Stop the collection';
 let readingFailedTimer: ReturnType<typeof setTimeout> | undefined;
 let stopFailedTimer: ReturnType<typeof setTimeout> | undefined;
 onUnmounted(() => {
@@ -128,34 +128,39 @@ const site = computed(() => {
   return url && props.source.family === 'site' ? new URL('/', url).href : url;
 });
 /** The newest run, whatever its outcome. */
-const last = computed(() => props.source.lastHarvest);
+const last = computed(() => props.source.lastPostFollowUpCapture);
 /** A run in flight: the knob shows it live instead of the last successful run. */
 const live = computed(() => last.value?.status === 'running' || last.value?.status === 'queued');
 /** The newest completed or partial run: the knob's age, when the source last gave posts. */
-const success = computed(() => props.source.lastSuccessfulHarvest);
-const lastFailed = computed(() => last.value?.status === 'failed' || lastHarvestTone(last.value) === 'danger');
+const success = computed(() => props.source.lastSuccessfulPostFollowUpCapture);
+const lastFailed = computed(
+  () => last.value?.status === 'failed' || lastPostFollowUpCaptureTone(last.value) === 'danger',
+);
 const lastText = computed(() => {
   if (last.value?.status === 'running') return SourceControlLabels.Running;
   if (last.value?.status === 'queued') return SourceControlLabels.Queued;
   return success.value ? ageOf(success.value.at, now.value, true) : SourceControlLabels.On;
 });
 /**
- * The runs, one fact per line: a run in flight; else the last successful harvest, when and what it gave, then the
+ * The runs, one fact per line: a run in flight; else the last successful collection, when and what it gave, then the
  * latest run when it did not succeed, how it ended in warning text, or destructive for a failure.
  */
 const lastHint = computed<TipLine[]>(() => {
-  const harvest = last.value;
-  if (harvest?.status === 'running')
-    return [{ text: 'Harvesting now' }, { text: `queued ${whenOf(harvest.at, now.value)}` }];
-  if (harvest?.status === 'queued') return [{ text: 'Harvest queued' }, { text: whenOf(harvest.at, now.value) }];
+  const collection = last.value;
+  if (collection?.status === 'running')
+    return [{ text: 'Collecting now' }, { text: `queued ${whenOf(collection.at, now.value)}` }];
+  if (collection?.status === 'queued')
+    return [{ text: 'Collection queued' }, { text: whenOf(collection.at, now.value) }];
   const good = success.value;
   const lines: TipLine[] = good
-    ? [{ text: 'Last successful harvest' }, { text: `${whenOf(good.at, now.value)} · ${good.newPosts} new` }]
-    : [{ text: SourceControlLabels.NoHarvestYet }];
-  if (harvest && harvest.status !== 'completed' && harvest.status !== 'partial')
+    ? [{ text: 'Last successful collection' }, { text: `${whenOf(good.at, now.value)} · ${good.newPosts} new` }]
+    : [{ text: SourceControlLabels.NoCollectionYet }];
+  if (collection && collection.status !== 'completed' && collection.status !== 'partial')
     lines.push({
-      text: [`Latest run ${whenOf(harvest.at, now.value)}`, lastHarvestNote(harvest)].filter(Boolean).join(' · '),
-      tone: harvest.status === 'failed' ? 'danger' : 'warning',
+      text: [`Latest run ${whenOf(collection.at, now.value)}`, lastPostFollowUpCaptureNote(collection)]
+        .filter(Boolean)
+        .join(' · '),
+      tone: collection.status === 'failed' ? 'danger' : 'warning',
     });
   return lines;
 });
@@ -163,17 +168,19 @@ const stageSchedules = computed(() =>
   pipelines.value
     .filter((pipeline) => pipeline.state === 'active')
     .flatMap((pipeline) => pipeline.schedules)
-    .filter(({ kind }) => kind === 'discover' || kind === 'harvest' || kind === 'process'),
+    .filter(
+      ({ kind }) => kind === 'postPreviewCapture' || kind === 'postFollowUpCapture' || kind === 'postContentProcessing',
+    ),
 );
 const nextStage = computed(() => {
   const next = nextAutomaticSchedule(stageSchedules.value);
-  const legacy = props.source.nextHarvestAt;
+  const legacy = props.source.nextPostFollowUpCaptureAt;
   return next?.nextDueAtUtc && (!legacy || Date.parse(next.nextDueAtUtc) <= Date.parse(legacy)) ? next : undefined;
 });
 const nextAt = computed(() =>
-  readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextHarvestAt) : undefined,
+  readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextPostFollowUpCaptureAt) : undefined,
 );
-/** The next run's time has passed; `nextHarvestWords` then reads `due · 4 min late`, the late minutes ticking. */
+/** The next run's time has passed; `nextPostFollowUpCaptureWords` then reads `due · 4 min late`, the late minutes ticking. */
 const due = computed(() => !!nextAt.value && Date.parse(nextAt.value) <= now.value.getTime());
 const scheduled = computed(
   () => readingActive.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),
@@ -181,33 +188,37 @@ const scheduled = computed(
 /** Nothing is scheduled: the idle run control reads "run now", with no clock. */
 const unscheduled = computed(() => !scheduled.value && !nextAt.value);
 const nextText = computed(() =>
-  scheduled.value && !nextAt.value ? SourceControlLabels.Scheduled : nextHarvestWords(nextAt.value, now.value, true),
+  scheduled.value && !nextAt.value
+    ? SourceControlLabels.Scheduled
+    : nextPostFollowUpCaptureWords(nextAt.value, now.value, true),
 );
 /** The next run, one fact per line: which run, then when. */
 const nextHint = computed<TipLine[]>(() => {
   if (!readingActive.value) return [{ text: 'Automatic runs are off. Each section’s schedule is preserved.' }];
   const next = nextAt.value;
   if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
-  const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next harvest';
+  const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next collection';
   return [{ text: label }, { text: whenOf(next, now.value) }];
 });
 const fixedPublisher = computed(
   () => sourceProfileSchema(session.capabilities.value[props.source.sourceId]?.configuration.scopeSchema)?.fixedUrl,
 );
-const canHarvest = computed(
+const canCollect = computed(
   () => canOperate.value && canWrite('pipelines:run') && props.source.family !== 'instagram' && !fixedPublisher.value,
 );
-const harvestReason = computed(() => {
-  if (!readingActive.value) return 'Enable this source to run a harvest. Section choices are preserved.';
+const collectReason = computed(() => {
+  if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';
   if (sourceState.value && sourceState.value !== 'active')
-    return 'This source is currently unavailable for harvesting.';
+    return 'This source is currently unavailable for collecting.';
   const permission = props.source.permission ?? session.sourceOf(props.source.sourceId)?.permission;
   if (permission && permission !== 'open' && permission !== 'granted')
-    return 'Reading permission is required before harvesting this source.';
-  if (!pipelines.value.length) return 'Configure a section in Settings before harvesting.';
-  if (!pipelines.value.some((pipeline) => pipeline.state !== 'paused')) return 'Enable a section to run a harvest.';
-  if (!props.source.sections.some((section) => !section.paused && (section.harvestKind || section.harvesting)))
-    return 'Configure a harvest action for a section before running it.';
+    return 'Reading permission is required before collecting this source.';
+  if (!pipelines.value.length) return 'Configure a section in Settings before collecting.';
+  if (!pipelines.value.some((pipeline) => pipeline.state !== 'paused')) return 'Enable a section to run a collection.';
+  if (
+    !props.source.sections.some((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
+  )
+    return 'Configure a collection action for a section before running it.';
   return '';
 });
 
@@ -216,20 +227,20 @@ function isActive(status: string) {
 }
 /**
  * The source's queued and running runs, each with its status and what queued it: those loaded for its sections, and
- * its last harvest while it is active and the loaded runs do not hold it.
+ * its last collection while it is active and the loaded runs do not hold it.
  */
 const activeRuns = computed(() => {
   const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
   const active: { status: string; trigger?: RunTrigger }[] = session.runs.value
     .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
     .map(({ status, trigger }) => ({ status, trigger }));
-  const harvest = last.value;
-  if (harvest && isActive(harvest.status) && !session.runs.value.some((run) => run.id === harvest.runId))
-    active.push({ status: harvest.status, trigger: harvest.trigger });
+  const collection = last.value;
+  if (collection && isActive(collection.status) && !session.runs.value.some((run) => run.id === collection.runId))
+    active.push({ status: collection.status, trigger: collection.trigger });
   return active;
 });
 const running = computed(() => activeRuns.value.length > 0);
-/** A run-now harvest is queued or running; a run whose server names no trigger counts as one, to stay safe. */
+/** A run-now collection is queued or running; a run whose server names no trigger counts as one, to stay safe. */
 const manualRunning = computed(() => activeRuns.value.some(({ trigger }) => (trigger ?? 'manual') === 'manual'));
 const runWords = computed(() =>
   activeRuns.value.every(({ status }) => status === 'queued')
@@ -257,15 +268,15 @@ const runState = computed<'due' | 'scheduled' | 'starting' | 'failed' | 'running
   if (phase.value === 'starting' || phase.value === 'stopping') return phase.value;
   if (stopFailed.value) return 'failed';
   if (running.value) return 'running';
-  if (harvestReason.value) return 'disabled';
+  if (collectReason.value) return 'disabled';
   if (phase.value === 'failed') return 'failed';
   return due.value ? 'due' : 'scheduled';
 });
 const runActive = computed(() => runState.value === 'running' || runState.value === 'stopping' || stopFailed.value);
 const runOff = computed(() => runState.value === 'disabled' && !readingActive.value);
-const runWhy = computed(() => (canHarvest.value && runState.value === 'disabled' ? harvestReason.value : ''));
-/** The idle run switch can be pressed: its knob is the lit button that starts a harvest. */
-const runPressable = computed(() => canHarvest.value && !runWhy.value && !runOff.value);
+const runWhy = computed(() => (canCollect.value && runState.value === 'disabled' ? collectReason.value : ''));
+/** The idle run switch can be pressed: its knob is the lit button that starts a collection. */
+const runPressable = computed(() => canCollect.value && !runWhy.value && !runOff.value);
 const runLook = computed(() => {
   if (stopFailed.value) return { side: 'end', tone: 'danger', knob: 'danger' } as const;
   if (runActive.value) return { side: 'end', tone: 'on', knob: 'stop' } as const;
@@ -274,28 +285,28 @@ const runLook = computed(() => {
   return { side: 'start', tone: 'off', knob: 'off' } as const;
 });
 const runAttrs = computed(() => ({
-  'aria-label': canHarvest.value ? (runActive.value ? StopHarvestLabel : 'Harvest now') : undefined,
+  'aria-label': canCollect.value ? (runActive.value ? StopCollectingLabel : 'Collect now') : undefined,
   'data-source-run': '',
   'data-state': runState.value,
 }));
 const runTip = computed<TipLine[]>(() => {
-  if (stopFailed.value && canHarvest.value) return [{ text: 'The harvest could not stop. Press to try again.' }];
-  if (runActive.value) return canHarvest.value ? [{ text: StopHarvestLabel }] : lastHint.value;
-  if (!canHarvest.value) return nextHint.value;
+  if (stopFailed.value && canCollect.value) return [{ text: 'The collection could not stop. Press to try again.' }];
+  if (runActive.value) return canCollect.value ? [{ text: StopCollectingLabel }] : lastHint.value;
+  if (!canCollect.value) return nextHint.value;
   if (runWhy.value) return [{ text: runWhy.value }];
-  if (runState.value === 'failed') return [{ text: 'The harvest could not start. Press to try again.' }];
-  return [...nextHint.value, { text: 'Run the configured harvest now', tone: 'muted' }];
+  if (runState.value === 'failed') return [{ text: 'The collection could not start. Press to try again.' }];
+  return [...nextHint.value, { text: 'Run the configured collection now', tone: 'muted' }];
 });
 
 /**
- * A run-now harvest holds the switch until it is stopped, and so does a start or stop in flight; a scheduled run does
+ * A run-now collection holds the switch until it is stopped, and so does a start or stop in flight; a scheduled run does
  * not: the source pauses while the run control keeps that run until it ends or is stopped.
  */
 const readingWhy = computed(() => {
   if (!canSetReading.value) return '';
   if (readingReason.value) return readingReason.value;
   return readingActive.value && (manualRunning.value || phase.value === 'starting' || phase.value === 'stopping')
-    ? 'Stop the run-now harvest before pausing this source'
+    ? 'Stop the run-now collection before pausing this source'
     : '';
 });
 const readingState = computed<'on' | 'off' | 'failed' | 'disabled'>(() => {
@@ -341,13 +352,13 @@ async function setReading(enabled: boolean) {
   readingFailedTimer = setTimeout(() => (readingFailed.value = false), FailureShownMs);
 }
 
-async function startHarvest() {
+async function startCollecting() {
   phase.value = 'starting';
-  const started = await session.harvestNow(props.source.sourceId, { quiet: true });
+  const started = await session.collectNow(props.source.sourceId, { quiet: true });
   if (phase.value === 'starting') phase.value = started ? 'idle' : 'failed';
 }
 
-async function stopHarvest() {
+async function stopCollecting() {
   clearTimeout(stopFailedTimer);
   phase.value = 'stopping';
   const stopped = await session.stopSourceRuns(props.source.sourceId, { quiet: true });
@@ -367,16 +378,20 @@ async function stopHarvest() {
 const announcement = computed(() =>
   [
     readingState.value === 'failed' ? "Couldn't change the source" : '',
-    stopFailed.value ? "Couldn't stop the harvest" : runState.value === 'failed' ? "Couldn't start the harvest" : '',
+    stopFailed.value
+      ? "Couldn't stop the collection"
+      : runState.value === 'failed'
+        ? "Couldn't start the collection"
+        : '',
   ]
     .filter(Boolean)
     .join(' · '),
 );
 
 function pressRun() {
-  if (!canHarvest.value || pending.value || runState.value === 'disabled') return;
-  if (runState.value === 'running' || stopFailed.value) void stopHarvest();
-  else if (runState.value !== 'starting' && runState.value !== 'stopping') void startHarvest();
+  if (!canCollect.value || pending.value || runState.value === 'disabled') return;
+  if (runState.value === 'running' || stopFailed.value) void stopCollecting();
+  else if (runState.value !== 'starting' && runState.value !== 'stopping') void startCollecting();
 }
 </script>
 
@@ -486,9 +501,11 @@ function pressRun() {
                 class="flex min-w-0 items-center gap-1.5"
                 :class="lastFailed && 'text-destructive'"
               >
-                <LastHarvestIcon v-if="live || success" :status="live ? last?.status : undefined" />
+                <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />
                 <span class="min-w-0 truncate" :title="lastText">
-                  <span v-if="success && !live" class="sr-only">{{ SourceControlLabels.LastSuccessfulHarvest }}</span>
+                  <span v-if="success && !live" class="sr-only">
+                    {{ SourceControlLabels.LastSuccessfulCollection }}
+                  </span>
                   {{ lastText }}
                 </span>
               </span>
@@ -520,7 +537,7 @@ function pressRun() {
               :knob-tone="runLook.knob"
               :is-disabled="!!runWhy || runOff"
               :is-loading="runState === 'starting' || runState === 'stopping'"
-              :readonly="!canHarvest"
+              :readonly="!canCollect"
               v-bind="runAttrs"
               @click="pressRun"
             >
