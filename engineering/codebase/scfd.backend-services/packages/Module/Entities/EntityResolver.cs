@@ -311,8 +311,8 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         };
     }
 
-    /// <summary>Infers the event's cadence from its stated real occurrences and keeps exactly one predicted occurrence
-    /// after the last real one while the cadence predicts; otherwise none.</summary>
+    /// <summary>Infers the event's cadence from its stated real occurrences and keeps exactly one predicted occurrence, on or
+    /// after today (<see cref="EntityCadence.Predict"/>), while the cadence predicts; otherwise none.</summary>
     internal void Recompute(EntityRow entity, List<OccurrenceRow> rows)
     {
         var real = rows.Where(row => !row.Deleted && !row.Predicted).ToList();
@@ -322,7 +322,8 @@ internal sealed class EntityResolver(NpgsqlConnection connection, NpgsqlTransact
         var predicted = rows.Where(row => !row.Deleted && row.Predicted).ToList();
         var last = real.MaxBy(row => row.Starts);
         OccurrenceRow? keep = null;
-        if (last is not null && EntityCadence.Predicts(estimate, options.Cadence) && EntityCadence.Next(last.Starts, estimate.Cadence) is { } next)
+        if (last is not null && EntityCadence.Predicts(estimate, options.Cadence)
+            && EntityCadence.Predict(last.Starts, estimate.Cadence, DateOnly.FromDateTime(now.UtcDateTime)) is { } next)
         {
             DateOnly? ends = last.Ends is { } end ? next.AddDays(end.DayNumber - last.Starts.DayNumber) : null;
             keep = predicted.FirstOrDefault(row => row.Starts == next && row.Ends == ends);

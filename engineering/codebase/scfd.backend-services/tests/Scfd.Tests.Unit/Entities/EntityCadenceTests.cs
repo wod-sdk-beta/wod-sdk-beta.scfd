@@ -69,4 +69,19 @@ public sealed class EntityCadenceTests
     {
         EntityCadence.Next(DateOnly.Parse(last), cadence).Should().Be(expected is null ? null : DateOnly.Parse(expected));
     }
+
+    [Theory]
+    [InlineData("annual", "2025-12-01", "2026-11-30", "2026-12-01")]
+    [InlineData("annual", "2025-11-30", "2026-11-30", "2026-11-30")]
+    [InlineData("annual", "2025-05-10", "2026-11-30", "2027-05-10")]
+    [InlineData("annual", "2024-05-10", "2026-11-30", null)]
+    [InlineData("semiannual", "2026-04-10", "2026-11-30", "2027-04-10")]
+    [InlineData("monthly", "2026-01-31", "2026-03-01", "2026-03-31")]
+    [InlineData("monthly", "2026-01-31", "2026-04-01", null)]
+    [InlineData("irregular", "2026-01-31", "2026-01-01", null)]
+    public void Predict_ShouldRollAPassedStartOnePeriod_AndGiveUpAfterThat(string cadence, string last, string today, string? expected)
+    {
+        EntityCadence.Predict(DateOnly.Parse(last), cadence, DateOnly.Parse(today))
+            .Should().Be(expected is null ? null : DateOnly.Parse(expected));
+    }
 }

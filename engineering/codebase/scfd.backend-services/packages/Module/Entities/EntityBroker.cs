@@ -271,6 +271,59 @@ internal sealed class EntityBroker(
         return claims.Count;
     }
 
+    /// <summary>Moves stored predictions the clock has passed: each open event whose predicted run lies before today gets its
+    /// prediction recomputed (<see cref="EntityResolver.Recompute"/>), one period on or withdrawn, in its own transaction under
+    /// its container's lock, with the change-feed rows. The entity worker calls it once a UTC day.</summary>
+    /// <param name="dataSource">The module's data source.</param>
+    /// <param name="options">The entity options; their cadence settings apply.</param>
+    /// <param name="now">The pass's time; its UTC date is today.</param>
+    /// <param name="ct">The token that cancels the pass.</param>
+    /// <returns>The number of events whose prediction moved or was withdrawn.</returns>
+    internal static async Task<int> RollPredictionsAsync(NpgsqlDataSource dataSource, EntityOptions options, DateTimeOffset now, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var stale = new List<Guid>();
+        await using (var connection = await dataSource.OpenConnectionAsync(ct))
+        await using (var command = PostSql.Command(connection, null, """
+                         SELECT DISTINCT o.entity_id FROM scfd.entity_occurrences o JOIN scfd.entities e ON e.id=o.entity_id
+                         WHERE o.predicted AND o.starts<@today AND e.merged_into IS NULL AND e.entity_type=@type
+                         ORDER BY o.entity_id
+                         """, ("today", today), ("type", EntityConstants.EventType)))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
+                stale.Add(reader.GetGuid(0));
+
+        int changed = 0;
+        foreach (var entityId in stale)
+        {
+            await using var connection = await dataSource.OpenConnectionAsync(ct);
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            if (await EntityStore.ReadEntityAsync(connection, transaction, entityId, ct) is not { MergedInto: null } found)
+                continue;
+
+            await EntityStore.LockAsync(connection, transaction, found.ContainerId, ct);
+            if (await EntityStore.ReadEntityAsync(connection, transaction, entityId, ct) is not { MergedInto: null } entity)
+                continue;
+
+            var rows = await EntityStore.ReadOccurrencesAsync(connection, transaction, entityId, ct);
+            var before = EntityEventLog.Take(entity, rows);
+            var (cadence, confidence) = (entity.Cadence, entity.CadenceConfidence);
+            new EntityResolver(connection, transaction, options, now).Recompute(entity, rows);
+            var events = EntityEventLog.Diff(before, entity, rows, null, now);
+            if (events.Count == 0)
+                continue;
+
+            await EntityStore.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
+            if (entity.Cadence != cadence || entity.CadenceConfidence != confidence)
+                await EntityStore.SaveEntityAsync(connection, transaction, entity, now, ct);
+            await EntityEventLog.AppendAsync(connection, transaction, events, ct);
+            await transaction.CommitAsync(ct);
+            changed++;
+        }
+
+        return changed;
+    }
+
     /// <summary>Resolves a post inside the caller's transaction; with <paramref name="expectedHash"/>, only while the post's
     /// content still has that hash.</summary>
     private async Task<Result<EntityResolveModel>> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,

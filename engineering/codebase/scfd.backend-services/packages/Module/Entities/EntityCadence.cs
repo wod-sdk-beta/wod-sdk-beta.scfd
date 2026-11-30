@@ -11,7 +11,8 @@ internal sealed record CadenceEstimate(string Cadence, decimal Confidence, int? 
 ///   - confidence is the mean fit of every gap to that period (1 on the period, 0 at the tolerance's edge), scaled by
 ///     the sample: one gap counts ⅔, two ⅘, more approach 1
 ///   - the prediction is the last start plus the period in calendar units (a year, six months, three months, a month),
-///     keeping the last run's length
+///     keeping the last run's length; once that date passes it moves one period on, and once that one passes too the
+///     event predicts nothing
 /// </remarks>
 internal static class EntityCadence
 {
@@ -45,18 +46,36 @@ internal static class EntityCadence
     }
 
     /// <summary>Returns the next start after <paramref name="last"/> for a regular cadence, or null for another one.</summary>
-    internal static DateOnly? Next(DateOnly last, string cadence) => cadence switch
+    internal static DateOnly? Next(DateOnly last, string cadence) => Step(last, cadence, 1);
+
+    /// <summary>Returns the start to predict after <paramref name="last"/> as of <paramref name="today"/>: the next start when
+    /// it is today or later, the one after it when only the next has passed, and null once both have passed or the cadence
+    /// is not regular.</summary>
+    /// <param name="last">The last real run's start.</param>
+    /// <param name="cadence">The inferred cadence.</param>
+    /// <param name="today">The UTC date the prediction is made on.</param>
+    internal static DateOnly? Predict(DateOnly last, string cadence, DateOnly today)
     {
-        "annual" => last.AddYears(1),
-        "semiannual" => last.AddMonths(6),
-        "quarterly" => last.AddMonths(3),
-        "monthly" => last.AddMonths(1),
-        _ => null,
-    };
+        if (Step(last, cadence, 1) is not { } next)
+            return null;
+        if (next >= today)
+            return next;
+
+        return Step(last, cadence, 2) is { } following && following >= today ? following : null;
+    }
 
     /// <summary>Whether a cadence predicts: regular, and at least as sure as the configured confidence.</summary>
     internal static bool Predicts(CadenceEstimate estimate, EntityCadenceOptions options) =>
         estimate.PeriodDays is not null && (double)estimate.Confidence >= options.PredictMinConfidence;
+
+    private static DateOnly? Step(DateOnly last, string cadence, int periods) => cadence switch
+    {
+        "annual" => last.AddYears(periods),
+        "semiannual" => last.AddMonths(6 * periods),
+        "quarterly" => last.AddMonths(3 * periods),
+        "monthly" => last.AddMonths(periods),
+        _ => null,
+    };
 
     private static int Tolerance(string cadence, EntityCadenceOptions options) => cadence switch
     {
