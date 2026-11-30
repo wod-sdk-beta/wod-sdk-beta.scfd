@@ -15,4 +15,8 @@ article's publication date remains separate. Event projections retain ticket/par
 a visitor ticket as seller or designer admission. Editorial articles remain articles, and malformed or missing event
 dates remain unknown. Images and registration links remain source references; the reader submits nothing.
 
+A link check counts an article as live only when its own page answers with a title and no canonical naming another
+page of the Russian edition; a redirect to a section, the home page or another article is inconclusive, and a direct
+404 or 410 retires it.
+
 It references SCFD's contract project in this repository and ships inside the service image.

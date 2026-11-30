@@ -6,22 +6,59 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Reads published event dates and artisan application evidence separately.</summary>
-public sealed partial class CraftfairCaptureReader : ICaptureReader
+public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDestinationPolicy, ILinkAvailabilityReader
 {
+    // Unverified: the site answers automated reads with a challenge, so its empty-list markup is not yet observed.
+    private const string EmptyListing = ".events-empty, .empty-state, .no-results, .no-events";
+
     /// <inheritdoc />
     public string Key => "craftfair-uz";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) =>
-        document.FinalUrl.IdnHost is "craftfair.uz" or "www.craftfair.uz"
-        && EventPath().IsMatch(document.FinalUrl.AbsolutePath)
+    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+        && destination.IsDefaultPort && destination.UserInfo.Length == 0
+        && destination.IdnHost is "craftfair.uz" or "www.craftfair.uz" && EventPath().IsMatch(destination.AbsolutePath);
+
+    /// <inheritdoc />
+    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+
+    /// <inheritdoc />
+    public bool CanCheck(FetchedDocument document) => Allows(document.RequestUrl) && !IsListing(document.RequestUrl);
+
+    /// <inheritdoc />
+    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The evidence is about the requested call, whatever key the item carries (a link's canonical URL, a listing's
+        // `?lang=en` target or a discovery's url:<sha>). Only its own page answers for it; a redirect to the events list,
+        // the home page or another call proves nothing.
+        if (!CanCheck(document) || !Allows(document.FinalUrl) || Page(document.FinalUrl) != Page(document.RequestUrl))
+            return null;
+        if (document.StatusCode is 404 or 410)
+            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+        if (document.StatusCode != 200)
+            return null;
+
+        // The read requires the call's title and event panel, so a stand-in page at the same address stays inconclusive.
+        Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
+
+        return read is Result<CaptureReadResult>.Success { Value.Captures: [_] }
+            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+    }
+
+    /// <summary>Names a call's page apart from its query, scheme and <c>www.</c> host alias.</summary>
+    private static string Page(Uri url) =>
+        (url.IdnHost.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? url.IdnHost[4..] : url.IdnHost).ToLowerInvariant()
+        + url.AbsolutePath.TrimEnd('/');
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -32,8 +69,12 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
-        if (document.FinalUrl.AbsolutePath.TrimEnd('/') == "/events")
+        if (IsListing(document.FinalUrl))
         {
+            // A list with no cards is empty only when it says so; otherwise the cards' markup has drifted.
+            if (html.QuerySelector(".event-card-title a[href]") is null && html.QuerySelector(EmptyListing) is null)
+                return Failure("The Craftfair events list exposed no event cards or explicit empty state.");
+
             var discovered = html.QuerySelectorAll(".event-card-title a[href], a[rel='next'][href]")
                 .Select(element => Resolve(document.FinalUrl, element.GetAttribute("href")))
                 .Where(uri => uri is not null && uri.IdnHost == document.FinalUrl.IdnHost && EventPath().IsMatch(uri.AbsolutePath))
@@ -62,7 +103,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
         if (deadline is null || !DateTimeOffset.TryParseExact(deadline, "yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             deadline = Day(deadlineText);
         string text = Clean(html.QuerySelector(".event-detail-panel .detail-rich-text")?.TextContent);
-        string canonical = new UriBuilder(document.FinalUrl) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
+        string canonical = Canonical(document.FinalUrl);
         string locale = html.DocumentElement?.GetAttribute("lang") ?? "en";
         var evidence = new
         {
@@ -112,13 +153,40 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
             return start is not null && end is not null && string.CompareOrdinal(start, end) <= 0 ? (start, end) : (null, null);
         }
 
+        match = CrossMonthRange().Match(raw ?? string.Empty);
+
+        if (match.Success)
+        {
+            string year = match.Groups["year"].Value;
+            bool startYear = match.Groups["startYear"].Success;
+
+            if (Date(match.Groups["endDay"].Value + " " + match.Groups["endMonth"].Value + ", " + year) is not { } last
+                || Date(match.Groups["startDay"].Value + " " + match.Groups["startMonth"].Value + ", "
+                    + (startYear ? match.Groups["startYear"].Value : year)) is not { } first)
+                return (null, null);
+
+            // With one printed year, a range that runs from December into January starts in the year before.
+            if (first > last && !startYear && first.Month > last.Month)
+                first = first.AddYears(-1);
+
+            return first <= last ? (Format(first), Format(last)) : (null, null);
+        }
+
         string? day = Day(raw);
         return (day, day);
     }
 
-    private static string? Day(string? raw) =>
+    private static string? Day(string? raw) => Date(raw) is { } day ? Format(day) : null;
+
+    private static DateOnly? Date(string? raw) =>
         DateOnly.TryParseExact(raw, ["d MMMM, yyyy", "dd MMMM, yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
-            ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+            ? day : null;
+
+    private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static bool IsListing(Uri url) => url.AbsolutePath.TrimEnd('/') == "/events";
+
+    private static string Canonical(Uri url) => new UriBuilder(url) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
 
     private static Uri? Resolve(Uri basis, string? raw) =>
         !string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "https" or "http" && uri.UserInfo.Length == 0
@@ -129,6 +197,9 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader
 
     [GeneratedRegex(@"^\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([A-Za-z]+),?\s+(20\d{2})\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex SameMonthRange();
+    [GeneratedRegex(@"^\s*(?<startDay>\d{1,2})\s+(?<startMonth>[A-Za-z]+)(?:,?\s+(?<startYear>20\d{2}))?\s*[-–—]\s*(?<endDay>\d{1,2})\s+(?<endMonth>[A-Za-z]+),?\s+(?<year>20\d{2})\s*$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CrossMonthRange();
     [GeneratedRegex(@"^/events(?:/[^/]+)?/?$", RegexOptions.CultureInvariant)]
     private static partial Regex EventPath();
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]

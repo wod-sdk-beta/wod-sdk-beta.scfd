@@ -15,6 +15,11 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 /// <summary>Reads CAEx venue calendar rows without treating detail URL dates or access links as event facts.</summary>
 public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
+    private const string RowsSkippedWarning = "rows_skipped";
+
+    // The WordPress query block of the dated calendar (live, 2026-11-30); its post list is not rendered when it is empty.
+    private const string CalendarBlock = ".caex-date-filterable";
+
     /// <inheritdoc />
     public string Key => CaexSourceAdapter.AdapterKey;
 
@@ -34,16 +39,29 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
             return Failure("The document is not the public CAEx venue calendar.");
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
+        IHtmlCollection<IElement> rows = html.QuerySelectorAll(".caex-event-row");
+
+        // Between seasons the calendar's query block lists no posts. Only a page without that block, or one whose posts
+        // carry no recognisable row, is markup drift.
+        if (rows.Length == 0)
+            return html.QuerySelector(CalendarBlock) is { } calendar && calendar.QuerySelector(".wp-block-post") is null
+                ? Result<CaptureReadResult>.Ok(new() { Complete = false })
+                : Failure("The CAEx calendar exposed no event rows or empty calendar.");
+
         var captures = new List<Capture>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (IElement row in html.QuerySelectorAll(".caex-event-row"))
+        int skipped = 0;
+        foreach (IElement row in rows)
         {
             IElement? heading = row.QuerySelector(".wp-block-post-title a[href]");
             string title = Text(heading);
 
             if (title.Length == 0 || ResolveLink(document.FinalUrl, heading?.GetAttribute("href")) is not { } detail
                 || !SameOrigin(detail) || !DetailPath().IsMatch(detail.AbsolutePath))
+            {
+                skipped++;
                 continue;
+            }
 
             string canonical = new UriBuilder(detail) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
 
@@ -99,28 +117,47 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
             });
         }
 
-        return captures.Count == 0 ? Failure("No readable CAEx event rows were found.")
-            : Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false });
+        if (captures.Count == 0)
+            return Failure("No readable CAEx event rows were found.");
+
+        return Result<CaptureReadResult>.Ok(new()
+        {
+            Captures = skipped == 0 ? captures
+                : [.. captures.Select(capture => capture with { Warnings = [.. capture.Warnings, RowsSkippedWarning] })],
+            Complete = false,
+        });
     }
 
     private static (DateOnly? Start, DateOnly? End) ReadDates(string label)
     {
         Match date = MonthFirst().Match(label);
 
-        if (date.Success && TryDate(date, "start", out var start))
+        if (date.Success && TryDate(date, "month", "start", "year", out var start))
         {
             if (!date.Groups["end"].Success)
                 return (start, null);
 
-            return TryDate(date, "end", out var end) && end >= start ? (start, end) : (null, null);
+            return TryDate(date, "month", "end", "year", out var end) && end >= start ? (start, end) : (null, null);
+        }
+
+        date = CrossMonth().Match(label);
+
+        if (date.Success && TryDate(date, "endMonth", "end", "year", out var last)
+            && TryDate(date, "month", "start", date.Groups["startYear"].Success ? "startYear" : "year", out var first))
+        {
+            // With one printed year, a range that runs from December into January starts in the year before.
+            if (first > last && !date.Groups["startYear"].Success && first.Month > last.Month)
+                first = first.AddYears(-1);
+
+            return first <= last ? (first, last) : (null, null);
         }
 
         date = DayFirst().Match(label);
-        return date.Success && TryDate(date, "start", out start) ? (start, null) : (null, null);
+        return date.Success && TryDate(date, "month", "start", "year", out start) ? (start, null) : (null, null);
     }
 
-    private static bool TryDate(Match match, string day, out DateOnly date) =>
-        DateOnly.TryParseExact($"{match.Groups["month"].Value} {match.Groups[day].Value} {match.Groups["year"].Value}",
+    private static bool TryDate(Match match, string month, string day, string year, out DateOnly date) =>
+        DateOnly.TryParseExact($"{match.Groups[month].Value} {match.Groups[day].Value} {match.Groups[year].Value}",
             ["MMMM d yyyy", "MMM d yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
         && date.Year is >= 2000 and <= 2100;
 
@@ -142,6 +179,10 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
 
     [GeneratedRegex(@"^(?<month>[a-zA-Z]+)\s+(?<start>[0-9]{1,2})(?:\s*[-–—]\s*(?<end>[0-9]{1,2}))?,\s*(?<year>[0-9]{4})$", RegexOptions.CultureInvariant)]
     private static partial Regex MonthFirst();
+
+    [GeneratedRegex(@"^(?<month>[a-zA-Z]+)\s+(?<start>[0-9]{1,2})(?:,\s*(?<startYear>[0-9]{4}))?\s*[-–—]\s*(?<endMonth>[a-zA-Z]+)\s+(?<end>[0-9]{1,2}),\s*(?<year>[0-9]{4})$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CrossMonth();
 
     [GeneratedRegex(@"^(?<start>[0-9]{1,2})\s+(?<month>[a-zA-Z]+),\s*(?<year>[0-9]{4})$", RegexOptions.CultureInvariant)]
     private static partial Regex DayFirst();

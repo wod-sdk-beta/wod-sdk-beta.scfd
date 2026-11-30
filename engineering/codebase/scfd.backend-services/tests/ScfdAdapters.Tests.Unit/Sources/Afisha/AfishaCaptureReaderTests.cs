@@ -419,6 +419,66 @@ public sealed class AfishaCaptureReaderTests
     }
 
     [Fact]
+    public async Task Check_ShouldConfirmOnlyTheArticlesOwnPage_AndKeepRedirectsAndStandInsInconclusive()
+    {
+        var reader = new AfishaCaptureReader();
+        string page = Page("", new { title = "Designer fair", type = "EVENT", locale = "ru", content = "<p>Garments.</p>" });
+        FetchedDocument own = Document(page, Article);
+        string standIn = page.Replace($"href='{Article}'", "href='https://www.afisha.uz/ru/fashion'", StringComparison.Ordinal);
+
+        (await reader.ReadAvailabilityAsync(own, Article))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru/fashion") }, Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru") }, Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru/fashion/2026/10/14/other") }, Article))
+            .Should().BeNull();
+        (await reader.ReadAvailabilityAsync(Document(standIn, Article), Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(Document("<html lang='ru'><body><p>Nothing here</p></body></html>", Article), Article)).Should().BeNull();
+        reader.CanCheck(Document("<html />", "https://www.afisha.uz/ru/fashion")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(410)]
+    public async Task Check_ShouldReturnDirectMissingEvidence_OnlyWithoutARedirect(int status)
+    {
+        var reader = new AfishaCaptureReader();
+        FetchedDocument missing = Document(string.Empty, Article) with { StatusCode = status };
+
+        LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Article);
+
+        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct.Reason.Should().Be("direct_" + status);
+        (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://www.afisha.uz/ru") }, Article)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Check_ShouldKeepADirectMissingDetailGone_WhenTheItemCarriesADiscoveryKey()
+    {
+        // A Post FollowUp Capture item carries a url:<sha> key; the broker hands its detail step's 404 to the reader.
+        const string Key = "url:4f2b8c1d9e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c";
+        FetchedDocument missing = Document(string.Empty, "https://afisha.uz/ru/fashion/2026/10/14/fashline-26/") with { StatusCode = 404 };
+
+        LinkObservation? gone = await new AfishaCaptureReader().ReadAvailabilityAsync(missing, Key);
+
+        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone.ExternalKey.Should().Be(Key);
+        gone.Reason.Should().Be("direct_404");
+    }
+
+    [Fact]
+    public async Task Check_ShouldKeepAnArticleWithoutACanonicalPresent_AsBeforeTheReaderChecked()
+    {
+        string html = Page("", new { title = "Designer fair", type = "EVENT", locale = "ru", content = "<p>Garments.</p>" })
+            .Replace($"<link rel='canonical' href='{Article}'>", string.Empty, StringComparison.Ordinal);
+
+        LinkObservation? seen = await new AfishaCaptureReader().ReadAvailabilityAsync(Document(html, Article), Article);
+
+        html.Should().NotContain("canonical");
+        seen!.Signal.Should().Be(LinkSignal.Present);
+        seen.Reason.Should().Be("seen_again");
+    }
+
+    [Fact]
     public async Task Read_ShouldRespectCancellation()
     {
         using var cancelled = new CancellationTokenSource();

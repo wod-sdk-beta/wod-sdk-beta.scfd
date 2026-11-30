@@ -6,22 +6,60 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 /// <summary>Reads ANONS's public event pages and discovers links present in listing HTML.</summary>
-public sealed partial class AnonsCaptureReader : ICaptureReader
+public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinationPolicy, ILinkAvailabilityReader
 {
     /// <inheritdoc />
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => AnonsUrls.IsHost(document.FinalUrl.IdnHost)
-        && (AnonsUrls.IsArticle(document.FinalUrl) || AnonsUrls.IsListing(document.FinalUrl))
+    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+        && destination.IsDefaultPort && destination.UserInfo.Length == 0 && AnonsUrls.IsHost(destination.IdnHost)
+        && (AnonsUrls.IsArticle(destination) || AnonsUrls.IsListing(destination));
+
+    /// <inheritdoc />
+    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
             || document.ContentType is null && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
+
+    /// <inheritdoc />
+    public bool CanCheck(FetchedDocument document) => Allows(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
+
+    /// <inheritdoc />
+    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The evidence is about the requested event, whatever key the item carries (a link's canonical URL or a
+        // discovery's url:<sha>). Only its own page answers for it; a redirect to the events list, the home page or
+        // another event proves nothing.
+        string requested = AnonsUrls.Identity(document.RequestUrl);
+
+        if (!CanCheck(document) || !Allows(document.FinalUrl) || AnonsUrls.Identity(document.FinalUrl) != requested)
+            return null;
+        if (document.StatusCode is 404 or 410)
+            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+        if (document.StatusCode != 200)
+            return null;
+
+        IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
+        // A page whose canonical names another ANONS page stands in for the event rather than showing it.
+        if (AnonsUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href")) is { } canonical
+            && AnonsUrls.Identity(canonical) != requested)
+            return null;
+
+        Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
+
+        return read is Result<CaptureReadResult>.Success { Value.Captures: [{ } capture] } && capture.ExternalKey == requested
+            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)

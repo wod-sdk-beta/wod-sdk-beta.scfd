@@ -54,6 +54,96 @@ public sealed class CraftfairCaptureReaderTests
         capture.Warnings.Should().Contain("event_date_unknown");
     }
 
+    [Theory]
+    [InlineData("28 February - 2 March, 2026", "2026-02-28", "2026-03-02")]
+    [InlineData("30 December, 2026 - 2 January, 2027", "2026-12-30", "2027-01-02")]
+    [InlineData("30 December - 2 January, 2027", "2026-12-30", "2027-01-02")]
+    [InlineData("30 November - 2 November, 2026", null, null)]
+    [InlineData("28 February - 2 March", null, null)]
+    public async Task Read_ShouldKeepEventDatesThatCrossAMonthOrYearEnd(string rawDates, string? start, string? end)
+    {
+        Capture capture = (await Read(Page(rawDates))).Captures.Single();
+        JsonElement node = capture.Structured.Single();
+
+        (node.TryGetProperty("startDate", out JsonElement first) ? first.GetString() : null).Should().Be(start);
+        (node.TryGetProperty("endDate", out JsonElement last) ? last.GetString() : null).Should().Be(end);
+        node.GetProperty("craftfair").GetProperty("eventDatesRaw").GetString().Should().Be(rawDates);
+    }
+
+    [Fact]
+    public async Task Read_ShouldFailAListWithoutCards_UnlessItShowsAnExplicitEmptyState()
+    {
+        const string Listing = "https://craftfair.uz/events?lang=en";
+        string drifted = "<html><body><article class=\"event-tile\"><a href=\"/events/craft-fair-2026\">Craft fair</a></article></body></html>";
+        string empty = "<html><body><div class=\"empty-state\">No events yet</div></body></html>";
+
+        (await new CraftfairCaptureReader().ReadAsync(Document(drifted, Listing))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+        CaptureReadResult result = await Read(empty, Listing);
+        result.Discovered.Should().BeEmpty();
+        result.Captures.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("https://craftfair.uz/events?lang=en", true)]
+    [InlineData("https://www.craftfair.uz/events/craft-fair-2026", true)]
+    [InlineData("https://craftfair.uz/", false)]
+    [InlineData("https://craftfair.uz/news/maintenance", false)]
+    [InlineData("https://craftfair.uz:8443/events", false)]
+    [InlineData("https://craftfair.uz.attacker.example/events", false)]
+    public void Allows_ShouldKeepFetchesAndRedirectsOnTheEventRoutes(string url, bool expected)
+    {
+        new CraftfairCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task Check_ShouldConfirmOnlyTheCallsOwnPage_AndKeepRedirectsAndStandInsInconclusive()
+    {
+        const string Key = "https://craftfair.uz/events/craft-fair-2026";
+        var reader = new CraftfairCaptureReader();
+        FetchedDocument own = Document(Page(), Key);
+
+        (await reader.ReadAvailabilityAsync(own, Key))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://craftfair.uz/events?lang=en") }, Key)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://craftfair.uz/events/other-fair") }, Key)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(Document("<html><body><h1>Page not found</h1></body></html>", Key), Key)).Should().BeNull();
+        reader.CanCheck(Document(Page(), "https://craftfair.uz/events")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(410)]
+    public async Task Check_ShouldReturnDirectMissingEvidence_OnlyWithoutARedirect(int status)
+    {
+        const string Key = "https://craftfair.uz/events/craft-fair-2026";
+        var reader = new CraftfairCaptureReader();
+        FetchedDocument missing = Document(string.Empty, Key) with { StatusCode = status };
+
+        LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Key);
+
+        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct.Reason.Should().Be("direct_" + status);
+        (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://craftfair.uz/events/other") }, Key)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(Article)]
+    [InlineData("url:4f2b8c1d9e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c")]
+    public async Task Check_ShouldKeepADirectMissingDetailGone_WhateverKeyTheItemCarries(string key)
+    {
+        // The broker hands a detail step's 404 to the reader with the item's key: a listing target keeps `?lang=en` and
+        // has no payload, so its key is the target itself, and a Post FollowUp Capture item carries a url:<sha> key.
+        var reader = new CraftfairCaptureReader();
+        FetchedDocument missing = Document(string.Empty, Article) with { StatusCode = 404 };
+
+        reader.CanCheck(missing).Should().BeTrue();
+        LinkObservation? gone = await reader.ReadAvailabilityAsync(missing, key);
+
+        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone.ExternalKey.Should().Be(key);
+        gone.Reason.Should().Be("direct_404");
+        (await reader.ReadAvailabilityAsync(Document(Page(), Article), key))!.Signal.Should().Be(LinkSignal.Present);
+    }
+
     [Fact]
     public async Task Read_ShouldFallBackToThePrintedDeadlineDay_WhenTheCountdownHasNoTimeZone()
     {

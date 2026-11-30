@@ -13,7 +13,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Discovers Afisha's visible category links and reads explicit event data from its public HTML.</summary>
-public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinationPolicy
+public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinationPolicy, ILinkAvailabilityReader
 {
     private const string ParserVersion = "afisha-html@4";
 
@@ -34,6 +34,42 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         return Allows(document.FinalUrl)
             && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
                 || document.ContentType is null && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
+    }
+
+    /// <inheritdoc />
+    public bool CanCheck(FetchedDocument document)
+    {
+        return Allows(document.RequestUrl) && AfishaUrls.IsArticle(document.RequestUrl);
+    }
+
+    /// <inheritdoc />
+    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The evidence is about the requested article, whatever key the item carries (a link's canonical URL or a
+        // discovery's url:<sha>). Only its own page answers for it; a redirect to a section, the home page or another
+        // article proves nothing.
+        string requested = AfishaUrls.Identity(document.RequestUrl);
+
+        if (!CanCheck(document) || !Allows(document.FinalUrl) || AfishaUrls.Identity(document.FinalUrl) != requested)
+            return null;
+        if (document.StatusCode is 404 or 410)
+            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+        if (document.StatusCode != 200)
+            return null;
+
+        IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
+
+        // A page whose canonical names another page of the Russian edition stands in for the article rather than showing it.
+        if (AfishaUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href")) is { } canonical
+            && AfishaUrls.IsRussianPath(canonical) && AfishaUrls.Identity(canonical) != requested)
+            return null;
+
+        Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
+
+        return read is Result<CaptureReadResult>.Success { Value.Captures: [{ } capture] } && capture.ExternalKey == requested
+            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
     /// <inheritdoc />

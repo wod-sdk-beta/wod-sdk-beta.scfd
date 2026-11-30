@@ -16,6 +16,11 @@ public sealed class CaexCaptureReaderTests
     [InlineData("January 25-27, 2027", "2027-01-25", "2027-01-27")]
     [InlineData("November 25–27", null, null)]
     [InlineData("November 27–25, 2026", null, null)]
+    [InlineData("November 30 – December 2, 2026", "2026-11-30", "2026-12-02")]
+    [InlineData("December 30, 2026 – January 2, 2027", "2026-12-30", "2027-01-02")]
+    [InlineData("December 30 – January 2, 2027", "2026-12-30", "2027-01-02")]
+    [InlineData("November 30 – November 2, 2026", null, null)]
+    [InlineData("November 30 – December 2", null, null)]
     public async Task Reads_only_dates_stated_in_the_calendar_row(string date, string? starts, string? ends)
     {
         var read = await new CaexCaptureReader().ReadAsync(Document(Row(date)));
@@ -57,6 +62,32 @@ public sealed class CaexCaptureReaderTests
         (await reader.ReadAsync(Document(html))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
         (await reader.ReadAsync(Document("<html><title>Verify your browser</title></html>")))
             .Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Fact]
+    public async Task An_empty_calendar_reads_as_no_rows_while_unrecognized_posts_fail()
+    {
+        var reader = new CaexCaptureReader();
+        string empty = "<div class='wp-block-query caex-date-filterable'><p class='wp-block-query-no-results'>No events</p></div>";
+        string drifted = "<div class='wp-block-query caex-date-filterable'><ul class='caex-events-list wp-block-post-template'>"
+            + "<li class='wp-block-post'><div class='caex-event-card'><h3><a href='/2026/09/02/titf-2026/'>TITF 2026</a></h3></div></li></ul></div>";
+
+        var read = (await reader.ReadAsync(Document(empty))).Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
+        read.Captures.Should().BeEmpty();
+        read.Complete.Should().BeFalse();
+        (await reader.ReadAsync(Document(drifted))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Fact]
+    public async Task Unreadable_rows_beside_readable_ones_add_a_skipped_rows_warning()
+    {
+        string untitled = Row("May 20–22, 2027").Replace("TITF 2026", string.Empty, StringComparison.Ordinal);
+
+        var capture = (await new CaexCaptureReader().ReadAsync(Document(Row("November 25–27, 2026") + untitled)))
+            .Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Should().ContainSingle().Subject;
+
+        capture.Warnings.Should().Equal("rows_skipped");
+        (await new CaexCaptureReader().ReadAsync(Document(untitled))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 
     private static FetchedDocument Document(string html) => new()

@@ -270,6 +270,79 @@ public sealed class AnonsCaptureReaderTests
         new AnonsCaptureReader().CanRead(Document("<html />", url, type)).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(Article, true)]
+    [InlineData("https://anons.uz/ru/events?date=2026-10-31", true)]
+    [InlineData("https://anons.uz/ru/fragment/section/3", true)]
+    [InlineData("https://www.anons.uz/ru", true)]
+    [InlineData("https://anons.uz/ru/news/fashion-reportage", false)]
+    [InlineData("https://anons.uz/maintenance", false)]
+    [InlineData("https://anons.uz:8443/ru/events", false)]
+    [InlineData("https://anons.uz.attacker.example/ru/events", false)]
+    public void Allows_ShouldKeepFetchesAndRedirectsOnItsKnownPublicRoutes(string url, bool expected)
+    {
+        new AnonsCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task Check_ShouldConfirmOnlyTheEventsOwnPage_AndKeepRedirectsAndStandInsInconclusive()
+    {
+        var reader = new AnonsCaptureReader();
+        FetchedDocument own = Document(Page(new { startDate = "2026-10-31" }, "Garment fair."), Article);
+        string standIn = Page(new { startDate = "2026-10-31" }, "Garment fair.")
+            .Replace($"href=\"{Article}\"", "href=\"https://anons.uz/ru/events\"", StringComparison.Ordinal);
+
+        (await reader.ReadAvailabilityAsync(own, Article))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru/events") }, Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru") }, Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru/events/other") }, Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(Document(standIn, Article), Article)).Should().BeNull();
+        (await reader.ReadAvailabilityAsync(Document("<html><body><p>Nothing here</p></body></html>", Article), Article)).Should().BeNull();
+        reader.CanCheck(Document("<html />", "https://anons.uz/ru/events")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(410)]
+    public async Task Check_ShouldReturnDirectMissingEvidence_OnlyWithoutARedirect(int status)
+    {
+        var reader = new AnonsCaptureReader();
+        FetchedDocument missing = Document(string.Empty, Article) with { StatusCode = status };
+
+        LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Article);
+
+        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct.Reason.Should().Be("direct_" + status);
+        (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://anons.uz/ru/events") }, Article)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Check_ShouldKeepADirectMissingDetailGone_WhenTheItemCarriesADiscoveryKey()
+    {
+        // A Post FollowUp Capture item carries a url:<sha> key; the broker hands its detail step's 404 to the reader.
+        const string Key = "url:4f2b8c1d9e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c";
+        FetchedDocument missing = Document(string.Empty, Article + "?utm_source=home") with { StatusCode = 404 };
+
+        LinkObservation? gone = await new AnonsCaptureReader().ReadAvailabilityAsync(missing, Key);
+
+        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone.ExternalKey.Should().Be(Key);
+        gone.Reason.Should().Be("direct_404");
+    }
+
+    [Fact]
+    public async Task Check_ShouldKeepAnEventPageWithoutACanonicalPresent_AsBeforeTheReaderChecked()
+    {
+        string html = Page(new { startDate = "2026-10-31" }, "Garment fair.")
+            .Replace($"<link rel=\"canonical\" href=\"{Article}\">", string.Empty, StringComparison.Ordinal);
+
+        LinkObservation? seen = await new AnonsCaptureReader().ReadAvailabilityAsync(Document(html, Article), Article);
+
+        html.Should().NotContain("canonical");
+        seen!.Signal.Should().Be(LinkSignal.Present);
+        seen.Reason.Should().Be("seen_again");
+    }
+
     [Fact]
     public async Task Read_ShouldRespectCancellation()
     {
