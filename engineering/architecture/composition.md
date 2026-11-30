@@ -19,9 +19,11 @@ backend, source or provider requests and needs no API key. Demo activation is a 
 
 For real runtime development, set `VITE_API_TARGET` and use `pnpm dev:http`. The development proxy forwards API calls
 to that local API. An embedding frontend wraps its pages in `ScfdConsoleProvider` from
-`@wow-two-beta/fe-scfd/admin`, which may take its own `ScfdClient`, and places the page panels (`HomePanel`,
-`SourcesPanel`, `PipelinesPanel`, `PipelinePanel`, `RunsPanel`, `PostsPanel`, `SubscriptionsPanel`, `HostsPanel`,
-`AccessPanel`, `EntitiesPanel`, `EntityPanel`) on its own routes. The optional `connectionManaged` prop leaves connection ownership with that caller. The demo uses it so its
+`@wow-two-beta/fe-scfd/admin`, which may take its own `ScfdClient`, and places the page panels
+`@wow-two-beta/fe-scfd/admin` exports (`packages/fe-scfd/src/admin/index.ts`) on its own routes: `HomePanel`,
+`SourcesGallery`, `AvailableSources`, `SourcePanel`, `RunAuditPanel`, `PipelinesPanel`, `PipelinePanel`, `PostPanel`,
+`ProcessedPostPanel`, `EntitiesPanel`, `EntityPanel`, `SubscribersPanel`, `AccessPanel`, `SourceImagePolicyPanel`,
+`ScfdConnectPanel`. The optional `connectionManaged` prop leaves connection ownership with that caller. The demo uses it so its
 synthetic client cannot be replaced by an accidental real API connection.
 
 ## Shared service access

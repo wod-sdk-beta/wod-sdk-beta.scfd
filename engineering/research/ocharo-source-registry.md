@@ -1,6 +1,6 @@
 # Ocharo source registry and collection review
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-11-30*
 
 The [registry](../codebase/scfd.backend-services/sources/Module/Ocharo/ocharo-event-sources.json)
 holds 125 publishers and 224 reviewed channels. It keeps priority separate from
@@ -74,7 +74,7 @@ returned a different publisher, so the registry omits it.
 | [Tourism Committee](https://gov.uz/en/uzbektourism/news/events) | Calendar view showed filters without event rows. Evaluate the committee news and [National PR Centre](https://uzbekistan.travel/en/c/announcements/) streams independently. Use the same section-scoped approach for city and regional authority pages. | Use the original issuer notice for dates, call rounds, eligibility and deadlines. |
 | [Idem](https://idem.uz/c/exhibition/) and ticket sellers | Idem supplies dated discovery and references to independent upstreams. Ticket pages can supply visitor admission and price; add a reader only if it adds distinct coverage. | Aggregation never transfers authority or schedules. Seller access needs the organizer. |
 
-A `harvest` channel reaches its collector through its `adapterKey`, one of the profiles the host routes to: the five
+A `reader` channel reaches its collector through its `adapterKey`, one of the profiles the host routes to: the five
 named readers above, Instagram's opt-in provider route, the Telegram preview route (Wave 2, below) and three generic
 routes over the generic readers (`packages/Module/Readers/readers.md`), each at authority 60: `generic-feed` (RSS, Atom,
 ICS; no deletion check), `generic-structured` (pages with JSON-LD `Event` data) and `generic-site` (a sitemap), the last
@@ -85,7 +85,7 @@ profile captures on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`.
 
 ### Wave 1: generic routes (2026-11-21)
 
-25 channels of 22 publishers take a generic route with `mode` `harvest` and `setup` `default`: 7 `generic-feed`,
+25 channels of 22 publishers take a generic route with `mode` `reader` and `setup` `default`: 7 `generic-feed`,
 1 `generic-structured` and 17 `generic-site`. The probe ledger of 2026-11-21 (`source-probes.md`, wow-two-ws)
 proposed 29. Each feed was fetched once that day under the identified agent, inside `robots.txt`, and every one parsed
 with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no live capture; the channels run only after
@@ -129,7 +129,7 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
   bounds allow and the tagging model decides what is relevant.
 - `kultura-uz/primary`'s feed is `windows-1251`; the readers register the runtime's code-page provider once, so it
   decodes cold.
-- Dropped by the registry check, which lets only an `owned` channel harvest: `acdf/bukhara-biennial-programme`,
+- Dropped by the registry check, which lets only an `owned` channel take `mode` `reader`: `acdf/bukhara-biennial-programme`,
   `namangan-region/flower-festival-programme`, `kfw/astana-edition-publisher` are `related`; they stay `planned`.
 - Dropped: `glamour-avenue/primary`, because its robots.txt names a sitemap on another host (glamourboutique.uz, a
   shop), not the channel's; it stays as it was.
@@ -139,7 +139,7 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
 
 ### Wave 2: Telegram channels (2026-11-21)
 
-10 channels take the `telegram-preview` route (`sources/Telegram/telegram.md`) with `mode` `harvest` and `setup`
+10 channels take the `telegram-preview` route (`sources/Telegram/telegram.md`) with `mode` `reader` and `setup`
 `default`. The probe ledger of 2026-11-21 routed 14 channels to it; every one answered its `t.me/s/{username}` preview
 with dated messages, and only an `owned` channel passes the registry check. One source per channel (handle
 `tg:{username}`, authority 80), every channel on the shared host key `t.me`, so they queue through one lane: 10 seconds
@@ -158,7 +158,7 @@ between requests, `MaxPages` 3 a run, the newest page first.
 | `biexpo/organizer-telegram` | `https://t.me/s/biexpo4you` |
 | `glamour-avenue/official-telegram` | `https://t.me/s/glamour_avenue` |
 
-- Left as they were, because only an `owned` channel harvests and these four are `related`:
+- Left as they were, because only an `owned` channel takes `mode` `reader` and these four are `related`:
   `fergana-region/regional-tourism-updates`, `khorezm-region/regional-tourism-updates`,
   `bukhara-region/regional-tourism-updates`, `namangan-region/regional-tourism-updates`; they stay `manual`.
 - Left as they were, the ledger having routed them `manual`: `hunarmand/telegram-announcements` (the preview redirects to
@@ -171,7 +171,7 @@ between requests, `MaxPages` 3 a run, the newest page first.
 
 ### Wave 5: unranked publishers (2026-11-21)
 
-21 channels of 21 new publishers take a generic route or the Telegram preview with `mode` `harvest` and `setup` `default`:
+21 channels of 21 new publishers take a generic route or the Telegram preview with `mode` `reader` and `setup` `default`:
 4 `generic-feed`, 15 `generic-site` and 2 `telegram-preview`. The source screen of 2026-11-21 (`source-screen.md`, wow-two-ws)
 kept 32 of 277 unranked hosts; these are the 21 it routed to a generic reader or a Telegram channel, in its order. Each is
 its own group, ranked 101 to 121, tier `P3`, with one `owned` `primary` channel, so each provisions as one source and
@@ -222,7 +222,7 @@ one catalog entry (`ocharo.{groupId}`) that starts `new` on every instance.
 - No capture ran. A feed read is no live capture; the channels run only after `ocharo setup` provisions them.
 
 Other channels have a proposed method and a verification note in the registry. A new reader needs a readable public route,
-stable IDs, date/eligibility evidence, scoped destinations and tests before its mode moves to `harvest`. Reference pages,
+stable IDs, date/eligibility evidence, scoped destinations and tests before its mode moves to `reader`. Reference pages,
 archived editions, application forms, and unverified social feeds never become fetch seeds by being linked.
 
 `GET /api/ocharo/sources/registry` returns the complete inventory to a Harvest operator.
