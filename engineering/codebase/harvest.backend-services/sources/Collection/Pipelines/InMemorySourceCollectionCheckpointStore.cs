@@ -1,0 +1,40 @@
+namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+
+/// <summary>Keeps the newest <see cref="MaximumEntries"/> checkpoints in memory for the process; the oldest go first.</summary>
+public sealed class InMemorySourceCollectionCheckpointStore : ISourceCollectionCheckpointStore
+{
+    /// <summary>The most checkpoints the store keeps.</summary>
+    public const int MaximumEntries = 65536;
+
+    private readonly Lock gate = new();
+    private readonly Dictionary<(string Pipeline, string ExternalKey), string> hashes = [];
+    private readonly Queue<(string Pipeline, string ExternalKey)> order = new();
+
+    /// <inheritdoc />
+    public Task<bool> HasAsync(SourceCollectionCheckpoint checkpoint, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        lock (gate)
+            return Task.FromResult(hashes.TryGetValue((checkpoint.Pipeline, checkpoint.ExternalKey), out var hash)
+                && string.Equals(hash, checkpoint.SummaryHash, StringComparison.Ordinal));
+    }
+
+    /// <inheritdoc />
+    public Task SaveAsync(SourceCollectionCheckpoint checkpoint, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        var key = (checkpoint.Pipeline, checkpoint.ExternalKey);
+        lock (gate)
+        {
+            if (!hashes.ContainsKey(key))
+            {
+                order.Enqueue(key);
+                while (order.Count > MaximumEntries)
+                    hashes.Remove(order.Dequeue());
+            }
+            hashes[key] = checkpoint.SummaryHash;
+        }
+
+        return Task.CompletedTask;
+    }
+}

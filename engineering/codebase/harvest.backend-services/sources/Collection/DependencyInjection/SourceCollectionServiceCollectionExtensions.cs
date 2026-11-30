@@ -4,14 +4,18 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
 
 namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
 
-/// <summary>Registers the registry-neutral fetching layer: robots, pacing, decoding and metering, with no store of its own.</summary>
+/// <summary>Registers the registry-neutral collection edge: robots, pacing, decoding and metering, the host gate and the static
+/// page collector, with no store of its own.</summary>
 public static class SourceCollectionServiceCollectionExtensions
 {
-    /// <summary>Registers proxy-free guarded clients, the in-memory host store and the generic refusal detector.</summary>
+    /// <summary>Registers proxy-free guarded clients, the in-memory host store, the generic refusal detector, the host gate a
+    /// render passes and the static page collector.</summary>
     /// <param name="services">The host's service collection.</param>
     /// <param name="configure">Optional user agent and resource limits, applied over the defaults.</param>
     /// <returns>The builder a registry library and the host's own registrations continue from.</returns>
@@ -52,6 +56,8 @@ public static class SourceCollectionServiceCollectionExtensions
         services.TryAddSingleton<IFetchTransportFactory, DirectFetchTransportFactory>();
         services.TryAddSingleton<IFetchClientFactory, SourceFetchClientFactory>();
         services.TryAddSingleton<IPageFetcher, PageFetcher>();
+        services.TryAddSingleton<IFetchHostGate, FetchHostGate>();
+        services.TryAddSingleton<StaticPageCollector>();
         return new SourceCollectionBuilder(services, fetch);
     }
 

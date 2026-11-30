@@ -1,0 +1,137 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+
+/// <summary>Walks a pipeline's catalog pages through its keyed broker and hands each unseen ad to its handler.</summary>
+internal sealed class SourceCollectionPipelines(
+    IServiceScopeFactory scopes,
+    IOptionsMonitor<SourceCollectionPipelineOptions> options,
+    ISourceCollectionCheckpointStore checkpoints,
+    IEnumerable<SourceCollectionPipelineRegistration> registrations) : ISourceCollectionPipelines
+{
+    private readonly Dictionary<string, SourceCollectionPipelineRegistration> pipelines =
+        registrations.ToDictionary(registration => registration.Name, StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> running = new(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> Names => pipelines.Keys;
+
+    /// <inheritdoc />
+    public async Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!pipelines.TryGetValue(name, out var registration))
+            return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound($"No source collection pipeline is named {name}."));
+
+        SourceCollectionPipelineOptions settings;
+        try
+        {
+            settings = options.Get(name);
+        }
+        catch (OptionsValidationException error)
+        {
+            return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.Validation(error.Message));
+        }
+
+        var gate = running.GetOrAdd(name, _ => new SemaphoreSlim(1, 1));
+        if (!await gate.WaitAsync(0, cancellationToken))
+            return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.Conflict($"The pipeline {name} is already running."));
+
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var broker = scope.ServiceProvider.GetKeyedService<ISourceCollectionBroker>(settings.Source);
+            if (broker is null)
+                return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound($"No source collection broker is registered under {settings.Source}."));
+
+            var handler = (ISourceCollectionHandler)scope.ServiceProvider.GetRequiredService(registration.Handler);
+            return await WalkAsync(name, settings, broker, handler, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<Result<SourceCollectionPipelineRun>> WalkAsync(string name, SourceCollectionPipelineOptions settings,
+        ISourceCollectionBroker broker, ISourceCollectionHandler handler, CancellationToken cancellationToken)
+    {
+        var request = settings.Request! with { Cursor = null };
+        int pages = 0, items = 0, handled = 0, skipped = 0, failed = 0;
+        bool complete = false;
+        var usage = new FetchUsage();
+
+        while (pages < settings.MaxPages)
+        {
+            var read = await broker.GetAllAsync(request, cancellationToken);
+            if (read is Result<SourceCollectionPage>.Failure failure)
+                return Result<SourceCollectionPipelineRun>.Fail(failure.Error);
+
+            var page = ((Result<SourceCollectionPage>.Success)read).Value;
+            pages++;
+            usage = Add(usage, page.Usage);
+            foreach (var summary in page.Items)
+            {
+                items++;
+                var checkpoint = new SourceCollectionCheckpoint(name, summary.ExternalKey ?? summary.Url, SummaryHash(summary));
+                if (await checkpoints.HasAsync(checkpoint, cancellationToken))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                SourceCollectionItem? detail = null;
+                if (settings.Details)
+                {
+                    if (!Uri.TryCreate(summary.Url, UriKind.Absolute, out var url)
+                        || await broker.GetByIdAsync(new SourceGetByIdRequest { Url = url }, cancellationToken) is not Result<SourceCollectionItem>.Success found)
+                    {
+                        failed++;
+                        continue;
+                    }
+
+                    detail = found.Value;
+                    usage = Add(usage, detail.Usage);
+                }
+
+                await handler.HandleAsync(new SourceCollectionPipelineItem(name, broker.SourceKey, summary, detail), cancellationToken);
+                await checkpoints.SaveAsync(checkpoint, cancellationToken);
+                handled++;
+            }
+
+            if (page.Next is null)
+            {
+                complete = true;
+                break;
+            }
+            request = request with { Cursor = page.Next };
+        }
+
+        return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, complete, usage));
+    }
+
+    /// <summary>Hashes what the catalog shows of an ad, so a changed price or title reads the ad again.</summary>
+    internal static string SummaryHash(DiscoveredUrl summary)
+    {
+        var text = string.Join('\n', summary.Url, summary.Title ?? string.Empty,
+            summary.PublishedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+            summary.LastModifiedUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+            summary.NativeFields?.GetRawText() ?? string.Empty);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    }
+
+    private static FetchUsage Add(FetchUsage left, FetchUsage right) => new()
+    {
+        Requests = left.Requests + right.Requests, Bytes = left.Bytes + right.Bytes, EstimatedUsd = left.EstimatedUsd + right.EstimatedUsd,
+    };
+}

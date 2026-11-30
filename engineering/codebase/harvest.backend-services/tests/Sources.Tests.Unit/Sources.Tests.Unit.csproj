@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

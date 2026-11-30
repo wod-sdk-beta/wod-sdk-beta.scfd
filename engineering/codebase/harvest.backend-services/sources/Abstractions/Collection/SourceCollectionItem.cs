@@ -1,0 +1,14 @@
+using WoW.Two.Sdk.Beta.Be.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+
+/// <summary>Represents one ad: the neutral capture and the categories and deal the registry placed it in.</summary>
+/// <param name="Capture">The ad as the registry's reader captured it.</param>
+/// <param name="ExternalCategory">The registry's own category, when the registry has a category tree.</param>
+/// <param name="InternalCategory">The curated internal category, when the registry maps one.</param>
+/// <param name="Deal">The deal, when the category has deals.</param>
+/// <param name="Usage">What the read spent.</param>
+public sealed record SourceCollectionItem(Capture Capture, SourceCategoryRef? ExternalCategory,
+    SourceCategoryRef? InternalCategory, SourceDeal? Deal, FetchUsage Usage);

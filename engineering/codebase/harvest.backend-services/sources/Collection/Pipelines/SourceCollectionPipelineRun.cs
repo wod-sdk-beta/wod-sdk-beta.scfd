@@ -1,0 +1,15 @@
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+
+namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+
+/// <summary>Represents what one pipeline run did.</summary>
+/// <param name="Pipeline">The pipeline's name.</param>
+/// <param name="Pages">The catalog pages read.</param>
+/// <param name="Items">The ads the pages listed.</param>
+/// <param name="Handled">The new or changed ads the handler got.</param>
+/// <param name="Skipped">The ads already handled with the same summary.</param>
+/// <param name="Failed">The ads whose detail read failed; they are retried on the next run.</param>
+/// <param name="Complete">Whether the walk reached its end before the page limit.</param>
+/// <param name="Usage">What the run spent.</param>
+public sealed record SourceCollectionPipelineRun(string Pipeline, int Pages, int Items, int Handled, int Skipped, int Failed,
+    bool Complete, FetchUsage Usage);
