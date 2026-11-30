@@ -152,6 +152,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var selection = ((Result<SourcePostQuerySelection>.Success)started).Value;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await WithoutJitAsync(connection, transaction, cancellationToken);
         await using (var scan = ReadPosts(connection, transaction, source, 0, [], query.PostId, query.Search?.Trim() ?? "",
             selection.AsOf, media: false, listing: false))
         await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
@@ -175,31 +176,72 @@ internal sealed partial class ModuleSourceOverviewBroker(
             }
         }
 
+        // The scan reads no event dates, so each shown post is timed once hydrated.
         return Result<SourcePostPage>.Ok(page with
         {
-            Items = [.. page.Items.Select(item => items[item.PostId] with
+            Items = [.. page.Items.Select(item => items[item.PostId]).Select(post => post with
             {
-                PublisherCategory = selection.CategoryLabel(items[item.PostId]),
-                EventTiming = item.EventTiming,
+                PublisherCategory = selection.CategoryLabel(post),
+                EventTiming = selection.Timing(post),
             })],
         });
     }
 
+    /// <summary>Turns JIT compilation off for the rest of the transaction: a list scan's estimate passes the JIT thresholds,
+    /// and compiling it costs more than the scan it speeds up.</summary>
+    private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+        PostSql.ExecuteAsync(connection, transaction, "SET LOCAL jit = off", ct);
+
     /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
     private const int SearchHitColumn = 24;
 
+    /// <summary>Starts a whole-source scan from the source's links: each post's first link by first seen, then id — the row
+    /// the lateral join of <see cref="PostsStart"/> picks — so both starts select the same posts with the same link.</summary>
+    private const string SourceLinksStart = """
+        FROM scfd.post_links fl
+        JOIN scfd.posts p ON p.container_id=fl.container_id AND p.id=fl.post_id
+        """;
+
+    /// <summary>Keeps the first link of each post among the source's links, for <see cref="SourceLinksStart"/>.</summary>
+    private const string SourceLinksFilter = """
+        AND fl.container_id=@container AND fl.source_id=@source
+        AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.container_id=fl.container_id AND e.post_id=fl.post_id
+            AND e.source_id=fl.source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
+        """;
+
+    /// <summary>Starts from the container's posts, each with its first link of the source.</summary>
+    private const string PostsStart = """
+        FROM scfd.posts p
+        JOIN LATERAL (
+            SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+            ORDER BY l.first_seen_at,l.id LIMIT 1
+        ) fl ON true
+        """;
+
+    private static readonly string ScanPostsSql = SourcePostsSql(SourceLinksStart, SourceLinksFilter);
+
+    private static readonly string PostsSql = SourcePostsSql(PostsStart, "");
+
+    /// <summary>Reads a source's posts. A scan of every post (no ids, no exact post, no media) starts from the source's links;
+    /// a newest-first list, named posts and one exact post start from the posts. Without media the event dates, images and
+    /// places are left out.</summary>
     private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, SourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
-        PostSql.Command(connection, transaction, """
+        PostSql.Command(connection, transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
+            ("source", source.Id), ("container", source.ContainerId), ("limit", limit), ("images", SourceConstants.MaxPostImages),
+            ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"), ("as_of", asOf),
+            ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
+
+    private static string SourcePostsSql(string start, string filter) => $$"""
             SELECT p.id,p.base->>'title',p.kind,p.state,p.revision,p.first_seen_at,p.last_changed_at,fc.pipeline_id,
-                (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1),
+                CASE WHEN @media THEN (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1) END,
                 fl.url,
-                COALESCE(
+                CASE WHEN @media THEN COALESCE(
                     (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
                         THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='end' LIMIT 1),
                     (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1)),
+                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1)) END,
                 p.base->'postedAt'->>'value',
                 CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
                         ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
@@ -238,11 +280,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                     WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
                     OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
-            FROM scfd.posts p
-            JOIN LATERAL (
-                SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
-                ORDER BY l.first_seen_at,l.id LIMIT 1
-            ) fl ON true
+            {{start}}
             LEFT JOIN scfd.link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
                 AND reading.link_id=fl.id AND reading.container_id=p.container_id
             LEFT JOIN scfd.post_duplicates d ON d.container_id=p.container_id AND d.link_id=fl.id
@@ -258,10 +296,9 @@ internal sealed partial class ModuleSourceOverviewBroker(
             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.first_seen_at<=@as_of
                 AND (NOT @exact OR p.id=@post_id)
                 AND (cardinality(@ids)=0 OR p.id=ANY(@ids))
+                {{filter}}
             ORDER BY p.first_seen_at DESC,p.id DESC LIMIT NULLIF(@limit,0)
-            """, ("source", source.Id), ("container", source.ContainerId), ("limit", limit), ("images", SourceConstants.MaxPostImages),
-            ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"), ("as_of", asOf),
-            ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
+            """;
 
     private SourcePostModel ReadPost(NpgsqlDataReader reader)
     {

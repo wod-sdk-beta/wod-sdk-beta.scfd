@@ -35,10 +35,32 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         AND (s.group_id IS NULL OR s.group_id <> ALL(@excludeGroups))
         """;
 
-    private static readonly string WithEvidence = EvidenceSql(savedLinks: false);
-    private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true);
+    // Every expression over p.base fetches and decompresses the stored JSON again, so this reads it once per row:
+    // `#> '{}'` returns the whole base detoasted, and the content hash, the tag filter and the listing facts the post
+    // states come from that copy. Each OFFSET 0 keeps the planner from inlining a value back into every reader.
+    // Declared before the fields built from it: static fields initialize in textual order.
+    private static readonly string PostContent = $$"""
+        CROSS JOIN LATERAL (
+            SELECT {{PostTagsContent.SqlHash("post_base.base")}} AS hash,
+                   post_base.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag)) AS tagged,
+                   stated.kind AS listing_kind, stated.transactions AS listing_transactions
+            FROM (SELECT p.base #> '{}' AS base OFFSET 0) post_base
+            CROSS JOIN LATERAL ({{StatedListing}}) stated
+            OFFSET 0
+        ) content
+        """;
 
-    private static string EvidenceSql(bool savedLinks) => $"""
+    private static readonly string WithEvidence = EvidenceSql(savedLinks: false, content: false);
+    private static readonly string WithContentEvidence = EvidenceSql(savedLinks: false, content: true);
+    // A saved page always reads t, so it always needs the content hash.
+    private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true, content: true);
+
+    // A real-estate match reads the content hash and the listing facts the post states, so it reads the base once in
+    // PostContent. Any other match skips it: there t is often unused and drops out of the plan, and the base read with it.
+    private static string Evidence(bool realEstate) => realEstate ? WithContentEvidence : WithEvidence;
+    private static string EligibleFor(bool realEstate) => realEstate ? Eligible : EligibleWithoutContent;
+
+    private static string EvidenceSql(bool savedLinks, bool content) => $"""
         FROM scfd.posts p
         JOIN scfd.containers c ON c.id = p.container_id
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
@@ -52,13 +74,19 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
                      (l.role = 'primary') DESC, l.id
             LIMIT 1
         ) link ON true
+        {(content ? PostContent : "")}
         LEFT JOIN scfd.post_tags t ON t.container_id = p.container_id AND t.post_id = p.id
-          AND t.content_hash = {PostTagsContent.SqlHash("p.base")} AND t.status = 'done'
+          AND t.content_hash = {(content ? "content.hash" : PostTagsContent.SqlHash("p.base"))} AND t.status = 'done'
         """;
 
     // The base may combine links. Every recorded contributor to a returned field must pass the same visibility
     // and processing rules as the citation, including a contributor other than the requested source.
-    private static readonly string Eligible = $"""
+    // A post of another kind matches only through a done tag of the requested kind: the EXISTS drops a post with none
+    // before its content is read and hashed, and t then requires that tag to describe the current content.
+    private static readonly string Eligible = EligibleSql(content: true);
+    private static readonly string EligibleWithoutContent = EligibleSql(content: false);
+
+    private static string EligibleSql(bool content) => $"""
         p.container_id = @container AND c.state = 'active'
         AND p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
         AND (NOT @modelOnly OR {PostTagsStore.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
@@ -72,8 +100,12 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
                     AND l.id::text = f.value AND ({LinkAllowed})
               )
         )
+        AND (@kind IS NULL OR p.kind = @kind OR EXISTS(
+            SELECT 1 FROM scfd.post_tags kind_tag
+            WHERE kind_tag.container_id = p.container_id AND kind_tag.post_id = p.id
+              AND kind_tag.status = 'done' AND kind_tag.entity_type = @kind))
         AND (@kind IS NULL OR p.kind = @kind OR t.entity_type = @kind)
-        AND (@tag IS NULL OR p.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag)))
+        AND (@tag IS NULL OR {(content ? "content.tagged" : "p.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag))")})
         """;
 
     private const string SearchText = "scfd.search_text(p.base, t.about)";
@@ -134,13 +166,13 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
                         + CASE WHEN doc.terms @@ q.phrase THEN 0.30 ELSE 0 END
                         + 0.20 * ts_rank_cd(doc.terms, q.any_term, 32)
                 END AS closeness
-            {WithEvidence}
+            {Evidence(realEstate)}
             {Duplicates}
             JOIN documents doc ON doc.id = p.id
             CROSS JOIN queries q
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
-            WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
+            WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
         )
         {RankedMatches(sort)}
         """;
@@ -148,7 +180,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private static string BrowseListingsSql(PostSearchSort sort) => $"""
         WITH ranked AS (
             SELECT {MatchFields(sort)}, 0::double precision AS closeness
-            {WithEvidence}
+            {WithContentEvidence}
             {Duplicates}
             {RealEstateJoin}
             {DateJoin(sort)}
@@ -160,7 +192,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private static string SemanticSql(PostSearchSort sort, bool realEstate) => $"""
         WITH ranked AS (
             SELECT {MatchFields(sort)}, least(rank.similarity, 1.0) AS closeness
-            {WithEvidence}
+            {Evidence(realEstate)}
             {Duplicates}
             JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
             {(realEstate ? RealEstateJoin : "")}
@@ -169,7 +201,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
                 SELECT sum(part.component::double precision * part.query_component) AS similarity
                 FROM unnest(e.embedding, @embedding) AS part(component, query_component)
             ) rank
-            WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")} AND c.embeddings_enabled AND e.model = @model
+            WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")} AND c.embeddings_enabled AND e.model = @model
               AND cardinality(e.embedding) = cardinality(@embedding) AND e.content_hash = {ContentHash}
               AND rank.similarity >= 0.35
         )
@@ -206,11 +238,11 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         bool realEstate = query.RealEstate is not null;
         await using var command = CreateCommand($"""
             SELECT EXISTS(SELECT 1
-                {WithEvidence}
+                {Evidence(realEstate)}
                 JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
                 {(realEstate ? RealEstateJoin : "")}
                 {DateJoin(sort)}
-                WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
+                WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
                   AND c.embeddings_enabled AND e.model = @model AND e.content_hash = {ContentHash})
             """, query, sharedOnly, modelOnly: true, allowManual, limit: 1);
         command.Parameters.AddWithValue("model", model);
@@ -225,7 +257,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
             SELECT p.id, {ContentHash}, {SearchText}
             {WithEvidence}
             LEFT JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
-            WHERE {Eligible} AND c.embeddings_enabled AND btrim({SearchText}, E' \n\t') <> ''
+            WHERE {EligibleWithoutContent} AND c.embeddings_enabled AND btrim({SearchText}, E' \n\t') <> ''
               AND (e.post_id IS NULL OR e.model <> @model OR e.content_hash <> {ContentHash})
             ORDER BY p.id LIMIT @limit
             """, container, model, limit, listingsOnly);
@@ -244,7 +276,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
             INSERT INTO scfd.post_embeddings (container_id, post_id, model, content_hash, embedding)
             SELECT p.container_id, p.id, @model, @hash, @vector
             {WithEvidence}
-            WHERE p.id = @post AND {Eligible} AND c.embeddings_enabled AND {ContentHash} = @hash
+            WHERE p.id = @post AND {EligibleWithoutContent} AND c.embeddings_enabled AND {ContentHash} = @hash
             ON CONFLICT (container_id, post_id) DO UPDATE SET
                 model = excluded.model, content_hash = excluded.content_hash, embedding = excluded.embedding
             """, container, model, 1, listingsOnly);

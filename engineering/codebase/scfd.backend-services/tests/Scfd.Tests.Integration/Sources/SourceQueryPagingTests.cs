@@ -1,0 +1,201 @@
+using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+
+namespace Scfd.Tests.Integration.Sources;
+
+/// <summary>The two list reads scan every post's filter, sort and facet fields, then read only the shown page in full: a
+/// source with more posts than one page keeps its items, order, counts, facets and cursor; each shown processed post is
+/// the one-post read's post; each shown event is timed.</summary>
+public sealed class SourceQueryPagingTests
+{
+    private const string Handle = "events.example";
+    private static readonly DateTimeOffset DayOne = new(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The SQL twin of the passes' content hash: SHA-256 of title, unit separator, text.</summary>
+    private const string Hash = "sha256(convert_to(COALESCE(p.base->>'title','') || chr(31) || COALESCE(p.base->>'text',''),'UTF8'))";
+
+    [Fact]
+    public async Task QuerySourceProcessed_ShouldPageEveryProcessedPost_WithTheCountsFacetsAndFieldsOfOneRead()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host, Handle);
+        var other = await RegisterAsync(host, "other.example");
+        var a = await SaveAsync(host, source, "a-event", "2026-11-05");
+        var b = await SaveAsync(host, source, "b-listing", "2026-11-07", envelope => envelope with
+        {
+            Kind = PostKind.Listing, Language = new PostLanguage { Code = "uz" },
+        });
+        var c = await SaveAsync(host, source, "c-news", null, envelope => envelope with { Kind = PostKind.News });
+        var d = await SaveAsync(host, source, "d-unsure", "2026-11-01", envelope => envelope with { Text = "A coat in green velvet" });
+        var e = await SaveAsync(host, source, "e-gone", "2026-11-06");
+        var f = await SaveAsync(host, source, "f-retagged", "2026-11-03");
+        var g = await SaveAsync(host, source, "g-kept", "2026-11-08");
+        var h = await SaveAsync(host, source, "h-merged", "2026-11-08");
+        var untagged = await SaveAsync(host, source, "i-untagged", "2026-11-02");
+        var failed = await SaveAsync(host, source, "j-failed", "2026-11-02");
+        var foreign = await SaveAsync(host, other, "k-foreign", "2026-11-02", handle: "other.example");
+        SourceHost.Value(await host.Posts.MergeAsync(host.ContainerId, g, h));
+        for (var check = 0; check < 2; check++)
+        {
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, new LinkObservation
+            {
+                ExternalKey = "e-gone", Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404,
+            }));
+            host.Clock.Advance(TimeSpan.FromHours(6));
+        }
+
+        var at = host.Clock.GetUtcNow();
+        await TagAsync(host, a, "event", at, domains: """[{"node":"style-fashion/womens-fashion","primary":true},{"node":"zz-unknown"}]""");
+        await TagAsync(host, b, "listing", at);
+        await TagAsync(host, c, "none", at);
+        await TagAsync(host, d, "unsure", at);
+        await TagAsync(host, e, "event", at);
+        // The answer about the current text wins over a newer one about earlier text.
+        await TagAsync(host, f, "listing", at.AddMinutes(-5));
+        await TagAsync(host, f, "event", at, current: false);
+        await TagAsync(host, g, "event", at);
+        await TagAsync(host, h, "event", at);
+        await TagAsync(host, failed, null, at, status: "failed");
+        await TagAsync(host, foreign, "event", at);
+
+        var first = SourceHost.Value(await host.Overview.QuerySourceProcessedAsync(source, new() { Limit = 3 }));
+        var second = SourceHost.Value(await host.Overview.QuerySourceProcessedAsync(source, new() { Limit = 3, Cursor = first.NextCursor }));
+        var third = SourceHost.Value(await host.Overview.QuerySourceProcessedAsync(source, new() { Limit = 3, Cursor = second.NextCursor }));
+        SourceProcessedPage[] pages = [first, second, third];
+        var shown = pages.SelectMany(page => page.Items).ToList();
+
+        shown.Select(post => post.PostId).Should().Equal(c, g, b, e, a, f, d);
+        pages.Select(page => page.Items.Count).Should().Equal(3, 3, 1);
+        first.NextCursor.Should().NotBeNull();
+        second.NextCursor.Should().NotBeNull();
+        third.NextCursor.Should().BeNull();
+        foreach (var page in pages)
+        {
+            page.Total.Should().Be(7);
+            page.Matched.Should().Be(7);
+            page.Facets.Should().BeEquivalentTo(first.Facets, options => options.WithStrictOrdering());
+        }
+        Counts(first.Facets, SourcePostFilterKeys.Type).Should().Contain(("event", 3)).And.Contain(("listing", 2))
+            .And.Contain(("none", 1)).And.Contain(("unsure", 1));
+        Counts(first.Facets, SourcePostFilterKeys.Language).Should().Equal(("ru", 6), ("uz", 1));
+        Counts(first.Facets, SourcePostFilterKeys.Availability).Should().Equal(("live", 6), ("gone", 1));
+
+        foreach (var post in shown)
+            post.Should().BeEquivalentTo(SourceHost.Value(await host.Overview.GetSourceProcessedPostAsync(source, post.PostId)).Post,
+                "a list item is the post the one-post read returns");
+        shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.EntityType == "listing" && tags.Current);
+        shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
+        shown.Single(post => post.PostId == e).Should().Match<SourceProcessedPostModel>(post => post.State == PostState.Gone && post.GoneAt != null);
+        shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
+            new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true), new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
+        shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
+
+        var listings = SourceHost.Value(await host.Overview.QuerySourceProcessedAsync(source, new()
+        {
+            Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Type] = ["listing"] },
+        }));
+        listings.Items.Select(post => post.PostId).Should().Equal(b, f);
+        listings.Matched.Should().Be(2);
+        listings.Total.Should().Be(7);
+        var velvet = SourceHost.Value(await host.Overview.QuerySourceProcessedAsync(source, new() { Search = "VELVET" }));
+        velvet.Items.Select(post => post.PostId).Should().Equal(d);
+        velvet.Matched.Should().Be(1);
+
+        var posts = new List<SourcePostModel>();
+        string? cursor = null;
+        do
+        {
+            var page = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, new SourcePostQuery { Limit = 4, Cursor = cursor }));
+            page.Total.Should().Be(9, "every surviving post of the source counts once, the merged one with two links too");
+            posts.AddRange(page.Items);
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        posts.Select(post => post.PostId).Should().OnlyHaveUniqueItems().And.HaveCount(9).And.NotContain([h, foreign]);
+        posts.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept");
+    }
+
+    [Fact]
+    public async Task QuerySourcePosts_ShouldTimeEveryEventOnEachPage()
+    {
+        await using var host = await SourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host, Handle);
+        (string Name, PostKind Kind, string? Start, string? End, bool Inline, string? Timing)[] posts =
+        [
+            ("finished", PostKind.Event, "2026-11-01", "2026-11-02", false, "finished"),
+            ("ongoing", PostKind.Event, "2026-11-08", "2026-11-12", false, "ongoing"),
+            ("range", PostKind.Event, "2026-11-08", "2026-11-11", true, "ongoing"),
+            ("range-over", PostKind.Event, "2026-11-01", "2026-11-03", true, "finished"),
+            ("open", PostKind.Event, "2026-11-05", null, false, "endUnknown"),
+            ("upcoming", PostKind.Event, "2026-12-01", null, false, "upcoming"),
+            ("undated", PostKind.Event, null, null, false, "undated"),
+            ("news", PostKind.News, "2026-11-08", null, false, null),
+        ];
+        foreach (var (name, kind, start, end, inline, _) in posts)
+        {
+            var dates = new List<PostDate>();
+            if (start is not null)
+                dates.Add(new() { Role = DateRole.Start, Value = start, End = inline ? end : null, Precision = DatePrecision.Day });
+            if (end is not null && !inline)
+                dates.Add(new() { Role = DateRole.End, Value = end, Precision = DatePrecision.Day });
+            await SaveAsync(host, source, name, null, envelope => envelope with { Kind = kind, Dates = dates });
+        }
+
+        var shown = new List<SourcePostModel>();
+        string? cursor = null;
+        do
+        {
+            var page = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source,
+                new SourcePostQuery { Sort = SourcePostSorts.Collected, Limit = 3, Cursor = cursor }));
+            shown.AddRange(page.Items);
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        shown.Select(post => (post.Title, post.EventTiming)).Should().BeEquivalentTo(posts.Select(post => (post.Name, post.Timing)));
+        shown.Single(post => post.Title == "range").Should().Match<SourcePostModel>(post => post.StartsAt == "2026-11-08" && post.EndsAt == "2026-11-11");
+        shown.Single(post => post.Title == "ongoing").EndsAt.Should().Be("2026-11-12");
+        var exact = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source,
+            new SourcePostQuery { PostId = shown.Single(post => post.Title == "open").PostId, Limit = 1 }));
+        exact.Items.Should().ContainSingle().Which.EventTiming.Should().Be("endUnknown");
+    }
+
+    private static async Task<Guid> RegisterAsync(SourceHost host, string handle) =>
+        SourceHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
+        {
+            ContainerId = host.ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+        })).Id;
+
+    /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>
+    private static async Task<Guid> SaveAsync(SourceHost host, Guid source, string name, string? posted,
+        Func<PostEnvelope, PostEnvelope>? shape = null, string handle = Handle)
+    {
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var envelope = SourceHost.Envelope(name, name) with
+        {
+            PostedAt = posted is null ? null : new PostTimestamp { Value = posted, Precision = DatePrecision.Day },
+        };
+        return SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(handle, name, name),
+            shape is null ? envelope : shape(envelope))).Post.Id;
+    }
+
+    /// <summary>Writes a tags answer as the pass leaves it, about the post's current title and text or about earlier text.</summary>
+    private static Task<int> TagAsync(SourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
+        bool current = true, string domains = "[]") =>
+        host.ExecuteAsync($"""
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,timeframe,
+                status,error,created_at)
+            SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.container_id,p.revision,
+                1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,
+                @status,CASE WHEN @status='done' THEN NULL ELSE 'rate-limited' END,@at
+            FROM scfd.posts p WHERE p.id=@post
+            """, ("post", post), ("current", current), ("type", type ?? ""), ("domains", domains), ("status", status), ("at", at));
+
+    private static IEnumerable<(string, int)> Counts(IReadOnlyList<SourcePostFacet> facets, string key) =>
+        facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
+}

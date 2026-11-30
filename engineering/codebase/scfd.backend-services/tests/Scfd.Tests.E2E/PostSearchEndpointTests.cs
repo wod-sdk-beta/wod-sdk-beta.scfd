@@ -207,6 +207,160 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         Hits(await DataAsync(await reader.GetAsync(apartments + "&transaction=sale"))).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ListingBrowse_ShouldKeepItsPagesAndTotals_InAContainerMixingListingsOtherKindsAndOtherTransactions()
+    {
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("listing_browse");
+        await using var collector = ScfdApiFixture.CreateHost(database);
+        using var scope = collector.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var work = await RegisterAsync(services, embeddings: false);
+        var start = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        int hour = 0;
+
+        // Each post is an hour newer than the one before, so a browse lists them newest first.
+        async Task<Guid> SaveNextAsync(string name, ListingProjection? listing = null) =>
+            (await SaveAsync(services, work with { Url = $"{work.Url}-{name}" }, $"Fixture {name}", $"The {name} post.",
+                published: start.AddHours(++hour), listing: listing)).Post.Id;
+
+        var rent = await SaveNextAsync("rent", Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
+        var commercialSale = await SaveNextAsync("commercial-sale", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
+        var rentOrSale = await SaveNextAsync("rent-or-sale", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale) with
+        {
+            Offers = [new(Transaction: ListingTransaction.Sale), new(Transaction: ListingTransaction.Rent)],
+        });
+        var house = await SaveNextAsync("house", Listing(ListingPropertyKind.House, ListingTransaction.Rent));
+        var answered = await SaveNextAsync("answered");
+        var tagged = await SaveNextAsync("tagged");
+        var staleTag = await SaveNextAsync("stale-tag");
+        var untagged = await SaveNextAsync("untagged");
+        var invalid = await SaveNextAsync("invalid", Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
+        var staleAnswer = await SaveNextAsync("stale-answer");
+        var office = await SaveNextAsync("office");
+        var birBir = await SaveNextAsync("birbir");
+        var duplicate = await SaveNextAsync("duplicate", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
+
+        // Native and BirBir facts outrank an answer; an answer or tag keyed to older content does not apply; the duplicate
+        // shares the rental's group, so a browse keeps whichever of the two it matches, the newer one when both.
+        var answers = new Dictionary<Guid, string>
+        {
+            [rent] = """{"propertyKind":"house","offerType":"sale"}""",
+            [commercialSale] = """{"propertyKind":"apartment","offerType":"sale","space":{"use":"commercial"}}""",
+            [answered] = """{"propertyKind":"apartment","offerType":"rent-or-sale"}""",
+            [tagged] = """{"propertyKind":"apartment","offerType":"rent"}""",
+            [staleTag] = """{"propertyKind":"apartment","offerType":"rent"}""",
+            [untagged] = """{"propertyKind":"apartment","offerType":"rent"}""",
+            [invalid] = """{"propertyKind":"apartment","offerType":"rent","invalid":"not-a-listing"}""",
+            [staleAnswer] = """{"propertyKind":"apartment","offerType":"rent"}""",
+            [office] = """{"propertyKind":"commercial","offerType":"rent","space":{"commercialKind":"office"}}""",
+            [birBir] = """{"propertyKind":"room","offerType":"sale"}""",
+        };
+        await using (var db = new NpgsqlConnection(database))
+        {
+            await db.OpenAsync();
+            string hash = PostTagsContent.SqlHash("p.base");
+            await using var setup = new NpgsqlCommand($$"""
+                UPDATE scfd.posts SET kind = 'listing' WHERE id = ANY(@listingKind);
+                UPDATE scfd.posts SET base = base || jsonb_build_object('extras', coalesce(base->'extras', '{}') || jsonb_build_object(
+                    'source', jsonb_build_object('schema', 'birbir.ad.v1',
+                        'fields', jsonb_build_object('propertyType', 'apartment', 'transaction', 'rent'))))
+                WHERE id = @birBir;
+                UPDATE scfd.posts SET base = jsonb_set(base, '{tags}',
+                    base->'tags' || jsonb_build_array(jsonb_set(base->'tags'->0, '{tag}', '"deal:fast"')))
+                WHERE id = ANY(@fast);
+                INSERT INTO scfd.post_extractions (post_id, container_id, content_hash, use_case, revision, role, status, answer,
+                    created_at, updated_at)
+                SELECT p.id, p.container_id, CASE WHEN p.id = @staleAnswer THEN sha256('older content'::bytea) ELSE {{hash}} END,
+                    'extract-listing', p.revision, 'announcement', 'done', a.answer::jsonb, now(), now()
+                FROM scfd.posts p JOIN unnest(@answered, @answers) AS a(post, answer) ON a.post = p.id;
+                INSERT INTO scfd.post_tags (post_id, container_id, content_hash, revision, entity_type, timeframe, status, created_at)
+                SELECT p.id, p.container_id, CASE WHEN p.id = @staleTag THEN sha256('older content'::bytea) ELSE {{hash}} END,
+                    p.revision, 'listing', 'evergreen', 'done', now()
+                FROM scfd.posts p WHERE p.id = ANY(@tagged);
+                INSERT INTO scfd.post_duplicates (container_id, link_id, reference_link_id, match, similarity, matched_at)
+                SELECT l.container_id, l.id, reference.id, 'exact', 1, now()
+                FROM scfd.post_links l JOIN scfd.post_links reference ON reference.post_id = @rent
+                WHERE l.post_id = @duplicate;
+                """, db);
+            setup.Parameters.AddWithValue("listingKind", new[] { answered, staleAnswer, office, birBir });
+            setup.Parameters.AddWithValue("birBir", birBir);
+            setup.Parameters.AddWithValue("fast", new[] { rentOrSale, birBir, staleTag });
+            setup.Parameters.AddWithValue("staleAnswer", staleAnswer);
+            setup.Parameters.AddWithValue("answered", answers.Keys.ToArray());
+            setup.Parameters.AddWithValue("answers", answers.Values.ToArray());
+            setup.Parameters.AddWithValue("staleTag", staleTag);
+            setup.Parameters.AddWithValue("tagged", new[] { tagged, staleTag });
+            setup.Parameters.AddWithValue("rent", rent);
+            setup.Parameters.AddWithValue("duplicate", duplicate);
+            (await setup.ExecuteNonQueryAsync()).Should().Be(4 + 1 + 3 + answers.Count + 2 + 1);
+        }
+
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var key = (await registry.IssueApiKeyAsync(work.TenantId,
+            new ApiKeyIssue { Name = "Listing browser", Scopes = ["posts:read"] })).ValueOrThrow().Secret;
+        await using var realEstate = new WebApiTestHost<RealEstateProgram>
+        {
+            ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DatabaseSettings:ConnectionString"] = database,
+                ["AllowedHosts"] = "localhost",
+                ["Logging:LogLevel:Default"] = "Warning",
+            }),
+        };
+        using var reader = realEstate.CreateClient();
+        reader.DefaultRequestHeaders.Add("X-Api-Key", key);
+
+        async Task<object?> TotalAsync(JsonElement data)
+        {
+            await using var db = new NpgsqlConnection(database);
+            await db.OpenAsync();
+            await using var total = new NpgsqlCommand("SELECT count(*)::integer FROM scfd.search_matches WHERE search_id = @search", db);
+            total.Parameters.AddWithValue("search", data.GetProperty("searchId").GetGuid());
+
+            return await total.ExecuteScalarAsync();
+        }
+
+        // One page holds every match, so the page shows the whole saved ranking and its total.
+        async Task<JsonElement> BrowseAsync(string route, params Guid[] expected)
+        {
+            var data = await DataAsync(await reader.GetAsync($"/api/{route}&pageSize=50"));
+            Hits(data).Should().Equal(expected, route);
+            (await TotalAsync(data)).Should().Be(expected.Length, route);
+
+            return data;
+        }
+
+        string inContainer = $"?containerId={work.ContainerId}";
+        await BrowseAsync($"apartments/search{inContainer}", duplicate, birBir, tagged, answered, rentOrSale, commercialSale);
+        await BrowseAsync($"apartments/search{inContainer}&transaction=rent", birBir, tagged, answered, rentOrSale, rent);
+        await BrowseAsync($"apartments/search{inContainer}&transaction=sale", duplicate, answered, rentOrSale, commercialSale);
+        await BrowseAsync($"apartments/search{inContainer}&propertyUse=residential", duplicate, birBir, tagged, answered, rentOrSale);
+        await BrowseAsync($"apartments/search{inContainer}&propertyUse=commercial", commercialSale);
+        await BrowseAsync($"apartments/search{inContainer}&tag=deal:fast", birBir, rentOrSale);
+        await BrowseAsync($"houses/search{inContainer}", house);
+        await BrowseAsync($"offices/search{inContainer}", office);
+        await BrowseAsync($"rooms/search{inContainer}");
+        var commercial = await BrowseAsync($"commercial/search{inContainer}", office, commercialSale);
+
+        var facts = commercial.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("listing")).Select(listing =>
+            $"{listing.GetProperty("type").GetString()}|{listing.GetProperty("propertyUse").GetString()}|"
+            + string.Join(',', listing.GetProperty("transactions").EnumerateArray().Select(item => item.GetString())));
+        facts.Should().Equal("office|commercial|rent", "apartment|commercial|sale");
+
+        var first = await DataAsync(await reader.GetAsync($"/api/apartments/search{inContainer}&transaction=rent&pageSize=2"));
+        string saved = $"apartments/search{inContainer}&searchId={first.GetProperty("searchId").GetGuid()}&pageToken=";
+        var second = await DataAsync(await reader.GetAsync($"/api/{saved}1"));
+        var last = await DataAsync(await reader.GetAsync($"/api/{saved}2"));
+
+        (await TotalAsync(first)).Should().Be(5);
+        Hits(first).Should().Equal(birBir, tagged);
+        first.GetProperty("hasMore").GetBoolean().Should().BeTrue();
+        Hits(second).Should().Equal(answered, rentOrSale);
+        second.GetProperty("hasMore").GetBoolean().Should().BeTrue();
+        Hits(last).Should().Equal(rent);
+        last.GetProperty("hasMore").GetBoolean().Should().BeFalse();
+    }
+
     private static ListingProjection Listing(ListingPropertyKind kind, ListingTransaction transaction) => new()
     {
         Property = new(kind),

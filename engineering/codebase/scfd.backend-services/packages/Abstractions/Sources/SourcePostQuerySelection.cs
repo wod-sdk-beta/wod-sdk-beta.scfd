@@ -52,13 +52,24 @@ public sealed class SourcePostQuerySelection
             post.State == PostState.Gone, searchHit));
     }
 
-    /// <summary>Returns the page with counts. Storage may hydrate the retained summaries with their media.</summary>
+    /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>. Storage may hydrate the retained
+    /// summaries with their media; a store whose summaries leave the event dates out times the hydrated items again.</summary>
     /// <returns>The page in the selected order.</returns>
     public SourcePostPage Complete()
     {
         var result = core.Complete();
-        return new([.. result.Items.Select(post => post with { EventTiming = SourcePostDates.Timing(post, AsOf, timeZone) })],
+        return new([.. result.Items.Select(post => post with { EventTiming = Timing(post) })],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
+    }
+
+    /// <summary>Returns a post's event timing at the query's reference time, in the adapter's time zone.</summary>
+    /// <param name="post">A post with its event dates.</param>
+    /// <returns>The timing label for an event; none for another kind.</returns>
+    public string? Timing(SourcePostModel post)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+
+        return SourcePostDates.Timing(post, AsOf, timeZone);
     }
 
     /// <summary>Returns the publisher category label for a stored post when the adapter supplied evidence.</summary>

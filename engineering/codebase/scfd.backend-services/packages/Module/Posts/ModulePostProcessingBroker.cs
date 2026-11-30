@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -19,12 +20,13 @@ internal sealed class ModulePostProcessingBroker(
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.Validation("The result limit must be between 1 and 100."));
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
-        // Serialize membership changes and hold the visible post while reading its derived evidence.
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
+        // One snapshot shows the post, its links and their results as of the same moment. The read takes no container
+        // lock and no row lock, so it neither waits for the container's writes nor holds them up.
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await PostSql.ExecuteAsync(connection, transaction, "SET TRANSACTION READ ONLY", cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM scfd.posts WHERE container_id=@container AND id=@post AND purged_at IS NULL FOR SHARE",
+                "SELECT 1 FROM scfd.posts WHERE container_id=@container AND id=@post AND purged_at IS NULL",
                 cancellationToken, ("container", containerId), ("post", postId)) is null)
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 

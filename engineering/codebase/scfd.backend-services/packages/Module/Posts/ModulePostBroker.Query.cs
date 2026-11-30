@@ -42,9 +42,30 @@ internal sealed partial class ModulePostBroker
                          ("container", containerId), ("limit", limit)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
-        var posts = new List<PostModel>();
-        foreach (var id in ids)
-            posts.Add((await ReadPostAsync(listingMaps, connection, null, containerId, id, cancellationToken))!);
+
+        if (ids.Count == 0)
+            return Result<IReadOnlyList<PostModel>>.Ok([]);
+
+        // The page's posts and their links in two reads, put back in the order the first read chose.
+        var rows = new Dictionary<Guid, PostModel>(ids.Count);
+        await using (var command = PostSql.Command(connection, null, $"{PostColumns} WHERE container_id=@container AND id=ANY(@posts)",
+                         ("container", containerId), ("posts", ids.ToArray())))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var row = ReadPostRow(reader, containerId);
+                rows[row.Id] = row;
+            }
+        var links = ids.ToDictionary(id => id, _ => new List<PostLinkModel>());
+        await using (var command = PostSql.Command(connection, null,
+                         $"{LinkColumns} WHERE l.container_id=@container AND l.post_id=ANY(@posts) AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
+                         ("container", containerId), ("posts", ids.ToArray())))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            while (await reader.ReadAsync(cancellationToken))
+                links[reader.GetGuid(LinkPostColumn)].Add(ReadLinkRow(reader));
+
+        // A post gone between the reads is left out.
+        IReadOnlyList<PostModel> posts = ids.Where(rows.ContainsKey).Select(id => WithLinks(listingMaps, rows[id], links[id])).ToList();
 
         return Result<IReadOnlyList<PostModel>>.Ok(posts);
     }
@@ -52,61 +73,79 @@ internal sealed partial class ModulePostBroker
     internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId, Guid postId, CancellationToken ct)
     {
         PostModel post;
-        await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_changed_at,merged_into
-                         FROM scfd.posts WHERE container_id=@container AND id=@post
-                         """, ("container", containerId), ("post", postId)))
+        await using (var command = PostSql.Command(connection, transaction, $"{PostColumns} WHERE container_id=@container AND id=@post",
+                         ("container", containerId), ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             if (!await reader.ReadAsync(ct)) return null;
 
-            post = new PostModel
-            {
-                Id = reader.GetGuid(0), ContainerId = containerId, State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
-                Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
-                FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
-                FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastChangedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
-                MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
-            };
+            post = ReadPostRow(reader, containerId);
         }
         var links = new List<PostLinkModel>();
-        await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT l.id,l.source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
-                             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
-                             c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
-                             dr.id,dr.post_id,dr.url,d.match,d.similarity
-                         FROM scfd.post_links l
-                         LEFT JOIN scfd.link_schedule s ON s.container_id=l.container_id AND s.link_id=l.id
-                         LEFT JOIN scfd.link_readings n ON n.container_id=l.container_id AND n.link_id=l.id
-                         LEFT JOIN LATERAL (
-                             SELECT http_status,run_id FROM scfd.link_check_log
-                             WHERE container_id=l.container_id AND link_id=l.id ORDER BY checked_at DESC,id DESC LIMIT 1
-                         ) c ON true
-                         LEFT JOIN scfd.runs r ON r.container_id=l.container_id AND r.id=c.run_id
-                         LEFT JOIN scfd.post_duplicates d ON d.container_id=l.container_id AND d.link_id=l.id
-                         LEFT JOIN scfd.post_links dr ON dr.container_id=l.container_id AND dr.id=d.reference_link_id
-                              AND dr.retired_at IS NULL AND dr.url_key<>l.url_key
-                         WHERE l.container_id=@container AND l.post_id=@post AND l.retired_at IS NULL
-                         ORDER BY l.first_seen_at,l.id
-                         """, ("container", containerId), ("post", postId)))
+        await using (var command = PostSql.Command(connection, transaction,
+                         $"{LinkColumns} WHERE l.container_id=@container AND l.post_id=@post AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
+                         ("container", containerId), ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                links.Add(new PostLinkModel
-                {
-                    Id = reader.GetGuid(0), SourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
-                    State = Enum.Parse<LinkState>(reader.GetString(4), true), Role = Enum.Parse<LinkRole>(reader.GetString(5), true),
-                    CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
-                    LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
-                    LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
-                    NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-                    LastCheckOutcome = reader.IsDBNull(11) ? null : reader.GetString(11),
-                    LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
-                    LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-                    LastCheckRunKind = reader.IsDBNull(14) ? null : reader.GetString(14),
-                    CheckCount = reader.GetInt32(15),
-                    SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
-                    Duplicate = ReadDuplicate(reader, 17),
-                });
+                links.Add(ReadLinkRow(reader));
+        return WithLinks(maps, post, links);
+    }
+
+    /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
+    private const string PostColumns = "SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_changed_at,merged_into FROM scfd.posts";
+
+    /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
+    /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
+    private const string LinkColumns = """
+        SELECT l.id,l.source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
+            s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
+            c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id
+        FROM scfd.post_links l
+        LEFT JOIN scfd.link_schedule s ON s.container_id=l.container_id AND s.link_id=l.id
+        LEFT JOIN scfd.link_readings n ON n.container_id=l.container_id AND n.link_id=l.id
+        LEFT JOIN LATERAL (
+            SELECT http_status,run_id FROM scfd.link_check_log
+            WHERE container_id=l.container_id AND link_id=l.id ORDER BY checked_at DESC,id DESC LIMIT 1
+        ) c ON true
+        LEFT JOIN scfd.runs r ON r.container_id=l.container_id AND r.id=c.run_id
+        LEFT JOIN scfd.post_duplicates d ON d.container_id=l.container_id AND d.link_id=l.id
+        LEFT JOIN scfd.post_links dr ON dr.container_id=l.container_id AND dr.id=d.reference_link_id
+             AND dr.retired_at IS NULL AND dr.url_key<>l.url_key
+        """;
+
+    /// <summary>Holds the ordinal of the link's own post in <see cref="LinkColumns"/>.</summary>
+    private const int LinkPostColumn = 22;
+
+    private static PostModel ReadPostRow(NpgsqlDataReader reader, Guid containerId) => new()
+    {
+        Id = reader.GetGuid(0), ContainerId = containerId, State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
+        Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
+        FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
+        FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastChangedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
+        MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
+    };
+
+    private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
+    {
+        Id = reader.GetGuid(0), SourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
+        State = Enum.Parse<LinkState>(reader.GetString(4), true), Role = Enum.Parse<LinkRole>(reader.GetString(5), true),
+        CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
+        LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
+        LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+        NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
+        LastCheckOutcome = reader.IsDBNull(11) ? null : reader.GetString(11),
+        LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
+        LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
+        LastCheckRunKind = reader.IsDBNull(14) ? null : reader.GetString(14),
+        CheckCount = reader.GetInt32(15),
+        SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
+        Duplicate = ReadDuplicate(reader, 17),
+    };
+
+    /// <summary>Attaches a post's links and projects its base from the link its extras came from, else its first link.</summary>
+    private static PostModel WithLinks(ListingFieldMaps maps, PostModel post, IReadOnlyList<PostLinkModel> links)
+    {
         var sourceUrl = post.FieldSources.TryGetValue("extras", out var extraLink)
             ? links.FirstOrDefault(link => link.Id == extraLink)?.Url : links.FirstOrDefault()?.Url;
         return post with { Links = links, Base = ListingSchemaMapper.WithProjection(post.Base, maps, sourceUrl) };

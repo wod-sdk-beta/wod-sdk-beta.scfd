@@ -260,6 +260,52 @@ public sealed class PostStoreTests
     }
 
     [Fact]
+    public async Task ListPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
+    {
+        await using var host = await PostHost.StartAsync();
+        var voyage = await host.SourceAsync("voyage.uz", authority: 90);
+        var afisha = await host.SourceAsync("afisha.uz", authority: 70);
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "alpha", "beta", "gamma" })
+        {
+            var text = $"The {name} evening has its own programme, its own hosts and a hall booked for it alone.";
+            var post = Guid.Empty;
+            foreach (var (source, domain) in new[] { (host.SourceId, "mstar.uz"), (voyage, "voyage.uz"), (afisha, "afisha.uz") })
+            {
+                host.Clock.Advance(TimeSpan.FromMinutes(1));
+                var envelope = source == voyage
+                    ? Envelope(name, text) with
+                    {
+                        Extras = new Dictionary<string, System.Text.Json.JsonElement>
+                        {
+                            ["source"] = System.Text.Json.JsonSerializer.SerializeToElement(new { schema = "fixture.v1", fields = new { name } }),
+                        },
+                    }
+                    : Envelope(name, text);
+                post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+                    Capture(host, name, text, domain) with { OriginKey = $"https://organizer.example/{name}" }, envelope)).Post.Id;
+            }
+            if (name == "alpha")
+                PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
+                    new LinkObservation { ExternalKey = name, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 304 }));
+            ids.Add(post);
+        }
+
+        var listed = PostHost.Value(await host.Posts.ListPostsAsync(host.ContainerId));
+        var single = new List<PostModel>();
+        foreach (var id in ids.AsEnumerable().Reverse())
+            single.Add(PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, id)));
+
+        listed.Select(post => post.Id).Should().Equal(ids[2], ids[1], ids[0]);
+        listed.Should().OnlyContain(post => post.Links.Count == 3);
+        listed[2].Links.Single(link => link.SourceId == host.SourceId).CheckCount.Should().Be(1);
+        System.Text.Json.JsonSerializer.Serialize(listed, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+            .Should().Be(System.Text.Json.JsonSerializer.Serialize(single, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
+                "the list reads each post, its links and their order as the single read does");
+        PostHost.Value(await host.Posts.ListPostsAsync(host.ContainerId, limit: 2)).Select(post => post.Id).Should().Equal(ids[2], ids[1]);
+    }
+
+    [Fact]
     public async Task GetPost_ShouldReturnNotFound_WhenAnotherContainerIsUsed()
     {
         await using var host = await PostHost.StartAsync();

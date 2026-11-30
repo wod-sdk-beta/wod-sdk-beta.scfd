@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,15 +39,34 @@ internal sealed partial class ModuleSourceOverviewBroker
             return Result<SourceProcessedPage>.Fail(error);
 
         var selection = ((Result<SourceProcessedQuerySelection>.Success)started).Value;
-        var rows = await ReadProcessedRowsAsync(source, null, query.Search?.Trim() ?? "", cancellationToken);
-        foreach (var (row, hit) in rows)
-            selection.Add(row.Post, hit);
-
-        var page = selection.Complete();
-        var byId = rows.ToDictionary(entry => entry.Row.Post.PostId, entry => entry.Row);
-        var shown = page.Items.Select(post => byId[post.PostId]).ToList();
+        var (page, shown) = await ReadProcessedPageAsync(source, selection, query.Search?.Trim() ?? "", cancellationToken);
         var attempts = ById(await SubjectsAsync(shown, cancellationToken));
         return Result<SourceProcessedPage>.Ok(page with { Items = [.. shown.Select(row => Priced(row, attempts))] });
+    }
+
+    /// <summary>Reads a processed page in two phases over one snapshot: <see cref="ProcessedScanSql"/> gives the general
+    /// filter set every processed post's filter, sort and facet fields, then <see cref="ProcessedSql"/> reads the page's
+    /// posts in full, in the page's order.</summary>
+    private async Task<(SourceProcessedPage Page, List<ProcessedRow> Shown)> ReadProcessedPageAsync(SourceModel source,
+        SourceProcessedQuerySelection selection, string search, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await WithoutJitAsync(connection, transaction, cancellationToken);
+        await using (var scan = PostSql.Command(connection, transaction, ProcessedScanSql,
+            ("source", source.Id), ("container", source.ContainerId), ("search", search)))
+        await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
+            while (await reader.ReadAsync(cancellationToken))
+                selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(12));
+
+        var page = selection.Complete();
+
+        if (page.Items.Count == 0)
+            return (page, []);
+
+        var byId = (await ReadProcessedRowsAsync(connection, transaction, source, [.. page.Items.Select(post => post.PostId)], cancellationToken))
+            .ToDictionary(row => row.Post.PostId);
+        return (page, [.. page.Items.Select(post => byId[post.PostId])]);
     }
 
     /// <inheritdoc />
@@ -56,12 +76,14 @@ internal sealed partial class ModuleSourceOverviewBroker
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
             return Result<SourceProcessedPostDetailsModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
-        var rows = await ReadProcessedRowsAsync(source, postId, "", cancellationToken);
+        List<ProcessedRow> rows;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+            rows = await ReadProcessedRowsAsync(connection, null, source, [postId], cancellationToken);
 
         if (rows.Count == 0)
             return Result<SourceProcessedPostDetailsModel>.Fail(SourceProcessedQueryRules.PostNotFound(sourceId, postId));
 
-        var row = rows[0].Row;
+        var row = rows[0];
         var logged = await SubjectsAsync([row], cancellationToken);
         var post = Priced(row, ById(logged));
         var passes = new List<ProcessedPassModel>
@@ -87,24 +109,76 @@ internal sealed partial class ModuleSourceOverviewBroker
         });
     }
 
-    /// <summary>Runs <see cref="ProcessedSql"/> for a source: every processed post, or the one post named, each with
-    /// whether its title or text holds the search. The general filter set pages them.</summary>
-    private async Task<List<(ProcessedRow Row, bool Hit)>> ReadProcessedRowsAsync(SourceModel source, Guid? only, string search,
-        CancellationToken cancellationToken)
+    /// <summary>Runs <see cref="ProcessedSql"/> for the named posts of a source; a post the source does not hold, or one not
+    /// processed, has no row.</summary>
+    private static async Task<List<ProcessedRow>> ReadProcessedRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        SourceModel source, Guid[] ids, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, ProcessedSql,
-            ("source", source.Id), ("container", source.ContainerId), ("search", search),
-            ("only", (object?)only), ("tagsCase", PostTagsConstants.UseCase),
+        await using var command = PostSql.Command(connection, transaction, ProcessedSql,
+            ("source", source.Id), ("container", source.ContainerId), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"));
-        command.Parameters["only"].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid;
-        var rows = new List<(ProcessedRow, bool)>();
+        var rows = new List<ProcessedRow>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            rows.Add((ReadProcessed(reader), reader.GetBoolean(40)));
+            rows.Add(ReadProcessed(reader));
 
         return rows;
     }
+
+    /// <summary>Selects the fields the general filter set reads for every processed post of the source, the same posts
+    /// <see cref="ProcessedSql"/> selects, each with the entity type of the tags answer it picks: the done answer about the
+    /// current title and text, else the newest done one. The content hash is only worked out for a post with more than one
+    /// done answer, the one case where it decides.</summary>
+    private static readonly string ProcessedScanSql = $"""
+        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.state,
+            p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
+            CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
+            t.entity_type,
+            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
+                OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
+        {SourceLinksStart}
+        JOIN LATERAL (
+            SELECT a.entity_type FROM (
+                SELECT t.entity_type,t.content_hash,t.created_at,count(*) OVER () AS answers
+                FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
+            ) a
+            ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
+            LIMIT 1
+        ) t ON true
+        LEFT JOIN LATERAL (
+            SELECT r.pipeline_id FROM scfd.post_links l
+            JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
+            LEFT JOIN scfd.runs r ON r.id=c.run_id
+            WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+            ORDER BY c.captured_at,c.id LIMIT 1
+        ) fc ON true
+        WHERE p.container_id=@container AND p.merged_into IS NULL
+            {SourceLinksFilter}
+        """;
+
+    /// <summary>Reads one row of <see cref="ProcessedScanSql"/> as the general filter set sees a processed post: no answer
+    /// beyond the tags' entity type, no image.</summary>
+    private static SourceProcessedPostModel ReadProcessedFacts(NpgsqlDataReader reader) => new()
+    {
+        PostId = reader.GetGuid(0),
+        Revision = reader.GetInt32(1),
+        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
+        Title = reader.GetString(3),
+        Url = reader.GetString(4),
+        Kind = Enum.TryParse<PostKind>(reader.GetString(5), true, out var kind) ? kind : PostKind.Other,
+        State = Enum.Parse<PostState>(reader.GetString(6), true),
+        PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
+        Language = reader.IsDBNull(8) ? null : reader.GetString(8),
+        PipelineId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
+        GoneAt = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
+        Tags = new ProcessedTagsModel
+        {
+            Status = "done",
+            EntityType = reader.IsDBNull(11) ? null : reader.GetString(11),
+            Answer = new ProcessedAnswerModel { AnsweredAt = DateTimeOffset.MinValue },
+        },
+    };
 
     /// <summary>Returns the row's post with each answer priced from the inference log.</summary>
     private static SourceProcessedPostModel Priced(ProcessedRow row, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
@@ -116,8 +190,8 @@ internal sealed partial class ModuleSourceOverviewBroker
                 : null,
         };
 
-    /// <summary>Selects the source's surviving posts with a completed tags answer: the answer about the current title
-    /// and text, else the newest completed one; and the extraction of
+    /// <summary>Selects the named posts among the source's surviving posts with a completed tags answer: the answer about
+    /// the current title and text, else the newest completed one; and the extraction of
     /// the tagged type about that answer's content, newest first seen first.</summary>
     private static readonly string ProcessedSql = $"""
         WITH candidates AS (
@@ -131,9 +205,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                  LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                  WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
                 CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END AS gone_at,
-                (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
-                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0) AS hit
+                    WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END AS gone_at
             FROM scfd.posts p
             JOIN LATERAL (
                 SELECT l.url,l.locale FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
@@ -146,14 +218,14 @@ internal sealed partial class ModuleSourceOverviewBroker
                 WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
-            WHERE p.container_id=@container AND p.merged_into IS NULL AND (@only::uuid IS NULL OR p.id=@only)
+            WHERE p.container_id=@container AND p.merged_into IS NULL AND p.id=ANY(@ids)
         ), processed AS (
             SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.entity_type,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node','label',COALESCE(n.label,d->>'node'),
+                (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
+                        'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
                         'primary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
-                 FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord)
-                 LEFT JOIN scfd.taxonomy_nodes n ON n.key=d->>'node')::text AS t_domains,
+                 FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
                 t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
                 t.prompt_version AS t_prompt,t.inference_id AS t_inference,t.created_at AS t_at,t.revision AS t_revision,
                 t.prompt_hash AS t_prompt_hash,
@@ -174,7 +246,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,entity_type,t_domains,
             topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
             use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
-            kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash,hit
+            kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
         FROM processed ORDER BY first_seen_at DESC,id DESC
         """;
 
