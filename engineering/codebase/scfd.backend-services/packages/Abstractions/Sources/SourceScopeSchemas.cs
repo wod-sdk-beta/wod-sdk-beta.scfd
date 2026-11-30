@@ -5,10 +5,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Builds the shared URL-and-query scope schema without source-specific execution code.</summary>
 public static class SourceScopeSchemas
 {
+    /// <summary>The <c>schema</c> id every source scope schema carries.</summary>
+    public const string SchemaId = "scfd.scope.v1";
+
     /// <summary>Describes the published content sections and their entry links.</summary>
     public static JsonElement Catalog(IReadOnlyList<SourceSectionDefinition> sections) => JsonSerializer.SerializeToElement(new
     {
-        schema = "scfd.scope.v1",
+        schema = SchemaId,
         type = "object",
         sections = sections.Select(section => new
         {
@@ -22,7 +25,7 @@ public static class SourceScopeSchemas
     /// <param name="required">Whether this adapter requires an explicit URL.</param>
     public static JsonElement WebUrl(string description, bool required = true) => JsonSerializer.SerializeToElement(new
     {
-        schema = "scfd.scope.v1",
+        schema = SchemaId,
         type = "object",
         properties = new
         {

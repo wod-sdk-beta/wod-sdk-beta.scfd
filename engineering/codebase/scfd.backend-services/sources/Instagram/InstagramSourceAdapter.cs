@@ -25,7 +25,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
                 : "Configure the Meta token, professional account ID, API version and a request budget from 1 to 720 per hour.",
             ScopeSchema = JsonSerializer.SerializeToElement(new
             {
-                schema = "scfd.scope.v1", type = "object",
+                schema = SourceScopeSchemas.SchemaId, type = "object",
                 properties = new { url = new { type = "string", format = "uri", title = "Publisher profile URL", @const = sourceProfile,
                     description = "Save the public Instagram profile URL of an approved professional publisher." } },
                 required = new[] { "url" }, additionalProperties = false,
