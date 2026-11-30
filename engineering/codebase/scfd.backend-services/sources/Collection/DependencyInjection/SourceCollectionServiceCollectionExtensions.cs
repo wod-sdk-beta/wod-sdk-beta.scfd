@@ -14,13 +14,15 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
 /// page collector, with no store of its own.</summary>
 public static class SourceCollectionServiceCollectionExtensions
 {
-    /// <summary>Registers proxy-free guarded clients, the in-memory host store, the generic refusal detector, the host gate a
-    /// render passes and the static page collector.</summary>
+    /// <summary>Registers proxy-free guarded clients, the in-memory host store, the challenge detector chain (the generic
+    /// refusal detector, then the detectors added with <see cref="AddChallengeDetector{TDetector}(IServiceCollection)"/>), the
+    /// host gate a render passes and the static page collector.</summary>
     /// <param name="services">The host's service collection.</param>
     /// <param name="configure">Optional user agent and resource limits, applied over the defaults.</param>
     /// <returns>The builder a registry library and the host's own registrations continue from.</returns>
-    /// <remarks>A host store, transport factory or challenge detector the host registered first wins; a second call adds nothing
-    /// but <paramref name="configure"/>.</remarks>
+    /// <remarks>A host store, transport factory or challenge detector the host registered first wins; a detector
+    /// registered first replaces the whole chain, the added detectors included. A second call adds nothing but
+    /// <paramref name="configure"/>.</remarks>
     public static SourceCollectionBuilder AddSourceCollection(this IServiceCollection services, Action<SourceFetchOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -52,7 +54,13 @@ public static class SourceCollectionServiceCollectionExtensions
             });
         services.TryAddSingleton<IFetchHostStore, InMemoryFetchHostStore>();
         services.TryAddSingleton<RouteRobotsCache>();
-        services.TryAddSingleton<IChallengeDetector, GenericChallengeDetector>();
+        services.TryAddSingleton<GenericChallengeDetector>();
+        services.TryAddSingleton<IChallengeDetector>(provider => new ChallengeDetectorChain(
+        [
+            provider.GetRequiredService<GenericChallengeDetector>(),
+            .. provider.GetServices<ChallengeDetectorRegistration>()
+                .Select(added => (IChallengeDetector)provider.GetRequiredService(added.DetectorType)),
+        ]));
         services.TryAddSingleton<IFetchTransportFactory, DirectFetchTransportFactory>();
         services.TryAddSingleton<IFetchClientFactory, SourceFetchClientFactory>();
         services.TryAddSingleton<IPageFetcher, PageFetcher>();
@@ -76,6 +84,40 @@ public static class SourceCollectionServiceCollectionExtensions
         return builder;
     }
 
+    /// <summary>Adds a registry's challenge detector behind the generic one: the generic detector reads each response first,
+    /// and the detectors added here read, in the order added, a response it passed as content; the first verdict wins.</summary>
+    /// <typeparam name="TDetector">The detector, resolved as a singleton of its own type; a type added twice is asked once.</typeparam>
+    /// <param name="services">The host's service collection, before or after <c>AddSourceCollection</c>.</param>
+    /// <returns>The same collection.</returns>
+    /// <remarks>A detector only classifies a response as a challenge, block or rate limit, so the fetch backs the host off;
+    /// nothing solves or routes around what it finds.</remarks>
+    public static IServiceCollection AddChallengeDetector<TDetector>(this IServiceCollection services)
+        where TDetector : class, IChallengeDetector
+        => services.AddChallengeDetector(typeof(TDetector));
+
+    /// <summary>Adds a registry's challenge detector behind the generic one, for a type known only at run time, such as a
+    /// reader that also implements <see cref="IChallengeDetector"/>.</summary>
+    /// <param name="services">The host's service collection, before or after <c>AddSourceCollection</c>.</param>
+    /// <param name="detectorType">A concrete class that implements <see cref="IChallengeDetector"/>; resolved as a singleton
+    /// of its own type, and asked once however often it is added.</param>
+    /// <returns>The same collection.</returns>
+    /// <exception cref="ArgumentException"><paramref name="detectorType"/> is not a concrete class that implements
+    /// <see cref="IChallengeDetector"/>.</exception>
+    public static IServiceCollection AddChallengeDetector(this IServiceCollection services, Type detectorType)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(detectorType);
+        if (!detectorType.IsClass || detectorType.IsAbstract || !typeof(IChallengeDetector).IsAssignableFrom(detectorType))
+            throw new ArgumentException($"{detectorType.FullName} is not a concrete {nameof(IChallengeDetector)}.", nameof(detectorType));
+        if (services.Any(service => service.ServiceType == typeof(ChallengeDetectorRegistration) && !service.IsKeyedService
+            && service.ImplementationInstance is ChallengeDetectorRegistration added && added.DetectorType == detectorType))
+            return services;
+
+        services.TryAddSingleton(detectorType);
+        services.AddSingleton(new ChallengeDetectorRegistration(detectorType));
+        return services;
+    }
+
     private static bool IsUserAgent(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -94,4 +136,6 @@ public static class SourceCollectionServiceCollectionExtensions
     }
 
     private sealed class SourceCollectionMarker;
+
+    private sealed record ChallengeDetectorRegistration(Type DetectorType);
 }

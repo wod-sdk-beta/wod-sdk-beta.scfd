@@ -10,8 +10,10 @@ services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://exa
 services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.0 (+https://example.org/bot)");
 ```
 
-- Registers `IPageFetcher`, `IFetchClientFactory`, the direct `IFetchTransportFactory`, the generic `IChallengeDetector`
+- Registers `IPageFetcher`, `IFetchClientFactory`, the direct `IFetchTransportFactory`, the `IChallengeDetector` chain
   and `IFetchHostStore` → `InMemoryFetchHostStore`; a service the host registered first wins.
+- The chain asks the generic detector first, then each detector a registry library adds with
+  `services.AddChallengeDetector<TDetector>()`, in the order added; the first verdict wins, and nothing solves what it finds.
 - `InMemoryFetchHostStore` keeps pacing, pauses and robots per host for the process and the newest 1,024 response
   validators. A host that runs several workers or must survive restarts plugs its own `IFetchHostStore`.
 - References `WoW2.Sdk.Beta.Be.Sources.Abstractions` and core; never an SCFD package.
