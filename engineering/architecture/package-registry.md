@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-11-19*
+*Last updated: 2026-11-30*
 
 > Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -8,16 +8,23 @@
 | Package | Layer | References | Heavy deps | Forms | Consumers |
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
-| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Sources.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
+| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Sources.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
-| `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | test projects |
-| `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.41 <0.1.0`, `vue` | none | all | `apps/web`, consoles and product admin pages |
+| `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
+| `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` only | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Testing` | test kit (Sources family) | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Sources.Tests.Unit`, test projects |
+| `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
+
+The Sources family (`sources/{Abstractions,Collection,Testing}`) releases on the same `be-v*` line; its rules:
+`engineering/development/sources-family.md`.
 
 ## Source readers
 
-Not packable (`Directory.Build.props` by path: XML docs and warnings as errors, no package); project IDs keep the
+Not packable (`Directory.Build.props` packs only the `Sources.*` projects under `sources/`; the readers get XML docs
+and warnings as errors, no package); project IDs keep the
 `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*` names and namespaces. `service/Scfd.Api` is their only consumer.
 
 | Project | Responsibility | References |
@@ -31,6 +38,13 @@ Not packable (`Directory.Build.props` by path: XML docs and warnings as errors, 
 | `ScfdAdapters.BirBir` | apartment rental discovery, stable ad identity and typed listing fields | Abstractions, AngleSharp |
 | `ScfdAdapters.Joymee` | rental catalog discovery, JSON detail captures and typed listing fields | Abstractions |
 | `ScfdAdapters.Hata` | Tashkent apartment rental discovery and public HTML listing facts | Abstractions, AngleSharp |
+| `ScfdAdapters.Domtut` | listing discovery, extraction and source-aware availability checks | Abstractions, AngleSharp |
+| `ScfdAdapters.Etagi` | Tashkent apartment sale and rent discovery and listing fields | Abstractions, AngleSharp |
+| `ScfdAdapters.Immo` | Tashkent apartment sale and new-build complex discovery and listing fields | Abstractions, AngleSharp |
+| `ScfdAdapters.Realt24` | Tashkent apartment rent and sale discovery and listing fields | Abstractions, AngleSharp |
+| `ScfdAdapters.Realting` | Tashkent sale and long-term rental discovery and property captures | Abstractions, AngleSharp |
+| `ScfdAdapters.SalomUy` | Tashkent resale apartment discovery and listing fields | Abstractions, AngleSharp |
+| `ScfdAdapters.Uybor` | Tashkent apartment rent and sale listings from the public listing API | Abstractions |
 | `ScfdAdapters.Telegram` | public channel preview pages, one capture per message with its permalink and publication time | Abstractions, AngleSharp |
 | `ScfdAdapters.Instagram` | persisted publisher validation, capture broker and pipeline mapping over the reusable core Instagram client | Abstractions, core |
 | `ScfdAdapters.Integrations` | proxy/IP lease, supplied sessions, 2Captcha client | Abstractions, core |
@@ -38,8 +52,9 @@ Not packable (`Directory.Build.props` by path: XML docs and warnings as errors, 
 
 ## Pins
 
-- Core pin: `BackendSdkVersion` `10.0.113-beta`; Identity `10.0.30-beta` supplies API-key auth and the BFF client.
-- AI pin: `AiSdkVersion` `10.0.4-beta` — `Ai.Abstractions` in Module, `Ai.Module`, `Ai.Providers` and `Ai.Hosting`
+- Core pin: `BackendSdkVersion` `11.0.3-beta`; Identity `11.0.0-beta` supplies API-key auth and the BFF client.
+- Files pin: `FilesSdkVersion` `11.0.0-beta` — `Files.Client` in `service/Scfd.Api` and `service/Scfd.Infrastructure`.
+- AI pin: `AiSdkVersion` `11.0.0-beta` — `Ai.Abstractions` in Module, `Ai.Module`, `Ai.Providers` and `Ai.Hosting`
   (the `api/ai` routes, operators only) in the host,
   `Ai.Testing` (`ScriptedAiModelCaller`) in the Integration and source E2E tiers.
 - The Client takes client-credentials tokens through the be sdk's `Http.Auth`; `Scfd.Tests.Unit` uses Identity's

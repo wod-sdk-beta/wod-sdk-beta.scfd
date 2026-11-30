@@ -4,8 +4,10 @@ Defer to wow-two-ws/conventions/development/backend/ and the domain repo shape i
 wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). `sources/*` get XML docs and warnings as errors but are not packable;
-  `service/` and `tests/` are not packable.
+  by path in `Directory.Build.props`). `sources/{Abstractions,Collection,Testing}` are the packable Sources family
+  (`WoW2.Sdk.Beta.Be.Sources.*`, [sources-family.md](sources-family.md)); the `ScfdAdapters.*` projects under
+  `sources/` get XML docs and warnings as errors but are not packable and ship only inside the image; `service/` and
+  `tests/` are not packable.
 - A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its
   namespaces root at `WoW.Two.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
 - A new source is a `sources/{Source}/WoW.Two.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
@@ -24,8 +26,8 @@ wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo delt
   The EF context maps over the SQL and never creates it.
 - A lane works in its `packages/Module/{Lane}/` folder and maps the tables its lead doc names; a schema change another
   lane needs is a new migration, agreed in the contract first.
-- `dotnet test Scfd.BackendServices.slnx` runs every tier, the source tiers included; the database tiers need Docker,
-  and the backend build needs Node and pnpm for the pages. Fixtures and fake providers make no live request.
+- `dotnet test Scfd.BackendServices.slnx` runs every tier, the source tiers included; the database tiers need Docker;
+  the console is built separately (`pnpm build` in the frontend workspace, or the image's Node stage). Fixtures and fake providers make no live request.
 - A local run sets its connection string and the operator key (`Scfd:Operator:ApiKey`, `hv_` + 32 letters and
   digits) in `service/Scfd.Api/appsettings.Local.json` (https `8400`, http `8401`), which never leaves the
   machine. `VITE_API_TARGET=https://localhost:8400` points `pnpm dev`'s proxy at it.

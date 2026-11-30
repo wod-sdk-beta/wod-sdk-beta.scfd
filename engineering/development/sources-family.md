@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-11-30*
 
 `WoW2.Sdk.Beta.Be.Sources.*` is the registry-neutral package family: the seams and captures a registry reader needs,
 with no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -16,9 +16,11 @@ Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Sources.Abstractions`, name
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Sources.Abstractions` | `sources/Abstractions` | contract | the kernel `WoW2.Sdk.Beta.Be.Abstractions` | `Readers` (captures, `ICaptureReader`, link observations) · `Fetching` (`IPageFetcher`, transports, `FetchOutcome`, `FetchUsage`, `RobotsPolicy`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeed`) · `Categories` |
+| `WoW2.Sdk.Beta.Be.Sources.Collection` | `sources/Collection` | edge | Sources.Abstractions, core `WoW2.Sdk.Beta.Be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host store) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
+| `WoW2.Sdk.Beta.Be.Sources.Testing` | `sources/Testing` | test kit | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
 
-- Planned, each in `sources/{Name}`: `Sources.Collection` (fetching, brokers, pipelines), `Sources.Playwright`,
-  `Sources.Testing`, one `Sources.{Registry}` per registry.
+- Planned, each in `sources/{Name}`: `Sources.Playwright`, one `Sources.{Registry}` per registry.
+- `Scfd.Module` and `ScfdAdapters.Integrations` reference `Sources.Collection`.
 - `Scfd.Abstractions` references `Sources.Abstractions`; every SCFD-side project gets the five Sources
   namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the moved types unqualified.
 

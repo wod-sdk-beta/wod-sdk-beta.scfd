@@ -7,6 +7,14 @@ Repository-specific development guidance:
 - [Source categories](source-categories.md): the three category layers, `{Registry}ExternalCategories`, `{Registry}InternalCategories` and `ScfdCategories`.
 - [Iterations](iteration-guide.md): planning and acceptance workflow.
 - [Rules](rules.md): working rules for agents in this repo.
+- [Sources family](sources-family.md): the registry-neutral `WoW2.Sdk.Beta.Be.Sources.*` packages and their layer rules.
+- [Source catalog](source-catalog.md): which registered sources an instance turns on, the gates, the Available page.
+- [Post tags](post-tags.md): AI post tagging (Layer 1): prompt, verbs, rollout.
+- [Extraction](extraction.md): AI extraction (Layer 2): use cases, demand, evidence, verbs.
+- [Entities](entities.md): events, listings, roles, cadence, reads, the change feed, verbs.
+- [AI operations](ai-operations.md): model-processing mode per source, re-runs, status, evals, the `api/ai` mount.
+- [Subscription selectors](subscription-selectors.md): the `subscriptions` host verb and the shadow procedure.
+- [OLX AI](olx-ai.md): OLX rental-terms processing.
 - [Repository](#repository): how the repo was created, its GitHub settings and its rollout state.
 
 ## Repository
@@ -27,7 +35,8 @@ Repository-specific development guidance:
     `--confirmed nuget-policy,wheelhouse,secrets`.
   - The procedure: wow-two-ws/.claude/skills/create-library/SKILL.md.
 - Hand steps left per library, each the developer's:
-  - NuGet trusted-publishing policy for `publish-packages.yml`, packages `WoW2.Sdk.Beta.Be.Scfd.*` → unblocks
+  - NuGet trusted-publishing policy for `publish-packages.yml`, packages `WoW2.Sdk.Beta.Be.Scfd.*` and
+    `WoW2.Sdk.Beta.Be.Sources.*` → unblocks
     arming `PUBLISH_PACKAGES` and the be publish;
   - npm first version of `@wow-two-beta/fe-scfd`, then `npm trust` for `publish-packages.yml` (2FA) → unblocks the
     fe job;
