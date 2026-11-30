@@ -20,7 +20,7 @@ const name = computed(() => languageName(props.language));
       :class="CoarseHitArea.After"
       v-bind="{ tabindex: 0, 'aria-label': name, 'data-post-language': '' }"
     >
-      <PillIcon name="language" />
+      <template #icon><PillIcon name="language" /></template>
       {{ (props.compact ? props.language : name).toLowerCase() }}
     </HarvestPill>
   </Tooltip>

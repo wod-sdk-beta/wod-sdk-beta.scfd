@@ -35,7 +35,7 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
         </ConsoleLink>
       </Tooltip>
       <HarvestPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
-        {{ sourceStateLabel(props.source) }}
+        {{ sourceStateLabel(props.source).toLowerCase() }}
       </HarvestPill>
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">

@@ -125,9 +125,9 @@ export function cardAnswer(tags: ProcessedTagsModel, extraction?: ProcessedExtra
 
 /** The words of a verdict. */
 export const VerdictWords: Record<ClassificationVerdict, string> = {
-  relevant: 'Relevant',
-  irrelevant: 'Irrelevant',
-  uncertain: 'Uncertain',
+  relevant: 'relevant',
+  irrelevant: 'irrelevant',
+  uncertain: 'uncertain',
 };
 
 /** The tone of a verdict's pill. */
@@ -139,8 +139,8 @@ export function verdictTone(verdict: ClassificationVerdict): PillTone {
 
 /** The words of a tags answer's entity type. */
 export function entityTypeWords(type?: string) {
-  const words: Record<string, string> = { event: 'Event', listing: 'Listing', none: 'Other post', unsure: 'Unsure' };
-  return type ? (words[type] ?? type) : 'No type';
+  const words: Record<string, string> = { event: 'event', listing: 'listing', none: 'other post', unsure: 'unsure' };
+  return type ? (words[type] ?? type) : 'no type';
 }
 
 /** The fields the model or the checks were unsure of, each once: tags first, then extraction. */

@@ -123,6 +123,10 @@ function eventStatusOf(post: SourcePostModel) {
 function unavailableWords(post: SourcePostModel) {
   return post.state === 'gone' ? 'Removed from the source' : 'No link to the original';
 }
+/** Whether a card draws label pills at its top start, over the photo; the photo dots then sit below them. */
+function hasTopPills(post: SourcePostModel) {
+  return !!post.listing || post.state === 'gone' || !!post.publisherCategory?.trim() || !!post.language;
+}
 function isListingCard(post: SourcePostModel) {
   return post.kind === 'listing' || !!post.listing;
 }
@@ -241,16 +245,16 @@ function sectionOf(post: SourcePostModel) {
                     {{ sourcePostPlace(post.venue, post.city) }}
                   </MetaInlineItem>
                 </template>
-                <HarvestPill v-if="post.duplicate" tone="outline" class="mt-1">Duplicate</HarvestPill>
+                <HarvestPill v-if="post.duplicate" tone="outline" class="mt-1">duplicate</HarvestPill>
                 <HarvestPill v-if="post.state === 'gone'" tone="outline" class="mt-1">
-                  <PillIcon name="deleted" />
+                  <template #icon><PillIcon name="deleted" /></template>
                   removed
                 </HarvestPill>
               </span>
               <span role="cell">
                 <HarvestPill tone="outline">
-                  <PillIcon :name="kindGlyphOf(post.kind)" />
-                  {{ post.kind }}
+                  <template #icon><PillIcon :name="kindGlyphOf(post.kind)" /></template>
+                  {{ post.kind.toLowerCase() }}
                 </HarvestPill>
               </span>
               <span role="cell" class="truncate max-md:hidden">{{ sectionOf(post) }}</span>
@@ -291,16 +295,6 @@ function sectionOf(post: SourcePostModel) {
                   <template v-if="!isListingCard(post)">{{ post.title ?? 'Untitled post' }}</template>
                 </ConsoleLink>
               </CardLink>
-              <PostPills
-                v-if="!post.listing || post.state === 'gone'"
-                :publisher-category="post.publisherCategory"
-                :language="post.language"
-                :removed="post.state === 'gone'"
-                :hidden="statedLabels"
-                class="-order-1"
-                on-image
-                compact
-              />
               <HarvestPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</HarvestPill>
               <ListingCardFacts v-if="post.listing" :listing="post.listing" on-image />
               <p v-else-if="post.venue || post.city" class="flex items-center gap-1.5 text-xs text-white/80">
@@ -314,11 +308,23 @@ function sectionOf(post: SourcePostModel) {
                 :listing="post.listing"
                 tone="frost"
               />
-              <template v-if="post.listing" #topStart>
-                <HarvestPill tone="glass" v-bind="{ 'data-listing-category': '' }">
-                  <House :size="12" class="shrink-0" aria-hidden="true" />
+              <template v-if="hasTopPills(post)" #topStart>
+                <HarvestPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">
+                  <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
                   {{ ListingCategoryWord }}
                 </HarvestPill>
+                <PostPills
+                  v-if="!post.listing || post.state === 'gone'"
+                  :publisher-category="post.publisherCategory"
+                  :language="post.language"
+                  :removed="post.state === 'gone'"
+                  :hidden="statedLabels"
+                  class="max-w-44"
+                  tone="glass"
+                  on-image
+                  compact
+                  v-bind="{ 'data-card-top-pills': '' }"
+                />
               </template>
               <template v-if="imagesOf(post).length" #media>
                 <Carousel
@@ -371,7 +377,7 @@ function sectionOf(post: SourcePostModel) {
                   :index="imageIndexOf(post)"
                   :visible-count="5"
                   class="pointer-events-none rounded-full bg-black/30 px-2 py-1.5 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/post-card:opacity-100 group-focus-within/post-card:opacity-100 [@media(hover:none)]:opacity-100"
-                  :class="{ 'mt-8': post.listing }"
+                  :class="{ 'mt-8': hasTopPills(post) }"
                   v-bind="{ 'data-touch-change': 'reveal' }"
                 />
               </template>

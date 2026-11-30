@@ -129,8 +129,8 @@ async function togglePipeline() {
         </h1>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <HarvestPill v-if="pipeline.state !== 'active'" tone="warning" class="capitalize">
-          {{ pipeline.state === 'pendingApproval' ? 'Pending approval' : pipeline.state }}
+        <HarvestPill v-if="pipeline.state !== 'active'" tone="warning">
+          {{ pipeline.state === 'pendingApproval' ? 'pending approval' : pipeline.state.toLowerCase() }}
         </HarvestPill>
         <HarvestPill v-if="autoOff" tone="warning" v-bind="{ title: autoOff.detail }">{{ autoOff.words }}</HarvestPill>
         <Button
@@ -221,7 +221,7 @@ async function togglePipeline() {
           >
             Follow live
           </ConsoleLink>
-          <HarvestPill v-else tone="outline">Following live</HarvestPill>
+          <HarvestPill v-else tone="outline">following live</HarvestPill>
         </div>
         <RunAuditPanel
           v-if="selectedId"
@@ -254,7 +254,7 @@ async function togglePipeline() {
             >
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <span class="text-sm font-medium">{{ workLabel(run.kind) }}</span>
-                <HarvestPill :tone="RunTones[run.status]" class="capitalize">
+                <HarvestPill :tone="RunTones[run.status]">
                   {{ statusWords(run.status) }}
                 </HarvestPill>
               </div>

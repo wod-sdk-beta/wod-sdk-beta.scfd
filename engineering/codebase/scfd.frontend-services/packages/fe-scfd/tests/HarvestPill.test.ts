@@ -22,3 +22,21 @@ describe('harvest pill overlay tones', () => {
     expect(frost.some((name) => name.startsWith('bg-black') || name === 'bg-muted')).toBe(false);
   });
 });
+
+describe('harvest pill icon', () => {
+  it('puts the icon in the badge’s leading slot, on the label’s line and outside the truncating label', () => {
+    const pill = mount(HarvestPill, {
+      props: { shrinkable: true },
+      slots: { icon: '<svg data-icon></svg>', default: 'fashion' },
+    });
+    expect(pill.find('[data-badge-leading] [data-icon]').exists()).toBe(true);
+    expect(pill.find('[data-badge-label] [data-icon]').exists()).toBe(false);
+    expect(pill.find('[data-badge-label]').text()).toBe('fashion');
+  });
+
+  it('keeps the icon inline before the text of a wrapping pill', () => {
+    const pill = mount(HarvestPill, { props: { wrap: true }, slots: { icon: '<svg data-icon></svg>', default: 'x' } });
+    expect(pill.find('[data-badge-leading]').exists()).toBe(false);
+    expect(pill.find('[data-icon]').exists()).toBe(true);
+  });
+});

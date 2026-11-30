@@ -16,7 +16,7 @@ export const NegotiableWord = 'Negotiable';
  * The general category a Posts card labels a listing with, in place of its offer: listing summaries exist only for
  * housing, and publishers do not get the category wrong as they do rent or sale.
  */
-export const ListingCategoryWord = 'Real estate';
+export const ListingCategoryWord = 'real estate';
 
 /** The price a listing card can state exactly, or the word for a price stated with no number. */
 export type CardPrice =
@@ -134,15 +134,15 @@ export function commercialKindOf(kind?: string) {
 export function listingOfferOf(transaction?: string) {
   switch (transaction) {
     case 'rent':
-      return 'For rent';
+      return 'for rent';
     case 'sale':
-      return 'For sale';
+      return 'for sale';
     case 'exchange':
-      return 'For exchange';
+      return 'for exchange';
     case 'rent-or-sale':
-      return 'Rent or sale';
+      return 'rent or sale';
     case 'rent-to-own':
-      return 'Rent to own';
+      return 'rent to own';
   }
 }
 

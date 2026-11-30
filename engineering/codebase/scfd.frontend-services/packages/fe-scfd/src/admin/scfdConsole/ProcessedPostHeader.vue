@@ -105,8 +105,8 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       <li v-else class="min-w-0">
         <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
           <HarvestPill :tone="tone" class="max-w-full" v-bind="{ tabindex: entityHelp ? 0 : undefined }">
-            <PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" class="shrink-0" />
-            <span class="truncate">{{ entityLabel.toLowerCase() }}</span>
+            <template #icon><PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" class="shrink-0" /></template>
+            {{ entityLabel.toLowerCase() }}
           </HarvestPill>
         </Tooltip>
       </li>
@@ -183,7 +183,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           Post language · {{ languageName(postLanguage) }}
         </span>
         <HarvestPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
-          <PillIcon name="deleted" />
+          <template #icon><PillIcon name="deleted" /></template>
           removed
         </HarvestPill>
       </div>

@@ -18,7 +18,7 @@ import {
 import SomIcon from './SomIcon.vue';
 
 /**
- * A listing's facts on a card. The Posts card shows the price and the listing's general category, `Real estate`, and
+ * A listing's facts on a card. The Posts card shows the price and the listing's general category, `real estate`, and
  * leaves out the place and the offer: publishers often submit the form's default address and pick rent or sale wrongly.
  * A row shows the category beside the price; the grid card shows it on its photo instead. A `processed` card keeps the
  * offer, the district and city and the map links, and adds the parsed property facts.
@@ -83,7 +83,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
       </HarvestPill>
       <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transaction" :tone="tone" />
       <HarvestPill v-if="rowCategory" :tone="tone" v-bind="{ 'data-listing-category': '' }">
-        <House :size="12" class="shrink-0" aria-hidden="true" />
+        <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
         {{ ListingCategoryWord }}
       </HarvestPill>
     </div>
@@ -98,10 +98,8 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
       <ul class="flex min-w-0 items-center gap-1.5" aria-label="Place">
         <li v-for="(place, index) in places" :key="place.key" class="min-w-0">
           <HarvestPill :tone="tone" shrinkable v-bind="{ title: place.title, 'data-listing-place': place.key }">
-            <span class="flex min-w-0 items-center gap-1" v-bind="{ 'data-pill-row': '' }">
-              <MapPin v-if="index === 0" :size="12" class="shrink-0" aria-hidden="true" />
-              <span class="min-w-0 truncate">{{ place.text }}</span>
-            </span>
+            <template v-if="index === 0" #icon><MapPin :size="12" class="shrink-0" aria-hidden="true" /></template>
+            {{ place.text }}
           </HarvestPill>
         </li>
       </ul>

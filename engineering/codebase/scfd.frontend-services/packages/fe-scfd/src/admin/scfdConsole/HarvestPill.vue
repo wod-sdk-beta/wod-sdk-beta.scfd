@@ -7,14 +7,15 @@ import type { PillTone } from './SourceWords';
 /**
  * One rounded pill: a state, what the last harvest found, a kind or a section. A dashed border marks an absence,
  * such as `no harvest yet`, and longer summaries can wrap. On a card the tint follows where the pill sits: `glass` on
- * the photo, `frost` on the blurred panel.
+ * the photo, `frost` on the blurred panel. An `icon` sits in the badge's leading slot, on the label's line and outside the
+ * truncating label; a wrapping pill keeps it inline before its text instead.
  */
 defineOptions({ name: 'HarvestPill' });
 const props = withDefaults(
   defineProps<{ tone?: PillTone; size?: 'sm' | 'md'; shrinkable?: boolean; wrap?: boolean }>(),
   { tone: 'neutral', size: 'sm', shrinkable: false, wrap: false },
 );
-defineSlots<{ default(): unknown }>();
+const slots = defineSlots<{ default(): unknown; icon?(): unknown }>();
 
 /** Each tone's border, fill and text. @internal */
 const ToneClass: Record<PillTone, string> = {
@@ -39,6 +40,7 @@ const sizeClass = computed(() => [
 
 <template>
   <Badge
+    :size="props.size === 'md' ? 'md' : 'sm'"
     :is-shrinkable="props.shrinkable && !props.wrap"
     class="inline-flex h-auto max-w-full items-center gap-1 rounded-full border font-semibold"
     :class="[
@@ -49,6 +51,8 @@ const sizeClass = computed(() => [
     ]"
     v-bind="{ 'data-tone': props.tone }"
   >
+    <template v-if="slots.icon && !props.wrap" #leading><slot name="icon"></slot></template>
+    <slot v-if="props.wrap" name="icon"></slot>
     <slot></slot>
   </Badge>
 </template>

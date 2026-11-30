@@ -245,8 +245,8 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
           </div>
           <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
             <HarvestPill v-if="photoIssue" tone="warning">{{ photoIssue }}</HarvestPill>
-            <HarvestPill v-if="photoCopyFailed" tone="warning">Photo copy failed</HarvestPill>
-            <HarvestPill v-if="phoneNeedsReveal" tone="warning">Phone needs manual reveal</HarvestPill>
+            <HarvestPill v-if="photoCopyFailed" tone="warning">photo copy failed</HarvestPill>
+            <HarvestPill v-if="phoneNeedsReveal" tone="warning">phone needs manual reveal</HarvestPill>
             <a
               v-if="phoneNeedsReveal && original && !gone"
               :href="original"

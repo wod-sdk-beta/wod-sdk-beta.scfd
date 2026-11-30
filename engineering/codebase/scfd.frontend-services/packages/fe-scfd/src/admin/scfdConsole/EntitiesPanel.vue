@@ -168,7 +168,7 @@ function placeOf(entityId: string) {
               {{ entity.name }}
             </ConsoleLink>
             <HarvestPill tone="info">
-              <PillIcon :name="kindGlyphOf(entity.entityType)" />
+              <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
               {{ entityKindWords(entity.entityType) }}
             </HarvestPill>
             <HarvestPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">

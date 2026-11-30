@@ -119,8 +119,8 @@ function jsonOf(output: unknown): string {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex min-w-0 flex-wrap items-center gap-2">
             <h3 class="break-all text-sm font-semibold">{{ result.processor }}</h3>
-            <HarvestPill tone="outline">{{ result.isCurrent ? 'Current capture' : 'Older capture' }}</HarvestPill>
-            <HarvestPill tone="outline">{{ result.output == null ? result.runStatus : 'Processed' }}</HarvestPill>
+            <HarvestPill tone="outline">{{ result.isCurrent ? 'current capture' : 'older capture' }}</HarvestPill>
+            <HarvestPill tone="outline">{{ result.output == null ? result.runStatus : 'processed' }}</HarvestPill>
           </div>
           <ConsoleLink
             :to="{ kind: 'source', id: sourceId, tab: 'activity', run: result.runId }"

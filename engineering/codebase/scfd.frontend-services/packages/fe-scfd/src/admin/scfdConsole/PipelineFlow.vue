@@ -192,7 +192,7 @@ function elapsed(operation?: RunOperationModel) {
       >
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <h3 class="text-sm font-semibold wrap-anywhere">{{ selected.label }}</h3>
-          <HarvestPill :tone="tones[selected.state]" class="capitalize">{{ selected.state }}</HarvestPill>
+          <HarvestPill :tone="tones[selected.state]">{{ selected.state.toLowerCase() }}</HarvestPill>
         </div>
         <dl
           v-if="

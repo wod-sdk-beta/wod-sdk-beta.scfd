@@ -6,11 +6,12 @@ import { useScfdConsole } from './ScfdConsole';
 import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf } from './PostGlyphs';
 import type { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
-import { readMethodOf } from './SourceWords';
+import { readMethodOf, type PillTone } from './SourceWords';
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
- * `onImage` draws them in frost for a card's blurred panel. `compact` writes the language as its code. A card keeps
+ * `onImage` draws them in frost for a card's blurred panel; `tone` overrides it, as `glass` for a card's top-start row over
+ * the photo. `compact` writes the language as its code. A card keeps
  * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
  * and source pills down to their padding. A label with no text draws no pill.
  */
@@ -28,6 +29,7 @@ const props = withDefaults(
     /** Labels to leave out because the list's filter already states them. */
     hidden?: ReadonlySet<PostLabel>;
     onImage?: boolean;
+    tone?: PillTone;
     compact?: boolean;
     wrap?: boolean;
   }>(),
@@ -41,6 +43,7 @@ const props = withDefaults(
     removed: false,
     hidden: undefined,
     onImage: false,
+    tone: undefined,
     compact: false,
     wrap: false,
   },
@@ -62,7 +65,7 @@ const language = computed(() => {
 });
 const removed = computed(() => props.removed && shows('removed'));
 const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
-const tone = computed(() => (props.onImage ? 'frost' : 'outline'));
+const tone = computed<PillTone>(() => props.tone ?? (props.onImage ? 'frost' : 'outline'));
 </script>
 
 <template>
@@ -72,20 +75,20 @@ const tone = computed(() => (props.onImage ? 'frost' : 'outline'));
     :class="props.wrap ? 'flex-wrap' : 'flex-nowrap'"
   >
     <HarvestPill v-if="kind" :tone="tone">
-      <PillIcon :name="kindGlyphOf(kind)" />
-      {{ kind }}
+      <template #icon><PillIcon :name="kindGlyphOf(kind)" /></template>
+      {{ kind.toLowerCase() }}
     </HarvestPill>
     <HarvestPill v-if="category" :tone="tone" shrinkable>
-      <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" />
-      <span class="truncate">{{ category.toLowerCase() }}</span>
+      <template #icon><PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" /></template>
+      {{ category.toLowerCase() }}
     </HarvestPill>
     <PostLanguagePill v-if="language" :language="language" :tone="tone" :compact="props.compact" />
     <HarvestPill v-if="sourceLabel" :tone="tone" shrinkable>
-      <PillIcon :name="sourceGlyph" />
-      <span class="truncate">{{ sourceLabel.toLowerCase() }}</span>
+      <template #icon><PillIcon :name="sourceGlyph" /></template>
+      {{ sourceLabel.toLowerCase() }}
     </HarvestPill>
     <HarvestPill v-if="removed" :tone="tone">
-      <PillIcon name="deleted" />
+      <template #icon><PillIcon name="deleted" /></template>
       removed
     </HarvestPill>
   </div>

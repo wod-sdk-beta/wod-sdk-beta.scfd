@@ -167,7 +167,7 @@ function movePage(delta: number) {
             <component :is="embedded ? 'h3' : 'h1'" class="text-lg font-semibold">
               {{ WorkLabels[run.kind] }} run
             </component>
-            <HarvestPill :tone="RunTones[run.status]" class="capitalize" v-bind="{ 'aria-live': 'polite' }">
+            <HarvestPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
               {{ outcome(run.status) }}
             </HarvestPill>
           </div>

@@ -217,7 +217,7 @@ describe('processed post page', () => {
     const { wrapper } = open(runwayDetails);
     await flushPromises();
     const section = wrapper.get('[aria-label="Classification"]');
-    expect(section.text()).toContain('Relevant');
+    expect(section.text()).toContain('relevant');
     expect(section.text()).toContain('event under style-fashion');
     expect(section.text()).toContain('94%');
     expect(section.text()).toContain('runway');
@@ -228,7 +228,7 @@ describe('processed post page', () => {
     const { wrapper } = open(runwayDetails);
     await flushPromises();
     const section = wrapper.get('[aria-label="Tags"]');
-    expect(section.text()).toContain('Event');
+    expect(section.text()).toContain('event');
     expect(section.text()).toContain("Women's Fashion");
     expect(section.text()).toContain('style-fashion/womens-fashion');
     expect(section.findAll('ul[aria-label="Other domains"] li').map((item) => item.text())).toEqual([

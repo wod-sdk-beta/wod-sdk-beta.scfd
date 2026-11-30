@@ -120,7 +120,7 @@ describe('apartment listing views', () => {
     expect(row.find('[data-listing-place]').exists()).toBe(false);
     expect(row.find('[data-listing-offer]').exists()).toBe(false);
     const category = row.get('[data-listing-category]');
-    expect(category.text()).toBe('Real estate');
+    expect(category.text()).toBe('real estate');
     expect(category.attributes('data-tone')).toBe('outline');
     expect(category.get('svg').classes()).toContain('lucide-house-icon');
     expect(category.element.previousElementSibling).toBe(row.get('[data-listing-price]').element);
@@ -128,10 +128,10 @@ describe('apartment listing views', () => {
       mount(ListingCardFacts, { props: { listing: {} } })
         .get('[data-listing-category]')
         .text(),
-    ).toBe('Real estate');
+    ).toBe('real estate');
     const processed = mount(ListingCardFacts, { props: { listing, processed: true } });
     expect(processed.find('[data-listing-category]').exists()).toBe(false);
-    expect(processed.get('[data-listing-offer]').text()).toBe('For sale');
+    expect(processed.get('[data-listing-offer]').text()).toBe('for sale');
     expect(processed.findAll('[data-listing-place]')).toHaveLength(2);
   });
 
@@ -142,16 +142,13 @@ describe('apartment listing views', () => {
     const [district, city] = card.findAll('[data-listing-place]');
     expect(district!.attributes('data-listing-place')).toBe('district');
     expect(district!.attributes('title')).toBe('Мирзо-Улугбекский район');
-    expect(district!.get('span.truncate').text()).toBe('Мирзо-Улугбекский');
-    expect(district!.find('svg').exists()).toBe(true);
+    expect(district!.get('[data-badge-label]').text()).toBe('Мирзо-Улугбекский');
+    expect(district!.find('[data-badge-leading] svg').exists()).toBe(true);
+    expect(district!.find('[data-badge-label] svg').exists()).toBe(false);
     expect(city!.attributes('title')).toBe('Ташкент');
-    expect(city!.get('span.truncate').text()).toBe('Ташкент');
+    expect(city!.get('[data-badge-label]').text()).toBe('Ташкент');
     expect(city!.find('svg').exists()).toBe(false);
-    const row = district!.get('[data-pill-row]');
-    expect(row.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'min-w-0']));
-    expect(row.classes()).not.toContain('flex-wrap');
-    expect(row.element.children[0]!.tagName.toLowerCase()).toBe('svg');
-    expect(row.get('span.truncate').text()).toBe('Мирзо-Улугбекский');
+    expect(district!.get('[data-badge-label]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
     for (const pill of [district!, city!]) expect(pill.element.parentElement!.classList.contains('min-w-0')).toBe(true);
     const cityOnly = mount(ListingCardFacts, { props: { listing: { city: 'Ташкент' }, processed: true } });
     expect(cityOnly.findAll('[data-listing-place]').map((pill) => pill.attributes('data-listing-place'))).toEqual([

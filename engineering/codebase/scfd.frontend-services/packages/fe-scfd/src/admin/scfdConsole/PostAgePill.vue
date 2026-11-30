@@ -35,7 +35,7 @@ const age = computed(() => {
       :class="CoarseHitArea.After"
       v-bind="{ tabindex: 0, 'aria-label': age.hint, 'data-post-age': props.kind }"
     >
-      <Icon :icon="presentation.icon" :size="12" class="shrink-0" />
+      <template #icon><Icon :icon="presentation.icon" :size="12" class="shrink-0" /></template>
       <time :datetime="props.at">{{ age.compact }}</time>
     </HarvestPill>
   </Tooltip>

@@ -18,9 +18,9 @@ const props = withDefaults(defineProps<{ harvest?: SourceHarvestModel; sourceId?
 const incomplete = computed(() => !!props.harvest && ['partial', 'failed', 'cancelled'].includes(props.harvest.status));
 const text = computed(() => {
   const run = props.harvest;
-  if (!run) return 'No harvest yet';
-  if (run.status === 'running') return 'Running';
-  if (run.status === 'queued') return 'Queued';
+  if (!run) return 'no harvest yet';
+  if (run.status === 'running') return 'running';
+  if (run.status === 'queued') return 'queued';
   return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */
@@ -53,7 +53,7 @@ const hint = computed<TipLine[]>(() => {
         wrap
         v-bind="{ 'data-pill': 'last-harvest' }"
       >
-        <LastHarvestIcon :status="props.harvest.status" />
+        <template #icon><LastHarvestIcon :status="props.harvest.status" /></template>
         <span>{{ text }}</span>
       </HarvestPill>
     </ConsoleLink>
@@ -66,7 +66,7 @@ const hint = computed<TipLine[]>(() => {
       :class="CoarseHitArea.After"
       v-bind="{ 'data-pill': 'last-harvest', tabindex: 0 }"
     >
-      <LastHarvestIcon :status="props.harvest?.status" />
+      <template #icon><LastHarvestIcon :status="props.harvest?.status" /></template>
       <span>{{ text }}</span>
     </HarvestPill>
   </Tooltip>

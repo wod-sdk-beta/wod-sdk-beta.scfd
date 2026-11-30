@@ -11,7 +11,7 @@ const offer = computed(() => listingOfferOf(props.transaction));
 
 <template>
   <HarvestPill v-if="offer" :tone="props.tone" v-bind="{ 'data-listing-offer': '' }">
-    <PillIcon name="offer" />
+    <template #icon><PillIcon name="offer" /></template>
     {{ offer }}
   </HarvestPill>
 </template>

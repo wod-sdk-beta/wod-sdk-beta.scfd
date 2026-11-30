@@ -170,10 +170,10 @@ async function run() {
             </ConsoleLink>
             <template v-else>{{ name }}</template>
           </h3>
-          <HarvestPill v-if="latest" :tone="RunTones[latest.status]" class="capitalize">
-            {{ latest.status }}
+          <HarvestPill v-if="latest" :tone="RunTones[latest.status]">
+            {{ latest.status.toLowerCase() }}
           </HarvestPill>
-          <HarvestPill v-if="!enabled" tone="neutral">Disabled</HarvestPill>
+          <HarvestPill v-if="!enabled" tone="neutral">disabled</HarvestPill>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2">
           <form
@@ -182,7 +182,7 @@ async function run() {
             @submit.prevent="saveBatch"
           >
             <HarvestPill tone="outline" size="md" class="tabular-nums focus-within:border-ring">
-              <PillIcon name="all" />
+              <template #icon><PillIcon name="all" /></template>
               <input
                 type="number"
                 inputmode="numeric"
@@ -204,7 +204,7 @@ async function run() {
             <Button v-if="batchChanged" type="submit" size="xs" variant="outline" :is-loading="busy">Apply</Button>
           </form>
           <HarvestPill v-else-if="batchLimit !== undefined" tone="outline" size="md" class="tabular-nums">
-            <PillIcon name="all" />
+            <template #icon><PillIcon name="all" /></template>
             {{ savedBatch }} posts per run
           </HarvestPill>
           <PipelineStageSettings
@@ -215,15 +215,15 @@ async function run() {
             @saved="batchSaved"
           />
           <HarvestPill v-else tone="outline" size="md" wrap>
-            <PillIcon name="clock" />
+            <template #icon><PillIcon name="clock" /></template>
             {{ scheduleWords(schedule) }}
           </HarvestPill>
           <HarvestPill v-if="stage.kind === 'discover'" tone="outline" size="md">
-            <PillIcon name="section" />
+            <template #icon><PillIcon name="section" /></template>
             {{ walkWords(stage.options.walk) }}
           </HarvestPill>
           <HarvestPill v-if="stage.kind !== 'process'" tone="outline" size="md" class="tabular-nums">
-            <PillIcon name="clock" />
+            <template #icon><PillIcon name="clock" /></template>
             {{ gapWords(stage.options.gapMs) }}
           </HarvestPill>
           <HarvestPill
@@ -232,11 +232,11 @@ async function run() {
             size="md"
             class="tabular-nums"
           >
-            <PillIcon name="all" />
+            <template #icon><PillIcon name="all" /></template>
             {{ parallelWords(stage.options.parallel ?? 1) }}
           </HarvestPill>
           <HarvestPill v-if="stage.pending !== undefined" tone="outline" size="md" class="tabular-nums">
-            <PillIcon name="section" />
+            <template #icon><PillIcon name="section" /></template>
             {{ stage.pending }} pending
           </HarvestPill>
           <HarvestPill
@@ -244,8 +244,8 @@ async function run() {
             tone="outline"
             size="md"
           >
-            <PillIcon name="history" />
-            Next {{ clockOf(schedule.nextDueAtUtc) }}
+            <template #icon><PillIcon name="history" /></template>
+            next {{ clockOf(schedule.nextDueAtUtc) }}
           </HarvestPill>
         </div>
       </div>

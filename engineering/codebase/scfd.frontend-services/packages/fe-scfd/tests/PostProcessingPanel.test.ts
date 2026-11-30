@@ -52,7 +52,7 @@ describe('processing evidence', () => {
     } as unknown as ScfdConsole;
     const panel = show();
     await flushPromises();
-    expect(panel.text()).toContain('Older capture');
+    expect(panel.text()).toContain('older capture');
     expect(panel.get('[aria-label="Deposit"]').text()).toContain('Explicitly absent');
     expect(panel.get('[aria-label="Deposit"]').text()).toContain('Без залога.');
     expect(panel.get('[aria-label="Minimum stay"]').text()).toContain('Not determined');

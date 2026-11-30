@@ -886,7 +886,7 @@ describe('processed card', () => {
     expect(event.text()).not.toMatch(/Event|done/);
     const listing = card(flat);
     expect(listing.find('[aria-label="Listing extraction"]').exists()).toBe(false);
-    expect(listing.get('header [data-listing-offer]').text()).toBe('For rent');
+    expect(listing.get('header [data-listing-offer]').text()).toBe('for rent');
     const facts = listing.get('header [data-listing-preview]');
     expect(facts.get('[data-listing-price]').attributes('title')).toBe('500 USD / month');
     expect(facts.text()).toContain('Floor 3 of 9');

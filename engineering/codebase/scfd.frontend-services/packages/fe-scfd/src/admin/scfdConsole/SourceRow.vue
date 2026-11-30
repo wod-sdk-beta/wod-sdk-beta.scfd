@@ -30,7 +30,7 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
       </ConsoleLink>
     </Tooltip>
     <HarvestPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
-      {{ sourceStateLabel(props.source) }}
+      {{ sourceStateLabel(props.source).toLowerCase() }}
     </HarvestPill>
     <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:col-start-2">
       <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">

@@ -113,7 +113,7 @@ function postPlace(post: EntityPostModel) {
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <h2 class="min-w-0 text-lg font-semibold">{{ entity.name }}</h2>
         <HarvestPill tone="info">
-          <PillIcon :name="kindGlyphOf(entity.entityType)" />
+          <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
           {{ entityKindWords(entity.entityType) }}
         </HarvestPill>
         <HarvestPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">

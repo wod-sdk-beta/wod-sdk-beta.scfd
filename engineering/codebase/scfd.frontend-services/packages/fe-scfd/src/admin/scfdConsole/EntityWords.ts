@@ -26,7 +26,7 @@ export function domainWords(key?: string) {
 
 /** An entity type in words. */
 export function entityKindWords(type: string) {
-  return type === 'event' ? 'Event' : type === 'listing' ? 'Listing' : type;
+  return type === 'event' ? 'event' : type === 'listing' ? 'listing' : type;
 }
 
 /** A `yyyy-MM-dd` day at a precision: `Nov 2026` for a month, `2026` for a year, else the day's dates. */

@@ -137,7 +137,7 @@ const visible = computed(() => {
               <td class="px-4 py-3 sm:px-5">
                 <div v-if="row.run" class="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span class="font-medium">{{ WorkLabels[row.run.kind] }}</span>
-                  <HarvestPill :tone="RunTones[row.run.status]" class="capitalize">
+                  <HarvestPill :tone="RunTones[row.run.status]">
                     {{ statusWords(row.run.status) }}
                   </HarvestPill>
                 </div>

@@ -542,7 +542,7 @@ describe('post list review refinements', () => {
     }
   });
 
-  it('labels listings Real estate, without their place or offer, and shows dated facts while keeping the title as the link name', async () => {
+  it('labels listings real estate, without their place or offer, and shows dated facts while keeping the title as the link name', async () => {
     const firstSeenAt = '2026-11-20T10:00:00Z';
     const postedAt = '2026-11-19';
     const availableFrom = '2026-12-01';
@@ -576,12 +576,12 @@ describe('post list review refinements', () => {
     expect(link.attributes('aria-label')).toBe(rent.title);
     for (const card of cards) {
       const category = card.get('[data-media-card-top="start"] [data-listing-category]');
-      expect(category.text()).toBe('Real estate');
+      expect(category.text()).toBe('real estate');
       expect(category.get('svg').classes()).toContain('lucide-house-icon');
       expect(card.find('[data-listing-offer]').exists()).toBe(false);
       expect(card.find('[data-listing-place]').exists()).toBe(false);
     }
-    expect(rental!.text()).not.toMatch(/Chilonzor|Toshkent|For rent/);
+    expect(rental!.text()).not.toMatch(/Chilonzor|Toshkent|for rent/);
     expect(rental!.findAll('[data-post-age] time').map((time) => time.attributes('datetime'))).toEqual([
       postedAt,
       firstSeenAt,
@@ -590,7 +590,7 @@ describe('post list review refinements', () => {
     expect(forSale!.find('[data-post-age="available"]').exists()).toBe(false);
   });
 
-  it('labels a listing row Real estate in the row’s tone, without its place or offer', async () => {
+  it('labels a listing row real estate in the row’s tone, without its place or offer', async () => {
     const flat = post('flat', {
       kind: 'listing',
       listing: {
@@ -606,11 +606,11 @@ describe('post list review refinements', () => {
     await flushPromises();
     const row = wrapper.get('[role="rowgroup"] > [role="row"]');
     const category = row.get('[data-listing-preview] [data-listing-category]');
-    expect(category.text()).toBe('Real estate');
+    expect(category.text()).toBe('real estate');
     expect(category.attributes('data-tone')).toBe('outline');
     expect(row.find('[data-listing-offer]').exists()).toBe(false);
     expect(row.find('[data-listing-place]').exists()).toBe(false);
-    expect(row.text()).not.toMatch(/Chilonzor|Toshkent|For rent/);
+    expect(row.text()).not.toMatch(/Chilonzor|Toshkent|for rent/);
   });
 
   it('tints a card’s pills by where they sit: glass on the photo, frost on the blurred panel', async () => {
@@ -648,6 +648,20 @@ describe('post list review refinements', () => {
       }
     }
     expect(cards[0]!.get('[data-media-card-panel]').text()).toContain('duplicate');
+  });
+
+  it('puts a post card’s label pills at its top start over the photo, each icon beside its lowercase label', async () => {
+    query().mockResolvedValue(ok(page([post('show', { publisherCategory: 'Fashion' })])));
+    const wrapper = mount(SourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const card = wrapper.get('ul[aria-label="Posts"] > li');
+    const row = card.get('[data-media-card-top="start"] [data-card-top-pills]');
+    const category = row.findAll('[data-tone]').find((pill) => pill.text() === 'fashion')!;
+    expect(category.attributes('data-tone')).toBe('glass');
+    expect(category.find('[data-badge-leading] svg').exists()).toBe(true);
+    expect(category.find('[data-badge-label] svg').exists()).toBe(false);
+    expect(card.get('[data-media-card-panel]').find('[data-card-top-pills]').exists()).toBe(false);
   });
 
   it('keeps the title first when a mixed-language card has a keyboard tooltip', async () => {

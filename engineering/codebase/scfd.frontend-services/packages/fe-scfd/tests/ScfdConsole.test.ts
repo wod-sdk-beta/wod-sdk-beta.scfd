@@ -733,11 +733,11 @@ describe('Sources gallery', () => {
     expect(card.get('[data-pill="last-harvest"]').text()).toContain('partial');
     expect(card.get('[data-pill="last-harvest"]').attributes('data-tone')).toBe('warning');
     expect(card.text()).not.toContain('next');
-    expect(card.text()).toContain('Idle');
+    expect(card.text()).toContain('idle');
     expect(card.text()).toContain('Website');
 
     const never = wrapper.get('article[aria-label="Afisha Telegram"]');
-    expect(never.get('[data-pill="last-harvest"]').text()).toBe('No harvest yet');
+    expect(never.get('[data-pill="last-harvest"]').text()).toBe('no harvest yet');
     expect(never.get('[data-pill="last-harvest"]').attributes('data-tone')).toBe('dashed');
     expect(never.get('[data-read-method]').attributes('data-read-method')).toBe('telegram');
   });
@@ -1365,8 +1365,8 @@ describe('post page and cards', () => {
     expect(wrapper.findAll('[data-post-images] img')).toHaveLength(3);
     const issues = wrapper.get('[aria-label="Capture issues"]');
     expect(issues.text()).toContain('Gallery incomplete');
-    expect(issues.text()).toContain('Photo copy failed');
-    expect(issues.text()).toContain('Phone needs manual reveal');
+    expect(issues.text()).toContain('photo copy failed');
+    expect(issues.text()).toContain('phone needs manual reveal');
     expect(issues.get('a').attributes('href')).toBe(wrapper.get('header a[target="_blank"]').attributes('href'));
   });
 
