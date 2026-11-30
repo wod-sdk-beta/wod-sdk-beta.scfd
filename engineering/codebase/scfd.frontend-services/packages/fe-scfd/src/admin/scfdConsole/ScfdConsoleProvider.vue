@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import type { FeedbackBus } from '@wow-two-beta/fe/feedback';
 import type { ScfdClient } from '../../kit';
-import {
-  createScfdConsole,
-  provideScfdConsole,
-  type ConsoleNavigation,
-  type ScfdConsole,
-} from './ScfdConsole';
+import { createScfdConsole, provideScfdConsole, type ConsoleNavigation, type ScfdConsole } from './ScfdConsole';
 
 /**
  * Opens one console session and shares it with every SCFD panel inside: the connection, the open container, its data

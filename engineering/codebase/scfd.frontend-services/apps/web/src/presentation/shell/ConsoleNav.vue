@@ -3,13 +3,7 @@ import { computed, shallowRef, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import {
-  OtherGroupKey,
-  SourceIcon,
-  groupElementId,
-  groupLabel,
-  useScfdConsole,
-} from '@wow-two-beta/fe-scfd/admin';
+import { OtherGroupKey, SourceIcon, groupElementId, groupLabel, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';

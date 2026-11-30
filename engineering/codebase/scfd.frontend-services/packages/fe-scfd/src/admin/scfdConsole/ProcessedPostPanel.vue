@@ -319,11 +319,7 @@ const LinkClass =
           </li>
         </ul>
         <ul v-if="extracted.strayFlags.length" class="mt-3 grid gap-1.5" aria-label="Other unsure fields">
-          <li
-            v-for="flag in extracted.strayFlags"
-            :key="flag.field"
-            class="flex flex-wrap items-center gap-2 text-xs"
-          >
+          <li v-for="flag in extracted.strayFlags" :key="flag.field" class="flex flex-wrap items-center gap-2 text-xs">
             <HarvestPill tone="warning">? {{ flag.field }}</HarvestPill>
             <span class="min-w-0 break-words">
               {{ flag.reason }}

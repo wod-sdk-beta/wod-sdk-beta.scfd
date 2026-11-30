@@ -74,7 +74,12 @@ describe('KnobButton', () => {
     expect(off.get('[data-knob]').classes()).toEqual(
       expect.arrayContaining(['border', 'border-border', 'bg-card', 'text-muted-foreground']),
     );
-    expect(off.get('[data-knob]').classes().some((name) => name.startsWith('opacity-'))).toBe(false);
+    expect(
+      off
+        .get('[data-knob]')
+        .classes()
+        .some((name) => name.startsWith('opacity-')),
+    ).toBe(false);
     expect(mountKnob({ knobTone: 'outline' }).find('[data-knob] [data-icon]').exists()).toBe(true);
   });
 

@@ -2,11 +2,7 @@ import { defineComponent, h } from 'vue';
 import { AuthProvider, type BffUser } from '@wow-two-beta/fe/auth';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  createScfdIdentity,
-  ScfdIdentityKey,
-  useScfdIdentity,
-} from '../src/application/identity/UseScfdIdentity';
+import { createScfdIdentity, ScfdIdentityKey, useScfdIdentity } from '../src/application/identity/UseScfdIdentity';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {

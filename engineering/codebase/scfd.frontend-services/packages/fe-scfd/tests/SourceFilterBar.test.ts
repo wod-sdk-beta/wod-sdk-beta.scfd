@@ -33,18 +33,19 @@ function render(initial: { search?: string; filters?: SourcePostFilters; sort?: 
   const search = ref(initial.search ?? '');
   const filters = ref<SourcePostFilters>(initial.filters ?? {});
   const sort = ref<SourcePostSort>(initial.sort ?? 'posted');
-  const Host = defineComponent(() => () =>
-    h(SourceFilterBar, {
-      facets,
-      matched: 3,
-      total: 5,
-      search: search.value,
-      'onUpdate:search': (value: string) => (search.value = value),
-      filters: filters.value,
-      'onUpdate:filters': (value: SourcePostFilters) => (filters.value = value),
-      sort: sort.value,
-      'onUpdate:sort': (value: SourcePostSort) => (sort.value = value),
-    }),
+  const Host = defineComponent(
+    () => () =>
+      h(SourceFilterBar, {
+        facets,
+        matched: 3,
+        total: 5,
+        search: search.value,
+        'onUpdate:search': (value: string) => (search.value = value),
+        filters: filters.value,
+        'onUpdate:filters': (value: SourcePostFilters) => (filters.value = value),
+        sort: sort.value,
+        'onUpdate:sort': (value: SourcePostSort) => (sort.value = value),
+      }),
   );
   const wrapper = mount(Host, { attachTo: document.body });
   wrappers.push(wrapper);

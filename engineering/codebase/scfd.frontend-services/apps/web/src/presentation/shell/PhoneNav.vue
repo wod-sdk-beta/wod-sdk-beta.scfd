@@ -59,7 +59,9 @@ watch(
   <Drawer :open="isMoreOpen" side="bottom" @update:open="isMoreOpen = $event">
     <DrawerContent>
       <DrawerTitle class="sr-only">Console navigation</DrawerTitle>
-      <div class="max-h-[80vh] overflow-y-auto" v-bind="{ 'data-sidebar-drawer': '' }" @click="onSheetClick"><ConsoleNav :collapsed="false" /></div>
+      <div class="max-h-[80vh] overflow-y-auto" v-bind="{ 'data-sidebar-drawer': '' }" @click="onSheetClick">
+        <ConsoleNav :collapsed="false" />
+      </div>
     </DrawerContent>
   </Drawer>
 </template>

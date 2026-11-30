@@ -26,9 +26,7 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ContainerSwitch: defineComponent({ name: 'ContainerSwitch', setup: () => () => h('div') }),
 }));
 
-const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-scfd/admin')>(
-  '@wow-two-beta/fe-scfd/admin',
-);
+const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-scfd/admin')>('@wow-two-beta/fe-scfd/admin');
 const wrappers: ReturnType<typeof mount>[] = [];
 
 afterEach(() => {
