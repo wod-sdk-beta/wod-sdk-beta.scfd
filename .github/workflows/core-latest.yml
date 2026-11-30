@@ -30,13 +30,26 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: engineering/codebase/scfd.backend-services/global.json
+      # The newest LISTED version, from the registration index: the flat container also lists unlisted versions, so a
+      # version core has withdrawn would stay the newest there. Pages and their versions run oldest to newest; a page
+      # nuget.org does not inline (more than 128 versions) is fetched.
       - name: Resolve the newest be sdk
         id: core
         run: |
           set -euo pipefail
           pinned=$(sed -n 's|.*<BackendSdkVersion>\(.*\)</BackendSdkVersion>.*|\1|p' Directory.Packages.props)
-          newest=$(curl --fail --silent --show-error https://api.nuget.org/v3-flatcontainer/wow2.sdk.beta.be/index.json \
-            | jq -r '.versions[-1]')
+          registration=https://api.nuget.org/v3/registration5-gz-semver2/wow2.sdk.beta.be/index.json
+          newest=$(curl --fail --silent --show-error --compressed "$registration" \
+            | jq -r '.items[] | if has("items") then tojson else .["@id"] end' \
+            | while IFS= read -r page; do
+                if [[ "$page" == '{'* ]]; then
+                  printf '%s\n' "$page"
+                else
+                  curl --fail --silent --show-error --compressed "$page"
+                fi
+              done \
+            | jq -rn '[inputs | .items[].catalogEntry | select(.listed != false) | .version] | last // empty')
+          [ -n "$newest" ] || { echo "::error::nuget.org lists no version of WoW2.Sdk.Beta.Be"; exit 1; }
           echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
 
