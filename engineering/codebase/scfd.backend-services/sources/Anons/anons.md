@@ -2,7 +2,7 @@
 
 `AnonsSourceAdapter` declares the `anons-uz` source and `AnonsCaptureReader` reads
 ANONS.uz's public HTML. The package performs no network requests. Register both
-through Harvest's web broker, which owns robots policy, pacing, transport and
+through SCFD's web broker, which owns robots policy, pacing, transport and
 access-failure reporting.
 
 Discovery stays in the listing's locale and returns its event links first, then calendar-day
@@ -19,4 +19,4 @@ time field, the event keeps only its days and the capture warns `event_time_conf
 routes and vendor fees remain unknown. Raw date and visitor-price evidence travels
 with the structured Event under `anons`.
 
-It references Harvest's contract project in this repository and ships inside the service image.
+It references SCFD's contract project in this repository and ships inside the service image.

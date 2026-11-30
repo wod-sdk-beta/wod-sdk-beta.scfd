@@ -7,9 +7,9 @@ repository.
 |---|---|
 | `next-version.sh be\|fe` | prints the next version: `10.y.z-beta` from the newest `be-v*` tag; `0.0.z` from the higher of the newest `fe-v*` tag and npm |
 | `test-next-version.sh` | tests the version logic in throwaway repositories (CI: the delivery workflow's release-scripts check) |
-| `packable-projects.sh` | prints the be line's packable projects, sorted: `packages/*` (Harvest.*) and `sources/*/WoW.Two.Sdk.Beta.Be.Sources.*`; the pack loop and every script below that names the family read it |
+| `packable-projects.sh` | prints the be line's packable projects, sorted: `packages/*` (Scfd.*) and `sources/*/WoW.Two.Sdk.Beta.Be.Sources.*`; the pack loop and every script below that names the family read it |
 | `verify-release-packages.sh <dir> <version> <commit>` | one nupkg and snupkg per packable project: id, version, MIT, README, commit, assembly; be sdk floor = the `BackendSdkVersion` pin; family at one version |
-| `test-verify-release-packages.sh` | verifies that only Harvest dependencies share the release version, while the core pin and independent provider packages retain their own versions |
+| `test-verify-release-packages.sh` | verifies that only SCFD dependencies share the release version, while the core pin and independent provider packages retain their own versions |
 | `verify-published-packages.sh <version> \| --list` | polls nuget.org until every id shows the version; `--list` prints the ids and calls nothing |
 | `pack-smoke.sh <dir> <version>` | restores the packed family in a throwaway consumer and compiles both forms and the test kit |
 | `unlist-packages.sh [--list] <version> \| <id>@<version> …` | unlists a family version, or the named versions, on nuget.org with the trusted-publishing key; skips any never published; `--list` prints the targets and calls nothing |
@@ -21,7 +21,7 @@ repository.
 | Artifact | Line | Tag | Workflow |
 |---|---|---|---|
 | NuGet family | `10.y.z-beta` | `be-v{version}` | `publish-packages.yml`, job `be` |
-| `@wow-two-beta/fe-harvest` | `0.0.z` | `fe-v{version}` | `publish-packages.yml`, job `fe` |
+| `@wow-two-beta/fe-scfd` | `0.0.z` | `fe-v{version}` | `publish-packages.yml`, job `fe` |
 | `harvest` image | `X.Y.Z` | `vX.Y.Z` | `publish-docker-image.yml` |
 
 - A job runs only when its sources changed since its newest tag; the tag is pushed before the publish.

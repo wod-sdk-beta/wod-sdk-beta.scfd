@@ -1,4 +1,4 @@
-# wow-two-sdk-beta.harvest — Engineering Rules
+# wow-two-sdk-beta.scfd — Engineering Rules
 
 *Last updated: 2026-11-12*
 
@@ -14,5 +14,5 @@
   fixture does not establish live access, a solver client does not establish a supported challenge flow, and a
   sign-in redirect does not establish an authenticated round trip; keep these apart in each verification note.
 - Preserve the existing runtime database and local credentials during cleanup.
-- A needed core SDK change goes to core first, then the pin moves here; a Harvest package change lands in `packages/`,
+- A needed core SDK change goes to core first, then the pin moves here; an SCFD package change lands in `packages/`,
   never as a workaround in `sources/`. Backend deltas: [backend guidance](backend-guidelines.md).

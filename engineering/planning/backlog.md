@@ -61,7 +61,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Webhook delivery | planned | — |
 | Link intake and manual entries | planned | — |
 | AI extraction tiers | partial v0.2: Layer 1 `post-tags` (iteration 10) and Layer 2 `extract-event` · `extract-listing` (iteration 11) | `development/post-tags.md` · `development/extraction.md` |
-| Entity layer: entity types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); entity reads and the entity change feed (iteration 13); the `fe-harvest` mirror and the console's Entities page (2026-11-19); per-subscription routing of entity events (S09) remains | `development/entities.md` · wow-two-ws `ideas/scfd-entity-model.md` |
+| Entity layer: entity types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); entity reads and the entity change feed (iteration 13); the `fe-scfd` mirror and the console's Entities page (2026-11-19); per-subscription routing of entity events (S09) remains | `development/entities.md` · wow-two-ws `ideas/scfd-entity-model.md` |
 
 ## Specced next
 
@@ -88,7 +88,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | S30 Event timing and an event-date sort for every source | feature | spec in `tasks-scfd.md` |
 | S31 Give Ocharo a client view with Sources and Following | feature | spec in `tasks-scfd.md` |
 | S32 Let an operator grant a restricted source | feature | spec in `tasks-scfd.md` |
-| S35 Publish the Harvest NuGet and npm family | engineering | spec in `tasks-scfd.md` |
+| S35 Publish the SCFD NuGet and npm family | engineering | spec in `tasks-scfd.md` |
 | S34 Drop IP-lease pools and CAPTCHA solving from the image | engineering | spec in `tasks-scfd.md` |
 
 ## Sources
@@ -111,8 +111,8 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 
 | Item | Type | Notes |
 |---|---|---|
-| Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`HarvestEngine.cs:142-143`); requeue it for a minute instead, and fail it only past the run's time limit |
-| Entity-type architecture | feature | a basic collector (sources, pipelines, posts) with entity-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `harvest:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
+| Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`ScfdEngine.cs`, the frozen-step broker lookup); requeue it for a minute instead, and fail it only past the run's time limit |
+| Entity-type architecture | feature | a basic collector (sources, pipelines, posts) with entity-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
 wanted (entity type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
 (`development/extraction.md`); step C shipped in iteration 12 — the entity layer: events with occurrences, cadence and a
 predicted next run, listings with offers across authors and sites, role-bound relations, unsure flags, merge and split
@@ -123,7 +123,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 | Entity change feed retention | engineering | `scfd.entity_events` keeps every row; decide a retention window with the subscription log's and prune old rows, keeping cursors within retention replayable |
 | Split AI processing per entity type | engineering | after the AI layer is reliable and refined to what Ocharo needs: close this lane, write a prompt for a separate chat, and that chat moves AI processing out as separate tasks, or into separate SCFD versions per entity type (events, listings, news) (developer, 2026-11-19: "once we are make ai integration reliable, refine as much as ocharo needs - we'll close it, prep a prompt for a separate chat, and it will work on extracting ai processing as separate tasks or just completely separate versions of scfd - one for events, one for listings, one for news etc"). Gate: Ocharo's shadow week read and its subscription selector serving; starts from `development/ai-operations.md` and the entity-type architecture row |
 | AI evals and stats console pages | feature | console pages for eval sets, runs and reports (`api/ai/evals/*`), and for AI stats: answers by status, entity type and domain, flags, cost and latency over time, per use case and model, from `post-tags report`, `extract report` and the inference log. Built by a separate SCFD orchestrator, not under the Ocharo one (developer, 2026-11-19: "we'll need evals and stats pages in scfd next - since we are working under ocharo orchestrator chat, that will be build with separate scfd orchestrator"). Starts from `development/ai-operations.md` and v0.2 iteration 20's console pages |
-| Native structured output for the extraction schemas | engineering | `extract-event` and `extract-listing` schemas exceed Anthropic's structured-output grammar ("compiled grammar is too large"), so AI `10.0.4-beta`+ sends them in the instructions and harvest repairs out-of-list values (`AnswerNormalizer`, `CheckEnums` false). It works, at a few extra tokens per call and with no provider-enforced enums. Fix: fewer nullable union fields or a split schema, until the provider takes it natively; then measure answer validity against the fallback (developer, 2026-11-19: "add this to the backlog, we'll try to fix later"). Not blocking Ocharo |
+| Native structured output for the extraction schemas | engineering | `extract-event` and `extract-listing` schemas exceed Anthropic's structured-output grammar ("compiled grammar is too large"), so AI `10.0.4-beta`+ sends them in the instructions and SCFD repairs out-of-list values (`AnswerNormalizer`, `CheckEnums` false). It works, at a few extra tokens per call and with no provider-enforced enums. Fix: fewer nullable union fields or a split schema, until the provider takes it natively; then measure answer validity against the fallback (developer, 2026-11-19: "add this to the backlog, we'll try to fix later"). Not blocking Ocharo |
 | Resumable historical backfill for feed sources | feature | deferred; shared policy for Instagram and later Telegram, persisted per feed in tables. The admin explicitly enables backfill and chooses the oldest post publication date; initialize it to three calendar months before activation and persist that fixed cutoff. No hardcoded two-year or other history-duration ceiling. Save captured posts and continuation checkpoints durably across runs/restarts; batch budgets preserve unfinished progress. A separate service prioritizes feeds and dispatches small background batches under shared quotas, backoff and pause controls, independently of recent collection. Report cutoff reached, provider history exhausted and interrupted/incomplete coverage distinctly. AI owns event-date extraction and recurrence. |
 | Adaptive scheduling and batch sizing | feature | tune each stage from content volume, queue age, yield and refusals. Respect operator bounds and shared host budgets. Store each decision in the run audit. Current adaptive schedules use their minimum interval. |
 | Full-sweep absence inference | feature | current deletion evidence comes from direct known-link checks |
@@ -151,7 +151,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 
 | Item | Type | Notes |
 |---|---|---|
-| Move the Harvest analysis into `engineering/research/` | engineering | after a pass that strips personal and host facts |
+| Move the SCFD analysis into `engineering/research/` | engineering | after a pass that strips personal and host facts |
 
 ## Brand
 
@@ -166,7 +166,7 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 
 | Item | Type | Notes |
 |---|---|---|
-| Names of the source projects | engineering | The merge kept `WoW.Two.Sdk.Beta.Be.HarvestAdapters.*` for the readers. Coordinate the reader namespace rename with the SCFD library and repository rename. |
-| One test project per tier | engineering | `HarvestAdapters.Tests.{Unit,Integration}` and `HarvestSources.Tests.E2E` sit beside `Harvest.Tests.*`; folding them into one project per tier needs no behaviour change |
-| `HarvestSources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
+| Names of the source projects | engineering | The SCFD rename moved the readers to `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*`; whether they take another name stays open. |
+| One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
+| `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
 | Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.15 pin (GHSA-wr8v-9x5q-ggcm) is redundant: the pinned be sdk `10.0.113-beta` brings 10.0.15 itself |

@@ -4,8 +4,8 @@ Operator controls over SCFD's AI passes — `post-tags` (`post-tags.md`), `extra
 (`extraction.md`) — so a prompt can change and its answers be re-run and re-evaluated safely: a model-processing mode
 per source, re-runs over named posts, listed sources or every source, and eval sets built from stored posts.
 Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend guard in `packages/Module/Budget/` (lead doc
-`budget.md`); routes and verb in `service/SCFD.Api/Processing/`; the `sources processing` verb in
-`service/SCFD.Api/Sources/`.
+`budget.md`); routes and verb in `service/Scfd.Api/Processing/`; the `sources processing` verb in
+`service/Scfd.Api/Sources/`.
 
 ## Model processing per source
 
@@ -38,9 +38,9 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 operator token; it is the verb form of the `PUT` above, for any source of any tenant.
 
 ```sh
-dotnet SCFD.Api.dll sources processing --list [--tenant <slug>]
-dotnet SCFD.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
-dotnet SCFD.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual --tenant ocharo
+dotnet Scfd.Api.dll sources processing --list [--tenant <slug>]
+dotnet Scfd.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
+dotnet Scfd.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual --tenant ocharo
 ```
 
 - A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **group** is a source group's name
@@ -64,10 +64,10 @@ source modes apply as to any queued post. It needs shared AI (`Scfd:Processing:A
 `post-tags` needs `Scfd:Processing:Tags:Enabled` as well.
 
 ```sh
-dotnet SCFD.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
-dotnet SCFD.Api.dll processing rerun --posts <id>,<id> --by operator
-dotnet SCFD.Api.dll processing rerun --all-sources --use-case extract-event --since 2026-11-01
-dotnet SCFD.Api.dll processing status --run <run-id>
+dotnet Scfd.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
+dotnet Scfd.Api.dll processing rerun --posts <id>,<id> --by operator
+dotnet Scfd.Api.dll processing rerun --all-sources --use-case extract-event --since 2026-11-01
+dotnet Scfd.Api.dll processing status --run <run-id>
 ```
 
 | Route | Verb | Does |
@@ -112,13 +112,13 @@ prompts, labels, prices, the inference log, eval sets, items, runs (models × pr
 ratings and reports. Each route keeps its `ai.*` scope (`ai.read`, `ai.run`, `ai.prompts-manage`, `ai.evals-manage`);
 an SCFD operator holds them all, a tenant key none. Without shared AI the routes are not mapped.
 
-`harvest:post:{id}@{revision}` subjects resolve the inputs of all three use cases exactly as the passes build them:
+`scfd:post:{id}@{revision}` subjects resolve the inputs of all three use cases exactly as the passes build them:
 `post-tags` its variables and taxonomy, `extract-event` and `extract-listing` the post fields with prices and the done
 tags for that revision's title and text. A subject whose tags name another entity type, or whose source is `off`,
 resolves to nothing.
 
 ```sh
-dotnet SCFD.Api.dll processing eval-set --set afisha-tags --use-case post-tags --sources <id> --sample 50 --seed 7 --expected current
+dotnet Scfd.Api.dll processing eval-set --set afisha-tags --use-case post-tags --sources <id> --sample 50 --seed 7 --expected current
 ```
 
 | Route | Verb | Does |
@@ -128,7 +128,7 @@ dotnet SCFD.Api.dll processing eval-set --set afisha-tags --use-case post-tags -
 - `sample` 1–500 and `seed`: the same seed over the same posts draws the same sample; posts already in the set are
   skipped, so a second call adds only new ones.
 - `expected` `empty` starts each item at `{}`; `current` takes the post's current done answer (posts without one are
-  not drawn), labelled by `harvest:current-answer`. Both are tagged `unreviewed` until someone relabels them through
+  not drawn), labelled by `scfd:current-answer`. Both are tagged `unreviewed` until someone relabels them through
   `PUT api/ai/evals/items/{id}/expected`.
 - A new set takes `scoreFields` and `note`; an existing set of another use case is refused.
 - Then run models × prompt versions and read the report through `api/ai/evals/…` as for any set.
@@ -170,7 +170,7 @@ A value outside its range fails `config check` and a deployed boot (`ValidateOnS
 - Each change of state is logged once, as a warning for `soft` and `hard`.
 
 ```sh
-dotnet SCFD.Api.dll processing budget
+dotnet Scfd.Api.dll processing budget
 ```
 
 | Route | Verb | Does |

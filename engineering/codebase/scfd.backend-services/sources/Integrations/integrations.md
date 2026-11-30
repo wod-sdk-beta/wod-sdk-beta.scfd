@@ -1,7 +1,7 @@
-# Harvest source integrations
+# SCFD source integrations
 
-Opt-in transport and challenge clients for named Harvest sources. Call
-`AddScfdIntegrations` after the generic Harvest fetching services and bind
+Opt-in transport and challenge clients for named SCFD sources. Call
+`AddScfdIntegrations` after the generic SCFD fetching services and bind
 `ScfdIntegrationOptions` from the host's configuration and secret provider.
 Both `Enabled` and `Captcha.Enabled` default to `false`.
 

@@ -1,8 +1,8 @@
 # WoW2.Sdk.Beta.Be.Scfd.Module
 
-Form 1 of Harvest: the contract's brokers in the consumer's process, over the consumer's PostgreSQL database. The
+Form 1 of SCFD: the contract's brokers in the consumer's process, over the consumer's PostgreSQL database. The
 database must be UTF-8 and offer `pg_trgm`; boot refuses it otherwise. The module keeps its own Npgsql data source
-(keyed `harvest`) and its own migration set, so its history (`harvest_migration_history`, in `public`) and its
+(keyed `scfd`) and its own migration set, so its history (`scfd_migration_history`, in `public`) and its
 tables (schema `scfd`, `Migrations/migrations.md` § Schema) sit beside the consumer's without touching them.
 
 ```bash
@@ -51,4 +51,4 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 - Fetching, readers, extraction, posts, delivery and the engine register explicitly through their `Module.*` namespaces.
 - Direct HTTP obeys host policy and reports refusals. No external transport, challenge solver or model provider is bound; the post-tags and extraction passes reference the AI contract only.
 - `AddScfdApiKeys()` — answers core's `ApiKey` scheme from the key table and the operator key, for a host that serves
-  Harvest's HTTP API.
+  SCFD's HTTP API.

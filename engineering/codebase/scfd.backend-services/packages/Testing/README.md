@@ -1,6 +1,6 @@
 # WoW2.Sdk.Beta.Be.Scfd.Testing
 
-The Harvest test kit:
+The SCFD test kit:
 
 - `FakeRegistrationBroker` — an in-memory `IRegistrationBroker` for a consumer's unit tests; it passes the conformance
   suite, and `IssuedSecrets` keeps every key it minted.

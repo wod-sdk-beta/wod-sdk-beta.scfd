@@ -1,7 +1,7 @@
 # engineering/
 
-The HOW of SCFD: one .NET solution (`SCFD.BackendServices.slnx`) for the NuGet family, the source readers and the
-hosts, one pnpm workspace for `fe-harvest` and the console, one image. Rules:
+The HOW of SCFD: one .NET solution (`Scfd.BackendServices.slnx`) for the NuGet family, the source readers and the
+hosts, one pnpm workspace for `fe-scfd` and the console, one image. Rules:
 wow-two-ws/conventions/development/repo/structure/domain-structure.md
 
 - [Architecture](architecture/architecture.md): forms, package graph, the source host and its readers.

@@ -9,18 +9,18 @@ lanes inside the module.
 product Domain / Application ──► Abstractions (contract: registry broker, step and capability seams, envelope)
 Abstractions ──► Domain (shared search business types)
 product composition root ──► Module (Form 1)  or  Client (Forms 2/3)
-service/SCFD.Api ──► Hosting ──► Module ──► PostgreSQL (schema scfd, migration set harvest)
+service/Scfd.Api ──► Hosting ──► Module ──► PostgreSQL (schema scfd, migration set scfd)
                            ──► sources/Module ──► Ocharo: Afisha, Anons, Caex, Craftfair, Uzexpocentre, Telegram
                                               ──► Marketplace: Olx
                            ──► sources/Instagram (opt-in) · sources/Integrations (opt-in: leased routes, supplied sessions, solver client)
-Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
+Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 ```
 
 | Form | Registration | Store owner |
 |---|---|---|
-| 1 · library | `services.AddHarvest()` + `MigrateHarvestOnStartupAsync()` | the consumer's PostgreSQL |
-| 2 · self-hosted | `services.AddHarvestClient(…)` + a `harvest` container the consumer runs | the consumer's container |
-| 3 · provided | `services.AddHarvestClient(…)` | the central instance |
+| 1 · library | `services.AddScfd()` + `MigrateScfdOnStartupAsync()` | the consumer's PostgreSQL |
+| 2 · self-hosted | `services.AddScfdClient(…)` + an SCFD service container the consumer runs | the consumer's container |
+| 3 · provided | `services.AddScfdClient(…)` | the central instance |
 
 | Project | Responsibility |
 |---|---|
@@ -33,13 +33,13 @@ Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
 | `sources/{Afisha,Anons,Caex,Craftfair,Olx,Telegram,Uzexpocentre}` | one adapter and capture reader per named source over `Abstractions` and AngleSharp; no network I/O |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
 | `sources/Module` | composition over `packages/Module`: the Ocharo registry, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace (OLX) |
-| `service/SCFD.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
-| `service/SCFD.Domain` | host-owned source asset and media rule models |
-| `service/SCFD.Application` | private host messages and ports for source media |
-| `service/SCFD.Infrastructure` | private host handlers, matching advisor and source media worker |
-| `service/SCFD.Persistence` | PostgreSQL repositories for the source image queue and image policy |
-| `fe-harvest` | the TypeScript contract mirror, registry and console clients (`./kit`), reusable management screens (`./admin`) |
-| `apps/web` | standalone demo using the `fe-harvest/admin` export |
+| `service/Scfd.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
+| `service/Scfd.Domain` | host-owned source asset and media rule models |
+| `service/Scfd.Application` | private host messages and ports for source media |
+| `service/Scfd.Infrastructure` | private host handlers, matching advisor and source media worker |
+| `service/Scfd.Persistence` | PostgreSQL repositories for the source image queue and image policy |
+| `fe-scfd` | the TypeScript contract mirror, registry and console clients (`./kit`), reusable management screens (`./admin`) |
+| `apps/web` | standalone demo using the `fe-scfd/admin` export |
 
 - Lanes run in parallel on disjoint folders; the schema in the SQL migrations is their shared seam, and each lane's lead
   doc names the contract seam it implements and the tables it owns. The source readers add no schema.
@@ -59,19 +59,19 @@ Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
   beside the post feed and apart from subscription delivery. Captures and
   conditional-response replay bodies stay in PostgreSQL while Files integration is unbound.
 - Hosting explicitly composes all engine lanes and opts into the worker. A library consumer can register the
-  brokers without starting background work. `Harvest:Worker:Enabled=false` disables the service's worker.
+  brokers without starting background work. `Scfd:Worker:Enabled=false` disables the service's worker.
 
 ## Source host
 
-- HTTP controllers map wire parameters and their caller to typed mediator requests. The Harvest module handles generic
+- HTTP controllers map wire parameters and their caller to typed mediator requests. The SCFD module handles generic
   operations, the named-source module handles marketplace and Ocharo operations, and the host infrastructure handles
   media and processing. Host infrastructure depends on application ports, with repository implementations bound in
   the API composition root.
 
-- `SCFD.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
-  readers. `AddHarvestWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine and gives
+- `Scfd.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
+  readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine and gives
   its reader precedence. No reader makes network calls or executes page scripts.
-- `HarvestSources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
+- `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
 - `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant, its private container,
   pipelines and filtered subscriptions. Setup calls serialize within one process, so multiple replicas need one
@@ -79,7 +79,7 @@ Client ──HTTP + token or X-Api-Key──► service/SCFD.Api
 - `IDeliveryPostFilter` is a host seam. `OcharoFashionFilter` requires an event plus multilingual subject or
   opportunity evidence. An unknown or throwing predicate fails closed for new candidates; raw captures and post
   lifecycle history survive.
-- `AddHarvestIntegrations` replaces `IFetchTransportFactory` only when configured. A lease holds the HTTP client, its
+- `AddScfdIntegrations` replaces `IFetchTransportFactory` only when configured. A lease holds the HTTP client, its
   exact origin, cookie jar and IP/account reservation. Provider clients receive no source authentication. Session
   exclusivity is per process, so one session must not be enabled in several hosts. The backend SDK validates proxy
   endpoints and opens guarded sockets.

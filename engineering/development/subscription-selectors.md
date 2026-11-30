@@ -6,7 +6,7 @@ previews, diffs, explains and adopts them from the deployed host, so the shadow 
 through Wheelhouse Run with no operator token.
 Contract: `../architecture/contract.md` § Subscription selectors (wire, limits, evaluation, deliverability, operations).
 Code: `packages/Abstractions/Delivery/` (selector, rules, matcher), `packages/Module/Delivery/` (delivery, preview,
-operations, extraction demand), `service/SCFD.Api/Subscriptions/SubscriptionsVerb.cs` (the verb).
+operations, extraction demand), `service/Scfd.Api/Subscriptions/SubscriptionsVerb.cs` (the verb).
 
 ## What the selector needs
 
@@ -25,13 +25,13 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
 
 ## Running the verb
 
-`dotnet SCFD.Api.dll subscriptions …` runs on the target's own settings through Wheelhouse Run, with no listener
+`dotnet Scfd.Api.dll subscriptions …` runs on the target's own settings through Wheelhouse Run, with no listener
 and no operator token. stderr carries the report; the last stdout line is one JSON object. Exit `0` done, `1` refused or not
 found, `2` usage (a malformed option, a `--set` that is not a selector document, a date that is not a date included).
 
 ```sh
-dotnet SCFD.Api.dll subscriptions list --tenant ocharo
-dotnet SCFD.Api.dll subscriptions diff --subscription ocharo-events --tenant ocharo --against ocharo-fashion-v1 --since 2026-09-01 --limit 40 --pending
+dotnet Scfd.Api.dll subscriptions list --tenant ocharo
+dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant ocharo --against ocharo-fashion-v1 --since 2026-09-01 --limit 40 --pending
 ```
 
 - `--subscription` takes an id or a name. A name takes the one non-archived holder, so a retired subscription never

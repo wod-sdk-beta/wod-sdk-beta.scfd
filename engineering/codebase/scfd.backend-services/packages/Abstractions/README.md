@@ -1,10 +1,10 @@
 # WoW2.Sdk.Beta.Be.Scfd.Abstractions
 
-The Harvest contract. A product's Domain and Application projects reference this package only; its composition root
+The SCFD contract. A product's Domain and Application projects reference this package only; its composition root
 picks an implementation:
 
 - `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process, over the product's own PostgreSQL database.
-- `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running Harvest service.
+- `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running SCFD service.
 
 The capability seams (fetching, challenge detection, rendering), reader output (`Capture`, `ICaptureReader`) and
 source category trees come from the registry-neutral `WoW2.Sdk.Beta.Be.Sources.Abstractions`, which this package

@@ -8,11 +8,11 @@ account and token. Do not place tokens in source control, frontend bundles, URLs
 Wheelhouse Settings/Secrets or a protected local `appsettings.Local.json` supplies only:
 
 ```ini
-HarvestInstagram__AccessToken=<secret>
-HarvestInstagram__ProfessionalAccountId=<querying-professional-account-id>
-HarvestInstagram__ApiVersion=<supported-vN.0>
-HarvestInstagram__BaseAddress=https://graph.facebook.com/
-HarvestInstagram__RequestsPerHour=120
+Scfd__Instagram__AccessToken=<secret>
+Scfd__Instagram__ProfessionalAccountId=<querying-professional-account-id>
+Scfd__Instagram__ApiVersion=<supported-vN.0>
+Scfd__Instagram__BaseAddress=https://graph.facebook.com/
+Scfd__Instagram__RequestsPerHour=120
 ```
 
 `AccessToken` is secret/write-only in Wheelhouse. Account ID and API version describe the connection. Never use a
@@ -90,7 +90,7 @@ be renamed to one publisher: provision the declared sources separately and recon
 
 ## Private image storage
 
-The source host copies eligible Instagram images to Files only when `HarvestAssets:Files` is configured with the
+The source host copies eligible Instagram images to Files only when `Scfd:Assets:Files` is configured with the
 Files base address and a tenant credential permitted to read and write files. These are server connection settings;
 neither the Files credential nor the Meta token belongs in the browser. The protected source asset route authorizes
 the caller before streaming the private file. Post cards and the lightbox read that route through the existing

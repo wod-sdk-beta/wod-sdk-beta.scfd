@@ -82,8 +82,8 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   contains the time. If those cues cannot fit in one exact quote of up to 300 characters, ask for day precision.
 
 ```sh
-dotnet SCFD.Api.dll extract prompt --use-case event --file /private/path/extract-event-draft.json --by operator
-dotnet SCFD.Api.dll extract prompt --use-case listing --file /private/path/extract-listing-draft.json --by operator
+dotnet Scfd.Api.dll extract prompt --use-case event --file /private/path/extract-event-draft.json --by operator
+dotnet Scfd.Api.dll extract prompt --use-case listing --file /private/path/extract-listing-draft.json --by operator
 ```
 
 The verb creates the versioned use case with the code schema and `KeepOutputs=true`, then saves an immutable version,
@@ -236,6 +236,6 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
 - `wow2.event.v1` emits `starts.certainty` and `ends.certainty`, `stated` or `estimated` (`../architecture/contract.md`).
 - Prompts never read an estimate as the post's own: the `dates` variable of both passes leaves estimated dates out.
 - The dedup number signature stays the readers' own dates and prices.
-- Eval subjects: `harvest:post:{id}@{revision}` resolves both use cases' variables exactly as the pass builds them, from
+- Eval subjects: `scfd:post:{id}@{revision}` resolves both use cases' variables exactly as the pass builds them, from
   the done tags for that revision's title and text; a subject tagged with the other entity type resolves to nothing
   (`ai-operations.md` § Evals from stored posts).

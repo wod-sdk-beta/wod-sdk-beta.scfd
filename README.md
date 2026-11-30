@@ -26,7 +26,7 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 | `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease` |
 | `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |
-| `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.harvest/harvest`, deployed by Wheelhouse |
+| `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 
 - A product consuming the NuGet family pins it with one `ScfdSdkVersion` property beside `BackendSdkVersion`.
 - The source readers under `sources/` are not packages; they ship only inside the image.
@@ -63,7 +63,7 @@ The registration extensions live in `Module.Capabilities`, `Module.Readers`, `Mo
 The separate [real-estate search API](engineering/codebase/scfd.backend-services/packages/Module/Search/search.md)
 uses `AddScfdRealEstateClient` and `IRealEstateSearchBroker` for its category routes.
 
-## Harvesting
+## Collection
 
 Readers collect source evidence, and optional model passes tag and extract structured records. Captures are immutable,
 posts preserve field provenance, and subscriber delivery uses resumable pull. The API manages sources, pipelines, runs
@@ -105,7 +105,7 @@ engineering/             ← the how: architecture (contract, package registry),
 cd engineering/deployment && docker compose up -d --build --wait
 
 # Source host from an IDE shell (the https launch profile sets LOCAL_SETTINGS=true, so appsettings.Local.json applies:
-# DatabaseSettings:ConnectionString and Harvest:Operator:ApiKey); https://localhost:8400
+# DatabaseSettings:ConnectionString and Scfd:Operator:ApiKey); https://localhost:8400
 cd engineering/codebase/scfd.backend-services && dotnet run --project service/Scfd.Api --launch-profile https
 ```
 

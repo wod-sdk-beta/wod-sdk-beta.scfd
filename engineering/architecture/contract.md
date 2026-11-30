@@ -1,4 +1,4 @@
-# wow-two-sdk-beta.harvest — Contract
+# wow-two-sdk-beta.scfd — Contract
 
 *Last updated: 2026-11-28*
 
@@ -61,10 +61,10 @@
 |---|---|---|
 | 1 | `ModuleRegistrationBroker` (Module) | in process, over the `scfd` registry tables |
 | 2/3 | `ApiRegistrationBroker` (Client) | `RegistrationRouteConstants` routes, `{ data }` envelope, key in `X-Api-Key`; 400 → `Validation`, 401, 403, 404, 409, else `ExternalUnavailable` |
-| fe | `createRegistryClient` (`fe-harvest/kit`) | the read routes: containers, sources, pipelines |
+| fe | `createRegistryClient` (`fe-scfd/kit`) | the read routes: containers, sources, pipelines |
 
 - Conformance: `RegistrationBrokerConformance` (`packages/Testing`) runs against the module, the client (in-process
-  host, or `CONFORMANCE_BASE_URL` with `CONFORMANCE_API_KEY`) and `FakeRegistrationBroker` — `tests/Harvest.Tests.Conformance`.
+  host, or `CONFORMANCE_BASE_URL` with `CONFORMANCE_API_KEY`) and `FakeRegistrationBroker` — `tests/Scfd.Tests.Conformance`.
 
 ---
 
@@ -89,10 +89,10 @@
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions and containers (a preview names the caller's own tenant); another tenant's subscription or container is 404 |
 
 - Keys: Identity.Auth `Identity/ApiKeys` (`ApiKey` scheme, no local pass); `/api/system/status` stays open.
-- The operator key (`Harvest:Operator:ApiKey`, `HarvestModuleOptions.OperatorApiKey`) holds every scope and no tenant;
-  it comes from a host file or the vault. Tenant keys hold `HarvestScopeConstants.TenantScopes` only.
+- The operator key (`Scfd:Operator:ApiKey`, `ScfdModuleOptions.OperatorApiKey`) holds every scope and no tenant;
+  it comes from a host file or the vault. Tenant keys hold `ScfdScopeConstants.TenantScopes` only.
 - Optional browser sessions use Identity.Client's BFF and an explicit organization-to-tenant binding. Granted
-  `harvest:{scope}` permissions become Harvest scopes, excluding `tenants:manage` even for organization owners.
+  `harvest:{scope}` permissions become SCFD scopes, excluding `tenants:manage` even for organization owners.
 - Bound sessions can read their own tenant metadata and create their own private containers/sources when granted
   `containers:manage` / `sources:manage`. They cannot issue keys, create tenants, write the shared pool or read a
   foreign tenant. Existing tenant API-key restrictions in the table remain unchanged.
@@ -227,7 +227,7 @@ the step contract. Every type references the BCL and the kernel only.
   subscriptions that hold the post as `post.extracted` (§ Listing delivery); `development/extraction.md`
 - a post whose title and text come only from source sections that declare the tags they imply (OLX's rental catalogs, Joymee's and BirBir's apartment rentals)
   is tagged in code with the write, tier `Rules`, and queues no `post-tags` call: `development/post-tags.md`
-- a done extraction answer queues the post's entity resolution in the same transaction when `Harvest:Entities:Enabled`
+- a done extraction answer queues the post's entity resolution in the same transaction when `Scfd:Entities:Enabled`
   is set; resolution binds the post with a role (`announcement`, `update`, `report`, `mention`) to one event or listing
   in `scfd.entity_relations`, keeps edition history in `scfd.entity_occurrences`, flags a weak or ambiguous match
   instead of binding it, and never writes the post or a delivery event; § Entities reads them;
@@ -243,8 +243,8 @@ the step contract. Every type references the BCL and the kernel only.
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
 `AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllSources` and `GetPostById`.
-`Client.Runs.AddHarvestRunClient`, `Client.Delivery.AddHarvestDataClient` and
-`Client.Sources.AddHarvestSourceClient` add operational HTTP brokers under the same endpoint and credential.
+`Client.Runs.AddScfdRunClient`, `Client.Delivery.AddScfdDataClient` and
+`Client.Sources.AddScfdSourceClient` add operational HTTP brokers under the same endpoint and credential.
 The module's `Module.*` registration extensions likewise opt each capability in separately.
 
 `AddScfdRealEstateClient` registers `IRealEstateSearchBroker` against the separate
@@ -437,7 +437,7 @@ Access is as for subscribing: an active tenant, and the pool or the tenant's own
 
 ### Extraction demand and operations
 
-- Demand: the `IPostExtractionDemand` a host opts into is `Harvest:Processing:Extraction:Wanted` united with the (entity
+- Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted` united with the (entity
   type × domain include key) pairs of active selector subscriptions (`SelectorRules.Pairs`; an empty `entityTypes` means
   event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
   invalidates the cached demand and, when extraction is on, backfills the changed window.
@@ -454,7 +454,7 @@ Access is as for subscribing: an active tenant, and the pool or the tenant's own
 
 ### The `subscriptions` host verb
 
-`dotnet SCFD.Api.dll subscriptions …` on the source host: the report on stderr, the last stdout line one JSON
+`dotnet Scfd.Api.dll subscriptions …` on the source host: the report on stderr, the last stdout line one JSON
 object; exit 0 done, 1 refused or not found, 2 usage. `--subscription` takes an id or a name (a name needs
 `--tenant <slug>` when two tenants hold it).
 
@@ -500,10 +500,10 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 | Form | Implementation | Registration |
 |---|---|---|
-| 1 | `ModuleEntitiesBroker` (Module, `Entities/`) | `AddHarvestEntityReads()`, which `AddHarvestEntities()` and Hosting call |
-| 2/3 | `ApiEntitiesBroker` (Client) | `AddHarvestEntityClient()` after `AddHarvestClient`; the caller needs `posts:read` |
+| 1 | `ModuleEntitiesBroker` (Module, `Entities/`) | `AddScfdEntityReads()`, which `AddScfdEntities()` and Hosting call |
+| 2/3 | `ApiEntitiesBroker` (Client) | `AddScfdEntityClient()` after `AddScfdClient`; the caller needs `posts:read` |
 | fake | `FakeEntitiesBroker` (Testing) over the registry and post fakes; `Seed` stands in for resolution, `Append` adds a change | constructed |
-| fe | `createEntitiesClient` (`fe-harvest/kit`, also `createHarvestClient().entities`) over the same routes; the models in `fe-harvest/contracts` (`EntityModels.ts`) | the console's Entities page |
+| fe | `createEntitiesClient` (`fe-scfd/kit`, also `createScfdClient().entities`) over the same routes; the models in `fe-scfd/contracts` (`EntityModels.ts`) | the console's Entities page |
 
 - Conformance: `EntitiesBrokerConformance` runs against all three; it seeds through `SeedAsync` (the module's writers
   for the module and client, `Seed` for the fake), so the client form always targets the in-process host.
@@ -595,10 +595,10 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 
 | Form | Implementation | Registration |
 |---|---|---|
-| 1 | `ModuleSourceOverviewBroker` (Module, `Sources/`) | `AddHarvestSources()` |
-| 2/3 | `ApiSourceOverviewBroker` (Client) | `AddHarvestSourceClient()` after `AddHarvestClient` |
+| 1 | `ModuleSourceOverviewBroker` (Module, `Sources/`) | `AddScfdSources()` |
+| 2/3 | `ApiSourceOverviewBroker` (Client) | `AddScfdSourceClient()` after `AddScfdClient` |
 | fake | `FakeSourceOverviewBroker` (Testing) over the registry, run, post and delivery fakes | constructed |
-| fe | `createHarvestClient` (`fe-harvest/kit`): `listSourceOverview`, `querySourcePosts`, `querySourceProcessed`, `getSourceProcessedPost` | the console's Sources pages |
+| fe | `createScfdClient` (`fe-scfd/kit`): `listSourceOverview`, `querySourcePosts`, `querySourceProcessed`, `getSourceProcessedPost` | the console's Sources pages |
 
 - Conformance: `SourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
   (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); groups, names and `maxPages` join
@@ -647,8 +647,8 @@ thin wrapper, not SCFD.
 
 ## Source host
 
-`SCFD.Api` serves every route above through Hosting, with the same policies and `{ data }` envelopes, plus
-operator setup (`HarvestSources:Audience` `internal` only):
+`Scfd.Api` serves every route above through Hosting, with the same policies and `{ data }` envelopes, plus
+operator setup (`Scfd:Sources:Audience` `internal` only):
 
 | Method | Route | Policy | Result |
 |---|---|---|---|
@@ -714,7 +714,7 @@ operator setup (`HarvestSources:Audience` `internal` only):
 
 ### AI operator controls
 
-With shared AI on (`Harvest:Processing:Ai:Enabled`, `internal` only), the host serves the AI passes' operator controls,
+With shared AI on (`Scfd:Processing:Ai:Enabled`, `internal` only), the host serves the AI passes' operator controls,
 each mirrored by a `processing` verb, and mounts the AI module's own API
 ([ai-operations](../development/ai-operations.md)):
 
@@ -730,7 +730,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 
 ### Marketplace sources
 
-- `AddHarvestListingSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
+- `AddScfdListingSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
   and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
   `tags`, `classification`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);

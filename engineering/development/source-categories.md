@@ -28,7 +28,7 @@ names (developer, 2026-11-29).
 - must ship External, Internal and the External → Internal map inside the registry library, so a product that
   integrates only that registry (no SCFD) can send a request with either an external or an internal category.
 - must keep the Internal → `ScfdCategories` map in SCFD; the registry library references no SCFD package,
-  `Harvest.Abstractions` included, and the types both use live in a registry-neutral package (developer, 2026-11-29:
+  `Scfd.Abstractions` included, and the types both use live in a registry-neutral package (developer, 2026-11-29:
   split now, for strict separation).
 - must name a category by its subject noun, never by an adjective or a deal that reads as a filter:
   `real-estate/residential-complexes` (ЖК, one page per complex), never `new-developments` (developer, 2026-11-29).

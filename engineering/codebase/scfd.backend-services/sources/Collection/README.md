@@ -14,4 +14,4 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
   and `IFetchHostStore` → `InMemoryFetchHostStore`; a service the host registered first wins.
 - `InMemoryFetchHostStore` keeps pacing, pauses and robots per host for the process and the newest 1,024 response
   validators. A host that runs several workers or must survive restarts plugs its own `IFetchHostStore`.
-- References `WoW2.Sdk.Beta.Be.Sources.Abstractions` and core; never a Harvest package.
+- References `WoW2.Sdk.Beta.Be.Sources.Abstractions` and core; never an SCFD package.

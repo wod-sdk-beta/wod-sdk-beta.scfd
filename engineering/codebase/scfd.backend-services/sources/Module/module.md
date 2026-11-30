@@ -1,6 +1,6 @@
 # ScfdAdapters.Module
 
-Source composition over Harvest.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the Telegram preview
+Source composition over Scfd.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the Telegram preview
 reader (`telegram-preview`, one source per channel, handle `tg:{username}`), the registry's three
 generic routes (`generic-feed`, `generic-structured`, `generic-site`, over the generic readers), a capture cadence per
 profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its own), the
@@ -14,7 +14,7 @@ repeatable source setup (`Ocharo/`); OLX and Domtut listings, the `marketplace-l
 Not packable: `Scfd.Api` references this project and the image ships it.
 
 ```csharp
-// After the Harvest engine, readers, posts and delivery registrations:
+// After the SCFD engine, readers, posts and delivery registrations:
 services.AddOcharoEventSources();
 // Explicit operator operation, through a scope:
 await provisioner.EnsureAsync(enableSchedules: false);
@@ -29,4 +29,4 @@ off|manual|auto`; `allowAi` is the alias that opens `off` sources to `auto`); im
 `selectorReset: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
 selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being created beside it until they retire.
 
-Uses Harvest's migrations and PostgreSQL. It declares no schema of its own or example capability.
+Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or example capability.

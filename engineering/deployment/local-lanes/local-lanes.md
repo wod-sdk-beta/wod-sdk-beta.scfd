@@ -29,7 +29,7 @@ engineering/scripts/lanes.sh logs ocharo  # or haven; the last 200 lines, add -f
 engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram connection, restart that lane (below)
 ```
 
-- `build` first builds the console on the host (`pnpm --filter "@harvest/web..." build` in
+- `build` first builds the console on the host (`pnpm --filter "@scfd/web..." build` in
   `engineering/codebase/scfd.frontend-services`: type check, then vite), then runs `docker build` with BuildKit over
   `engineering/codebase` using `Dockerfile.local`, which takes the host-built `apps/web/dist` as the named build context
   `console`. A failed host build stops the command before any image is built. `APP_VERSION` is the newest
@@ -66,9 +66,9 @@ and `false` for Haven; `lanes.sh up` refuses to start while the Haven value is n
 Start the lane (`lanes.sh up`), then provision it inside the container, from `/app`:
 
 ```sh
-docker exec scfd-lane-ocharo-scfd-1 dotnet SCFD.Api.dll ocharo setup \
+docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo setup \
   --group afisha --group anons --group caex --group uzexpocentre --selector --run
-docker exec scfd-lane-ocharo-scfd-1 dotnet SCFD.Api.dll ocharo status
+docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo status
 ```
 
 `--run` queues one bounded capture per pipeline for the running worker. Never add `--schedules`: nothing in this lane

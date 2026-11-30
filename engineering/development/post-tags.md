@@ -69,7 +69,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   (`[{field, reason, proposed}]`).
 
 ```sh
-dotnet SCFD.Api.dll post-tags prompt --file /private/path/post-tags-draft.json --by operator
+dotnet Scfd.Api.dll post-tags prompt --file /private/path/post-tags-draft.json --by operator
 ```
 
 The verb creates the versioned use case with the code schema and `KeepOutputs=true`, then saves an immutable version,
@@ -124,7 +124,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
   (scfd-entity-model #9).
 - A re-run's done answer replaces the done one for the same content in place; the inference log keeps both. That includes
   a rule row (`## Which posts skip it`): the model's answer replaces it.
-- Eval subjects: `harvest:post:{id}@{revision}` resolves to the same variables for the AI eval bench, for `post-tags` and
+- Eval subjects: `scfd:post:{id}@{revision}` resolves to the same variables for the AI eval bench, for `post-tags` and
   both extraction use cases (`ai-operations.md` § Evals from stored posts).
 
 ## Classification (S16)

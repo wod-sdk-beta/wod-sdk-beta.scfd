@@ -10,7 +10,7 @@ read contract `IEntitiesBroker` in `packages/Abstractions/Entities/`, its routes
 
 ## Host settings
 
-The layer reads stored extraction answers. `service/SCFD.Api` composes it on every host. The deterministic
+The layer reads stored extraction answers. `service/Scfd.Api` composes it on every host. The deterministic
 resolver is the default. An internal host can opt into model assistance for ambiguous event identities by configuring
 `Scfd:Entities:MatchModel` and the versioned `resolve-event-match` use case. Its prompt receives the event format
 definitions as `{{eventFormats}}` and the source evidence as `{{evidence}}`. The model can call a scoped read-only lookup
@@ -87,9 +87,9 @@ Return one JSON object with decision and entityId. Use "link" only with the exac
 ## Reads and the change feed
 
 A product reads entities over `api/entities` under `posts:read`, inside the containers it may see (the pool and its own
-tenant's), or in process through `IEntitiesBroker` (`AddHarvestEntityReads()`, which `AddHarvestEntities()` and Hosting
-add; `AddHarvestEntityClient()` over HTTP). A browser reads them through `fe-harvest`: the models in `./contracts`,
-`createEntitiesClient` in `./kit` (also `createHarvestClient().entities`), and the console's Entities page
+tenant's), or in process through `IEntitiesBroker` (`AddScfdEntityReads()`, which `AddScfdEntities()` and Hosting
+add; `AddScfdEntityClient()` over HTTP). A browser reads them through `fe-scfd`: the models in `./contracts`,
+`createEntitiesClient` in `./kit` (also `createScfdClient().entities`), and the console's Entities page
 (`EntitiesPanel`, `EntityPanel` in `./admin`), which the operator's session reaches under the same `posts:read`. Every route takes `containerId`; an entity of another container is 404.
 
 | Route | Returns |
@@ -119,16 +119,16 @@ Each prints one JSON line, except `show`, `search`, `posts` and `calendar`, whic
 post text beyond titles.
 
 ```bash
-dotnet SCFD.Api.dll entities resolve --post <post-id> --dry-run
-dotnet SCFD.Api.dll entities resolve --post <post-id>
-dotnet SCFD.Api.dll entities backfill --since 2026-11-01 --limit 1000
-dotnet SCFD.Api.dll entities show --id <entity-id>
-dotnet SCFD.Api.dll entities search --q "Visa Fashion Week Tashkent" --type event --domain style-fashion
-dotnet SCFD.Api.dll entities merge --from <duplicate-id> --into <entity-id>
-dotnet SCFD.Api.dll entities split --a <entity-id> --b <other-id>
-dotnet SCFD.Api.dll entities posts --id <entity-id> --year 2025 --limit 50
-dotnet SCFD.Api.dll entities calendar --from 2026-01-01 --to 2026-12-31 --domain style-fashion
-dotnet SCFD.Api.dll entities report
+dotnet Scfd.Api.dll entities resolve --post <post-id> --dry-run
+dotnet Scfd.Api.dll entities resolve --post <post-id>
+dotnet Scfd.Api.dll entities backfill --since 2026-11-01 --limit 1000
+dotnet Scfd.Api.dll entities show --id <entity-id>
+dotnet Scfd.Api.dll entities search --q "Visa Fashion Week Tashkent" --type event --domain style-fashion
+dotnet Scfd.Api.dll entities merge --from <duplicate-id> --into <entity-id>
+dotnet Scfd.Api.dll entities split --a <entity-id> --b <other-id>
+dotnet Scfd.Api.dll entities posts --id <entity-id> --year 2025 --limit 50
+dotnet Scfd.Api.dll entities calendar --from 2026-01-01 --to 2026-12-31 --domain style-fashion
+dotnet Scfd.Api.dll entities report
 ```
 
 - `resolve` prints the outcome per answer: `created`, `bound` or `unsure`, the entity, occurrence, role, changes,

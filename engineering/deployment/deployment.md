@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-25*
 
-One image, one host: `SCFD.Api` runs the capture and delivery API, the worker and the source readers, and
+One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
 the dev SCFD runs this image.
 
@@ -148,7 +148,7 @@ database, API audience and operator credentials.
 
 ## Provisioning Ocharo on a target
 
-`dotnet SCFD.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
+`dotnet Scfd.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo`, the private container `ocharo-events`, one pipeline per harvest channel of each
@@ -195,7 +195,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   `ocharo setup --group afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
 
-`dotnet SCFD.Api.dll ocharo status [--group afisha]` writes nothing. Its last stdout line names the tenant
+`dotnet Scfd.Api.dll ocharo status [--group afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
@@ -212,7 +212,7 @@ Files tenant used for SCFD. Use a policy allowing raster images and ICO files up
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
 posts. Eligible images are on the source's own host or on the image domains its adapter declares
 (`AdapterDescriptor.Media`; OLX declares `olxcdn.com`, first 6 images of a post), a declared domain and its subdomains
-only, with the default port and no credentials in the URL. Requests use Harvest's robots policy and host pacing, and a
+only, with the default port and no credentials in the URL. Requests use SCFD's robots policy and host pacing, and a
 declared domain's images keep the adapter's gap per image host. SCFD serves the stored bytes through the source's
 authorized API and uses the source URL while an image copy is pending or unavailable.
 
@@ -232,7 +232,7 @@ the destination policy refuses it); `fetch_<outcome>` (the fetch did not return 
 `unsupported_type`, `empty` and `too_large` (the content checks); and `files_declined` (Files refused the upload; the job
 retries in 15 minutes). A copy made before the migration keeps no size or outcome: it reads as unsized and `unrecorded`.
 
-`dotnet SCFD.Api.dll assets report [--sources <id,id>]` reads those records through Wheelhouse Run, with no
+`dotnet Scfd.Api.dll assets report [--sources <id,id>]` reads those records through Wheelhouse Run, with no
 database access, listener or operator token. It writes nothing, prints one JSON line and exits `0` (`1` the store could not be
 read, `2` usage). It prints counts only, never an origin URL, file id, contact value or post text; an error names the failing
 argument. The line holds:
@@ -251,7 +251,7 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 
 ## Provisioning Haven on a target
 
-`dotnet SCFD.Api.dll marketplace setup --profile haven [--schedules] [--run] [--model-processing off|manual|auto] [--issue-key]` applies the
+`dotnet Scfd.Api.dll marketplace setup --profile haven [--schedules] [--run] [--model-processing off|manual|auto] [--issue-key]` applies the
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
@@ -305,7 +305,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   source-wide, so a lifecycle event can arrive on a sibling search's subscription too: apply it by `externalKey`,
   idempotently (rehearsed locally on 2026-11-14 with two direct 404s: `suspect`, then `gone`, on all three).
 
-`dotnet SCFD.Api.dll marketplace status --profile haven` writes nothing; its last stdout line gives the active
+`dotnet Scfd.Api.dll marketplace status --profile haven` writes nothing; its last stdout line gives the active
 key count and, per search, each schedule's cadence, next due time, latest run and the events its subscription's first
 pull page holds (`events 5`, `events 100+`), so the deployed host proves delivery with no consumer key.
 
@@ -427,8 +427,8 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 
 ## Wheelhouse
 
-- `Dockerfile` builds the console in a Node stage (`pnpm --filter "@harvest/web..." build`, fe-harvest first) into the
-  image's `wwwroot`, and publishes `service/SCFD.Api` from `engineering/codebase`. The image is
+- `Dockerfile` builds the console in a Node stage (`pnpm --filter "@scfd/web..." build`, fe-scfd first) into the
+  image's `wwwroot`, and publishes `service/Scfd.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.15.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
   builds the release bundle. Wheelhouse v0.12+ runs migration, configuration check, rollout and verification.
 - The descriptor exposes `/` and `/api` on the `app` site, and a change under `scfd.frontend-services` rebuilds the
@@ -436,10 +436,10 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 - Target settings in `/app/appsettings.Target.json` include `DatabaseSettings:ConnectionString`, the service access
   settings above, `Scfd:Sources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
   `Deployment:TrustedNetworks`.
-- PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet SCFD.Api.dll migrate sets --json` lists the `harvest`
+- PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet Scfd.Api.dll migrate sets --json` lists the `scfd`
   set; `migrate check` checks rollback eligibility. Local boot applies migrations; deployed boot checks the schema
   level.
-- `dotnet SCFD.Api.dll config check` validates target settings, service access and source options included.
+- `dotnet Scfd.Api.dll config check` validates target settings, service access and source options included.
   The dev probe checks `/health` and `/api/system/status` with `Host: localhost`; the status response reports the image
   version and source revision.
 - Moving the dev SCFD from the former `harvestadapters` product to `harvest` keeps its database and Events'

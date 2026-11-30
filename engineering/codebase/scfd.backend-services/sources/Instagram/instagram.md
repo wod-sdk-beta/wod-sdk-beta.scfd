@@ -1,7 +1,7 @@
-# Harvest Instagram
+# SCFD Instagram
 
 The core SDK `IInstagramClient` handles Meta Business Discovery requests. SCFD's `IInstagramMediaBroker` maps the
-provider's results into Harvest outcomes; `InstagramStepBroker` reads the frozen pipeline scope and bounds, then
+provider's results into SCFD outcomes; `InstagramStepBroker` reads the frozen pipeline scope and bounds, then
 normalizes posts and advances the cursor. The generic engine owns persistence, revisions, delivery and backoff.
 
 ```csharp

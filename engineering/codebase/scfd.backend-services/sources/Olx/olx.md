@@ -1,7 +1,7 @@
 # ScfdAdapters.Olx
 
-OLX Uzbekistan source reader for Harvest. This package performs no network I/O itself:
-`ICaptureReader` parses fetched HTML and `ILinkAvailabilityReader` supplies source-aware checks through Harvest's
+OLX Uzbekistan source reader for SCFD. This package performs no network I/O itself:
+`ICaptureReader` parses fetched HTML and `ILinkAvailabilityReader` supplies source-aware checks through SCFD's
 paced, robots-aware fetcher. `AddScfdListingSources` in ScfdAdapters.Module composes the source.
 
 Supports public Russian/Uzbek category and search URLs, saved query filters, forward pagination, stable ad IDs,

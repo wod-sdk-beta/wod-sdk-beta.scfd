@@ -46,7 +46,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   corresponding use when the ad has no explicit use. An extraction marking an ad invalid excludes it. Listings
   with no evidenced type stay out of category search.
 
-- `containerId` is the UUID of the visible Harvest collection, either the shared pool or a tenant's private collection.
+- `containerId` is the UUID of the visible SCFD collection, either the shared pool or a tenant's private collection.
   It scopes all three reads and travels in the query string.
 - Source discovery includes eligible registered sources with no posts and only groups represented by those
   sources. Catalog-off, retired and denied sources are omitted. A tenant reading the pool sees shareable

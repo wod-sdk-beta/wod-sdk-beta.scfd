@@ -1,8 +1,8 @@
 # ScfdAdapters.Afisha
 
-Afisha.uz source reader for Harvest. `AfishaSourceAdapter` declares the source's web steps;
+Afisha.uz source reader for SCFD. `AfishaSourceAdapter` declares the source's web steps;
 `AfishaCaptureReader` discovers visible category/article links and reads event evidence from the public HTML.
-The package references Harvest's contract and AngleSharp, and performs no network I/O itself.
+The package references SCFD's contract and AngleSharp, and performs no network I/O itself.
 
 The host binds these types with `AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>()`.
 Afisha category pages are moving windows; they never prove complete enumeration. Discovery follows visible public
@@ -15,4 +15,4 @@ article's publication date remains separate. Event projections retain ticket/par
 a visitor ticket as seller or designer admission. Editorial articles remain articles, and malformed or missing event
 dates remain unknown. Images and registration links remain source references; the reader submits nothing.
 
-It references Harvest's contract project in this repository and ships inside the service image.
+It references SCFD's contract project in this repository and ships inside the service image.

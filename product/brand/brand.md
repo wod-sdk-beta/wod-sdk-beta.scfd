@@ -9,14 +9,15 @@ delivers updates to connected products. Its source readers and opt-in egress shi
 |---|---|
 | Platform catalog, wordmark and standalone demo | SCFD |
 | Full product name | WoW2 SCFD |
-| Solution | `SCFD.BackendServices.slnx` |
-| Deployed host | `SCFD.Api` |
-| GitHub checkout | `wow-two-sdk-beta.harvest` |
-| SDKs | `WoW2.Sdk.Beta.Be.Harvest.*` · `@wow-two-beta/fe-harvest` |
-| Deployment ID | `harvest` |
+| Solution | `Scfd.BackendServices.slnx` |
+| Deployed host | `Scfd.Api` |
+| GitHub checkout | `wow-two-sdk-beta.scfd` |
+| SDKs | `WoW2.Sdk.Beta.Be.Scfd.*` · `@wow-two-beta/fe-scfd` |
+| Deployment ID | `harvest` (`scfd` after the deployment cut-over) |
 
-The existing integration vocabulary uses `Harvest` for C# symbols and configuration, and `harvest` for runtime
-service and migration IDs. The shared Rider project dictionaries accept `scfd` in folder and solution views.
+The integration vocabulary uses `Scfd` for C# symbols and configuration keys, `SCFD_` for environment variables and
+`scfd` for the migration set and database schema; the deployment and Identity IDs keep `harvest` until the cut-over.
+The shared Rider project dictionaries accept `scfd` in folder and solution views.
 
 ## Artwork
 

@@ -21,7 +21,7 @@ configuration, using an actual model ID available to the provider account:
 | `Ai__Providers__anthropic__ApiKey` | enter privately in the host's secret configuration |
 | `Scfd__Processing__RentalTerms__Models__0` | `anthropic/<model-id>` |
 
-The module uses the Harvest database with its own `ai` schema. Local startup applies the AI migrations; a deployed
+The module uses the SCFD database with its own `ai` schema. Local startup applies the AI migrations; a deployed
 host requires the normal migration/deploy procedure before startup verification. Neither host composition nor
 registering a prompt enables a source or a schedule.
 
@@ -40,7 +40,7 @@ configured routes. Parameters can include `maxOutputTokens`, `temperature` and `
 On the configured source host, run:
 
 ```sh
-dotnet SCFD.Api.dll rental-terms prompt --file /private/path/rental-terms-draft.json --by operator
+dotnet Scfd.Api.dll rental-terms prompt --file /private/path/rental-terms-draft.json --by operator
 ```
 
 `--file -` reads the same JSON from standard input. The command creates the versioned use case with the

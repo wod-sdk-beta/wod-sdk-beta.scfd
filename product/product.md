@@ -19,9 +19,9 @@ page does not prove exhibitor, vendor, runway or artisan admission.
 
 | Form | Artifact | State |
 |---|---|---|
-| In-process library | `Harvest.Module` over the consumer's PostgreSQL | implemented locally |
-| Self-hosted service | the `harvest` image and `Harvest.Client` | implemented; no self-hosted consumer yet |
-| Provided service | `Harvest.Client` or the HTTP API pointed at the WoW2 instance | the dev SCFD serves Events; prod rollout remains separate |
+| In-process library | `Scfd.Module` over the consumer's PostgreSQL | implemented locally |
+| Self-hosted service | the `harvest` image and `Scfd.Client` | implemented; no self-hosted consumer yet |
+| Provided service | `Scfd.Client` or the HTTP API pointed at the WoW2 instance | the dev SCFD serves Events; prod rollout remains separate |
 
 ## Model
 
