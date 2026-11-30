@@ -1,0 +1,23 @@
+# Persistence/
+
+`ScfdDbContext` is a pure mapper over the SQL-owned schema in `Migrations/`: it maps the registry tables in the
+Postgres schema `scfd` on snake_case columns and never creates or alters a table (no EF migrations). It is internal;
+consumers reach the store through the contract's brokers. Lanes that need other tables issue their own SQL.
+
+| Maps (`Rows/`) | Table |
+|---|---|
+| `TenantRow` · `ApiKeyRow` · `ContainerRow` · `CheckPolicyRow` · `SourceRow` · `PipelineRow` · `ScheduleRow` | `scfd.tenants` · `api_keys` · `containers` · `check_policies` · `sources` · `pipelines` · `schedules` (`001-baseline`) |
+| `SourceGroupRow` | `scfd.source_groups` (`006-source-groups`) |
+| `CatalogRecordRow` | `scfd.catalog_sources` (`019-source-catalog`) |
+
+- `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
+  snake_case text the schema's CHECK constraints name.
+- Two small folders beside it:
+  - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
+    migrating it reads the database encoding and whether `pg_trgm` is available; after, it checks that trigrams see
+    Cyrillic. A failure stops boot.
+  - `ApiKeys/`: `ModuleApiKeyRepository` answers core's API key scheme from `scfd.api_keys` (joined to
+    `scfd.tenants`) and the configured operator key, and stamps a key's `last_used_at`.
+
+Pointers: the schema and its rules, `../Migrations/migrations.md`; the broker that writes the registry tables,
+`../Registration/registration.md`.
