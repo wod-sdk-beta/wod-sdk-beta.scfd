@@ -12,11 +12,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const status = { data: { service: 'harvest', status: 'ok', version: '0.1.4+abc1234' } };
+const status = { data: { service: 'scfd', status: 'ok', version: '0.1.4+abc1234' } };
 
 /** Answers the status probe and requires a key for registry reads. */
 function answer(input: RequestInfo | URL) {
-  const url = new URL(input instanceof Request ? input.url : String(input), 'https://harvest.example.test');
+  const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
   if (url.pathname === '/api/console/access')
     return Response.json({ data: { identityEnabled: false, hasAccess: false, isOperator: false, scopes: [] } });
   return url.pathname === '/api/system/status'

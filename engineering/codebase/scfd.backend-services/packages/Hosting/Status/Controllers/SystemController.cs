@@ -14,7 +14,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Status.Controllers;
 public sealed class SystemController(ISender sender) : ControllerBase
 {
     /// <summary>Holds the name the service reports.</summary>
-    private const string ServiceName = "harvest";
+    private const string ServiceName = "scfd";
 
     /// <summary>Reports service liveness.</summary>
     /// <returns>The service name, liveness, running version and local worker setting.</returns>

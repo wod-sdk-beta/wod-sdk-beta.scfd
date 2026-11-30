@@ -21,44 +21,44 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 
 | Artifact | Registry | Line · tag | Install |
 |---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Harvest.Abstractions` — the contract | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Harvest.Abstractions --prerelease` |
-| `WoW2.Sdk.Beta.Be.Harvest.Module` — Form 1, in process | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Harvest.Module --prerelease` |
-| `WoW2.Sdk.Beta.Be.Harvest.Client` — Forms 2 and 3, over HTTP | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Harvest.Client --prerelease` |
-| `WoW2.Sdk.Beta.Be.Harvest.Testing` — fake and conformance suite | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Harvest.Testing --prerelease` |
-| `@wow-two-beta/fe-harvest` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-harvest` |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` — the contract | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Module --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease` |
+| `WoW2.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | nuget.org | `10.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease` |
+| `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.harvest/harvest`, deployed by Wheelhouse |
 
-- A product consuming the NuGet family pins it with one `HarvestSdkVersion` property beside `BackendSdkVersion`.
+- A product consuming the NuGet family pins it with one `ScfdSdkVersion` property beside `BackendSdkVersion`.
 - The source readers under `sources/` are not packages; they ship only inside the image.
 
 ## Forms
 
 ```csharp
 // Form 1 — in process, over the product's own PostgreSQL (UTF-8, pg_trgm); boot creates, checks and migrates it
-services.AddHarvest().Configure(options => options.ConnectionString = "...");
-services.AddHarvestFetching();
-services.AddHarvestReaders();
-services.AddHarvestExtraction();
-services.AddHarvestPosts();
-services.AddHarvestPostSearch();
-services.AddHarvestDelivery();
-services.AddHarvestEngine();
-services.AddHarvestWorker(); // explicit opt-in to background schedules
-await app.Services.MigrateHarvestOnStartupAsync();
+services.AddScfd().Configure(options => options.ConnectionString = "...");
+services.AddScfdFetching();
+services.AddScfdReaders();
+services.AddScfdExtraction();
+services.AddScfdPosts();
+services.AddScfdPostSearch();
+services.AddScfdDelivery();
+services.AddScfdEngine();
+services.AddScfdWorker(); // explicit opt-in to background schedules
+await app.Services.MigrateScfdOnStartupAsync();
 
 // Forms 2 and 3 use an SCFD service with an API key or a client-credentials token.
 services.AddScfdClient(options =>
 {
-    options.BaseAddress = new Uri("https://harvest.example.com/");
+    options.BaseAddress = new Uri("https://scfd.example.com/");
     options.ApiKey = "hv_…";
 });
 // IScfdReadBroker provides GetAllSources and GetPostById.
-services.AddHarvestDataClient(); // IPostBroker and IDeliveryBroker
-services.AddHarvestRunClient();  // IRunBroker
+services.AddScfdDataClient(); // IPostBroker and IDeliveryBroker
+services.AddScfdRunClient();  // IRunBroker
 ```
 
 The registration extensions live in `Module.Capabilities`, `Module.Readers`, `Module.Extraction`, `Module.Posts`,
-`Module.Search`, `Module.Delivery`, `Module.Engine`, `Client.Delivery` and `Client.Runs`, under `WoW.Two.Sdk.Beta.Be.Harvest`.
+`Module.Search`, `Module.Delivery`, `Module.Engine`, `Client.Delivery` and `Client.Runs`, under `WoW.Two.Sdk.Beta.Be.Scfd`.
 
 The separate [real-estate search API](engineering/codebase/scfd.backend-services/packages/Module/Search/search.md)
 uses `AddScfdRealEstateClient` and `IRealEstateSearchBroker` for its category routes.
@@ -69,7 +69,7 @@ Readers collect source evidence, and optional model passes tag and extract struc
 posts preserve field provenance, and subscriber delivery uses resumable pull. The API manages sources, pipelines, runs
 and subscriptions and exposes posts and host health.
 
-Fetching uses the host's own connection, a transparent Harvest user agent, `robots.txt`, per-host pacing and
+Fetching uses the host's own connection, a transparent SCFD user agent, `robots.txt`, per-host pacing and
 conditional requests. Challenges, blocks and rate limits become recorded outcomes and persistent pauses. Proxy/IP,
 supplied account-session, CAPTCHA and Instagram integrations ship in the image and stay disabled until explicitly
 configured; a configured route keeps the same robots, permission, pacing, redirect and refusal policies.
@@ -94,19 +94,19 @@ product/                 ← the capability: spec, state, features, flows, brand
 engineering/             ← the how: architecture (contract, package registry), planning, deployment, research, scripts
 └── codebase/
     ├── scfd.backend-services/       ← packages/ (NuGet) · sources/ (readers, image only) · service/ · tests/ · tools/
-    └── scfd.frontend-services/      ← packages/fe-harvest (npm) · standalone demo
+    └── scfd.frontend-services/      ← packages/fe-scfd (npm) · standalone demo
 ```
 
 ## Run it (dev)
 
 ```bash
-# Detached local stack: PostgreSQL and SCFD.Api on http://127.0.0.1:8397. First copy .env.example to .env
+# Detached local stack: PostgreSQL and Scfd.Api on http://127.0.0.1:8397. First copy .env.example to .env
 # beside it and fill the database password and an operator key (hv_ + 32 letters and digits).
 cd engineering/deployment && docker compose up -d --build --wait
 
 # Source host from an IDE shell (the https launch profile sets LOCAL_SETTINGS=true, so appsettings.Local.json applies:
 # DatabaseSettings:ConnectionString and Harvest:Operator:ApiKey); https://localhost:8400
-cd engineering/codebase/scfd.backend-services && dotnet run --project service/SCFD.Api --launch-profile https
+cd engineering/codebase/scfd.backend-services && dotnet run --project service/Scfd.Api --launch-profile https
 ```
 
 `pnpm dev:demo` in the frontend workspace opens a standalone demo with synthetic pipelines; `pnpm dev:http` with
@@ -115,14 +115,14 @@ cd engineering/codebase/scfd.backend-services && dotnet run --project service/SC
 ## Test it
 
 ```bash
-# Backend: engine tiers (unit, integration, E2E, conformance, migrations) and source tiers (HarvestAdapters unit and
-# integration, HarvestSources E2E); the database tiers run postgres:18-alpine in Testcontainers (Docker).
-cd engineering/codebase/scfd.backend-services && dotnet test SCFD.BackendServices.slnx
+# Backend: engine tiers (unit, integration, E2E, conformance, migrations) and source tiers (ScfdAdapters unit and
+# integration, ScfdSources E2E); the database tiers run postgres:18-alpine in Testcontainers (Docker).
+cd engineering/codebase/scfd.backend-services && dotnet test Scfd.BackendServices.slnx
 
 # OLX live-check tool: offline tests
 cd engineering/codebase/scfd.backend-services && python3 -m unittest discover -s tools/tests
 
-# Frontend: lint, tests (builds fe-harvest first), production build, packed-consumer check
+# Frontend: lint, tests (builds fe-scfd first), production build, packed-consumer check
 cd engineering/codebase/scfd.frontend-services && pnpm lint && pnpm test && pnpm build && pnpm check:package
 
 # Release scripts: the tag version logic

@@ -8,11 +8,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 /// <summary>Registers SCFD's direct fetching capability explicitly in a host.</summary>
 public static class ScfdFetchingServiceCollectionExtensions
 {
-    /// <summary>The user agent Harvest sends unless the host configures another one that names Harvest.</summary>
-    public const string DefaultUserAgent = "Harvest/0.1";
+    /// <summary>The user agent SCFD sends unless the host configures another one that names SCFD.</summary>
+    public const string DefaultUserAgent = "SCFD/0.1";
 
     /// <summary>Registers the Sources fetching layer over SCFD's durable PostgreSQL host store, with a user agent that names
-    /// Harvest.</summary>
+    /// SCFD.</summary>
     /// <param name="services">The host's service collection, already configured with <c>AddScfd</c>.</param>
     /// <param name="configure">Optional transparent user-agent and resource limits.</param>
     /// <returns>The options builder for configuration binding (the service binds <c>Harvest:Fetch</c>).</returns>
@@ -24,12 +24,12 @@ public static class ScfdFetchingServiceCollectionExtensions
         var builder = services.AddSourceCollection(options => options.UserAgent = DefaultUserAgent).Fetch;
         if (configure is not null)
             builder.Configure(configure);
-        return builder.Validate(options => NamesHarvest(options.UserAgent), "Harvest fetch UserAgent must identify Harvest and be a valid HTTP user agent.");
+        return builder.Validate(options => NamesScfd(options.UserAgent), "SCFD fetch UserAgent must identify SCFD and be a valid HTTP user agent.");
     }
 
-    private static bool NamesHarvest(string value)
+    private static bool NamesScfd(string value)
     {
-        if (string.IsNullOrWhiteSpace(value) || !value.Contains("Harvest", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(value) || !value.Contains("SCFD", StringComparison.OrdinalIgnoreCase))
             return false;
 
         try
@@ -37,7 +37,7 @@ public static class ScfdFetchingServiceCollectionExtensions
             using var message = new HttpRequestMessage();
             var headers = message.Headers;
             headers.UserAgent.ParseAdd(value);
-            return headers.UserAgent.FirstOrDefault()?.Product?.Name.Contains("Harvest", StringComparison.OrdinalIgnoreCase) == true;
+            return headers.UserAgent.FirstOrDefault()?.Product?.Name.Contains("SCFD", StringComparison.OrdinalIgnoreCase) == true;
         }
         catch (FormatException)
         {

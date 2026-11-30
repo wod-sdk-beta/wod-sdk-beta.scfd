@@ -1,7 +1,7 @@
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   job be  the NuGet families WoW2.Sdk.Beta.Be.Harvest.* and the registry-neutral WoW2.Sdk.Beta.Be.Sources.*, one
+#   job be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Sources.*, one
 #           line 10.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
-#   job fe  @wow-two-beta/fe-harvest, line 0.0.z, tag fe-v{version}, npm
+#   job fe  @wow-two-beta/fe-scfd, line 0.0.z, tag fe-v{version}, npm
 #   job unlist  a manual dispatch with `unlist` hides versions on nuget.org instead (engineering/scripts/unlist-packages.sh)
 # Each job runs only when its sources changed since its newest tag. The tag is pushed before the publish, so a failed
 # publish burns its number and never reuses it. No GitHub Release is created for a be-v or fe-v tag: the shared
@@ -43,7 +43,7 @@ concurrency:
 env:
   BACKEND: engineering/codebase/scfd.backend-services
   FRONTEND: engineering/codebase/scfd.frontend-services
-  FE_PACKAGE: '@wow-two-beta/fe-harvest'
+  FE_PACKAGE: '@wow-two-beta/fe-scfd'
 
 jobs:
   plan:
@@ -116,14 +116,14 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: >-
-          dotnet build SCFD.BackendServices.slnx -c Release -p:Version="$VERSION"
+          dotnet build Scfd.BackendServices.slnx -c Release -p:Version="$VERSION"
           -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA"
 
-      - name: Test the package gate (Sources unit and layer guard; Harvest unit, integration, migrations, conformance)
+      - name: Test the package gate (Sources unit and layer guard; SCFD unit, integration, migrations, conformance)
         run: |
           dotnet test tests/Sources.Tests.Unit -c Release --no-build
           for tier in Unit Integration Migrations Conformance; do
-            dotnet test "tests/Harvest.Tests.$tier" -c Release --no-build
+            dotnet test "tests/Scfd.Tests.$tier" -c Release --no-build
           done
 
       - name: Pack
@@ -210,13 +210,13 @@ jobs:
         id: version
         run: |
           version=$(bash ../../scripts/next-version.sh fe)
-          (cd packages/fe-harvest && npm version "$version" --no-git-tag-version)
+          (cd packages/fe-scfd && npm version "$version" --no-git-tag-version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build and check the packed consumer
         run: |
           pnpm --filter "$FE_PACKAGE" build
-          node packages/fe-harvest/scripts/check-package.mjs --output "$RUNNER_TEMP/fe-harvest.tgz"
+          node packages/fe-scfd/scripts/check-package.mjs --output "$RUNNER_TEMP/fe-scfd.tgz"
 
       - name: Tag the release
         env:
@@ -229,7 +229,7 @@ jobs:
 
       # Publishes exactly the archive the consumer check installed; the OIDC token also signs provenance.
       - name: Publish to npm
-        run: npm publish "$RUNNER_TEMP/fe-harvest.tgz" --access public --provenance --registry https://registry.npmjs.org
+        run: npm publish "$RUNNER_TEMP/fe-scfd.tgz" --access public --provenance --registry https://registry.npmjs.org
 
   # A manual dispatch with `unlist` hides versions instead of publishing: a family version, or <id>@<version> pairs.
   unlist:

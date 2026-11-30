@@ -14,6 +14,6 @@ await app.ConfigureAsync();
 app.Run();
 ```
 
-The shared host binds HTTP requests, resolves callers and dispatches typed operations to the Harvest module.
+The shared host binds HTTP requests, resolves callers and dispatches typed operations to the SCFD module.
 Named-source registration runs after `Configure`, so explicit source adapters and transport bindings take precedence
 over generic defaults.

@@ -1,4 +1,4 @@
-# Verifies, builds and publishes the Harvest service image like every product, through the shared delivery workflow in
+# Verifies, builds and publishes the SCFD service image like every product, through the shared delivery workflow in
 # wow-two-platform.pipelines (current → plan → ci → publish):
 #   main          → release vX.Y.Z (X.Y from the newest version-track folder), bundle on the GitHub release
 #   other branches → candidate sha-<commit>; trunk only, no dev or test branch
@@ -38,7 +38,7 @@ jobs:
       # Database test tiers use PostgreSQL in Testcontainers and require Docker.
       backends: |
         [{"name": "Backend", "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": "dotnet test engineering/codebase/scfd.backend-services/SCFD.BackendServices.slnx",
+          "run": "dotnet test engineering/codebase/scfd.backend-services/Scfd.BackendServices.slnx",
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Release scripts", "timeout": 10,

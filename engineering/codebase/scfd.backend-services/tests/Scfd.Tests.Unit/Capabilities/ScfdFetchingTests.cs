@@ -5,11 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 namespace Scfd.Tests.Unit.Capabilities;
 
-/// <summary>SCFD's wrapper over the Sources fetching layer: the durable host store and a user agent that names Harvest.</summary>
+/// <summary>SCFD's wrapper over the Sources fetching layer: the durable host store and a user agent that names SCFD.</summary>
 public sealed class ScfdFetchingTests
 {
     [Fact]
-    public void AddScfdFetching_ShouldPlugThePostgresHostStore_AndIdentifyHarvestByDefault()
+    public void AddScfdFetching_ShouldPlugThePostgresHostStore_AndIdentifyScfdByDefault()
     {
         var services = new ServiceCollection();
         services.AddScfdFetching();
@@ -21,7 +21,7 @@ public sealed class ScfdFetchingTests
 
     [Theory]
     [InlineData("Mozilla/5.0")]
-    [InlineData("Mozilla/5.0 Harvest/0.1")]
+    [InlineData("Mozilla/5.0 SCFD/0.1")]
     public void AddScfdFetching_ShouldRejectAnAnonymousUserAgent_AndAnImpoliteGap(string userAgent)
     {
         var services = new ServiceCollection();

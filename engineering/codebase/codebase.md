@@ -4,8 +4,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 
 ## Backend
 
-- `SCFD.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
-- `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Harvest.*`: `Domain` (shared business types),
+- `Scfd.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
+- `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `Pipelines`, `Steps`, `Capabilities.*`, `Readers`, `Extraction`,
   `Posts`, `Runs`, `Delivery`, `Entities`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
@@ -25,23 +25,23 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
   provisioner and filter; `Marketplace/` for OLX). Not packable: `Directory.Build.props` gives them XML docs and
   warnings as errors, and they ship only inside the image. Each folder's lead doc holds the source's reading rules.
-- `service/SCFD.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
+- `service/Scfd.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
   controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `entities`; their shared option
   reading in `Configurations/VerbArguments.cs`); it serves no console. It is the only host, and the E2E and Conformance tiers
   boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
   keys under `Registration/Access/`.
-- `service/SCFD.Domain` owns the host's source asset and media rule models.
-- Tests: `Harvest.Tests.Unit` (package logic, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
+- `service/Scfd.Domain` owns the host's source asset and media rule models.
+- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, entity
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
   process: boot and refusal, access, the wire, the entity routes, `/health`, the descriptor's dev check), `Conformance`
   (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint from `011` on).
-  `HarvestAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
-  `HarvestAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `HarvestSources.Tests.E2E` (the
+  `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
+  `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
   source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `entities` verbs, no console). The database tiers run
   `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/SourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
-  `dotnet test SCFD.BackendServices.slnx`; fixtures and fake providers make no live request.
+  `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
 - `tools/iab-taxonomy-seed.py`: generates `011-taxonomy`'s seed once from IAB Tech Lab's Content Taxonomy 3.1 TSV
   (CC BY 3.0); the SQL is committed, the TSV is not.
 - `tools/verify-olx-live.py`: a separately requested, bounded capture against a local source host (default
@@ -50,7 +50,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 
 ## Frontend
 
-The pnpm workspace publishes `packages/fe-harvest` as `@wow-two-beta/fe-harvest` with `./contracts`, `./kit` and
+The pnpm workspace publishes `packages/fe-scfd` as `@wow-two-beta/fe-scfd` with `./contracts`, `./kit` and
 `./admin` exports. `apps/web` is a standalone demo.
 
 Rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md

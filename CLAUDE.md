@@ -1,4 +1,4 @@
-# wow-two-sdk-beta.harvest
+# wow-two-sdk-beta.scfd
 
 WoW2 SCFD (Source Collection and Feed Delivery) reads its named sources and generic web feeds, deduplicates posts,
 checks for deletions and delivers updates to subscribing products. Sourcing serves internal use only, and every item
@@ -21,26 +21,26 @@ engineering/             ← the HOW
 ├── deployment/          ← deploy.yml · Dockerfile · docker-compose.yml · .env.example · deployment.md
 ├── research/ · scripts/ ← source and provider reviews · release helpers publish-packages.yml calls
 └── codebase/            ← THE CODE — only place code lives
-    ├── scfd.backend-services/       ← SCFD.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/SCFD.Api · tests/ · tools/
-    └── scfd.frontend-services/      ← pnpm workspace: packages/fe-harvest (npm: contracts · kit · admin) · standalone demo
+    ├── scfd.backend-services/       ← Scfd.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/Scfd.Api · tests/ · tools/
+    └── scfd.frontend-services/      ← pnpm workspace: packages/fe-scfd (npm: contracts · kit · admin) · standalone demo
 ```
 
 ## Rules
 
 - Shape: wow-two-ws/conventions/development/repo/structure/domain-structure.md; repo-specific deltas only in `engineering/development/`.
 - The contract lives in `packages/Abstractions`; Module (Form 1) and Client (Forms 2/3) implement it, and
-  `Harvest.Tests.Conformance` runs the one suite (`RegistrationBrokerConformance`, in `packages/Testing`) against both
+  `Scfd.Tests.Conformance` runs the one suite (`RegistrationBrokerConformance`, in `packages/Testing`) against both
   and the fake. The engine seams and the lane that implements each: `engineering/architecture/contract.md`.
 - Each engine lane works in its `packages/Module/{Lane}/` folder, whose lead doc names its seam and its tables.
 - A package references only what its layer row allows. Hosting supplies shared startup, machine access and the HTTP
   mirror for both hosts.
-- `service/SCFD.Api` is the one deployed host: Hosting, `sources/Module`, the Ocharo routes and the `ocharo`
+- `service/Scfd.Api` is the one deployed host: Hosting, `sources/Module`, the Ocharo routes and the `ocharo`
   host verb; the E2E and Conformance tiers boot it too.
 - `sources/*` are not packable and ship only inside the image. Each reader references `packages/Abstractions` and its
   parser and performs no network I/O; `sources/Module` composes them over `packages/Module`.
 - Source posture: read directly, identified, inside `robots.txt` and paced; a challenge, block or rate limit pauses
   the source. Proxy/IP, CAPTCHA, account-session and Instagram integrations stay disabled until explicitly configured.
-- Management screens ship in `fe-harvest`'s `./admin` export; `apps/web`'s console composes them and builds none itself.
+- Management screens ship in `fe-scfd`'s `./admin` export; `apps/web`'s console composes them and builds none itself.
 - Standalone UI work uses `pnpm dev:demo` with synthetic client data. `VITE_API_TARGET` selects a local API key host.
 - Source capability discovery returns declarative metadata through `ISourceConfigurationProvider`; no reader
   implementation or credential enters the UI package. See `engineering/architecture/composition.md`.

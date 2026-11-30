@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # lanes.sh <build|up|rebuild|status|down|logs|instagram> - the two local SCFD lanes, ocharo and haven, run from ONE
-# image, harvest:master-local, built from this working tree. Runs from anywhere; macOS bash 3.2 safe.
+# image, scfd:master-local, built from this working tree. Runs from anywhere; macOS bash 3.2 safe.
 #
-#   build            builds the console on the host (pnpm), then docker build into harvest:master-local (BuildKit)
+#   build            builds the console on the host (pnpm), then docker build into scfd:master-local (BuildKit)
 #   up               both lanes: `up -d --wait` recreates the harvest container from the current image, keeps the volumes
 #   rebuild          build, then up, then status: the one command to run after any change
 #   status           per lane: container health, URL, and the version and sourceRevision its console reports
@@ -25,7 +25,7 @@ lanes_dir="$repo_root/engineering/deployment/local-lanes"
 env_dir="${LANES_ENV_DIR:-$lanes_dir}"
 frontend="$repo_root/engineering/codebase/scfd.frontend-services"
 console_dist="$frontend/apps/web/dist"
-image="harvest:master-local"
+image="scfd:master-local"
 lanes="ocharo haven"
 
 die() { printf 'lanes.sh: %s\n' "$*" >&2; exit 1; }
@@ -71,14 +71,14 @@ cmd_build() {
   printf 'building %s  APP_VERSION=%s  VCS_REF=%s\n' "$image" "$version" "$sha"
   # The console is built on the host, from the working tree's own node_modules: the pinned @wow-two-beta/fe lacks
   # exports the tree uses, so the main Dockerfile's console stage cannot build it. Typecheck, then vite, which reads
-  # APP_VERSION and VCS_REF into harvest-console.json. Nothing is installed; a failure stops here.
+  # APP_VERSION and VCS_REF into scfd-console.json. Nothing is installed; a failure stops here.
   command -v pnpm >/dev/null 2>&1 || die "pnpm is not on PATH (the console is built on the host)"
   [ -d "$frontend/node_modules" ] || die "no node_modules in $frontend; install them first (pnpm install there)"
   printf 'building the console on the host (%s)\n' "$frontend"
-  (cd "$frontend" && APP_VERSION="$version" VCS_REF="$sha" pnpm --filter "@harvest/web..." build) \
+  (cd "$frontend" && APP_VERSION="$version" VCS_REF="$sha" pnpm --filter "@scfd/web..." build) \
     || die "the host console build failed; no image was built"
-  grep -q "\"version\":\"$version\"" "$console_dist/harvest-console.json" \
-    || die "$console_dist/harvest-console.json does not carry version $version"
+  grep -q "\"version\":\"$version\"" "$console_dist/scfd-console.json" \
+    || die "$console_dist/scfd-console.json does not carry version $version"
   DOCKER_BUILDKIT=1 docker build \
     --file "$lanes_dir/Dockerfile.local" \
     --build-context "console=$console_dist" \
@@ -119,7 +119,7 @@ cmd_status() {
       [ -n "$cid" ] && db_health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
     fi
     version="-"; revision="-"
-    if body="$(curl --silent --fail --max-time 5 "${url}harvest-console.json" 2>/dev/null)"; then
+    if body="$(curl --silent --fail --max-time 5 "${url}scfd-console.json" 2>/dev/null)"; then
       version="$(printf '%s' "$body" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
       revision="$(printf '%s' "$body" | sed -n 's/.*"sourceRevision":"\([^"]*\)".*/\1/p')"
       [ -n "$version" ] || version="-"

@@ -2,7 +2,7 @@
 
 `TelegramSourceAdapter` declares the `telegram-preview` source and `TelegramPreviewCaptureReader` reads a public
 channel's web preview, `https://t.me/s/{username}`. The package performs no network requests: register both through
-Harvest's web broker (`AddScfdWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
+SCFD's web broker (`AddScfdWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
 access-failure reporting. No login, session, bot or proxy is involved.
 
 ## Sources
@@ -26,7 +26,7 @@ other. `maxPages` is 1–3 and a run never reads more.
   fails; a redirect off `t.me/s/{username}` is refused and a non-HTML answer is not parsed. A challenge, block or rate
   limit pauses the lane, as for every reader; nothing retries through another route.
 - `t.me/robots.txt` answered 404 on 2026-11-21, which means no rules; the source obeys `robots.txt` through the engine's
-  normal fetch path like every direct reader, and the identified Harvest user agent applies.
+  normal fetch path like every direct reader, and the identified SCFD user agent applies.
 
 ## What a capture holds
 

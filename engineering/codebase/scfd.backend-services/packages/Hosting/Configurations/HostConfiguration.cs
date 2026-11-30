@@ -29,7 +29,7 @@ public static partial class HostConfiguration
         // (appsettings.Target.json) and, on a local run, this machine's (appsettings.Local.json).
         builder.AddApiDefaults(options =>
         {
-            options.ServiceName = "harvest";
+            options.ServiceName = "scfd";
             options.EnableOtlpExporters = false;
             options.EnableHttpsRedirection = !builder.Environment.IsDevelopment();
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));

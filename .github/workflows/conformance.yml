@@ -1,5 +1,5 @@
 # The contract's conformance suite against the released image: pulls the image, starts it beside a throwaway
-# PostgreSQL (the platform image) with a one-run operator key, and runs the Client side of Harvest.Tests.Conformance
+# PostgreSQL (the platform image) with a one-run operator key, and runs the Client side of Scfd.Tests.Conformance
 # against it (CONFORMANCE_BASE_URL, CONFORMANCE_API_KEY). Runs after each
 # image publish on main, nightly and on dispatch. It cannot block a publish; the descriptor's verify dev check is the
 # promotion gate.
@@ -57,16 +57,16 @@ jobs:
           key="hv_$(openssl rand -hex 16)"
           echo "::add-mask::$key"
           echo "CONFORMANCE_API_KEY=$key" >> "$GITHUB_ENV"
-          docker network create harvest-conformance
-          docker run --detach --name harvest-db --network harvest-conformance \
+          docker network create scfd-conformance
+          docker run --detach --name scfd-db --network scfd-conformance \
             --env POSTGRES_DB=harvest --env POSTGRES_USER=harvest --env POSTGRES_PASSWORD=conformance postgres:18-alpine
           for _ in $(seq 1 30); do
-            docker exec harvest-db pg_isready --username harvest --dbname harvest >/dev/null 2>&1 && break
+            docker exec scfd-db pg_isready --username harvest --dbname harvest >/dev/null 2>&1 && break
             sleep 2
           done
-          docker run --detach --name harvest --network harvest-conformance --publish 127.0.0.1:8080:8080 \
+          docker run --detach --name scfd --network scfd-conformance --publish 127.0.0.1:8080:8080 \
             --env ASPNETCORE_ENVIRONMENT=Development \
-            --env DB_CONNECTION="Host=harvest-db;Database=harvest;Username=harvest;Password=conformance" \
+            --env DB_CONNECTION="Host=scfd-db;Database=harvest;Username=harvest;Password=conformance" \
             --env Harvest__Operator__ApiKey="$key" "$image"
           for _ in $(seq 1 30); do
             curl --fail --silent http://127.0.0.1:8080/health >/dev/null && exit 0
@@ -79,9 +79,9 @@ jobs:
         env:
           CONFORMANCE_BASE_URL: http://127.0.0.1:8080
         run: >-
-          dotnet test engineering/codebase/scfd.backend-services/tests/Harvest.Tests.Conformance
+          dotnet test engineering/codebase/scfd.backend-services/tests/Scfd.Tests.Conformance
           --filter "FullyQualifiedName~ClientRegistrationConformanceTests|FullyQualifiedName~ClientScfdReadConformanceTests"
 
       - name: Service log
         if: failure()
-        run: docker logs harvest
+        run: docker logs scfd

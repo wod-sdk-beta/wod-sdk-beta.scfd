@@ -22,7 +22,7 @@ services:
       timeout: 3s
       retries: 20
   harvest:
-    image: harvest:local
+    image: scfd:local
     build:
       context: ../codebase
       dockerfile: ../deployment/Dockerfile

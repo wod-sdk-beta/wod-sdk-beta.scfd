@@ -45,9 +45,9 @@ export default defineConfig(({ command, mode }) => {
         generateBundle() {
           this.emitFile({
             type: 'asset',
-            fileName: 'harvest-console.json',
+            fileName: 'scfd-console.json',
             source: JSON.stringify({
-              contract: 'harvest.console.v1',
+              contract: 'scfd.console.v1',
               version,
               sourceRevision: process.env.HARVEST_SOURCE_REVISION ?? process.env.VCS_REF ?? null,
             }),

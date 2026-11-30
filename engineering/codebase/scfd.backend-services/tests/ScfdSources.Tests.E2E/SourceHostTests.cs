@@ -168,7 +168,7 @@ public sealed class SourceHostTests
         using HttpResponseMessage page = await client.GetAsync("/");
 
         page.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.GetAsync("/harvest-console.json")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync("/scfd-console.json")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/pipelines")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await client.GetAsync("/api/does-not-exist")).StatusCode.Should().Be(HttpStatusCode.NotFound);

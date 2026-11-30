@@ -28,7 +28,7 @@ public sealed class SystemStatusTests(ScfdApiFixture fixture)
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var status = body.RootElement.GetProperty("data");
-        status.GetProperty("service").GetString().Should().Be("harvest");
+        status.GetProperty("service").GetString().Should().Be("scfd");
         status.GetProperty("status").GetString().Should().Be("ok");
         status.GetProperty("version").GetString().Should().NotBeNullOrWhiteSpace().And.NotBe("unknown");
     }

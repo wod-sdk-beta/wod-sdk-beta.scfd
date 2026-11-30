@@ -20,7 +20,7 @@ services:
       timeout: 3s
       retries: 20
   harvest:
-    image: harvest:master-local
+    image: scfd:master-local
     pull_policy: never
     restart: unless-stopped
     init: true

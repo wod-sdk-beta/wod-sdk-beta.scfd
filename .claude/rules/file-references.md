@@ -50,17 +50,17 @@
 | Project | What it is |
 |---|---|
 | `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wow2.post.v1`, delivery types, the entity reads `IEntitiesBroker` |
-| `packages/Module` | Form 1: the store on PostgreSQL, `AddHarvest()`, the SQL migration set and boot self-test, the lane folders |
-| `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddHarvestClient()` |
+| `packages/Module` | Form 1: the store on PostgreSQL, `AddScfd()`, the SQL migration set and boot self-test, the lane folders |
+| `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeEntitiesBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
 | `sources/{Afisha,Anons,Caex,Craftfair,Domtut,Olx,Telegram,Uzexpocentre}` | named source readers: adapter, capture reader, no network I/O |
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
 | `sources/Module` | source composition: the Ocharo registry, preset, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace (OLX, Domtut), its profiles and provisioner |
-| `service/SCFD.Api` | the deployed host: Hosting, the source readers, the Ocharo routes and the `ocharo` host verb; serves no console |
-| `tests/Harvest.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
-| `tests/HarvestAdapters.Tests.{Unit,Integration}` · `tests/HarvestSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
+| `service/Scfd.Api` | the deployed host: Hosting, the source readers, the Ocharo routes and the `ocharo` host verb; serves no console |
+| `tests/Scfd.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
+| `tests/ScfdAdapters.Tests.{Unit,Integration}` · `tests/ScfdSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
 | `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/verify-olx-live.py` | a separately requested, bounded OLX capture against a local source host |
 | `tools/olx-categories.py` | regenerates `sources/Olx/olx-uz.categories.json` and the OLX category registry from a fresh read |
@@ -68,5 +68,5 @@
 ### `codebase/scfd.frontend-services/`
 | Project | What it is |
 |---|---|
-| `packages/fe-harvest` | `@wow-two-beta/fe-harvest`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createHarvestClient`), `./admin` (`HarvestConsoleProvider` and one panel per console page) |
-| `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `SCFD.Api` |
+| `packages/fe-scfd` | `@wow-two-beta/fe-scfd`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createScfdClient`), `./admin` (`ScfdConsoleProvider` and one panel per console page) |
+| `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `Scfd.Api` |
