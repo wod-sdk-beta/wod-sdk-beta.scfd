@@ -29,17 +29,12 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, ISourceConfigura
     /// <inheritdoc />
     public AdapterDescriptor Describe(SourceModel source) => new()
     {
-        Steps =
-        [
-            new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } },
-            new() { Key = "detail", Role = StepRole.Detail, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } },
-            new() { Key = "check", Role = StepRole.Check, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } },
-        ],
+        // Every row's URL is the calendar itself, so refreshing, linking or checking one row would re-read the whole
+        // calendar; the calendar is only enumerated.
+        Steps = [new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } }],
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate"], [WorkKind.PostPreviewCapture] = ["enumerate"],
-            [WorkKind.Sweep] = ["enumerate"], [WorkKind.Refresh] = ["detail"],
-            [WorkKind.Link] = ["detail"], [WorkKind.Check] = ["check"],
+            [WorkKind.Capture] = ["enumerate"], [WorkKind.PostPreviewCapture] = ["enumerate"], [WorkKind.Sweep] = ["enumerate"],
         },
     };
 }

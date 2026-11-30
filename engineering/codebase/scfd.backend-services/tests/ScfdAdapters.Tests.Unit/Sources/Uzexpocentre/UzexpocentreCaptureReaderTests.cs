@@ -2,6 +2,9 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
@@ -16,6 +19,7 @@ public sealed class UzexpocentreCaptureReaderTests
     [InlineData("17.11", "2025-11-17", "2025-11-17")]
     [InlineData("12-14.10", "2025-10-12", "2025-10-14")]
     [InlineData("29.09-01.10", "2025-09-29", "2025-10-01")]
+    [InlineData("28.12-03.01", "2025-12-28", "2026-01-03")]
     public async Task Read_ShouldBindDayAndMonthRangesToThePrintedCalendarYear(string rawDate, string start, string end)
     {
         Capture capture = (await Read(Page(2025, Row("7.", "Textile fair", rawDate)))).Captures.Single();
@@ -164,17 +168,79 @@ public sealed class UzexpocentreCaptureReaderTests
         capture.Warnings.Should().Contain("calendar_date_unknown");
     }
 
+    [Fact]
+    public async Task Read_ShouldReturnNoRows_WhenTheCalendarTableIsEmpty()
+    {
+        CaptureReadResult result = await Read(Page(2026, string.Empty));
+
+        result.Captures.Should().BeEmpty();
+        result.Complete.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("<html><body><div class='content'><p>EXHIBITION PLAN</p></div></body></html>")]
+    [InlineData("<html><body><table><tr><td>1.</td><td>Textile fair</td></tr></table></body></html>")]
+    public async Task Read_ShouldFail_WhenTheCalendarTableIsMissing(string html)
+    {
+        (await new UzexpocentreCaptureReader().ReadAsync(Document(html))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Fact]
+    public async Task Read_ShouldWarnAboutSkippedRows_AndFailWhenEveryRowIsSkipped()
+    {
+        string drifted = "<tr><td>Textile</td><td>Fixture organizer</td><td>12-14.10</td><td>Pavilion 1</td><td></td></tr>";
+        string heading = "<tr><td colspan='5'>OCTOBER</td></tr><tr><td colspan='5'>&nbsp;</td></tr>";
+
+        CaptureReadResult partial = await Read(Page(2026, heading + Row("1.", "Textile fair", "12-14.10") + drifted));
+
+        partial.Captures.Single().Warnings.Should().Equal("rows_skipped");
+        (await Read(Page(2026, heading + Row("1.", "Textile fair", "12-14.10")))).Captures.Single().Warnings.Should().BeEmpty();
+        (await new UzexpocentreCaptureReader().ReadAsync(Document(Page(2026, drifted + drifted))))
+            .Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Theory]
+    [InlineData(Calendar, true)]
+    [InlineData("https://uzexpocentre.uz/en/menu/krgazmalar-rezhasi/", true)]
+    [InlineData("https://www.uzexpocentre.uz/en", false)]
+    [InlineData("https://www.uzexpocentre.uz/en/news/maintenance", false)]
+    [InlineData("https://www.uzexpocentre.uz:8443/en/menu/krgazmalar-rezhasi", false)]
+    [InlineData("https://uzexpocentre.uz.attacker.example/en/menu/krgazmalar-rezhasi", false)]
+    public void Allows_ShouldKeepFetchesAndRedirectsOnTheCalendarRoute(string url, bool expected)
+    {
+        new UzexpocentreCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Describe_ShouldOnlyEnumerateTheCalendar()
+    {
+        // Every row's URL is the calendar, so a refresh, link or check plan would re-read the whole calendar once per row.
+        AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new SourceModel
+        {
+            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
+            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+            Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+            ConsentBasis = ConsentBasis.None, Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
+            State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        });
+
+        descriptor.Steps.Select(step => step.Key).Should().Equal("enumerate");
+        descriptor.Plans.Keys.Should().BeEquivalentTo(new[] { WorkKind.Capture, WorkKind.PostPreviewCapture, WorkKind.Sweep });
+    }
+
     private static async Task<CaptureReadResult> Read(string html)
     {
-        Result<CaptureReadResult> result = await new UzexpocentreCaptureReader().ReadAsync(new FetchedDocument
-        {
-            RequestUrl = new Uri(Calendar), FinalUrl = new Uri(Calendar), StatusCode = 200, ContentType = "text/html",
-            Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
-        });
+        Result<CaptureReadResult> result = await new UzexpocentreCaptureReader().ReadAsync(Document(html));
 
         return result is Result<CaptureReadResult>.Success success ? success.Value
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }
+
+    private static FetchedDocument Document(string html) => new()
+    {
+        RequestUrl = new Uri(Calendar), FinalUrl = new Uri(Calendar), StatusCode = 200, ContentType = "text/html",
+        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+    };
 
     private static string Page(int? year, string rows) => "<html><body><div class='content'>"
         + (year is null ? "<p><strong>EXHIBITION PLAN</strong></p>" : $"<p><strong>EXHIBITION PLAN</strong></p><p><strong>JULY–DECEMBER {year}</strong></p><p>&nbsp;</p>")

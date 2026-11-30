@@ -7,20 +7,28 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
 /// <summary>Reads exhibition rows with carried table cells and dates tied to the printed calendar year.</summary>
-public sealed partial class UzexpocentreCaptureReader : ICaptureReader
+public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
+    private const string RowsSkippedWarning = "rows_skipped";
+
     /// <inheritdoc />
     public string Key => "uzexpocentre-uz";
+
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) =>
-        document.FinalUrl.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz"
-        && document.FinalUrl.AbsolutePath.TrimEnd('/') == "/en/menu/krgazmalar-rezhasi"
+    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+        && destination.IsDefaultPort && destination.UserInfo.Length == 0
+        && destination.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz"
+        && destination.AbsolutePath.TrimEnd('/') == "/en/menu/krgazmalar-rezhasi";
+
+    /// <inheritdoc />
+    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
 
     /// <inheritdoc />
@@ -36,21 +44,35 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
         if (content is null)
             return Failure("The exhibition calendar content is missing.");
 
+        IHtmlCollection<IElement> tables = content.QuerySelectorAll("table");
+
+        // Between seasons the calendar can print a table with no rows; only a missing table is markup drift.
+        if (tables.Length == 0)
+            return Failure("The exhibition calendar table is missing.");
+
         string canonical = new UriBuilder(document.FinalUrl) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
         var captures = new List<Capture>();
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (IElement table in content.QuerySelectorAll("table"))
+        int skipped = 0;
+        foreach (IElement table in tables)
         {
             int? year = PrintedYear(table);
+            bool header = true;
             foreach (IElement?[] row in Rows(table))
             {
-                if (row.Length < 5 || !RowNumber().IsMatch(Clean(row[0]?.TextContent)))
-                    continue;
-
+                bool first = header;
+                header = false;
+                string number = Clean(row[0]?.TextContent);
                 string title = Clean(row[1]?.TextContent);
 
-                if (title.Length == 0)
+                if (!RowNumber().IsMatch(number) || title.Length == 0)
+                {
+                    // The table's first row is its column header, a row one cell spans is a heading and a blank row is
+                    // spacing; any other row with text is one this reader no longer recognises.
+                    if (!first && !Heading(row) && (number.Length > 0 || title.Length > 0))
+                        skipped++;
                     continue;
+                }
 
                 string organizer = Clean(row[2]?.TextContent);
                 var (organizerName, organizerUrl) = Organizer(row[2], organizer, document.FinalUrl);
@@ -104,9 +126,19 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
             }
         }
 
-        return captures.Count == 0 ? Failure("No readable exhibition rows were found.")
-            : Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false });
+        if (captures.Count == 0 && skipped > 0)
+            return Failure("No readable exhibition rows were found.");
+
+        return Result<CaptureReadResult>.Ok(new()
+        {
+            Captures = skipped == 0 ? captures
+                : [.. captures.Select(capture => capture with { Warnings = [.. capture.Warnings, RowsSkippedWarning] })],
+            Complete = false,
+        });
     }
+
+    /// <summary>Tells a heading row, one cell spanning every column, from an exhibition row.</summary>
+    private static bool Heading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
 
     /// <summary>Reads the organizer's name ahead of the phone, email, website and "Tel" lines the cell prints after it, so
     /// contacts never become part of the name; the cell's first web link, when it has one, is the organizer's site.</summary>
@@ -188,6 +220,9 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
         {
             var start = new DateOnly(year.Value, firstMonth, firstDay);
             var end = new DateOnly(year.Value, month, lastDay);
+            // A range that runs from December into January ends in the year after the printed one.
+            if (end < start && firstMonth > month)
+                end = new DateOnly(year.Value + 1, month, lastDay);
             return end < start ? (null, null) : (start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
         catch (ArgumentOutOfRangeException) { return (null, null); }
