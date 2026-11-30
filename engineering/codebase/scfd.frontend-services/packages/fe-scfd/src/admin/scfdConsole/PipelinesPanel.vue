@@ -106,7 +106,7 @@ const visible = computed(() => {
           <thead class="border-b border-border bg-muted/40 text-muted-foreground">
             <tr>
               <th scope="col" class="w-[46%] px-4 py-3 font-medium sm:w-[38%] sm:px-5">Section and pipelines</th>
-              <th scope="col" class="px-4 py-3 font-medium sm:px-5">Activity</th>
+              <th scope="col" class="px-4 py-3 font-medium sm:px-5">Last run</th>
               <th scope="col" class="hidden w-[22%] px-5 py-3 font-medium md:table-cell">Next run</th>
             </tr>
           </thead>

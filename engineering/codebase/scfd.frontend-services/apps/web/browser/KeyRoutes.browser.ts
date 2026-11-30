@@ -35,7 +35,7 @@ const SourceId = '00000000-0000-4000-8000-000000000200';
 const Routes = {
   overview: `/sources/${SourceId}`,
   posts: `/sources/${SourceId}/posts`,
-  activity: `/sources/${SourceId}/activity`,
+  runs: `/sources/${SourceId}/runs`,
   sources: '/sources',
 } as const;
 

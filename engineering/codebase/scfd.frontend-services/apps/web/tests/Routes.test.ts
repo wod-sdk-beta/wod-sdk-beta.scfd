@@ -44,7 +44,7 @@ const places = [
   [Afisha, 'Afisha.uz', 'Afisha.uz', 'Attention', 'Website'],
   [`${Afisha}/posts`, 'Afisha.uz', 'Afisha.uz', 'Posts', 'Website'],
   [`${Afisha}/processed`, 'Afisha.uz', 'Afisha.uz', 'Filter processed posts', 'Website'],
-  [`${Afisha}/activity`, 'Afisha.uz', 'Afisha.uz', 'Runs', 'Website'],
+  [`${Afisha}/runs`, 'Afisha.uz', 'Afisha.uz', 'Runs', 'Website'],
   [`${Afisha}/settings`, 'Afisha.uz', 'Afisha.uz', 'Reading', 'Website'],
   ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
   [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines', 'Fashion'],
@@ -312,21 +312,21 @@ describe('console routes', () => {
     );
   });
 
-  it('opens a grid day on the Activity tab at `?day=`, and removing the day clears it', async () => {
+  it('opens a grid day on the Runs tab at `?day=`, and removing the day clears it', async () => {
     const path = '/sources/00000000-0000-4000-8000-000000000210';
     const { router, wrapper } = await renderAt(path);
     const failed = () => wrapper.find('[data-overview-panel="activity"] button[data-date]:has([data-mark="cross"])');
     await vi.waitFor(() => expect(failed().exists()).toBe(true));
     const day = failed().attributes('data-date')!;
     await failed().trigger('click');
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/activity?day=${day}`));
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/runs?day=${day}`));
     const tag = () => wrapper.find(`[data-activity-day="${day}"]`);
     await vi.waitFor(() => expect(tag().exists()).toBe(true));
     await vi.waitFor(() =>
       expect(wrapper.findAll('[aria-label="Runs"] [role="row"][aria-rowindex]').length).toBeGreaterThan(0),
     );
     await tag().get('button').trigger('click');
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/activity`));
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${path}/runs`));
     await vi.waitFor(() => expect(tag().exists()).toBe(false));
   });
 
@@ -504,7 +504,7 @@ describe('the Cards | Rows switch', () => {
     for (const [path, shown] of [
       ['/', false],
       [Afisha, false],
-      [`${Afisha}/activity`, false],
+      [`${Afisha}/runs`, false],
       [`${Afisha}/settings`, false],
       ['/subscribers', false],
       ['/access', false],

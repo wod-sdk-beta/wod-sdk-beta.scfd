@@ -16,7 +16,7 @@ const SourceTabLabels: Readonly<Record<string, string>> = {
   'source-processed': 'Processed',
   'source-pipelines': 'Pipelines',
   'source-run': 'Run audit',
-  'source-activity': 'Activity',
+  'source-activity': 'Runs',
   'source-settings': 'Settings',
 };
 </script>

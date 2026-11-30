@@ -38,7 +38,7 @@ export interface AttentionGroup {
   readonly rows: readonly AttentionRow[];
 }
 
-/** The tab each problem belongs to: a stage's to Pipelines, runs to Activity, the host's to Settings. */
+/** The tab each problem belongs to: a stage's to Pipelines, a run's to Runs, the host's to Settings. */
 export function attentionTab(kind: AttentionRowKind): AttentionTab {
   if (kind === 'stageFailed' || kind === 'backlog') return 'pipelines';
   if (kind === 'hostPaused' || kind === 'refusal') return 'settings';

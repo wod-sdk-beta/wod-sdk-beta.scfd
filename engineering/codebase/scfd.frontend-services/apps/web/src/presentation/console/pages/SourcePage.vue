@@ -2,7 +2,7 @@
 import { SourcePanel, type SourceTab } from '@wow-two-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
-/** Composes the shared source page on one of its tabs; the Posts tab takes the remembered view, Activity its day. */
+/** Composes the shared source page on one of its tabs; the Posts tab takes the remembered view, Runs its day. */
 defineOptions({ name: 'SourcePage' });
 const props = defineProps<{ sourceId: string; tab: SourceTab; day?: string }>();
 const view = useGalleryView();

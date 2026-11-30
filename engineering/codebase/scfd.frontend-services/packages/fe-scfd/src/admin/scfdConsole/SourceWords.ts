@@ -583,7 +583,7 @@ export const CategoryWords = {
 export const SeverityWords = { danger: 'Problem', warning: 'Warning' } as const;
 
 /** The link an attention row ends with: the tab that owns the problem. */
-export const AttentionTabWords = { pipelines: 'Pipelines', activity: 'Activity', settings: 'Settings' } as const;
+export const AttentionTabWords = { pipelines: 'Pipelines', activity: 'Runs', settings: 'Settings' } as const;
 
 /** A span in compact units: `5 min`, `2 h 10 min`, `3 d`; whole days drop their hours. @internal */
 function spanWords(minutes: number, withMinutes = true) {

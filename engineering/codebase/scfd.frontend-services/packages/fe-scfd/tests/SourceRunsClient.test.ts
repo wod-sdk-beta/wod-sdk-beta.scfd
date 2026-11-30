@@ -23,7 +23,7 @@ describe('source runs client', () => {
     });
 
     expect(result.ok && result.value).toEqual(page);
-    const url = new URL(String(fetch.mock.calls[0]![0]), 'https://console.example/sources/one/activity');
+    const url = new URL(String(fetch.mock.calls[0]![0]), 'https://console.example/sources/one/runs');
     expect(url.pathname).toBe('/api/sources/source%2F1/runs');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       pipelineId: 'p1',

@@ -969,7 +969,7 @@ describe('source review behavior', () => {
     expect(wrapper.find('[aria-label="Sections"]').exists()).toBe(pipelines);
   });
 
-  it('shows unavailable activity with retry instead of No collections yet', async () => {
+  it('shows unavailable runs with retry instead of No collections yet', async () => {
     const base = fixtureFetch();
     let failing = true;
     const fetch: typeof globalThis.fetch = (input, init) =>
@@ -981,13 +981,13 @@ describe('source review behavior', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
     });
     await flushPromises();
-    expect(wrapper.text()).toContain('Could not load activity');
+    expect(wrapper.text()).toContain('Could not load runs');
     expect(wrapper.text()).not.toContain('No collections yet');
     expect(wrapper.find('table[aria-label="Runs"]').exists()).toBe(false);
     failing = false;
-    await wrapper.get('button[aria-label="Refresh activity"]').trigger('click');
+    await wrapper.get('button[aria-label="Refresh runs"]').trigger('click');
     await flushPromises();
-    expect(wrapper.text()).not.toContain('Could not load activity');
+    expect(wrapper.text()).not.toContain('Could not load runs');
     expect(wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]').length).toBeGreaterThan(0);
   });
 });
@@ -1072,7 +1072,7 @@ describe('a source', () => {
       'Posts',
       'Processed',
       'Pipelines',
-      'Activity',
+      'Runs',
     ]);
     expect(wrapper.find('[data-source-strip] button[aria-label="Collect now"]').exists()).toBe(false);
   });
@@ -1701,7 +1701,7 @@ function runOf(id: string, status: RunModel['status'], completionReason?: string
   } as RunModel;
 }
 
-/** The fixture service with `runs` as the Fashion pipeline's runs; `pages` records each Activity page's query. */
+/** The fixture service with `runs` as the Fashion pipeline's runs; `pages` records each Runs page's query. */
 function fetchWithRuns(runs: RunModel[], pages: URLSearchParams[] = []) {
   const base = fixtureFetch();
   const fetch: typeof globalThis.fetch = (input, init) =>
@@ -1729,7 +1729,7 @@ const mixedRuns = [
 ];
 
 describe('runs that need attention', () => {
-  it('continues Activity past its first page with the server page token and the total it counts', async () => {
+  it('continues Runs past its first page with the server page token and the total it counts', async () => {
     const runs = Array.from({ length: 31 }, (_, index) => runOf(`run-${index}`, 'completed', 'exhausted'));
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
@@ -1748,7 +1748,7 @@ describe('runs that need attention', () => {
     expect(button(wrapper, 'Show older runs')).toBeUndefined();
   });
 
-  it('keeps the older Activity runs through a console refresh of the same source', async () => {
+  it('keeps the older runs through a console refresh of the same source', async () => {
     const runs = Array.from({ length: 31 }, (_, index) => runOf(`run-${index}`, 'completed', 'exhausted'));
     let session!: ScfdConsole;
     const wrapper = mountConsole({
@@ -1802,7 +1802,7 @@ describe('runs that need attention', () => {
     expect(healthValue(wrapper, 'Failed collections')).toBe('0');
   });
 
-  it('shows a stand-in on the Activity chips until the server counts land, then upserts a changed run', async () => {
+  it('shows a stand-in on the Runs chips until the server counts land, then upserts a changed run', async () => {
     const runs = [runOf('run-live', 'running'), ...mixedRuns];
     const pages: URLSearchParams[] = [];
     const served = fetchWithRuns(runs, pages);
@@ -1845,7 +1845,7 @@ describe('runs that need attention', () => {
     expect(wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]')).toHaveLength(8);
   });
 
-  it('keeps a page-limit run out of the Activity "Needs attention" chip and lists a failed run in it', async () => {
+  it('keeps a page-limit run out of the Runs "Needs attention" chip and lists a failed run in it', async () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
@@ -1871,7 +1871,7 @@ describe('runs that need attention', () => {
     expect(shown).not.toContain('page limit');
   });
 
-  it('counts the runs a chip matches against all of them in the Activity summary, and clears back to All', async () => {
+  it('counts the runs a chip matches against all of them in the Runs summary, and clears back to All', async () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },

@@ -5,7 +5,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { appFramePageKey, type AppFramePageContext } from '@wow-two-beta/fe/presentation/layout';
 import type { ScfdConsole, SourceTab } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SourceOverviewModel } from '../src/contracts';
-import SourceActivityTab from '../src/admin/scfdConsole/SourceActivityTab.vue';
+import SourceRunsTab from '../src/admin/scfdConsole/SourceRunsTab.vue';
 import SourcePanel from '../src/admin/scfdConsole/SourcePanel.vue';
 import SourcePostsTab from '../src/admin/scfdConsole/SourcePostsTab.vue';
 import SourceProcessedTab from '../src/admin/scfdConsole/SourceProcessedTab.vue';
@@ -78,7 +78,7 @@ async function mountPanel(tab: SourceTab, real?: 'processed', frame?: AppFramePa
     SourcePostsTab: true,
     SourceProcessedTab: real !== 'processed',
     SourcePipelinesTab: true,
-    SourceActivityTab: true,
+    SourceRunsTab: true,
     SourceSettingsTab: true,
   };
   const wrapper = mount(SourcePanel, {
@@ -242,7 +242,7 @@ describe('source tab filter bars', () => {
     expect(bar.element.parentElement!.firstElementChild).toBe(bar.element);
   });
 
-  it('pins the Activity total and filter chips as one bar at the top of the region', async () => {
+  it('pins the Runs total and filter chips as one bar at the top of the region', async () => {
     useSession({
       pipelines: ref([]),
       runsOf: () => [],
@@ -251,14 +251,14 @@ describe('source tab filter bars', () => {
       sectionParts: () => ({ name: 'Concerts', locale: 'ru' }),
       retryRuns: vi.fn(),
     });
-    const wrapper = mount(SourceActivityTab, { props: { source } });
+    const wrapper = mount(SourceRunsTab, { props: { source } });
     wrappers.push(wrapper);
     await flushPromises();
     // The chips' row scrolls sideways inside its own box; the bar that sticks holds it and the run total above it.
     const bar = wrapper.get('[aria-label="Filter runs"]').element.closest('[data-source-filter-bar]')!;
     expect(Array.from(bar.classList)).toEqual(expect.arrayContaining(FilterBarClasses));
     expect(bar.hasAttribute('data-source-filter-bar')).toBe(true);
-    const refresh = bar.querySelector('button[aria-label="Refresh activity"]')!;
+    const refresh = bar.querySelector('button[aria-label="Refresh runs"]')!;
     expect(refresh.textContent!.trim()).toBe('');
     // One strip on desktop: chips, then the count pill with the refresh inside, at the row's end.
     const strip = wrapper.get('[aria-label="Filter runs"]').element.parentElement!.parentElement!;

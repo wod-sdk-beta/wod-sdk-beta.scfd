@@ -55,7 +55,7 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table layout's 48px rows leave room for the
  * full 44px.
  */
-defineOptions({ name: 'SourceActivityTab' });
+defineOptions({ name: 'SourceRunsTab' });
 const props = defineProps<{
   source: SourceOverviewModel;
   /** The UTC day, `YYYY-MM-DD`, the runs are narrowed to; a malformed one is ignored. */
@@ -126,7 +126,7 @@ const loader = useLoadMore<RunModel, string, SourceRunCounts>({
     current.completionReason === next.completionReason &&
     current.needsAttention === next.needsAttention,
   onFailure: (failure, phase) =>
-    session.reportReadFailure(phase === 'next' ? 'Could not load older runs.' : 'Could not load activity.', failure),
+    session.reportReadFailure(phase === 'next' ? 'Could not load older runs.' : 'Could not load runs.', failure),
 });
 // `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
@@ -230,13 +230,13 @@ const countingRuns = computed(
             @clear="clearAll"
           >
             <template #actions>
-              <Tooltip content="Refresh activity">
+              <Tooltip content="Refresh runs">
                 <Button
                   variant="ghost"
                   tone="neutral"
                   size="sm"
                   shape="circle"
-                  aria-label="Refresh activity"
+                  aria-label="Refresh runs"
                   :is-disabled="refreshing"
                   :aria-busy="refreshing || undefined"
                   @click="refresh"
@@ -254,7 +254,7 @@ const countingRuns = computed(
       v-bind="loader.region.value"
       :empty-title="isFiltered ? 'No run matches' : 'No collections yet'"
       :empty-description="isFiltered ? undefined : 'They appear here as soon as one is queued.'"
-      unavailable-title="Could not load activity"
+      unavailable-title="Could not load runs"
       @retry="refresh"
     >
       <NewItemsButton
@@ -276,7 +276,7 @@ const countingRuns = computed(
             <tr class="border-b border-border text-left text-xs text-muted-foreground" aria-rowindex="1">
               <th class="w-[9rem] px-4 py-2.5 font-semibold">When</th>
               <th class="w-[24%] px-3 py-2.5 font-semibold">Section</th>
-              <th class="w-[5.5rem] px-3 py-2.5 font-semibold">Run</th>
+              <th class="w-[5.5rem] px-3 py-2.5 font-semibold">Stage</th>
               <th class="w-[7rem] px-3 py-2.5 font-semibold">Result</th>
               <th class="px-3 py-2.5 pe-5 font-semibold">What it found</th>
             </tr>

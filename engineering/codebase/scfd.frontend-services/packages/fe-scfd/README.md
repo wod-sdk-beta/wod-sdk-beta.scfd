@@ -13,7 +13,7 @@ screens a console composes.
   and shares it with page panels in the operator's words — source, group, section, collection, subscriber: `HomePanel`;
   `SourcesGallery` (groups as tiles, then each group's sources as cards or rows, with search and state filters,
   `SourceGroupsDialog` behind its Groups button); `SourcePanel` (a source's header card over its Overview, Posts,
-  Processed, Activity and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
+  Processed, Runs and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
   it; a post opens on its own page, `PostPanel`, with its images, facts and revisions); `EntitiesPanel` and
   `EntityPanel` (the entities posts are about, each with its years, runs and posts); `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
   `ContainerSwitch` and `ScfdConnectPanel` fill the host's frame and signed-out screen. Pass the same

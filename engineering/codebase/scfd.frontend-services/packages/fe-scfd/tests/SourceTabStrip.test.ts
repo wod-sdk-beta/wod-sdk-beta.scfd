@@ -78,7 +78,7 @@ const source = {
   sections: [],
 } as unknown as SourceOverviewModel;
 
-/** A source with all six tabs: Overview, Posts, Processed, Pipelines, Activity and Settings. */
+/** A source with all six tabs: Overview, Posts, Processed, Pipelines, Runs and Settings. */
 async function mountPanel(tab: SourceTab) {
   const session = {
     overviewState: ref('ready'),
@@ -102,7 +102,7 @@ async function mountPanel(tab: SourceTab) {
         SourcePostsTab: true,
         SourceProcessedTab: true,
         SourcePipelinesTab: true,
-        SourceActivityTab: true,
+        SourceRunsTab: true,
         SourceSettingsTab: true,
       },
     },
@@ -122,7 +122,7 @@ describe('source tab strip', () => {
       'Posts',
       'Processed',
       'Pipelines',
-      'Activity',
+      'Runs',
       'Settings',
     ]);
     const classes = wrapper.find('[role="tablist"]').classes();
@@ -191,8 +191,6 @@ describe('source tab strip', () => {
     const { wrapper } = await mountPanel('activity');
     const tabs = wrapper.findAll('[role="tab"]');
     expect(tabs.every((tab) => tab.element.tagName === 'BUTTON')).toBe(true);
-    expect(tabs.filter((tab) => tab.attributes('aria-selected') === 'true').map((tab) => tab.text())).toEqual([
-      'Activity',
-    ]);
+    expect(tabs.filter((tab) => tab.attributes('aria-selected') === 'true').map((tab) => tab.text())).toEqual(['Runs']);
   });
 });

@@ -85,7 +85,7 @@ export function inputRulesScript(mode: 'mouse' | 'touch'): string {
       }
     };
     // After a rewrite, lay \`main\` out from scratch. WebKit keeps the scrollable overflow it computed under the old
-    // media: \`main\` went on scrolling sideways (498 > 365 at 375 on Activity), though a fresh layout of the same styles
+    // media: \`main\` went on scrolling sideways (498 > 365 at 375 on Runs), though a fresh layout of the same styles
     // does not. Only \`main\`: a whole-page relayout also dropped the sideways filter row's 10px scrollbar, which the
     // \`touch\` run (real touch media) keeps, and moved 958 boxes on /sources. No device rewrites its media after load.
     window.__applyInputRules = () => {

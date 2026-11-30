@@ -19,7 +19,7 @@ import { OverviewWords, utcDayOf } from './SourceWords';
  * A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`, the SDK
  * grid with a card): a red day with a cross had a failed run, a green one ran cleanly, and the fill deepens with the
  * day's new posts (`SourceActivityCells`). Hovering or focusing a day shows its card, the date over one line per
- * figure; a click opens the Activity tab on that day. On a touch screen a tap shows the card, held open, and its Open
+ * figure; a click opens the Runs tab on that day. On a touch screen a tap shows the card, held open, and its Open
  * button opens the day the same way. The grid scrolls sideways inside the card on a narrow screen and opens on the
  * newest week; the key under it reads its fills from the SDK grid's own table.
  */
@@ -48,7 +48,7 @@ const gridLabel = computed(
 const steps = HeatmapCalendarGridFills.success.slice(1);
 const failedFill = HeatmapCalendarGridFills.danger[2];
 
-/** Opens the Activity tab on the chosen day. */
+/** Opens the Runs tab on the chosen day. */
 function open(date: ActivityDate | null) {
   if (date) session.navigation.value?.go({ kind: 'source', id: props.sourceId, tab: 'activity', day: date.toString() });
 }

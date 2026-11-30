@@ -9,7 +9,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wow-two-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
   version; `check:package` enforces it and fails when one of the three exports is missing.
 - `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its
-  Overview, Posts, Processed, Pipelines, Activity and Settings tabs; Pipelines; Entities and one entity; Subscribers;
+  Overview, Posts, Processed, Pipelines, Runs and Settings tabs; Pipelines; Entities and one entity; Subscribers;
   Access) inside the fe sdk `AppFrame`. Posts shows the original post. The post page (`/sources/{id}/posts/{postId}`)
   sets the photos and a listing's fact panels (property, building and finish, one per feature group) in a main column
   beside a 22rem side column (offer, place, capture, revisions); its header links the processed post when one exists,
@@ -25,12 +25,12 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   lane, tenant, container or scope names. It takes
   `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
-- The console counts a run as needing attention -- Home's failed count, Activity's "Needs attention" chip -- when it
+- The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `page_limit` or `item_limit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
 - The Overview's activity grid (`SourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
   else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
-  toneless day draws empty). A day opens Activity at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
+  toneless day draws empty). A day opens Runs at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
 - Routes live in `src/bootstrap/router/Routes.ts` on the fe sdk router (`createAppRouter`, `lazyPage`); a new hosted
   page is one route there, its path a constant in `fe-scfd/contracts`, its props decoded from the route.

@@ -5,7 +5,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { appFramePageKey, type AppFramePageContext } from '@wow-two-beta/fe/presentation/layout';
 import type { ScfdConsole, SourceTab } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SourceOverviewModel } from '../src/contracts';
-import SourceActivityTab from '../src/admin/scfdConsole/SourceActivityTab.vue';
+import SourceRunsTab from '../src/admin/scfdConsole/SourceRunsTab.vue';
 import SourcePanel from '../src/admin/scfdConsole/SourcePanel.vue';
 
 /*
@@ -128,7 +128,7 @@ async function mountPanel(tab: SourceTab, device: Device) {
         SourceHeader: true,
         SourceOverviewTab: true,
         SourcePipelinesTab: true,
-        SourceActivityTab: true,
+        SourceRunsTab: true,
         SourceSettingsTab: true,
       },
       provide: { [appFramePageKey as symbol]: frameOf(device) },
@@ -211,9 +211,9 @@ describe('the sticky stack spacing', () => {
     expect(paddingTop(bar, device)).toBe(paddingBottom(bar, device));
   });
 
-  it('keeps the Activity filter bar’s 12px below it at rest, as on Posts', async () => {
+  it('keeps the Runs filter bar’s 12px below it at rest, as on Posts', async () => {
     useSession();
-    const wrapper = mount(SourceActivityTab, { props: { source } });
+    const wrapper = mount(SourceRunsTab, { props: { source } });
     wrappers.push(wrapper);
     await flushPromises();
     const bar = wrapper.get('[data-source-filter-bar]').element;

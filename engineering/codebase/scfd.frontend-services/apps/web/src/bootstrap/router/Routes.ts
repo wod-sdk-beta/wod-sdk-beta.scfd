@@ -10,7 +10,7 @@ function groupOfHash(route: RouteLocationNormalizedLoaded) {
   return match ? decodeURIComponent(match[1]!) : undefined;
 }
 
-/** One source's page on a tab: its own path, its props from the route; Activity takes its `?day=` too. @internal */
+/** One source's page on a tab: its own path, its props from the route; Runs takes its `?day=` too. @internal */
 function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
   return {
     path,
@@ -105,7 +105,7 @@ export const routes: RouteConfig = [
           (route) => ({ sourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/activity', 'source-activity', 'Activity', 'activity'),
+      sourceTab('sources/:id/runs', 'source-activity', 'Runs', 'activity'),
       sourceTab('sources/:id/pipelines', 'source-pipelines', 'Pipelines', 'pipelines'),
       {
         path: 'sources/:id/pipelines/:runId',

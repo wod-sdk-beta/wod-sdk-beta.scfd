@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import SourceActivityGrid from '../src/admin/scfdConsole/SourceActivityGrid.vue';
-import SourceActivityTab from '../src/admin/scfdConsole/SourceActivityTab.vue';
+import SourceRunsTab from '../src/admin/scfdConsole/SourceRunsTab.vue';
 import type { SourceOverviewModel, SourceRunPage, SourceRunQuery, SourceSummaryModel } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -53,7 +53,7 @@ describe('the Overview’s activity grid', () => {
   /** The grid on its own, as the Overview places it with the summary it read. */
   async function mountOverview() {
     const go = vi.fn();
-    session = { navigation: ref({ href: () => '/sources/anons/activity', go }) } as unknown as ScfdConsole;
+    session = { navigation: ref({ href: () => '/sources/anons/runs', go }) } as unknown as ScfdConsole;
     const wrapper = mount(SourceActivityGrid, {
       props: { sourceId: 'anons', summary, state: 'ready', now },
       attachTo: document.body,
@@ -79,7 +79,7 @@ describe('the Overview’s activity grid', () => {
     expect(grid.get('[data-activity-totals]').text()).toBe('53 weeks · 20 runs · 1 failed · 44 new posts');
   });
 
-  it('opens the Activity tab on the chosen day', async () => {
+  it('opens the Runs tab on the chosen day', async () => {
     const { wrapper, go } = await mountOverview();
     await wrapper.get('[data-overview-panel="activity"] [data-date="2026-11-27"]').trigger('click');
     expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-27' });
@@ -148,8 +148,8 @@ describe('the Overview’s activity grid', () => {
   });
 });
 
-describe('the Activity tab on one day', () => {
-  async function mountActivity(day?: string) {
+describe('the Runs tab on one day', () => {
+  async function mountRuns(day?: string) {
     const go = vi.fn();
     const page: SourceRunPage = {
       items: [],
@@ -170,14 +170,14 @@ describe('the Activity tab on one day', () => {
       reportReadFailure: vi.fn(),
       localWorkerEnabled: ref(true),
     } as unknown as ScfdConsole;
-    const wrapper = mount(SourceActivityTab, { props: { source, ...(day ? { day } : {}) }, attachTo: document.body });
+    const wrapper = mount(SourceRunsTab, { props: { source, ...(day ? { day } : {}) }, attachTo: document.body });
     wrappers.push(wrapper);
     await flushPromises();
     return { wrapper, go, listSourceRuns };
   }
 
   it('reads the runs that finished on the day, beside the chips, and shows the day as a removable tag', async () => {
-    const { wrapper, go, listSourceRuns } = await mountActivity('2026-11-20');
+    const { wrapper, go, listSourceRuns } = await mountRuns('2026-11-20');
     expect(listSourceRuns.mock.calls[0]![1]).toMatchObject({
       from: '2026-11-20T00:00:00Z',
       to: '2026-11-21T00:00:00Z',
@@ -202,7 +202,7 @@ describe('the Activity tab on one day', () => {
 
   it('reads every day without one, and ignores a malformed day', async () => {
     for (const day of [undefined, '2026-02-30']) {
-      const { wrapper, listSourceRuns } = await mountActivity(day);
+      const { wrapper, listSourceRuns } = await mountRuns(day);
       expect(listSourceRuns.mock.calls[0]![1]).not.toHaveProperty('from');
       expect(wrapper.find('[data-activity-day]').exists()).toBe(false);
     }

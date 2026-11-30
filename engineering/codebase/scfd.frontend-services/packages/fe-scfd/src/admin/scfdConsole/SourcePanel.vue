@@ -11,7 +11,7 @@ import {
 } from '@wow-two-beta/fe/presentation/display';
 import { LockedHeadLayout } from '@wow-two-beta/fe/presentation/layout';
 import ConsoleLink from './ConsoleLink.vue';
-import SourceActivityTab from './SourceActivityTab.vue';
+import SourceRunsTab from './SourceRunsTab.vue';
 import SourceHeader from './SourceHeader.vue';
 import SourceOverviewTab from './SourceOverviewTab.vue';
 import SourcePipelinesTab from './SourcePipelinesTab.vue';
@@ -35,7 +35,7 @@ import type { GalleryView } from './SourceWords';
 
 /**
  * One source on its own page, as Wheelhouse opens a product: the header card over its tabs — Overview, Posts (what the
- * source gave), Processed (what the AI made of it, on a client that reads it), Activity and, for operators, Settings.
+ * source gave), Processed (what the AI made of it, on a client that reads it), Runs and, for operators, Settings.
  * A tab's label carries no count: each tab counts in its own filter row, in its filter summary. Each tab is its own
  * place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router. The strip scrolls sideways on a
  * narrow screen: it brings the open tab into view by moving its own scroll position, never the page's, and fades the
@@ -52,7 +52,7 @@ const props = withDefaults(
     sourceId: string;
     tab?: SourceTab;
     view?: GalleryView;
-    /** The UTC day, `YYYY-MM-DD`, the Activity tab narrows its runs to. */
+    /** The UTC day, `YYYY-MM-DD`, the Runs tab narrows its runs to. */
     day?: string;
   }>(),
   { tab: 'overview', view: 'rows', day: undefined },
@@ -74,7 +74,7 @@ const tabs = computed(() => [
   ...(source.value?.family === 'instagram' || session.client.value?.pipelineStages
     ? [{ value: 'pipelines' as const, label: 'Pipelines' }]
     : []),
-  { value: 'activity' as const, label: 'Activity' },
+  { value: 'activity' as const, label: 'Runs' },
   ...(canSet.value ? [{ value: 'settings' as const, label: 'Settings' }] : []),
 ]);
 
@@ -99,7 +99,7 @@ function revealOpenTab() {
 }
 watch([listElement, () => props.tab, tabKeys], revealOpenTab, { flush: 'post', immediate: true });
 // Centre it again when the strip changes width (a turned phone, a scrollbar coming or going): the offset set at mount
-// was measured against the old width, and an end tab such as Activity was left up to that change off its place.
+// was measured against the old width, and an end tab such as Runs was left up to that change off its place.
 useResizeObserver(listElement, revealOpenTab);
 
 /**
@@ -175,7 +175,7 @@ function choose(value: string) {
         <SourcePostsTab v-else-if="props.tab === 'posts'" :source="source" :view="props.view" />
         <SourceProcessedTab v-else-if="props.tab === 'processed'" :source="source" />
         <SourcePipelinesTab v-else-if="props.tab === 'pipelines'" :source="source" />
-        <SourceActivityTab v-else-if="props.tab === 'activity'" :source="source" :day="props.day" />
+        <SourceRunsTab v-else-if="props.tab === 'activity'" :source="source" :day="props.day" />
         <SourceSettingsTab v-else-if="props.tab === 'settings' && canSet" :source="source" />
         <div v-else class="rounded-2xl border border-border bg-card p-2">
           <EmptyState

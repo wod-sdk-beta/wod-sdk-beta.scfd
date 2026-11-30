@@ -55,7 +55,10 @@ export interface ActionOptions {
   readonly quiet?: boolean;
 }
 
-/** The tabs of a source's page, each its own place: Posts shows what the source gave, Processed what the AI made of it. */
+/**
+ * The tabs of a source's page, each its own place: Posts shows what the source gave, Processed what the AI made of it.
+ * `'activity'` is the Runs tab: its key and route name keep the old word, its label and address say Runs.
+ */
 export type SourceTab = 'overview' | 'posts' | 'processed' | 'pipelines' | 'activity' | 'settings';
 
 /** The views of one pipeline or stage. */
@@ -75,7 +78,7 @@ export type ConsolePlace =
       /** A processed post's page: what the AI passes made of the post; `post` opens the captured post itself. */
       readonly processed?: string;
       readonly run?: string;
-      /** The Activity tab narrowed to one UTC day, `YYYY-MM-DD` (`?day=`); other tabs ignore it. */
+      /** The Runs tab narrowed to one UTC day, `YYYY-MM-DD` (`?day=`); other tabs ignore it. */
       readonly day?: string;
     }
   | { readonly kind: 'pipelines' }

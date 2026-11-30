@@ -81,7 +81,7 @@ async function fixture(legacy = false) {
 }
 
 describe('source session recovery and master control', () => {
-  it('retains successful list and activity snapshots during failures and recovers on retry', async () => {
+  it('retains successful list and runs snapshots during failures and recovers on retry', async () => {
     const { session, fail } = await fixture();
     fail.add('/api/sources');
     fail.add('/api/sources/overview');

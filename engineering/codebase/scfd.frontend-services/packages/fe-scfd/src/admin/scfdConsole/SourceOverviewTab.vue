@@ -20,7 +20,7 @@ import { AttentionTabWords, attentionAgeOf, dateTimeOf, OverviewWords, SeverityW
  * and stacked below that, Attention first. Attention lists only the problems that need action, each with the tab that
  * owns it: the source-wide ones first, then one group per section under its name, worst first; or one muted line when
  * nothing needs attention. Categories turns each section's collecting on or off (`SourceCategoriesPanel`). Activity, full
- * width below the row, draws the summary's days as a day grid; a day opens the Activity tab on it
+ * width below the row, draws the summary's days as a day grid; a day opens the Runs tab on it
  * (`SourceActivityGrid`). Each section's stages now and next live on the Pipelines tab. The summary is read only while
  * this tab is open, and again whenever a section's last run changes.
  */
