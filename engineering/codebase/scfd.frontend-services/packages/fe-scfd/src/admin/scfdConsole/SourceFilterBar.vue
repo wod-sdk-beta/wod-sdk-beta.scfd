@@ -206,6 +206,9 @@ function clearAll() {
               <FilterSummaryFiltersButton />
             </CollapsibleGroupTrigger>
           </template>
+          <template v-if="$slots['summary-actions']" #actions>
+            <slot name="summary-actions"></slot>
+          </template>
         </FilterSummary>
       </div>
     </div>

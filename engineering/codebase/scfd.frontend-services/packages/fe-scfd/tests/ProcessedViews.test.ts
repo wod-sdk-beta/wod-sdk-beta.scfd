@@ -673,7 +673,10 @@ describe('processed tab', () => {
     expect(query).toHaveBeenLastCalledWith('afisha', firstRead, expect.any(AbortSignal));
     expect(titles(wrapper)).toEqual(['Untitled processed post', runway.tags.about]);
 
-    await button(wrapper, 'Refresh processed')!.trigger('click');
+    const refresh = wrapper.get('[data-filter-summary] button[aria-label="Refresh processed"]');
+    expect(wrapper.findAll('button').some((item) => item.text() === 'Refresh processed')).toBe(false);
+    expect(refresh.text()).toBe('');
+    await refresh.trigger('click');
     await flushPromises();
     expect(query).toHaveBeenCalledTimes(3);
     expect(titles(wrapper)).toHaveLength(3);

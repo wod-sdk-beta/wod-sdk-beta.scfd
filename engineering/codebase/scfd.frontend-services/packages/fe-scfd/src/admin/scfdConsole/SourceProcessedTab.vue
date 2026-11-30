@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { RefreshCw } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { cursorPaging, LoadMoreState, useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
 import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { Grid } from '@wow-two-beta/fe/presentation/layout';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type {
   SourceOverviewModel,
   SourcePostFilters,
@@ -123,10 +126,21 @@ const counting = computed(
         search-label="Search processed posts"
         label="Filter processed posts"
       >
-        <template #actions>
-          <Button variant="outline" class="min-h-9 rounded-full" :is-loading="refreshing" @click="refresh">
-            Refresh processed
-          </Button>
+        <template #summary-actions>
+          <Tooltip content="Refresh processed">
+            <Button
+              variant="ghost"
+              tone="neutral"
+              size="sm"
+              shape="circle"
+              aria-label="Refresh processed"
+              :is-disabled="refreshing"
+              :aria-busy="refreshing || undefined"
+              @click="refresh"
+            >
+              <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
+            </Button>
+          </Tooltip>
         </template>
       </SourceFilterBar>
     </div>

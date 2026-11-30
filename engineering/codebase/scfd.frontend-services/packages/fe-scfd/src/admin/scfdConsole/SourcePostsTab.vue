@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useTemplateRef } from 'vue';
-import { House, ImageOff, MapPin } from 'lucide-vue-next';
+import { House, ImageOff, MapPin, RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { resolveElement } from '@wow-two-beta/fe/foundation/dom';
 import { LoadMoreState } from '@wow-two-beta/fe/foundation/virtualization';
@@ -169,10 +169,21 @@ function sectionOf(post: SourcePostModel) {
         :total="page?.total ?? sourceTotal"
         :is-counting="counting"
       >
-        <template #actions>
-          <Button variant="outline" class="min-h-9 rounded-full" :is-loading="refreshing" @click="refresh">
-            Refresh posts
-          </Button>
+        <template #summary-actions>
+          <Tooltip content="Refresh posts">
+            <Button
+              variant="ghost"
+              tone="neutral"
+              size="sm"
+              shape="circle"
+              aria-label="Refresh posts"
+              :is-disabled="refreshing"
+              :aria-busy="refreshing || undefined"
+              @click="refresh"
+            >
+              <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
+            </Button>
+          </Tooltip>
         </template>
       </SourceFilterBar>
     </div>
