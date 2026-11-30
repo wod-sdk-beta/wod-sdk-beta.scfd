@@ -123,7 +123,7 @@ export const eventKindIcons = {
   ]),
 } as const;
 
-/** Finds the glyph for a classified event kind or extracted event format. */
+/** Finds the glyph for an extracted event format. */
 export function eventKindIconOf(value?: string) {
   return value && Object.hasOwn(eventKindIcons, value)
     ? eventKindIcons[value as keyof typeof eventKindIcons]

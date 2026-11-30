@@ -17,8 +17,9 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   shows the model's fields and AI brand mark. Event dates and stated event languages sit in the extraction summary. The AI brand mark
   (`@wow-two-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
   latency, tokens and prompt version.
-  The processed post page (`/sources/{id}/processed/{postId}`) centers the full photo and shows the original title,
-  classification, tags, extraction evidence and AI passes. The Posts and Processed tab labels carry the source's totals
+  The processed post page (`/sources/{id}/processed/{postId}`) puts the original title and the post's dates above the
+  page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
+  and links sit in a side column. The Posts and Processed tab labels carry the source's totals
   (`Posts 88`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or filter
   narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, collection and subscriber, never pipeline, host
   lane, tenant, container or scope names. It takes

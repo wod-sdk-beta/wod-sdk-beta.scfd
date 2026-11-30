@@ -1087,7 +1087,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Reads one processed post in full: its tags, verdict, extraction with quotes, and each AI pass. */
+  /** Reads one processed post in full: its tags, extraction with quotes, and each AI pass. */
   function readSourceProcessedPost(
     sourceId: string,
     postId: string,

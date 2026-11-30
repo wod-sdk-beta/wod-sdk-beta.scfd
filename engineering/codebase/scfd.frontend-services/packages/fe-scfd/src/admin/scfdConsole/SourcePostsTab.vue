@@ -49,7 +49,7 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * and failed images show an unavailable-image icon. The grid shares its card width with the Processed tab. The pool
  * keeps posts of every kind; a subscriber receives only its matches. A post opens on its own page, with its facts and
  * revisions — revisions never show in the list. This is the raw view: only what the source gave and its reader mapped,
- * no AI tag, verdict or extraction; those show on the Processed tab. Pages load through `useLoadMore`: `Show more` once,
+ * no AI tag or extraction; those show on the Processed tab. Pages load through `useLoadMore`: `Show more` once,
  * then by scroll, which stays automatic across a filter, sort or search change. A new or finished collection, tab focus
  * and a return to the tab refresh the head; new posts wait behind the `N new` pill while the reader is away from the top.
  *

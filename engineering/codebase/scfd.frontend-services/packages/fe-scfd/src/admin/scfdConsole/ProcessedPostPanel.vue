@@ -8,26 +8,21 @@ import type { SourcePostModel, SourceProcessedPostDetailsModel } from '../../con
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
 import CollectionPill from './CollectionPill.vue';
+import PillIcon from './PillIcon.vue';
+import PostCardDates from './PostCardDates.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
-import {
-  certaintyTone,
-  entityTypeWords,
-  extractionRows,
-  tagFlagLabel,
-  VerdictWords,
-  verdictTone,
-} from './ProcessedWords';
+import { certaintyTone, entityTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
+import { languageName } from './SourceSections';
 import { webUrlOf } from './SourceWords';
 
 /**
- * One post as the AI passes read it, in full: the photo gallery, then the classification with
- * its verdict, reason and confidence; every tag; the extraction with each field's value, how sure the answer is, its
- * quotes from the post and its unsure flags; each processing pass with its final call and earlier attempts; and the
- * links to the captured post and the original. The verdict, the tags and the links sit in a side column beside the
- * post on a wide page and below its header on a narrow one. A section the post has no data for does not show. The
- * card in the Processed tab opens this page.
+ * One post as the AI passes read it, in full: the title with its dates above the page; the photo gallery; every tag;
+ * the extraction with each field's value, how sure the answer is, its quotes from the post and its unsure flags; each
+ * processing pass with its final call and earlier attempts; and the links to the captured post and the original. The
+ * tags and the links sit in a side column beside the post on a wide page and below its header on a narrow one. A
+ * section the post has no data for does not show. The card in the Processed tab opens this page.
  */
 defineOptions({ name: 'ProcessedPostPanel' });
 const props = defineProps<{ sourceId: string; postId: string }>();
@@ -75,13 +70,7 @@ const imageUrls = computed(() =>
       : undefined,
 );
 const tags = computed(() => post.value?.tags);
-const classification = computed(() => post.value?.classification);
 const extraction = computed(() => post.value?.extraction);
-const classificationKindIcon = computed(() => {
-  const isEvent =
-    tags.value?.entityType === 'event' || post.value?.kind === 'event' || extraction.value?.useCase === 'extract-event';
-  return isEvent ? eventKindIconOf(classification.value?.kind) : undefined;
-});
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
 const primary = computed(() => tags.value?.domains.find((domain) => domain.primary));
 const otherDomains = computed(() => tags.value?.domains.filter((domain) => !domain.primary) ?? []);
@@ -91,7 +80,15 @@ const extracted = computed(() =>
 const extractionLabel = computed(() =>
   extraction.value?.useCase === 'extract-listing' ? 'Listing extraction' : 'Event extraction',
 );
-const original = computed(() => (post.value?.state === 'gone' ? undefined : webUrlOf(post.value?.url)));
+const removed = computed(() => post.value?.state === 'gone');
+const original = computed(() => (removed.value ? undefined : webUrlOf(post.value?.url)));
+/** The English title the tagging pass wrote, unless it only repeats the post's own title. */
+const titleEn = computed(() =>
+  tags.value?.titleEn && tags.value.titleEn.trim().toLowerCase() !== post.value?.title.trim().toLowerCase()
+    ? tags.value.titleEn
+    : undefined,
+);
+const postLanguage = computed(() => (post.value?.language !== 'und' ? post.value?.language : undefined));
 
 const SectionClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const TermClass = 'text-xs text-muted-foreground';
@@ -118,6 +115,33 @@ const LinkClass =
       </svg>
       Processed posts of {{ source?.name ?? 'the source' }}
     </ConsoleLink>
+
+    <header
+      v-if="post && tags"
+      class="flex flex-wrap items-start justify-between gap-4"
+      v-bind="{ 'data-post-title': '' }"
+    >
+      <div class="flex min-w-0 grow basis-64 flex-col gap-3">
+        <div class="grid min-w-0 gap-0.5">
+          <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ post.title }}</h1>
+          <p v-if="titleEn" class="text-sm text-muted-foreground">{{ titleEn }}</p>
+        </div>
+        <div
+          class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          v-bind="{ 'data-post-metadata': '' }"
+        >
+          <PostCardDates :posted-at="post.postedAt" :collected-at="post.firstSeenAt" tone="outline" />
+          <span v-if="postLanguage" class="inline-flex items-center gap-1" v-bind="{ 'data-post-language': '' }">
+            <PillIcon name="language" />
+            Post language · {{ languageName(postLanguage) }}
+          </span>
+          <CollectionPill v-if="removed" tone="outline" v-bind="{ 'data-post-removed': '' }">
+            <template #icon><PillIcon name="deleted" /></template>
+            removed
+          </CollectionPill>
+        </div>
+      </div>
+    </header>
 
     <p v-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Reading the processed post…</p>
     <div v-else-if="state === 'unavailable'" class="rounded-2xl border border-border bg-card p-2">
@@ -152,41 +176,6 @@ const LinkClass =
         class="grid min-w-0 items-start gap-5 @2xl:grid-cols-2 @5xl:col-start-2 @5xl:row-span-2 @5xl:row-start-1 @5xl:grid-cols-1"
         v-bind="{ 'data-processed-side': '' }"
       >
-        <section v-if="classification" aria-label="Classification" :class="SectionClass">
-          <h2 class="text-lg font-semibold">Classification</h2>
-          <dl class="mt-3 grid gap-3 text-sm">
-            <div>
-              <dt :class="TermClass">Verdict</dt>
-              <dd class="mt-1">
-                <CollectionPill :tone="verdictTone(classification.verdict)">
-                  {{ VerdictWords[classification.verdict] }}
-                </CollectionPill>
-              </dd>
-            </div>
-            <div v-if="classification.reason">
-              <dt :class="TermClass">Reason</dt>
-              <dd class="mt-0.5 break-words">{{ classification.reason }}</dd>
-            </div>
-            <div class="flex flex-wrap gap-x-8 gap-y-3">
-              <div v-if="typeof classification.confidence === 'number'">
-                <dt :class="TermClass">Confidence</dt>
-                <dd class="mt-0.5 font-medium">{{ Math.round(classification.confidence * 100) }}%</dd>
-              </div>
-              <div v-if="classification.kind">
-                <dt :class="TermClass">Kind</dt>
-                <dd class="mt-0.5 flex items-center gap-1.5 font-medium">
-                  <Icon v-if="classificationKindIcon" :icon="classificationKindIcon" :size="13" class="shrink-0" />
-                  {{ classification.kind }}
-                </dd>
-              </div>
-            </div>
-            <div>
-              <dt :class="TermClass">Classifier</dt>
-              <dd class="mt-0.5 font-mono text-xs break-all">{{ classification.classifier }}</dd>
-            </div>
-          </dl>
-        </section>
-
         <section aria-label="Tags" :class="SectionClass">
           <h2 class="text-lg font-semibold">Tags</h2>
           <p v-if="tags.status !== 'done'" class="mt-3 text-sm text-destructive" role="status">

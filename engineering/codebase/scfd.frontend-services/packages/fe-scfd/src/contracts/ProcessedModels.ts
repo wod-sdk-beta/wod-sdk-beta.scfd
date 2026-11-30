@@ -1,21 +1,8 @@
 import type { ListingSpaceSummary } from './ListingModels';
 import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
 
-/** Mirrors `ClassificationVerdict`: a classification step's relevance verdict on a post. */
-export type ClassificationVerdict = 'relevant' | 'irrelevant' | 'uncertain';
-
 /** The entity types a `post-tags` answer names. */
 export type ProcessedEntityType = 'event' | 'listing' | 'none' | 'unsure';
-
-/** Mirrors `PostClassification`: the verdict a post carries, as subscribers receive it. */
-export interface PostClassificationModel {
-  readonly classifier: string;
-  readonly verdict: ClassificationVerdict;
-  readonly confidence?: number;
-  readonly reason?: string;
-  /** The post's kind in the subscriber's taxonomy, such as `runway`. */
-  readonly kind?: string;
-}
 
 /** Mirrors `ProcessedAnswerModel`: who answered, with which prompt, at what cost, how fast and with how many tokens. */
 export interface ProcessedAnswerModel {
@@ -160,7 +147,6 @@ export interface SourceProcessedPostModel {
   /** The post's first image, using the private stored copy when available; omitted when it has none. */
   readonly imageUrl?: string;
   readonly tags: ProcessedTagsModel;
-  readonly classification?: PostClassificationModel;
   readonly extraction?: ProcessedExtractionModel;
 }
 
@@ -223,7 +209,7 @@ export interface ProcessedAttemptModel {
 
 /** Mirrors `SourceProcessedPostDetailsModel`: one processed post opened in full, from `GET api/sources/{id}/processed/{postId}`. */
 export interface SourceProcessedPostDetailsModel {
-  /** The post exactly as the processed list reads it: every tag, the verdict with its reason, the unsure flags. */
+  /** The post exactly as the processed list reads it: every tag, the unsure flags. */
   readonly post: SourceProcessedPostModel;
   /** The quotes behind the extraction's fields; empty without an extraction. */
   readonly evidence: readonly ProcessedEvidenceModel[];

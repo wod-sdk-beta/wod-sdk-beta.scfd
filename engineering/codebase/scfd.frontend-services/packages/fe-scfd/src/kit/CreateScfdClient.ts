@@ -184,7 +184,7 @@ export interface ScfdClient extends RegistryClient {
     query: SourceProcessedQuery,
     signal?: AbortSignal,
   ): Promise<Result<SourceProcessedPage, ApiFailure>>;
-  /** Reads one processed post in full: its tags, verdict and extraction, the quotes behind the extracted fields and each AI pass. */
+  /** Reads one processed post in full: its tags and extraction, the quotes behind the extracted fields and each AI pass. */
   getSourceProcessedPost?(
     sourceId: string,
     postId: string,

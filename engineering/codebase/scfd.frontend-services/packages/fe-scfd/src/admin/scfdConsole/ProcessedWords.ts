@@ -1,6 +1,5 @@
 import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
 import type {
-  ClassificationVerdict,
   ProcessedAnswerModel,
   ProcessedEventSummary,
   ProcessedEvidenceModel,
@@ -121,20 +120,6 @@ export function cardAnswer(tags: ProcessedTagsModel, extraction?: ProcessedExtra
   if (tags.answer.provider || tags.answer.model) return tags.answer;
   const extracted = extraction?.answer;
   return extracted?.provider || extracted?.model ? extracted : tags.answer;
-}
-
-/** The words of a verdict. */
-export const VerdictWords: Record<ClassificationVerdict, string> = {
-  relevant: 'relevant',
-  irrelevant: 'irrelevant',
-  uncertain: 'uncertain',
-};
-
-/** The tone of a verdict's pill. */
-export function verdictTone(verdict: ClassificationVerdict): PillTone {
-  if (verdict === 'relevant') return 'success';
-  if (verdict === 'uncertain') return 'warning';
-  return 'neutral';
 }
 
 /** The words of a tags answer's entity type. */

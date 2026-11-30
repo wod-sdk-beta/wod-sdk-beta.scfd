@@ -67,13 +67,6 @@ const runway: SourceProcessedPostModel = {
       answeredAt: Answered,
     },
   },
-  classification: {
-    classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-    verdict: 'relevant',
-    confidence: 0.94,
-    reason: 'event under style-fashion',
-    kind: 'runway',
-  },
   extraction: {
     useCase: 'extract-event',
     status: 'done',
@@ -118,7 +111,7 @@ const runwayDetails: SourceProcessedPostDetailsModel = {
   ],
 };
 
-/** A post the AI tagged as no entity: no verdict, no extraction, no url and no pass past the tags. */
+/** A post the AI tagged as no entity: no extraction, no url and no pass past the tags. */
 const bare: SourceProcessedPostDetailsModel = {
   post: {
     postId: 'essay',
@@ -173,23 +166,19 @@ describe('processed post page', () => {
 
     expect(read).toHaveBeenCalledWith('afisha', 'runway', expect.any(AbortSignal));
     expect(wrapper.text()).not.toContain('Reading the processed post…');
-    expect(sectionNames(wrapper)).toEqual([
-      'Photos',
-      'Classification',
-      'Tags',
-      'Links',
-      'Event extraction',
-      'Processing passes',
-    ]);
-    const header = wrapper.get('header');
-    expect(header.get('h1').text()).toBe(runway.title);
+    expect(sectionNames(wrapper)).toEqual(['Photos', 'Tags', 'Links', 'Event extraction', 'Processing passes']);
+    expect(wrapper.findAll('[data-processed-side] section').map((section) => section.attributes('aria-label'))).toEqual(
+      ['Tags', 'Links'],
+    );
+    const header = wrapper.get('[aria-label="Post header"] header');
+    expect(header.find('h1').exists()).toBe(false);
     expect(header.find('a[data-to]').exists()).toBe(false);
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
     expect(header.get('img').classes()).toContain('object-contain');
     expect(header.getComponent(PhotoGallery).props('fixedHeight')).toBe(true);
     expect(header.get('ul[aria-label="Entity type and processing method"]').text()).toBe('event');
-    expect(header.get('p').text()).toBe('Fashion show: The Fashion Show Line 2026');
-    expect(header.get('[data-post-language]').text()).toBe('Post language · Russian');
+    expect(header.find('p').exists()).toBe(false);
+    expect(header.find('[data-post-metadata]').exists()).toBe(false);
     expect(header.get('a[target="_blank"]').attributes('href')).toBe('https://www.afisha.uz/ru/fashion/1');
     expect(header.get('[data-provider-pill]').attributes('aria-label')).toBe('Claude Haiku 5.5');
     expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(false);
@@ -202,6 +191,52 @@ describe('processed post page', () => {
     expect(wrapper.get('a[data-to]').text()).toContain('Processed posts of Afisha.uz');
   });
 
+  it('puts the title, its English line and the post dates above the page, ahead of the photo frame and the grid', async () => {
+    const { wrapper } = open(runwayDetails);
+    await flushPromises();
+
+    const title = wrapper.get('header[data-post-title]');
+    expect(title.get('h1').text()).toBe(runway.title);
+    expect(title.get('h1').classes()).toEqual(
+      expect.arrayContaining(['text-2xl', 'font-semibold', 'tracking-tight', 'wrap-anywhere']),
+    );
+    expect(title.get('p').text()).toBe('Fashion show: The Fashion Show Line 2026');
+    const metadata = title.get('[data-post-metadata]');
+    expect(metadata.findAll('[data-post-age]').map((age) => age.attributes('data-post-age'))).toEqual(['collected']);
+    expect(metadata.get('[data-post-language]').text()).toBe('Post language · Russian');
+    expect(metadata.find('[data-post-removed]').exists()).toBe(false);
+
+    const frame = wrapper.get('[aria-label="Post header"]');
+    expect(title.element.compareDocumentPosition(frame.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(frame.element.parentElement!.contains(title.element)).toBe(false);
+    expect(wrapper.findAll('h1')).toHaveLength(1);
+  });
+
+  it('marks a removed post beside its dates under the title and leaves out an English line that repeats it', async () => {
+    const { wrapper } = open({
+      ...runwayDetails,
+      post: {
+        ...runway,
+        state: 'gone',
+        postedAt: new Date(Date.now() - 16 * 60 * 60_000).toISOString(),
+        language: 'und',
+        tags: { ...runway.tags, titleEn: runway.title.toUpperCase() },
+      },
+    });
+    await flushPromises();
+
+    const title = wrapper.get('header[data-post-title]');
+    expect(title.find('p').exists()).toBe(false);
+    const metadata = title.get('[data-post-metadata]');
+    expect(metadata.findAll('[data-post-age]').map((age) => age.attributes('data-post-age'))).toEqual([
+      'posted',
+      'collected',
+    ]);
+    expect(metadata.find('[data-post-language]').exists()).toBe(false);
+    expect(metadata.get('[data-post-removed]').text()).toBe('removed');
+    expect(wrapper.get('[aria-label="Post header"]').find('[data-post-removed]').exists()).toBe(false);
+  });
+
   it('uses every image from the captured post in its original order', async () => {
     const images = Array.from({ length: 6 }, (_, index) => `https://www.afisha.uz/media/runway-${index + 1}.jpg`);
     const { wrapper, photos } = open(runwayDetails, images);
@@ -211,17 +246,6 @@ describe('processed post page', () => {
     const gallery = wrapper.get('[data-post-images="6"]');
     expect(gallery.findAll('img').map((image) => image.attributes('src'))).toEqual(images.slice(0, 5));
     expect(gallery.get('button[aria-label="View all 6 photos"]').text()).toBe('+1');
-  });
-
-  it('shows the classification: the verdict, its reason, confidence and classifier', async () => {
-    const { wrapper } = open(runwayDetails);
-    await flushPromises();
-    const section = wrapper.get('[aria-label="Classification"]');
-    expect(section.text()).toContain('relevant');
-    expect(section.text()).toContain('event under style-fashion');
-    expect(section.text()).toContain('94%');
-    expect(section.text()).toContain('runway');
-    expect(section.text()).toContain('model:anthropic/claude-haiku-5-5@post-tags:2');
   });
 
   it('shows every tag with no count cut, the about line and an unsure tag with its reason and proposal', async () => {
@@ -346,18 +370,17 @@ describe('processed post page', () => {
     expect(original.attributes('rel')).toBe('noopener noreferrer');
   });
 
-  it('hides a section the post has no data for: no verdict, no extraction, no original, no later pass', async () => {
+  it('hides a section the post has no data for: no extraction, no original, no later pass', async () => {
     const { wrapper } = open(bare);
     await flushPromises();
     expect(sectionNames(wrapper)).toEqual(['Tags', 'Links', 'Processing passes']);
-    expect(wrapper.find('[aria-label="Classification"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label$="extraction"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Links"] a[target="_blank"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Links"] a[data-to]').exists()).toBe(true);
     expect(wrapper.findAll('li[data-pass]')).toHaveLength(1);
     expect(wrapper.find('ul[aria-label="Other domains"]').exists()).toBe(false);
     expect(wrapper.find('ul[aria-label="Topics"]').exists()).toBe(false);
-    const header = wrapper.get('header');
+    const header = wrapper.get('[aria-label="Post header"] header');
     expect(header.classes()).toEqual(expect.arrayContaining(['min-h-32']));
     expect(header.find('img').exists()).toBe(false);
 

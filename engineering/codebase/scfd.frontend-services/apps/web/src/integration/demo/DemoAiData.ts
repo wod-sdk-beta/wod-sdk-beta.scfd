@@ -66,9 +66,7 @@ const Mini = 'openai/gpt-5-mini';
 const Flash = 'google/gemini-2.5-flash';
 
 /** The AI's reading of each demo post, by title; a post missing here is not processed yet. @internal */
-function readingOf(
-  post: DemoPost,
-): Pick<SourceProcessedPostModel, 'tags' | 'classification' | 'extraction'> | undefined {
+function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
     status: 'done',
@@ -92,13 +90,6 @@ function readingOf(
           confidence: 0.94,
           answer: answer(Haiku, 310, 1840, 2, at, [1240, 186]),
         }),
-        classification: {
-          classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-          verdict: 'relevant',
-          confidence: 0.94,
-          reason: 'event under style-fashion',
-          kind: 'runway',
-        },
         extraction: {
           useCase: 'extract-event',
           status: 'done',
@@ -132,13 +123,6 @@ function readingOf(
           flags: [{ field: 'timeframe', reason: 'the post states no date', proposed: 'upcoming' }],
           answer: answer(Mini, 540, 3120, 2, at, [1190, 224]),
         }),
-        classification: {
-          classifier: 'model:openai/gpt-5-mini@post-tags:2',
-          verdict: 'relevant',
-          confidence: 0.71,
-          reason: 'event under style-fashion',
-          kind: 'exhibition',
-        },
         extraction: {
           useCase: 'extract-event',
           status: 'done',
@@ -168,12 +152,6 @@ function readingOf(
           confidence: 0.88,
           answer: answer(Haiku, 270, 1290, 2, at, [1020, 142]),
         }),
-        classification: {
-          classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-          verdict: 'irrelevant',
-          confidence: 0.88,
-          reason: 'entity type none',
-        },
       };
     case 'Ceramics of Rishtan: a retrospective':
       return {
@@ -187,12 +165,6 @@ function readingOf(
           confidence: 0.9,
           answer: answer(Flash, 180, 1380, 2, at, [1110, 171]),
         }),
-        classification: {
-          classifier: 'model:google/gemini-2.5-flash@post-tags:2',
-          verdict: 'irrelevant',
-          confidence: 0.9,
-          reason: 'off every wanted pair',
-        },
       };
     case 'Demo: Exhibition across two years':
       return {
@@ -209,12 +181,6 @@ function readingOf(
           ],
           answer: answer(Haiku, 290, 1730, 2, at, [1080, 158]),
         }),
-        classification: {
-          classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-          verdict: 'uncertain',
-          confidence: 0.42,
-          reason: 'entity type unsure',
-        },
       };
     case 'Demo: One-day exhibition last year':
       return {
@@ -232,12 +198,6 @@ function readingOf(
           confidence: 0.83,
           answer: answer(Haiku, 250, 1180, 2, at, [960, 131]),
         }),
-        classification: {
-          classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-          verdict: 'irrelevant',
-          confidence: 0.83,
-          reason: 'entity type none',
-        },
       };
     default:
       return undefined;
@@ -281,15 +241,12 @@ export function demoProcessedPage(
 ): Pick<SourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
   const items = processedPostsOf(posts);
   const type = params.get('entityType');
-  const verdict = params.get('verdict');
   const extracted = params.get('extracted');
   const hasExtraction = (post: SourceProcessedPostModel) =>
     (post.extraction as ProcessedExtractionModel | undefined)?.status === 'done';
   const matches = items.filter(
     (post) =>
-      (!type || post.tags.entityType === type) &&
-      (!verdict || post.classification?.verdict === verdict) &&
-      (!extracted || hasExtraction(post) === (extracted === 'true')),
+      (!type || post.tags.entityType === type) && (!extracted || hasExtraction(post) === (extracted === 'true')),
   );
   const offset = Number(params.get('cursor') ?? 0);
   const limit = Number(params.get('limit') ?? 30);

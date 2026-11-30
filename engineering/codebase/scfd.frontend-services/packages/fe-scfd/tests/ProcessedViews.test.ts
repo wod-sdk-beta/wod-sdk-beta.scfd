@@ -103,12 +103,6 @@ const runway: SourceProcessedPostModel = {
       answeredAt: '2026-11-19T09:00:00Z',
     },
   },
-  classification: {
-    classifier: 'model:anthropic/claude-haiku-5-5@post-tags:2',
-    verdict: 'relevant',
-    confidence: 0.94,
-    reason: 'event under style-fashion',
-  },
   extraction: {
     useCase: 'extract-event',
     status: 'done',
@@ -152,7 +146,6 @@ const essay: SourceProcessedPostModel = {
     flags: [],
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 1, answeredAt: '2026-11-19T09:00:00Z' },
   },
-  classification: { classifier: 'model:y', verdict: 'irrelevant' },
 };
 
 const showroom: SourceProcessedPostModel = {
@@ -183,7 +176,6 @@ const showroom: SourceProcessedPostModel = {
       answeredAt: '2026-11-19T09:00:00Z',
     },
   },
-  classification: { classifier: 'model:google/gemini-2.5-flash@post-tags:2', verdict: 'uncertain' },
   extraction: {
     useCase: 'extract-event',
     status: 'failed',
@@ -225,7 +217,6 @@ const flat: SourceProcessedPostModel = {
     flags: [],
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 4, answeredAt: '2026-11-19T09:00:00Z' },
   },
-  classification: { classifier: 'model:openai/gpt-5-mini@post-tags:4', verdict: 'irrelevant' },
   extraction: {
     useCase: 'extract-listing',
     status: 'done',
@@ -439,7 +430,6 @@ describe('processed tab', () => {
     const other = wrapper.get('article:nth-child(2)');
     expect(other.get('header [data-ai-brand]').attributes('data-ai-brand')).toBe('openai');
     expect(other.text()).toContain('other post');
-    expect(other.text()).not.toContain('Irrelevant');
     expect(other.find('[aria-label="Event extraction"]').exists()).toBe(false);
   });
 
@@ -1144,28 +1134,23 @@ describe('processed post kind icons', () => {
     return wrapper;
   }
 
-  it('uses the classifier kind and the extracted format independently', async () => {
+  it('shows the extracted format’s glyph in its row', async () => {
     const extraction = runway.extraction!;
     const wrapper = await panel({
       ...runway,
-      classification: { ...runway.classification!, kind: 'trade-fair' },
       extraction: { ...extraction, event: { ...extraction.event!, format: 'market' } },
     });
 
-    expect(wrapper.find('[aria-label="Classification"] svg.lucide-trade-fair').exists()).toBe(true);
     expect(wrapper.find('[data-field="format"] svg.lucide-market-stall').exists()).toBe(true);
   });
 
-  it('leaves an unrecognized event format and a non-event Other classification without event glyphs', async () => {
+  it('leaves an unrecognized event format without an event glyph', async () => {
     const extraction = runway.extraction!;
     const event = await panel({
       ...runway,
       extraction: { ...extraction, event: { ...extraction.event!, format: 'workshop' } },
     });
     expect(event.get('[data-field="format"]').find('svg').exists()).toBe(false);
-
-    const listing = await panel({ ...flat, classification: { ...runway.classification!, kind: 'other' } });
-    expect(listing.get('[aria-label="Classification"]').find('svg').exists()).toBe(false);
   });
 });
 

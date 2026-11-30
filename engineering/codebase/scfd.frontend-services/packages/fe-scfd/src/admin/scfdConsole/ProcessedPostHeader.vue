@@ -18,12 +18,11 @@ import SourceIcon from './SourceIcon.vue';
 import SourceImage from './SourceImage.vue';
 import { kindGlyphOf } from './PostGlyphs';
 import { cardAnswer, entityTypeWords, provenanceLines } from './ProcessedWords';
-import { languageName } from './SourceSections';
 import { imageSrcOf, webUrlOf } from './SourceWords';
 
 /**
  * The Processed gallery uses the Posts card ratio for the image or source tile and links across the card.
- * The detail page keeps the photo gallery in a bounded frame above the title.
+ * The detail page keeps the photo gallery in a bounded frame under the badges; its title and dates sit above the page.
  */
 defineOptions({ name: 'ProcessedPostHeader' });
 const props = withDefaults(
@@ -32,7 +31,7 @@ const props = withDefaults(
     post: SourceProcessedPostModel;
     /** The source's images in capture order, including private copies when available. */
     imageUrls?: readonly string[];
-    /** Where the title links, stretched over the card; omitted, the title is the page heading. */
+    /** Where the title links, stretched over the card; omitted, the header is the page's photo frame and has no title. */
     to?: ConsolePlace;
     /** The facts to show on a listing's card. */
     listing?: SourceListingSummary;
@@ -52,11 +51,6 @@ const photos = computed(() => {
   return urls?.length ? urls : first ? [first] : [];
 });
 const lines = computed(() => provenanceLines(tags.value, extraction.value));
-const titleEn = computed(() =>
-  tags.value.titleEn && tags.value.titleEn.trim().toLowerCase() !== props.post.title.trim().toLowerCase()
-    ? tags.value.titleEn
-    : undefined,
-);
 const processedTitle = computed(
   () =>
     tags.value.about?.trim() ||
@@ -143,14 +137,13 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
     <div v-else class="absolute end-4 top-1/2 -z-10 -translate-y-1/2 opacity-35" aria-hidden="true">
       <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="lg" bare decorative />
     </div>
-    <div class="relative isolate grid min-w-0" :class="props.to ? 'gap-2' : 'gap-0.5'">
+    <div v-if="props.to" class="relative isolate grid min-w-0 gap-2">
       <div
         v-if="cover"
         class="pointer-events-none absolute -inset-x-4 -top-8 -bottom-4 -z-10 bg-gradient-to-t from-black/80 via-black/45 to-transparent backdrop-blur-xl [-webkit-mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)] [mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]"
         aria-hidden="true"
       ></div>
       <ConsoleLink
-        v-if="props.to"
         :to="props.to"
         class="outline-none after:absolute after:-inset-[100rem] after:content-['']"
         :class="props.listing ? 'block h-0' : 'line-clamp-2 text-start text-sm font-semibold'"
@@ -161,8 +154,6 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       >
         <template v-if="!props.listing">{{ processedTitle }}</template>
       </ConsoleLink>
-      <h1 v-else class="text-2xl font-semibold tracking-tight">{{ props.post.title }}</h1>
-      <p v-if="!props.to && titleEn" class="text-sm text-muted-foreground">{{ titleEn }}</p>
       <ListingCardFacts v-if="props.listing" :listing="props.listing" on-image processed />
       <div
         class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
@@ -174,14 +165,6 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           :listing="props.listing"
           :tone="panelTone"
         />
-        <span
-          v-if="!props.to && postLanguage"
-          class="inline-flex items-center gap-1"
-          v-bind="{ 'data-post-language': '' }"
-        >
-          <PillIcon name="language" />
-          Post language · {{ languageName(postLanguage) }}
-        </span>
         <CollectionPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
           <template #icon><PillIcon name="deleted" /></template>
           removed

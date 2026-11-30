@@ -142,7 +142,7 @@ describe('console routes', () => {
     expect(trail.indexOf('Processed')).toBeLessThan(trail.indexOf(FashionShowTitle));
     expect(bar.find(`a[href="${Afisha}/processed"]`).exists()).toBe(true);
 
-    for (const section of ['Classification', 'Tags', 'Event extraction', 'Processing passes', 'Links'])
+    for (const section of ['Tags', 'Event extraction', 'Processing passes', 'Links'])
       expect(wrapper.find(`section[aria-label="${section}"]`).exists()).toBe(true);
     expect(wrapper.get('[aria-label="Event extraction"] blockquote').text()).toContain('21 ноября');
     expect(wrapper.get('[aria-label="Links"] a[href$="/posts/' + postId + '"]').text()).toBe('Open post');
