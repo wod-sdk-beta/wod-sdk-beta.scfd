@@ -71,7 +71,7 @@ export function tokensText(answer: ProcessedAnswerModel) {
 }
 
 /** An answer's tokens split by direction, for a tooltip: `1,240 in · 186 out`. */
-export function tokensDetail(answer: ProcessedAnswerModel) {
+export function tokensDetail(answer: Pick<ProcessedAnswerModel, 'inputTokens' | 'outputTokens'>) {
   const format = new Intl.NumberFormat('en-US');
   return [
     typeof answer.inputTokens === 'number' ? `${format.format(answer.inputTokens)} in` : undefined,

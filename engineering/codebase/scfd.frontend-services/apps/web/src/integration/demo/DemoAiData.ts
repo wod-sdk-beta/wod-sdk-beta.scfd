@@ -6,6 +6,7 @@ import type {
   EntityType,
   OccurrenceModel,
   ProcessedAnswerModel,
+  ProcessedAttemptModel,
   ProcessedEvidenceModel,
   ProcessedExtractionModel,
   ProcessedPassModel,
@@ -335,6 +336,48 @@ function runIdOf(postId: string, pass: number) {
   return `${postId.replace(/\W/g, '').slice(-8).padStart(8, '0')}-0000-4000-8000-${String(pass).padStart(12, '0')}`;
 }
 
+/**
+ * A pass's calls as the inference log keeps them: the final call that produced the answer and, when `failedId` is set,
+ * a rate-limited call two minutes before it. A rule's answer has no calls. @internal
+ */
+function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: string): ProcessedAttemptModel[] {
+  if (answer.rule || !answer.provider || !answer.model) return [];
+  const answered = Date.parse(answer.answeredAt);
+  const latencyMs = answer.latencyMs ?? 0;
+  const call = {
+    provider: answer.provider,
+    model: answer.model,
+    promptVersion: answer.promptVersion ?? 1,
+    priced: true,
+  };
+  const final: ProcessedAttemptModel = {
+    ...call,
+    id: finalId,
+    atUtc: new Date(answered - latencyMs).toISOString(),
+    attempt: 1,
+    outcome: 'succeeded',
+    costMicroUsd: answer.costMicroUsd ?? 0,
+    latencyMs,
+    inputTokens: answer.inputTokens ?? 0,
+    outputTokens: answer.outputTokens ?? 0,
+  };
+  if (!failedId) return [final];
+  const failed: ProcessedAttemptModel = {
+    ...call,
+    id: failedId,
+    atUtc: new Date(answered - latencyMs - 120_000).toISOString(),
+    attempt: 1,
+    outcome: 'failed',
+    errorKind: 'rateLimited',
+    error: 'The provider answered 429: too many requests.',
+    costMicroUsd: Math.round((answer.costMicroUsd ?? 0) * 0.4),
+    latencyMs: 30_000,
+    inputTokens: answer.inputTokens ?? 0,
+    outputTokens: 0,
+  };
+  return [failed, final];
+}
+
 /** Answers `GET api/sources/{id}/processed/{postId}`: the post, the quotes behind its extraction and each pass. */
 export function demoProcessedPost(
   posts: readonly DemoPost[],
@@ -342,13 +385,17 @@ export function demoProcessedPost(
 ): SourceProcessedPostDetailsModel | undefined {
   const post = processedPostsOf(posts).find((item) => item.postId === postId);
   if (!post) return undefined;
+  const tagsId = runIdOf(post.postId, 1);
+  const extractionId = runIdOf(post.postId, 2);
   const passes: ProcessedPassModel[] = [
     {
       pass: 'post-tags',
       status: post.tags.status,
       ...(post.tags.error ? { error: post.tags.error } : {}),
-      inferenceId: runIdOf(post.postId, 1),
+      inferenceId: tagsId,
       answer: post.tags.answer,
+      // The tags pass hit a rate limit once, so the page shows a previous attempt beside the final one.
+      attempts: attemptsOf(post.tags.answer, tagsId, runIdOf(post.postId, 3)),
     },
     ...(post.extraction
       ? [
@@ -356,8 +403,9 @@ export function demoProcessedPost(
             pass: post.extraction.useCase,
             status: post.extraction.status,
             ...(post.extraction.error ? { error: post.extraction.error } : {}),
-            inferenceId: runIdOf(post.postId, 2),
+            inferenceId: extractionId,
             answer: post.extraction.answer,
+            attempts: attemptsOf(post.extraction.answer, extractionId),
           },
         ]
       : []),

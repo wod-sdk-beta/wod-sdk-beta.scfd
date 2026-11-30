@@ -189,6 +189,36 @@ export interface ProcessedPassModel {
   /** The AI module's inference id the answer ran as — its run in the inference log. */
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;
+  /**
+   * Every call the inference log holds for this pass over the revision its answer is about, oldest first: failed calls
+   * and earlier re-runs beside the one whose id is `inferenceId`. Empty for a rule's answer or without an inference
+   * log; omitted by an older host.
+   */
+  readonly attempts?: readonly ProcessedAttemptModel[];
+}
+
+/** Mirrors `ProcessedAttemptModel`: one model call of a pass, from the inference log. */
+export interface ProcessedAttemptModel {
+  /** The inference id, the call's row in the inference log. */
+  readonly id: string;
+  /** When the call started. */
+  readonly atUtc: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly promptVersion: number;
+  /** The call's number within its run, from 1, when the AI module retried it. */
+  readonly attempt: number;
+  /** `succeeded`, `failed`, `refused` or `schemaInvalid`. */
+  readonly outcome: string;
+  /** The error's kind for a call that did not succeed, such as `rateLimited` or `timeout`. */
+  readonly errorKind?: string;
+  readonly error?: string;
+  readonly costMicroUsd: number;
+  /** Whether the route had a price, so `costMicroUsd` is a real cost rather than zero. */
+  readonly priced: boolean;
+  readonly latencyMs: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
 }
 
 /** Mirrors `SourceProcessedPostDetailsModel`: one processed post opened in full, from `GET api/sources/{id}/processed/{postId}`. */

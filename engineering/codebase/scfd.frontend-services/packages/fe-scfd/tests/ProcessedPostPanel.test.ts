@@ -177,9 +177,9 @@ describe('processed post page', () => {
       'Photos',
       'Classification',
       'Tags',
+      'Links',
       'Event extraction',
       'Processing passes',
-      'Links',
     ]);
     const header = wrapper.get('header');
     expect(header.get('h1').text()).toBe(runway.title);
@@ -290,7 +290,7 @@ describe('processed post page', () => {
     expect(section.get('li[data-field="languages"] blockquote').text()).toBe('“The show is in Uzbek and English”');
   });
 
-  it('lists each AI pass with its brand mark, model, cost, time, tokens in and out, answer time and run', async () => {
+  it('lists each AI pass with its brand mark, model, start, duration, cost, tokens and run', async () => {
     const { wrapper } = open(runwayDetails);
     await flushPromises();
     const passes = wrapper.findAll('[aria-label="Processing passes"] li[data-pass]');
@@ -300,9 +300,9 @@ describe('processed post page', () => {
     expect(tags.text()).toContain('Tags');
     expect(tags.text()).toContain('Claude Haiku 5.5');
     expect(tags.text()).toContain('Cost$0.0003');
-    expect(tags.text()).toContain('Time1.8s');
+    expect(tags.text()).toContain('Duration1.8s');
     expect(tags.text()).toContain('Tokens1,240 in · 186 out');
-    expect(tags.text()).toMatch(/Answered.+ago/);
+    expect(tags.text()).toMatch(/Ran.*19 Nov 2026/);
     expect(tags.text()).toContain('Promptp2');
     expect(tags.text()).toContain('Run1b9d6bcd');
     expect(tags.get('dd[title="' + RunId + '"]').text()).toBe('1b9d6bcd');
@@ -349,7 +349,7 @@ describe('processed post page', () => {
   it('hides a section the post has no data for: no verdict, no extraction, no original, no later pass', async () => {
     const { wrapper } = open(bare);
     await flushPromises();
-    expect(sectionNames(wrapper)).toEqual(['Tags', 'Processing passes', 'Links']);
+    expect(sectionNames(wrapper)).toEqual(['Tags', 'Links', 'Processing passes']);
     expect(wrapper.find('[aria-label="Classification"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label$="extraction"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Links"] a[target="_blank"]').exists()).toBe(false);

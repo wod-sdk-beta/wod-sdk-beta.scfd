@@ -1,0 +1,79 @@
+import type { PostProcessingModel, ProcessedAttemptModel, ProcessedPassModel } from '../../contracts';
+import { costText } from './ProcessedWords';
+
+/** A pass's calls split around the one that produced its answer. */
+export interface PassAttempts {
+  /** The call whose answer the pass shows; none when the inference log holds no call for it. */
+  readonly final?: ProcessedAttemptModel;
+  /** Its number among all the pass's calls, from 1. */
+  readonly number: number;
+  /** Every call, the final one included. */
+  readonly total: number;
+  /** The other calls, oldest first. */
+  readonly others: readonly ProcessedAttemptModel[];
+  /** Whether every other call came before the final one. */
+  readonly othersBefore: boolean;
+}
+
+/**
+ * Finds the call the answer came from: the one with the pass's inference id, else the newest that succeeded, else the
+ * newest call.
+ */
+export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
+  const all = pass.attempts ?? [];
+  const index = (() => {
+    const named = all.findIndex((attempt) => attempt.id === pass.inferenceId);
+    if (named >= 0) return named;
+    for (let position = all.length - 1; position >= 0; position--)
+      if (all[position]!.outcome === 'succeeded') return position;
+    return all.length - 1;
+  })();
+  const final = index >= 0 ? all[index] : undefined;
+  return {
+    final,
+    number: index + 1,
+    total: all.length,
+    others: all.filter((_, position) => position !== index),
+    othersBefore: index === all.length - 1,
+  };
+}
+
+/** The words of a call's outcome. */
+export const OutcomeWords: Record<string, string> = {
+  succeeded: 'succeeded',
+  failed: 'failed',
+  refused: 'refused',
+  schemaInvalid: 'invalid answer',
+};
+
+/** The words of a failed call's error kind: `rateLimited` reads `rate limited`. */
+export function errorKindWords(kind?: string) {
+  return kind ? kind.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : undefined;
+}
+
+/** The cost of a call as the page shows it: an unpriced route's call reads `unpriced`, never `$0`. */
+export function attemptCostText(attempt: Pick<ProcessedAttemptModel, 'costMicroUsd' | 'priced'>) {
+  return attempt.priced ? costText(attempt.costMicroUsd) : 'unpriced';
+}
+
+/** The summed cost of several calls, or none when none was priced. */
+export function totalCostText(attempts: readonly ProcessedAttemptModel[]) {
+  const priced = attempts.filter((attempt) => attempt.priced);
+  return priced.length ? costText(priced.reduce((sum, attempt) => sum + attempt.costMicroUsd, 0)) : undefined;
+}
+
+/**
+ * A capture processor's id in its parts: `rental-terms@2:anthropic/claude-haiku-5-5:prompt-3` names the schema, the
+ * route that answered and the prompt version; `saved-reading@1` names only the schema.
+ */
+export function processorOf(result: Pick<PostProcessingModel, 'processor'>) {
+  const [schema = result.processor, route, prompt] = result.processor.split(':');
+  const slash = route?.indexOf('/') ?? -1;
+  const version = prompt?.match(/^prompt-(\d+)$/)?.[1];
+  return {
+    schema,
+    provider: slash > 0 ? route!.slice(0, slash) : undefined,
+    model: slash > 0 ? route!.slice(slash + 1) : route,
+    promptVersion: version ? Number(version) : undefined,
+  };
+}
