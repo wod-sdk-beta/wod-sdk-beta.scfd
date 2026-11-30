@@ -10,23 +10,35 @@ WORKDIR /src/scfd.frontend-services
 COPY scfd.frontend-services/package.json scfd.frontend-services/pnpm-lock.yaml scfd.frontend-services/pnpm-workspace.yaml ./
 COPY scfd.frontend-services/apps/web/package.json ./apps/web/package.json
 COPY scfd.frontend-services/packages/fe-scfd/package.json ./packages/fe-scfd/package.json
-RUN pnpm install --frozen-lockfile
+# The pnpm store lives in a BuildKit cache mount, so a changed lockfile downloads only the packages it adds.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
 COPY scfd.frontend-services/ ./
 # Declared after the dependency layers, since a changed build argument misses the cache of every RUN after it. Vite
 # writes both into the console's scfd-console.json.
 ARG APP_VERSION
 ARG VCS_REF
-RUN pnpm --filter "@scfd/web..." build
+# Vite only: CI's Frontend check already ran the typechecks on the same commit.
+RUN pnpm --filter @wow-two-beta/fe-scfd exec vite build && pnpm --filter @scfd/web exec vite build
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 ARG TARGETARCH
+# Restore from the project files alone, so a source change keeps this layer; the NuGet packages live in a BuildKit
+# cache mount, so a changed project file downloads only the packages it adds.
+WORKDIR /src
+COPY --parents scfd.backend-services/global.json scfd.backend-services/Directory.*.props \
+     scfd.backend-services/Directory.Build.targets scfd.backend-services/**/*.csproj ./
+WORKDIR /src/scfd.backend-services
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
+    && dotnet restore service/Scfd.Api/Scfd.Api.csproj -r "$rid" -p:Configuration=Release -p:SelfContained=false
+# Declared after the restore layer, since a changed build argument misses the cache of every RUN after it.
 ARG APP_VERSION
 ARG VCS_REF
-WORKDIR /src
 COPY scfd.backend-services/ ./
-RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
     && dotnet publish service/Scfd.Api/Scfd.Api.csproj -c Release -o /app -r "$rid" \
-       --self-contained false -p:SourceRevisionId="$VCS_REF"
+       --self-contained false --no-restore -p:SourceRevisionId="$VCS_REF"
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 # The Data Protection key ring of console sessions lives on the target's `keys` volume (DataProtection:KeysPath); the

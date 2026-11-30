@@ -26,20 +26,21 @@ node_modules/
 .env
 
 # A built console copied into the host for a local run
-engineering/codebase/scfd.backend-services/service/SCFD.Api/wwwroot/*
-!engineering/codebase/scfd.backend-services/service/SCFD.Api/wwwroot/.gitkeep
+engineering/codebase/scfd.backend-services/service/Scfd.Api/wwwroot/*
+!engineering/codebase/scfd.backend-services/service/Scfd.Api/wwwroot/.gitkeep
 
 # IDE / OS
 **/.idea/*
-!**/.idea/.idea.SCFD.BackendServices/
-**/.idea/.idea.SCFD.BackendServices/*
-!**/.idea/.idea.SCFD.BackendServices/.idea/
+!**/.idea/.idea.Scfd.BackendServices/
+**/.idea/.idea.Scfd.BackendServices/*
+!**/.idea/.idea.Scfd.BackendServices/.idea/
 !**/.idea/dictionaries/
 **/.idea/dictionaries/*
 !**/.idea/dictionaries/scfd.xml
 .vs/
 .vscode/*
 .DS_Store
+*.DotSettings.user
 
 # Local-only stacks, certificates and env files (never committed)
 .local/

@@ -27,7 +27,7 @@ scfd.backend-services/tests/
 **/*.key
 
 # Locally-deployed SPA — the spa stage rebuilds it from source
-scfd.backend-services/service/SCFD.Api/wwwroot/
+scfd.backend-services/service/Scfd.Api/wwwroot/
 
 # IDE / VCS / OS cruft
 **/.vs/
