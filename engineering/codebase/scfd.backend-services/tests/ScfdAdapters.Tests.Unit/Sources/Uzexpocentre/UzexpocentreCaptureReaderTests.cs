@@ -62,7 +62,7 @@ public sealed class UzexpocentreCaptureReaderTests
         {
             capture.Url.Should().Be(Calendar);
             capture.OriginKey.Should().Be(capture.ExternalKey);
-            capture.ExternalKey.Should().StartWith(Calendar + "#harvest-row-");
+            capture.ExternalKey.Should().StartWith(Calendar + "#row-");
             capture.Links.Single().Url.Should().Be("https://organizer.example/participation");
             JsonElement node = capture.Structured.Single();
             node.GetProperty("startDate").GetString().Should().Be("2026-10-12");

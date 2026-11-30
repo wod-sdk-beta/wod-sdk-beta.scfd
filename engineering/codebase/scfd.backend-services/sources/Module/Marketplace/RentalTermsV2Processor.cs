@@ -86,7 +86,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         var response = await input.Trace.RunOperationAsync("call-model", () => runner.RunAsync(new()
         {
             UseCase = RentalTermsDefinition.UseCase,
-            Subject = $"harvest:capture:{input.CaptureId:D}",
+            Subject = $"scfd:capture:{input.CaptureId:D}",
             Version = version,
             Models = spend?.Routes([route]) ?? [route],
             Variables = new Dictionary<string, string?> { ["description"] = description },

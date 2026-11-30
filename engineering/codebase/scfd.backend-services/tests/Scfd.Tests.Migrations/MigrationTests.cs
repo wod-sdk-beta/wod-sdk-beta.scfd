@@ -25,7 +25,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates",
             "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
-            "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names"];
+            "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -663,7 +663,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldReadTheOldStageKindsAsTheNewOnes_AndRollbackShouldRestoreThem()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("036-scfd-data-keys", "035-stage-names");
         const string OldFrozen = """{"kind":"harvest","pipeline":{"schedules":[{"kind":"discover"},{"kind":"harvest"},{"kind":"process"}]},"adapter":{"plans":{"discover":["list"],"harvest":["detail"],"process":["process"]}}}""";
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -688,7 +688,7 @@ public sealed class MigrationTests : IAsyncLifetime
         var before = await ScalarAsync<string>(Kinds);
         before.Should().Be("capture,capture,discover,harvest,harvest,process,process");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names", "036-scfd-data-keys");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(
             "capture,capture,post_content_processing,post_content_processing,post_follow_up_capture,post_follow_up_capture,post_preview_capture");
@@ -698,7 +698,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE kind = 'capture'")).Should().Contain("\"kind\": \"capture\"");
         (await ScalarAsync<bool>("SELECT count(*) = 1 FROM pg_constraint WHERE conname = 'ck_runs_kind' AND convalidated")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("036-scfd-data-keys", "035-stage-names");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(before);
         var restored = await ScalarAsync<string>(Frozen);
@@ -713,13 +713,13 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         var plain = await ObjectNamesAsync();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
         var former = await ObjectNamesAsync();
 
         former.Should().OnlyContain(name => name.Contains("harvest_"), "every constraint and index at 032 holds the old prefix");
         former.Select(name => name.Remove(name.IndexOf("harvest_", StringComparison.Ordinal), "harvest_".Length)).Should().BeEquivalentTo(plain);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys");
         (await ObjectNamesAsync()).Should().BeEquivalentTo(plain);
         (await HarvestNamesAsync()).Should().BeEmpty();
     }
@@ -730,7 +730,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Subjects = "SELECT string_agg(coalesce(subject, '-'), ',' ORDER BY id) FROM ai.ai_inferences";
         const string Items = "SELECT string_agg(subject || '|' || labelled_by, ',' ORDER BY id) FROM ai.ai_eval_items";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         var post = Guid.NewGuid();
         await ExecuteAsync($"""
             CREATE SCHEMA ai;
@@ -740,13 +740,89 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO ai.ai_eval_items (id, subject, labelled_by) VALUES (1, 'harvest:post:{post:D}', 'harvest:current-answer'), (2, 'other:1', 'operator');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names");
-        (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:post:{post:D}@3,harvest:capture:{post:D},-", "only post subjects move");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys");
+        (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:post:{post:D}@3,scfd:capture:{post:D},-", "034 moves the post subjects and 036 the capture ones");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:post:{post:D}|scfd:current-answer,other:1|operator");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:post:{post:D}@3,harvest:capture:{post:D},-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:post:{post:D}|harvest:current-answer,other:1|operator");
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldReadTheOldCaptureSubjectsAndRowKeysAsTheNewOnes_AndRollbackShouldRestoreThem()
+    {
+        const string Hash = "0123456789abcdef01234567";
+        const string Calendar = "https://uzexpocentre.uz/en/calendar";
+        const string Subjects = "SELECT string_agg(coalesce(subject, '-'), ',' ORDER BY id) FROM ai.ai_inferences";
+        const string Items = "SELECT string_agg(subject || '|' || labelled_by, ',' ORDER BY id) FROM ai.ai_eval_items";
+        const string Links = "SELECT string_agg(external_key || '|' || coalesce(origin_key, '-'), ',' ORDER BY url) FROM scfd.post_links";
+        const string Discoveries = "SELECT string_agg(external_key, ',' ORDER BY url) FROM scfd.discoveries";
+        const string Offers = "SELECT string_agg(coalesce(offer->>'externalKey', '-') || '|' || coalesce(offer->>'link', ''), ',' ORDER BY entity_id) FROM scfd.entity_relations";
+        const string Payloads = "SELECT string_agg(coalesce(payload->>'externalKey', '-'), ',' ORDER BY target) FROM scfd.work_item";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("036-scfd-data-keys");
+        Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid(), run = Guid.NewGuid(), post = Guid.NewGuid(), capture = Guid.NewGuid();
+        string oldKey = $"{Calendar}#harvest-row-{Hash}", newKey = $"{Calendar}#row-{Hash}";
+        const string Olx = "https://olx.uz/d/obyavlenie/flat-1.html";
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            VALUES('{{source}}','{{pool}}','site','uzexpocentre.uz','whole','complete','own_fetch',now(),now());
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            VALUES('{{pipeline}}','{{pool}}','{{source}}','keys','active',now(),now());
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,frozen)
+            VALUES('{{run}}','{{pool}}','{{pipeline}}','capture','manual',now(),now(),'completed','{}');
+            INSERT INTO scfd.posts(id,container_id,kind,state_since,first_seen_at,last_changed_at) VALUES('{{post}}','{{pool}}','event',now(),now(),now());
+            INSERT INTO scfd.entities(id,container_id,entity_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
+            VALUES ('00000000-0000-7000-8000-000000000001','{{pool}}','listing','a','a',now(),now(),now(),now()),
+                   ('00000000-0000-7000-8000-000000000002','{{pool}}','listing','b','b',now(),now(),now(),now()),
+                   ('00000000-0000-7000-8000-000000000003','{{pool}}','event','c','c',now(),now(),now(),now());
+            CREATE SCHEMA ai;
+            CREATE TABLE ai.ai_inferences (id integer PRIMARY KEY, subject varchar(256) NULL);
+            CREATE TABLE ai.ai_eval_items (id integer PRIMARY KEY, subject varchar(256) NULL, labelled_by varchar(256) NULL);
+            INSERT INTO ai.ai_inferences (id, subject) VALUES (1, 'harvest:capture:{{capture:D}}'), (2, 'scfd:post:{{capture:D}}@3'), (3, 'other:1'), (4, NULL);
+            INSERT INTO ai.ai_eval_items (id, subject, labelled_by) VALUES (1, 'harvest:capture:{{capture:D}}', 'operator'), (2, 'other:1', 'operator');
+            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,state_since,first_seen_at,last_changed_at)
+            VALUES (gen_random_uuid(),'{{pool}}','{{source}}','{{post}}','{{oldKey}}','https://x/1',decode(md5('1'),'hex'),'{{oldKey}}',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','{{post}}','{{oldKey}}-2','https://x/2',decode(md5('2'),'hex'),'{{oldKey}}-2',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','{{post}}','{{Olx}}','https://x/3',decode(md5('3'),'hex'),'olx.uz:ad:1',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','{{post}}','{{Calendar}}#row-short','https://x/4',decode(md5('4'),'hex'),NULL,now(),now(),now());
+            INSERT INTO scfd.discoveries(id,container_id,source_id,external_key,url,first_seen_at,last_seen_at,next_detail_at)
+            VALUES (gen_random_uuid(),'{{pool}}','{{source}}','{{oldKey}}','https://x/1',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','{{Olx}}','https://x/3',now(),now(),now());
+            INSERT INTO scfd.entity_relations(post_id,entity_id,container_id,content_hash,use_case,role,offer,confidence,created_at,updated_at)
+            VALUES ('{{post}}','00000000-0000-7000-8000-000000000001','{{pool}}',decode(repeat('00',32),'hex'),'extract-listing','announcement',
+                    '{"link":"a","externalKey":"{{oldKey}}-2"}',0.5,now(),now()),
+                   ('{{post}}','00000000-0000-7000-8000-000000000002','{{pool}}',decode(repeat('00',32),'hex'),'extract-listing','announcement',
+                    '{"link":"b","externalKey":"{{Olx}}"}',0.5,now(),now()),
+                   ('{{post}}','00000000-0000-7000-8000-000000000003','{{pool}}',decode(repeat('00',32),'hex'),'extract-event','announcement',NULL,0.5,now(),now());
+            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,target,payload,due_at,not_before,created_at)
+            VALUES (gen_random_uuid(),'{{pool}}','{{run}}','{{pipeline}}','uzexpocentre.uz','check','https://x/1','{"linkId":"1","externalKey":"{{oldKey}}"}',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{run}}','{{pipeline}}','olx.uz','check','https://x/3','{"linkId":"3","externalKey":"{{Olx}}"}',now(),now(),now()),
+                   (gen_random_uuid(),'{{pool}}','{{run}}','{{pipeline}}','olx.uz','list','https://x/5',NULL,now(),now(),now());
+            """);
+        string oldLinks = $"{oldKey}|{oldKey},{oldKey}-2|{oldKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
+        string newLinks = $"{newKey}|{newKey},{newKey}-2|{newKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("036-scfd-data-keys");
+
+        (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
+        (await ScalarAsync<string>(Items)).Should().Be($"scfd:capture:{capture:D}|operator,other:1|operator");
+        (await ScalarAsync<string>(Links)).Should().Be(newLinks, "only a whole #harvest-row- fragment moves, in the key and in the origin");
+        (await ScalarAsync<string>(Discoveries)).Should().Be($"{newKey},{Olx}");
+        (await ScalarAsync<string>(Offers)).Should().Be($"{newKey}-2|a,{Olx}|b,-|");
+        (await ScalarAsync<string>(Payloads)).Should().Be($"{newKey},{Olx},-");
+        (await ScalarAsync<bool>("SELECT count(DISTINCT external_key) = count(*) FROM scfd.post_links")).Should().BeTrue("the replace is one to one");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("036-scfd-data-keys");
+
+        (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
+        (await ScalarAsync<string>(Items)).Should().Be($"harvest:capture:{capture:D}|operator,other:1|operator");
+        (await ScalarAsync<string>(Links)).Should().Be(oldLinks);
+        (await ScalarAsync<string>(Discoveries)).Should().Be($"{oldKey},{Olx}");
+        (await ScalarAsync<string>(Offers)).Should().Be($"{oldKey}-2|a,{Olx}|b,-|");
+        (await ScalarAsync<string>(Payloads)).Should().Be($"{oldKey},{Olx},-");
     }
 
     [Fact]
@@ -764,12 +840,12 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<long>("SELECT count(*) FROM public.harvest_migration_history")).Should().Be(32);
 
-        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names");
+        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys");
 
         (await ScalarAsync<bool>("SELECT to_regclass('public.harvest_migration_history') IS NULL AND to_regclass('public.harvest_migration_history_events') IS NULL"))
             .Should().BeTrue("the set's first run moves the former name's history");
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'harvest-era'")).Should().Be(32);
-        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(3);
+        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(4);
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history_events WHERE verb = 'rename'")).Should().Be(1);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
         status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));

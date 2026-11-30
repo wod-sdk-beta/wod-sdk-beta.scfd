@@ -33,6 +33,14 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.schedules.kind` and `scfd.runs.kind` (wire `postPreviewCapture`, `postFollowUpCapture`, `postContentProcessing`,
   C# `WorkKind` members of the same names); `035-stage-names` converted the stored `discover`, `harvest` and `process`
   rows, the kind checks, and the kind and plan keys a run froze in `scfd.runs.frozen`. Its rollback restores them.
+- A rental-terms call names its capture by the AI subject `scfd:capture:{id}`, and an Uzexpocentre calendar row keeps the
+  external key `{calendar url}#row-{hash}`; `036-scfd-data-keys` converted the stored capture subjects with the old
+  `harvest` prefix (`ai.ai_inferences`, `ai.ai_eval_items`) and the row keys with the old `harvest` fragment in
+  `scfd.post_links` (`external_key`,
+  `origin_key`), `scfd.discoveries.external_key`, and the copies the listing lookup and a queued link check read
+  (`scfd.entity_relations.offer`, `scfd.work_item.payload`). The replace is one to one, so no unique index collides.
+  The delivered event history and the stored post documents keep the schema.org `@id` they were read with. Its rollback
+  restores the old text.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

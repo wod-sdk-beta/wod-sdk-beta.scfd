@@ -64,7 +64,7 @@ public sealed class RentalTermsV2Tests
         request.UseCase.Should().Be("olx-rental-terms");
         request.Version.Should().Be(PromptVersion);
         request.Models.Should().Equal(Route);
-        request.Subject.Should().Be($"harvest:capture:{input.CaptureId:D}");
+        request.Subject.Should().Be($"scfd:capture:{input.CaptureId:D}");
         request.Variables.Keys.Should().Equal("description");
         request.Variables["description"].Should().Be(description);
         prompts.Resolutions.Should().Equal(("lease-model", PromptVersion));

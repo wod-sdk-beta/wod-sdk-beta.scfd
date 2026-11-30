@@ -62,7 +62,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader
                 occurrences.TryGetValue(edition, out int occurrence);
                 occurrences[edition] = ++occurrence;
                 string rowKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(edition)))[..24].ToLowerInvariant();
-                string externalKey = canonical + "#harvest-row-" + rowKey
+                string externalKey = canonical + "#row-" + rowKey
                     + (occurrence > 1 ? "-" + occurrence.ToString(CultureInfo.InvariantCulture) : string.Empty);
                 var evidence = new
                 {

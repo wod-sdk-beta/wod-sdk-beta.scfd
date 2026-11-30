@@ -102,7 +102,7 @@ public sealed class PostTagsContentTests
     [InlineData("scfd:post:0193a0b1-0000-7000-8000-000000000001@4", true, 4)]
     [InlineData("scfd:post:0193a0b1-0000-7000-8000-000000000001", true, null)]
     [InlineData("scfd:post:0193a0b1-0000-7000-8000-000000000001@0", false, null)]
-    [InlineData("harvest:capture:0193a0b1-0000-7000-8000-000000000001", false, null)]
+    [InlineData("scfd:capture:0193a0b1-0000-7000-8000-000000000001", false, null)]
     [InlineData("scfd:post:not-a-guid@2", false, null)]
     public void Subject_ShouldParseThePostAndItsRevision(string subject, bool parsed, int? revision)
     {
