@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { SourcesGallery, type SourcesGalleryState } from '@wow-two-beta/fe-harvest/admin';
+import { SourcesGallery, type SourcesGalleryState } from '@wow-two-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** Composes the shared Sources gallery in the remembered view; `#group-{id}` opens that group. */

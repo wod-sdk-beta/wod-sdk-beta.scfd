@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ProcessedPostPanel } from '@wow-two-beta/fe-harvest/admin';
+import { ProcessedPostPanel } from '@wow-two-beta/fe-scfd/admin';
 
 /** Composes the shared processed-post page for one post of one source, at `/sources/{id}/processed/{postId}`. */
 defineOptions({ name: 'ProcessedPostPage' });

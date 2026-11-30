@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router';
-import { groupElementId, type ConsolePlace } from '@wow-two-beta/fe-harvest/admin';
+import { groupElementId, type ConsolePlace } from '@wow-two-beta/fe-scfd/admin';
 
 /** Resolves a console place, as the shared panels name it, to this app's route. */
 export function placeLocation(place: ConsolePlace): RouteLocationRaw {

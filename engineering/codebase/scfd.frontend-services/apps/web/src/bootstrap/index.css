@@ -2,4 +2,4 @@
 @import '@wow-two-beta/fe/styles.css';
 @import '@wow-two-beta/fe/themes.css';
 @source '../../node_modules/@wow-two-beta/fe/dist';
-@source '../../node_modules/@wow-two-beta/fe-harvest/dist';
+@source '../../node_modules/@wow-two-beta/fe-scfd/dist';

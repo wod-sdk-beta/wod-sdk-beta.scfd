@@ -26,7 +26,7 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { ContainerSwitch, groupElementId, useHarvestConsole } from '@wow-two-beta/fe-harvest/admin';
+import { ContainerSwitch, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
@@ -54,7 +54,7 @@ const props = defineProps<{
 defineSlots<{ default(): unknown; notice?(): unknown }>();
 const route = useRoute();
 const router = useRouter();
-const session = useHarvestConsole();
+const session = useScfdConsole();
 const frame = useTemplateRef<{ scrollToTop(): void }>('frame');
 
 const routeName = computed(() => String(route.name ?? ''));

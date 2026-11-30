@@ -1,25 +1,25 @@
 {
-  "name": "harvest-frontend",
+  "name": "scfd-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "The @wow-two-beta/fe-harvest package and its standalone demo.",
+  "description": "The @wow-two-beta/fe-scfd package and its standalone demo.",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=24.11.0 <25"
   },
   "scripts": {
     "build:packages": "pnpm --filter \"./packages/**\" build",
-    "dev": "pnpm build:packages && pnpm --filter @harvest/web dev",
-    "dev:http": "pnpm build:packages && pnpm --filter @harvest/web dev:http",
-    "dev:demo": "pnpm build:packages && pnpm --filter @harvest/web dev:demo",
+    "dev": "pnpm build:packages && pnpm --filter @scfd/web dev",
+    "dev:http": "pnpm build:packages && pnpm --filter @scfd/web dev:http",
+    "dev:demo": "pnpm build:packages && pnpm --filter @scfd/web dev:demo",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "build": "pnpm -r build",
-    "preview": "pnpm --filter @harvest/web preview",
+    "preview": "pnpm --filter @scfd/web preview",
     "test": "pnpm build:packages && pnpm -r test",
     "format": "pnpm -r format",
     "format:check": "pnpm -r format:check",
     "lint": "pnpm -r lint",
-    "check:package": "pnpm --filter @wow-two-beta/fe-harvest check:package"
+    "check:package": "pnpm --filter @wow-two-beta/fe-scfd check:package"
   }
 }

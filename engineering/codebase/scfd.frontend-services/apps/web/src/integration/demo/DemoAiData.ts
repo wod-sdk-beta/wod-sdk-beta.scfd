@@ -13,7 +13,7 @@ import type {
   SourceProcessedPage,
   SourceProcessedPostDetailsModel,
   SourceProcessedPostModel,
-} from '@wow-two-beta/fe-harvest/contracts';
+} from '@wow-two-beta/fe-scfd/contracts';
 
 /** A post of the demo's Afisha.uz, as its Posts list shows it. */
 export interface DemoPost {

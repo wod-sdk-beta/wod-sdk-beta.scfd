@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-harvest/contracts';
+import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -13,9 +13,9 @@ type Group = Pick<SourceGroupModel, 'id' | 'name' | 'shortName'>;
 /** The console's sources and groups the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
 
-vi.mock('@wow-two-beta/fe-harvest/admin', async (importOriginal) => ({
+vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHarvestConsole: () => ({
+  useScfdConsole: () => ({
     overviews: ref(world.overviews),
     overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),
     groupOf: (id?: string) => world.groups.find((item) => item.id === id),
@@ -26,8 +26,8 @@ vi.mock('@wow-two-beta/fe-harvest/admin', async (importOriginal) => ({
   ContainerSwitch: defineComponent({ name: 'ContainerSwitch', setup: () => () => h('div') }),
 }));
 
-const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-harvest/admin')>(
-  '@wow-two-beta/fe-harvest/admin',
+const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-scfd/admin')>(
+  '@wow-two-beta/fe-scfd/admin',
 );
 const wrappers: ReturnType<typeof mount>[] = [];
 

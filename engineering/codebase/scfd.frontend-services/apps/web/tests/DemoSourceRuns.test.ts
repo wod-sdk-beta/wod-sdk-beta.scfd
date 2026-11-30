@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { RunModel } from '@wow-two-beta/fe-harvest/contracts';
-import { createDemoHarvestClient } from '../src/integration/demo/CreateDemoHarvestClient';
+import type { RunModel } from '@wow-two-beta/fe-scfd/contracts';
+import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
 
 /** Opens the demo and returns its client, Afisha.uz's source id and that source's pipelines. */
 async function afisha() {
-  const api = createDemoHarvestClient();
+  const api = createDemoScfdClient();
   const containers = await api.listContainers();
   if (!containers.ok) throw new Error('Demo container missing');
   const container = containers.value[0]!.id;
@@ -74,7 +74,7 @@ describe('demo source runs', () => {
   });
 
   it('draws caex.uz’s days with a failed one and varied new posts, and lists a grid day’s runs by their finish', async () => {
-    const api = createDemoHarvestClient();
+    const api = createDemoScfdClient();
     const caex = '00000000-0000-4000-8000-000000000210';
     const summary = await api.getSourceSummary!(caex);
     if (!summary.ok) throw new Error('Demo summary missing');

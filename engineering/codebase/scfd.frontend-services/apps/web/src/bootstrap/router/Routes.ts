@@ -1,7 +1,7 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wow-two-beta/fe/router';
-import type { PipelineTab, SourceTab } from '@wow-two-beta/fe-harvest/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-harvest/contracts';
+import type { PipelineTab, SourceTab } from '@wow-two-beta/fe-scfd/admin';
+import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleSession from '../ConsoleSession.vue';
 
 /** The group a `#group-{id}` hash names, or nothing. @internal */

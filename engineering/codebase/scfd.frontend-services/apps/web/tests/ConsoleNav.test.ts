@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-harvest/contracts';
+import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -11,9 +11,9 @@ type Group = Pick<SourceGroupModel, 'id' | 'name' | 'shortName'>;
 /** The console's sources and groups the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
 
-vi.mock('@wow-two-beta/fe-harvest/admin', async (importOriginal) => ({
+vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHarvestConsole: () => ({
+  useScfdConsole: () => ({
     containerId: ref('c'),
     focusedPipelineId: ref(''),
     overviews: ref(world.overviews),

@@ -5,15 +5,15 @@ import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
 import { RouteAnnouncer } from '@wow-two-beta/fe/router';
 import { provide } from 'vue';
 import { RouterView } from 'vue-router';
-import { createHarvestIdentity, HarvestIdentityKey } from '../application/identity/UseHarvestIdentity';
+import { createScfdIdentity, ScfdIdentityKey } from '../application/identity/UseScfdIdentity';
 import { ThemeStorageKey } from './theme';
 
 defineOptions({ name: 'AppRoot' });
 /** The classes the console serves, as `## Screens` in the frontend guidelines declares; `AppFrame` follows this class. */
 provideDeviceTargets([DeviceClass.Phone, DeviceClass.Tablet, DeviceClass.Desktop], TailwindBreakpoints);
 const demo = import.meta.env.MODE === 'demo';
-const identity = createHarvestIdentity(!demo);
-provide(HarvestIdentityKey, identity);
+const identity = createScfdIdentity(!demo);
+provide(ScfdIdentityKey, identity);
 </script>
 
 <template>

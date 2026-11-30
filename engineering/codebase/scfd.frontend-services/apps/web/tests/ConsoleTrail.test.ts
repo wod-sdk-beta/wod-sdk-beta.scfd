@@ -6,9 +6,9 @@ import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
 import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 
-vi.mock('@wow-two-beta/fe-harvest/admin', async (importOriginal) => ({
+vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHarvestConsole: () => ({
+  useScfdConsole: () => ({
     overviews: ref([{ sourceId: 's', name: 'Olx Tashkent', family: 'site', groupId: 'g' }]),
     overviewOf: () => ({ sourceId: 's', name: 'Olx Tashkent', family: 'site', groupId: 'g' }),
     groupOf: () => ({ id: 'g', name: 'Marketplaces' }),

@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import HarvestPill from './HarvestPill.vue';
+import PillIcon from './PillIcon.vue';
+import { useScfdConsole } from './ScfdConsole';
+import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf } from './PostGlyphs';
+import type { PostLabel } from './PostLabels';
+import PostLanguagePill from './PostLanguagePill.vue';
+import { readMethodOf } from './SourceWords';
+
+/**
+ * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
+ * `onImage` draws them in frost for a card's blurred panel. `compact` writes the language as its code. A card keeps
+ * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
+ * and source pills down to their padding. A label with no text draws no pill.
+ */
+defineOptions({ name: 'PostPills' });
+const props = withDefaults(
+  defineProps<{
+    kind?: string;
+    pipelineId?: string;
+    publisherCategory?: string | null;
+    language?: string;
+    /** The source's name and family, to add a pill for it. */
+    sourceName?: string;
+    family?: string;
+    removed?: boolean;
+    /** Labels to leave out because the list's filter already states them. */
+    hidden?: ReadonlySet<PostLabel>;
+    onImage?: boolean;
+    compact?: boolean;
+    wrap?: boolean;
+  }>(),
+  {
+    kind: undefined,
+    pipelineId: undefined,
+    publisherCategory: undefined,
+    language: undefined,
+    sourceName: undefined,
+    family: 'site',
+    removed: false,
+    hidden: undefined,
+    onImage: false,
+    compact: false,
+    wrap: false,
+  },
+);
+const session = useScfdConsole();
+const section = computed(() => (props.pipelineId ? session.sectionParts(props.pipelineId) : undefined));
+const shows = (label: PostLabel) => !props.hidden?.has(label);
+const kind = computed(() => (shows('kind') ? props.kind : undefined));
+/** A label's text, or nothing for a missing or blank one, so no empty pill is drawn. */
+const textOf = (value: string | null | undefined) => value?.trim() || undefined;
+const category = computed(() => {
+  if (!shows('section')) return undefined;
+  return textOf(props.publisherCategory === undefined ? section.value?.name : props.publisherCategory);
+});
+const sourceLabel = computed(() => textOf(props.sourceName));
+const language = computed(() => {
+  const locale = props.language ?? section.value?.locale;
+  return shows('language') && locale !== 'und' ? locale : undefined;
+});
+const removed = computed(() => props.removed && shows('removed'));
+const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
+const tone = computed(() => (props.onImage ? 'frost' : 'outline'));
+</script>
+
+<template>
+  <div
+    v-if="kind || category || language || sourceLabel || removed"
+    class="flex min-h-6 min-w-0 items-center gap-1.5"
+    :class="props.wrap ? 'flex-wrap' : 'flex-nowrap'"
+  >
+    <HarvestPill v-if="kind" :tone="tone">
+      <PillIcon :name="kindGlyphOf(kind)" />
+      {{ kind }}
+    </HarvestPill>
+    <HarvestPill v-if="category" :tone="tone" shrinkable>
+      <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" />
+      <span class="truncate">{{ category.toLowerCase() }}</span>
+    </HarvestPill>
+    <PostLanguagePill v-if="language" :language="language" :tone="tone" :compact="props.compact" />
+    <HarvestPill v-if="sourceLabel" :tone="tone" shrinkable>
+      <PillIcon :name="sourceGlyph" />
+      <span class="truncate">{{ sourceLabel.toLowerCase() }}</span>
+    </HarvestPill>
+    <HarvestPill v-if="removed" :tone="tone">
+      <PillIcon name="deleted" />
+      removed
+    </HarvestPill>
+  </div>
+</template>

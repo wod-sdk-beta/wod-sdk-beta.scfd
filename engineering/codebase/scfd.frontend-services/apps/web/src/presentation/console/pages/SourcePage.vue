@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SourcePanel, type SourceTab } from '@wow-two-beta/fe-harvest/admin';
+import { SourcePanel, type SourceTab } from '@wow-two-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** Composes the shared source page on one of its tabs; the Posts tab takes the remembered view, Activity its day. */

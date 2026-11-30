@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { computed, ref, useId } from 'vue';
+import { Button } from '@wow-two-beta/fe/presentation/actions';
+import type { SourceOverviewModel } from '../../contracts';
+import ToggleTileGrid from './ToggleTileGrid.vue';
+import { useScfdConsole } from './ScfdConsole';
+import { sourcePauseReason } from './SourcePresentation';
+import { CategoryWords } from './SourceWords';
+import { isSectionOn, useSourceSectionRows } from './UseSourceSectionRows';
+
+/**
+ * A source's categories on its Overview: every section its reader lists, and any section a pipeline harvests outside
+ * that list, as one tile each, a selected tile meaning the category is harvested. A tap applies at once through the
+ * session, as the Settings switch does; turning a category off only stops its capture, so its pipeline and settings
+ * stay. The tile shows the state it asked for while its call is on its way and falls back to the saved state when the
+ * call fails, which the session reports where the console shows every failed action. The tiles take no taps without
+ * the right to manage sections, while any change is pending, or while the source cannot be read; one this server's
+ * reader cannot start takes none either. A category its stages harvest is on while its pipeline runs, and a tap pauses
+ * or resumes that pipeline, its stages kept.
+ */
+defineOptions({ name: 'SourceCategoriesPanel' });
+const props = defineProps<{ source: SourceOverviewModel }>();
+const session = useScfdConsole();
+const headingId = useId();
+const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
+
+const canManage = computed(() => session.canOperate.value && session.canWrite('pipelines:manage'));
+const canCapture = computed(() => session.canCapture(props.source.sourceId));
+const pauseReason = computed(() =>
+  sourcePauseReason(props.source.sourceState ?? session.sourceOf(props.source.sourceId)?.state),
+);
+const metadata = computed(() => session.capabilities.value[props.source.sourceId]);
+const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
+const isDisabled = computed(() => !canManage.value || session.pending.value || !!pauseReason.value);
+
+/** The state each tile asked for, kept only while its call is on its way. */
+const asked = ref<Readonly<Record<string, boolean>>>({});
+const options = computed(() =>
+  rows.value.map((row) => ({
+    value: row.key,
+    label: row.label,
+    isDisabled: !row.pipeline && !canCapture.value,
+  })),
+);
+const selected = computed(() =>
+  rows.value.filter((row) => asked.value[row.key] ?? isSectionOn(row)).map((row) => row.key),
+);
+const pendingValues = computed(() => Object.keys(asked.value));
+
+async function change(value: string, on: boolean) {
+  const row = rows.value.find((item) => item.key === value);
+  if (!row || isDisabled.value || value in asked.value) return;
+  asked.value = { ...asked.value, [value]: on };
+  try {
+    await toggle(row, on);
+  } finally {
+    asked.value = Object.fromEntries(Object.entries(asked.value).filter(([key]) => key !== value));
+  }
+}
+</script>
+
+<template>
+  <section
+    class="min-w-0 rounded-2xl border border-border bg-card"
+    :aria-labelledby="headingId"
+    v-bind="{ 'data-overview-panel': 'categories' }"
+  >
+    <h2 :id="headingId" class="px-4 pt-5 pb-3 text-lg font-semibold sm:px-6">{{ CategoryWords.Heading }}</h2>
+    <div class="px-4 pb-5 sm:px-6">
+      <ToggleTileGrid
+        v-if="options.length"
+        :options="options"
+        :model-value="selected"
+        :pending-values="pendingValues"
+        :is-disabled="isDisabled"
+        v-bind="{ 'aria-labelledby': headingId }"
+        @toggle="(value: string, on: boolean) => void change(value, on)"
+      />
+      <div
+        v-else-if="capabilityError"
+        class="flex flex-wrap items-center gap-3 text-sm"
+        role="status"
+        v-bind="{ 'data-categories-failed': '' }"
+      >
+        <p>{{ CategoryWords.Failed }}</p>
+        <Button variant="outline" size="sm" @click="session.retryCapabilities(props.source.sourceId)">
+          {{ CategoryWords.Retry }}
+        </Button>
+      </div>
+      <p v-else class="text-sm text-muted-foreground" role="status">
+        {{ metadata ? CategoryWords.None : CategoryWords.Reading }}
+      </p>
+      <p v-if="options.length && pauseReason" class="mt-3 text-xs text-muted-foreground">{{ pauseReason }}</p>
+    </div>
+  </section>
+</template>

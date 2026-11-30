@@ -16,7 +16,7 @@ const version = process.env.APP_VERSION || 'dev';
 function themeScript(): Plugin {
   const source = colorModeScript({ storageKey: ThemeStorageKey });
   return {
-    name: 'harvest-theme-script',
+    name: 'scfd-theme-script',
     configureServer(server) {
       server.middlewares.use('/theme.js', (_request, response) => {
         response.setHeader('Content-Type', 'text/javascript');
@@ -41,7 +41,7 @@ export default defineConfig(({ command, mode }) => {
       themeScript(),
       ...(command === 'serve' && https ? [mkcert()] : []),
       {
-        name: 'harvest-console-manifest',
+        name: 'scfd-console-manifest',
         generateBundle() {
           this.emitFile({
             type: 'asset',

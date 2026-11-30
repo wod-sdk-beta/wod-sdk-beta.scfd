@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PillIcon } from '@wow-two-beta/fe-harvest/admin';
+import { PillIcon } from '@wow-two-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 
 /**

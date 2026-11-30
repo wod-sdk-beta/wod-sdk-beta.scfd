@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EntityPanel } from '@wow-two-beta/fe-harvest/admin';
+import { EntityPanel } from '@wow-two-beta/fe-scfd/admin';
 
 /** Composes the shared entity page for one entity, at `/entities/{id}`. */
 defineOptions({ name: 'EntityPage' });

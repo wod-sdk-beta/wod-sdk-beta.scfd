@@ -8,9 +8,9 @@ import {
   SourceIcon,
   groupElementId,
   groupLabel,
-  useHarvestConsole,
-} from '@wow-two-beta/fe-harvest/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-harvest/contracts';
+  useScfdConsole,
+} from '@wow-two-beta/fe-scfd/admin';
+import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
 
@@ -21,7 +21,7 @@ import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from '
 defineOptions({ name: 'ConsoleNav' });
 const props = withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false });
 const route = useRoute();
-const session = useHarvestConsole();
+const session = useScfdConsole();
 const routeName = computed(() => String(route.name ?? ''));
 const inSource = computed(() => isSourceRoute(routeName.value));
 const inPipeline = computed(() => isPipelineRoute(routeName.value));

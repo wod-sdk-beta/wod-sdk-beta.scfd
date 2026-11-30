@@ -4,9 +4,9 @@ import { RouterView, useRouter } from 'vue-router';
 import { createFeedbackBus } from '@wow-two-beta/fe/feedback';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { FeedbackToastHost } from '@wow-two-beta/fe/presentation/feedback';
-import { HarvestConsoleProvider, type ConsoleNavigation, type HarvestConsole } from '@wow-two-beta/fe-harvest/admin';
+import { ScfdConsoleProvider, type ConsoleNavigation, type ScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import { useDemoConsole } from '../application/demo/UseDemoConsole';
-import { useHarvestIdentity } from '../application/identity/UseHarvestIdentity';
+import { useScfdIdentity } from '../application/identity/UseScfdIdentity';
 import { placeLocation } from '../application/navigation/ConsolePlaces';
 import { useSystemStatus } from '../application/system/UseSystemStatus';
 import DemoNotice from '../presentation/shell/DemoNotice.vue';
@@ -22,7 +22,7 @@ defineOptions({ name: 'ConsoleSession' });
 const appVersion = __APP_VERSION__;
 const router = useRouter();
 const { demo, session: demoSession, client: demoClient, reset: resetDemo } = useDemoConsole();
-const identity = useHarvestIdentity();
+const identity = useScfdIdentity();
 const { status, runningVersion } = useSystemStatus(!demo);
 const feedback = createFeedbackBus();
 
@@ -49,7 +49,7 @@ const signInPath = computed(() =>
 );
 
 /** Names who holds the session: the demo, the Identity account, or an API key. */
-function account(session: HarvestConsole): ConsoleAccount {
+function account(session: ScfdConsole): ConsoleAccount {
   if (demo) return { name: 'Demo operator', description: 'Synthetic data in this tab' };
   if (identity.identityEnabled.value)
     return {
@@ -85,7 +85,7 @@ function account(session: HarvestConsole): ConsoleAccount {
       </Button>
     </div>
   </main>
-  <HarvestConsoleProvider
+  <ScfdConsoleProvider
     v-else
     :key="`${demoSession}:${identity.epoch.value}`"
     v-slot="{ session }"
@@ -115,5 +115,5 @@ function account(session: HarvestConsole): ConsoleAccount {
       :sign-in-path="signInPath"
       :connection-message="identity.message.value ?? undefined"
     />
-  </HarvestConsoleProvider>
+  </ScfdConsoleProvider>
 </template>

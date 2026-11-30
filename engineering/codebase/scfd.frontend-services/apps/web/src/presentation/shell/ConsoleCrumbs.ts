@@ -1,6 +1,6 @@
 import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
-import { groupLabel, readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-harvest/admin';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-harvest/contracts';
+import { groupLabel, readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
+import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 
 /**
  * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label

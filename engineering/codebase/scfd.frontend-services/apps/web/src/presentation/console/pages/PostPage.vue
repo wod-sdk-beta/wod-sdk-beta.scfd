@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PostPanel } from '@wow-two-beta/fe-harvest/admin';
+import { PostPanel } from '@wow-two-beta/fe-scfd/admin';
 
 /** Composes the shared post page for one post of one source, at `/sources/{id}/posts/{postId}`. */
 defineOptions({ name: 'PostPage' });

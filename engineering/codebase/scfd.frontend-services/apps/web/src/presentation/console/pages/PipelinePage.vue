@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { PipelinePanel, type PipelineTab } from '@wow-two-beta/fe-harvest/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-harvest/contracts';
+import { PipelinePanel, type PipelineTab } from '@wow-two-beta/fe-scfd/admin';
+import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 
 defineProps<{ pipelineId: string; tab: PipelineTab; stage?: PipelineStageKind; runId?: string }>();
 </script>
