@@ -20,7 +20,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   The processed post page (`/sources/{id}/processed/{postId}`) centers the full photo and shows the original title,
   classification, tags, extraction evidence and AI passes. The Posts and Processed tab labels carry the source's totals
   (`Posts 88`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or filter
-  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, Post FollowUp Capture and subscriber, never pipeline, host
+  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, collection and subscriber, never pipeline, host
   lane, tenant, container or scope names. It takes
   `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
@@ -66,8 +66,8 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
   the original title available as the card link's accessible name and on the detail page. Flag conflicting
   floor values for review and keep the captured values in the detailed record.
-- Use distinct icon and time pills for the external publication and first Post FollowUp Capture. Add the stated move-in day
-  when it is known for an apartment rental. Keep the publication, Post FollowUp Capture and availability dates independent.
+- Use distinct icon and time pills for the external publication and first collection. Add the stated move-in day
+  when it is known for an apartment rental. Keep the publication, collection and availability dates independent.
 
 ## Trail and group names
 
