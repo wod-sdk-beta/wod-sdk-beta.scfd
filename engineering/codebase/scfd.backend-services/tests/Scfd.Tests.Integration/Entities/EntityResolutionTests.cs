@@ -251,6 +251,35 @@ public sealed class EntityResolutionTests
     }
 
     [Fact]
+    public async Task Merge_ShouldKeepEachAuthorsLatestOffer_ByItsLastUpdate()
+    {
+        await using var host = await StartAsync();
+        var olx = await host.SourceAsync("www.olx.uz");
+        const string ownerOne = "https://www.olx.uz/list/user/one/", ownerThree = "https://www.olx.uz/list/user/three/";
+
+        var first = await host.PostAsync("c1", "Ijaraga 2 xonali kvartira 500", olx, "www.olx.uz", ownerOne);
+        await host.ExtractAsync(first, "extract-listing", Listing(500m), "real-estate/apartments");
+        var listing = (await host.Entities().ResolveAsync(first)).ValueOrThrow().Outcomes.Single().EntityId!.Value;
+        var repost = await host.PostAsync("c2", "Ijaraga 2 xonali kvartira 450", olx, "www.olx.uz", ownerOne);
+        await host.ExtractAsync(repost, "extract-listing", Listing(450m), "real-estate/apartments");
+        (await host.Entities().ResolveAsync(repost)).ValueOrThrow().Outcomes.Single().EntityId.Should().Be(listing);
+        (await host.ReviseAsync(first, "c1", "extract-listing", Listing(400m), olx, "www.olx.uz", ownerOne, "real-estate/apartments"))
+            .EntityId.Should().Be(listing);
+
+        (await SpreadOfAsync(host, listing)).Should().Be("USD/month:400-400:1", "the author's ad edited last");
+
+        var other = await host.PostAsync("d1", "Сдается 4-комнатная квартира 900", olx, "www.olx.uz", ownerThree);
+        await host.ExtractAsync(other, "extract-listing", Listing(900m, district: "Chilonzor tumani", area: 120m, rooms: 4),
+            "real-estate/apartments");
+        var second = (await host.Entities().ResolveAsync(other)).ValueOrThrow().Outcomes.Single();
+        second.Outcome.Should().Be("created");
+
+        (await host.Entities().MergeAsync(second.EntityId!.Value, listing)).ValueOrThrow();
+
+        (await SpreadOfAsync(host, listing)).Should().Be("USD/month:400-900:2", "a merge recomputes each author's offer updated last");
+    }
+
+    [Fact]
     public async Task WeakMatch_ShouldBindNothing_AndRecordAFlagForReview()
     {
         await using var host = await StartAsync(options => options.MinMatchConfidence = 0.95);
@@ -406,4 +435,9 @@ public sealed class EntityResolutionTests
         SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
         FROM scfd.entities e, jsonb_array_elements(e.facts->'priceSpread') s
         """);
+
+    private static Task<string> SpreadOfAsync(TagsHost host, Guid entityId) => host.ScalarAsync<string>("""
+        SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
+        FROM scfd.entities e, jsonb_array_elements(e.facts->'priceSpread') s WHERE e.id=@entity
+        """, ("entity", entityId));
 }

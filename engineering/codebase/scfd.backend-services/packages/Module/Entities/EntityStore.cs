@@ -8,8 +8,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
-/// <summary>Represents one claimed queue row.</summary>
-internal sealed record EntityClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts);
+/// <summary>Represents one claimed queue row; its lease owner and the queue time it was claimed at fence its settle.</summary>
+internal sealed record EntityClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt);
 
 /// <summary>Holds the entity layer's SQL over <c>scfd.entities</c>, <c>scfd.entity_occurrences</c>,
 /// <c>scfd.entity_relations</c>, <c>scfd.entity_keep_apart</c>, <c>scfd.entity_flags</c> and the
@@ -197,13 +197,14 @@ internal static class EntityStore
         return authored;
     }
 
-    /// <summary>Reads every offer of a listing with its post, earliest first.</summary>
+    /// <summary>Reads every offer of a listing with its post, least recently updated first, so each author's last offer is
+    /// the one they updated last.</summary>
     internal static async Task<List<(Guid PostId, JsonObject Offer)>> ReadOffersAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid entityId, CancellationToken ct)
     {
         var offers = new List<(Guid, JsonObject)>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT post_id,offer::text FROM scfd.entity_relations WHERE entity_id=@entity AND offer IS NOT NULL ORDER BY created_at,post_id
+            SELECT post_id,offer::text FROM scfd.entity_relations WHERE entity_id=@entity AND offer IS NOT NULL ORDER BY updated_at,post_id
             """, ("entity", entityId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -312,15 +313,22 @@ internal static class EntityStore
 
     /// <summary>Queues a post's resolution for its content inside the extraction's transaction; a waiting row takes newer
     /// content and starts its attempts over.</summary>
+    /// <remarks>
+    ///   - a <paramref name="runId"/> (a re-run) re-arms the row even for the same content and stamps the run, so the re-run's
+    ///     answer is resolved and the run's progress waits for it
+    ///   - a row a worker holds keeps its lease; the re-queue moves <c>queued_at</c> past the claimed one, so the worker's
+    ///     settle leaves the row for the next claim
+    /// </remarks>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
         PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
             WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
-            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
+                queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL
             """, ct, ("kind", EntityConstants.WorkKind), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId),
             ("run", runId));
 
@@ -336,28 +344,31 @@ internal static class EntityStore
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.container_id,w.content_hash,w.attempts
+            RETURNING w.post_id,w.container_id,w.content_hash,w.attempts,w.queued_at
             """, ("owner", owner), ("until", now + lease), ("kind", EntityConstants.WorkKind), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3)));
+            claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
+                reader.GetFieldValue<DateTimeOffset>(4)));
 
         return claims;
     }
 
-    /// <summary>Settles a claimed row: a finished or moot resolution deletes it for its content; a failure sets the retry
-    /// time and error. A row re-queued for newer content stays, released.</summary>
+    /// <summary>Settles a claimed row while the claim still holds it: a finished or moot resolution deletes it, a failure sets
+    /// the retry time and error, and the lease is released. A row re-queued during the claim (a later <c>queued_at</c>) stays,
+    /// released; a row another worker re-claimed after the lease ran out is left alone.</summary>
     internal static async Task SettleAsync(NpgsqlDataSource dataSource, EntityClaim claim, bool done, DateTimeOffset? retryAt, string? error,
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await PostSql.ExecuteAsync(connection, null, """
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
+                AND content_hash=@hash AND @done;
             UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
-            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
-            """, ct, ("post", claim.PostId), ("kind", EntityConstants.WorkKind), ("hash", claim.ContentHash), ("done", done), ("retry", retryAt),
-            ("error", error));
+            WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued AND content_hash=@hash AND NOT @done;
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind AND lease_owner=@owner
+            """, ct, ("post", claim.PostId), ("kind", EntityConstants.WorkKind), ("hash", claim.ContentHash), ("done", done),
+            ("retry", retryAt), ("error", error), ("owner", claim.Owner), ("queued", claim.QueuedAt));
     }
 
     /// <summary>Queues stored posts whose current content has a done extraction answer and neither a relation nor a flag
