@@ -9,8 +9,8 @@ public static class PostTagsConstants
     /// <summary>The post work kind in <c>scfd.post_work</c>.</summary>
     public const string WorkKind = "post-tags";
 
-    /// <summary>The eval subject prefix: <c>harvest:post:{id}@{revision}</c>.</summary>
-    public const string SubjectPrefix = "harvest:post:";
+    /// <summary>The eval subject prefix: <c>scfd:post:{id}@{revision}</c>.</summary>
+    public const string SubjectPrefix = "scfd:post:";
 
     /// <summary>The host configuration section of <see cref="PostTagsOptions"/>.</summary>
     public const string SectionName = "Scfd:Processing:Tags";

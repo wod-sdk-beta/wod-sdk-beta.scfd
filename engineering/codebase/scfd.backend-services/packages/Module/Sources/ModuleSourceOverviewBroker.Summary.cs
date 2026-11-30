@@ -19,7 +19,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     /// <summary>Holds the finished statuses as SQL literals, so the stage's last run reads them in the index's terms.</summary>
     private static readonly string FinishedSql = Literals(SourceSummaryRules.Finished);
 
-    /// <summary>Holds the active statuses as SQL literals, the predicate of <c>ux_harvest_runs_active</c>.</summary>
+    /// <summary>Holds the active statuses as SQL literals, the predicate of <c>ux_runs_active</c>.</summary>
     private static readonly string ActiveSql = Literals(SourceSummaryRules.Active);
 
     /// <summary>Holds the stages' work kinds as the store names them.</summary>

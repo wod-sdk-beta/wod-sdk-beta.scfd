@@ -21,9 +21,10 @@ public sealed class StoreBootTests
             "016-model-processing", "017-processing-reruns", "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes",
             "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets", "025-post-search",
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
-            "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema");
+            "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
+            "034-scfd-ai-subjects");
         second.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM harvest_migration_history")).Should().Be(first.Count);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
     }
 
@@ -34,7 +35,7 @@ public sealed class StoreBootTests
         await host.Services.MigrateScfdOnStartupAsync("test");
 
         (await host.ScalarAsync<bool>("SELECT to_regclass('public.migration_history') IS NULL")).Should().BeTrue();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'harvest\\_migration\\_history%'"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'scfd\\_migration\\_history%'"))
             .Should().Be(0, "public keeps only the migrator's history");
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'scfd' AND tablename NOT LIKE 'captures\\_%'"))
             .Should().Be(55, "every SCFD table sits in the scfd schema beside a consumer's own");

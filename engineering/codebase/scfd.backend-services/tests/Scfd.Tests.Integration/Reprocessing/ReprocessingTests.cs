@@ -290,26 +290,26 @@ public sealed class ReprocessingTests
         await Extraction(host).ProcessDueAsync();
         var sent = host.Caller.Requests.Last().User;
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
-        var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "harvest:post:");
+        var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "scfd:post:");
 
-        var resolved = await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}@{post.Revision}");
+        var resolved = await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}@{post.Revision}");
 
         resolved.Should().NotBeNull();
         Render(ExtractUser, resolved!).Should().Be(sent);
         resolved!["entityType"].Should().Be("event");
         resolved.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.Variables, "eventFormats"]);
         resolved["eventFormats"].Should().Be(PostExtractionDefinitions.EventFormatDefinitions);
-        (await source.ResolveAsync(PostExtractionConstants.ListingUseCase, $"harvest:post:{saved.Post.Id:D}"))
+        (await source.ResolveAsync(PostExtractionConstants.ListingUseCase, $"scfd:post:{saved.Post.Id:D}"))
             .Should().BeNull("the post is tagged an event");
-        (await source.ResolveAsync(PostTagsConstants.UseCase, $"harvest:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
+        (await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
 
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Manual);
 
-        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().NotBeNull();
+        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().NotBeNull();
 
         await ModeAsync(host, host.SourceId, ModelProcessingMode.Off);
 
-        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().BeNull();
+        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().BeNull();
     }
 
     [Fact]
@@ -337,8 +337,8 @@ public sealed class ReprocessingTests
 
         var items = (await evals.ListItemsAsync("fashion-tags")).ValueOrThrow();
 
-        items.Should().HaveCount(2).And.OnlyContain(item => item.Tags.Contains("unreviewed") && item.LabelledBy == "harvest:current-answer"
-            && item.Subject!.StartsWith("harvest:post:", StringComparison.Ordinal) && item.Input.ContainsKey("taxonomy"));
+        items.Should().HaveCount(2).And.OnlyContain(item => item.Tags.Contains("unreviewed") && item.LabelledBy == "scfd:current-answer"
+            && item.Subject!.StartsWith("scfd:post:", StringComparison.Ordinal) && item.Input.ContainsKey("taxonomy"));
         using (var expected = JsonDocument.Parse(items[0].Expected))
         {
             expected.RootElement.GetProperty("entityType").GetString().Should().Be("event");

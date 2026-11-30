@@ -47,7 +47,7 @@ public sealed class PipelineAutoOff(
     internal static bool IsHarvesting(WorkKind kind) =>
         kind is WorkKind.Capture or WorkKind.Check or WorkKind.Refresh or WorkKind.Discover or WorkKind.Harvest;
 
-    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))";
+    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";
 
     /// <summary>Turns the pipeline's harvesting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
     /// <param name="connection">The caller's open connection.</param>

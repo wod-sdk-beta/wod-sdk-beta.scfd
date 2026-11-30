@@ -74,9 +74,9 @@ public sealed class ListingExtractionTests
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();
         var sent = host.Caller.Requests.Last().User;
-        var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "harvest:post:");
+        var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "scfd:post:");
 
-        var resolved = await source.ResolveAsync(PostExtractionConstants.ListingUseCase, $"harvest:post:{saved.Post.Id:D}");
+        var resolved = await source.ResolveAsync(PostExtractionConstants.ListingUseCase, $"scfd:post:{saved.Post.Id:D}");
 
         resolved.Should().NotBeNull();
         Render(User, resolved!).Should().Be(sent);
@@ -85,9 +85,9 @@ public sealed class ListingExtractionTests
         resolved["attributes"].Should().Be("Бизнес\nКомиссионные: Нет\nКоличество комнат: 2", "the stored envelope keeps its keys in the database order");
         resolved["text"].Should().Contain("[phone]").And.NotContain("123 45 67");
         resolved.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.VariablesOf(PostExtractionConstants.ListingUseCase)]);
-        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"harvest:post:{saved.Post.Id:D}")).Should().BeNull("the post is tagged a listing");
+        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().BeNull("the post is tagged a listing");
 
-        var tags = await source.ResolveAsync("post-tags", $"harvest:post:{saved.Post.Id:D}");
+        var tags = await source.ResolveAsync("post-tags", $"scfd:post:{saved.Post.Id:D}");
 
         tags!["text"].Should().Contain("[phone]").And.NotContain("123 45 67");
     }

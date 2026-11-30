@@ -44,7 +44,7 @@ implementation. Source groups and display names are the registry's (`Registratio
   `extract-listing` row of the tagged type about the same hash; the verdict is `base.classification`. Filters and the
   `(first_seen_at, id)` cursor follow `SourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
   and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name
-  (subject `harvest:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.
+  (subject `scfd:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.
 - Processed post (`ModuleSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
   (`@only`), so a post another source holds or one with no tags row is not found. `EvidenceOf` reads the quotes from the
   stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and

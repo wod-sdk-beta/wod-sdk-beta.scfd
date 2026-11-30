@@ -34,7 +34,7 @@ public static class PostReprocessingConstants
     public const string UnreviewedTag = "unreviewed";
 
     /// <summary>Who an expected answer taken from the current done answer is labelled by.</summary>
-    public const string CurrentAnswerLabel = "harvest:current-answer";
+    public const string CurrentAnswerLabel = "scfd:current-answer";
 
     /// <summary>Gets the use cases a run may name, tagging first.</summary>
     public static IReadOnlyList<string> UseCases { get; } =

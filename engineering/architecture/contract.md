@@ -163,12 +163,13 @@ the step contract. Every type references the BCL and the kernel only.
 
 ## Store
 
-- PostgreSQL 16+, UTF-8, `pg_trgm`. `MigrateHarvestOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
-  without `pg_trgm`, applies the migration set `harvest` (history `harvest_migration_history`, own advisory lock), and
-  refuses a database whose `show_trgm('привет')` is empty.
+- PostgreSQL 16+, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
+  without `pg_trgm`, applies the migration set `scfd` (history `scfd_migration_history`, own advisory lock), and
+  refuses a database whose `show_trgm('привет')` is empty. The set ran as `harvest` before; its first run moves that
+  name's history tables to its own and keeps every row.
 - Tables live in the schema `scfd` with plain names, beside a Form 1 consumer's own
-  (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names keep the `harvest_` prefix. The
-  module keeps its own keyed Npgsql data source (`harvest`). `scfd.captures` is monthly-partitioned with a default partition;
+  (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names are plain too (`pk_runs`). The
+  module keeps its own keyed Npgsql data source (`scfd`). `scfd.captures` is monthly-partitioned with a default partition;
   `scfd.ensure_capture_partitions(n)` creates months ahead.
 
 ---

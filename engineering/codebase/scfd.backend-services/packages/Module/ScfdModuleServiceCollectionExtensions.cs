@@ -23,7 +23,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module;
 public static class ScfdModuleServiceCollectionExtensions
 {
     /// <summary>Registers the module's store on its own keyed Npgsql data source, its migration set
-    /// (<see cref="ScfdModuleConstants.MigrationSetName"/>, history in <c>harvest_migration_history</c>), the store's
+    /// (<see cref="ScfdModuleConstants.MigrationSetName"/>, history in <c>scfd_migration_history</c>, moved from the former set
+    /// <see cref="ScfdModuleConstants.FormerMigrationSetName"/>'s on its first run), the store's
     /// readiness check and <see cref="IRegistrationBroker"/>.</summary>
     /// <remarks>Nothing it registers is unkeyed infrastructure, so it sits beside a host's own database and migrator. Call
     /// <c>MigrateScfdOnStartupAsync</c> before serving.</remarks>
@@ -46,6 +47,7 @@ public static class ScfdModuleServiceCollectionExtensions
         {
             migrations.Provider = DatabaseProvider.Postgres;
             migrations.Version = MigrationVersionMapper.ToVersion(typeof(ScfdModuleAssembly).Assembly);
+            migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
         services.AddScoped<SourceSectionRegistration>();

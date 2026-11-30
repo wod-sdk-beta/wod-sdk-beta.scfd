@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Resolves <c>harvest:post:{id}@{revision}</c> eval subjects to the prompt variables of the use case the set
+/// <summary>Resolves <c>scfd:post:{id}@{revision}</c> eval subjects to the prompt variables of the use case the set
 /// evaluates, once, when an eval item is added — exactly as the passes build them.</summary>
 /// <remarks>
 ///   - <c>post-tags</c>: title, text (phone-scrubbed, cut), the category hint, language, dates, place, publication date and taxonomy
@@ -64,7 +64,7 @@ internal sealed class PostTagsSubjectSource(
             : null;
     }
 
-    /// <summary>Parses <c>harvest:post:{id}</c> or <c>harvest:post:{id}@{revision}</c>.</summary>
+    /// <summary>Parses <c>scfd:post:{id}</c> or <c>scfd:post:{id}@{revision}</c>.</summary>
     internal static bool TryParse(string? subject, out Guid postId, out int? revision)
     {
         postId = Guid.Empty;

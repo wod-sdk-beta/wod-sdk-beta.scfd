@@ -14,7 +14,7 @@ namespace Scfd.Tests.Integration.Engine;
 public sealed class SourceRunPagesTests
 {
     private const int RunCount = 10_000;
-    private const string KeysetIndex = "ix_harvest_runs_pipeline_keyset";
+    private const string KeysetIndex = "ix_runs_pipeline_keyset";
     private static readonly DateTimeOffset Newest = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]

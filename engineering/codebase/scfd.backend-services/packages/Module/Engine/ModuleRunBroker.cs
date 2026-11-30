@@ -29,7 +29,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await EngineSql.ExecuteAsync(connection, transaction,
-            "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))", cancellationToken);
+            "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
@@ -85,12 +85,12 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <summary>Holds one keyset page of a source's runs, one more than <c>@take</c> asked for so the extra row tells a next
-    /// page exists. Each pipeline reads its own newest runs through <c>ix_harvest_runs_pipeline_keyset</c>, so a page costs
+    /// page exists. Each pipeline reads its own newest runs through <c>ix_runs_pipeline_keyset</c>, so a page costs
     /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
     internal static readonly string SourceRunPageSql = SourceRunPage(ranged: false);
 
     /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.
-    /// <c>ix_harvest_runs_pipeline_finished</c> serves the range per pipeline.</summary>
+    /// <c>ix_runs_pipeline_finished</c> serves the range per pipeline.</summary>
     internal static readonly string SourceRunRangePageSql = SourceRunPage(ranged: true);
 
     /// <summary>Holds the range predicate of <see cref="SourceRunQuery.From"/> and <see cref="SourceRunQuery.To"/> on
@@ -99,7 +99,7 @@ internal sealed class ModuleRunBroker(
         "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
 
     /// <summary>Counts a source's runs that finished in <c>[@from, @to)</c> under the page's pipeline and attention filters:
-    /// a ranged page's total. <c>ix_harvest_runs_pipeline_finished</c> answers it, its included status and reason deciding
+    /// a ranged page's total. <c>ix_runs_pipeline_finished</c> answers it, its included status and reason deciding
     /// attention.</summary>
     internal const string SourceRunRangeCountSql = $"""
         SELECT coalesce(sum(c.n), 0)::int

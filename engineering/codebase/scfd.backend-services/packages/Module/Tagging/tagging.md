@@ -5,7 +5,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
 
 | Implements | Over |
 |---|---|
-| `IPostTagsBroker` (this lane's own seam: run, backfill, report, the worker's tick) · `IEvalSubjectSource` for `harvest:post:{id}@{revision}`, resolving `post-tags`, `extract-event` and `extract-listing` inputs | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Posts lane's resolve and the Delivery lane's `post.changed` append |
+| `IPostTagsBroker` (this lane's own seam: run, backfill, report, the worker's tick) · `IEvalSubjectSource` for `scfd:post:{id}@{revision}`, resolving `post-tags`, `extract-event` and `extract-listing` inputs | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Posts lane's resolve and the Delivery lane's `post.changed` append |
 
 - Owns: `scfd.taxonomy_nodes` (011), `scfd.post_tags` and `scfd.post_work` (012).
 - Taxonomy: IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0) — its 34 subject domains and their 623 descendants, keyed by

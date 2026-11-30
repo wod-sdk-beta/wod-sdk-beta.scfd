@@ -22,6 +22,6 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 - Eval set: creates the set when missing (an existing one of another use case is refused), draws a seeded sample
   (`md5(seed || post id)`) of current posts whose sources are not `off` (for extraction, tagged with the use case's
   entity type; for `current`, with a done answer), and adds one item per post not yet in the set, subject
-  `harvest:post:{id}@{revision}`, tagged `unreviewed`. The AI module resolves each input through the Tagging lane's
+  `scfd:post:{id}@{revision}`, tagged `unreviewed`. The AI module resolves each input through the Tagging lane's
   subject source.
 - Writes no post and no answer itself: the passes' workers do, as for any queued row.

@@ -223,13 +223,13 @@ public sealed class PostTagsTests
         var saved = await host.SaveAsync("eval", "Tashkent Fashion Week", "Moda haftaligi.");
         var source = host.Scoped.GetServices<IEvalSubjectSource>().Should().ContainSingle().Subject;
 
-        var variables = await source.ResolveAsync(PostTagsConstants.UseCase, $"harvest:post:{saved.Post.Id:D}@1");
+        var variables = await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}@1");
 
-        source.Prefix.Should().Be("harvest:post:");
+        source.Prefix.Should().Be("scfd:post:");
         variables!.Keys.Should().BeEquivalentTo(PostTagsDefinition.Variables);
         variables["title"].Should().Be("Tashkent Fashion Week");
         variables["taxonomy"].Should().Contain("style-fashion — Style & Fashion");
-        (await source.ResolveAsync("olx-rental-terms", $"harvest:post:{saved.Post.Id:D}@1")).Should().BeNull();
-        (await source.ResolveAsync(PostTagsConstants.UseCase, $"harvest:post:{saved.Post.Id:D}@7")).Should().BeNull();
+        (await source.ResolveAsync("olx-rental-terms", $"scfd:post:{saved.Post.Id:D}@1")).Should().BeNull();
+        (await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}@7")).Should().BeNull();
     }
 }

@@ -48,7 +48,7 @@ public sealed class ScfdEngine(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (NpgsqlCommand gate = EngineSql.Command(connection, transaction,
-            "SELECT pg_try_advisory_xact_lock(hashtextextended('harvest:scheduler',0))"))
+            "SELECT pg_try_advisory_xact_lock(hashtextextended('scfd:scheduler',0))"))
         {
             if (await gate.ExecuteScalarAsync(cancellationToken) is not true)
                 return 0;

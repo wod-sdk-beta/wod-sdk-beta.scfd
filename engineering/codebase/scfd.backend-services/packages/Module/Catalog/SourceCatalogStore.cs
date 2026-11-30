@@ -21,7 +21,7 @@ public sealed record CatalogRecord(string Key, bool TurnedOn, DateTimeOffset Cha
 public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
     : ISourceCatalogRecords
 {
-    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))";
+    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";
 
     /// <summary>Reads every record by entry key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
