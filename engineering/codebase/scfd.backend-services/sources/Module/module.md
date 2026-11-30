@@ -9,7 +9,8 @@ profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its 
 verdict), Ocharo's one
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
 or `followRegistry` for every provisioned publisher, resolved to a container's source groups at setup) and explicit
-repeatable source setup (`Ocharo/`); OLX and Domtut listings, the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
+repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
+§ Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
 `AddScfdListingSources`, `MarketplaceProvisioner`).
 
 Not packable: `Scfd.Api` references this project and the image ships it.

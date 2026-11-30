@@ -17,8 +17,13 @@ Consumer clients can get the sources available to their collection through `GetA
 | BirBir | Marketplace listings and rental profiles. [BirBir reader](codebase/scfd.backend-services/sources/BirBir/birbir.md) |
 | Domtut | Real estate listings. [Domtut reader](codebase/scfd.backend-services/sources/Domtut/domtut.md) |
 | HATA | Long-term apartment rentals in Tashkent. [HATA reader](codebase/scfd.backend-services/sources/Hata/hata.md) |
-| Joymee | Real estate listings in the Haven profile. [Joymee adapter](codebase/scfd.backend-services/sources/Joymee/JoymeeSourceAdapter.cs) |
+| Joymee | Tashkent long-term apartment rentals from the public listing API. [Joymee reader](codebase/scfd.backend-services/sources/Joymee/joymee.md) |
+| Etagi | Tashkent apartments for sale and rent, the agency's own stock. [Etagi reader](codebase/scfd.backend-services/sources/Etagi/etagi.md) |
+| Immo | Tashkent apartments for sale and new-build complexes. [Immo reader](codebase/scfd.backend-services/sources/Immo/immo.md) |
+| Realt24 | Tashkent apartments for rent and sale. [Realt24 reader](codebase/scfd.backend-services/sources/Realt24/realt24.md) |
+| Realting | Tashkent residential sales and long-term rentals. [Realting reader](codebase/scfd.backend-services/sources/Realting/realting.md) |
 | SalomUy | Tashkent resale apartments in the Listings profile. [SalomUy reader](codebase/scfd.backend-services/sources/SalomUy/salomuy.md) |
+| Uybor | Tashkent apartments for rent and sale from the public listing API. [Uybor reader](codebase/scfd.backend-services/sources/Uybor/uybor.md) |
 
 Generic readers cover examples such as Spot.uz RSS, Idem ICS and the Ichkari and Texworld sitemaps.
 [Generic readers](codebase/scfd.backend-services/packages/Module/Readers/readers.md) · [Reviewed entry points](research/ocharo-source-registry.md)

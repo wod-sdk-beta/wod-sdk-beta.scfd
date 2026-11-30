@@ -7,8 +7,9 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `Scfd.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
 - `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
-  `Registration`, `Tenants`, `Containers`, `Sources`, `Pipelines`, `Steps`, `Capabilities.*`, `Readers`, `Extraction`,
-  `Posts`, `Runs`, `Delivery`, `Entities`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
+  `Registration`, `Tenants`, `Containers`, `Sources`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
+  `Entities`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Abstractions` as
+  `WoW.Two.Sdk.Beta.Be.Sources.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the
@@ -18,18 +19,25 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `extract-event` and `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Entities/`
   (the entity layer: events with occurrences, cadence and prediction, listings with offers, relations, unsure flags,
   merge and split; the reads `IEntitiesBroker` and the entity change feed), `Reprocessing/` (operator re-runs of the AI
-  passes, their status and eval sets from stored posts), `Budget/` (the AI spend guard over the inference log), each with
-  its lead doc. `Client/Entities/`,
+  passes, their status and eval sets from stored posts), `Budget/` (the AI spend guard over the inference log),
+  `Catalog/` (which registered sources the instance turns on), `Search/` (post search and the SCFD reads) and
+  `ApiOperations/` (the mediator handlers behind the HTTP API), each with its lead doc (`Store/` and `ApiKeys/` are
+  named in `Persistence/persistence.md`). `Client/Entities/`,
   `Hosting/Entities/` and `Testing/Entities/` hold the entity reads' HTTP form, routes, fake and conformance suite.
-- `sources/` holds the named source readers `Afisha`, `Anons`, `Caex`, `Craftfair`, `Olx`, `Telegram`, `Uzexpocentre`, the opt-in
+- `sources/` holds the packable Sources family `Abstractions`, `Collection` and `Testing`
+  (`WoW2.Sdk.Beta.Be.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
+  `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
-  provisioner and filter; `Marketplace/` for OLX). Not packable: `Directory.Build.props` gives them XML docs and
-  warnings as errors, and they ship only inside the image. Each folder's lead doc holds the source's reading rules.
+  provisioner and filter; `Marketplace/` for the marketplace sites). The readers, the clients and `Module` are not
+  packable: `Directory.Build.props` gives them XML docs and warnings as errors, and they ship only inside the image.
+  Each reader folder's lead doc holds the source's reading rules.
 - `service/Scfd.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
   controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `entities`; their shared option
-  reading in `Configurations/VerbArguments.cs`); it serves no console. It is the only host, and the E2E and Conformance tiers
-  boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
+  reading in `Configurations/VerbArguments.cs`); it serves the console from `wwwroot` on the same origin as `/api`. It is
+  the only deployed host, and the E2E and Conformance tiers boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
   keys under `Registration/Access/`.
+- `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
+  it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
 - Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, entity
@@ -38,7 +46,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint from `011` on).
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
   `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
-  source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `entities` verbs, no console). The database tiers run
+  source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `entities` verbs, the console on `/` beside `/api`). The database tiers run
   `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/SourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
@@ -51,6 +59,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 ## Frontend
 
 The pnpm workspace publishes `packages/fe-scfd` as `@wow-two-beta/fe-scfd` with `./contracts`, `./kit` and
-`./admin` exports. `apps/web` is a standalone demo.
+`./admin` exports. `apps/web` is the console: one route per page, composing `fe-scfd/admin`; `pnpm dev:demo` serves
+it with synthetic data.
 
 Rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md
