@@ -5,7 +5,9 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Reads iCalendar VEVENT records with folded lines, all-day precision and explicit time zones.</summary>
+/// <summary>Reads iCalendar VEVENT records with folded lines, all-day precision and explicit time zones. A UID is the origin
+/// key only when it is globally unique (an http, https or urn URI, a GUID, or <c>local@domain</c> with a dotted domain); a
+/// short id such as <c>1</c> stays local to its calendar, as feed-local IDs do.</summary>
 public sealed class IcsCaptureReader : ICaptureReader
 {
     /// <inheritdoc />
@@ -75,8 +77,20 @@ public sealed class IcsCaptureReader : ICaptureReader
             ["recurrenceRule"] = Value("RRULE"),
         });
         var externalKey = Value("RECURRENCE-ID") is { } recurrence ? $"{uid}/{recurrence}" : uid;
-        return ReaderSupport.Capture(document, externalKey, url, node.GetRawText(), [node], externalKey,
+        // Dedup matches origin keys across the container, so only a UID that names its own namespace may merge sources.
+        return ReaderSupport.Capture(document, externalKey, url, node.GetRawText(), [node], GlobalUid(uid) ? externalKey : null,
             published: ReaderSupport.Timestamp(Date(Value("CREATED"))), warnings: recurring ? ["recurrence_master_only"] : []);
+    }
+
+    private static bool GlobalUid(string uid)
+    {
+        if (Uri.TryCreate(uid, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "urn") return true;
+        if (Guid.TryParse(uid, out _)) return true;
+
+        int at = uid.LastIndexOf('@');
+        string domain = at > 0 ? uid[(at + 1)..] : string.Empty;
+
+        return domain.Contains('.') && !domain.StartsWith('.') && !domain.EndsWith('.');
     }
 
     private static string? Date(string? value)

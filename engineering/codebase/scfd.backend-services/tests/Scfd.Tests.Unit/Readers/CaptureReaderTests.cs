@@ -148,6 +148,47 @@ public sealed class CaptureReaderTests
         capture.Warnings.Should().Contain("recurrence_master_only");
     }
 
+    [Theory]
+    [InlineData("1", null)]
+    [InlineData("event-12", null)]
+    [InlineData("show@localhost", null)]
+    [InlineData("20261103T190000Z-12@calendar.example.uz", "20261103T190000Z-12@calendar.example.uz")]
+    [InlineData("https://example.uz/events/12", "https://example.uz/events/12")]
+    [InlineData("urn:uuid:0d4c8f1e-6a8b-4c9e-9a51-2f3f6c1d7a10", "urn:uuid:0d4c8f1e-6a8b-4c9e-9a51-2f3f6c1d7a10")]
+    [InlineData("0d4c8f1e-6a8b-4c9e-9a51-2f3f6c1d7a10", "0d4c8f1e-6a8b-4c9e-9a51-2f3f6c1d7a10")]
+    public async Task Ics_ShouldUseOnlyAGloballyUniqueUidAsTheOriginKey(string uid, string? origin)
+    {
+        var result = await new IcsCaptureReader().ReadAsync(Document($"BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{uid}\nSUMMARY:Show\nDTSTART:20261103T190000\nEND:VEVENT\nEND:VCALENDAR", contentType: "text/calendar"));
+        var capture = result.Data().Captures.Single();
+
+        capture.ExternalKey.Should().Be(uid);
+        capture.OriginKey.Should().Be(origin);
+    }
+
+    [Fact]
+    public async Task Ics_ShouldNotShareAnOriginKeyAcrossTwoCalendarsWithTheSameShortUid()
+    {
+        const string calendar = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nSUMMARY:Show\nEND:VEVENT\nEND:VCALENDAR";
+        var one = (await new IcsCaptureReader().ReadAsync(Document(calendar, "https://one.example/calendar.ics", "text/calendar"))).Data().Captures.Single();
+        var two = (await new IcsCaptureReader().ReadAsync(Document(calendar, "https://two.example/events.ics", "text/calendar"))).Data().Captures.Single();
+
+        one.OriginKey.Should().BeNull();
+        two.OriginKey.Should().BeNull();
+        one.Url.Should().NotBe(two.Url);
+    }
+
+    [Theory]
+    [InlineData("weekly@calendar.example.uz", "weekly@calendar.example.uz/20261110T190000")]
+    [InlineData("weekly", null)]
+    public async Task Ics_ShouldKeyARecurrenceInstanceByUidAndInstance(string uid, string? origin)
+    {
+        var result = await new IcsCaptureReader().ReadAsync(Document($"BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{uid}\nRECURRENCE-ID:20261110T190000\nDTSTART:20261110T190000\nEND:VEVENT\nEND:VCALENDAR", contentType: "text/calendar"));
+        var capture = result.Data().Captures.Single();
+
+        capture.ExternalKey.Should().Be($"{uid}/20261110T190000");
+        capture.OriginKey.Should().Be(origin);
+    }
+
     [Fact]
     public async Task Page_ShouldCaptureTextLinksMediaAndContactMetadataWithoutScripts()
     {
