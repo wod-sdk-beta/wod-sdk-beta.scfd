@@ -1,4 +1,4 @@
-# One local SCFD lane: a database and the host, from the locally built image `harvest:master-local`. The same file
+# One local SCFD lane: a database and the host, from the locally built image `scfd:master-local`. The same file
 # serves every lane; a lane is a Compose project name plus its own env file, both passed by
 # engineering/scripts/lanes.sh (`-p scfd-lane-<lane> --env-file <lane>/.env`). Run that script rather than this file.
 #

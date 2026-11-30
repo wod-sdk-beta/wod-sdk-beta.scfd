@@ -49,9 +49,9 @@ internal static class ScfdHttp
             return builder;
 
         builder.Services.AddOptions<OAuth2ClientCredentialsOptions>(builder.Name)
-            .Configure<IOptionsMonitor<ScfdClientOptions>>((target, harvest) =>
+            .Configure<IOptionsMonitor<ScfdClientOptions>>((target, scfd) =>
             {
-                var options = harvest.Get(optionsName);
+                var options = scfd.Get(optionsName);
                 options.Identity!.CopyTo(target, options.BaseAddress!);
             });
         return builder.AddOAuth2ClientCredentials(_ => { });

@@ -22,8 +22,8 @@ internal static class SharedAiConfiguration
 
         builder.Services.AddAiProviders(builder.Configuration);
         builder.Services.AddAi().BindConfiguration("Ai:Module")
-            .Configure<IOptions<ScfdModuleOptions>>((options, harvest) =>
-                options.ConnectionString = harvest.Value.ConnectionString);
+            .Configure<IOptions<ScfdModuleOptions>>((options, scfd) =>
+                options.ConnectionString = scfd.Value.ConnectionString);
         builder.Services.AddValidatedSettings<RentalTermsOptions>(builder.Configuration, RentalTermsOptions.SectionName,
             rules => rules.PostConfigure<IAiModelCaller>((options, caller) =>
             {
