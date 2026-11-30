@@ -13,7 +13,7 @@ public static class PostTagsConstants
     public const string SubjectPrefix = "harvest:post:";
 
     /// <summary>The host configuration section of <see cref="PostTagsOptions"/>.</summary>
-    public const string SectionName = "Harvest:Processing:Tags";
+    public const string SectionName = "Scfd:Processing:Tags";
 
     /// <summary>The model route used when the host names none.</summary>
     public const string DefaultModel = "anthropic/claude-haiku-5-5";

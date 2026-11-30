@@ -5,7 +5,7 @@ stop before a provider credit runs out (`engineering/development/ai-operations.m
 
 | Implements | Over |
 |---|---|
-| `IProcessingBudget` (`ReadAsync` → `BudgetReading`) · `ProcessingBudgetOptions` (`Harvest:Processing:Budget`) | the shared AI contract's inference log (`IInferencesBroker.TotalsAsync`); no table of its own |
+| `IProcessingBudget` (`ReadAsync` → `BudgetReading`) · `ProcessingBudgetOptions` (`Scfd:Processing:Budget`) | the shared AI contract's inference log (`IInferencesBroker.TotalsAsync`); no table of its own |
 
 - Owns no table and no migration: the spend is the sum of `CostMicroUsd` over every use case and data scope the AI module's log
   holds for the window, evals included.

@@ -50,7 +50,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal Guid PipelineId { get; private set; }
 
     /// <summary>Starts a host over a fresh database.</summary>
-    /// <param name="enabled">Whether <c>Harvest:Processing:Tags:Enabled</c> is set.</param>
+    /// <param name="enabled">Whether <c>Scfd:Processing:Tags:Enabled</c> is set.</param>
     /// <param name="ai">Whether the host composes the AI module.</param>
     /// <param name="register">Whether to register the use case and one prompt version.</param>
     /// <param name="configure">Further registrations, such as the extraction pass, before the provider is built.</param>

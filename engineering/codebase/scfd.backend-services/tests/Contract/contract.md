@@ -7,7 +7,7 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
 - Writer and check: `Scfd.Tests.E2E/Contract/EventContractPagesTests` runs the real host over a fresh database;
   without the switch it fails on the first byte that differs from these files.
 - Regenerate, only for a deliberate wire change:
-  `HARVEST_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~EventContractPagesTests`,
+  `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~EventContractPagesTests`,
   run from `scfd.backend-services/`
 - The subscription is Ocharo's: `wow2.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`, as
   `ocharo setup` provisions it; `subscription.json` carries the `filterKey` Events requires. Every post on a page
@@ -41,7 +41,7 @@ payload's top-level `context`. Files: `subscription.json` (the subscription's ow
 to the folder). The existing channel files keep their bytes; Events copies the folder with them.
 
 - Writer and check: `Scfd.Tests.E2E/Contract/SelectorContractPagesTests`, run beside the channel pages by
-  `HARVEST_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
+  `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `entityTypes [event]`,
   `domains [style-fashion]`, one include ref to the container's source group with context `{"defaultKind":"exhibition"}`;

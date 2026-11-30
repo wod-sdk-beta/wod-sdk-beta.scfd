@@ -30,7 +30,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class ProcessingRoutesTests
 {
     private const string OperatorKey = "hv_ProcessingRoutesOperator00000000";
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
 
     [Fact]
     public async Task Processing_routes_serve_the_operator_only_and_mirror_the_verbs()
@@ -130,8 +130,8 @@ public sealed class ProcessingRoutesTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = await SourcePostgres.NewDatabaseAsync(),
-            ["Harvest:Operator:ApiKey"] = OperatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = OperatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
             [AiEnabledSetting] = ai ? "true" : "false",

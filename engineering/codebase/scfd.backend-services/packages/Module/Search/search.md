@@ -106,12 +106,12 @@ Use `DB_CONNECTION` or `DatabaseSettings:ConnectionString` and the same SCFD ten
 pending migrations and a deployed host verifies the migration level on boot.
 
 To enable AI search,
-set `Harvest:Processing:Ai:Enabled` and `Harvest:Search:AnswersEnabled` to true. The host seeds the
-`harvest-search-rank` and `harvest-search-answer` use cases if missing. `Harvest:Search:AnswerModel` sets their
+set `Scfd:Processing:Ai:Enabled` and `Scfd:Search:AnswersEnabled` to true. The host seeds the
+`harvest-search-rank` and `harvest-search-answer` use cases if missing. `Scfd:Search:AnswerModel` sets their
 initial route and defaults to Haiku. The shared AI registry owns the prompts and routes. The inference log
 keeps usage and scope with output retention disabled. The existing processing budget applies.
 
-Enable embeddings for the container and set `Harvest:Search:EmbeddingModel` to a configured
+Enable embeddings for the container and set `Scfd:Search:EmbeddingModel` to a configured
 `<provider>/<model>` under `Ai:Providers`. The source host uses OpenAI-compatible embedding providers.
 An in-process host may supply `IPostSearchEmbeddings` directly. Indexing is explicit and keeps only the latest
 vector per post in `scfd.post_embeddings`. Searches compare the model identity and the current projection

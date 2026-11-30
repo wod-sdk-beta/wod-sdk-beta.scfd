@@ -18,13 +18,13 @@ namespace Scfd.RealEstate.Api.Configurations;
 
 internal static class PostSearchConfiguration
 {
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
     private const string AnswerModel = PostSearchOptions.SectionName + ":AnswerModel";
     private const string EmbeddingModel = PostSearchOptions.SectionName + ":EmbeddingModel";
 
     internal static void AddPostSearchModels(this WebApplicationBuilder builder)
     {
-        if (builder.Configuration["HarvestSources:Audience"] is "public")
+        if (builder.Configuration["Scfd:Sources:Audience"] is "public")
             return;
 
         builder.Services.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
@@ -33,7 +33,7 @@ internal static class PostSearchConfiguration
             return;
 
         var model = ParseRoute(builder.Configuration[EmbeddingModel]!)
-            ?? throw new InvalidOperationException("Harvest:Search:EmbeddingModel must be a provider/model reference.");
+            ?? throw new InvalidOperationException("Scfd:Search:EmbeddingModel must be a provider/model reference.");
         var provider = builder.Configuration.GetSection($"{AiProvidersOptions.SectionName}:{model.Provider}");
         string? key = provider["ApiKey"];
         var kind = provider["Kind"] ?? model.Provider;
@@ -60,13 +60,13 @@ internal static class PostSearchConfiguration
             return;
 
         var model = ParseRoute(app.Configuration[AnswerModel] ?? PostTagsConstants.DefaultModel)
-            ?? throw new InvalidOperationException("Harvest:Search:AnswerModel must be a provider/model reference.");
+            ?? throw new InvalidOperationException("Scfd:Search:AnswerModel must be a provider/model reference.");
         await using var scope = app.Services.CreateAsyncScope();
         await PostSearchPrompt.EnsureAsync(scope.ServiceProvider.GetRequiredService<IPromptsBroker>(), model.ToString(), ct);
     }
 
     internal static bool IsSearchAiEnabled(IConfiguration configuration) =>
-        (configuration["HarvestSources:Audience"] is null or "internal") && configuration.GetValue<bool>(AiEnabledSetting);
+        (configuration["Scfd:Sources:Audience"] is null or "internal") && configuration.GetValue<bool>(AiEnabledSetting);
 
     private static AiModelRef? ParseRoute(string route) =>
         AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)

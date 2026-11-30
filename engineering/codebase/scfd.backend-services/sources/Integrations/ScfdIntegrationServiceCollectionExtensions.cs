@@ -23,7 +23,7 @@ public static class ScfdIntegrationServiceCollectionExtensions
         OptionsBuilder<ScfdIntegrationOptions> options = services.AddOptions<ScfdIntegrationOptions>()
             .PostConfigure(settings => settings.LoadProxyProfiles())
             .Validate(settings => settings.HasValidProxyConfiguration(),
-                "HarvestIntegrations requires valid, unambiguous proxy profiles and route references.");
+                "Scfd:Integrations requires valid, unambiguous proxy profiles and route references.");
         if (configure is not null)
             options.Configure(configure);
         services.AddHttpClient(TwoCaptchaSolver.ProviderClientName, client => client.Timeout = TimeSpan.FromSeconds(30))

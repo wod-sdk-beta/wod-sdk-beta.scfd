@@ -23,12 +23,12 @@ public sealed class DeploymentVerbsTests
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
-            ["HarvestInstagram:AccessToken"] = credential,
-            ["HarvestInstagram:Enabeld"] = "true",
+            ["Scfd:Instagram:AccessToken"] = credential,
+            ["Scfd:Instagram:Enabeld"] = "true",
         });
 
         run.Exit.Should().Be(1, run.Error);
-        run.Output.Should().Contain("config-result ").And.Contain("HarvestInstagram:Enabeld").And.NotContain(credential);
+        run.Output.Should().Contain("config-result ").And.Contain("Scfd:Instagram:Enabeld").And.NotContain(credential);
     }
 
     [Theory]
@@ -41,10 +41,10 @@ public sealed class DeploymentVerbsTests
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
-            ["Harvest:Operator:ApiKey"] = "hv_12345678901234567890123456789012",
-            ["HarvestIntegrations:Enabled"] = "true",
-            ["HarvestIntegrations:OlxProxyProfile"] = profile,
-            ["HarvestIntegrations:ProxyProfilesJson"] = $$$"""
+            ["Scfd:Operator:ApiKey"] = "hv_12345678901234567890123456789012",
+            ["Scfd:Integrations:Enabled"] = "true",
+            ["Scfd:Integrations:OlxProxyProfile"] = profile,
+            ["Scfd:Integrations:ProxyProfilesJson"] = $$$"""
                 {
                   "geonode-uz": {"server":"https://proxy.example.test:443","username":"fixture","password":"{{{credential}}}"},
                   "lease-uz": {"broker":{"baseUrl":"https://broker.example.test","apiKey":"{{{credential}}}","allowedProxyHosts":["proxy.example.test"]}}

@@ -62,7 +62,7 @@ public static class MarketplaceSetupVerb
 
         if (scope.ServiceProvider.GetService<MarketplaceProvisioner>() is not { } provisioner)
         {
-            await error.WriteLineAsync("marketplace setup runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync("marketplace setup runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }

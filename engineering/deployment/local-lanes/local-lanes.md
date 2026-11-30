@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-25*
 
-Two local SCFD instances that keep running side by side, both from ONE image, `harvest:master-local`, built from this
+Two local SCFD instances that keep running side by side, both from ONE image, `scfd:master-local`, built from this
 working tree: the Ocharo lane (Afisha and the other Ocharo publishers) and the Haven lane (listings). They let the
 console be reviewed on both sites at once; `engineering/scripts/lanes.sh rebuild` brings both up to date after any
 change. The image serves the API and the console on the same origin, port 8080 inside, loopback outside.
@@ -34,7 +34,7 @@ engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram c
   `engineering/codebase` using `Dockerfile.local`, which takes the host-built `apps/web/dist` as the named build context
   `console`. A failed host build stops the command before any image is built. `APP_VERSION` is the newest
   `engineering/planning/version-track/v{X.Y}/` folder name plus `-local.<git short sha>`, and `VCS_REF` is the HEAD
-  sha; vite writes both into `/harvest-console.json` as `version` and `sourceRevision`. The version moves with the
+  sha; vite writes both into `/scfd-console.json` as `version` and `sourceRevision`. The version moves with the
   commit, not with uncommitted edits: the image content does.
 - Caveat: the console is built on the host, from the working tree's own `node_modules`, because the pinned
   `@wow-two-beta/fe` (the main Dockerfile's console stage installs it from the lockfile) lacks exports the tree's
@@ -42,7 +42,7 @@ engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram c
   build that has them. `build` installs nothing, so `node_modules` must already be there. When the SDK publishes those
   exports and the pin moves, switch `lanes.sh build` back to the main Dockerfile (`../Dockerfile`, its console stage, no
   host build, no `--build-context`) and drop `Dockerfile.local`.
-- `up` recreates a lane's `harvest` container only when the image changed. Both lanes share the one image, so after a
+- `up` recreates a lane's `scfd` container only when the image changed. Both lanes share the one image, so after a
   `rebuild` they report the same `version` and `sourceRevision`.
 
 ## Env files
@@ -53,12 +53,12 @@ entered, the Instagram connection. Each lane has its own password and its own op
 copy it without printing it:
 
 ```sh
-grep '^HARVEST_OPERATOR_KEY=' engineering/deployment/local-lanes/ocharo/.env | cut -d= -f2- | tr -d '\n' | pbcopy
+grep '^SCFD_OPERATOR_KEY=' engineering/deployment/local-lanes/ocharo/.env | cut -d= -f2- | tr -d '\n' | pbcopy
 ```
 
-A missing file is generated once with `openssl rand`, written straight into the file (`HARVEST_DB_PASSWORD` from
-`openssl rand -hex 24`, `HARVEST_OPERATOR_KEY` as `hv_` plus `openssl rand -hex 16`); never overwrite a lane's file
-while its volume holds data, since the database keeps the old password. `HARVEST_WORKER_ENABLED` is `true` for Ocharo
+A missing file is generated once with `openssl rand`, written straight into the file (`SCFD_DB_PASSWORD` from
+`openssl rand -hex 24`, `SCFD_OPERATOR_KEY` as `hv_` plus `openssl rand -hex 16`); never overwrite a lane's file
+while its volume holds data, since the database keeps the old password. `SCFD_WORKER_ENABLED` is `true` for Ocharo
 and `false` for Haven; `lanes.sh up` refuses to start while the Haven value is not `false`.
 
 ## Ocharo lane
@@ -66,21 +66,21 @@ and `false` for Haven; `lanes.sh up` refuses to start while the Haven value is n
 Start the lane (`lanes.sh up`), then provision it inside the container, from `/app`:
 
 ```sh
-docker exec scfd-lane-ocharo-harvest-1 dotnet SCFD.Api.dll ocharo setup \
+docker exec scfd-lane-ocharo-scfd-1 dotnet SCFD.Api.dll ocharo setup \
   --group afisha --group anons --group caex --group uzexpocentre --selector --run
-docker exec scfd-lane-ocharo-harvest-1 dotnet SCFD.Api.dll ocharo status
+docker exec scfd-lane-ocharo-scfd-1 dotnet SCFD.Api.dll ocharo status
 ```
 
 `--run` queues one bounded capture per pipeline for the running worker. Never add `--schedules`: nothing in this lane
 runs by itself. Sourcing keeps its posture (read directly, identified, inside `robots.txt`, paced); a source that
 refuses is left as it is. Posts are read with the operator key from the env file, inside the shell command:
-`KEY="$(sed -n 's/^HARVEST_OPERATOR_KEY=//p' …/ocharo/.env)"` then `curl -H "X-Api-Key: $KEY" …`, never printed.
+`KEY="$(sed -n 's/^SCFD_OPERATOR_KEY=//p' …/ocharo/.env)"` then `curl -H "X-Api-Key: $KEY" …`, never printed.
 
 ## Haven lane
 
 The Haven lane starts from a SNAPSHOT of the `harvest-haven-olx` database, so the listing console has real posts and
 AI answers; it is not live. Its worker stays off: the snapshot carries live schedules for OLX, Joymee and BirBir, and
-a running worker would harvest from this machine's IP. Seed it once, before the lane's `harvest` container first
+a running worker would harvest from this machine's IP. Seed it once, before the lane's `scfd` container first
 starts (the container applies the migrations the snapshot lacks):
 
 1. `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env up -d --wait database`
@@ -106,14 +106,14 @@ engineering/scripts/lanes.sh instagram ocharo
   Graph version, shown, default `v24.0`. The ID is the Instagram professional account's, never a Facebook Page ID. A
   bad answer (empty or unsafe token, an ID that is not digits, a version that is not `vN.0`) stops the command before
   anything is written.
-- It writes `HARVEST_INSTAGRAM_ACCESS_TOKEN`, `HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID` and
-  `HARVEST_INSTAGRAM_API_VERSION` into `local-lanes/<lane>/.env` and nothing else: other keys stay, a repeat run
+- It writes `SCFD_INSTAGRAM_ACCESS_TOKEN`, `SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID` and
+  `SCFD_INSTAGRAM_API_VERSION` into `local-lanes/<lane>/.env` and nothing else: other keys stay, a repeat run
   updates the three in place, the file stays owner-only, and the swap is atomic. That file is git-ignored.
-- It then recreates only that lane's `harvest` container (`up -d --no-build --wait harvest`: no image build, the
+- It then recreates only that lane's `scfd` container (`up -d --no-build --wait scfd`: no image build, the
   database untouched) and prints the key names with the value lengths and `restart done`; it never prints a value.
-- `compose.yml` hands the keys to the host as `HarvestInstagram__AccessToken`, `__ProfessionalAccountId` and
-  `__ApiVersion`, with `HARVEST_INSTAGRAM_BASE_ADDRESS` (default `https://graph.facebook.com/`) and
-  `HARVEST_INSTAGRAM_REQUESTS_PER_HOUR` (default `120`) as optional hand-added keys. A lane without the three reports
+- `compose.yml` hands the keys to the host as `Scfd__Instagram__AccessToken`, `__ProfessionalAccountId` and
+  `__ApiVersion`, with `SCFD_INSTAGRAM_BASE_ADDRESS` (default `https://graph.facebook.com/`) and
+  `SCFD_INSTAGRAM_REQUESTS_PER_HOUR` (default `120`) as optional hand-added keys. A lane without the three reports
   "configuration required" and makes no network call. The connection alone harvests nothing: publishers and schedules
   live in SCFD tables (`../instagram.md`).
 - To clear it, delete those three lines from `local-lanes/<lane>/.env`, then `lanes.sh up` (Compose recreates the
@@ -125,7 +125,7 @@ engineering/scripts/lanes.sh instagram ocharo
 
 | File | Is |
 |---|---|
-| `compose.yml` | the one parametrised Compose file: `database` (PostgreSQL 18) and `harvest` (`image: harvest:master-local`, never built or pulled here) |
+| `compose.yml` | the one parametrised Compose file: `database` (PostgreSQL 18) and `scfd` (`image: scfd:master-local`, never built or pulled here) |
 | `Dockerfile.local` | the image's recipe: the main Dockerfile's `build` and `final` stages, with the console copied from a host build |
 | `ocharo/.env` · `haven/.env` | each lane's own settings and secrets (ignored) |
 | `../../scripts/lanes.sh` | the build, up, status, down, logs and instagram commands |

@@ -27,7 +27,7 @@ internal sealed class SourceImagePolicyRequestHandler(ISourceImagePolicyReposito
 
     private AppResult<SourceImagePolicyModel> ToResult(string[] presets)
     {
-        var filesConfigured = !string.IsNullOrWhiteSpace(configuration["HarvestAssets:Files:BaseAddress"]);
+        var filesConfigured = !string.IsNullOrWhiteSpace(configuration["Scfd:Assets:Files:BaseAddress"]);
         return AppResult<SourceImagePolicyModel>.Ok(new SourceImagePolicyModel(presets, filesConfigured));
     }
 }

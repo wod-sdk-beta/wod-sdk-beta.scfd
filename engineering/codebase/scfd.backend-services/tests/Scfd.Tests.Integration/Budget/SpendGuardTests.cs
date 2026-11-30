@@ -135,7 +135,7 @@ public sealed class SpendGuardTests
 
             refused.Error.Type.Should().Be(AppErrorType.Conflict);
             refused.Error.Message.Should().StartWith("The AI spend limit for this window is reached (")
-                .And.Contain(" of 0.1000 USD); raise Harvest:Processing:Budget:LimitUsd or wait for the next window.");
+                .And.Contain(" of 0.1000 USD); raise Scfd:Processing:Budget:LimitUsd or wait for the next window.");
         }
         host.Caller.Requests.Should().HaveCount(seen);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", third.Post.Id))).Should().Be(0);

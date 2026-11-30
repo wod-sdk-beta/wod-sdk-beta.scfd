@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 public sealed class PostSearchOptions
 {
     /// <summary>Holds the host configuration section for search.</summary>
-    public const string SectionName = "Harvest:Search";
+    public const string SectionName = "Scfd:Search";
 
     /// <summary>Gets or sets whether to enable AI ranking and optional grounded answers.</summary>
     public bool AnswersEnabled { get; set; }

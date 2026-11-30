@@ -1,19 +1,19 @@
 # Local runtime: the database and SCFD's source host. Bring it up from engineering/deployment/:
 #
 #   cp .env.example .env     then fill the password and the operator key with local random values
-#   docker compose up -d --build     the service answers on http://127.0.0.1:8397 (HARVEST_HTTP_PORT)
+#   docker compose up -d --build     the service answers on http://127.0.0.1:8397 (SCFD_HTTP_PORT)
 #
 # Secrets come from the ignored .env or the invoking environment; a deployed environment's values live in its
 # Wheelhouse target settings. PostgreSQL major upgrades require a reviewed migration; keep existing data volumes.
-name: harvest
+name: scfd
 services:
   database:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${HARVEST_DB_NAME:-harvest_sources}
-      POSTGRES_USER: ${HARVEST_DB_USER:-harvest}
-      POSTGRES_PASSWORD: ${HARVEST_DB_PASSWORD:?Set HARVEST_DB_PASSWORD in the ignored .env}
+      POSTGRES_DB: ${SCFD_DB_NAME:-harvest_sources}
+      POSTGRES_USER: ${SCFD_DB_USER:-harvest}
+      POSTGRES_PASSWORD: ${SCFD_DB_PASSWORD:?Set SCFD_DB_PASSWORD in the ignored .env}
     volumes:
       - sources-database:/var/lib/postgresql
     healthcheck:
@@ -21,7 +21,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-  harvest:
+  scfd:
     image: scfd:local
     build:
       context: ../codebase
@@ -30,25 +30,25 @@ services:
     init: true
     stop_grace_period: 30s
     ports:
-      - "127.0.0.1:${HARVEST_HTTP_PORT:-8397}:8080"
+      - "127.0.0.1:${SCFD_HTTP_PORT:-8397}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      DB_CONNECTION: "Host=database;Database=${HARVEST_DB_NAME:-harvest_sources};Username=${HARVEST_DB_USER:-harvest};Password=${HARVEST_DB_PASSWORD:?Set HARVEST_DB_PASSWORD in the ignored .env}"
-      Harvest__Operator__ApiKey: ${HARVEST_OPERATOR_KEY:?Set a local operator key in the ignored .env}
-      Harvest__Worker__Enabled: ${HARVEST_WORKER_ENABLED:-true}
-      HarvestSources__Audience: ${HARVEST_SOURCE_AUDIENCE:-internal}
-      HarvestAssets__Files__BaseAddress: ${HARVEST_FILES_URL:-}
-      HarvestAssets__Files__ApiKey: ${HARVEST_FILES_KEY:-}
-      HarvestIntegrations__Enabled: ${HARVEST_INTEGRATIONS_ENABLED:-false}
-      HarvestIntegrations__OlxProxyProfile: ${HARVEST_OLX_PROXY_PROFILE:-}
-      HarvestIntegrations__ProxyProfilesJson: ${HARVEST_PROXY_PROFILES_JSON:-}
-      HarvestIntegrations__OlxProxy__Server: ${HARVEST_OLX_PROXY_SERVER:-}
-      HarvestIntegrations__OlxProxy__Username: ${HARVEST_OLX_PROXY_USERNAME:-}
-      HarvestIntegrations__OlxProxy__Password: ${HARVEST_OLX_PROXY_PASSWORD:-}
-      HarvestIntegrations__Captcha__Enabled: "false"
-      HarvestInstagram__AccessToken: ${HARVEST_INSTAGRAM_ACCESS_TOKEN:-}
-      HarvestInstagram__ProfessionalAccountId: ${HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID:-}
-      HarvestInstagram__ApiVersion: ${HARVEST_INSTAGRAM_API_VERSION:-}
+      DB_CONNECTION: "Host=database;Database=${SCFD_DB_NAME:-harvest_sources};Username=${SCFD_DB_USER:-harvest};Password=${SCFD_DB_PASSWORD:?Set SCFD_DB_PASSWORD in the ignored .env}"
+      Scfd__Operator__ApiKey: ${SCFD_OPERATOR_KEY:?Set a local operator key in the ignored .env}
+      Scfd__Worker__Enabled: ${SCFD_WORKER_ENABLED:-true}
+      Scfd__Sources__Audience: ${SCFD_SOURCE_AUDIENCE:-internal}
+      Scfd__Assets__Files__BaseAddress: ${SCFD_FILES_URL:-}
+      Scfd__Assets__Files__ApiKey: ${SCFD_FILES_KEY:-}
+      Scfd__Integrations__Enabled: ${SCFD_INTEGRATIONS_ENABLED:-false}
+      Scfd__Integrations__OlxProxyProfile: ${SCFD_OLX_PROXY_PROFILE:-}
+      Scfd__Integrations__ProxyProfilesJson: ${SCFD_PROXY_PROFILES_JSON:-}
+      Scfd__Integrations__OlxProxy__Server: ${SCFD_OLX_PROXY_SERVER:-}
+      Scfd__Integrations__OlxProxy__Username: ${SCFD_OLX_PROXY_USERNAME:-}
+      Scfd__Integrations__OlxProxy__Password: ${SCFD_OLX_PROXY_PASSWORD:-}
+      Scfd__Integrations__Captcha__Enabled: "false"
+      Scfd__Instagram__AccessToken: ${SCFD_INSTAGRAM_ACCESS_TOKEN:-}
+      Scfd__Instagram__ProfessionalAccountId: ${SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID:-}
+      Scfd__Instagram__ApiVersion: ${SCFD_INSTAGRAM_API_VERSION:-}
     depends_on:
       database:
         condition: service_healthy

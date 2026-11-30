@@ -13,12 +13,12 @@ public static partial class HostConfiguration
     {
         builder.Services.AddValidatedSettings<ScfdConsoleOptions>(builder.Configuration, ScfdConsoleOptions.SectionName, rules => rules
             .Validate(options => !string.IsNullOrWhiteSpace(options.PermissionNamespace) && !options.PermissionNamespace.Contains(':'),
-                "Harvest:Console:PermissionNamespace must be a nonempty namespace without ':'.")
+                "Scfd:Console:PermissionNamespace must be a nonempty namespace without ':'.")
             .Validate(options => options.OperatorSubjectIds.All(id => !string.IsNullOrWhiteSpace(id) && id == id.Trim()),
-                "Harvest:Console:OperatorSubjectIds must contain nonempty exact Identity subjects.")
+                "Scfd:Console:OperatorSubjectIds must contain nonempty exact Identity subjects.")
             .Validate(options => options.OrganizationTenants.All(binding => Guid.TryParseExact(binding.Key, "D", out var organization)
                 && organization != Guid.Empty && binding.Value != Guid.Empty),
-                "Harvest:Console:OrganizationTenants must bind nonempty organization and tenant identifiers."));
+                "Scfd:Console:OrganizationTenants must bind nonempty organization and tenant identifiers."));
 
         if (!builder.Configuration.GetValue<bool>(ScfdConsoleOptions.SectionName + ":IsIdentityEnabled"))
             return builder;

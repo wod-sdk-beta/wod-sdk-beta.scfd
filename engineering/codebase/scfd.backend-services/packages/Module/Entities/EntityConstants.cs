@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 public static class EntityConstants
 {
     /// <summary>The host configuration section of <see cref="EntityOptions"/>.</summary>
-    public const string SectionName = "Harvest:Entities";
+    public const string SectionName = "Scfd:Entities";
 
     /// <summary>The <c>scfd.post_work</c> kind that queues a post's resolution once a done extraction lands.</summary>
     public const string WorkKind = "entity-resolve";

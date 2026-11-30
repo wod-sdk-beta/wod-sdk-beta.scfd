@@ -31,7 +31,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class PostExtractionVerbTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
     private const string PrivateTemplate = "Synthetic private extraction prompt";
     private const string PostTitle = "Toshkent moda haftaligi";
     private const string PostText = "Moda haftaligi 12-14 dekabr kunlari bo'ladi. Kirish 50 000 so'm.";
@@ -408,8 +408,8 @@ public sealed class PostExtractionVerbTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

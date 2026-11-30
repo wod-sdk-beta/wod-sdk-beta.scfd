@@ -35,17 +35,17 @@ public static class ScfdPostExtractionServiceCollectionExtensions
                     options.Models = [PostExtractionConstants.DefaultModel];
             })
             .Validate(options => options.Wanted.All(PostExtractionDemand.IsValid),
-                "Harvest:Processing:Extraction:Wanted takes { entityType: event | listing, domain: a taxonomy key } pairs.")
+                "Scfd:Processing:Extraction:Wanted takes { entityType: event | listing, domain: a taxonomy key } pairs.")
             .Validate(options => options.PromptVersions.All(pin => PostExtractionConstants.UseCases.Contains(pin.Key) && pin.Value > 0),
-                "Harvest:Processing:Extraction:PromptVersions pins a positive version per extract-event or extract-listing.")
-            .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Harvest:Processing:Extraction:MaxTextChars must be 200 to 100,000.")
-            .Validate(options => options.BatchSize is >= 1 and <= 100, "Harvest:Processing:Extraction:BatchSize must be 1 to 100.")
+                "Scfd:Processing:Extraction:PromptVersions pins a positive version per extract-event or extract-listing.")
+            .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Scfd:Processing:Extraction:MaxTextChars must be 200 to 100,000.")
+            .Validate(options => options.BatchSize is >= 1 and <= 100, "Scfd:Processing:Extraction:BatchSize must be 1 to 100.")
             .Validate(options => options.PollInterval > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
-                && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Harvest:Processing:Extraction intervals must be positive; a lease lasts 10 seconds or more.");
+                && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Extraction intervals must be positive; a lease lasts 10 seconds or more.");
     }
 
     /// <summary>Opts into the background worker that drains the extraction queue; it idles unless the host extracts and
-    /// the engine worker (<c>Harvest:Worker:Enabled</c>) is enabled.</summary>
+    /// the engine worker (<c>Scfd:Worker:Enabled</c>) is enabled.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdPostExtractionWorker(this IServiceCollection services)

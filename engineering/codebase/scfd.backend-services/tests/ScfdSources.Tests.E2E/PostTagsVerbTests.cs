@@ -30,7 +30,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class PostTagsVerbTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
     private const string PrivateTemplate = "Synthetic private post-tags prompt";
     private const string PostText = "Moda haftaligi dekabrda bo'ladi.";
 
@@ -240,8 +240,8 @@ public sealed class PostTagsVerbTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

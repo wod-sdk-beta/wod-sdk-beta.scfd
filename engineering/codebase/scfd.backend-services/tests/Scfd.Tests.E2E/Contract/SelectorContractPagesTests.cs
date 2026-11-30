@@ -23,12 +23,12 @@ namespace Scfd.Tests.E2E.Contract;
 
 /// <summary>Renders SCFD's golden selector pull pages through the real HTTP host over a fresh database and pins them in
 /// <c>tests/Contract/wow2.event.v1/selector/</c>, which Events replays beside the channel pages.</summary>
-/// <remarks>With <c>HARVEST_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered file must
+/// <remarks>With <c>SCFD_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered file must
 /// equal its checked-in copy byte for byte. The pages chain, and the selector change runs in-process on the host's delivery
 /// broker, so the pages never depend on a route that only some hosts mount.</remarks>
 public sealed class SelectorContractPagesTests
 {
-    private const string WriteSwitch = "HARVEST_WRITE_CONTRACT";
+    private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
     private const string Schema = "wow2.event.v1";
     private const string SourceHost = "selector.example.test";
     private const string Name = "ocharo-events";

@@ -55,9 +55,9 @@ def main():
         parser.error("This verification script targets a local Harvest preview.")
     if source_url.scheme != "https" or source_url.hostname not in {"olx.uz", "www.olx.uz"} or source_url.username or source_url.password:
         parser.error("Use a public HTTPS OLX Uzbekistan URL.")
-    key = os.environ.get("HARVEST_API_KEY")
+    key = os.environ.get("SCFD_API_KEY")
     if not key:
-        parser.error("Set HARVEST_API_KEY to the local operator key; it is never saved in the evidence file.")
+        parser.error("Set SCFD_API_KEY to the local operator key; it is never saved in the evidence file.")
     if args.timeout <= 0:
         parser.error("--timeout must be positive.")
     target = urllib.parse.urlunsplit(source_url._replace(fragment=""))

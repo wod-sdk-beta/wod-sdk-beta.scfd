@@ -60,7 +60,7 @@ public sealed class SourceClientFixture : IAsyncLifetime
             {
                 ["DatabaseSettings:ConnectionString"] = connectionString,
                 [HostConfiguration.OperatorApiKeySetting] = ServiceFixture.OperatorKey,
-                ["Harvest:Worker:Enabled"] = "false",
+                ["Scfd:Worker:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
         };

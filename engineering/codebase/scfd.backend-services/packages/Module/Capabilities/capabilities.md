@@ -44,7 +44,7 @@ this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHost
   as `FetchOutcome.DecodeError`: a failed fetch, neither a refusal nor a block, so the host is not paused. The returned content
   holds the decoded bytes with no `Content-Encoding` and no wire `Content-Length`, so robots parsing, challenge detection, the
   readers, `raw_hash`, `body_inline`, the validator body and the content hash see the bytes an unencoded reply would carry.
-- Register explicitly with `AddScfdFetching`, then bind `SourceFetchOptions` to `Harvest:Fetch` in the host. The defaults identify
+- Register explicitly with `AddScfdFetching`, then bind `SourceFetchOptions` to `Scfd:Fetch` in the host. The defaults identify
   `SCFD/0.1`, require a two-second gap and bound a response to 5 MiB of decoded bytes (`MaximumResponseBytes`): the limit
   is enforced inside the decode loop, so a small compressed body that inflates past it fails as `ResponseTooLarge`, and a
   `Content-Length` above it still fails before a byte is read. The configured user agent must name SCFD.

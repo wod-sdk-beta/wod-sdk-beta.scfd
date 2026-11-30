@@ -77,7 +77,7 @@ public static class OcharoSetupVerb
 
         if (scope.ServiceProvider.GetService<OcharoSourceProvisioner>() is not { } provisioner)
         {
-            await error.WriteLineAsync("ocharo setup runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync("ocharo setup runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }
@@ -171,7 +171,7 @@ public static class OcharoSetupVerb
 
         if (scope.ServiceProvider.GetService<OcharoSourceProvisioner>() is not { } provisioner)
         {
-            await error.WriteLineAsync("ocharo status runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync("ocharo status runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }

@@ -50,54 +50,54 @@ services:
     settings:
       keys:
         DatabaseSettings:ConnectionString: { required: true, secret: true }
-        Harvest:Worker:Enabled: { type: boolean, default: true }
-        Harvest:ServiceAccess:Enabled: { type: boolean, default: true }
-        Harvest:ServiceAccess:Authority: { type: url, required: true }
-        Harvest:ServiceAccess:Audience: { required: true }
-        Harvest:ServiceAccess:ClientGrantsJson: { required: true }
-        HarvestSources:Audience: { default: internal }
-        HarvestAssets:Files:BaseAddress: { type: url }
-        HarvestAssets:Files:ApiKey: { secret: true }
-        HarvestIntegrations:Enabled: { type: boolean, default: false }
-        HarvestIntegrations:OlxProxyProfile: {}
-        HarvestIntegrations:ProxyProfilesJson: { secret: true }
-        HarvestIntegrations:OlxProxy:Server: {}
-        HarvestIntegrations:OlxProxy:Username: { secret: true }
-        HarvestIntegrations:OlxProxy:Password: { secret: true }
+        Scfd:Worker:Enabled: { type: boolean, default: true }
+        Scfd:ServiceAccess:Enabled: { type: boolean, default: true }
+        Scfd:ServiceAccess:Authority: { type: url, required: true }
+        Scfd:ServiceAccess:Audience: { required: true }
+        Scfd:ServiceAccess:ClientGrantsJson: { required: true }
+        Scfd:Sources:Audience: { default: internal }
+        Scfd:Assets:Files:BaseAddress: { type: url }
+        Scfd:Assets:Files:ApiKey: { secret: true }
+        Scfd:Integrations:Enabled: { type: boolean, default: false }
+        Scfd:Integrations:OlxProxyProfile: {}
+        Scfd:Integrations:ProxyProfilesJson: { secret: true }
+        Scfd:Integrations:OlxProxy:Server: {}
+        Scfd:Integrations:OlxProxy:Username: { secret: true }
+        Scfd:Integrations:OlxProxy:Password: { secret: true }
         # Connection settings only. Publishers, pauses, schedules and page bounds live in SCFD tables.
-        HarvestInstagram:AccessToken: { secret: true }
-        HarvestInstagram:ProfessionalAccountId: {}
-        HarvestInstagram:ApiVersion: {}
-        HarvestInstagram:BaseAddress: { type: url, default: "https://graph.facebook.com/" }
-        HarvestInstagram:RequestsPerHour: { type: number, default: 120 }
+        Scfd:Instagram:AccessToken: { secret: true }
+        Scfd:Instagram:ProfessionalAccountId: {}
+        Scfd:Instagram:ApiVersion: {}
+        Scfd:Instagram:BaseAddress: { type: url, default: "https://graph.facebook.com/" }
+        Scfd:Instagram:RequestsPerHour: { type: number, default: 120 }
         # AI processing, all off by default (development/post-tags.md, extraction.md, entities.md); the provider key is
         # entered privately, and a route without a key leaves the list. Tags:Models:0 and :1 are routes tried in order.
-        Harvest:Processing:Ai:Enabled: { type: boolean, default: false }
+        Scfd:Processing:Ai:Enabled: { type: boolean, default: false }
         Ai:Providers:anthropic:Kind: { default: anthropic }
         Ai:Providers:anthropic:ApiKey: { secret: true }
-        Harvest:Processing:Tags:Enabled: { type: boolean, default: false }
-        Harvest:Processing:Tags:Models:0: {}
-        Harvest:Processing:Tags:Models:1: {}
+        Scfd:Processing:Tags:Enabled: { type: boolean, default: false }
+        Scfd:Processing:Tags:Models:0: {}
+        Scfd:Processing:Tags:Models:1: {}
         # Wanted pairs: :0 is Ocharo's (event + style-fashion), :1 Haven's (listing + real-estate).
-        Harvest:Processing:Extraction:Wanted:0:EntityType: {}
-        Harvest:Processing:Extraction:Wanted:0:Domain: {}
-        Harvest:Processing:Extraction:Wanted:1:EntityType: {}
-        Harvest:Processing:Extraction:Wanted:1:Domain: {}
-        Harvest:Processing:Extraction:Models:0: {}
+        Scfd:Processing:Extraction:Wanted:0:EntityType: {}
+        Scfd:Processing:Extraction:Wanted:0:Domain: {}
+        Scfd:Processing:Extraction:Wanted:1:EntityType: {}
+        Scfd:Processing:Extraction:Wanted:1:Domain: {}
+        Scfd:Processing:Extraction:Models:0: {}
         # The AI spend guard (development/ai-operations.md § Spend guard): unset LimitUsd leaves it off. SoftShare defaults to
         # 0.8 and CycleStartDay to 1 in code; SinceUtc (ISO 8601 with Z) counts from that instant and never resets.
-        Harvest:Processing:Budget:LimitUsd: { type: number }
-        Harvest:Processing:Budget:SoftShare: { type: number }
-        Harvest:Processing:Budget:CycleStartDay: { type: number }
-        Harvest:Processing:Budget:SinceUtc: {}
-        Harvest:Entities:Enabled: { type: boolean, default: false }
+        Scfd:Processing:Budget:LimitUsd: { type: number }
+        Scfd:Processing:Budget:SoftShare: { type: number }
+        Scfd:Processing:Budget:CycleStartDay: { type: number }
+        Scfd:Processing:Budget:SinceUtc: {}
+        Scfd:Entities:Enabled: { type: boolean, default: false }
         # Console sign-in through the environment's Identity issuer (deployment.md § Browser sign-in), off until the
         # issuer registers the console's confidential client with callback `{app site URL}/api/identity/callback`.
         # Operators are exact Identity subjects. Each client organization binds to its SCFD tenant under an owner key
-        # `Harvest:Console:OrganizationTenants:<organization id>`, typed per environment, since a key here names no
+        # `Scfd:Console:OrganizationTenants:<organization id>`, typed per environment, since a key here names no
         # organization.
-        Harvest:Console:IsIdentityEnabled: { type: boolean, default: false }
-        Harvest:Console:OperatorSubjectIds:0: {}
+        Scfd:Console:IsIdentityEnabled: { type: boolean, default: false }
+        Scfd:Console:OperatorSubjectIds:0: {}
         Identity:Client:Authority: { type: url }
         Identity:Client:ClientId: { default: harvest-console }
         Identity:Client:ClientSecret: { secret: true }

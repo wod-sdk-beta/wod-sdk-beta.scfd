@@ -15,7 +15,7 @@ public static class ScfdFetchingServiceCollectionExtensions
     /// SCFD.</summary>
     /// <param name="services">The host's service collection, already configured with <c>AddScfd</c>.</param>
     /// <param name="configure">Optional transparent user-agent and resource limits.</param>
-    /// <returns>The options builder for configuration binding (the service binds <c>Harvest:Fetch</c>).</returns>
+    /// <returns>The options builder for configuration binding (the service binds <c>Scfd:Fetch</c>).</returns>
     public static OptionsBuilder<SourceFetchOptions> AddScfdFetching(this IServiceCollection services, Action<SourceFetchOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);

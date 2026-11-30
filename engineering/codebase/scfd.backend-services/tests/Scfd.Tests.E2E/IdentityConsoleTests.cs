@@ -46,15 +46,15 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         {
             ["DatabaseSettings:ConnectionString"] = connection,
             [HostConfiguration.OperatorApiKeySetting] = ScfdApiFixture.OperatorKey,
-            ["Harvest:Console:IsIdentityEnabled"] = "true",
-            ["Harvest:Console:OperatorSubjectIds:0"] = _operator,
-            [$"Harvest:Console:OrganizationTenants:{organizationKey.ToUpperInvariant()}"] = configuredTenant.ToString("D"),
+            ["Scfd:Console:IsIdentityEnabled"] = "true",
+            ["Scfd:Console:OperatorSubjectIds:0"] = _operator,
+            [$"Scfd:Console:OrganizationTenants:{organizationKey.ToUpperInvariant()}"] = configuredTenant.ToString("D"),
             ["Identity:Client:Authority"] = "https://identity.example.test/",
             ["Identity:Client:ClientId"] = "harvest-tests",
             ["Identity:Client:ClientSecret"] = "test-only-client-secret",
             ["Identity:Client:CookieName"] = "__Host-harvest-tests",
             ["DataProtection:KeysPath"] = _keys,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = "false",
             ["Logging:LogLevel:Default"] = "Warning",
         };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });

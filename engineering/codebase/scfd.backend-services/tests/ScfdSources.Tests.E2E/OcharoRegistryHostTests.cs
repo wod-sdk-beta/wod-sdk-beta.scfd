@@ -33,8 +33,8 @@ public sealed class OcharoRegistryHostTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
-            ["Harvest:Operator:ApiKey"] = operatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = operatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

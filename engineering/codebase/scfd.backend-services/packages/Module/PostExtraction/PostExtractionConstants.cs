@@ -16,7 +16,7 @@ public static class PostExtractionConstants
     public const string ListingType = "listing";
 
     /// <summary>The host configuration section of <see cref="PostExtractionOptions"/>.</summary>
-    public const string SectionName = "Harvest:Processing:Extraction";
+    public const string SectionName = "Scfd:Processing:Extraction";
 
     /// <summary>The model route used when the host names none.</summary>
     public const string DefaultModel = "anthropic/claude-haiku-5-5";

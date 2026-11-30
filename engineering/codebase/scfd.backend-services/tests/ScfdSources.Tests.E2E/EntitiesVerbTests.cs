@@ -242,7 +242,7 @@ public sealed class EntitiesVerbTests
         var run = await RunAsync(host.Services, ["backfill"]);
 
         run.Exit.Should().Be(1);
-        run.Error.Should().Contain("Harvest:Entities:Enabled");
+        run.Error.Should().Contain("Scfd:Entities:Enabled");
     }
 
     private static JsonElement Line(string output)
@@ -350,8 +350,8 @@ public sealed class EntitiesVerbTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

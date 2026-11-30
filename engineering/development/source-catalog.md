@@ -104,7 +104,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Who switches
 
-- Platform operators only: `Harvest:Console:OperatorSubjectIds`, the operator API key and operator service clients.
+- Platform operators only: `Scfd:Console:OperatorSubjectIds`, the operator API key and operator service clients.
   The switch needs the `ManageSources` policy; the catalog read needs the operator too, since it lists the whole
   registry, not one tenant's sources.
 - A tenant caller sees neither the catalog nor Available; its Sources page leaves off sources out as well.

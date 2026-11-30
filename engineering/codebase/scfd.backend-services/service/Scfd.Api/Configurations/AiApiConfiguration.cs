@@ -13,7 +13,7 @@ namespace Scfd.Api.Configurations;
 ///   - an SCFD operator holds every <c>ai.*</c> scope, as it holds every registry scope; a tenant key holds none, so a tenant
 ///     reaches no AI route; a service token reaches one when it lists the route's scope
 ///   - data scopes stay the AI package's default: the unscoped bucket, where the passes' calls and eval sets live
-///   - the AI eval worker runs queued eval matrices beside the engine; <c>Harvest:Worker:Enabled=false</c> stops it too
+///   - the AI eval worker runs queued eval matrices beside the engine; <c>Scfd:Worker:Enabled=false</c> stops it too
 /// </remarks>
 internal static class AiApiConfiguration
 {
@@ -27,9 +27,9 @@ internal static class AiApiConfiguration
 
         builder.Services.AddAiApi().BindConfiguration(AiApiOptions.SectionName);
         builder.Services.AddScoped<IAuthorizationHandler, OperatorAiScopeHandler>();
-        // Queued eval matrices (models x prompt versions) run here; Harvest:Worker:Enabled=false stops it with the engine.
+        // Queued eval matrices (models x prompt versions) run here; Scfd:Worker:Enabled=false stops it with the engine.
         builder.Services.AddAiEvalWorker().BindConfiguration(EvalWorkerSection)
-            .PostConfigure<IConfiguration>((options, configuration) => options.Enabled &= configuration.GetValue("Harvest:Worker:Enabled", true));
+            .PostConfigure<IConfiguration>((options, configuration) => options.Enabled &= configuration.GetValue("Scfd:Worker:Enabled", true));
     }
 
     internal static void MapAiApiForOperators(this WebApplication app)

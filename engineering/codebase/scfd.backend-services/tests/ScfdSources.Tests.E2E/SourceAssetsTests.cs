@@ -508,9 +508,9 @@ public sealed partial class SourceAssetsTests
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Operator:ApiKey"] = "hv_SourceAssetOperatorFixture000000",
-                ["Harvest:Worker:Enabled"] = "false",
-                ["HarvestAssets:Files:BaseAddress"] = "https://files.example.test/",
+                ["Scfd:Operator:ApiKey"] = "hv_SourceAssetOperatorFixture000000",
+                ["Scfd:Worker:Enabled"] = "false",
+                ["Scfd:Assets:Files:BaseAddress"] = "https://files.example.test/",
                 ["AllowedHosts"] = "localhost", ["Logging:LogLevel:Default"] = "Warning",
             });
             builder.WebHost.UseTestServer();

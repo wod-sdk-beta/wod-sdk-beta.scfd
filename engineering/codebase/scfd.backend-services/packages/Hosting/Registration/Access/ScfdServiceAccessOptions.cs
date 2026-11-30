@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 /// <summary>Configures service tokens for the shared SCFD API.</summary>
 public sealed class ScfdServiceAccessOptions
 {
-    internal const string SectionName = "Harvest:ServiceAccess";
+    internal const string SectionName = "Scfd:ServiceAccess";
     internal const string Scheme = "HarvestService";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)

@@ -40,9 +40,9 @@ public static partial class HostConfiguration
     private static WebApplicationBuilder AddProviderSettings(this WebApplicationBuilder builder)
     {
         builder.Services.AddScfdIntegrations();
-        builder.Services.AddValidatedSettings<ScfdIntegrationOptions>(builder.Configuration, "HarvestIntegrations", static _ => { });
+        builder.Services.AddValidatedSettings<ScfdIntegrationOptions>(builder.Configuration, "Scfd:Integrations", static _ => { });
         builder.Services.AddScfdInstagram();
-        builder.Services.AddValidatedSettings<InstagramOptions>(builder.Configuration, "HarvestInstagram", static _ => { });
+        builder.Services.AddValidatedSettings<InstagramOptions>(builder.Configuration, "Scfd:Instagram", static _ => { });
         return builder;
     }
 
@@ -64,7 +64,7 @@ public static partial class HostConfiguration
     private static WebApplicationBuilder AddSourceAssets(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<ISourceImagePolicyRepository, SourceImagePolicyStore>();
-        var configuration = builder.Configuration.GetSection("HarvestAssets:Files");
+        var configuration = builder.Configuration.GetSection("Scfd:Assets:Files");
 
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
             return builder;

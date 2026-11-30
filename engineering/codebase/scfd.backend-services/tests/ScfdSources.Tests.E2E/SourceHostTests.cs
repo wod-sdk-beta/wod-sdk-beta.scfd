@@ -28,9 +28,9 @@ public sealed class SourceHostTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DatabaseSettings:ConnectionString"] = database,
-            ["Harvest:Operator:ApiKey"] = operatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
-            ["HarvestSources:Audience"] = "public",
+            ["Scfd:Operator:ApiKey"] = operatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
+            ["Scfd:Sources:Audience"] = "public",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });
@@ -82,11 +82,11 @@ public sealed class SourceHostTests
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Operator:ApiKey"] = operatorKey,
-                ["Harvest:Worker:Enabled"] = "false",
+                ["Scfd:Operator:ApiKey"] = operatorKey,
+                ["Scfd:Worker:Enabled"] = "false",
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
-                ["HarvestInstagram:AccessToken"] = "synthetic-provider-token-must-stay-private",
+                ["Scfd:Instagram:AccessToken"] = "synthetic-provider-token-must-stay-private",
             }),
         };
         using HttpClient anonymous = host.CreateClient();
@@ -158,8 +158,8 @@ public sealed class SourceHostTests
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Operator:ApiKey"] = operatorKey,
-                ["Harvest:Worker:Enabled"] = "false",
+                ["Scfd:Operator:ApiKey"] = operatorKey,
+                ["Scfd:Worker:Enabled"] = "false",
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),

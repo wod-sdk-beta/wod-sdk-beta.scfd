@@ -14,7 +14,7 @@ repository.
 | `pack-smoke.sh <dir> <version>` | restores the packed family in a throwaway consumer and compiles both forms and the test kit |
 | `unlist-packages.sh [--list] <version> \| <id>@<version> …` | unlists a family version, or the named versions, on nuget.org with the trusted-publishing key; skips any never published; `--list` prints the targets and calls nothing |
 | [`brand/`](brand/brand.md) | SCFD's brand scripts: rebuild the SVG masters, export the product icons and rasters, verify both |
-| `lanes.sh build\|up\|rebuild\|status\|down\|logs <lane>` | the two local SCFD lanes (Ocharo 18451, Haven 18452) from one image, `harvest:master-local`, built from the working tree with the console built on the host: `rebuild` builds, recreates both lanes and prints each console's `version` and `sourceRevision` (`deployment/local-lanes/local-lanes.md`) |
+| `lanes.sh build\|up\|rebuild\|status\|down\|logs <lane>` | the two local SCFD lanes (Ocharo 18451, Haven 18452) from one image, `scfd:master-local`, built from the working tree with the console built on the host: `rebuild` builds, recreates both lanes and prints each console's `version` and `sourceRevision` (`deployment/local-lanes/local-lanes.md`) |
 
 ## Releases
 

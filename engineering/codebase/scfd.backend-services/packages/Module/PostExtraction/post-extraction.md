@@ -10,7 +10,7 @@ takes only an `extract-event` answer's format, as its classification's kind, and
 | `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (entity type × domain) pairs) | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
 
 - Owns: `scfd.post_extractions` and the `extract-event` / `extract-listing` kinds of `scfd.post_work` (013).
-- Demand: `Harvest:Processing:Extraction:Wanted` lists `{ entityType, domain }` pairs (`event` + `style-fashion`,
+- Demand: `Scfd:Processing:Extraction:Wanted` lists `{ entityType, domain }` pairs (`event` + `style-fashion`,
   `listing` + `real-estate`). A post qualifies when its done tags have the pair's entity type and any node at or under
   the key (`style-fashion/womens-fashion` is under `style-fashion`; `style-fashion-x` is not). A host that composes the
   selectors registers the Delivery lane's `SelectorPostExtractionDemand` in place of `ConfiguredPostExtractionDemand`: it
@@ -32,7 +32,7 @@ takes only an `extract-event` answer's format, as its classification's kind, and
   (`PostExtractionContent.VariablesFor`, `PostExtractionDefinitions.VariablesOf`): `attributes` (an OLX or Joymee ad's attribute lines)
   and `seller` (the site's own account type) come from OLX and Joymee ads only and are empty for any other post, while `section` names the section's catalog
   key, else the pipeline's name, for any source (`PostSections`). Routes
-  come from `Harvest:Processing:Extraction:Models`, default `anthropic/claude-haiku-5-5`; `PromptVersions` pins a
+  come from `Scfd:Processing:Extraction:Models`, default `anthropic/claude-haiku-5-5`; `PromptVersions` pins a
   version per use case.
 - Scrub: `title` and `text` pass `../Tagging/PhoneScrub` first (a phone becomes `[phone]`), as do the attribute lines;
   the quote corpus is built from the scrubbed text, so a quote can never hold a number the prompt did not. The listing
@@ -69,7 +69,7 @@ takes only an `extract-event` answer's format, as its classification's kind, and
   `CostMicroUsd` for that (zero for a cached answer); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
   Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
-- Entities: a done answer queues the post's `entity-resolve` row in the same transaction while `Harvest:Entities:Enabled`
+- Entities: a done answer queues the post's `entity-resolve` row in the same transaction while `Scfd:Entities:Enabled`
   is set; the Entities lane (`../Entities/entities.md`) reads the answer, never this lane.
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the
   post again in the same transaction for a done `extract-event` answer about the current content. The resolve overlays

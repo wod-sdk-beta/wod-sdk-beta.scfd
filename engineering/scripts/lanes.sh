@@ -3,13 +3,13 @@
 # image, scfd:master-local, built from this working tree. Runs from anywhere; macOS bash 3.2 safe.
 #
 #   build            builds the console on the host (pnpm), then docker build into scfd:master-local (BuildKit)
-#   up               both lanes: `up -d --wait` recreates the harvest container from the current image, keeps the volumes
+#   up               both lanes: `up -d --wait` recreates the scfd container from the current image, keeps the volumes
 #   rebuild          build, then up, then status: the one command to run after any change
 #   status           per lane: container health, URL, and the version and sourceRevision its console reports
 #   down             stops and removes both lanes' containers and network; the named volumes stay
-#   logs <lane> [..] the lane's harvest logs (default: the last 200 lines; pass -f to follow)
+#   logs <lane> [..] the lane's scfd logs (default: the last 200 lines; pass -f to follow)
 #   instagram <lane> asks (token and account ID hidden, Graph version shown, default v24.0), writes the three
-#                    HARVEST_INSTAGRAM_* keys into the lane's .env, recreates only that lane's harvest container
+#                    SCFD_INSTAGRAM_* keys into the lane's .env, recreates only that lane's scfd container
 #
 # A lane is the Compose project scfd-lane-<lane> with local-lanes/<lane>/.env (ignored; generated, never printed).
 # See engineering/deployment/local-lanes/local-lanes.md.
@@ -94,11 +94,11 @@ cmd_up() {
   local lane
   for lane in $lanes; do check_lane "$lane"; done
   # The Haven lane carries a snapshot with live schedules for OLX, Joymee and BirBir: its worker stays off.
-  [ "$(env_value haven HARVEST_WORKER_ENABLED)" = "false" ] \
-    || die "haven lane: HARVEST_WORKER_ENABLED must be false (the snapshot's live schedules would harvest from this machine)"
+  [ "$(env_value haven SCFD_WORKER_ENABLED)" = "false" ] \
+    || die "haven lane: SCFD_WORKER_ENABLED must be false (the snapshot's live schedules would harvest from this machine)"
   for lane in $lanes; do
     printf 'up %s (scfd-lane-%s)\n' "$lane" "$lane"
-    compose "$lane" up -d --wait --wait-timeout 240
+    compose "$lane" up -d --remove-orphans --wait --wait-timeout 240
   done
 }
 
@@ -107,10 +107,10 @@ cmd_status() {
   local lane port url cid state health db_health body version revision worker rc=0
   for lane in $lanes; do
     check_lane "$lane"
-    port="$(env_value "$lane" HARVEST_HTTP_PORT)"
+    port="$(env_value "$lane" SCFD_HTTP_PORT)"
     url="http://127.0.0.1:$port/"
-    worker="off"; [ "$(env_value "$lane" HARVEST_WORKER_ENABLED)" = "true" ] && worker="on"
-    cid="$(compose "$lane" ps -q harvest 2>/dev/null || true)"
+    worker="off"; [ "$(env_value "$lane" SCFD_WORKER_ENABLED)" = "true" ] && worker="on"
+    cid="$(compose "$lane" ps -q scfd 2>/dev/null || true)"
     state="absent"; health="-"; db_health="-"
     if [ -n "$cid" ]; then
       state="$(docker inspect -f '{{.State.Status}}' "$cid")"
@@ -148,7 +148,7 @@ cmd_logs() {
   local lane="$1"; shift
   check_lane "$lane"
   if [ $# -eq 0 ]; then set -- --tail 200; fi
-  compose "$lane" logs "$@" harvest
+  compose "$lane" logs "$@" scfd
 }
 
 # Sets the three Instagram keys in a lane's env file. Every other line stays as it is and where it is; a key already
@@ -163,21 +163,21 @@ set_instagram_env() {
   {
     while IFS= read -r line || [ -n "$line" ]; do
       case "$line" in
-        HARVEST_INSTAGRAM_ACCESS_TOKEN=*)            key=HARVEST_INSTAGRAM_ACCESS_TOKEN; val="$token" ;;
-        HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID=*) key=HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID; val="$account" ;;
-        HARVEST_INSTAGRAM_API_VERSION=*)             key=HARVEST_INSTAGRAM_API_VERSION; val="$version" ;;
+        SCFD_INSTAGRAM_ACCESS_TOKEN=*)            key=SCFD_INSTAGRAM_ACCESS_TOKEN; val="$token" ;;
+        SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID=*) key=SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID; val="$account" ;;
+        SCFD_INSTAGRAM_API_VERSION=*)             key=SCFD_INSTAGRAM_API_VERSION; val="$version" ;;
         *) printf '%s\n' "$line"; continue ;;
       esac
       case "$seen" in *" $key "*) continue ;; esac
       seen="$seen$key "
       printf '%s=%s\n' "$key" "$val"
     done < "$file" || die "cannot read $file; nothing was written"
-    [[ "$seen" == *" HARVEST_INSTAGRAM_ACCESS_TOKEN "* ]] \
-      || printf 'HARVEST_INSTAGRAM_ACCESS_TOKEN=%s\n' "$token"
-    [[ "$seen" == *" HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID "* ]] \
-      || printf 'HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID=%s\n' "$account"
-    [[ "$seen" == *" HARVEST_INSTAGRAM_API_VERSION "* ]] \
-      || printf 'HARVEST_INSTAGRAM_API_VERSION=%s\n' "$version"
+    [[ "$seen" == *" SCFD_INSTAGRAM_ACCESS_TOKEN "* ]] \
+      || printf 'SCFD_INSTAGRAM_ACCESS_TOKEN=%s\n' "$token"
+    [[ "$seen" == *" SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID "* ]] \
+      || printf 'SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID=%s\n' "$account"
+    [[ "$seen" == *" SCFD_INSTAGRAM_API_VERSION "* ]] \
+      || printf 'SCFD_INSTAGRAM_API_VERSION=%s\n' "$version"
   } > "$tmp" || die "cannot write $tmp; nothing was written"
   chmod 600 "$tmp"
   mv -f "$tmp" "$file"
@@ -222,16 +222,16 @@ cmd_instagram() {
 
   set_instagram_env "$file" "$token" "$account" "$version"
   printf 'set in %s (mode 600):\n' "$file"
-  printf '  HARVEST_INSTAGRAM_ACCESS_TOKEN             %s chars\n' "${#token}"
-  printf '  HARVEST_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID  %s chars\n' "${#account}"
-  printf '  HARVEST_INSTAGRAM_API_VERSION              %s\n' "$version"
+  printf '  SCFD_INSTAGRAM_ACCESS_TOKEN             %s chars\n' "${#token}"
+  printf '  SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID  %s chars\n' "${#account}"
+  printf '  SCFD_INSTAGRAM_API_VERSION              %s\n' "$version"
   if [ "${LANES_NO_DOCKER:-}" = 1 ]; then
     printf 'restart skipped (LANES_NO_DOCKER=1)\n'
     return 0
   fi
-  # Only this lane's harvest container: Compose sees the changed environment and recreates it; the image is not built.
-  printf 'restart %s (scfd-lane-%s, harvest only)\n' "$lane" "$lane"
-  compose "$lane" up -d --no-build --wait --wait-timeout 240 harvest \
+  # Only this lane's scfd container: Compose sees the changed environment and recreates it; the image is not built.
+  printf 'restart %s (scfd-lane-%s, scfd only)\n' "$lane" "$lane"
+  compose "$lane" up -d --no-build --wait --wait-timeout 240 scfd \
     || die "the restart failed; the values are saved, run: lanes.sh up"
   printf 'restart done\n'
 }

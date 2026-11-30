@@ -35,8 +35,8 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
-            ["Harvest:Operator:ApiKey"] = OperatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = OperatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

@@ -50,7 +50,7 @@ namespace Scfd.Api.Pipelines;
 ///       fetches
 ///   - <c>pipelines auto-off --pipeline &lt;id&gt; --after &lt;0-1000|default&gt;</c> sets how many capture, check, refresh,
 ///     discover or harvest runs in a row may fail before the pipeline's schedules of those kinds turn themselves off (a
-///     pipeline's own value wins over <c>Harvest:Worker:AutoOffAfter</c>, 10 by default; <c>0</c> never turns it off;
+///     pipeline's own value wins over <c>Scfd:Worker:AutoOffAfter</c>, 10 by default; <c>0</c> never turns it off;
 ///     <c>default</c> returns to the host's); it writes only that value, never turns a row on or off and never starts the
 ///     count again; the last line is <c>{"pipelineId","autoOff":{"after","fromDefault","failures","off"}}</c>
 ///   - a <c>discover</c> or <c>harvest</c> row is a stage row: it is saved through <see cref="PipelineStages.SaveAsync"/>, as
@@ -110,7 +110,7 @@ public static partial class PipelinesVerb
             || scope.ServiceProvider.GetService<PipelineStages>() is not { } stages
             || scope.ServiceProvider.GetService<PipelineAutoOff>() is not { } autoOff)
         {
-            await error.WriteLineAsync($"pipelines {request.Command} runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync($"pipelines {request.Command} runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }

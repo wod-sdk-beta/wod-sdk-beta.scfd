@@ -33,15 +33,15 @@ public static class ScfdPostTagsServiceCollectionExtensions
                 if (options.Models.Length == 0)
                     options.Models = [PostTagsConstants.DefaultModel];
             })
-            .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Harvest:Processing:Tags:MaxTextChars must be 200 to 100,000.")
-            .Validate(options => options.BatchSize is >= 1 and <= 100, "Harvest:Processing:Tags:BatchSize must be 1 to 100.")
-            .Validate(options => options.PromptVersion is null or > 0, "Harvest:Processing:Tags:PromptVersion must be positive.")
+            .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Scfd:Processing:Tags:MaxTextChars must be 200 to 100,000.")
+            .Validate(options => options.BatchSize is >= 1 and <= 100, "Scfd:Processing:Tags:BatchSize must be 1 to 100.")
+            .Validate(options => options.PromptVersion is null or > 0, "Scfd:Processing:Tags:PromptVersion must be positive.")
             .Validate(options => options.PollInterval > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
-                && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Harvest:Processing:Tags intervals must be positive; a lease lasts 10 seconds or more.");
+                && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Tags intervals must be positive; a lease lasts 10 seconds or more.");
     }
 
     /// <summary>Opts into the background worker that drains the post-tags queue; it idles unless tagging is on and the
-    /// engine worker (<c>Harvest:Worker:Enabled</c>) is enabled.</summary>
+    /// engine worker (<c>Scfd:Worker:Enabled</c>) is enabled.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdPostTagsWorker(this IServiceCollection services)

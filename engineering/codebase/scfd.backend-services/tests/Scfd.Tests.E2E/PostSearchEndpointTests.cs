@@ -79,15 +79,15 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Operator:ApiKey"] = ScfdApiFixture.OperatorKey,
+                ["Scfd:Operator:ApiKey"] = ScfdApiFixture.OperatorKey,
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
             ConfigureHostHook = builder => builder.ConfigureHostConfiguration(configuration =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Harvest:Processing:Ai:Enabled"] = "true",
-                    ["Harvest:Search:AnswersEnabled"] = "true",
+                    ["Scfd:Processing:Ai:Enabled"] = "true",
+                    ["Scfd:Search:AnswersEnabled"] = "true",
                 })),
             ConfigureServicesHook = registrations =>
             {
@@ -582,8 +582,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         await using var host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("search_answer"),
             new Dictionary<string, string?>
             {
-                ["Harvest:Processing:Ai:Enabled"] = "true",
-                ["Harvest:Search:AnswersEnabled"] = "true",
+                ["Scfd:Processing:Ai:Enabled"] = "true",
+                ["Scfd:Search:AnswersEnabled"] = "true",
             }, services => services.AddSingleton<IAiModelCaller>(caller));
         using var admin = host.CreateClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
@@ -622,8 +622,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         await using var host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("search_reuse"),
             new Dictionary<string, string?>
             {
-                ["Harvest:Processing:Ai:Enabled"] = "true",
-                ["Harvest:Search:AnswersEnabled"] = "true",
+                ["Scfd:Processing:Ai:Enabled"] = "true",
+                ["Scfd:Search:AnswersEnabled"] = "true",
             }, services => services.AddSingleton<IAiModelCaller>(caller));
         using var admin = host.CreateClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
@@ -687,8 +687,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         JsonElement method;
         await using (var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?>
         {
-            ["Harvest:Processing:Ai:Enabled"] = "true",
-            ["Harvest:Search:AnswersEnabled"] = "true",
+            ["Scfd:Processing:Ai:Enabled"] = "true",
+            ["Scfd:Search:AnswersEnabled"] = "true",
         }, services => services.AddSingleton<IAiModelCaller>(caller)))
         {
             using var admin = host.CreateClient();

@@ -17,13 +17,13 @@ using WoW.Two.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The AI spend guard on the source host: its <c>Harvest:Processing:Budget</c> settings bind and validate, and
+/// <summary>The AI spend guard on the source host: its <c>Scfd:Processing:Budget</c> settings bind and validate, and
 /// <c>GET api/processing/budget</c> serves the operator only, mirrored by the <c>processing budget</c> verb. No model call.</summary>
 public sealed class ProcessingBudgetTests
 {
     private const string OperatorKey = "hv_ProcessingBudgetOperator00000000";
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
-    private const string Limit = "Harvest:Processing:Budget:LimitUsd";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
+    private const string Limit = "Scfd:Processing:Budget:LimitUsd";
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
 
     [Fact]
@@ -121,17 +121,17 @@ public sealed class ProcessingBudgetTests
     }
 
     [Theory]
-    [InlineData("Harvest:Processing:Budget:LimitUsd", "10", 0)]
-    [InlineData("Harvest:Processing:Budget:LimitUsd", "-1", 1)]
-    [InlineData("Harvest:Processing:Budget:SoftShare", "1.5", 1)]
-    [InlineData("Harvest:Processing:Budget:CycleStartDay", "29", 1)]
-    [InlineData("Harvest:Processing:Budget:RefreshInterval", "00:00:00", 1)]
+    [InlineData("Scfd:Processing:Budget:LimitUsd", "10", 0)]
+    [InlineData("Scfd:Processing:Budget:LimitUsd", "-1", 1)]
+    [InlineData("Scfd:Processing:Budget:SoftShare", "1.5", 1)]
+    [InlineData("Scfd:Processing:Budget:CycleStartDay", "29", 1)]
+    [InlineData("Scfd:Processing:Budget:RefreshInterval", "00:00:00", 1)]
     public async Task Configuration_check_rejects_a_bad_budget_setting(string key, string value, int expected)
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = "hv_12345678901234567890123456789012",
+            ["Scfd:Operator:ApiKey"] = "hv_12345678901234567890123456789012",
             [key] = value,
         });
 
@@ -149,8 +149,8 @@ public sealed class ProcessingBudgetTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = await SourcePostgres.NewDatabaseAsync(),
-            ["Harvest:Operator:ApiKey"] = OperatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = OperatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
             ["Ai:Module:RetriesPerModel"] = "0",
@@ -176,8 +176,8 @@ public sealed class ProcessingBudgetTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = OperatorKey,
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = OperatorKey,
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

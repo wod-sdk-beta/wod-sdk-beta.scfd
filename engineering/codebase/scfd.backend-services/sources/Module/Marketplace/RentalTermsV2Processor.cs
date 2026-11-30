@@ -67,7 +67,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (promptHash is null)
             return Failure(FetchOutcome.CapabilityUnavailable, PromptUnavailableMessage);
 
-        // The spend guard (Harvest:Processing:Budget), when the host composes it: at its limit the model is not called, and
+        // The spend guard (Scfd:Processing:Budget), when the host composes it: at its limit the model is not called, and
         // the stage reports its unavailable outcome so a later run retries once the window resets.
         var spend = services.GetService<IProcessingBudget>() is { } guard ? await guard.ReadAsync(cancellationToken) : null;
 

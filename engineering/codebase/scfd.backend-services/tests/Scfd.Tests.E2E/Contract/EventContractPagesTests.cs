@@ -29,11 +29,11 @@ namespace Scfd.Tests.E2E.Contract;
 
 /// <summary>Renders SCFD's golden <c>wow2.event.v1</c> pull pages through the real HTTP host over a fresh database and
 /// pins them in <c>tests/Contract/wow2.event.v1/</c>, which Events replays.</summary>
-/// <remarks>With <c>HARVEST_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered
+/// <remarks>With <c>SCFD_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered
 /// file must equal its checked-in copy byte for byte. Pages chain: each pull passes the previous page's cursor.</remarks>
 public sealed class EventContractPagesTests
 {
-    private const string WriteSwitch = "HARVEST_WRITE_CONTRACT";
+    private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
     private const string Schema = "wow2.event.v1";
     private const string SourceHost = "afisha.example.test";
     private const string Catalog = "ocharo-fashion";
@@ -48,7 +48,7 @@ public sealed class EventContractPagesTests
         var caller = new ScriptedAiModelCaller();
         await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?>
         {
-            ["Harvest:Processing:Ai:Enabled"] = "true",
+            ["Scfd:Processing:Ai:Enabled"] = "true",
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
@@ -562,7 +562,7 @@ internal static class ContractFolder
                 continue;
             }
 
-            File.Exists(path).Should().BeTrue($"{file.Name} is missing; regenerate with HARVEST_WRITE_CONTRACT=1");
+            File.Exists(path).Should().BeTrue($"{file.Name} is missing; regenerate with SCFD_WRITE_CONTRACT=1");
             var expected = File.ReadAllBytes(path);
 
             if (expected.AsSpan().SequenceEqual(file.Bytes)) continue;
@@ -574,7 +574,7 @@ internal static class ContractFolder
 
             throw new Xunit.Sdk.XunitException(
                 $"{file.Name} drifted from the contract at byte {at}.\nchecked in: …{Around(expected)}…\nrendered:   …{Around(file.Bytes)}…\n" +
-                "Change the wire deliberately, then regenerate with HARVEST_WRITE_CONTRACT=1.");
+                "Change the wire deliberately, then regenerate with SCFD_WRITE_CONTRACT=1.");
         }
     }
 

@@ -23,11 +23,11 @@ public static partial class HostConfiguration
         builder.AddEntities();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();
-        return builder.Configuration["HarvestSources:Audience"] switch
+        return builder.Configuration["Scfd:Sources:Audience"] switch
         {
             null or "internal" => builder.AddSources().AddProviderSettings().AddSourceAssets().AddSourceControllers(),
             "public" => builder.AddPublicCatalog(),
-            _ => throw new InvalidOperationException("HarvestSources:Audience must be internal or public."),
+            _ => throw new InvalidOperationException("Scfd:Sources:Audience must be internal or public."),
         };
     }
 

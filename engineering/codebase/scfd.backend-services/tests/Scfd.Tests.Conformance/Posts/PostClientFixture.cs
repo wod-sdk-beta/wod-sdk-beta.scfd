@@ -35,7 +35,7 @@ public sealed class PostClientFixture : IAsyncLifetime
                 {
                     ["DatabaseSettings:ConnectionString"] = connectionString,
                     [HostConfiguration.OperatorApiKeySetting] = ServiceFixture.OperatorKey,
-                    ["Harvest:Worker:Enabled"] = "false",
+                    ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
             };

@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 public sealed class ScfdConsoleOptions
 {
     /// <summary>Holds the host configuration section.</summary>
-    public const string SectionName = "Harvest:Console";
+    public const string SectionName = "Scfd:Console";
 
     /// <summary>Gets or sets whether the console uses Identity sessions.</summary>
     public bool IsIdentityEnabled { get; set; }

@@ -10,20 +10,20 @@ Taxonomy: IAB Tech Lab Content Taxonomy 3.1, licensed CC BY 3.0, keyed by our ow
 
 ## Host settings
 
-Tagging needs the shared AI module (`Harvest:Processing:Ai:Enabled`, internal audience only, see `olx-ai.md`), then:
+Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audience only, see `olx-ai.md`), then:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Harvest__Processing__Tags__Enabled` | `false` | post writes queue tagging and the worker drains it |
-| `Harvest__Processing__Tags__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list |
-| `Harvest__Processing__Tags__MaxTextChars` | `4000` | characters of text the prompt receives |
-| `Harvest__Processing__Tags__PromptVersion` | none | pins a version; none takes the `production` label, else the newest |
-| `Harvest__Processing__Tags__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
+| `Scfd__Processing__Tags__Enabled` | `false` | post writes queue tagging and the worker drains it |
+| `Scfd__Processing__Tags__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list |
+| `Scfd__Processing__Tags__MaxTextChars` | `4000` | characters of text the prompt receives |
+| `Scfd__Processing__Tags__PromptVersion` | none | pins a version; none takes the `production` label, else the newest |
+| `Scfd__Processing__Tags__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
 
 - **Model processing** is a mode per source (`ai-operations.md`): post writes and `backfill` queue only posts whose every
   source supplying the title and text is `auto`; `run --post` and a re-run naming posts or listing sources also serve `manual`; `off`
   sends nothing. The worker reads the mode again when it claims a row.
-- `Harvest:Worker:Enabled=false` stops this worker with the engine's.
+- `Scfd:Worker:Enabled=false` stops this worker with the engine's.
 
 ## Which posts skip it
 
@@ -130,7 +130,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 ## Classification (S16)
 
 The same resolve that writes the tags writes the post's `classification`: one revision, one `post.changed`. It judges
-the tags against the wanted pairs: `Harvest:Processing:Extraction:Wanted` (`extraction.md`) plus the
+the tags against the wanted pairs: `Scfd:Processing:Extraction:Wanted` (`extraction.md`) plus the
 (entity type × domain) pairs of each active selector subscription, its required entity types, or both when it names none,
 crossed with its domain includes (`subscription-selectors.md` § What the selector needs); with no pair, or no done
 answer, the post keeps exactly its readers' envelope.

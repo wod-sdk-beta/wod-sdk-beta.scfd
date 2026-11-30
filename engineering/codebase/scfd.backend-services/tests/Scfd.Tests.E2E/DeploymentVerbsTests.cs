@@ -27,12 +27,12 @@ public sealed class DeploymentVerbsTests
         {
             ["DB_CONNECTION"] = "",
             ["DatabaseSettings:ConnectionString"] = "",
-            ["Harvest:Operator:ApiKey"] = secret,
-            ["Harvest:Worker:Enabeld"] = "false",
+            ["Scfd:Operator:ApiKey"] = secret,
+            ["Scfd:Worker:Enabeld"] = "false",
         });
 
         run.Exit.Should().Be(1, run.Error);
-        run.Output.Should().Contain("config-result ").And.Contain("Harvest:Worker:Enabeld").And.NotContain(secret);
+        run.Output.Should().Contain("config-result ").And.Contain("Scfd:Worker:Enabeld").And.NotContain(secret);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class DeploymentVerbsTests
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = "false",
         });
 
         run.Exit.Should().Be(0, run.Error);
@@ -54,7 +54,7 @@ public sealed class DeploymentVerbsTests
         var settings = new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("verbs", "UTF8"),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = "false",
         };
         var applied = await Run(["migrate"], settings);
 
@@ -80,7 +80,7 @@ public sealed class DeploymentVerbsTests
         {
             ["DB_CONNECTION"] = database,
             ["DEPLOY_ENVIRONMENT"] = "dev",
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = "false",
         });
         builder.Configure();
         await using var app = builder.Build();

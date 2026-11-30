@@ -16,10 +16,10 @@ configuration, using an actual model ID available to the provider account:
 
 | Setting | Value |
 |---|---|
-| `Harvest__Processing__Ai__Enabled` | `true` |
+| `Scfd__Processing__Ai__Enabled` | `true` |
 | `Ai__Providers__anthropic__Kind` | `anthropic` |
 | `Ai__Providers__anthropic__ApiKey` | enter privately in the host's secret configuration |
-| `Harvest__Processing__RentalTerms__Models__0` | `anthropic/<model-id>` |
+| `Scfd__Processing__RentalTerms__Models__0` | `anthropic/<model-id>` |
 
 The module uses the Harvest database with its own `ai` schema. Local startup applies the AI migrations; a deployed
 host requires the normal migration/deploy procedure before startup verification. Neither host composition nor

@@ -49,7 +49,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
             [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
             ["AllowedHosts"] = PublicHost + ";localhost",
             ["Logging:LogLevel:Default"] = "Warning",
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = "false",
         }),
         ConfigureHostHook = settings is null ? null
             : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),

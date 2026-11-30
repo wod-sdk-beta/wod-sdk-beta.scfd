@@ -70,7 +70,7 @@ public static class SourcesVerb
 
         if (scope.ServiceProvider.GetService<IRegistrationBroker>() is not { } registry)
         {
-            await error.WriteLineAsync("sources processing runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync("sources processing runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }
@@ -143,7 +143,7 @@ public static class SourcesVerb
 
         if (scope.ServiceProvider.GetService<SourceCatalogBroker>() is not { } broker)
         {
-            await error.WriteLineAsync("sources catalog runs on the internal source host; HarvestSources:Audience is public.");
+            await error.WriteLineAsync("sources catalog runs on the internal source host; Scfd:Sources:Audience is public.");
 
             return 1;
         }

@@ -11,7 +11,7 @@ dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease
 services.AddScfdClient(options =>
 {
     options.BaseAddress = new Uri("https://harvest.example.com/");
-    options.ApiKey = secrets["Harvest:ApiKey"]; // hv_…, scoped to what the product does
+    options.ApiKey = secrets["Scfd:ApiKey"]; // hv_…, scoped to what the product does
 });
 services.AddScfdDataClient(); // Client.Delivery: IPostBroker, IDeliveryBroker
 services.AddScfdRunClient();  // Client.Runs: IRunBroker
@@ -29,7 +29,7 @@ services.AddScfdClient(options =>
     {
         TokenEndpoint = new Uri("https://identity.example.com/connect/token"),
         ClientId = "events",
-        ClientSecret = secrets["Harvest:ClientSecret"],
+        ClientSecret = secrets["Scfd:ClientSecret"],
         Scope = "harvest.events-read",
     };
 });

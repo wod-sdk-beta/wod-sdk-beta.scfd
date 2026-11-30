@@ -48,12 +48,12 @@ public sealed class ServiceAccessTests
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Worker:Enabled"] = "false",
-                ["Harvest:Operator:ApiKey"] = ScfdApiFixture.OperatorKey,
-                ["Harvest:ServiceAccess:Enabled"] = "true",
-                ["Harvest:ServiceAccess:Authority"] = Issuer,
-                ["Harvest:ServiceAccess:Audience"] = Audience,
-                ["Harvest:ServiceAccess:ClientGrantsJson"] = JsonSerializer.Serialize(grants),
+                ["Scfd:Worker:Enabled"] = "false",
+                ["Scfd:Operator:ApiKey"] = ScfdApiFixture.OperatorKey,
+                ["Scfd:ServiceAccess:Enabled"] = "true",
+                ["Scfd:ServiceAccess:Authority"] = Issuer,
+                ["Scfd:ServiceAccess:Audience"] = Audience,
+                ["Scfd:ServiceAccess:ClientGrantsJson"] = JsonSerializer.Serialize(grants),
             }),
             ConfigureServicesHook = services => services.PostConfigure<JwtBearerOptions>("HarvestService", options =>
             {

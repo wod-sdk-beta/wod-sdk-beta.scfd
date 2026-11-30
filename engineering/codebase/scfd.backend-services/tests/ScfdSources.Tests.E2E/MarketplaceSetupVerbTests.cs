@@ -208,8 +208,8 @@ public sealed class MarketplaceSetupVerbTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
-            ["Harvest:Operator:ApiKey"] = "hv_MarketSetupVerbTestOperator00000",
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_MarketSetupVerbTestOperator00000",
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

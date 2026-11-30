@@ -27,7 +27,7 @@ calls the adapter's brokers.
 - two claim pools, both under the same row locks and lane pause checks: the shared pool claims for runs whose frozen stage has no
   `parallel` or `parallel` 1, one running item per host lane, counting only those runs' items; the parallel pool claims for runs
   with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs on the lane. The worker
-  is a dispatcher: one shared slot, plus `Harvest:Worker:ParallelSlots` (default 16, 1–64) slots for parallel claims, each claim
+  is a dispatcher: one shared slot, plus `Scfd:Worker:ParallelSlots` (default 16, 1–64) slots for parallel claims, each claim
   a task in its own scope; it claims again when a claim ends or the poll interval passes
 - a run's stage settings are frozen with it: `walk`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
   or parallel fetches freezes `pace` into its work items' plan, which the fetch lane reads (`Capabilities/capabilities.md`)

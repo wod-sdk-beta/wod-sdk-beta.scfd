@@ -32,7 +32,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                 ? new InstagramMediaPage
                 {
                     Outcome = FetchOutcome.CapabilityUnavailable,
-                    Message = "Configure the HarvestInstagram endpoint, token, account ID, API version and request budget.",
+                    Message = "Configure the Scfd:Instagram endpoint, token, account ID, API version and request budget.",
                 }
                 : null), result => result is null ? new(Message: "Configured credentials are available.") : new("failed", Message: result.Message));
 

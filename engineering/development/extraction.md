@@ -10,16 +10,16 @@ Code: `packages/Module/PostExtraction/` (lead doc `post-extraction.md`).
 
 ## Host settings
 
-Extraction needs the shared AI module (`Harvest:Processing:Ai:Enabled`, internal audience only, see `olx-ai.md`) and done
-`post-tags` answers (`Harvest:Processing:Tags:Enabled`), then:
+Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audience only, see `olx-ai.md`) and done
+`post-tags` answers (`Scfd:Processing:Tags:Enabled`), then:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Harvest__Processing__Extraction__Wanted__0__EntityType` · `__Domain` | none | a wanted pair: `event` or `listing`, and a taxonomy key; empty queues nothing |
-| `Harvest__Processing__Extraction__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list. Haiku matched Sonnet on the extraction evals at about 1/20 of the cost |
-| `Harvest__Processing__Extraction__PromptVersions__extract-event` · `__extract-listing` | none | pins a version; none takes the `production` label, else the newest |
-| `Harvest__Processing__Extraction__MaxTextChars` | `6000` | characters of text the prompt receives, and the window quotes must fall in |
-| `Harvest__Processing__Extraction__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
+| `Scfd__Processing__Extraction__Wanted__0__EntityType` · `__Domain` | none | a wanted pair: `event` or `listing`, and a taxonomy key; empty queues nothing |
+| `Scfd__Processing__Extraction__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list. Haiku matched Sonnet on the extraction evals at about 1/20 of the cost |
+| `Scfd__Processing__Extraction__PromptVersions__extract-event` · `__extract-listing` | none | pins a version; none takes the `production` label, else the newest |
+| `Scfd__Processing__Extraction__MaxTextChars` | `6000` | characters of text the prompt receives, and the window quotes must fall in |
+| `Scfd__Processing__Extraction__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
 
 - Ocharo's pair: `event` + `style-fashion`. Haven's: `listing` + `real-estate`.
 - A post qualifies when its done tags have the pair's entity type and any taxonomy node at or under the key.
@@ -29,7 +29,7 @@ Extraction needs the shared AI module (`Harvest:Processing:Ai:Enabled`, internal
 - **Model processing** is a mode per source (`ai-operations.md`): automatic extraction needs every source supplying the
   title and text to be `auto`; `run --post`, a re-run naming posts or listing sources and the extraction that follows them serve `manual`
   too; `off` sends nothing. The worker reads the mode again when it claims a row.
-- `Harvest:Worker:Enabled=false` stops this worker with the engine's.
+- `Scfd:Worker:Enabled=false` stops this worker with the engine's.
 
 ## When it runs
 

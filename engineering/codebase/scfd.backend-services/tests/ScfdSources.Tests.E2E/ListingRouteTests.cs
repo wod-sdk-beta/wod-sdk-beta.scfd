@@ -36,7 +36,7 @@ public sealed class ListingRouteTests
 {
     private const string Title = "2 xonali kvartira";
     private const string Text = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.";
-    private const string AiEnabled = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabled = "Scfd:Processing:Ai:Enabled";
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
@@ -207,8 +207,8 @@ public sealed class ListingRouteTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
-            ["Harvest:Operator:ApiKey"] = "hv_" + new string('l', 32),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_" + new string('l', 32),
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
             [AiEnabled] = "true",

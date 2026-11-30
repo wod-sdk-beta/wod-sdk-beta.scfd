@@ -484,8 +484,8 @@ public sealed class SubscriptionsVerbTests
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseSettings:ConnectionString"] = database,
-                ["Harvest:Operator:ApiKey"] = "hv_" + new string('s', 32),
-                ["Harvest:Worker:Enabled"] = "false",
+                ["Scfd:Operator:ApiKey"] = "hv_" + new string('s', 32),
+                ["Scfd:Worker:Enabled"] = "false",
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             });

@@ -14,13 +14,13 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
 `SmallModel`, and the rule tags a source section implies, tier `Rules`, such as an OLX rental ad's `listing` and its
 `real-estate` node), so a post is **pending**, delivered nowhere, until those tags exist:
 
-- `Harvest__Processing__Ai__Enabled` and `Harvest__Processing__Tags__Enabled` are on (`post-tags.md` § Host settings).
+- `Scfd__Processing__Ai__Enabled` and `Scfd__Processing__Tags__Enabled` are on (`post-tags.md` § Host settings).
 - The sources it follows are Model processing `auto` (`ai-operations.md`): `sources processing --list --tenant <slug>`
   shows the mode, `ocharo setup … --model-processing auto` sets it. Ocharo's selector follows every registry publisher
   the container provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
 - Extraction demand: each active selector adds an (entity type × domain include) pair beside
-  `Harvest__Processing__Extraction__Wanted__N__*`, so no new setting is needed. A change queues the extractions for its
+  `Scfd__Processing__Extraction__Wanted__N__*`, so no new setting is needed. A change queues the extractions for its
   new pairs (`extraction.md`).
 
 ## Running the verb

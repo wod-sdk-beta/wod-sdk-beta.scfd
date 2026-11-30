@@ -26,11 +26,11 @@ public static class ScfdProcessingBudgetServiceCollectionExtensions
         if (first)
             builder
                 .Validate(options => options.LimitUsd is null or > 0 and <= 1_000_000_000m,
-                    "Harvest:Processing:Budget:LimitUsd must be above 0 and at most 1,000,000,000.")
-                .Validate(options => options.SoftShare is > 0 and <= 1, "Harvest:Processing:Budget:SoftShare must be above 0 and at most 1.")
-                .Validate(options => options.CycleStartDay is >= 1 and <= 28, "Harvest:Processing:Budget:CycleStartDay must be 1 to 28.")
+                    "Scfd:Processing:Budget:LimitUsd must be above 0 and at most 1,000,000,000.")
+                .Validate(options => options.SoftShare is > 0 and <= 1, "Scfd:Processing:Budget:SoftShare must be above 0 and at most 1.")
+                .Validate(options => options.CycleStartDay is >= 1 and <= 28, "Scfd:Processing:Budget:CycleStartDay must be 1 to 28.")
                 .Validate(options => options.RefreshInterval > TimeSpan.Zero && options.RefreshInterval <= TimeSpan.FromHours(1),
-                    "Harvest:Processing:Budget:RefreshInterval must be positive and at most one hour.");
+                    "Scfd:Processing:Budget:RefreshInterval must be positive and at most one hour.");
 
         return builder;
     }

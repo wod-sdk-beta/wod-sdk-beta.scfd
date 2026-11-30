@@ -13,7 +13,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
   `tools/iab-taxonomy-seed.py` generates the seed once from the 3.1 TSV; the TSV is not committed. Our own nodes join
   as `extension` rows.
 - Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
-  write's transaction — only when `Harvest:Processing:Tags:Enabled` is set, the host composes the AI module, and every
+  write's transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every
   source supplying the title and text is in `auto` mode (`PostTagsStore.AutoSql`). `post-tags backfill` queues stored
   posts the same way. A re-run's row (Reprocessing lane) carries `run_id` and `explicit`; an explicit row (named posts,
   listed sources, `run --post`) also runs under `manual`. The worker reads the strictest mode (`ModeSql`) when it claims a row.
@@ -33,7 +33,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
 - Call: use case `post-tags`, versioned, `KeepOutputs` true, the code-owned schema (`PostTagsDefinition.OutputSchema`);
   variables `title`, `text` (cut to `MaxTextChars`), `sourceCategory`, `language`, `dates`, `place`, `postedAt`
   (`yyyy-MM-dd` or `unknown`) and `taxonomy` (`key — label` lines in key order, for the system template so provider
-  caching holds). Routes come from `Harvest:Processing:Tags:Models`, default `anthropic/claude-haiku-5-5`.
+  caching holds). Routes come from `Scfd:Processing:Tags:Models`, default `anthropic/claude-haiku-5-5`.
 - Validation: an unknown node becomes a `domains` flag carrying the proposed value, never a stored node; one known node
   is primary; topics become English slugs or a `topics` flag; an `unsure` pick always carries a flag. Before this,
   `PostTagsDefinition.Parse` runs the PostExtraction lane's `AnswerNormalizer`: an enum value the schema lacks becomes

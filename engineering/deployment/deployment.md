@@ -18,28 +18,28 @@ curl --fail http://127.0.0.1:8397/health
 curl --fail http://127.0.0.1:8397/api/system/status
 ```
 
-- Compose project `harvest`: `database` (PostgreSQL 18, named volume `sources-database`) and `harvest` (the image,
+- Compose project `scfd`: `database` (PostgreSQL 18, named volume `sources-database`) and `scfd` (the image,
   built from `engineering/codebase`), both `restart: unless-stopped`; the API binds loopback only. Development boot
   applies the migrations. The console answers at `http://127.0.0.1:8397/` and asks for the operator key.
 - To upgrade a local preview, reuse its Compose project and keep the database volume.
 - Two local instances: separate project names (`-p`) and env files, each with its own password, operator key and
-  `HARVEST_HTTP_PORT`; start both with `HARVEST_WORKER_ENABLED=false` while configuring.
+  `SCFD_HTTP_PORT`; start both with `SCFD_WORKER_ENABLED=false` while configuring.
 - Compose leaves CAPTCHA disabled and Instagram unconfigured; the rest comes from `.env`:
 
 | Variable | Default | Sets |
 |---|---|---|
-| `HARVEST_DB_PASSWORD` · `HARVEST_OPERATOR_KEY` | required | the database password · `Harvest:Operator:ApiKey` (`hv_` + 32 letters and digits) |
-| `HARVEST_DB_NAME` · `HARVEST_DB_USER` | `harvest_sources` · `harvest` | the local database |
-| `HARVEST_HTTP_PORT` | `8397` | the loopback port |
-| `HARVEST_WORKER_ENABLED` | `true` | `Harvest:Worker:Enabled` |
-| `HARVEST_SOURCE_AUDIENCE` | `internal` | `HarvestSources:Audience` (§ Source profiles) |
-| `HARVEST_INTEGRATIONS_ENABLED` | `false` | `HarvestIntegrations:Enabled` |
-| `HARVEST_OLX_PROXY_PROFILE` · `HARVEST_PROXY_PROFILES_JSON` | empty | `HarvestIntegrations:{OlxProxyProfile,ProxyProfilesJson}` |
-| `HARVEST_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `HarvestIntegrations:OlxProxy:*`, the inline alternative to a profile |
+| `SCFD_DB_PASSWORD` · `SCFD_OPERATOR_KEY` | required | the database password · `Scfd:Operator:ApiKey` (`hv_` + 32 letters and digits) |
+| `SCFD_DB_NAME` · `SCFD_DB_USER` | `harvest_sources` · `harvest` | the local database |
+| `SCFD_HTTP_PORT` | `8397` | the loopback port |
+| `SCFD_WORKER_ENABLED` | `true` | `Scfd:Worker:Enabled` |
+| `SCFD_SOURCE_AUDIENCE` | `internal` | `Scfd:Sources:Audience` (§ Source profiles) |
+| `SCFD_INTEGRATIONS_ENABLED` | `false` | `Scfd:Integrations:Enabled` |
+| `SCFD_OLX_PROXY_PROFILE` · `SCFD_PROXY_PROFILES_JSON` | empty | `Scfd:Integrations:{OlxProxyProfile,ProxyProfilesJson}` |
+| `SCFD_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `Scfd:Integrations:OlxProxy:*`, the inline alternative to a profile |
 
 ## Local lanes
 
-Two local instances that keep running side by side, both from ONE image, `harvest:master-local`, built from the working
+Two local instances that keep running side by side, both from ONE image, `scfd:master-local`, built from the working
 tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.md`):
 
 | Lane | Project | URL | Env file | Data |
@@ -65,10 +65,10 @@ consumer. Clients request a token with that URI as `resource` and send it as `Au
 
 | Setting | Shared target value |
 |---|---|
-| `Harvest:ServiceAccess:Enabled` | `true` |
-| `Harvest:ServiceAccess:Authority` | HTTPS issuer from Identity discovery |
-| `Harvest:ServiceAccess:Audience` | Exact registered resource URI |
-| `Harvest:ServiceAccess:ClientGrantsJson` | JSON mapping client IDs to operator or tenant grants |
+| `Scfd:ServiceAccess:Enabled` | `true` |
+| `Scfd:ServiceAccess:Authority` | HTTPS issuer from Identity discovery |
+| `Scfd:ServiceAccess:Audience` | Exact registered resource URI |
+| `Scfd:ServiceAccess:ClientGrantsJson` | JSON mapping client IDs to operator or tenant grants |
 
 ```json
 {
@@ -88,7 +88,7 @@ needs only the issuer, audience and grant mapping.
 
 ## Browser sign-in
 
-Enable `Harvest:Console:IsIdentityEnabled` and serve the console and its `/api` over the same HTTPS origin.
+Enable `Scfd:Console:IsIdentityEnabled` and serve the console and its `/api` over the same HTTPS origin.
 Register a confidential authorization-code client with Identity. Use `{console-origin}/api/identity/callback`
 as its callback URI and `{console-origin}/` as its sign-out return URI.
 
@@ -97,9 +97,9 @@ as its callback URI and `{console-origin}/` as its sign-out return URI.
 | `Identity:Client:Authority` | The HTTPS Identity issuer |
 | `Identity:Client:ClientId` and `Identity:Client:ClientSecret` | The console's server-side client credentials |
 | `Identity:Client:CookieName` | A distinct cookie name, such as `__Host-scfd` |
-| `Harvest:Console:OperatorSubjectIds` | Exact subject IDs (`sub`) of approved SCFD platform admins |
-| `Harvest:Console:OrganizationTenants:{organization-id}` | The organization's active SCFD tenant ID |
-| `Harvest:Console:PermissionNamespace` | The Identity client's permission namespace, `harvest` by default |
+| `Scfd:Console:OperatorSubjectIds` | Exact subject IDs (`sub`) of approved SCFD platform admins |
+| `Scfd:Console:OrganizationTenants:{organization-id}` | The organization's active SCFD tenant ID |
+| `Scfd:Console:PermissionNamespace` | The Identity client's permission namespace, `harvest` by default |
 | `DataProtection:KeysPath` | A persistent, access-restricted key directory shared by replicas |
 
 Grant platform admin access by adding the person's Identity subject to `OperatorSubjectIds`. Platform admins
@@ -115,7 +115,7 @@ step does that, since it runs with the service's settings. Keep the console clie
 `deploy.yml` routes `/` and `/api` of the `app` site to the host and declares the keys above. Its defaults:
 `IsIdentityEnabled` `false`, `ClientId` `harvest-console`, `CookieName` `__Host-scfd` and `DataProtection:KeysPath`
 `/var/lib/harvest/keys`, the `keys` volume. `OperatorSubjectIds:0`, `Authority` and `ClientSecret` are typed per
-environment; each organization binding is an owner key `Harvest:Console:OrganizationTenants:<organization id>`, since
+environment; each organization binding is an owner key `Scfd:Console:OrganizationTenants:<organization id>`, since
 the descriptor cannot name an organization. Switch `IsIdentityEnabled` on only after the issuer registers the client.
 
 On dev the issuer is Ocharo's Identity, which registers clients from `ocharo-platform`'s descriptor. The console
@@ -133,7 +133,7 @@ routes.
 
 ## Source profiles
 
-`HarvestSources:Audience` picks what the host composes; each audience is its own deployment with its own PostgreSQL
+`Scfd:Sources:Audience` picks what the host composes; each audience is its own deployment with its own PostgreSQL
 database, API audience and operator credentials.
 
 - `internal` (default; the dev SCFD): the named sources, provider settings and the Ocharo routes and verb.
@@ -205,8 +205,8 @@ selectorReset }` with the operator key or token: `engineering/architecture/contr
 
 ## Private source media
 
-Set `HarvestAssets:Files:BaseAddress` and either a dedicated Files tenant key in `HarvestAssets:Files:ApiKey` or Files
-Identity client settings under `HarvestAssets:Files:Identity`. The client needs `files.read` and `files.write` in the
+Set `Scfd:Assets:Files:BaseAddress` and either a dedicated Files tenant key in `Scfd:Assets:Files:ApiKey` or Files
+Identity client settings under `Scfd:Assets:Files:Identity`. The client needs `files.read` and `files.write` in the
 Files tenant used for SCFD. Use a policy allowing raster images and ICO files up to 5 MiB with no orphan expiry.
 
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
@@ -272,8 +272,8 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   form: it opens a collected source that is `off` to `auto` and never touches a `manual` or `auto` one; it cannot be
   combined with `--model-processing`. The HTTP form takes `allowAi` and `modelProcessing` the same way.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
-  `Harvest__Processing__Ai__Enabled`, the provider key, `Harvest__Processing__Tags__Enabled` and Haven's wanted pair beside
-  Ocharo's, `Harvest__Processing__Extraction__Wanted__1__EntityType` `listing` and `Harvest__Processing__Extraction__Wanted__1__Domain`
+  `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
+  Ocharo's, `Scfd__Processing__Extraction__Wanted__1__EntityType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
   `real-estate` (`deploy.yml` declares `:1`; `:0` is Ocharo's `event` + `style-fashion`), register the listing prompt with
   `extract prompt --use-case listing --file …`, then run `marketplace setup --profile haven --model-processing auto`. The three
   OLX searches, Joymee's and BirBir's collection skip `post-tags`: OLX's sections imply `listing` and `real-estate/apartments`,
@@ -286,7 +286,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   revision, but Haven's subscription is sent no `post.changed` for a revision that only moved the tags (the
   `marketplace-listing-v1` filter withholds it), while a changed title, text, price or state is; `extract backfill` then
   queues what has tags and no answer.
-- AI spend: `Harvest__Processing__Budget__LimitUsd` (with `SoftShare`, `CycleStartDay`, `SinceUtc`; `deploy.yml` declares
+- AI spend: `Scfd__Processing__Budget__LimitUsd` (with `SoftShare`, `CycleStartDay`, `SinceUtc`; `deploy.yml` declares
   them) caps the AI cost of this target so one credit is not overrun; `processing budget` reads it
   (`development/ai-operations.md` § Spend guard).
 - `--run` queues one bounded capture per active collection pipeline. BirBir has separate direct collection and
@@ -396,7 +396,7 @@ count nor reset. Process schedules, the pipeline's state and runs started by han
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,
 and the startup stage seeds, leave a turned-off pipeline as it is.
 
-The host's value is `Harvest:Worker:AutoOffAfter` (`Harvest__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
+The host's value is `Scfd:Worker:AutoOffAfter` (`Scfd__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
 pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before the release never count, so a pipeline on
 harvest-prod that is blocked on every run turns off about 2.7 days after the release (ten refused hourly captures, each waiting
 out its lane's pause) unless it is given `pipelines auto-off --pipeline <id> --after 0`.
@@ -406,16 +406,16 @@ live posts by contact kind, as counts only (§ Private source media).
 
 ## Integrations
 
-Every provider integration ships in the image and stays inactive until configured. `HarvestIntegrations:Enabled`
-and `HarvestIntegrations:Captcha:Enabled` default to `false`. Instagram requires a valid connection plus registered,
+Every provider integration ships in the image and stays inactive until configured. `Scfd:Integrations:Enabled`
+and `Scfd:Integrations:Captcha:Enabled` default to `false`. Instagram requires a valid connection plus registered,
 unpaused publisher pipelines; collection policy lives in tables. A configured route stays fixed for its source
 origin; rotating proxy pools to get past a site's limits stay out (events-integration #50, #63).
 Provider setup and protocols: [integration-providers.md](../research/integration-providers.md).
 
-- OLX egress: enable `HarvestIntegrations:Enabled` and set `HarvestIntegrations:OlxProxyProfile` to a profile name in
-  the vault setting `HarvestIntegrations:ProxyProfilesJson`, which holds that profile's proxy URI and credentials.
+- OLX egress: enable `Scfd:Integrations:Enabled` and set `Scfd:Integrations:OlxProxyProfile` to a profile name in
+  the vault setting `Scfd:Integrations:ProxyProfilesJson`, which holds that profile's proxy URI and credentials.
   The route covers `https://olx.uz` and `https://www.olx.uz`. Choose either a profile or the inline
-  `HarvestIntegrations:OlxProxy:{Server,Username,Password}`; recreate the service to apply a profile change.
+  `Scfd:Integrations:OlxProxy:{Server,Username,Password}`; recreate the service to apply a profile change.
   [Provider comparison](../research/olx-egress-options.md)
   - Every OLX fetch asks for `gzip` and `br`; `scfd.runs.bytes`, `MaxBytes` and `scfd.usage` count the wire bytes the IP
     server bills, while the 5 MiB response limit stays on the decoded page.
@@ -423,7 +423,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 - CAPTCHA: `deploy.yml` declares no CAPTCHA key; configuring it on a target requires declaring its credential keys.
 - Instagram: `deploy.yml` declares the connection token, professional account ID, API version and Graph origin.
   Profile URLs, page/run limits, pauses and schedules are table-managed. Follow the [Instagram test procedure](instagram.md);
-  the old `HarvestInstagram:Enabled` setting is no longer used.
+  the old `Scfd:Instagram:Enabled` setting is no longer used.
 
 ## Wheelhouse
 
@@ -434,7 +434,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 - The descriptor exposes `/` and `/api` on the `app` site, and a change under `scfd.frontend-services` rebuilds the
   image. The service health probe calls `/health` over the platform network.
 - Target settings in `/app/appsettings.Target.json` include `DatabaseSettings:ConnectionString`, the service access
-  settings above, `HarvestSources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
+  settings above, `Scfd:Sources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
   `Deployment:TrustedNetworks`.
 - PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet SCFD.Api.dll migrate sets --json` lists the `harvest`
   set; `migrate check` checks rollback eligibility. Local boot applies migrations; deployed boot checks the schema
@@ -469,7 +469,7 @@ the declared catalog and run budgets.
   minimum, and a Harvest stage with `Parallel` above 1 fetches that many items at once. The host's `Crawl-delay`, `Retry-After`,
   pauses and refusal delays still bind, and only an operator may set either (a tenant key gets 403). A run that sets neither
   paces and claims as before.
-- **Claim pools**: `Harvest:Worker:ParallelSlots` (default 16, 1–64) is how many claims of parallel runs a worker executes at
+- **Claim pools**: `Scfd:Worker:ParallelSlots` (default 16, 1–64) is how many claims of parallel runs a worker executes at
   once, beside its one slot for every other run; a parallel run never holds more items than its `Parallel`.
 The console's Pipelines tab controls automatic scheduling and manual runs.
 Choose scheduled Capture or scheduled Discover and Harvest per section. Check and Process can run with either path.
@@ -480,14 +480,14 @@ Migration `010-post-unmatched` admits the `post.unmatched` delivery type; its ro
 Deployed hosts verify the migration level at boot. Development hosts apply pending migrations.
 Roll out historical data backfills separately in indexed batches for the sources that need them.
 
-An instance can seed missing stage settings under `Harvest:PipelineStages` in its mounted
+An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
 `appsettings.Target.json`. Select a section by `PipelineId` or by its container external reference,
 source handle, and section URL. Supply `Family` when a handle has both a site and an import source.
 Existing stage settings take precedence over the seed on restart. `Walk` is `Resume`, `Full` or `New`.
 
 ```json
 {
-  "Harvest": {
+  "Scfd": {
     "PipelineStages": [{
       "Container": "haven-listings",
       "Source": "birbir.uz",
@@ -505,7 +505,7 @@ Existing stage settings take precedence over the seed on restart. `Walk` is `Res
 
 Process uses saved readings. Its `Processor` defaults to `saved-reading@1`, which takes no model. For rental terms,
 select `rental-terms@1`, set `Model` to a registered route and open the source to models (`marketplace setup
---model-processing auto`, or `modelProcessing` on the source update; `manual` allows Process runs started by hand only). Configure `Harvest:Processing:OpenAi:Models` with model IDs and
-provide `Harvest__Processing__OpenAi__ApiKey` through the environment or secret store. A model processor's results are
+--model-processing auto`, or `modelProcessing` on the source update; `manual` allows Process runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
+provide `Scfd__Processing__OpenAi__ApiKey` through the environment or secret store. A model processor's results are
 stored under `{processor}:{model}`; a model without a model processor is refused.
 Stages can filter saved captures by title and publication time.

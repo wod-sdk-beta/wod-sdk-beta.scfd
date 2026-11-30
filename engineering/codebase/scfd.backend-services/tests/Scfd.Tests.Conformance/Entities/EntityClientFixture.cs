@@ -29,7 +29,7 @@ public sealed class EntityClientFixture : IAsyncLifetime
             {
                 ["DatabaseSettings:ConnectionString"] = ConnectionString,
                 [HostConfiguration.OperatorApiKeySetting] = ServiceFixture.OperatorKey,
-                ["Harvest:Worker:Enabled"] = "false",
+                ["Scfd:Worker:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
         };

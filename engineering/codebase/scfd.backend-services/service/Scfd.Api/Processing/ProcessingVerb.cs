@@ -20,7 +20,7 @@ namespace Scfd.Api.Processing;
 ///     [--expected empty|current] [--since &lt;date&gt;] [--score-fields a,b] [--note &lt;text&gt;]</c> mirrors
 ///     <c>POST api/processing/eval-sets</c>
 ///   - <c>budget</c> mirrors <c>GET api/processing/budget</c>: it reads the current window's AI spend against
-///     <c>Harvest:Processing:Budget</c>, writes nothing and exits <c>0</c>, including for the state <c>off</c>
+///     <c>Scfd:Processing:Budget</c>, writes nothing and exits <c>0</c>, including for the state <c>off</c>
 ///   - each prints one JSON line and no post text
 /// </remarks>
 public static class ProcessingVerb

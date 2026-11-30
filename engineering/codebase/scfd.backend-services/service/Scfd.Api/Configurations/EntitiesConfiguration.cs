@@ -8,14 +8,14 @@ namespace Scfd.Api.Configurations;
 
 internal static class EntitiesConfiguration
 {
-    /// <summary>Composes the entity layer and its worker; <c>Harvest:Entities:Enabled</c> then lets a done extraction queue
+    /// <summary>Composes the entity layer and its worker; <c>Scfd:Entities:Enabled</c> then lets a done extraction queue
     /// its post's resolution. A configured matching model can advise on ambiguous event identities.</summary>
     internal static void AddEntities(this WebApplicationBuilder builder)
     {
         builder.Services.AddScfdEntities().BindConfiguration(EntityConstants.SectionName).ValidateOnStart();
         builder.Services.AddScfdEntitiesWorker();
         if (SharedAiConfiguration.IsEnabled(builder.Configuration)
-            && builder.Configuration["Harvest:Entities:MatchModel"] is { } route
+            && builder.Configuration["Scfd:Entities:MatchModel"] is { } route
             && SharedAiConfiguration.ParseRoute(route) is { } model)
             builder.Services.AddScoped<IEventMatchAdvisor>(services => new HaikuEventMatchAdvisor(
                 services.GetRequiredService<IAiChatClients>(), services.GetRequiredService<IPromptsBroker>(), model,

@@ -51,7 +51,7 @@ public sealed class ProcessingController(ISender sender) : ControllerBase
 
     /// <summary>Reads the AI spend of the current window against its limit: the state (<c>off</c>, <c>open</c>, <c>soft</c>,
     /// <c>hard</c>), the amounts, the monthly projection and the cost per use case and model. A reading is reused for
-    /// <c>Harvest:Processing:Budget:RefreshInterval</c>; <c>readAtUtc</c> says when it was summed.</summary>
+    /// <c>Scfd:Processing:Budget:RefreshInterval</c>; <c>readAtUtc</c> says when it was summed.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet(ProcessingRouteConstants.Budget)]
     [ProducesResponseType<ApiResponse<BudgetReading>>(StatusCodes.Status200OK)]

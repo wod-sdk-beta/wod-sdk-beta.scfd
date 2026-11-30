@@ -48,7 +48,7 @@ source. A host owns its connections; source-specific execution code is never loa
 
 ## Artifact boundary
 
-`apps/web/dist` includes `harvest-console.json`: contract `harvest.console.v1`, app version and optional source
+`apps/web/dist` includes `scfd-console.json`: contract `scfd.console.v1`, app version and optional source
 revision for standalone builds.
 
 Source readers, provider clients and their configuration live in `sources/` and ship only inside the image; no

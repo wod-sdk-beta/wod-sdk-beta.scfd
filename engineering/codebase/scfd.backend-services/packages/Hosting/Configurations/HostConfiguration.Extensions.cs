@@ -28,16 +28,16 @@ public static partial class HostConfiguration
     private const string ApiAuthenticationScheme = "HarvestApi";
 
     /// <summary>Holds the configuration key of the operator API key, set from a host file or the vault.</summary>
-    public const string OperatorApiKeySetting = "Harvest:Operator:ApiKey";
+    public const string OperatorApiKeySetting = "Scfd:Operator:ApiKey";
 
     /// <summary>Hosts the Form 1 module over the service's PostgreSQL database, with its migration set and self-test.</summary>
     private static WebApplicationBuilder AddScfdModule(this WebApplicationBuilder builder)
     {
         builder.AddScfdStore();
         builder.Services.AddScfdFetching();
-        builder.Services.AddValidatedSettings<SourceFetchOptions>(builder.Configuration, "Harvest:Fetch", options => options
+        builder.Services.AddValidatedSettings<SourceFetchOptions>(builder.Configuration, "Scfd:Fetch", options => options
             .Validate(value => value.Timeout > TimeSpan.Zero && value.MaximumResponseBytes > 0 && value.MaximumRedirects >= 0,
-                "Harvest:Fetch requires a positive timeout and response limit, and a nonnegative redirect limit."));
+                "Scfd:Fetch requires a positive timeout and response limit, and a nonnegative redirect limit."));
         builder.Services.AddScfdReaders();
         builder.Services.AddScfdExtraction();
         builder.Services.AddScfdPosts();
@@ -47,11 +47,11 @@ public static partial class HostConfiguration
         builder.Services.AddScfdReads();
         builder.Services.AddScfdSources();
         builder.Services.AddScfdEngine();
-        builder.Services.AddValidatedSettings<ScfdEngineOptions>(builder.Configuration, "Harvest:Worker", options => options
+        builder.Services.AddValidatedSettings<ScfdEngineOptions>(builder.Configuration, "Scfd:Worker", options => options
             .Validate(value => value.LeaseDuration > TimeSpan.Zero && value.PollInterval > TimeSpan.Zero
                 && value.MaxItems > 0 && value.MaxRequests > 0 && value.MaxBytes > 0 && value.MaxDuration > TimeSpan.Zero
                 && value.RefusalBackoff > TimeSpan.Zero && value.AutoOffAfter is >= 0 and <= PipelineAutoOff.MaxAfter,
-                "Harvest:Worker limits and intervals must be positive, and AutoOffAfter must be between 0 and 1000."));
+                "Scfd:Worker limits and intervals must be positive, and AutoOffAfter must be between 0 and 1000."));
         builder.Services.AddScfdWorker();
         return builder;
     }
@@ -87,9 +87,9 @@ public static partial class HostConfiguration
         builder.Services.AddValidatedSettings<ScfdServiceAccessOptions>(builder.Configuration,
             ScfdServiceAccessOptions.SectionName, rules => rules
                 .Validate(options => !options.Enabled || options.HasValidIssuer() && !string.IsNullOrWhiteSpace(options.Audience),
-                    "Harvest:ServiceAccess requires an HTTPS issuer and a resource audience.")
+                    "Scfd:ServiceAccess requires an HTTPS issuer and a resource audience.")
                 .Validate(options => !options.Enabled || options.HasValidGrants(),
-                    "Harvest:ServiceAccess:ClientGrantsJson must bind clients to valid tenant or operator scopes."));
+                    "Scfd:ServiceAccess:ClientGrantsJson must bind clients to valid tenant or operator scopes."));
         builder.Services.PostConfigure<ScfdServiceAccessOptions>(options => options.LoadGrants());
         builder.Services.AddAuthentication(options =>
         {

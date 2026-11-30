@@ -32,7 +32,7 @@ public static class RentalTermsDefinition
 public sealed class RentalTermsOptions
 {
     /// <summary>The host configuration section.</summary>
-    public const string SectionName = "Harvest:Processing:RentalTerms";
+    public const string SectionName = "Scfd:Processing:RentalTerms";
 
     /// <summary>Gets or sets the ready routes in provider/model format.</summary>
     public string[] Models { get; set; } = [];

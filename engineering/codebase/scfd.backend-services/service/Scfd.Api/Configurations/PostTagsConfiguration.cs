@@ -6,7 +6,7 @@ namespace Scfd.Api.Configurations;
 internal static class PostTagsConfiguration
 {
     /// <summary>Composes the post-tags pass, its eval subject source and its worker on a host whose shared AI is on
-    /// (<see cref="SharedAiConfiguration.EnabledSetting"/>); <c>Harvest:Processing:Tags:Enabled</c> then turns queueing
+    /// (<see cref="SharedAiConfiguration.EnabledSetting"/>); <c>Scfd:Processing:Tags:Enabled</c> then turns queueing
     /// on. Routes whose provider has no configured key leave the ready list.</summary>
     internal static void AddPostTagsAi(this WebApplicationBuilder builder)
     {

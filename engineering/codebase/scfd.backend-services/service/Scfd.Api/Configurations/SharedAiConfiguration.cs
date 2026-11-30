@@ -13,7 +13,7 @@ namespace Scfd.Api.Configurations;
 /// <summary>Turns on the shared AI every model pass of the internal source host uses, behind <see cref="EnabledSetting"/>.</summary>
 internal static class SharedAiConfiguration
 {
-    internal const string EnabledSetting = "Harvest:Processing:Ai:Enabled";
+    internal const string EnabledSetting = "Scfd:Processing:Ai:Enabled";
 
     internal static void AddRentalTermsAi(this WebApplicationBuilder builder)
     {
@@ -46,7 +46,7 @@ internal static class SharedAiConfiguration
     }
 
     internal static bool IsEnabled(IConfiguration configuration) =>
-        (configuration["HarvestSources:Audience"] is null or "internal") && configuration.GetValue<bool>(EnabledSetting);
+        (configuration["Scfd:Sources:Audience"] is null or "internal") && configuration.GetValue<bool>(EnabledSetting);
 
     internal static AiModelRef? ParseRoute(string route) =>
         AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)

@@ -22,7 +22,7 @@ public sealed class RentalTermsPromptVerbTests
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
     private const string ProviderSecret = "fixture-provider-key";
     private const string PrivateTemplate = "Synthetic private prompt";
-    private const string AiEnabledSetting = "Harvest:Processing:Ai:Enabled";
+    private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
 
     [Theory]
     [InlineData(null, null)]
@@ -32,7 +32,7 @@ public sealed class RentalTermsPromptVerbTests
     {
         await using var host = Build(new Dictionary<string, string?>
         {
-            ["HarvestSources:Audience"] = audience,
+            ["Scfd:Sources:Audience"] = audience,
             [AiEnabledSetting] = enabled,
         });
         await using var scope = host.Services.CreateAsyncScope();
@@ -222,8 +222,8 @@ public sealed class RentalTermsPromptVerbTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Harvest:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Harvest:Worker:Enabled"] = "false",
+            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
+            ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

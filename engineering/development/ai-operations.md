@@ -60,8 +60,8 @@ dotnet SCFD.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual
 ## Re-runs
 
 A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the
-source modes apply as to any queued post. It needs shared AI (`Harvest:Processing:Ai:Enabled`); one that names
-`post-tags` needs `Harvest:Processing:Tags:Enabled` as well.
+source modes apply as to any queued post. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that names
+`post-tags` needs `Scfd:Processing:Tags:Enabled` as well.
 
 ```sh
 dotnet SCFD.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
@@ -83,7 +83,7 @@ Both are operator only (`harvest:manage-storage`: `containers:manage` held by th
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`
   (`--use-case a,b`) names `post-tags`, `extract-event`, `extract-listing` — none re-runs all three.
 - **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's entity
-  type, and, over listed or all sources, a pair the demand wants (`Harvest:Processing:Extraction:Wanted`) — named posts
+  type, and, over listed or all sources, a pair the demand wants (`Scfd:Processing:Extraction:Wanted`) — named posts
   extract whatever the demand. An extraction in the same run leaves out the posts it re-tags: theirs follows the tags.
 - **Modes**: named posts and listed sources are explicit operator choices and run under `manual`; only a run over all
   sources skips a `manual` source's posts (`manual`). A post with an `off` source is refused in every scope, and
@@ -139,7 +139,7 @@ One Anthropic credit (about $200) pays every AI call this host makes — Ocharo'
 `extract-listing` and `rental-terms@2`, eval runs — so the host slows down, then stops, before the credit runs out. The
 guard sums the AI module's inference log over a window and compares it with a limit; it adds no table and no migration.
 
-| Setting (`Harvest:Processing:Budget:`) | Default | Meaning |
+| Setting (`Scfd:Processing:Budget:`) | Default | Meaning |
 |---|---|---|
 | `LimitUsd` | none | the hard cap for the window; none turns the guard off (`off`, nothing changes) |
 | `SoftShare` | `0.8` | the soft threshold is `LimitUsd × SoftShare`; above 0, at most 1 |
@@ -160,7 +160,7 @@ A value outside its range fails `config check` and a deployed boot (`ValidateOnS
 - **Spent** is the cost of every use case and data scope in the window, evals included.
 - **Operator single runs** are `post-tags run`, `extract run` and the `rental-terms@2` stage run. At `hard` the first two
   answer `Conflict` — "The AI spend limit for this window is reached (… of … USD); raise
-  Harvest:Processing:Budget:LimitUsd or wait for the next window." — and the stage reports its unavailable outcome with
+  Scfd:Processing:Budget:LimitUsd or wait for the next window." — and the stage reports its unavailable outcome with
   `budget-exhausted` in its message, the model not called. `rental-terms@2` takes one pinned route per stage, so `soft` leaves it as it is.
 - A batch claimed while the guard was `open` or `soft` and finished after it turned `hard` stores `unavailable` with reason
   `budget-exhausted` and retries after its delay.
@@ -204,5 +204,5 @@ use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc
    estimate, then run it without `--dry-run` and follow `processing status`.
 4. Build an eval set from stored posts, label its expected answers, and compare prompt versions with the AI API's eval
    runs and report.
-5. Before a credit-funded rollout, set `Harvest:Processing:Budget:LimitUsd` (and `SinceUtc` for a one-off credit), then read
+5. Before a credit-funded rollout, set `Scfd:Processing:Budget:LimitUsd` (and `SinceUtc` for a one-off credit), then read
    `processing budget`: `open`, the limit and a zero spend.

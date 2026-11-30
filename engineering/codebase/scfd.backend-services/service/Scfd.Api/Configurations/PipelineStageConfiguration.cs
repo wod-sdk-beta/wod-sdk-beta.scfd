@@ -15,7 +15,7 @@ internal static class PipelineStageConfiguration
 {
     internal static void AddProcessingModels(this WebApplicationBuilder builder)
     {
-        var options = builder.Configuration.GetSection("Harvest:Processing:OpenAi");
+        var options = builder.Configuration.GetSection("Scfd:Processing:OpenAi");
         var apiKey = options["ApiKey"];
 
         if (string.IsNullOrWhiteSpace(apiKey))
@@ -39,7 +39,7 @@ internal static class PipelineStageConfiguration
 
     internal static async Task SeedPipelineStagesAsync(this WebApplication app, CancellationToken ct)
     {
-        var entries = app.Configuration.GetSection("Harvest:PipelineStages").Get<StageSeed[]>() ?? [];
+        var entries = app.Configuration.GetSection("Scfd:PipelineStages").Get<StageSeed[]>() ?? [];
 
         if (entries.Length == 0)
             return;
@@ -54,7 +54,7 @@ internal static class PipelineStageConfiguration
             if (id is null || await registry.GetPipelineAsync(id.Value, ct) is not Result<PipelineModel>.Success { Value: var pipeline }
                 || await registry.GetSourceAsync(pipeline.SourceId, ct) is not Result<SourceModel>.Success { Value: var source })
             {
-                app.Logger.LogWarning("No unique registered source section matches a Harvest:PipelineStages entry.");
+                app.Logger.LogWarning("No unique registered source section matches a Scfd:PipelineStages entry.");
                 continue;
             }
 

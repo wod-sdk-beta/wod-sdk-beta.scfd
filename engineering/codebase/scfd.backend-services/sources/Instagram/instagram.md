@@ -5,7 +5,7 @@ provider's results into Harvest outcomes; `InstagramStepBroker` reads the frozen
 normalizes posts and advances the cursor. The generic engine owns persistence, revisions, delivery and backoff.
 
 ```csharp
-services.AddScfdInstagram().Bind(configuration.GetSection("HarvestInstagram"));
+services.AddScfdInstagram().Bind(configuration.GetSection("Scfd:Instagram"));
 ```
 
 Only connection details belong in host configuration:
@@ -32,7 +32,7 @@ replaces that legacy budget. The final request shrinks to the remaining posts an
 
 The adapter declares its canonical profile URL separately from the source handle and uses a shared
 `www.instagram.com` host key. Every publisher in the same SCFD database uses one PostgreSQL request gate. Each page
-goes through the gate, so queued publishers get a turn before a later continuation. `HarvestInstagram:RequestsPerHour`
+goes through the gate, so queued publishers get a turn before a later continuation. `Scfd:Instagram:RequestsPerHour`
 defaults to 120 and sets a 30-second minimum gap. A stricter host pace still applies. Existing legacy
 domain sources remain readable until an operator explicitly splits their publisher records; they are not the
 identity used by new registry provisioning.
