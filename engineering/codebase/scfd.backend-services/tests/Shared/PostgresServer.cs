@@ -47,7 +47,7 @@ public sealed class PostgresServer
 
     private static async Task<PostgresServer> StartAsync()
     {
-        var container = new PostgreSqlBuilder().WithImage(Image).Build();
+        var container = new PostgreSqlBuilder().WithImage(Image).WithCommand("-c", "max_connections=300").Build();
         await container.StartAsync();
 
         return new PostgresServer(container);

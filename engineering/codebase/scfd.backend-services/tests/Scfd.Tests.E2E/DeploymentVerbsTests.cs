@@ -49,7 +49,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Deployment_migrate_applies_the_harvest_set_and_supports_the_rollback_check()
+    public async Task Deployment_migrate_applies_the_scfd_set_and_supports_the_rollback_check()
     {
         var settings = new Dictionary<string, string?>
         {
@@ -59,7 +59,7 @@ public sealed class DeploymentVerbsTests
         var applied = await Run(["migrate"], settings);
 
         applied.Exit.Should().Be(0, applied.Error);
-        applied.Output.Should().Contain("migrate-result ").And.Contain("harvest");
+        applied.Output.Should().Contain("migrate-result ").And.Contain("scfd");
 
         var checkedRun = await Run(["migrate", "check", "--json"], settings);
 

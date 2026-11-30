@@ -42,9 +42,10 @@ public sealed class SourceCatalogTests
     {
         var entries = Marketplace().Entries();
 
-        entries.Select(entry => entry.Key).Should().Equal("marketplace.olx-uz", "marketplace.joymee-uz", "marketplace.birbir-uz", "marketplace.domtut-uz");
+        entries.Select(entry => entry.Key).Should().Equal("marketplace.olx-uz", "marketplace.joymee-uz", "marketplace.birbir-uz", "marketplace.domtut-uz",
+            "marketplace.hata-uz", "marketplace.realting-uz", "marketplace.realt24-uz", "marketplace.salomuy-uz", "marketplace.etagi-tashkent", "marketplace.immo-uz");
         entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Kind == CatalogKind.Listings);
-        entries.Select(entry => entry.Channels).Should().Equal(3, 1, 2, 1);
+        entries.Select(entry => entry.Channels).Should().Equal(10, 2, 2, 1, 1, 2, 2, 1, 2, 2);
         entries.Single(entry => entry.Key == "marketplace.olx-uz").Hosts.Should().Equal([new CatalogHost(SourceFamily.Site, "www.olx.uz")]);
         entries.Single(entry => entry.Key == "marketplace.birbir-uz").Hosts.Should().BeEquivalentTo(
         [

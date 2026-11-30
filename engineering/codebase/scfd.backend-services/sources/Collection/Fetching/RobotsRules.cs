@@ -117,7 +117,7 @@ internal sealed class RobotsRules
     private sealed class Rule(string pattern, bool allow)
     {
         private readonly Regex _pattern = new("^" + Regex.Escape(pattern.TrimEnd('$')).Replace("\\*", ".*")
-            + (pattern.EndsWith('$') ? "$" : string.Empty), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(50));
+            + (pattern.EndsWith('$') ? "$" : string.Empty), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
         internal bool Allow { get; } = allow;
         internal int Length { get; } = pattern.Count(character => character is not '*' and not '$');

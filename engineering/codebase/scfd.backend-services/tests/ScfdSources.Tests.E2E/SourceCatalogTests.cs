@@ -31,7 +31,7 @@ public sealed class SourceCatalogTests
 
         var entries = (await DataAsync(response)).EnumerateArray().ToArray();
 
-        entries.Should().HaveCount(71, "67 Ocharo publishers and 4 marketplace sites");
+        entries.Should().HaveCount(77, "67 Ocharo publishers and 10 marketplace sites");
         entries.Should().OnlyContain(entry => entry.GetProperty("state").GetString() == "new", "a fresh instance starts with every entry new");
         var afisha = entries.Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
         afisha.GetProperty("catalog").GetString().Should().Be("ocharo");
@@ -119,7 +119,7 @@ public sealed class SourceCatalogTests
 
         list.Exit.Should().Be(0, list.Error);
         Lines(list.Output).Should().ContainSingle();
-        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(71);
+        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(77);
         off.Exit.Should().Be(0, off.Error);
         var anons = Parse(off.Output).GetProperty("entry");
         (anons.GetProperty("key").GetString(), anons.GetProperty("state").GetString(), anons.GetProperty("changedBy").GetString()).Should().Be(("ocharo.anons", "off", "operator-key"));

@@ -19,7 +19,7 @@ internal static class SourcePostgres
 
     private static async Task<PostgreSqlContainer> StartAsync()
     {
-        var server = new PostgreSqlBuilder().WithImage("postgres:18-alpine").Build();
+        var server = new PostgreSqlBuilder().WithImage("postgres:18-alpine").WithCommand("-c", "max_connections=300").Build();
         await server.StartAsync();
 
         return server; // Testcontainers removes the server with this test process.

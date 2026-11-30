@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
@@ -19,8 +20,9 @@ public sealed class MarketplaceProfilesTests
             profile.Searches.Should().NotBeEmpty();
             profile.Searches.Select(search => search.Key).Should().OnlyHaveUniqueItems();
             profile.Searches.Select(search => (search.Site, search.Url)).Should().OnlyHaveUniqueItems();
-            profile.Limits.MaxPages.Should().BeInRange(profile.Limits.MaxItems!.Value + 1, profile.Limits.MaxItems.Value + 5,
-                "a run's pages count each ad it reads, plus only the newest search pages");
+            int items = profile.Limits.MaxItems!.Value;
+            profile.Limits.MaxPages.Should().BeInRange(Math.Min(items + 1, PipelineConstants.MaxPagesCap), Math.Min(items + 5, PipelineConstants.MaxPagesCap),
+                "a capture run's pages count each ad it reads plus the newest search pages, up to registration's cap; a profile past the cap collects in staged runs");
             profile.CaptureEvery.Should().BeGreaterThanOrEqualTo(TimeSpan.FromHours(1));
         }
     }

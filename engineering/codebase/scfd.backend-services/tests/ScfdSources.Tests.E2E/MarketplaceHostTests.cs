@@ -54,12 +54,11 @@ public sealed class MarketplaceHostTests
 
         var sourceId = apartments.GetProperty("sourceId").GetGuid();
         var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/sources/{sourceId}/posts/query",
-            new { filters = new { rooms = "2" } }));
+            new { filters = new { rooms = new[] { "2" } } }));
 
-        filtered.GetProperty("items").EnumerateArray().Single().GetProperty("listing").GetProperty("rooms").GetInt32().Should().Be(2);
-        filtered.GetProperty("facets").EnumerateArray().Single(facet => facet.GetProperty("key").GetString() == "rooms")
-            .GetProperty("options").EnumerateArray().Should().Contain(option =>
-                option.GetProperty("value").GetString() == "3" && option.GetProperty("count").GetInt32() == 1);
+        filtered.GetProperty("ignored").EnumerateArray().Select(key => key.GetString()).Should().Equal(["rooms"], "rooms is not a post filter key");
+        filtered.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("listing").GetProperty("rooms").GetInt32())
+            .Should().BeEquivalentTo([2, 3], "an ignored filter narrows nothing");
 
         using HttpClient haven = host.GetTestClient();
         haven.DefaultRequestHeaders.Add("X-Api-Key", secret);

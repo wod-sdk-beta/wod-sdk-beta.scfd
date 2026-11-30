@@ -109,7 +109,7 @@ public sealed class SourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<SourceCatalogBroker>();
-        (await broker.ListAsync()).Should().HaveCount(67 + 4).And.OnlyContain(entry => entry.State == CatalogState.New, "a fresh instance starts with every entry new");
+        (await broker.ListAsync()).Should().HaveCount(67 + 10).And.OnlyContain(entry => entry.State == CatalogState.New, "a fresh instance starts with every entry new");
 
         var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
 
@@ -139,16 +139,23 @@ public sealed class SourceCatalogSetupTests
         var on = Value(await broker.SwitchAsync("marketplace.olx-uz", true, "subject-2"));
 
         on.State.Should().Be(CatalogState.On);
-        on.Sources.Should().ContainSingle();
+        on.Sources.Should().HaveCount(2, "OLX is listed by the Haven and the Listings profiles");
+        on.Sources.Select(source => source.ContainerId).Should().OnlyHaveUniqueItems("each profile sets the site up in its own container");
         var registry = host.Scoped<IRegistrationBroker>();
-        var source = Value(await registry.GetSourceAsync(on.Sources[0].SourceId));
+        var pipelineCounts = new List<int>();
+        foreach (var created in on.Sources)
+        {
+            var source = Value(await registry.GetSourceAsync(created.SourceId));
 
-        (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx-uz", ModelProcessingMode.Off));
+            (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx-uz", ModelProcessingMode.Off));
 
-        var pipelines = Value(await registry.ListPipelinesAsync(source.ContainerId));
+            var pipelines = Value(await registry.ListPipelinesAsync(source.ContainerId));
 
-        pipelines.Should().HaveCount(3, "OLX's three Haven searches, none of the other sites'")
-            .And.OnlyContain(pipeline => pipeline.SourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.Enabled));
+            pipelines.Should().OnlyContain(pipeline => pipeline.SourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.Enabled));
+            pipelineCounts.Add(pipelines.Count);
+        }
+
+        pipelineCounts.Should().BeEquivalentTo([3, 7], "OLX's three Haven and seven Listings searches, none of the other sites'");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.api_keys")).Should().Be(0, "a catalog set-up issues no key");
     }
 

@@ -46,7 +46,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         stages[1].GetProperty("overdue").GetBoolean().Should().BeFalse();
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
 
-        // A manual harvest with nothing waiting completes at once; a discovery cancelled before it ran is a warning.
+        // A manual harvest with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
         await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "harvest" })));
         var discover = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "discover" })));
         await DataAsync(await admin.PostAsync($"/api/runs/{discover.GetProperty("id").GetString()}/cancel", Json(new { })));
@@ -54,12 +54,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
 
         var busy = await DataAsync(await admin.GetAsync($"/api/sources/{lane.SourceId}/summary"));
 
-        var item = busy.GetProperty("attention").EnumerateArray().Single();
-        Keys(item).Should().BeEquivalentTo("kind", "severity", "pipelineId", "stageKind", "at");
-        item.GetProperty("kind").GetString().Should().Be("stageFailed");
-        item.GetProperty("severity").GetString().Should().Be("warning");
-        item.GetProperty("stageKind").GetString().Should().Be("discover");
-        item.GetProperty("pipelineId").GetString().Should().Be(lane.PipelineId);
+        busy.GetProperty("attention").GetArrayLength().Should().Be(0, "a cancelled run resolves itself and raises no item");
         var lastRun = busy.GetProperty("sections")[0].GetProperty("stages")[0].GetProperty("lastRun");
         lastRun.GetProperty("status").GetString().Should().Be("cancelled");
         lastRun.GetProperty("kind").GetString().Should().Be("discover");
