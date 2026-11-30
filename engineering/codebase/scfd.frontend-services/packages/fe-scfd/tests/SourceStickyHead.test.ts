@@ -255,10 +255,15 @@ describe('source tab filter bars', () => {
     wrappers.push(wrapper);
     await flushPromises();
     // The chips' row scrolls sideways inside its own box; the bar that sticks holds it and the run total above it.
-    const bar = wrapper.get('[aria-label="Filter runs"]').element.parentElement!.parentElement!;
+    const bar = wrapper.get('[aria-label="Filter runs"]').element.closest('[data-source-filter-bar]')!;
     expect(Array.from(bar.classList)).toEqual(expect.arrayContaining(FilterBarClasses));
     expect(bar.hasAttribute('data-source-filter-bar')).toBe(true);
-    expect(bar.textContent).toContain('Refresh activity');
+    const refresh = bar.querySelector('button[aria-label="Refresh activity"]')!;
+    expect(refresh.textContent!.trim()).toBe('');
+    // One strip on desktop: chips, then the count pill with the refresh inside, at the row's end.
+    const strip = wrapper.get('[aria-label="Filter runs"]').element.parentElement!.parentElement!;
+    expect(strip.classList.contains('desktop:flex-nowrap')).toBe(true);
+    expect(strip.contains(refresh)).toBe(true);
     expect(bar.parentElement!.firstElementChild).toBe(bar);
   });
 });

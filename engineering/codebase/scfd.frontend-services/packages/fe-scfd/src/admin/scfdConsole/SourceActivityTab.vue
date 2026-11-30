@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RefreshCw } from 'lucide-vue-next';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   cursorPaging,
@@ -6,6 +7,7 @@ import {
   LoadMoreState,
   useLoadMore,
 } from '@wow-two-beta/fe/foundation/virtualization';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
 import { Tag } from '@wow-two-beta/fe/presentation/display';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
@@ -38,7 +40,8 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 /**
  * A source's runs, newest first: when, which section, what ran, how it ended and what it found. A failure's kind is a
  * small label and its message its own sentence. Chips narrow the list on the server to the runs that need attention or
- * one section, and count the source's whole history. The filter summary counts the runs the chip matches against all
+ * one section, and count the source's whole history. On desktop the chips, the day tag and the count pill (its icon-only
+ * refresh inside) are one strip; below desktop the strip wraps. The filter summary counts the runs the chip matches against all
  * of them and clears the chip back to All; the tab has no advanced filters, so it shows no filters button. A `day`
  * (`?day=YYYY-MM-DD`, from the Overview's activity grid) narrows the read to the runs that finished on that UTC day, on
  * top of the chip, and shows as a removable tag beside the summary; removing it, or clearing, drops it from the
@@ -194,8 +197,28 @@ const countingRuns = computed(
 <template>
   <div class="@container/filters flex min-w-0 flex-col gap-4">
     <div class="flex flex-col gap-4" :class="sourceFilterBarClass" v-bind="{ [SourceFilterBarAttribute]: '' }">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 desktop:flex-nowrap">
+        <div class="min-w-0 max-w-full">
+          <FilterToggleGroup
+            :model-value="filter"
+            label="Filter runs"
+            :items="filters"
+            :is-counting="!counts && loader.region.value.isFirstLoad"
+            @update:model-value="filter = $event ?? 'all'"
+          />
+        </div>
+        <Tag
+          v-if="dayRange"
+          variant="brand"
+          class="h-8 shrink-0 rounded-full px-3 text-sm"
+          :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
+          v-bind="{ 'data-activity-day': props.day }"
+          @close="clearDay"
+        >
+          <PillIcon name="event" :size="13" />
+          {{ utcDayOf(props.day!, true) }}
+        </Tag>
+        <div class="ms-auto flex shrink-0 items-center">
           <FilterSummary
             :matched="matchedRuns"
             :total="allRuns"
@@ -204,29 +227,25 @@ const countingRuns = computed(
             :labels="sourceFilterSummaryLabels"
             :has-filters="false"
             @clear="clearAll"
-          />
-          <Tag
-            v-if="dayRange"
-            variant="brand"
-            class="h-8 rounded-full px-3 text-sm"
-            :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
-            v-bind="{ 'data-activity-day': props.day }"
-            @close="clearDay"
           >
-            <PillIcon name="event" :size="13" />
-            {{ utcDayOf(props.day!, true) }}
-          </Tag>
+            <template #actions>
+              <Tooltip content="Refresh activity">
+                <Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  shape="circle"
+                  aria-label="Refresh activity"
+                  :is-disabled="refreshing"
+                  :aria-busy="refreshing || undefined"
+                  @click="refresh"
+                >
+                  <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
+                </Button>
+              </Tooltip>
+            </template>
+          </FilterSummary>
         </div>
-        <Button variant="outline" :is-loading="refreshing" @click="refresh">Refresh activity</Button>
-      </div>
-      <div>
-        <FilterToggleGroup
-          :model-value="filter"
-          label="Filter runs"
-          :items="filters"
-          :is-counting="!counts && loader.region.value.isFirstLoad"
-          @update:model-value="filter = $event ?? 'all'"
-        />
       </div>
     </div>
     <WorkerOffNotice />

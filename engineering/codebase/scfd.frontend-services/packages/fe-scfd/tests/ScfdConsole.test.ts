@@ -988,7 +988,7 @@ describe('source review behavior', () => {
     expect(wrapper.text()).not.toContain('No harvests yet');
     expect(wrapper.find('table[aria-label="Runs"]').exists()).toBe(false);
     failing = false;
-    await button(wrapper, 'Refresh activity')!.trigger('click');
+    await wrapper.get('button[aria-label="Refresh activity"]').trigger('click');
     await flushPromises();
     expect(wrapper.text()).not.toContain('Could not load activity');
     expect(wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]').length).toBeGreaterThan(0);
