@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-11-30*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -9,7 +9,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 | Item | Type | Notes |
 |---|---|---|
-| Instagram Capture stage controls | feature | Phase 1: expose the adapter's supported Capture operation and cadence in the generic pipeline overview. Current stage cards cover only Discover/Harvest/Process; Instagram has neither a discovery catalog nor a Detail step, so those first two cards cannot collect it. Source Settings already offers working Capture now. The engine accepts `kind=capture` schedules through pipeline updates; the generic stage-settings API/UI must expose that supported path without inventing a catalog or treating Process as collection. |
+| Instagram Capture stage controls | feature | Phase 1: expose the adapter's supported Capture operation and cadence in the generic pipeline overview. Current stage cards cover only Post Preview Capture, Post FollowUp Capture and Post Content Processing; Instagram has neither a preview catalog nor a follow-up step, so the two capture cards cannot collect it. Source Settings already offers working Capture now. The engine accepts `kind=capture` schedules through pipeline updates; the generic stage-settings API/UI must expose that supported path without inventing a catalog or treating Post Content Processing as collection. |
 | Post card composition | engineering | review date layout first, then isolate the card from list state and adopt the SDK primitives that preserve card links and controls |
 | Adaptive pagination in the frontend SDK | engineering | extract the cursor loader and scroll-velocity prefetch after reviewing both SCFD views. Reuse the SDK virtual windowing, test slow networks and keyboard navigation, and expose page-size bounds to consumers. |
 | Afisha publisher category coverage | feature | review categories beyond Fashion, Exhibitions and Concerts against saved publisher evidence. Keep publisher category, event timing and Post FollowUp Capture section available as facets. |
@@ -19,8 +19,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Stated apartment availability | feature | Capture or extract the explicit move-in day and quote the supporting wording. Expose it to both listing galleries when present. Keep publication and first Post FollowUp Capture in their own fields. |
 | Extract shared pipeline tooling to the SDKs | engineering | validate the stage and run contracts with SCFD and Haven. Move common scheduling, queue and audit contracts into the backend SDK. Move the stage flow, live run monitor and history into the frontend SDK. Keep adapter plans and settings in the apps. |
 | Extract the photo gallery to the frontend SDK | engineering | move the preview grid and overflow tile alongside the shared lightbox after reviewing SCFD and Haven together. |
-| Adopt the fe `0.0.51` lifts in the console | engineering | `MediaCard`, `Button` `isUnavailable`, `MetaInlineItem`, `Grid` `minColumnWidth` and `Badge` `isShrinkable` (events-integration F05-F10) are pinned with 0 uses |
-| Full Activity history | feature | Activity shows the latest 50 runs per pipeline |
+| Full Runs history | feature | the source's Runs tab shows the latest 50 runs per pipeline |
 | Browsing state in the URL | feature | search, filters, collapse and scroll live in the console session only, so a link or reload loses them |
 | Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no Post FollowUp Capture yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid gets sort and filters that surface sources never collected and sources with no schedule, where sources are compared |
 | Custom source-group glyph | feature | the shared Group glyph is provisional |
@@ -31,7 +30,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Available page lead | fix | the page shows its route description and the panel's own lead line, two lines saying the same; keep one |
 | Pipeline run notifications over SignalR | feature | push run start, progress and finish to the console so the header's run control flips without polling, show when a running run may finish (ETA) next to "Running", and make delivery reliable (reconnect, catch-up of missed events) |
 | Run progress on the run switch | feature | the source header's run switch says only "Running" while a run lasts; add a timer of the elapsed time or a progress bar of the pipeline's progress (steps done of planned) to that switch (developer, 2026-11-27) · live updates ride on the SignalR notifications above |
-| Run page | feature | a routed page per run (`/runs/{id}`): the whole log of what happened, each pipeline run in it with its steps, counts and failures, live over SignalR while it runs; the Activity tab and the run switch link to it (developer, 2026-11-27) |
+| Run page | feature | a routed page per run (`/runs/{id}`): the whole log of what happened, each pipeline run in it with its steps, counts and failures, live over SignalR while it runs; the source's Runs tab and the run switch link to it (developer, 2026-11-27) |
 
 ## Events integration
 
@@ -43,7 +42,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Remaining `wow2.event.v1` fields | feature | events-integration #18, P2: certainty, time zone, occurrences, participation, contact ownership, structured place and country, offer kinds, series; `kind` is the `extract-event` format (`eventKind`), and no relevance verdict rides along |
 | Issuer per environment | docs | events-integration #17, P1: dev trusts Ocharo's Identity (#4); a separate SCFD issuer comes later |
 | Operating controls past v0.1 | feature | events-integration #33, P2: request allowance reserved in transport, retention purge that emits the reserved `post.purged`, freshness and consumer-lag readout, resync control, backup/restore test |
-| Console iteration 2 | feature | events-integration #32, #33, #37, #45: the client's sign-in with Sources and Following; Home's questions (a page-limit partial counts as failed today); the Subscribers page's design; a source's AI card and outgoing-server line once they exist |
+| Console iteration 2 | feature | events-integration #32, #33, #37, #45: the client's sign-in with Sources and Following; Home's questions; the Subscribers page's design; a source's AI card and outgoing-server line once they exist |
 | Account name in the bar | engineering | fe sdk `AppFrame` 0.0.45: `AccountMenu`'s trigger shows initials only, with no prop for the name beside them; the fe sdk lane owns it |
 | Capture view and branch sources | feature | a post's "See the capture" needs a route that shows a stored capture; a store's branch needs a `branch` source family, which the console's icon map already names |
 | First NuGet and npm publish | engineering | events-integration #15, P2: Events keeps its own wire reader (#43), so no consumer waits; needs `PUBLISH_PACKAGES` and the nuget.org trusted-publishing policy |
@@ -69,7 +68,6 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 
 | Item | Type | Notes |
 |---|---|---|
-| S07 Commit the work in slices and verify v0.2.7 on dev | engineering | spec in `tasks-scfd.md`; the commits are accepted, and its dev acceptance runs as v0.2 Verification checks |
 | S38 Decide what the marketplace collectors keep about people | decision | spec in `tasks-scfd.md` · needs the developer |
 | Craftfair challenge-detector posture | decision | `GenericChallengeDetector` reads Craftfair's complete 200 listing as `javascript_interstitial` because Cloudflare's passive JS-detection script is on the page; the detector changes only on the developer's posture call (#50), before S18 runs Craftfair · needs the developer |
 | S18 Run Craftfair for Ocharo after its challenge posture call | product | spec in `tasks-scfd.md`; ANONS, Uzexpocentre and CAEx run on dev on schedule (v0.2) |
@@ -77,18 +75,14 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | S19 Read trade-fair edition pages (TITF, Texworld, TFT Expo) | feature | spec in `tasks-scfd.md` |
 | S20 Keep one size of each Afisha picture | fix | spec in `tasks-scfd.md`; a generic de-dup by `PostMedia.Hash` and a posts list that counts distinct pictures go with it |
 | S12 Record each subscription's pull lag | feature | spec in `tasks-scfd.md` |
-| S21 Route registry channels to the generic readers | feature | spec in `tasks-scfd.md` |
 | S22 Read Hunarmand association calls | feature | spec in `tasks-scfd.md` |
 | S23 Read regional tourism news on gov.uz | feature | spec in `tasks-scfd.md` |
-| S24 Read public Telegram channels through t.me/s | feature | spec in `tasks-scfd.md` |
 | S26 Read iTicket and ShowGo event listings | feature | spec in `tasks-scfd.md` |
-| S27 Stop counting page-limit collects as failures | fix | spec in `tasks-scfd.md` |
 | S28 Let adapters declare each section's topic | engineering | spec in `tasks-scfd.md` |
 | S29 Show an event's place on cards and the post page | feature | spec in `tasks-scfd.md` |
 | S30 Event timing and an event-date sort for every source | feature | spec in `tasks-scfd.md` |
 | S31 Give Ocharo a client view with Sources and Following | feature | spec in `tasks-scfd.md` |
 | S32 Let an operator grant a restricted source | feature | spec in `tasks-scfd.md` |
-| S35 Publish the SCFD NuGet and npm family | engineering | spec in `tasks-scfd.md` |
 | S34 Drop IP-lease pools and CAPTCHA solving from the image | engineering | spec in `tasks-scfd.md` |
 
 ## Sources
@@ -112,6 +106,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Item | Type | Notes |
 |---|---|---|
 | Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`ScfdEngine.cs`, the frozen-step broker lookup); requeue it for a minute instead, and fail it only past the run's time limit |
+| AI processing as an operator switch | engineering | remove selector demand (`IPostExtractionDemand`'s selector implementation `SelectorPostExtractionDemand`, `SubscriptionSelectorConfiguration`) and `Scfd:Processing:Extraction:Wanted`; operators alone turn sources, categories and AI passes on (decisions.md, 2026-11-28; decided, not built) |
 | Entity-type architecture | feature | a basic collector (sources, pipelines, posts) with entity-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
 wanted (entity type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
 (`development/extraction.md`); step C shipped in iteration 12 — the entity layer: events with occurrences, cadence and a
@@ -119,7 +114,7 @@ predicted next run, listings with offers across authors and sites, role-bound re
 (`development/entities.md`); step D shipped in iteration 13 — `IEntitiesBroker` (search with years, an entity's timeline,
 its posts per year from every source, the calendar) and the entity change feed `scfd.entity_events` under
 `api/entities`; step E (evals) remains |
-| Event entities after AI classification | feature | one record per event as the single source of truth: posts and articles bind to it, past editions attach to it, cadence (annual, quarterly, monthly) and the next edition are predicted; subscribers search events as history, by year, with every source's posts for that year, beside the post feed (developer, 2026-11-18: "one entity / one source of truth for events"). First entity type of the architecture row above. Records, editions, cadence and prediction shipped in v0.2 iteration 12 with the operator's `entities search` and `show`; subscriber reads (search with years, posts per year, the calendar) and the entity change feed shipped in iteration 13 (build plan step D); a subscription choosing posts, entities or both waits for S09 |
+| Per-subscription routing of entity events (S09) | feature | a subscription chooses posts, entities or both; event records, editions, cadence, prediction, subscriber reads and the entity change feed shipped in v0.2 iterations 12 and 13 (`development/entities.md`) |
 | Entity change feed retention | engineering | `scfd.entity_events` keeps every row; decide a retention window with the subscription log's and prune old rows, keeping cursors within retention replayable |
 | Split AI processing per entity type | engineering | after the AI layer is reliable and refined to what Ocharo needs: close this lane, write a prompt for a separate chat, and that chat moves AI processing out as separate tasks, or into separate SCFD versions per entity type (events, listings, news) (developer, 2026-11-19: "once we are make ai integration reliable, refine as much as ocharo needs - we'll close it, prep a prompt for a separate chat, and it will work on extracting ai processing as separate tasks or just completely separate versions of scfd - one for events, one for listings, one for news etc"). Gate: Ocharo's shadow week read and its subscription selector serving; starts from `development/ai-operations.md` and the entity-type architecture row |
 | AI evals and stats console pages | feature | console pages for eval sets, runs and reports (`api/ai/evals/*`), and for AI stats: answers by status, entity type and domain, flags, cost and latency over time, per use case and model, from `post-tags report`, `extract report` and the inference log. Built by a separate SCFD orchestrator, not under the Ocharo one (developer, 2026-11-19: "we'll need evals and stats pages in scfd next - since we are working under ocharo orchestrator chat, that will be build with separate scfd orchestrator"). Starts from `development/ai-operations.md` and v0.2 iteration 20's console pages |
@@ -157,7 +152,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 
 | Item | Type | Notes |
 |---|---|---|
-| Rename the SCFD library and repository | engineering | Align the GitHub repository, NuGet and npm names, namespaces and consumer references with SCFD's source collection and feed delivery scope. Coordinate registry publication, release paths and the consumer migration. The read client now uses `AddScfdClient` and `IScfdReadBroker`. |
+| Deployment cut-over to the SCFD name | engineering | the repository, NuGet ids, npm package and namespaces are renamed (1b0d73d, 46515ea); the deployment keeps `harvest`: Wheelhouse product and service `harvest`, image `…/harvest`, Identity resource and permission namespace `harvest`, `/var/lib/harvest/keys` |
 | Redesign the SCFD logo | product | Deferred. The user rejected the draft on 2026-11-09. Review new concepts before replacing the logo and its icon exports. |
 
 ## One product
@@ -169,4 +164,4 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 | Names of the source projects | engineering | The SCFD rename moved the readers to `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*`; whether they take another name stays open. |
 | One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
-| Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.15 pin (GHSA-wr8v-9x5q-ggcm) is redundant: the pinned be sdk `10.0.113-beta` brings 10.0.15 itself |
+| Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 11.0.0 pin (GHSA-wr8v-9x5q-ggcm) in `Directory.Packages.props` is redundant: the pinned be sdk `11.0.3-beta` brings 11.0.0 itself (its nuspec) |
