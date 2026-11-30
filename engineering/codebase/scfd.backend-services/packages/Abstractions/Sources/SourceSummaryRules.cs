@@ -50,10 +50,12 @@ public static class SourceSummaryRules
     /// <param name="stage">The stage.</param>
     /// <param name="lastRun">The stage's newest finished run.</param>
     /// <param name="activeRun">The stage's queued, running or paused run.</param>
-    /// <param name="pending">The section's discovered items waiting for a details capture; kept for the Post FollowUp Capture stage only.</param>
+    /// <param name="pending">The section's discovered items queued for a details capture; kept for the Post FollowUp Capture stage only.</param>
+    /// <param name="failed">The section's discovered items whose details capture failed, the parked ones included; kept for
+    /// the Post FollowUp Capture stage only.</param>
     /// <param name="now">The clock's time.</param>
     public static SourceStageSummaryModel Stage(PipelineModel pipeline, WorkKind stage, SourcePostFollowUpCaptureModel? lastRun,
-        SourcePostFollowUpCaptureModel? activeRun, long? pending, DateTimeOffset now)
+        SourcePostFollowUpCaptureModel? activeRun, long? pending, long? failed, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(pipeline);
 
@@ -70,7 +72,18 @@ public static class SourceSummaryRules
             NextDueAt = due,
             Overdue = every is { } interval && due is { } next && now - next > interval,
             Pending = stage == WorkKind.PostFollowUpCapture ? pending ?? 0 : null,
+            Failed = stage == WorkKind.PostFollowUpCapture ? failed ?? 0 : null,
         };
+    }
+
+    /// <summary>Returns a stage's discovered items waiting for a details capture, queued and failed together: the
+    /// <see cref="SourceAttentionKind.Backlog"/> item's count; 0 on a stage that counts none.</summary>
+    /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
+    public static long Backlog(SourceStageSummaryModel stage)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return (stage.Pending ?? 0) + (stage.Failed ?? 0);
     }
 
     /// <summary>Tells whether a stage's newest finished run failed, the danger <see cref="SourceAttentionKind.StageFailed"/>
@@ -103,8 +116,9 @@ public static class SourceSummaryRules
     /// <returns>The items: <list type="bullet">
     /// <item><see cref="SourceAttentionKind.StageFailed"/> — a stage's last run failed (danger); <c>at</c> is when it
     /// finished. A cancelled or interrupted run raises none, nor does a late schedule.</item>
-    /// <item><see cref="SourceAttentionKind.Backlog"/> — a Post FollowUp Capture stage has pending items and its last run is not completed
-    /// or partial (warning); <c>count</c> is the pending items, <c>at</c> the last run's.</item>
+    /// <item><see cref="SourceAttentionKind.Backlog"/> — a Post FollowUp Capture stage has items waiting, queued or failed
+    /// (<see cref="Backlog"/>), and its last run is not completed or partial (warning); <c>count</c> is those items,
+    /// <c>at</c> the last run's.</item>
     /// <item><see cref="SourceAttentionKind.ConsecutiveFailures"/> — the host failed in a row: a warning from 1, danger from
     /// <see cref="DangerFailures"/>; <c>count</c> is the failures.</item>
     /// <item><see cref="SourceAttentionKind.HostPaused"/> — the host is paused (warning); <c>reason</c> is its pause reason.</item>
@@ -130,13 +144,13 @@ public static class SourceSummaryRules
                         Kind = SourceAttentionKind.StageFailed, Severity = SourceAttentionSeverity.Danger,
                         PipelineId = section.PipelineId, StageKind = stage.Kind, At = stage.LastRun!.At,
                     });
-                if (stage.Kind == WorkKind.PostFollowUpCapture && stage.Pending is > 0 and var pending
+                if (stage.Kind == WorkKind.PostFollowUpCapture && Backlog(stage) is > 0 and var waiting
                     && stage.LastRun?.Status is not (RunStatus.Completed or RunStatus.Partial))
                     found.Add(new SourceAttentionModel
                     {
                         Kind = SourceAttentionKind.Backlog, Severity = SourceAttentionSeverity.Warning,
                         PipelineId = section.PipelineId, StageKind = stage.Kind, At = stage.LastRun?.At,
-                        Count = (int)Math.Min(pending, int.MaxValue),
+                        Count = (int)Math.Min(waiting, int.MaxValue),
                     });
             }
         }

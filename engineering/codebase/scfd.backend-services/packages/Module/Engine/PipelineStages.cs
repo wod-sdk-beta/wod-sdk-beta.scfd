@@ -34,11 +34,14 @@ public sealed class PipelineStages(
         pipeline.State == PipelineState.Active && SourceCollectionSelection.CanRead(source)
         && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
 
-    /// <summary>Returns the SQL that counts a section's discovered items waiting for a details capture — pending or failed
-    /// — as the Post FollowUp Capture stage's pending; the stage list and the source summary share it.</summary>
+    /// <summary>Returns the SQL of a one-row derived table that counts a section's discovered items waiting for a details
+    /// capture: <c>pending</c>, the queued ones, and <c>failed</c>, the failed ones with the parked included — the Post
+    /// FollowUp Capture stage's <c>Pending</c> and <c>Failed</c>; the stage list and the source summary share it.</summary>
     /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
-    internal static string PostFollowUpCapturePending(string pipeline) => $"""
-        (SELECT count(*) FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
+    internal static string PostFollowUpCaptureBacklog(string pipeline) => $"""
+        (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
+                count(*) FILTER (WHERE d.detail_state='failed') AS failed
+         FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
          WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
         """;
 
@@ -94,15 +97,18 @@ public sealed class PipelineStages(
                 recent.Add(EngineSql.Run(reader));
         }
         var pending = new Dictionary<WorkKind, long?>();
+        long failed;
         await using (var command = EngineSql.Command(connection, null, $"""
             SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
-                   {PostFollowUpCapturePending("@pipeline")}
+                   backlog.pending,backlog.failed
+            FROM {PostFollowUpCaptureBacklog("@pipeline")} backlog
             """, ("pipeline", pipeline.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             await reader.ReadAsync(ct);
             pending[WorkKind.PostPreviewCapture] = reader.GetInt64(0);
             pending[WorkKind.PostFollowUpCapture] = reader.GetInt64(1);
+            failed = reader.GetInt64(2);
         }
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
         var processorLabels = CaptureProcessors.PublicLabels(services, source);
@@ -121,7 +127,8 @@ public sealed class PipelineStages(
 
             return new PipelineStageModel(kind, IsAvailable(pipeline, source, descriptor, catalog, kind),
                 pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind), options,
-                pending.GetValueOrDefault(kind), recent.Where(run => PipelineStageKinds.StageOf(run.Kind) == kind).ToArray())
+                pending.GetValueOrDefault(kind), kind == WorkKind.PostFollowUpCapture ? failed : null,
+                recent.Where(run => PipelineStageKinds.StageOf(run.Kind) == kind).ToArray())
             {
                 Catalog = kind == WorkKind.PostPreviewCapture ? catalog : null,
                 ProcessorKeys = kind == WorkKind.PostContentProcessing ? processorKeys : [],

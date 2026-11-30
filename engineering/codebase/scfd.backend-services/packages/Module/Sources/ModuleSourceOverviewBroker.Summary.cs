@@ -54,8 +54,8 @@ internal sealed partial class ModuleSourceOverviewBroker
         var sections = new List<SourceSummarySectionModel>();
         foreach (var pipeline in pipelines)
         {
-            var (pending, subscribers) = counts.GetValueOrDefault(pipeline.Id);
-            var stages = SectionStages(adapter, source, descriptor, pipeline, stageRuns, pending, now);
+            var (pending, failed, subscribers) = counts.GetValueOrDefault(pipeline.Id);
+            var stages = SectionStages(adapter, source, descriptor, pipeline, stageRuns, (pending, failed), now);
 
             if (stages.Count == 0)
                 continue;
@@ -84,18 +84,18 @@ internal sealed partial class ModuleSourceOverviewBroker
     /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stageRuns">Each stage's newest finished and active run.</param>
-    /// <param name="pending">The section's Post FollowUp Capture backlog; none where only the stage's state matters.</param>
+    /// <param name="backlog">The section's Post FollowUp Capture backlog, queued and failed; none where only the stage's state matters.</param>
     /// <param name="now">The clock's time.</param>
     private static List<SourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, SourceModel source, AdapterDescriptor descriptor,
         PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourcePostFollowUpCaptureModel> stageRuns,
-        long? pending, DateTimeOffset now)
+        (long Pending, long Failed)? backlog, DateTimeOffset now)
     {
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
 
         return [.. PipelineStageKinds.All
             .Where(kind => PipelineStages.IsAvailable(pipeline, source, descriptor, catalog, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
             .Select(kind => SourceSummaryRules.Stage(pipeline, kind, stageRuns.GetValueOrDefault((pipeline.Id, kind, false)),
-                stageRuns.GetValueOrDefault((pipeline.Id, kind, true)), pending, now))];
+                stageRuns.GetValueOrDefault((pipeline.Id, kind, true)), backlog?.Pending, backlog?.Failed, now))];
     }
 
     /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
@@ -126,19 +126,20 @@ internal sealed partial class ModuleSourceOverviewBroker
         return runs;
     }
 
-    /// <summary>Reads each section's Post FollowUp Capture backlog, by the stage list's own count, and its active subscriptions.</summary>
-    private static async Task<Dictionary<Guid, (long Pending, int Subscribers)>> SectionCountsAsync(NpgsqlConnection connection,
+    /// <summary>Reads each section's Post FollowUp Capture backlog, queued and failed, by the stage list's own count, and its
+    /// active subscriptions.</summary>
+    private static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> SectionCountsAsync(NpgsqlConnection connection,
         Guid[] pipelines, CancellationToken ct)
     {
-        var counts = new Dictionary<Guid, (long, int)>();
+        var counts = new Dictionary<Guid, (long, long, int)>();
         await using var command = PostSql.Command(connection, null, $"""
-            SELECT p.id,{PipelineStages.PostFollowUpCapturePending("p.id")},
+            SELECT p.id,backlog.pending,backlog.failed,
                 (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
-            FROM unnest(@pipelines) p(id)
+            FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PipelineStages.PostFollowUpCaptureBacklog("p.id")} backlog
             """, ("pipelines", pipelines));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            counts[reader.GetGuid(0)] = (reader.GetInt64(1), reader.GetInt32(2));
+            counts[reader.GetGuid(0)] = (reader.GetInt64(1), reader.GetInt64(2), reader.GetInt32(3));
 
         return counts;
     }

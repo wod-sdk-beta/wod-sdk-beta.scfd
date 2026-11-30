@@ -8,10 +8,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 /// <param name="Available">Whether the source section can run this stage.</param>
 /// <param name="Schedule">The saved schedule, if configured.</param>
 /// <param name="Options">The effective batch and filter settings.</param>
-/// <param name="Pending">The number of checkpoint pages or eligible detail targets, when counted.</param>
+/// <param name="Pending">The number of open checkpoint pages, or of discoveries queued for a details capture
+/// (<c>detail_state</c> <c>pending</c>), when counted.</param>
+/// <param name="Failed">The number of discoveries whose details capture failed (<c>detail_state</c> <c>failed</c>, the
+/// parked ones included) on the Post FollowUp Capture stage; null on the other stages.</param>
 /// <param name="Runs">Recent runs of this stage, latest first.</param>
 public sealed record PipelineStageModel(WorkKind Kind, bool Available, ScheduleModel? Schedule,
-    PipelineStageOptions Options, long? Pending, IReadOnlyList<RunModel> Runs)
+    PipelineStageOptions Options, long? Pending, long? Failed, IReadOnlyList<RunModel> Runs)
 {
     /// <summary>Gets the published entry link for discovery.</summary>
     public SourceSectionDefinition? Catalog { get; init; }

@@ -40,11 +40,12 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         stages.Select(stage => stage.GetProperty("kind").GetString()).Should().Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
         Keys(stages[0]).Should().BeEquivalentTo("kind", "mode", "overdue");
         stages[0].GetProperty("mode").GetString().Should().Be("onDemand");
-        Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "overdue", "pending");
+        Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "overdue", "pending", "failed");
         stages[1].GetProperty("mode").GetString().Should().Be("scheduled");
         stages[1].GetProperty("every").GetString().Should().Be("PT1H");
         stages[1].GetProperty("overdue").GetBoolean().Should().BeFalse();
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
+        stages[1].GetProperty("failed").GetInt64().Should().Be(0);
 
         // A manual Post FollowUp Capture with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
         await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "postFollowUpCapture" })));

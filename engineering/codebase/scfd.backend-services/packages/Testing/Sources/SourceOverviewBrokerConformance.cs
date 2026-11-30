@@ -79,6 +79,14 @@ public abstract class SourceOverviewBrokerConformance
     /// <returns>Whether the form can set it; the default cannot, and a case that needs it then reads nothing.</returns>
     protected virtual Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) => Task.FromResult(false);
 
+    /// <summary>Holds a section's discovered items waiting for a details capture, as the discovery index would: some queued
+    /// and some failed, in the implementation's store.</summary>
+    /// <param name="pipeline">The section's pipeline.</param>
+    /// <param name="pending">The items queued for a details capture.</param>
+    /// <param name="failed">The items whose details capture failed.</param>
+    /// <returns>Whether the form can hold them; the default cannot, and a case that needs them then reads nothing.</returns>
+    protected virtual Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) => Task.FromResult(false);
+
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
     [Fact]
     public async Task ListOverview_ShouldListEverySourceOnce_WhenNothingCollects()
@@ -793,9 +801,9 @@ public abstract class SourceOverviewBrokerConformance
         whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.PostPreviewCapture, SourceStageMode.OnDemand),
             (WorkKind.PostFollowUpCapture, SourceStageMode.Scheduled), (WorkKind.PostContentProcessing, SourceStageMode.OnDemand));
         whole.Stages[1].Should().Match<SourceStageSummaryModel>(stage => stage.Every == TimeSpan.FromHours(1) && stage.NextDueAt == null
-            && !stage.Overdue && stage.Pending == 0 && stage.LastRun == null && stage.ActiveRun == null);
+            && !stage.Overdue && stage.Pending == 0 && stage.Failed == 0 && stage.LastRun == null && stage.ActiveRun == null);
         whole.Stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
-            .OnlyContain(stage => stage.Every == null && stage.Pending == null && !stage.Overdue && stage.LastRun == null);
+            .OnlyContain(stage => stage.Every == null && stage.Pending == null && stage.Failed == null && !stage.Overdue && stage.LastRun == null);
         var section = summary.Sections.Single(value => value.PipelineId == listing.Id);
         section.Should().Match<SourceSummarySectionModel>(value => value.Name == "Afisha · Events"
             && value.Url == $"https://{context.Source.Handle}/ru/fashion" && value.Subscribers == 0);
@@ -806,6 +814,29 @@ public abstract class SourceOverviewBrokerConformance
 
         Value(await Overview.GetSummaryAsync(context.Source.Id)).Sections.Select(value => value.PipelineId).Should().Equal(staged.Id);
         Error(await Overview.GetSummaryAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+    }
+
+    /// <summary>The Post FollowUp Capture stage reports its queued and failed details apart, and while it has no completed or
+    /// partial run the backlog warning counts both.</summary>
+    [Fact]
+    public async Task GetSummary_ShouldSplitTheDetailsBacklog_AndWarnOfItsTotal()
+    {
+        var context = await ContextAsync();
+        var pipeline = await StagedPipelineAsync(context);
+
+        if (!await SeedDetailsBacklogAsync(pipeline, pending: 3, failed: 2))
+            return;
+
+        var summary = Value(await Overview.GetSummaryAsync(context.Source.Id));
+
+        var stages = summary.Sections.Single().Stages;
+        stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
+            .Match<SourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
+        stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
+            .OnlyContain(stage => stage.Pending == null && stage.Failed == null);
+        summary.Attention.Should().ContainSingle().Which.Should().Match<SourceAttentionModel>(item =>
+            item.Kind == SourceAttentionKind.Backlog && item.Severity == SourceAttentionSeverity.Warning
+            && item.PipelineId == pipeline.Id && item.StageKind == WorkKind.PostFollowUpCapture && item.Count == 5 && item.At == null);
     }
 
     /// <summary>A stage whose last run failed is danger and one whose last run was cancelled raises nothing; the failed run

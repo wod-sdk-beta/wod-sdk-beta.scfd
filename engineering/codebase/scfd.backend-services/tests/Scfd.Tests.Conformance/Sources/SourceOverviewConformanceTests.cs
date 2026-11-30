@@ -45,6 +45,8 @@ public sealed class ModuleSourceOverviewConformanceTests : SourceOverviewBrokerC
         HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
     protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
+    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
+        DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
     public void Dispose() => scope.Dispose();
 }
 
@@ -68,6 +70,8 @@ public sealed class ClientSourceOverviewConformanceTests(SourceClientFixture fix
         HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
     protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
+    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
+        DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
 }
 
 /// <summary>Runs the same reads over the test kit's fakes.</summary>
@@ -128,6 +132,43 @@ public sealed class FakeSourceOverviewConformanceTests : SourceOverviewBrokerCon
 
     protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
         Task.FromResult(registry.SetNextDue(pipeline.Id, kind, due) is Result<PipelineModel>.Success);
+
+    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed)
+    {
+        overview.SeedPending(pipeline.Id, pending, failed);
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>Holds a section's discoveries in a PostgreSQL store as discovery and failed details captures leave them: the
+/// queued ones, the failed ones (the first parked, as the eighth failure leaves it) and one captured and one gone that no
+/// count includes.</summary>
+internal static class DetailsBacklog
+{
+    internal static async Task<bool> WriteAsync(string connectionString, PipelineModel pipeline, int pending, int failed)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            WITH saved AS (
+                INSERT INTO scfd.discoveries(id,container_id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                SELECT gen_random_uuid(),@container,@source,'backlog-'||n,'https://example.test/backlog/'||n,now(),now(),
+                    CASE WHEN n<=@pending THEN 'pending' WHEN n<=@pending+@failed THEN 'failed' WHEN n=@pending+@failed+1 THEN 'captured' ELSE 'gone' END,
+                    CASE WHEN n=@pending+1 AND @failed>0 THEN 'infinity'::timestamptz ELSE now() END
+                FROM generate_series(1,@pending+@failed+2) n
+                RETURNING id)
+            INSERT INTO scfd.discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
+            SELECT @container,@pipeline,id,'https://example.test/catalog',now() FROM saved
+            """, connection);
+        command.Parameters.AddWithValue("container", pipeline.ContainerId);
+        command.Parameters.AddWithValue("source", pipeline.SourceId);
+        command.Parameters.AddWithValue("pipeline", pipeline.Id);
+        command.Parameters.AddWithValue("pending", pending);
+        command.Parameters.AddWithValue("failed", failed);
+        await command.ExecuteNonQueryAsync();
+
+        return true;
+    }
 }
 
 /// <summary>Pauses a host in a PostgreSQL store as a refusal leaves it: one failed lane, paused until a moment.</summary>

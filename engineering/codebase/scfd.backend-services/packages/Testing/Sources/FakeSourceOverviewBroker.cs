@@ -31,7 +31,7 @@ public sealed class FakeSourceOverviewBroker(
     private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
-    private readonly Dictionary<Guid, long> pending = [];
+    private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -130,10 +130,10 @@ public sealed class FakeSourceOverviewBroker(
             ? all.Where(subscription => subscription.State == SubscriptionState.Active).ToList()
             : [];
         var health = await HealthAsync(source, now, cancellationToken);
-        Dictionary<Guid, long> waiting;
+        Dictionary<Guid, (long Pending, long Failed)> waiting;
 
         lock (posts.Gate)
-            waiting = new Dictionary<Guid, long>(pending);
+            waiting = new Dictionary<Guid, (long Pending, long Failed)>(backlogs);
 
         var sections = new List<SourceSummarySectionModel>();
         foreach (var pipeline in own)
@@ -288,15 +288,17 @@ public sealed class FakeSourceOverviewBroker(
     }
 
     /// <summary>Sets a section's discovered items waiting for a details capture, as the discovery index would hold them; the
-    /// summary's Post FollowUp Capture stage reports them as pending.</summary>
+    /// summary's Post FollowUp Capture stage reports the queued ones as pending and the failed ones as failed.</summary>
     /// <param name="pipelineId">The section's pipeline.</param>
-    /// <param name="count">The waiting items.</param>
-    public void SeedPending(Guid pipelineId, long count)
+    /// <param name="pending">The items queued for a details capture.</param>
+    /// <param name="failed">The items whose details capture failed, the parked ones included.</param>
+    public void SeedPending(Guid pipelineId, long pending, long failed = 0)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfNegative(pending);
+        ArgumentOutOfRangeException.ThrowIfNegative(failed);
 
         lock (posts.Gate)
-            pending[pipelineId] = count;
+            backlogs[pipelineId] = (pending, failed);
     }
 
     /// <summary>Builds a source's host health from the run fake, with the seeded pause while it lasts and the seeded failures.</summary>
@@ -322,7 +324,7 @@ public sealed class FakeSourceOverviewBroker(
     /// <summary>Builds a section's available stages from the source's runs, newest queued first, as the module does; the
     /// summary's sections and the overview's state share it.</summary>
     private static List<SourceStageSummaryModel> Stages(PipelineModel pipeline, SourceModel source, IReadOnlyList<RunModel> sourceRuns,
-        long? waiting, DateTimeOffset now)
+        (long Pending, long Failed)? waiting, DateTimeOffset now)
     {
         RunModel? Newest(WorkKind stage, IReadOnlySet<RunStatus> statuses) => sourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
             && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
@@ -330,7 +332,7 @@ public sealed class FakeSourceOverviewBroker(
         return [.. PipelineStageKinds.All
             .Where(kind => StageAvailable(pipeline, source, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
             .Select(kind => SourceSummaryRules.Stage(pipeline, kind, PostFollowUpCaptureOf(Newest(kind, SourceSummaryRules.Finished)),
-                PostFollowUpCaptureOf(Newest(kind, SourceSummaryRules.Active)), waiting, now))];
+                PostFollowUpCaptureOf(Newest(kind, SourceSummaryRules.Active)), waiting?.Pending, waiting?.Failed, now))];
     }
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
