@@ -2,7 +2,7 @@
 
   <!--
     Form 1: SCFD in the consumer's process, over the consumer's PostgreSQL database (Npgsql, keyed data source).
-    Ships its schema as the embedded migration set "harvest" (Migrations/NNN-name/{Apply,Rollback}.sql); the host applies
+    Ships its schema as the embedded migration set "scfd" (Migrations/NNN-name/{Apply,Rollback}.sql); the host applies
     it with MigrateScfdOnStartupAsync (the service does on boot), which also runs the store's self-test.
   -->
   <PropertyGroup>

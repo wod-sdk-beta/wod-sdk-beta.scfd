@@ -13,7 +13,7 @@ public static class ScfdReprocessingServiceCollectionExtensions
     ///   - a re-run needs the shared AI module (<c>AddAi</c>); one that names <c>post-tags</c> needs tagging on as well
     ///   - the rows it queues are drained by the passes' own workers (<c>AddScfdPostTagsWorker</c>,
     ///     <c>AddScfdPostExtractionWorker</c>, <c>AddScfdEntitiesWorker</c>)
-    ///   - eval sets need the AI module's eval bench, which resolves the items through the <c>harvest:post:</c> subject
+    ///   - eval sets need the AI module's eval bench, which resolves the items through the <c>scfd:post:</c> subject
     ///     source <c>AddScfdPostTags</c> registers
     /// </remarks>
     /// <param name="services">The service collection to configure.</param>

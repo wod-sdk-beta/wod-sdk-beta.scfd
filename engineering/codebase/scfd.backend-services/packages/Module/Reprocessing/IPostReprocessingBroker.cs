@@ -22,7 +22,7 @@ public interface IPostReprocessingBroker
     Task<Result<PostRerunStatusModel>> GetRunAsync(Guid runId, CancellationToken cancellationToken = default);
 
     /// <summary>Adds a seeded sample of stored posts to an eval set of the AI module, creating the set when it is missing;
-    /// each item's input resolves from its <c>harvest:post:{id}@{revision}</c> subject, its expected answer starts empty
+    /// each item's input resolves from its <c>scfd:post:{id}@{revision}</c> subject, its expected answer starts empty
     /// or as the current done answer, marked unreviewed.</summary>
     /// <param name="request">The set, the use case, the sources and the sample.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>

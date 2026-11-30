@@ -11,11 +11,11 @@ platform: linux/amd64
 dotnetEnvironment: true
 migrate:
   - service: harvest
-    command: [dotnet, SCFD.Api.dll, migrate]
+    command: [dotnet, Scfd.Api.dll, migrate]
     timeout: 10m
 configCheck:
   - service: harvest
-    command: [dotnet, SCFD.Api.dll, config, check]
+    command: [dotnet, Scfd.Api.dll, config, check]
 # The dev check: once a dev rollout succeeds, the service's own image asks it for its health (the database answers)
 # and its status over the platform network. A pass lets auto-promote take the release. Each request carries the probe Host (localhost): a
 # target's AllowedHosts names its public hosts plus localhost, so the service's platform-network name in the URL

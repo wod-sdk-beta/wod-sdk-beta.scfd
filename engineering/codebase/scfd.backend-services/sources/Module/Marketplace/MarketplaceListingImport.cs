@@ -2,6 +2,7 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -18,7 +19,7 @@ public sealed record MarketplaceListingImport(
 
 /// <summary>Saves a submitted listing in a provisioned marketplace subscription without fetching its URL.</summary>
 public sealed class MarketplaceListingImporter(
-    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, TimeProvider time)
+    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, TimeProvider time)
 {
     /// <summary>Validates and stores a rental under its original marketplace identity.</summary>
     /// <param name="profile">The tenant profile that owns the import subscription.</param>
@@ -113,7 +114,8 @@ public sealed class MarketplaceListingImporter(
             Extraction = new() { NormVersion = "marketplace-import@1", RulesVersion = "marketplace-import@1" },
         };
 
-        return await posts.SaveCaptureAsync(registration.ContainerId, pipeline.SourceId, null, capture, envelope, cancellationToken);
+        return await posts.SaveCaptureAsync(registration.ContainerId, pipeline.SourceId, null, capture,
+            ListingSchemaMapper.WithProjection(envelope, listingMaps, canonical), cancellationToken);
     }
 
     private static bool IsHttps(Uri uri) => uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0;

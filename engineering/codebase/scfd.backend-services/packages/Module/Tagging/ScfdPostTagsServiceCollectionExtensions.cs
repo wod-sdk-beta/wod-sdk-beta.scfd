@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 /// <summary>Registers the Layer 1 post-tags pass over an existing SCFD module with its post store.</summary>
 public static class ScfdPostTagsServiceCollectionExtensions
 {
-    /// <summary>Adds <see cref="IPostTagsBroker"/> and the <c>harvest:post:</c> eval subject source; starts no work.</summary>
+    /// <summary>Adds <see cref="IPostTagsBroker"/> and the <c>scfd:post:</c> eval subject source; starts no work.</summary>
     /// <remarks>
     ///   - post writes queue tagging only when <see cref="PostTagsOptions.Enabled"/> is set and the host composes the
     ///     shared AI module (<c>AddAi</c>, which supplies <c>IAiRunner</c>)
