@@ -39,13 +39,15 @@ function postOf(extras?: Record<string, unknown>): PostDetails {
   return { post, revisions: [] };
 }
 
-async function mountPost(details: PostDetails) {
+async function mountPost(details: PostDetails, { processed = false } = {}) {
   session = {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
-    canReadPostProcessing: shallowRef(false),
+    canReadProcessed: shallowRef(true),
     readPost: async () => ResultExtensions.ok(details),
     querySourcePosts: async () => ResultExtensions.ok({ items: [] }),
+    readSourceProcessedPost: async () =>
+      processed ? ResultExtensions.ok({}) : ResultExtensions.fail({ kind: 'notFound', status: 404 }),
   } as unknown as ScfdConsole;
   const wrapper = mount(PostPanel, {
     props: { sourceId: 'olx', postId: 'post-1' },
@@ -74,5 +76,38 @@ describe('post page listing facts', () => {
     expect(page.find('section[aria-label="Property"]').exists()).toBe(false);
     expect(page.find('section[aria-label="Offer"]').exists()).toBe(false);
     expect(page.text()).not.toMatch(/m²|Floor/);
+  });
+
+  it('splits the facts into the unit and its building, and gives each feature group its own panel', async () => {
+    const page = await mountPost(
+      postOf({
+        listing: {
+          ...listing,
+          unit: { ...listing.unit, furnishing: 'furnished' },
+          property: { kind: 'apartment', construction: 'brick' },
+          features: [
+            { code: 'internet', scope: 'unit', present: true },
+            { code: 'park', scope: 'nearby', present: true },
+          ],
+        },
+      }),
+    );
+    expect(page.get('section[aria-label="Property"]').text()).not.toContain('Brick');
+    expect(page.get('section[aria-label="Building and finish"]').text()).toContain('Brick');
+    expect(page.get('section[aria-label="Building and finish"]').text()).toContain('Furnished');
+    expect(page.findAll('[data-listing-features]').map((panel) => panel.get('h2').text())).toEqual([
+      'In the unit',
+      'Nearby',
+    ]);
+  });
+});
+
+describe('post page processing', () => {
+  it('links the processed post instead of listing processing results, and only when it exists', async () => {
+    const unprocessed = await mountPost(postOf({ listing }));
+    expect(unprocessed.find('[data-processed-link]').exists()).toBe(false);
+    expect(unprocessed.text()).not.toContain('Processing results');
+    const processed = await mountPost(postOf({ listing }), { processed: true });
+    expect(processed.get('[data-processed-link]').text()).toContain('Open the processed post');
   });
 });
