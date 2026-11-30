@@ -62,8 +62,10 @@ public sealed record PostEnvelope
     /// <summary>Gets where each field came from, by field name.</summary>
     public IReadOnlyDictionary<string, FieldSource> FieldSources { get; init; } = new Dictionary<string, FieldSource>();
 
-    /// <summary>Gets a classification step's verdict on the post, when one ran.</summary>
-    public PostClassification? Classification { get; init; }
+    /// <summary>Gets the event's kind, lowercase, such as <c>runway</c> or <c>exhibition</c>: the <c>format</c> a done
+    /// <c>extract-event</c> answer names; null without one, or when the answer was unsure.</summary>
+    /// <remarks><c>wow2.event.v1</c> carries it as its top-level <c>kind</c>.</remarks>
+    public string? EventKind { get; init; }
 
     /// <summary>Gets the flags, such as <c>low_confidence</c> or <c>ai_skipped:{gate}</c>.</summary>
     public IReadOnlyList<string> Flags { get; init; } = [];

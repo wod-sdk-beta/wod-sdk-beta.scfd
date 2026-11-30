@@ -10,14 +10,14 @@
     },
     {
       "name": "01-new.json",
-      "sha256": "126857a8dd5c41e28061dcd2bd859dfc8defabaad7c9c71370e09761fe00fb64",
+      "sha256": "a9a2548f642fab398cadfde3a90c8a37116e05e5246acbbdda635e3e77de2ac1",
       "cases": [
         "post.new"
       ]
     },
     {
       "name": "03-changed.json",
-      "sha256": "07d7e00133e373d782bfc0be09e78fc8b81c1110962a7ac18c619d4120f7fe92",
+      "sha256": "3ad34366b9fcb8549d3fd6c331a6865be5c367b7494bd51be60a1239a3cd3332",
       "cases": [
         "post.changed"
       ]
@@ -31,7 +31,7 @@
     },
     {
       "name": "05-lifecycle.json",
-      "sha256": "89fb796c6b4e7449a280c8ae3c5adda8831b29482db47dd7b09b6f5e8d3e6df5",
+      "sha256": "642ff56abdc7edb209549371bb21ece1a7927ab6ce75eb4ec69486a697a0f432",
       "cases": [
         "post.new",
         "link.state:gone",
@@ -43,18 +43,18 @@
       ]
     },
     {
-      "name": "06-classification.json",
-      "sha256": "27e393cb3ef195fe77f0557b0843b0f3ecc8a7f183612edaa7a45b5aca0d67e1",
+      "name": "06-event-kind.json",
+      "sha256": "2f66ef631e3a070d5bdedbf2011e422832378f9f6e8ef09cd73294c586ae5d08",
       "cases": [
-        "relevant:runway:0.9",
-        "irrelevant",
-        "uncertain",
-        "relevant:0.3"
+        "kind:runway",
+        "kind:none",
+        "kind:none",
+        "kind:runway"
       ]
     },
     {
       "name": "07-afisha-place.json",
-      "sha256": "e0d6e1452855d33a24c11c8393d9b15473d49b0736aa75bae3ff17b50bfa1706",
+      "sha256": "f98409c03d2b30fd5ef31c3b6bc974b87ba7dfcd2a8204480cb2c40bd27afd80",
       "cases": [
         "place:before-city-fix",
         "place:after-city-fix"
@@ -69,14 +69,14 @@
     },
     {
       "name": "09-deadline.json",
-      "sha256": "545d6c2b62640db723d040eb726c11c7ec5e62cb067cebee3446defdf145255a",
+      "sha256": "0213d10e6c2b58effb741f66ad1465eb12760e18c992b76ef64b9d3273bf2b95",
       "cases": [
         "deadline:application:closed"
       ]
     },
     {
       "name": "10-unmatched.json",
-      "sha256": "9546c625020f00145a1ab9e530f810b8b4434066c6b99005600a2f0c2a8a5e50",
+      "sha256": "7f71945a993d5648b26bc33c2afb249a1c739038fa42d00ada817d04596b629d",
       "cases": [
         "post.new",
         "post.unmatched"
@@ -84,17 +84,17 @@
     },
     {
       "name": "11-estimated.json",
-      "sha256": "88b2d83897f125319eb628c37f71ead0c6009923caab5204930bc2e6ef2d49ee",
+      "sha256": "717207dff828eca111a1bdfaeb3268ebc296d7b9d2a41150a98b41deecda4768",
       "cases": [
         "post.new:undated",
-        "post.changed:classified",
+        "post.changed:tagged",
         "post.changed:estimated",
         "post.changed:stated"
       ]
     },
     {
       "name": "12-english-title.json",
-      "sha256": "407dd7699789ce1f6a7dab88e6dafee2634fd3c9175acbb69285f085132a69ae",
+      "sha256": "d913b0c1f995ae8092ede880629586f62196720b90b5351b6804cf5ceabd1a8b",
       "cases": [
         "post.new:untitled",
         "post.changed:english-title",
@@ -103,7 +103,7 @@
     },
     {
       "name": "13-image-copied.json",
-      "sha256": "6a397a34803fadf3876e12a722df75d4a6c9cf15dc2535f3b6c2cc3eadb45ed4",
+      "sha256": "e57a629aa341e63a691e61bd877a23ab3cf6c924b0013d024ff8e14300ea8177",
       "cases": [
         "post.new:image-copied"
       ]

@@ -54,8 +54,9 @@ state; refusals never count as deletion evidence. Reviewed merges can be undone 
   itself (events-integration #50).
 - Every item carries the external link to its source as credit, wherever a product shows it. Page fetches stay paced
   and inside `robots.txt`.
-- Events pulls the Ocharo subscriptions into Ocharo's private catalog; its classification accepts or holds each record,
-  no person reviews it (events-integration #53), and nothing reaches a public surface.
+- Events pulls the Ocharo subscriptions into Ocharo's private catalog; its own intake accepts or holds each record from
+  the subscription's tags and filter, no person reviews it (events-integration #53), and nothing reaches a public
+  surface. SCFD sends no relevance verdict: whether a post is relevant is each subscriber's call.
 - Each named source's reading rules (discovery scope, identity, evidence limits) live in its folder's lead doc under
   `engineering/codebase/scfd.backend-services/sources/`.
 

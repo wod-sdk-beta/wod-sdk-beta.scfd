@@ -69,7 +69,7 @@ public sealed class ListingRouteTests
             var post = ad.Post;
             post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:" + node, "domain:real-estate");
             post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules && tag.Version == "section-implied@1");
-            post.Base.Classification!.Verdict.Should().Be(ClassificationVerdict.Relevant);
+            post.Base.EventKind.Should().BeNull(search);
             post.Base.Extras.Keys.Should().NotContain("postTags");
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "post-tags"))).Should().Be(0, search);
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "extract-listing"))).Should().Be(1, search);

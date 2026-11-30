@@ -4,8 +4,9 @@ Source composition over Scfd.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, U
 reader (`telegram-preview`, one source per channel, handle `tg:{username}`), the registry's three
 generic routes (`generic-feed`, `generic-structured`, `generic-site`, over the generic readers), a capture cadence per
 profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its own), the
-`ocharo-fashion-v1` delivery filter (rules), the `ocharo-relevance-v1` filter (rules plus a `relevant` tag verdict at 0.5
-or above for an event under `style-fashion`; `engineering/development/post-tags.md` § Classification), Ocharo's one
+`ocharo-fashion-v1` delivery filter (rules), the `ocharo-relevance-v1` filter (rules plus a post the model tagged
+`type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance
+verdict), Ocharo's one
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
 or `followRegistry` for every provisioned publisher, resolved to a container's source groups at setup) and explicit
 repeatable source setup (`Ocharo/`); OLX and Domtut listings, the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,

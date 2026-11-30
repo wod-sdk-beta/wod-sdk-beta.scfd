@@ -3,9 +3,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one post a source shows with what the AI passes made of it: its tags, its relevance verdict and,
-/// for an extracted event or listing, a compact extraction summary, beside the post's own card fields (kind, state, image,
-/// language, section and publication time). It carries no post text beyond the title.</summary>
+/// <summary>Represents one post a source shows with what the AI passes made of it: its tags and, for an extracted event or
+/// listing, a compact extraction summary, beside the post's own card fields (kind, state, image, language, section and
+/// publication time). It carries no post text beyond the title.</summary>
 public sealed record SourceProcessedPostModel
 {
     /// <summary>Gets the post's id.</summary>
@@ -48,9 +48,6 @@ public sealed record SourceProcessedPostModel
     /// <summary>Gets the tags answer the post carries: the done answer about its current title and text, else the
     /// newest done one, else the newest attempt.</summary>
     public required ProcessedTagsModel Tags { get; init; }
-
-    /// <summary>Gets the relevance verdict the post carries, as subscribers receive it; none without one.</summary>
-    public PostClassification? Classification { get; init; }
 
     /// <summary>Gets the extraction answer about the same content as <see cref="Tags"/>, for an event or a listing;
     /// none when no extraction ran.</summary>

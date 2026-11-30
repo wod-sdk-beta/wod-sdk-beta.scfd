@@ -142,9 +142,9 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Resolves a post from its links' readings and records its revision: <paramref name="increment"/> raises
     /// it, and false means the write just created the post, which records <c>created</c>.</summary>
-    /// <remarks>The stored post-tags answer for the post overlays the resolved envelope on every resolve, with the
-    /// classification it gives for the wanted pairs and, from a done <c>extract-event</c> answer about the same content,
-    /// the verdict's kind and an estimated start when the readers state none. A title or text without a done answer
+    /// <remarks>The stored post-tags answer for the post overlays the resolved envelope on every resolve and, from a done
+    /// <c>extract-event</c> answer about the same content, the event kind and an estimated start when the readers state
+    /// none. A title or text without a done answer
     /// whose every source section implies tags gets them in code (<see cref="WriteImpliedTagsAsync"/>); any other queues
     /// tagging (<see cref="QueueTagsAsync"/>). One with done tags a subscriber wants queues extraction
     /// (<see cref="QueueExtractionAsync"/>). The dedup number signature stays the readers' own. With
@@ -173,8 +173,6 @@ internal sealed partial class ModulePostBroker
                 increment && !onlyIfChanged ? 1 : 0, now, ct) is { } impliedTags)
             stored = (impliedTags, null);
         resolved = PostTagsOverlay.Apply(resolved, stored.Tags);
-        if (stored.Tags is not null)
-            resolved = PostTagsClassification.Apply(resolved, stored.Tags, await extraction.WantedAsync(ct), stored.Event?.Format);
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
 
         if (onlyIfChanged && await PostSql.ScalarAsync(connection, transaction,

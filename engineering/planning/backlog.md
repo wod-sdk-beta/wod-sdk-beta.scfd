@@ -40,7 +40,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Item | Type | Notes |
 |---|---|---|
 | Deliver a late image copy's file id | feature | the source-asset worker copies a post's images after the post is stored, and `wow2.event.v1` fills `media[].fileRef` only when a page is pulled, so an event pulled before its copy carries `fileRef: null` until the post's next event; emit a delivery update when a copy completes, so subscribers get the id without waiting |
-| Remaining `wow2.event.v1` fields | feature | events-integration #18, P2: certainty, time zone, occurrences, participation, contact ownership, structured place and country, offer kinds, series; `kind` rides on `classification` |
+| Remaining `wow2.event.v1` fields | feature | events-integration #18, P2: certainty, time zone, occurrences, participation, contact ownership, structured place and country, offer kinds, series; `kind` is the `extract-event` format (`eventKind`), and no relevance verdict rides along |
 | Issuer per environment | docs | events-integration #17, P1: dev trusts Ocharo's Identity (#4); a separate SCFD issuer comes later |
 | Operating controls past v0.1 | feature | events-integration #33, P2: request allowance reserved in transport, retention purge that emits the reserved `post.purged`, freshness and consumer-lag readout, resync control, backup/restore test |
 | Console iteration 2 | feature | events-integration #32, #33, #37, #45: the client's sign-in with Sources and Following; Home's questions (a page-limit partial counts as failed today); the Subscribers page's design; a source's AI card and outgoing-server line once they exist |

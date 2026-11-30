@@ -10,14 +10,14 @@
     },
     {
       "name": "01-match.json",
-      "sha256": "9cc1c06b829212682583b9dec4a0ad1545394c2bd833c8592586c816dc905a15",
+      "sha256": "fc8e8d20fe47d50c017be755257c4fdc5e2148ce7fa4dddd3417762f7f905f05",
       "cases": [
         "post.new:match"
       ]
     },
     {
       "name": "02-change.json",
-      "sha256": "9c77c87701dcd4c742d805839c6fc9847ed0944270c0c1404d15b3a6cb0ba7c5",
+      "sha256": "7094666824fad6a551d453c7bbfa57c55eba8b3b7b8a6fe77d95d2927df42af4",
       "cases": [
         "post.unmatched:resync"
       ]

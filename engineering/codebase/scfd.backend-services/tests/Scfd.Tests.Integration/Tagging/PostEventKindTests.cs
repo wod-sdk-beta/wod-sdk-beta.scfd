@@ -8,21 +8,21 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Tagging;
 
-/// <summary>The classification the tags give (S16) and the estimated dates an event answer gives (S17), written by the
-/// post store over PostgreSQL with the real AI runner and a scripted caller.</summary>
-public sealed class PostClassificationTests
+/// <summary>The tags' own revision, the event kind and the estimated dates an event answer gives (S17), written by the post
+/// store over PostgreSQL with the real AI runner and a scripted caller. No relevance verdict is written: relevance is each
+/// subscriber's call from the tags.</summary>
+public sealed class PostEventKindTests
 {
     private const string Title = "Tashkent Fashion Week";
     private const string Text = "Moda haftaligi dekabrda Uzexpocentre'da bo'ladi.";
 
     [Fact]
-    public async Task Tags_ShouldWriteTheVerdictInTheirOwnRevision_AndTheEventAnswerItsKindAndAnEstimatedStart()
+    public async Task Tags_ShouldWriteTheirOwnRevision_AndTheEventAnswerItsKindAndAnEstimatedStart()
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
@@ -37,15 +37,15 @@ public sealed class PostClassificationTests
         var tagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
 
         tagged.Revision.Should().Be(2);
-        tagged.Base.Classification.Should().BeEquivalentTo(new PostClassification
-        {
-            Classifier = "model:anthropic/claude-haiku-5-5@post-tags:1", Verdict = ClassificationVerdict.Relevant, Confidence = 0.9,
-            Reason = "event under style-fashion", Kind = "event",
-        });
+        tagged.Base.EventKind.Should().BeNull("no event answer names a format yet");
+        NoVerdict(tagged.Base);
         (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
-            .Should().Equal("classification", "extras", "tags");
-        (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2", "the tags and their verdict are one revision");
-        EventSchemaMapper.Map(tagged.Base)!.Value.GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
+            .Should().Equal("extras", "tags");
+        (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2", "the tags are one revision");
+        var payload = EventSchemaMapper.Map(tagged.Base)!.Value;
+        payload.GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
+        payload.GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
+        payload.TryGetProperty("classification", out _).Should().BeFalse();
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer(
             occurrences: [new { starts = "2026-12", ends = (string?)null, precision = "month", certainty = "estimated", evidence = "dekabrda" }])));
@@ -56,7 +56,11 @@ public sealed class PostClassificationTests
         var estimated = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
 
         estimated.Revision.Should().Be(3);
-        estimated.Base.Classification!.Kind.Should().Be("runway", "a done extract-event answer names the format");
+        estimated.Base.EventKind.Should().Be("runway", "a done extract-event answer names the format");
+        NoVerdict(estimated.Base);
+        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=3", ("post", tagged.Id)))
+            .Should().Equal("dates", "eventKind");
+        EventSchemaMapper.Map(estimated.Base)!.Value.GetProperty("kind").GetString().Should().Be("runway");
         estimated.Base.Dates.Should().ContainSingle().Which.Should().Be(new PostDate
         {
             Role = DateRole.Start, Value = "2026-12", Precision = DatePrecision.Month, Raw = "dekabrda", Certainty = DateCertainty.Estimated,
@@ -76,12 +80,12 @@ public sealed class PostClassificationTests
         starts = EventSchemaMapper.Map(stated.Post.Base)!.Value.GetProperty("starts");
         starts.GetProperty("value").GetString().Should().Be("2026-12-12");
         starts.GetProperty("certainty").GetString().Should().Be("stated", "a later stated date replaces the estimate");
-        stated.Post.Base.Classification!.Kind.Should().Be("runway", "the title and text did not change, so the answers still apply");
+        stated.Post.Base.EventKind.Should().Be("runway", "the title and text did not change, so the answers still apply");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2,post.changed:3,post.changed:4");
     }
 
     [Fact]
-    public async Task Tags_ShouldGiveAnUncertainVerdict_ForAnUnsureEntityTypeOrPrimaryDomain()
+    public async Task Tags_ShouldNameNoEventKind_WithoutAnEventAnswer_WhateverTheTags()
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
         var unsure = await host.SaveAsync("unsure", "A gathering", "Bir tadbir bo'ladi.");
@@ -96,15 +100,16 @@ public sealed class PostClassificationTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(3);
 
-        async Task<PostClassification> VerdictAsync(Guid id) =>
-            PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, id)).Base.Classification!;
+        foreach (var id in new[] { unsure.Post.Id, unknown.Post.Id, none.Post.Id })
+        {
+            var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, id));
 
-        (await VerdictAsync(unsure.Post.Id)).Should().Match<PostClassification>(value =>
-            value.Verdict == ClassificationVerdict.Uncertain && value.Reason == PostTagsClassification.EntityTypeUnsure && value.Kind == null);
-        (await VerdictAsync(unknown.Post.Id)).Should().Match<PostClassification>(value =>
-            value.Verdict == ClassificationVerdict.Uncertain && value.Reason == PostTagsClassification.DomainUnsure && value.Kind == "event");
-        (await VerdictAsync(none.Post.Id)).Should().Match<PostClassification>(value =>
-            value.Verdict == ClassificationVerdict.Irrelevant && value.Kind == "none");
+            post.Revision.Should().Be(2, "the tags still raise their own revision");
+            post.Base.EventKind.Should().BeNull();
+            NoVerdict(post.Base);
+        }
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts WHERE base ? 'classification' OR field_prov ? 'classification'"))
+            .Should().Be(0);
     }
 
     [Fact]
@@ -117,7 +122,7 @@ public sealed class PostClassificationTests
         var without = await SaveDatedAsync(plain, "fw", Title, Text, null);
 
         withAi.Post.Revision.Should().Be(1);
-        withAi.Post.Base.Classification.Should().BeNull();
+        withAi.Post.Base.EventKind.Should().BeNull();
         withAi.Post.Base.Tags.Should().BeEmpty();
         JsonSerializer.Serialize(withAi.Post.Base, JsonOptionsConstants.Default)
             .Should().Be(JsonSerializer.Serialize(without.Post.Base, JsonOptionsConstants.Default));
@@ -125,6 +130,10 @@ public sealed class PostClassificationTests
         (await off.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
         off.Caller.Requests.Should().BeEmpty();
     }
+
+    /// <summary>Checks the stored and delivered envelope carries no relevance verdict.</summary>
+    private static void NoVerdict(PostEnvelope envelope) =>
+        JsonSerializer.SerializeToElement(envelope, JsonOptionsConstants.Default).TryGetProperty("classification", out _).Should().BeFalse();
 
     /// <summary>Saves a capture whose envelope states <paramref name="start"/>, when given; the projection carries it, so
     /// a new date is a new capture while the title and text, and so the answers, stay.</summary>

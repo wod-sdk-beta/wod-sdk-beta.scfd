@@ -41,6 +41,12 @@ pair; a change takes the next free number. Source readers add no schema.
   (`scfd.entity_relations.offer`, `scfd.work_item.payload`). The replace is one to one, so no unique index collides.
   The delivered event history and the stored post documents keep the schema.org `@id` they were read with. Its rollback
   restores the old text.
+- A post carries no relevance verdict (decided 2026-11-30): `037-drop-post-verdict` removed the `classification` key
+  wherever a stored post kept it — `scfd.posts.base` and `field_prov`, `scfd.link_readings.fields` and `tier_map`, each
+  delivered snapshot in `scfd.subscription_event.payload` (its `base`, the base's `fieldSources` and its own
+  `fieldSources`), and the field name in `scfd.post_revisions.changed`. A verdict kind that was an `extract-event` format
+  became the base's `eventKind`, which the code writes now; a kind copied from the entity type went with the verdict. Its
+  rollback is a documented no-op: a verdict depended on the wanted pairs the host had, so nothing can restore it.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

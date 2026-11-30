@@ -33,14 +33,20 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
     }
 }
 
-/// <summary>Fills an unknown kind for an identified, dated event and adds estimated dates when the post states no start.</summary>
+/// <summary>Writes the event kind the answer's format names, fills an unknown post kind for an identified, dated event and
+/// adds estimated dates when the post states no start.</summary>
 /// <remarks>A stated start always wins: the readers' dates are resolved first, so a later capture that states one
 /// replaces the estimate on its next resolve. The end follows the same rule on its own.</remarks>
 internal static class PostExtractionOverlay
 {
-    /// <summary>Applies the event kind and date evidence where the source reading leaves them open.</summary>
+    /// <summary>Applies the event kind, and the post kind and date evidence where the source reading leaves them open.</summary>
+    /// <remarks><see cref="PostEnvelope.EventKind"/> is the answer's <c>format</c> as stored; an absent, empty or
+    /// <c>unsure</c> format names none. It needs no occurrence.</remarks>
     internal static PostEnvelope Apply(PostEnvelope resolved, StoredEventExtraction? stored)
     {
+        if (EventKind(stored?.Format) is { } kind)
+            resolved = resolved with { EventKind = kind };
+
         if (stored?.First is not { Starts.Length: > 0 } occurrence)
             return resolved;
 
@@ -57,6 +63,9 @@ internal static class PostExtractionOverlay
 
         return resolved with { Dates = dates };
     }
+
+    /// <summary>Returns the event kind a stored <c>format</c> names, or null for none, an empty one or <c>unsure</c>.</summary>
+    internal static string? EventKind(string? format) => format is { Length: > 0 } and not "unsure" ? format : null;
 
     private static PostDate Estimate(DateRole role, string value, EventOccurrence occurrence) => new()
     {

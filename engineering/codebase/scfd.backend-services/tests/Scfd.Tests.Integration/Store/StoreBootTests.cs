@@ -22,7 +22,7 @@ public sealed class StoreBootTests
             "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets", "025-post-search",
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
             "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
-            "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys");
+            "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();

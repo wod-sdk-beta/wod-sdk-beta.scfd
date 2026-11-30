@@ -54,11 +54,7 @@ public sealed class SectionImpliedTagsTests
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
         post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules && tag.Version == "section-implied@1" && tag.Score == null);
         post.Base.Extras.Keys.Should().NotContain("postTags", "a rule writes no English title");
-        post.Base.Classification.Should().NotBeNull();
-        post.Base.Classification!.Verdict.Should().Be(ClassificationVerdict.Relevant);
-        post.Base.Classification.Classifier.Should().Be("rule:section-implied@1");
-        post.Base.Classification.Reason.Should().Be("listing under real-estate");
-        post.Base.Classification.Kind.Should().Be("listing");
+        post.Base.EventKind.Should().BeNull("a listing has no event kind");
 
         (await WorkAsync(host, post.Id, "post-tags")).Should().Be(0, "no tagging call is queued");
         (await WorkAsync(host, post.Id, "extract-listing")).Should().Be(1, "extraction is queued on the write");

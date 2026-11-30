@@ -2,11 +2,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one processed post opened in full: the post as the processed list shows it, beside what the list
 /// leaves out — the quotes behind each extracted date, price and rental term, and each pass's run.</summary>
-/// <remarks>Every tag, the verdict with its reason and confidence, and the unsure flags already ride in
-/// <see cref="Post"/>; a list card only cuts them for room.</remarks>
+/// <remarks>Every tag and the unsure flags already ride in <see cref="Post"/>; a list card only cuts them for room.</remarks>
 public sealed record SourceProcessedPostDetailsModel
 {
-    /// <summary>Gets the post with its tags, verdict and extraction, exactly as the processed list reads it.</summary>
+    /// <summary>Gets the post with its tags and extraction, exactly as the processed list reads it.</summary>
     public required SourceProcessedPostModel Post { get; init; }
 
     /// <summary>Gets the quotes the extraction answer keeps behind its fields; none without an extraction, or when the

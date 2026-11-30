@@ -97,7 +97,7 @@ Both are operator only (`harvest:manage-storage`: `containers:manage` held by th
 - **Answers**: a done answer for the same content is replaced in place (`scfd.post_tags` per post and content,
   `scfd.post_extractions` per post, content and use case); a failed or unavailable one never replaces it. The AI
   module's inference log keeps every answer (`KeepOutputs`), the history of each re-run.
-- **Downstream**: new tags raise a revision with `post.changed` and their classification (`post-tags.md`). When the tags
+- **Downstream**: new tags raise a revision with `post.changed` (`post-tags.md`). When the tags
   extraction reads (entity type, domains, about, timeframe, English title) changed and the demand wants the pair, or
   the run asked for the tagged type's use case, extraction queues over its done answer, carrying the run. A done
   extraction resolves the post's kind and estimated dates, then queues entity resolution (`entities.md`) with the run.

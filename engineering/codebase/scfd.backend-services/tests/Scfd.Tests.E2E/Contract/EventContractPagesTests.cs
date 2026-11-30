@@ -98,10 +98,10 @@ public sealed class EventContractPagesTests
         var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
         extractor.Should().BeOfType<RulesPostExtractor>();
 
-        async Task<PostModel> SaveAsync(Capture capture, Func<PostEnvelope, PostEnvelope>? classify = null)
+        async Task<PostModel> SaveAsync(Capture capture, Func<PostEnvelope, PostEnvelope>? shape = null)
         {
             var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
-            var saved = (await posts.SaveCaptureAsync(container, source, null, capture, classify?.Invoke(envelope) ?? envelope)).ValueOrThrow();
+            var saved = (await posts.SaveCaptureAsync(container, source, null, capture, shape?.Invoke(envelope) ?? envelope)).ValueOrThrow();
 
             return saved.Post;
         }
@@ -138,7 +138,8 @@ public sealed class EventContractPagesTests
         created.GetProperty("postId").GetGuid().Should().Be(rich.Id, "the filter rejects the concert saved before it");
         created.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostNew);
         var createdData = created.GetProperty("data");
-        createdData.GetProperty("classification").ValueKind.Should().Be(JsonValueKind.Null);
+        createdData.TryGetProperty("classification", out _).Should().BeFalse("relevance is each subscriber's call, never delivered");
+        createdData.GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
         createdData.GetProperty("starts").GetProperty("precision").GetString().Should().Be("second");
         createdData.GetProperty("ends").GetProperty("precision").GetString().Should().Be("day");
         createdData.GetProperty("deadlines").GetArrayLength().Should().Be(0, "a page that states no deadline lists none");
@@ -197,24 +198,23 @@ public sealed class EventContractPagesTests
             ["post.new", "link.state:gone", "link.state:relisted", "post.merged", "post.changed:survivor", "post.unmerged:survivor", "post.unmerged:loser"],
             normalizer.Normalize(lifecycleBytes)));
 
-        // 06: classification, set from the test so each verdict shape appears; case 11 has the post-tags pass write one.
-        // Each title passes the filter; the verdict is the classifier's, which can still call one irrelevant.
-        var verdicts = new (string Slug, string Title, PostClassification Classification)[]
+        // 06: the event kind, set from the test so a named kind and none both appear; case 11 has the extract-event pass
+        // write one from its format. Each title passes the filter, and no page carries a relevance verdict.
+        var kinds = new (string Slug, string Title, string? Kind)[]
         {
-            ("runway-main", "Tashkent Fashion Week: показ коллекции весна-лето", Classification(ClassificationVerdict.Relevant, 0.9, "A designer collection shown on a runway.", "runway")),
-            ("furniture-fair", "Ярмарка мебели ручной работы", Classification(ClassificationVerdict.Irrelevant, 0.95, "A furniture fair, not a fashion event.", null)),
-            ("open-day", "День открытых дверей: выставка работ студентов-дизайнеров", Classification(ClassificationVerdict.Uncertain, 0.5, "A design school open day; a show is not announced.", null)),
-            ("textile-expo", "Выставка текстиля с показом тканей", Classification(ClassificationVerdict.Relevant, 0.3, "A textile fair that may include a runway segment.", "runway")),
+            ("runway-main", "Tashkent Fashion Week: показ коллекции весна-лето", "runway"),
+            ("furniture-fair", "Ярмарка мебели ручной работы", null),
+            ("open-day", "День открытых дверей: выставка работ студентов-дизайнеров", null),
+            ("textile-expo", "Выставка текстиля с показом тканей", "runway"),
         };
-        foreach (var (slug, title, classification) in verdicts)
-            await SaveAsync(Simple(Tick(), slug, title), envelope => envelope with { Classification = classification });
-        var (classifiedBytes, classifiedPage) = await PullAsync(Next(lifecyclePage), 4);
+        foreach (var (slug, title, kind) in kinds)
+            await SaveAsync(Simple(Tick(), slug, title), envelope => envelope with { EventKind = kind });
+        var (kindBytes, kindPage) = await PullAsync(Next(lifecyclePage), 4);
 
-        Events(classifiedPage).Select(item => item.GetProperty("data").GetProperty("classification").GetProperty("verdict").GetString())
-            .Should().Equal("relevant", "irrelevant", "uncertain", "relevant");
-        Events(classifiedPage).Select(item => item.GetProperty("data").GetProperty("kind").GetString())
+        Events(kindPage).Select(item => item.GetProperty("data").GetProperty("kind").GetString())
             .Should().Equal("runway", null, null, "runway");
-        files.Add(new("06-classification.json", ["relevant:runway:0.9", "irrelevant", "uncertain", "relevant:0.3"], normalizer.Normalize(classifiedBytes)));
+        Events(kindPage).Select(item => item.GetProperty("data")).Where(HasVerdict).Should().BeEmpty();
+        files.Add(new("06-event-kind.json", ["kind:runway", "kind:none", "kind:none", "kind:runway"], normalizer.Normalize(kindBytes)));
 
         // 07: an afisha place before and after the city fix, through the real RulesPostExtractor.
         await SaveAsync(Afisha(Tick(), "youth-palace-before", "Показ мод выпускников колледжа", """
@@ -223,7 +223,7 @@ public sealed class EventContractPagesTests
         await SaveAsync(Afisha(Tick(), "youth-palace-after", "Ярмарка вышивки и текстиля", """
             {"@type":"Place","name":"Дворец творчества молодёжи","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"просп. Мустакиллик, 2"},"geo":{"@type":"GeoCoordinates","latitude":"41.3153000","longitude":"69.2727000"}}
             """));
-        var (placeBytes, placePage) = await PullAsync(Next(classifiedPage), 2);
+        var (placeBytes, placePage) = await PullAsync(Next(kindPage), 2);
 
         MentionKinds(Events(placePage)[0].GetProperty("data")).Should().Equal("venue", "address");
         MentionKinds(Events(placePage)[1].GetProperty("data")).Should().Equal("venue", "city", "street");
@@ -265,9 +265,9 @@ public sealed class EventContractPagesTests
         Events(unmatchedPage)[1].GetProperty("data").GetProperty("title").GetString().Should().Be("Концерт в арт-пространстве");
         files.Add(new("10-unmatched.json", ["post.new", "post.unmatched"], normalizer.Normalize(unmatchedBytes)));
 
-        // 11: an undated show. Its tags call it relevant, written with the tags as one revision; the extract-event answer
-        // estimates its month, so `starts.certainty` is `estimated` and the kind is the answer's format; a later capture
-        // that states the day replaces the estimate with a stated start.
+        // 11: an undated show. Its tags are one revision, with no kind yet; the extract-event answer estimates its month, so
+        // `starts.certainty` is `estimated` and the kind is the answer's format; a later capture that states the day
+        // replaces the estimate with a stated start.
         await RegisterPromptsAsync(scope.ServiceProvider);
         var undated = await SaveAsync(Undated(Tick(), null));
         caller.Enqueue(
@@ -286,9 +286,9 @@ public sealed class EventContractPagesTests
             .Should().Equal("post.new:1", "post.changed:2", "post.changed:3", "post.changed:4");
         var steps = estimated.Select(item => item.GetProperty("data")).ToArray();
         steps[0].GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
-        steps[0].GetProperty("classification").ValueKind.Should().Be(JsonValueKind.Null);
-        steps[1].GetProperty("classification").GetProperty("verdict").GetString().Should().Be("relevant");
-        steps[1].GetProperty("kind").GetString().Should().Be("event");
+        steps.Where(HasVerdict).Should().BeEmpty();
+        steps[0].GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
+        steps[1].GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null, "tags name no event kind; only the event answer's format does");
         steps[1].GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
         steps[2].GetProperty("kind").GetString().Should().Be("runway");
         steps[2].GetProperty("starts").GetProperty("value").GetString().Should().Be("2026-12");
@@ -296,12 +296,12 @@ public sealed class EventContractPagesTests
         steps[2].GetProperty("starts").GetProperty("certainty").GetString().Should().Be("estimated");
         steps[3].GetProperty("starts").GetProperty("value").GetString().Should().Be("2026-12-12");
         steps[3].GetProperty("starts").GetProperty("certainty").GetString().Should().Be("stated");
-        files.Add(new("11-estimated.json", ["post.new:undated", "post.changed:classified", "post.changed:estimated", "post.changed:stated"],
+        files.Add(new("11-estimated.json", ["post.new:undated", "post.changed:tagged", "post.changed:estimated", "post.changed:stated"],
             normalizer.Normalize(estimatedBytes)));
 
         // 12: SCFD's English title. A Russian post arrives untitled in English; its tags pass writes a title and a domain off
-        // the wanted pair, so `titles` appears with the same revision as the verdict; a later capture changes the Russian
-        // title and the English one stays, because the tags stay on the post until a new answer replaces them.
+        // the wanted pair, so `titles` appears with the tags' revision; a later capture changes the Russian title and the
+        // English one stays, because the tags stay on the post until a new answer replaces them.
         var expo = await SaveAsync(Simple(Tick(), "textile-expo-2026", "Выставка текстиля и швейного оборудования"));
         caller.Enqueue(ScriptedAiModelCaller.Answer(TagsAnswer("business-and-finance", "textile-expo", "Textile and Sewing Equipment Exhibition")));
         Tick();
@@ -327,7 +327,7 @@ public sealed class EventContractPagesTests
         }
         titledData[1].GetProperty("title").GetString().Should().Be("Выставка текстиля и швейного оборудования");
         titledData[2].GetProperty("title").GetString().Should().Be("Международная выставка текстиля и швейного оборудования");
-        titledData[1].GetProperty("classification").GetProperty("verdict").GetString().Should().Be("irrelevant");
+        titledData.Where(HasVerdict).Should().BeEmpty();
         files.Add(new("12-english-title.json", ["post.new:untitled", "post.changed:english-title", "post.changed:english-title-kept"],
             normalizer.Normalize(titledBytes)));
 
@@ -446,8 +446,8 @@ public sealed class EventContractPagesTests
 
     private static string EventUrl(string slug) => $"https://{SourceHost}/events/{slug}";
 
-    private static PostClassification Classification(ClassificationVerdict verdict, double confidence, string reason, string? kind) =>
-        new() { Classifier = "model:contract@1", Verdict = verdict, Confidence = confidence, Reason = reason, Kind = kind };
+    /// <summary>Whether an event payload carries a relevance verdict, which no page may.</summary>
+    private static bool HasVerdict(JsonElement data) => data.TryGetProperty("classification", out _);
 
     private static async Task PurgeAsync(string database, Guid subscription, Guid post, int revision, DateTimeOffset at)
     {

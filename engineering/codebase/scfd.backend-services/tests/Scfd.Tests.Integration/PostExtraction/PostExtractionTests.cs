@@ -112,7 +112,7 @@ public sealed class PostExtractionTests
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
 
         post.Revision.Should().Be(3, "the tags raised one revision; the answer's kind and estimated dates the next");
-        post.Base.Classification!.Kind.Should().Be("runway");
+        post.Base.EventKind.Should().Be("runway");
         post.Base.Dates.Select(date => $"{date.Role}:{date.Value}:{date.Certainty}")
             .Should().Equal("Start:2026-12-12:Estimated", "End:2026-12-14:Estimated");
         post.Base.Extras.Keys.Should().NotContain(key => key.StartsWith("extract", StringComparison.OrdinalIgnoreCase));

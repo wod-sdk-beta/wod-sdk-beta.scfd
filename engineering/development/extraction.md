@@ -3,7 +3,8 @@
 Layer 2 extraction parses a tagged post's fields into one canonical shape per entity type: `extract-event` for events,
 `extract-listing` for listings. It runs only for the (entity type, domain) pairs a subscriber wants, keeps a verbatim
 quote behind every date, price and rental term, and stores each answer beside the post. The post takes two things from
-an `extract-event` answer: its format as the classification's `kind`, and an estimated date when the post states none.
+an `extract-event` answer: its format as the post's `eventKind` (`wow2.event.v1`'s top-level `kind`), and an estimated
+date when the post states none.
 The entity layer (build plan step C) turns the answers into event and listing entities.
 Design: wow-two-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
 Code: `packages/Module/PostExtraction/` (lead doc `post-extraction.md`).

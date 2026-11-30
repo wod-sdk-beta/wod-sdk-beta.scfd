@@ -6,14 +6,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Tells whether a post's revision differs from the one a subscription last received only by what Layer 1 and the
-/// listing answer put on it, so a filter that asks to may withhold the <c>post.changed</c> it would raise.</summary>
-/// <remarks>The revision is tag-only when its <c>base</c>, once <c>tags</c>, <c>classification</c>, <c>extras.postTags</c>
+/// Layer 2 answers put on it, so a filter that asks to may withhold the <c>post.changed</c> it would raise.</summary>
+/// <remarks>The revision is tag-only when its <c>base</c>, once <c>tags</c>, <c>eventKind</c>, <c>extras.postTags</c>
 /// and <c>extras.listingAi</c> are set aside on both sides, equals the received one. Anything else that moved, such as the
 /// title, the text, a price, a date or the media, makes it a content change that goes out.</remarks>
 internal static class TagOnlyChange
 {
     private const string TagsName = "tags";
-    private const string ClassificationName = "classification";
+    private const string EventKindName = "eventKind";
     private const string ExtrasName = "extras";
 
     /// <summary>Compares a received <c>base</c> with the post's current one.</summary>
@@ -39,7 +39,7 @@ internal static class TagOnlyChange
             return null;
 
         post.Remove(TagsName);
-        post.Remove(ClassificationName);
+        post.Remove(EventKindName);
         if (post[ExtrasName] is JsonObject extras)
         {
             extras.Remove("postTags");

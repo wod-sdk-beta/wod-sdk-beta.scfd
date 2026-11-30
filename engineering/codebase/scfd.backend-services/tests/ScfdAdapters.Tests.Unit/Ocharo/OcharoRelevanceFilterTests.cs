@@ -4,60 +4,78 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary><c>ocharo-relevance-v1</c>: what the rules pass, plus a relevant tag verdict at 0.5 or above for Ocharo's pair.</summary>
+/// <summary><c>ocharo-relevance-v1</c>: what the rules pass, plus a post the model tagged an event under
+/// <c>style-fashion</c> at 0.5 or above.</summary>
+/// <remarks>The filter once read a relevance verdict the tags gave for the wanted pairs; it now reads the tags. The table
+/// below lists, for tags as the overlay writes them, what that verdict was for Ocharo's pair and whether the old filter
+/// passed the post, and checks the filter still decides the same.</remarks>
 public sealed class OcharoRelevanceFilterTests
 {
     private const string RulesYesTitle = "Fashline 2026";
     private const string RulesNoTitle = "Evening at the gallery";
 
     [Fact]
-    public void Filter_passes_what_the_rules_pass_whatever_the_verdict()
+    public void Filter_passes_what_the_rules_pass_whatever_the_tags()
     {
         var filter = new OcharoRelevanceFilter();
 
         filter.Key.Should().Be("ocharo-relevance-v1");
         filter.Matches(Envelope(RulesYesTitle)).Should().BeTrue();
-        filter.Matches(Envelope(RulesYesTitle) with { Classification = Verdict(ClassificationVerdict.Irrelevant, 0.95) }).Should().BeTrue();
+        filter.Matches(Overlaid(Envelope(RulesYesTitle), "listing", "real-estate", 0.95)).Should().BeTrue();
     }
 
+    /// <summary>Each row: the tags' entity type, node, the answer's confidence and tier; the verdict the removed
+    /// classification step gave for Ocharo's pair; and whether the old filter passed the post the rules reject.</summary>
     [Theory]
-    [InlineData(ClassificationVerdict.Relevant, 0.9, true)]
-    [InlineData(ClassificationVerdict.Relevant, 0.5, true)]
-    [InlineData(ClassificationVerdict.Relevant, 0.49, false)]
-    [InlineData(ClassificationVerdict.Irrelevant, 0.9, false)]
-    [InlineData(ClassificationVerdict.Uncertain, 0.9, false)]
-    public void Filter_adds_a_rules_rejected_post_only_on_a_relevant_verdict_at_half_or_above(ClassificationVerdict verdict, double confidence,
-        bool expected)
+    [InlineData("event", "style-fashion", 0.9, false, "relevant", true)]
+    [InlineData("event", "style-fashion/womens-fashion", 0.9, false, "relevant", true)]
+    [InlineData("event", "style-fashion", 0.5, false, "relevant", true)]
+    [InlineData("event", "style-fashion", 0.49, false, "relevant", false)]
+    [InlineData("event", "style-fashion", null, false, "relevant", false)]
+    [InlineData("event", "style-fashion", null, true, "relevant", false)]
+    [InlineData("event", "business-and-finance", 0.9, false, "irrelevant", false)]
+    [InlineData("event", null, 0.9, false, "uncertain", false)]
+    [InlineData("listing", "style-fashion", 0.9, false, "irrelevant", false)]
+    [InlineData("listing", "real-estate", 0.9, false, "irrelevant", false)]
+    [InlineData("none", "style-fashion", 0.9, false, "irrelevant", false)]
+    [InlineData("unsure", "style-fashion", 0.9, false, "uncertain", false)]
+    public void Filter_decides_as_the_old_verdict_did(string entityType, string? node, double? confidence, bool rule, string oldVerdict,
+        bool oldPassed)
     {
-        new OcharoFashionFilter().Matches(Tagged(Envelope(RulesNoTitle), "event", "style-fashion")).Should().BeFalse();
+        var post = Overlaid(Envelope(RulesNoTitle), entityType, node, confidence, rule);
 
-        new OcharoRelevanceFilter().Matches(Tagged(Envelope(RulesNoTitle), "event", "style-fashion") with
-        {
-            Classification = Verdict(verdict, confidence),
-        }).Should().Be(expected);
+        new OcharoFashionFilter().Matches(post).Should().BeFalse();
+        new OcharoRelevanceFilter().Matches(post).Should().Be(oldPassed, $"the old verdict was {oldVerdict} at {confidence}");
     }
 
     [Fact]
-    public void Filter_keeps_another_products_pair_out()
+    public void Filter_counts_only_the_model_tier()
     {
         var filter = new OcharoRelevanceFilter();
-        var relevant = Verdict(ClassificationVerdict.Relevant, 0.9);
 
-        filter.Matches(Tagged(Envelope(RulesNoTitle), "listing", "real-estate") with { Classification = relevant }).Should().BeFalse();
-        filter.Matches(Tagged(Envelope(RulesNoTitle), "event", "business-and-finance") with { Classification = relevant }).Should().BeFalse();
-        filter.Matches(Envelope(RulesNoTitle) with { Classification = relevant }).Should().BeFalse("a verdict without AI tags is not the tags'");
         filter.Matches(Envelope(RulesNoTitle) with
         {
-            Classification = relevant,
-            Tags = [new PostTag { Tag = "type:event", Tier = ExtractionTier.Rules }, new PostTag { Tag = "domain:style-fashion", Tier = ExtractionTier.Rules }],
+            Tags =
+            [
+                new PostTag { Tag = "type:event", Score = 0.9, Tier = ExtractionTier.Rules },
+                new PostTag { Tag = "domain:style-fashion", Score = 0.9, Tier = ExtractionTier.Rules },
+            ],
         }).Should().BeFalse("only the model tier's tags count");
+        filter.Matches(Envelope(RulesNoTitle) with
+        {
+            Tags =
+            [
+                new PostTag { Tag = "type:event", Score = 0.9, Tier = ExtractionTier.SmallModel },
+                new PostTag { Tag = "domain:style-fashion", Score = 0.3, Tier = ExtractionTier.SmallModel },
+            ],
+        }).Should().BeFalse("both tags must reach the minimum");
     }
 
     [Theory]
     [InlineData(RulesYesTitle)]
     [InlineData(RulesNoTitle)]
     [InlineData("Craft fair at the bazaar")]
-    public void Filter_selects_exactly_the_rules_without_a_classification(string title)
+    public void Filter_selects_exactly_the_rules_without_model_tags(string title)
     {
         var post = Envelope(title);
 
@@ -70,18 +88,21 @@ public sealed class OcharoRelevanceFilterTests
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
-    /// <summary>Adds the model-tier tags the post-tags overlay writes: the type, then the node and its ancestors.</summary>
-    private static PostEnvelope Tagged(PostEnvelope envelope, string entityType, string node) => envelope with
+    /// <summary>Adds the tags the post-tags overlay writes for an answer: <c>type:{entityType}</c> unless it is unsure, then
+    /// the node and each ancestor, every tag scored with the answer's confidence; a rule's tags take tier
+    /// <see cref="ExtractionTier.Rules"/> and no score.</summary>
+    private static PostEnvelope Overlaid(PostEnvelope envelope, string entityType, string? node, double? confidence, bool rule = false)
     {
-        Tags =
-        [
-            new PostTag { Tag = "type:" + entityType, Tier = ExtractionTier.SmallModel, Version = "post-tags@1" },
-            new PostTag { Tag = "domain:" + node, Tier = ExtractionTier.SmallModel, Version = "post-tags@1" },
-        ],
-    };
+        var keys = new List<string>();
+        if (entityType != "unsure")
+            keys.Add("type:" + entityType);
+        for (var current = node; !string.IsNullOrEmpty(current); current = current.LastIndexOf('/') is var cut and > 0 ? current[..cut] : null)
+            keys.Add("domain:" + current);
 
-    private static PostClassification Verdict(ClassificationVerdict verdict, double confidence) => new()
-    {
-        Classifier = "model:anthropic/claude-haiku-5-5@post-tags:1", Verdict = verdict, Confidence = confidence, Kind = "event",
-    };
+        var tier = rule ? ExtractionTier.Rules : ExtractionTier.SmallModel;
+        return envelope with
+        {
+            Tags = [.. keys.Select(key => new PostTag { Tag = key, Score = rule ? null : confidence, Tier = tier, Version = rule ? "section-implied@1" : "post-tags@1" })],
+        };
+    }
 }

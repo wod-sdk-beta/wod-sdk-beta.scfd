@@ -430,16 +430,16 @@ public abstract class SourceOverviewBrokerConformance
         Error(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Sort = "eventDate" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>The processed read lists every post with a tags answer — with its domains, verdict and extraction
-    /// summary — and filters by entity type, verdict and extraction before paging.</summary>
+    /// <summary>The processed read lists every post with a tags answer — with its domains and extraction summary — and
+    /// filters by entity type before paging; a filter key outside the general set is ignored and echoed.</summary>
     [Fact]
-    public async Task QuerySourceProcessed_ShouldListTaggedPostsWithTheirVerdictAndExtraction()
+    public async Task QuerySourceProcessed_ShouldListTaggedPostsWithTheirTagsAndExtraction()
     {
         var context = await ContextAsync();
         var at = Clock.GetUtcNow();
         var pipeline = await PipelineAsync(context);
         var run = await CancelledRunAsync(context, pipeline);
-        var runway = await SavePostAsync(context, "runway", "Tashkent Fashion Week", ClassificationVerdict.Relevant, run.Id, envelope => envelope with
+        var runway = await SavePostAsync(context, "runway", "Tashkent Fashion Week", run.Id, envelope => envelope with
         {
             PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", Precision = DatePrecision.Minute },
             Language = new PostLanguage { Code = "ru" },
@@ -450,9 +450,9 @@ public abstract class SourceOverviewBrokerConformance
                 new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.Source.Handle}/second.jpg" },
             ],
         });
-        var flat = await SavePostAsync(context, "flat", "2 xonali kvartira ijaraga", ClassificationVerdict.Irrelevant);
-        var essay = await SavePostAsync(context, "essay", "Notes on autumn fabrics", ClassificationVerdict.Irrelevant, shape: envelope => envelope with { Kind = PostKind.News });
-        await SavePostAsync(context, "untagged", "Not tagged yet", null);
+        var flat = await SavePostAsync(context, "flat", "2 xonali kvartira ijaraga");
+        var essay = await SavePostAsync(context, "essay", "Notes on autumn fabrics", shape: envelope => envelope with { Kind = PostKind.News });
+        await SavePostAsync(context, "untagged", "Not tagged yet");
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
             PostId = runway, EntityType = "event", Domains = ["style-fashion/womens-fashion", "style-fashion"],
@@ -493,7 +493,6 @@ public abstract class SourceOverviewBrokerConformance
         var shown = all.Items.Single(post => post.PostId == runway);
         shown.Title.Should().Be("Tashkent Fashion Week");
         shown.Url.Should().Be($"https://{context.Source.Handle}/runway");
-        shown.Classification!.Verdict.Should().Be(ClassificationVerdict.Relevant);
         shown.Should().Match<SourceProcessedPostModel>(post => post.Kind == PostKind.Event && post.State == PostState.Live
             && post.PostedAt == "2026-11-12T09:30" && post.Language == "ru" && post.PipelineId == pipeline.Id
             && post.ImageUrl == $"https://{context.Source.Handle}/poster.jpg");
@@ -534,12 +533,12 @@ public abstract class SourceOverviewBrokerConformance
             .Should().BeEquivalentTo([flat, essay]);
         var events = Value(await Overview.QuerySourceProcessedAsync(context.Source.Id, new()
         {
-            Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Type] = ["event"], ["verdict"] = ["relevant"] },
+            Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Type] = ["event"], ["rooms"] = ["2"] },
             Sort = SourcePostSorts.Collected,
         }));
         events.Matched.Should().Be(1);
         events.Total.Should().Be(3);
-        events.Ignored.Should().Equal("verdict");
+        events.Ignored.Should().Equal("rooms");
         events.Facets.Single(facet => facet.Key == SourcePostFilterKeys.Type).Options
             .Should().Contain(option => option.Value == "listing" && option.Count == 1)
             .And.Contain(option => option.Value == "none" && option.Count == 1)
@@ -556,9 +555,9 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var other = await SourceAsync(context.Container, "c-" + Unique() + ".example");
         var at = Clock.GetUtcNow();
-        var tagged = await SavePostAsync(context, "tagged", "Tagged exhibition", ClassificationVerdict.Relevant);
-        var failed = await SavePostAsync(context, "failed", "Tags failed", null);
-        await SavePostAsync(context, "untagged", "Not tagged yet", null);
+        var tagged = await SavePostAsync(context, "tagged", "Tagged exhibition");
+        var failed = await SavePostAsync(context, "failed", "Tags failed");
+        await SavePostAsync(context, "untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rate-limited", EntityType = null, AnsweredAtUtc = at });
@@ -587,7 +586,7 @@ public abstract class SourceOverviewBrokerConformance
         var ids = new List<Guid>();
         for (var index = 0; index < 3; index++)
         {
-            var id = await SavePostAsync(context, $"page-{index}", $"Exhibition {index}", ClassificationVerdict.Relevant);
+            var id = await SavePostAsync(context, $"page-{index}", $"Exhibition {index}");
             await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = id, Domains = ["style-fashion"], AnsweredAtUtc = Clock.GetUtcNow() });
             ids.Add(id);
         }
@@ -625,10 +624,10 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var other = await SourceAsync(context.Container, "e-" + Unique() + ".example");
         var at = Clock.GetUtcNow();
-        var runway = await SavePostAsync(context, "details-runway", "Tashkent Fashion Week", ClassificationVerdict.Relevant);
-        var flat = await SavePostAsync(context, "details-flat", "2 xonali kvartira ijaraga", ClassificationVerdict.Irrelevant);
-        var essay = await SavePostAsync(context, "details-essay", "Notes on autumn fabrics", ClassificationVerdict.Irrelevant);
-        var untagged = await SavePostAsync(context, "details-untagged", "Not tagged yet", null);
+        var runway = await SavePostAsync(context, "details-runway", "Tashkent Fashion Week");
+        var flat = await SavePostAsync(context, "details-flat", "2 xonali kvartira ijaraga");
+        var essay = await SavePostAsync(context, "details-essay", "Notes on autumn fabrics");
+        var untagged = await SavePostAsync(context, "details-untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "details-foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
@@ -1020,15 +1019,10 @@ public abstract class SourceOverviewBrokerConformance
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
-    private async Task<Guid> SavePostAsync(Context context, string key, string title, ClassificationVerdict? verdict,
-        Guid? runId = null, Func<PostEnvelope, PostEnvelope>? shape = null)
+    private async Task<Guid> SavePostAsync(Context context, string key, string title, Guid? runId = null,
+        Func<PostEnvelope, PostEnvelope>? shape = null)
     {
-        var envelope = Envelope(title) with
-        {
-            Classification = verdict is { } value
-                ? new PostClassification { Classifier = "model:anthropic/claude-haiku-5-5@post-tags:1", Verdict = value, Confidence = 0.9 }
-                : null,
-        };
+        var envelope = Envelope(title);
 
         return Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, runId, Capture(context, key), shape?.Invoke(envelope) ?? envelope)).Post.Id;
     }

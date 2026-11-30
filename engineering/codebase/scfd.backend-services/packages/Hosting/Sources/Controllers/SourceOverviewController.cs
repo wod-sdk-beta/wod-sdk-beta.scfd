@@ -91,7 +91,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     }
 
     /// <summary>Queries one page of the visible source's processed posts with the Posts query's search, filters and
-    /// order: tags, verdict and extraction summary, with each answer's provider, model, prompt version, cost and latency.</summary>
+    /// order: tags and extraction summary, with each answer's provider, model, prompt version, cost and latency.</summary>
     /// <param name="sourceId">The source.</param>
     /// <param name="query">The search, filters, order and page request.</param>
     /// <param name="ct">The token that cancels the request.</param>

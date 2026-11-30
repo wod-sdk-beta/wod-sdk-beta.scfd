@@ -217,18 +217,14 @@ public sealed class FakeSourceOverviewBroker(
         foreach (var listed in SourcePosts(source))
         {
             ProcessedAnswerSeed? seed;
-            PostClassification? classification;
 
             lock (posts.Gate)
-            {
                 seed = answers.GetValueOrDefault(listed.PostId);
-                classification = posts.Find(listed.PostId)?.Base.Classification;
-            }
 
             if (seed is not { Status: "done" })
                 continue;
 
-            selection.Add(Processed(listed, seed, classification));
+            selection.Add(Processed(listed, seed));
         }
 
         return Result<SourceProcessedPage>.Ok(selection.Complete());
@@ -243,18 +239,14 @@ public sealed class FakeSourceOverviewBroker(
 
         var listed = SourcePosts(source).FirstOrDefault(post => post.PostId == postId);
         ProcessedAnswerSeed? seed;
-        PostClassification? classification;
 
         lock (posts.Gate)
-        {
             seed = answers.GetValueOrDefault(postId);
-            classification = posts.Find(postId)?.Base.Classification;
-        }
 
         if (listed is null || seed is not { Status: "done" })
             return Result<SourceProcessedPostDetailsModel>.Fail(SourceProcessedQueryRules.PostNotFound(sourceId, postId));
 
-        var post = Processed(listed, seed, classification);
+        var post = Processed(listed, seed);
         var passes = new List<ProcessedPassModel>
         {
             new() { Pass = "post-tags", Status = post.Tags.Status, Error = post.Tags.Error, Answer = post.Tags.Answer },
@@ -399,7 +391,7 @@ public sealed class FakeSourceOverviewBroker(
             answers[seed.PostId] = seed;
     }
 
-    private static SourceProcessedPostModel Processed(SourcePostModel post, ProcessedAnswerSeed seed, PostClassification? classification) => new()
+    private static SourceProcessedPostModel Processed(SourcePostModel post, ProcessedAnswerSeed seed) => new()
     {
         PostId = post.PostId,
         Title = post.Title,
@@ -413,7 +405,6 @@ public sealed class FakeSourceOverviewBroker(
         Language = post.Language,
         PipelineId = post.PipelineId,
         ImageUrl = post.ImageUrl,
-        Classification = classification,
         Tags = new ProcessedTagsModel
         {
             Status = seed.Status, Error = seed.Error, Current = true, EntityType = seed.EntityType,

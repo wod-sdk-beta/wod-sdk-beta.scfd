@@ -15,8 +15,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Reads a source's processed posts: the tags answer each post carries, its verdict and the extraction answer
-/// about the same content, with each answer's cost, latency and token counts from the AI module's inference log.</summary>
+/// <summary>Reads a source's processed posts: the tags answer each post carries and the extraction answer about the same
+/// content, with each answer's cost, latency and token counts from the AI module's inference log.</summary>
 internal sealed partial class ModuleSourceOverviewBroker
 {
     /// <summary>The most inference rows read per post revision when matching an answer to its attempt.</summary>
@@ -101,7 +101,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         var rows = new List<(ProcessedRow, bool)>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            rows.Add((ReadProcessed(reader), reader.GetBoolean(41)));
+            rows.Add((ReadProcessed(reader), reader.GetBoolean(40)));
 
         return rows;
     }
@@ -122,7 +122,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     private static readonly string ProcessedSql = $"""
         WITH candidates AS (
             SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,
-                p.base->'classification' AS classification,{PostTagsContent.SqlHash("p.base")} AS hash,
+                {PostTagsContent.SqlHash("p.base")} AS hash,
                 p.kind,p.state,p.base->'postedAt'->>'value' AS posted_at,
                 coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')) AS language,fc.pipeline_id,
                 (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
@@ -171,7 +171,7 @@ internal sealed partial class ModuleSourceOverviewBroker
                 ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
             ) e ON true
         )
-        SELECT id,revision,first_seen_at,title,url,classification::text,t_status,t_error,t_current,entity_type,t_domains,
+        SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,entity_type,t_domains,
             topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
             use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
             kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash,hit
@@ -184,37 +184,37 @@ internal sealed partial class ModuleSourceOverviewBroker
         int? Number(int index) => reader.IsDBNull(index) ? null : reader.GetInt32(index);
         Guid? Id(int index) => reader.IsDBNull(index) ? null : reader.GetGuid(index);
 
-        var rule = Text(40) is { } hash && hash.StartsWith(PostTagsConstants.RuleHashPrefix, StringComparison.Ordinal)
+        var rule = Text(39) is { } hash && hash.StartsWith(PostTagsConstants.RuleHashPrefix, StringComparison.Ordinal)
             ? hash[PostTagsConstants.RuleHashPrefix.Length..] : null;
         var tags = new ProcessedTagsModel
         {
-            Status = reader.GetString(6),
-            Error = Text(7),
-            Current = reader.GetBoolean(8),
-            EntityType = Text(9),
-            Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(10), JsonOptionsConstants.Default) ?? [],
-            Topics = reader.GetFieldValue<string[]>(11),
-            About = Text(12),
-            Timeframe = Text(13),
-            TitleEn = Text(14),
-            Confidence = reader.IsDBNull(15) ? null : reader.GetDecimal(15),
-            Flags = Flags(reader.GetString(16)),
-            Answer = Answer(Text(17), Number(18), reader.GetFieldValue<DateTimeOffset>(20)) with { Rule = rule },
+            Status = reader.GetString(5),
+            Error = Text(6),
+            Current = reader.GetBoolean(7),
+            EntityType = Text(8),
+            Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
+            Topics = reader.GetFieldValue<string[]>(10),
+            About = Text(11),
+            Timeframe = Text(12),
+            TitleEn = Text(13),
+            Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
+            Flags = Flags(reader.GetString(15)),
+            Answer = Answer(Text(16), Number(17), reader.GetFieldValue<DateTimeOffset>(19)) with { Rule = rule },
         };
         ProcessedExtractionModel? extraction = null;
-        if (Text(22) is { } useCase)
+        if (Text(21) is { } useCase)
         {
-            var answer = Text(26);
+            var answer = Text(25);
             extraction = new ProcessedExtractionModel
             {
                 UseCase = useCase,
-                Status = reader.GetString(23),
-                Error = Text(24),
-                Role = Text(25),
+                Status = reader.GetString(22),
+                Error = Text(23),
+                Role = Text(24),
                 Event = answer is not null && useCase == "extract-event" ? EventSummary(answer) : null,
                 Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
-                Flags = Flags(reader.GetString(27)),
-                Answer = Answer(Text(28), Number(29), reader.GetFieldValue<DateTimeOffset>(31)),
+                Flags = Flags(reader.GetString(26)),
+                Answer = Answer(Text(27), Number(28), reader.GetFieldValue<DateTimeOffset>(30)),
             };
         }
         var post = new SourceProcessedPostModel
@@ -224,20 +224,17 @@ internal sealed partial class ModuleSourceOverviewBroker
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
             Title = reader.GetString(3),
             Url = reader.GetString(4),
-            Kind = Enum.TryParse<PostKind>(reader.GetString(33), true, out var kind) ? kind : PostKind.Other,
-            State = Enum.Parse<PostState>(reader.GetString(34), true),
-            PostedAt = Text(35),
-            Language = Text(36),
-            PipelineId = Id(37),
-            ImageUrl = Text(38),
-            GoneAt = reader.IsDBNull(39) ? null : reader.GetFieldValue<DateTimeOffset>(39),
-            Classification = Text(5) is { } classification
-                ? JsonSerializer.Deserialize<PostClassification>(classification, JsonOptionsConstants.Default)
-                : null,
+            Kind = Enum.TryParse<PostKind>(reader.GetString(32), true, out var kind) ? kind : PostKind.Other,
+            State = Enum.Parse<PostState>(reader.GetString(33), true),
+            PostedAt = Text(34),
+            Language = Text(35),
+            PipelineId = Id(36),
+            ImageUrl = Text(37),
+            GoneAt = reader.IsDBNull(38) ? null : reader.GetFieldValue<DateTimeOffset>(38),
             Tags = tags,
             Extraction = extraction,
         };
-        return new(post, Attempt(post.PostId, Number(21), Id(19)), Attempt(post.PostId, Number(32), Id(30)), Text(26));
+        return new(post, Attempt(post.PostId, Number(20), Id(18)), Attempt(post.PostId, Number(31), Id(29)), Text(25));
     }
 
     /// <summary>Reads the inference log's rows for each post revision the answers name, one read per revision; empty when

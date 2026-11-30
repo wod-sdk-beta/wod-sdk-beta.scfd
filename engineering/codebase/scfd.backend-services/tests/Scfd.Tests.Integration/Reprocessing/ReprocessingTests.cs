@@ -199,7 +199,7 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldReplaceTheTags_ThenTheClassificationExtractionAndEntitiesShouldFollow()
+    public async Task Rerun_ShouldReplaceTheTags_ThenTheExtractionItsEventKindAndEntitiesShouldFollow()
     {
         await using var host = await StartAsync(entities: true, PostExtractionTests.Want("event", "style-fashion"));
         var saved = await host.SaveAsync("fw", Title, Text);
@@ -211,7 +211,7 @@ public sealed class ReprocessingTests
 
         var before = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
 
-        before.Base.Classification!.Kind.Should().Be("runway");
+        before.Base.EventKind.Should().Be("runway");
 
         await SavePromptAsync(host, PostTagsConstants.UseCase, "Version 2. " + TagsHost.SystemTemplate, TagsHost.UserTemplate);
 
@@ -233,7 +233,7 @@ public sealed class ReprocessingTests
 
         retagged.Revision.Should().BeGreaterThan(before.Revision);
         retagged.Base.Tags.Select(tag => tag.Tag).Should().Contain("domain:style-fashion/womens-fashion");
-        retagged.Base.Classification!.Classifier.Should().EndWith("@post-tags:2");
+        retagged.Base.Tags.Should().Contain(tag => tag.Version == "post-tags@2");
         (await host.ScalarAsync<string>("SELECT run_id::text FROM scfd.post_work WHERE post_id=@post AND kind='extract-event'",
             ("post", saved.Post.Id))).Should().Be(runId.ToString("D"), "the extraction follows the changed tags, over its done answer");
 
@@ -241,7 +241,7 @@ public sealed class ReprocessingTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT answer->>'format' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.Classification!.Kind.Should().Be("festival");
+        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.EventKind.Should().Be("festival");
         (await WorkAsync(host, saved.Post.Id, EntityConstants.WorkKind)).Should().Be(1);
         (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(EntityConstants.WorkKind);
 

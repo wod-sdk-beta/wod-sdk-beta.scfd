@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Contract
 
-*Last updated: 2026-11-28*
+*Last updated: 2026-11-30*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
@@ -521,8 +521,8 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 | `GetSummaryAsync(sourceId)` | `SourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListSourcePostsAsync(sourceId, limit = 200)` | `SourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QuerySourcePostsAsync(sourceId, query)` | `SourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' entity type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (entity type, domains with labels, topics, about, timeframe, English title, flags), its `classification`, the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `GetSourceProcessedPostAsync(sourceId, postId)` | `SourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `SourceProcessedPostModel`, with every tag, the verdict's reason and confidence and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`SourceProcessedQueryRules.PostNotFound`) |
+| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' entity type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (entity type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `GetSourceProcessedPostAsync(sourceId, postId)` | `SourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `SourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`SourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(containerId, postId)` | `PostRevisionModel` newest first: `revision`, `at`, `changed`; empty for a post from before `006` | `NotFound` post in the container |
 
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
@@ -622,8 +622,8 @@ the standard `data` envelope.
 | `POST /api/sources/{id}/processed/query` | `posts:read` and container read | `SourceProcessedQuery`, the same body without the post ID. `SourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 
 The general filter set (`SourcePostQuerySelection`, `SourceProcessedQuerySelection`) is one set for every source and
-both tabs. Source- or domain-specific filters (rooms, price, event timing, verdict, extraction) belong to a product's
-thin wrapper, not SCFD.
+both tabs. Source- or domain-specific filters (rooms, price, event timing, extraction) belong to a product's thin
+wrapper, not SCFD. No relevance filter exists: relevance is a subscriber's call from the tags (§ Source host).
 
 - `search` (200 characters at most) finds text in the title (the link when untitled) or the post text, case-insensitively.
 - `filters` maps a key to a list: values in one key are any-of, keys combine with AND; an empty list or a missing key
@@ -694,18 +694,26 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   `schemaOrg.afisha.applicationDeadlineEvidence.date`. The namespaces stay as recorded, with participation evidence;
   missing eligibility, fees or routes are unknown. Afisha/ANONS articles without an event announcement stay raw posts
   outside this stream.
-- `classification` `{ classifier, verdict, confidence, reason, kind }` and the top-level `kind` come from the
-  `post-tags` pass when tagging is on and a wanted pair is set: the verdict for the pairs, `kind` the `extract-event`
-  format or the entity type (S16, `../development/post-tags.md` § Classification); both stay null otherwise. Filter
-  `ocharo-relevance-v1` passes what `ocharo-fashion-v1` passes plus a `relevant` verdict at 0.5 or above on an event
-  tagged under `style-fashion`; no subscription uses it until the selector (S09).
+- No relevance verdict (decided 2026-11-30): neither `wow2.post.v1` nor `wow2.event.v1` carries `classification`, and
+  no read or filter key exposes one. Whether a post is relevant depends on the tags and filters each subscriber uses and
+  changes with them, so it is the subscriber's call (`../development/post-tags.md` § No relevance verdict); migration
+  `037-drop-post-verdict` removed the stored ones.
+- The top-level `kind` is the event kind: the `format` of a done `extract-event` answer about the post's tagged title and
+  text (`runway`, `trade-fair`, `exhibition`, …), null without one or when the answer was unsure. Its home is the
+  envelope's own `PostEnvelope.EventKind` (`eventKind` on `wow2.post.v1`, omitted when null), which the extraction
+  overlay writes on every resolve; it used to ride as `classification.kind`, which also fell back to the tags' entity
+  type, so a tags-only revision now reads `kind: null` where it read `event` (golden `11`, `12`). The wire name and
+  place of `kind` are unchanged; Events maps an unknown or null kind to its own default.
+- Filter `ocharo-relevance-v1` passes what `ocharo-fashion-v1` passes plus a post the model tagged `type:event` and
+  `domain:style-fashion`, both tier `SmallModel` with a score of 0.5 or above: the posts the retired verdict passed for
+  Ocharo's pair. The key stays, since stored subscriptions name it; no subscription uses it until the selector (S09).
 - `titles` `[{ text, language: "en", machine: true }]` follows `title` (additive to `wow2.event.v1`): SCFD's English title
   for the post, from the `title_en` of the newest done `post-tags` answer (`extras.postTags.titleEn`, trimmed). It is
   absent, never `null` or `[]`, for a post with no answer or an answer without one, so such a post keeps its earlier
   bytes. `title` stays the source's verbatim text in the post's `language`; `machine: true` marks a model's translation,
   which a consumer shows for an `en` reader or as a fallback and never as the source title. It can repeat `title` for a
   post already in English. A revision carries the title of the answer in force when it was written: the revision that
-  writes the tags carries it with `classification`, later captures keep it until a new answer replaces it, and a
+  writes the tags carries it, later captures keep it until a new answer replaces it, and a
   revision before any answer has none (golden `12-english-title.json`; `11-estimated.json` carries it from its tagged
   revisions on).
 - The host writes nothing to Events or Desk and promotes no candidate; Events pulls and classifies (events-integration #53).
@@ -733,7 +741,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 - `AddScfdListingSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
   and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
-  `tags`, `classification`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
+  `tags`, `eventKind`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
   a changed title, text, price, date, media or state still is (`IDeliveryPostFilter.IgnoresTagOnlyChange`).
 - A marketplace profile (`MarketplaceProfiles`) names a consumer's tenant, private container, saved searches, cadence,
   run budget and key name. Setup applies it idempotently, like Ocharo's, through the `marketplace setup|status` verb

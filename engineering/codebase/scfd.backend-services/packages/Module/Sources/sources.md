@@ -41,7 +41,7 @@ implementation. Source groups and display names are the registry's (`Registratio
 - Processed (`ModuleSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
   `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
   newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
-  `extract-listing` row of the tagged type about the same hash; the verdict is `base.classification`. Filters and the
+  `extract-listing` row of the tagged type about the same hash; no relevance verdict is read or shown. Filters and the
   `(first_seen_at, id)` cursor follow `SourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
   and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name
   (subject `scfd:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.

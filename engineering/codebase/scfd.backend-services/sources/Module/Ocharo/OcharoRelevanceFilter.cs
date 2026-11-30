@@ -5,23 +5,27 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>Selects what <see cref="OcharoFashionFilter"/> selects, plus the posts the AI tags call relevant to Ocharo:
-/// a <c>relevant</c> classification at <see cref="MinConfidence"/> or above on a post tagged an event under
-/// <c>style-fashion</c> (events-integration S16).</summary>
+/// <summary>Selects what <see cref="OcharoFashionFilter"/> selects, plus the posts the AI tags place in Ocharo's pair: an
+/// event under <c>style-fashion</c>, tagged by the model at <see cref="MinConfidence"/> or above.</summary>
 /// <remarks>
-///   - the classification comes from the <c>post-tags</c> pass, which marks a post relevant for any wanted pair; the
-///     tag check keeps another product's pair, such as Haven's <c>listing</c> + <c>real-estate</c>, out of Ocharo's feed
-///   - with tagging off no post carries a classification, so the filter selects exactly what the rules select
+///   - it reads the post's own tags: tier <see cref="ExtractionTier.SmallModel"/> <c>type:event</c> and
+///     <c>domain:style-fashion</c>, each scored at <see cref="MinConfidence"/> or above; the tags overlay writes every
+///     ancestor of a node, so a post tagged <c>style-fashion/womens-fashion</c> carries <c>domain:style-fashion</c> too
+///   - the model's confidence is the score every tag of its answer carries; a rule's tags (tier
+///     <see cref="ExtractionTier.Rules"/>) carry none and never count
+///   - another product's pair, such as Haven's <c>listing</c> + <c>real-estate</c>, stays out of Ocharo's feed
+///   - with tagging off no post carries a model tag, so the filter selects exactly what the rules select
+///   - the key stays <see cref="FilterKey"/>, which stored subscriptions reference
 /// </remarks>
 public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
 {
     /// <summary>The stable subscription filter key.</summary>
     public const string FilterKey = "ocharo-relevance-v1";
 
-    /// <summary>The lowest confidence of a relevant verdict the filter accepts.</summary>
+    /// <summary>The lowest score of the model's tags the filter accepts.</summary>
     public const double MinConfidence = 0.5;
 
-    /// <summary>Gets Ocharo's wanted pair: an event under <c>style-fashion</c>.</summary>
+    /// <summary>Gets Ocharo's pair: an event under <c>style-fashion</c>.</summary>
     public static PostExtractionWant Wanted { get; } = new() { EntityType = "event", Domain = "style-fashion" };
 
     private readonly OcharoFashionFilter rules = new();
@@ -30,15 +34,14 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool Matches(PostEnvelope envelope) => rules.Matches(envelope) || Relevant(envelope);
+    public bool Matches(PostEnvelope envelope) => rules.Matches(envelope) || InPair(envelope);
 
-    /// <summary>Whether the post's classification is relevant at <see cref="MinConfidence"/> or above and its AI tags name
-    /// Ocharo's pair.</summary>
-    internal static bool Relevant(PostEnvelope envelope) =>
-        envelope.Classification is { Verdict: ClassificationVerdict.Relevant, Confidence: >= MinConfidence }
-        && HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.EntityType)
+    /// <summary>Whether the model tagged the post an event under <c>style-fashion</c> at <see cref="MinConfidence"/> or
+    /// above.</summary>
+    internal static bool InPair(PostEnvelope envelope) =>
+        HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.EntityType)
         && HasModelTag(envelope, PostTagsConstants.DomainTagPrefix + Wanted.Domain);
 
     private static bool HasModelTag(PostEnvelope envelope, string key) =>
-        envelope.Tags.Any(tag => tag.Tier == ExtractionTier.SmallModel && tag.Tag == key);
+        envelope.Tags.Any(tag => tag.Tier == ExtractionTier.SmallModel && tag.Tag == key && tag.Score >= MinConfidence);
 }

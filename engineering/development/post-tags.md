@@ -1,8 +1,9 @@
 # Post tags (Layer 1)
 
 The `post-tags` pass tags every post revision whose title or text changed: entity type, IAB domain and subdomain, open
-English topics, and routing fields. Done tags, with the relevance verdict they give, become a new post revision that
-subscriptions receive as `post.changed`.
+English topics, and routing fields. Done tags become a new post revision that subscriptions receive as `post.changed`.
+Whether a post is relevant is each subscriber's call from the tags and its own filters; SCFD stores and delivers no
+relevance verdict (§ No relevance verdict).
 Design: wow-two-ws `ideas/scfd-entity-model.md` #4, #6, #9 and build plan step A; fields: `ideas/scfd-ai-layers.md` #6.
 Code: `packages/Module/Tagging/` (lead doc `tagging.md`).
 
@@ -36,8 +37,8 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   type, and each node exists and is active in the taxonomy. A post that fails any part, a post of any other section and a
   post with one plain source among its suppliers keep the model path above, untouched.
 - What the post write does instead: it stores those tags in the same write (tier `Rules`, version `Rule`, no `titleEn`,
-  `timeframe` `evergreen`, classifier `rule:section-implied@1`, no model, no inference row) and queues no `post-tags` call.
-  There is no extra revision and no `post.changed`: `post.new` already carries the tags and the verdict. A later
+  `timeframe` `evergreen`, no model, no inference row) and queues no `post-tags` call.
+  There is no extra revision and no `post.changed`: `post.new` already carries the tags. A later
   content change writes them again for the new text.
 - It needs `Tags:Enabled`; with tagging off nothing is written. The source's mode does not gate the tags, only the
   extraction that follows (`extraction.md` § When it runs).
@@ -50,7 +51,7 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   but not in its answers, entity types or domains.
 - A selector subscription's tag clauses read `SmallModel` and `Rules` tags alike (`SelectorRules.IsAnswerTag`;
   `subscription-selectors.md`), so a rule-tagged ad is judged, not pending: `entityTypes: [listing]` matches it. The
-  wanted-pair classification and the post's `tags` on `wow2.post.v1` carry them too.
+  post's `tags` on `wow2.post.v1` carry them too.
 
 ## Register the prompt
 
@@ -127,30 +128,21 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 - Eval subjects: `scfd:post:{id}@{revision}` resolves to the same variables for the AI eval bench, for `post-tags` and
   both extraction use cases (`ai-operations.md` § Evals from stored posts).
 
-## Classification (S16)
+## No relevance verdict
 
-The same resolve that writes the tags writes the post's `classification`: one revision, one `post.changed`. It judges
-the tags against the wanted pairs: `Scfd:Processing:Extraction:Wanted` (`extraction.md`) plus the
-(entity type × domain) pairs of each active selector subscription, its required entity types, or both when it names none,
-crossed with its domain includes (`subscription-selectors.md` § What the selector needs); with no pair, or no done
-answer, the post keeps exactly its readers' envelope.
+Decided 2026-11-30: SCFD writes no relevance verdict. Whether a post is relevant depends on the tags and filters each
+subscriber uses and changes with them, so it is the subscriber's call, made when it reads. The post-tags pass writes the
+tags and nothing that judges them; `wow2.post.v1` and `wow2.event.v1` carry no `classification`, and the processed views
+show the tags alone. Migration `037-drop-post-verdict` removed the stored verdicts.
 
-| Tags | `verdict` | `reason` |
-|---|---|---|
-| entity type `unsure` | `uncertain` | `entity type unsure` |
-| the entity type and a node at or under a wanted pair | `relevant` | `{entityType} under {domain}` |
-| entity type `none` | `irrelevant` | `entity type none` |
-| an event or listing with no known node (the pick was unsure or unknown) | `uncertain` | `primary domain unsure` |
-| known nodes off every pair | `irrelevant` | `off every wanted pair` |
-
-- `classifier` `model:{provider}/{model}@post-tags:{promptVersion}`; `confidence` is the answer's.
-- `kind` is the `format` of a done `extract-event` answer about the same title and text (`runway`, `trade-fair`, …), else
-  the entity type; an unsure entity type names none. An extraction answer that changes the kind raises its own revision.
-- `wow2.event.v1` carries it as `classification` and top-level `kind`; Events' `payload` classifier reads it.
-- The verdict is a field of the post, not a delivery gate: a selector subscription (`subscription-selectors.md`) decides
-  delivery from the tags themselves (`type:`, `domain:`, `topic:`, `timeframe:`), and a post it cannot judge yet is pending.
-  The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once Ocharo's cutover to its selector is
-  done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for `ocharo-fashion-v1`;
-  `ocharo-relevance-v1` is registered but has no subscription.
-- Tagging off (the default) writes no tags, so no verdict, and a selector subscription holds every post pending.
-  Turning tagging off later stops new verdicts; a post keeps its last one, like its tags, until a new answer replaces it.
+- A selector subscription (`subscription-selectors.md`) decides delivery from the tags themselves (`type:`, `domain:`,
+  `topic:`, `timeframe:`), and a post it cannot judge yet is pending.
+- A registered filter that wants the AI's view reads the tags too: `ocharo-relevance-v1` passes what `ocharo-fashion-v1`
+  passes plus a post the model tagged `type:event` and `domain:style-fashion` with a score of 0.5 or above, the same posts
+  the retired verdict let through. The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once
+  Ocharo's cutover to its selector is done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for
+  `ocharo-fashion-v1`; `ocharo-relevance-v1` is registered but has no subscription.
+- The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `format` of a done `extract-event` answer
+  about the same title and text, written as the post's `eventKind` and carried as `wow2.event.v1`'s top-level `kind`
+  (`extraction.md`). An extraction answer that changes it raises its own revision.
+- Tagging off (the default) writes no tags, and a selector subscription holds every post pending.

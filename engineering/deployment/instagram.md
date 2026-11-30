@@ -133,7 +133,7 @@ Current ownership and remaining acceptance (2026-11-18):
 | Recent-post budget and private image copies | Instagram chat | Complete locally: saved one-post budget, sixteen real private images, authenticated carousel rendering and anonymous-access rejection. |
 | Test connection | Instagram chat | Renewed and verified locally; both publishers passed a one-post capture without duplicates. Renew the test grant again when it expires. |
 | Capture scheduling controls | Shared SCFD pipeline lane | Expose Capture and its cadence through generic stage configuration, then prove a scheduled capture. |
-| Broad subscription and filtered delivery | Ocharo lane | `S09`, then `S14`–`S17`: one feed across publishers, AI extraction/relevance, accepted/rejected/unresolved delivery through Events/Desk. |
+| Broad subscription and filtered delivery | Ocharo lane | `S09`, then `S14`–`S17`: one feed across publishers, AI tags and extraction, accepted/rejected/unresolved delivery through Events/Desk. |
 | DevQA acceptance | Instagram chat after shared delivery | Configure test Meta and Files connections on `harvest-dev`; prove scheduled collection, durable images, deduplication and filtered delivery. No test secrets in production. |
 | Resumable history | Deferred shared feed work | Admin-selected boundary, default three months on enablement, no history-duration cap; external background prioritization. |
 
@@ -160,7 +160,7 @@ through ordinary pipeline updates.
 The shared Ocharo work precedes further Instagram acceptance:
 
 1. Finish the subscription scope spanning pipelines (`S09` in the [backlog](../planning/backlog.md)).
-2. Connect AI extraction/relevance results to filtered consumer delivery (`S14`–`S17`). Capture currently emits
+2. Connect AI tags and extraction results to filtered consumer delivery (`S14`–`S17`). Capture currently emits
    delivery before AI, while processing results remain separate; stored results alone do not complete this flow.
 3. Verify accepted, rejected and unresolved cases through Events/Desk, including repeat delivery and restart.
 

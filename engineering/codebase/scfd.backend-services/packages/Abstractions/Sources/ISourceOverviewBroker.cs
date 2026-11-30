@@ -38,7 +38,7 @@ public interface ISourceOverviewBroker
     Task<Result<SourcePostPage>> QuerySourcePostsAsync(Guid sourceId, SourcePostQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>Lists one page of the source's posts the AI passes processed — every surviving post with a
-    /// completed <c>post-tags</c> answer — with its tags, verdict and extraction summary, newest first seen first.</summary>
+    /// completed <c>post-tags</c> answer — with its tags and extraction summary, newest first seen first.</summary>
     /// <param name="sourceId">The source.</param>
     /// <param name="query">The filters, page size and cursor (<see cref="SourceProcessedQueryRules"/>).</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>

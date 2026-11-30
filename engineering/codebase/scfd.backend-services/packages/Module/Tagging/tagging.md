@@ -23,8 +23,8 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
 - Section-implied tags: when every source supplying the title and text comes from a section that declares
   `SourceSectionDefinition.ImpliedTags` (OLX apartments, houses and daily rent, and the Joymee and BirBir apartment rentals), the post's resolve writes the rule tags in
   the same write (`ModulePostBroker.WriteImpliedTagsAsync` over `ImpliedTagResolver`): a `scfd.post_tags` row with
-  `prompt_hash` `rule:section-implied@1`, no model and no inference, read back as tier `Rules`, version `Rule`, classifier
-  `rule:section-implied@1` (`StoredPostTags.Rule`), and queues no `post-tags` call. No extra revision. A worker that claims a
+  `prompt_hash` `rule:section-implied@1`, no model and no inference, read back as tier `Rules`, version `Rule`
+  (`StoredPostTags.Rule`), and queues no `post-tags` call. No extra revision. A worker that claims a
   `post-tags` row for such a post (a backfill) writes them and drops the row (`ApplyImpliedTagsAsync`); an explicit row still
   calls the model, whose done answer replaces the rule row. `CountAsync` (`report`) counts model rows only. A selector reads the
   rule tags as it reads the model's (`SelectorRules.IsAnswerTag`: tier `SmallModel` or `Rules`).
@@ -45,9 +45,8 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
   `type:{entityType}` (none for `unsure`), `domain:{node}` plus each ancestor, `topic:{slug}`, version
   `post-tags@{promptVersion}`, score = confidence — and `extras.postTags.titleEn`. Mapped tags keep their own tiers.
   A changed `base` raises the revision and appends `post.changed`; identical tags write nothing.
-- Classification: the same overlay writes `PostTagsClassification`'s verdict for the wanted pairs (the PostExtraction
-  lane's demand): `relevant` on a matching pair, `irrelevant` for `none` or nodes off every pair, `uncertain` for an
-  unsure entity type or no known node; classifier `model:{model}@post-tags:{version}`, the answer's confidence, `kind`
-  the `extract-event` format about the same content, else the entity type. No pair or no answer: no classification.
+- No verdict: the overlay writes the tags and nothing that judges them. Relevance is each subscriber's call from the
+  tags (`engineering/development/post-tags.md` § No relevance verdict); the event kind is the PostExtraction lane's
+  overlay (`PostEnvelope.EventKind`).
 - Comparison: this lane compares nothing with a delivery filter; the Delivery lane's `subscriptions diff` does
   (`ISubscriptionOperationsBroker.DiffAsync`, `engineering/development/subscription-selectors.md` § Diff).

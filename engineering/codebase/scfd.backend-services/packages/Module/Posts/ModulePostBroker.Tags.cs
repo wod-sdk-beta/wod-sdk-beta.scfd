@@ -32,7 +32,7 @@ internal sealed partial class ModulePostBroker
     /// <remarks>
     ///   - the answer is keyed by <c>(post_id, content_hash)</c>; a failed or unavailable answer never replaces a done one
     ///   - the write-back keeps the title and text, so its content hash already has a done answer and queues nothing
-    ///   - the same resolve writes the classification the tags give (<see cref="PostTagsClassification"/>): one revision
+    ///   - the same resolve writes the event kind of a done <c>extract-event</c> answer about the same content: one revision
     ///   - identical tags leave <c>base</c> unchanged: no revision and no event
     ///   - a done answer clears the queue row for its hash; any other outcome sets the row's retry time and error
     ///   - a done answer about the current content queues the extraction its demand wants (<see cref="QueueExtractionAsync"/>)

@@ -23,9 +23,13 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   payload, revision + 1. `09-deadline` is a Craftfair-shaped call whose `deadlines` lists its closed application
   deadline. `10-unmatched` is a delivered post whose next revision the filter rejects: `post.new`, then
   `post.unmatched` at revision 2 carrying that revision. `11-estimated` is an undated show through the AI passes,
-  answered by the scripted caller: `post.new` without `starts`, the tags' revision with a `relevant` classification
-  (kind `event`), the `extract-event` revision with `starts.certainty=estimated` at month precision (kind `runway`), and
-  a later capture stating the day as `starts.certainty=stated`. Every `starts` and `ends` carries `certainty` since S17.
+  answered by the scripted caller: `post.new` without `starts`, the tags' revision (no `kind` yet), the `extract-event`
+  revision with `starts.certainty=estimated` at month precision (kind `runway`, the answer's format), and a later
+  capture stating the day as `starts.certainty=stated`. Every `starts` and `ends` carries `certainty` since S17.
+- `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice; case
+  11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
+  left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the entity type
+  (`11`, `12`). Events reads the record's own `kind` and its filter, never a verdict.
 - `13-image-copied` is a `post.new` whose post carries two images, the first already copied into Files: `media[0].fileRef` is
   the copy's file id and `media[1].fileRef` stays `null`; each `url` stays the source link. Every other page's media shows
   `fileRef: null`, since no copy exists for it.

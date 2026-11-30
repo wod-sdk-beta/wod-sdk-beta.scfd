@@ -36,7 +36,7 @@
 - a stored event projection that carries the `mapping` stamp renders again through the current `EventSchemaMapper`, so
   every revision reads with camelCase string enums; a reader's own projection, without the stamp, is sent as stored
 - a filter whose `IDeliveryPostFilter.IgnoresTagOnlyChange` is true (`marketplace-listing-v1`) goes without the `post.changed` of a
-  revision that differs from the subscription's newest received snapshot only in `tags`, `classification`, `extras.postTags`
+  revision that differs from the subscription's newest received snapshot only in `tags`, `eventKind`, `extras.postTags`
   and `extras.listingAi` (`TagOnlyChange`): whatever wrote the tags, the post's revision rises and nothing is delivered. A
   changed title, text, price, date, media or state still is; selector subscriptions and other filters are untouched
 - a done `extract-listing` answer is delivered as `post.extracted` (`DeliveryEventWriter.AppendExtractedAsync`), written by the

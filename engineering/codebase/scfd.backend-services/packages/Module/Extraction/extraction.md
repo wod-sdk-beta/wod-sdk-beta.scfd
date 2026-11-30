@@ -21,9 +21,8 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 - `EventSchemaMapper.Map(envelope)` exposes that event mapping for a subscription's schema selection
 - the mapping fills `organizer` only from a declared organizer (`FieldSources.organizer`), never from a byline or
   publisher; it carries `postedAt` and a `mapping` stamp `{ schema, norm, rules, parser }`
-- `classification` `{ classifier, verdict: relevant | irrelevant | uncertain, confidence, reason, kind }` and the
-  top-level `kind` come from `PostEnvelope.Classification`, which the `post-tags` pass writes (S16); both stay null
-  while it does not
+- the top-level `kind` is `PostEnvelope.EventKind`, the format of a done `extract-event` answer, null without one; the
+  payload carries no relevance verdict (`engineering/development/post-tags.md` § No relevance verdict)
 - `starts` and `ends` carry `certainty`: `stated`, or `estimated` for a date the extraction pass estimated (S17)
 - `titles` lists the English title the post-tags pass wrote (`Extras.postTags.titleEn`) as
   `{ text, language: "en", machine: true }` right after `title`; the property is absent when the post has none

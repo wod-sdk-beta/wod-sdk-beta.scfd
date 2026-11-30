@@ -7,8 +7,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The estimated dates an <c>extract-event</c> answer writes onto an undated post, and how the wire and the
-/// prompts read them.</summary>
+/// <summary>The event kind and the estimated dates an <c>extract-event</c> answer writes onto a post, and how the wire and
+/// the prompts read them.</summary>
 public sealed class PostExtractionOverlayTests
 {
     private const string Occurrence = """{"starts":"2026-12","ends":"2027-01","precision":"month","certainty":"estimated","evidence":"in December"}""";
@@ -39,7 +39,7 @@ public sealed class PostExtractionOverlayTests
         var stated = new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day };
         var post = Envelope() with { Dates = [stated] };
 
-        PostExtractionOverlay.Apply(post, Stored()).Should().BeSameAs(post, "a stated start always wins");
+        PostExtractionOverlay.Apply(post, Stored()).Should().Be(post with { EventKind = "runway" }, "a stated start always wins");
         EventSchemaMapper.Map(post)!.Value.GetProperty("starts").GetProperty("certainty").GetString().Should().Be("stated");
 
         var end = new PostDate { Role = DateRole.End, Value = "2027-01-05", Precision = DatePrecision.Day };
@@ -50,14 +50,42 @@ public sealed class PostExtractionOverlayTests
     }
 
     [Fact]
-    public void Apply_ShouldDoNothing_WithoutAnOccurrence()
+    public void Apply_ShouldWriteOnlyTheEventKind_WithoutAnOccurrence()
     {
         var post = Envelope();
 
         PostExtractionOverlay.Apply(post, null).Should().BeSameAs(post);
-        PostExtractionOverlay.Apply(post, StoredEventExtraction.Read(true, "runway", null)).Should().BeSameAs(post);
+        PostExtractionOverlay.Apply(post, StoredEventExtraction.Read(true, "runway", null)).Should().Be(post with { EventKind = "runway" });
+        PostExtractionOverlay.Apply(post, StoredEventExtraction.Read(true, null, null)).Should().BeSameAs(post);
         StoredEventExtraction.Read(false, "runway", Occurrence).Should().BeNull();
         StoredEventExtraction.Read(true, "runway", "{\"broken\":1}")!.First.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("runway", "runway")]
+    [InlineData("trade-fair", "trade-fair")]
+    [InlineData("unsure", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Apply_ShouldTakeTheFormatAsTheEventKind_AndTheWireItsKind(string? format, string? kind)
+    {
+        var applied = PostExtractionOverlay.Apply(Envelope(), StoredEventExtraction.Read(true, format, Occurrence));
+
+        applied.EventKind.Should().Be(kind, "an unsure or missing format names no kind");
+        var wire = EventSchemaMapper.Map(applied)!.Value;
+        wire.GetProperty("kind").ValueKind.Should().Be(kind is null ? JsonValueKind.Null : JsonValueKind.String);
+        if (kind is not null)
+            wire.GetProperty("kind").GetString().Should().Be(kind);
+        wire.TryGetProperty("classification", out _).Should().BeFalse("relevance is each subscriber's call");
+    }
+
+    [Fact]
+    public void EventKind_ShouldBeOmittedFromTheStoredEnvelope_WhenNone()
+    {
+        JsonSerializer.Serialize(Envelope(), WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+            .Should().NotContain("eventKind", "posts without an event answer keep their bytes");
+        JsonSerializer.Serialize(Envelope() with { EventKind = "runway" }, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+            .Should().Contain("\"eventKind\":\"runway\"");
     }
 
     [Fact]
