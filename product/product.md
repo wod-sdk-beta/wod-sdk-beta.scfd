@@ -1,6 +1,8 @@
 # SCFD
 
-*Last updated: 2026-11-12*
+*Last updated: 2026-11-30*
+
+Terms, including the three stage names: [glossary.md](glossary.md).
 
 ## Problem
 

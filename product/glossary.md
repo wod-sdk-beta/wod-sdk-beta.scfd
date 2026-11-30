@@ -1,0 +1,24 @@
+# Glossary
+
+*Last updated: 2026-11-30*
+
+One term per concept across the UI, the contracts and the docs. Terms still being settled are tracked in the active
+version doc's Terminology iteration; code renames follow the rename sweep.
+
+## Stages
+
+A source runs up to three stages, in order. The UI shows the full words; the initials are shorthand in code, logs and
+docs.
+
+| Stage | Initials | What it does | Name in code today |
+|---|---|---|---|
+| Post Preview Capture | PPC | captures what a source's list or feed shows | `Discover` |
+| Post {name pending} Capture | — | optional: opens each previewed post's own page and captures the rest | `Harvest` (details) |
+| Post Content Processing | PCP | runs the source's processor over captured content: AI tags, extracted fields, rental terms | `Process` |
+
+- A preview is partial or full, by source (developer, 2026-11-30):
+  - partial on paginated sources (OLX, Uybor, Afisha): a list card's title, price, image and the link to the post's
+    own page; the second stage completes it;
+  - full on feed sources (Instagram, Telegram): the feed item is the whole post, so the second stage has nothing to do.
+- The second stage runs only for previews that are partial, and in a later run than the preview.
+- The service is SCFD; "harvest" names neither the service nor a stage (developer, 2026-11-29).

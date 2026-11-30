@@ -6,6 +6,7 @@
 | Question about | Read |
 |---|---|
 | The capability — problem, forms, model, phases | `product/product.md` |
+| Terms: one word per concept, the three stage names | `product/glossary.md` |
 | Name and one-line description (read by consoles) | `product/product.json` |
 | State, tasks, decisions | `product/context.md` |
 | Feature list + state | `engineering/planning/backlog.md` § Features |
