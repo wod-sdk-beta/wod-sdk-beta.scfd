@@ -19,7 +19,12 @@ RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) e
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 # The Data Protection key ring of console sessions lives on the target's `keys` volume (DataProtection:KeysPath); the
 # folder exists here, owned by the app user, so a new named volume takes that owner.
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# The base is Ubuntu 26.04 (resolute), whose apt sources name Canonical's archive.ubuntu.com and security.ubuntu.com. Both
+# time out from several networks (checked 2026-11-30), which failed `apt-get update`, so apt reads the kernel.org mirror
+# instead; it still verifies every package against the Ubuntu archive key in the image. Same step as the main Dockerfile.
+RUN sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#https://mirrors.edge.kernel.org/ubuntu/#' \
+        /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /var/lib/harvest/keys && chown app:app /var/lib/harvest/keys && chmod 700 /var/lib/harvest/keys
 WORKDIR /app
