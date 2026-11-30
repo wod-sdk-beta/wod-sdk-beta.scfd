@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -26,7 +27,8 @@ internal sealed class SubscriptionOperationsBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
     IEnumerable<IDeliveryPostFilter> filters,
-    ListingFieldMaps listingMaps) : ISubscriptionOperationsBroker
+    ListingFieldMaps listingMaps,
+    ILogger<SubscriptionOperationsBroker> logger) : ISubscriptionOperationsBroker
 {
     private const int DefaultDiffDays = 7;
     private const int MaxDiffItems = 1_000;
@@ -36,7 +38,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "operations", RulesVersion = "operations" } };
 
-    private readonly DeliveryPostFilters postFilters = new(filters);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
 
     /// <inheritdoc />
     public async Task<Result<SelectorDiffModel>> DiffAsync(SelectorDiffRequest request, CancellationToken cancellationToken = default)

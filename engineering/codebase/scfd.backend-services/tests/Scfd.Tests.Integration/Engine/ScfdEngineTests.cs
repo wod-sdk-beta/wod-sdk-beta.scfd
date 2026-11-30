@@ -233,6 +233,8 @@ public sealed class ScfdEngineTests
 
         operations.Select(step => step.Key).Should().Equal("load-capture", "deserialize-capture");
         operations.Select(step => step.Result!.Status).Should().Equal("completed", "failed");
+        (await host.ScalarAsync<string>("SELECT last_error FROM scfd.work_item WHERE run_id=@run", ("run", run.Id)))
+            .Should().Match("The processing result could not be read (*Exception).", "the stored message names the exception's type");
     }
 
     [Fact]

@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
@@ -41,6 +42,20 @@ public sealed class ScfdEngine(
 {
     private const int MaxRateLimitResumesPerItem = 3;
 
+    /// <summary>Holds how many times an item may be claimed; an item claimed this often is failed, not claimed again.</summary>
+    /// <remarks>A claim counts when its step made a request or did not finish as a rate limit: a rate-limit resume the
+    /// host's cooldown gated before any request (<c>rate_limited</c> with no HTTP status) does not, as those resumes are
+    /// unlimited.</remarks>
+    internal const int MaxAttemptsPerItem = 5;
+
+    /// <summary>Bounds the items one claim call fails before it gives up, so the loop always ends.</summary>
+    private const int MaxFailedClaimsPerCall = 20;
+
+    private const string CandidateSavepoint = "scfd_schedule_candidate";
+
+    /// <summary>Holds how long a schedule row whose queueing threw waits before the scheduler tries it again.</summary>
+    private static readonly TimeSpan FailedScheduleRetry = PipelineConstants.MinInterval;
+
     /// <summary>Coalesces missed schedule ticks into one current execution per pipeline and work kind.</summary>
     public async Task<int> QueueDueAsync(CancellationToken cancellationToken = default)
     {
@@ -54,10 +69,10 @@ public sealed class ScfdEngine(
                 return 0;
         }
 
-        var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due)>();
+        var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>();
         await using (NpgsqlCommand query = EngineSql.Command(connection, transaction,
             $"""
-            SELECT s.id,s.pipeline_id,s.next_due_at FROM scfd.schedules s
+            SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
             JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.sources src ON src.id=p.source_id
             WHERE s.enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
               AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
@@ -72,57 +87,99 @@ public sealed class ScfdEngine(
         {
             await using NpgsqlDataReader reader = await query.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
-                candidates.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2)));
+                candidates.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                    reader.GetString(3)));
         }
 
         int queued = 0;
         var turnedOff = new HashSet<Guid>();
-        foreach ((Guid id, Guid pipelineId, DateTimeOffset? storedDue) in candidates)
+        foreach ((Guid id, Guid pipelineId, DateTimeOffset? storedDue, string kind) in candidates)
         {
             // A pipeline this tick turned off queues nothing more: its other rows were just switched off with it.
             if (turnedOff.Contains(pipelineId))
                 continue;
-            if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
-                || await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
-                continue;
 
-            ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);
-            DateTimeOffset? due;
-            DateTimeOffset? next;
+            // Each row works under its own savepoint, so a row that throws rolls back only its own writes and the tick goes on.
+            await transaction.SaveAsync(CandidateSavepoint, cancellationToken);
 
             try
             {
-                due = storedDue ?? ScheduleCalculator.Next(schedule, now, first: true);
-                next = due <= now ? ScheduleCalculator.Next(schedule, now) : due;
-            }
-            catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
-            {
-                logger.LogWarning(error, "Disabling invalid Post FollowUp Capture schedule {ScheduleId}", id);
-                await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE scfd.schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
-                continue;
-            }
-
-            var outcome = new RunPlanner.QueueOutcome();
-            if (due <= now)
-            {
-                // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
-                Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
-                    schedule.Kind, now, id, due, cancellationToken, outcome);
-                if (result is Result<Guid>.Success)
+                if (await QueueCandidateAsync(connection, transaction, id, pipelineId, storedDue, now, turnedOff, cancellationToken))
                     queued++;
+                await transaction.ReleaseAsync(CandidateSavepoint, cancellationToken);
             }
-            await EngineSql.ExecuteAsync(connection, transaction,
-                "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
-                cancellationToken, ("id", id), ("next", next), ("ran", outcome.Created), ("now", now));
-            // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
-            if (outcome.Failed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
-                turnedOff.Add(pipelineId);
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                await transaction.RollbackAsync(CandidateSavepoint, cancellationToken);
+                logger.LogWarning(error, "The {ScheduleKind} schedule {ScheduleId} could not queue its run; it is tried again after {RetryAfter}",
+                    KindName(kind), id, FailedScheduleRetry);
+                // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
+                await EngineSql.ExecuteAsync(connection, transaction,
+                    "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
+            }
         }
         await transaction.CommitAsync(cancellationToken);
 
         return queued;
     }
+
+    /// <summary>Queues one due schedule row and moves its next slot; returns whether it inserted a run.</summary>
+    private async Task<bool> QueueCandidateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid pipelineId,
+        DateTimeOffset? storedDue, DateTimeOffset now, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
+    {
+        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
+            || await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
+            return false;
+
+        ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);
+        DateTimeOffset? due;
+        DateTimeOffset? next;
+
+        try
+        {
+            due = storedDue ?? ScheduleCalculator.Next(schedule, now, first: true);
+            next = due <= now ? ScheduleCalculator.Next(schedule, now) : due;
+        }
+        catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
+        {
+            logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Kind), id);
+            await EngineSql.ExecuteAsync(connection, transaction,
+                "UPDATE scfd.schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
+            return false;
+        }
+
+        bool inserted = false;
+        var outcome = new RunPlanner.QueueOutcome();
+        if (due <= now)
+        {
+            // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
+            Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
+                schedule.Kind, now, id, due, cancellationToken, outcome);
+            inserted = result is Result<Guid>.Success;
+        }
+        await EngineSql.ExecuteAsync(connection, transaction,
+            "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
+            cancellationToken, ("id", id), ("next", next), ("ran", outcome.Created), ("now", now));
+        // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
+        if (outcome.Failed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
+            turnedOff.Add(pipelineId);
+
+        return inserted;
+    }
+
+    /// <summary>Names a schedule kind in log text: a stage by its full name, any other kind by its stored name.</summary>
+    private static string KindName(string kind)
+    {
+        foreach (WorkKind value in Enum.GetValues<WorkKind>())
+        {
+            if (SnakeCaseEnum<WorkKind>.ToText(value) == kind)
+                return RegistrationRules.ScheduleKindName(value);
+        }
+
+        return kind;
+    }
+
+    private static string KindName(WorkKind kind) => RegistrationRules.ScheduleKindName(kind);
 
     /// <summary>Executes one due item, or returns false when no host lane can currently work. It claims from the shared pool, then
     /// from the parallel pool, and runs the claim here; the worker claims each pool itself and runs the claims as tasks.</summary>
@@ -254,8 +311,14 @@ public sealed class ScfdEngine(
         }
         catch (Exception error)
         {
-            logger.LogWarning("Saved capture processing failed in run {RunId} with {ErrorType}", claim.Item.RunId, error.GetType().Name);
-            processed = new(new StepResult { Outcome = FetchOutcome.UnexpectedContent, Message = "The processing result could not be read." },
+            logger.LogWarning(error, "Saved capture processing failed for work item {WorkItemId} in run {RunId}",
+                claim.Item.WorkItemId, claim.Item.RunId);
+            // The stored message names the exception's type only: its text may quote the post.
+            processed = new(new StepResult
+                {
+                    Outcome = FetchOutcome.UnexpectedContent,
+                    Message = $"The processing result could not be read ({error.GetType().Name}).",
+                },
                 Retryable: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.RequiresAi is not true);
         }
 
@@ -281,6 +344,22 @@ public sealed class ScfdEngine(
             return await CompleteAsync(claim, result, readings, processingOutput, httpStatus, trace, index, ct, retryProcessing,
                 resumableCapture);
         }
+        catch (StoreRefusalException refusal) when (!ct.IsCancellationRequested)
+        {
+            // The refused completion rolled back. A fresh, owner-fenced completion fails the item with the store's message and
+            // finishes the run as usual, rather than leaving the claim running until its lease expires.
+            logger.LogWarning(refusal, "The post store refused a result of work item {WorkItemId} in run {RunId}",
+                claim.Item.WorkItemId, claim.Item.RunId);
+            if (index is int refusedOperation)
+                trace.End(refusedOperation, new("failed", Message: refusal.Message));
+            StepResult refused = result with
+            {
+                Outcome = FetchOutcome.UnexpectedContent, Message = refusal.Message, Challenge = null, Captures = [], Next = [],
+                Links = [], EnumerationComplete = false, CompletionReason = null, RetryAfter = null,
+            };
+
+            return await CompleteAsync(claim, refused, [], null, httpStatus, trace, null, ct, retryProcessing, resumableCapture);
+        }
         catch (Exception error) when (index.HasValue && !ct.IsCancellationRequested)
         {
             trace.End(index.Value, StepTrace.Failure(error));
@@ -293,8 +372,24 @@ public sealed class ScfdEngine(
     /// <remarks>The shared pool holds the runs that fetch one item at a time, and keeps one running item per host lane across
     /// them. The parallel pool holds the runs whose Post FollowUp Capture stage sets <c>parallel</c> above 1, and lets such a run hold as many
     /// running items as it states, on one host lane. Both pools skip locked rows and keep the host and lane pauses. An
-    /// operator-paused source holds its runs that have not started, while a run that already started finishes its work.</remarks>
+    /// operator-paused source holds its runs that have not started, while a run that already started finishes its work. An item
+    /// already claimed <see cref="MaxAttemptsPerItem"/> times, gated rate-limit resumes aside, or one whose frozen run or plan
+    /// no longer reads, is failed in the claim's own transaction instead, and the next due item is claimed.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPool pool, CancellationToken ct)
+    {
+        // An item failed here is no longer claimable, so each pass reaches the item behind it.
+        for (int failed = 0; failed < MaxFailedClaimsPerCall; failed++)
+        {
+            (WorkClaim? claim, bool failedOne) = await TryClaimAsync(pool, ct);
+            if (!failedOne)
+                return claim;
+        }
+
+        return null;
+    }
+
+    /// <summary>Claims the first due item of a pool, or fails it when it cannot run; tells which happened.</summary>
+    private async Task<(WorkClaim? Claim, bool FailedOne)> TryClaimAsync(ClaimPool pool, CancellationToken ct)
     {
         DateTimeOffset now = clock.GetUtcNow();
         string poolRule = pool == ClaimPool.Shared
@@ -314,7 +409,9 @@ public sealed class ScfdEngine(
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
             $"""
-            SELECT w.id,w.run_id,w.pipeline_id,w.container_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen
+            SELECT w.id,w.run_id,w.pipeline_id,w.container_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
+              (SELECT count(*)::int FROM scfd.step_attempts ga
+               WHERE ga.work_item_id=w.id AND ga.outcome='rate_limited' AND ga.http_status IS NULL)
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
             JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.sources s ON s.id=p.source_id
             JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
@@ -332,22 +429,54 @@ public sealed class ScfdEngine(
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
             """, ("now", now));
-        WorkClaim? claim;
+        WorkClaim? claim = null;
+        string? unrunnable = null;
+        Exception? failure = null;
+        Guid itemId;
+        Guid runId;
+        Guid pipelineId;
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct))
         {
             if (!await reader.ReadAsync(ct))
-                return null;
+                return (null, false);
 
-            FrozenRun frozen = JsonSerializer.Deserialize<FrozenRun>(reader.GetString(11), JsonOptionsConstants.Default)!;
-            var item = new StepItem
+            itemId = reader.GetGuid(0);
+            runId = reader.GetGuid(1);
+            pipelineId = reader.GetGuid(2);
+            int attempts = reader.GetInt32(9);
+            // A gated rate-limit resume made no request and is unlimited, so it does not count toward the ceiling.
+            int counted = attempts - reader.GetInt32(12);
+
+            if (counted >= MaxAttemptsPerItem)
+                unrunnable = $"The item was claimed {counted} times without finishing; it is not claimed again.";
+            else if ((failure = Read(reader.GetString(11), out FrozenRun? frozen)) is not null
+                     || frozen is not { Pipeline: not null, Source: not null })
+                unrunnable = Unreadable("The run's frozen settings", failure);
+            else if ((failure = Read(reader.GetString(10), out ResolvedPlan? plan)) is not null || plan is null)
+                unrunnable = Unreadable("The item's step plan", failure);
+            else
             {
-                WorkItemId = reader.GetGuid(0), RunId = reader.GetGuid(1), PipelineId = reader.GetGuid(2), ContainerId = reader.GetGuid(3),
-                SourceId = frozen.Source.Id, StepKey = reader.GetString(4), Lane = reader.GetString(5), HostKey = reader.GetString(6),
-                Target = reader.GetString(7), Payload = reader.IsDBNull(8) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(8)),
-                Attempt = reader.GetInt32(9),
-            };
-            ResolvedPlan plan = JsonSerializer.Deserialize<ResolvedPlan>(reader.GetString(10), JsonOptionsConstants.Default)!;
-            claim = new WorkClaim(item, frozen, plan, Guid.NewGuid().ToString("N"));
+                var item = new StepItem
+                {
+                    WorkItemId = itemId, RunId = runId, PipelineId = pipelineId, ContainerId = reader.GetGuid(3),
+                    SourceId = frozen.Source.Id, StepKey = reader.GetString(4), Lane = reader.GetString(5), HostKey = reader.GetString(6),
+                    Target = reader.GetString(7), Payload = reader.IsDBNull(8) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(8)),
+                    Attempt = attempts,
+                };
+                claim = new WorkClaim(item, frozen, plan, Guid.NewGuid().ToString("N"));
+            }
+        }
+
+        if (claim is null)
+        {
+            string? verdict = await FailUnrunnableAsync(connection, transaction, itemId, runId, unrunnable!, now, ct);
+            await transaction.CommitAsync(ct);
+            logger.LogWarning(failure, "Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}", itemId, runId, unrunnable);
+            // After the commit, as a run's own completion does; a throw is logged by the worker and the next failed run checks again.
+            if (verdict == "failed")
+                await autoOff.AfterFailedRunAsync(pipelineId, ct);
+
+            return (null, true);
         }
 
         await EngineSql.ExecuteAsync(connection, transaction,
@@ -364,7 +493,56 @@ public sealed class ScfdEngine(
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1));
         await transaction.CommitAsync(ct);
 
-        return claim;
+        return (claim, false);
+    }
+
+    /// <summary>Reads a stored JSON document, or returns why it does not read.</summary>
+    private static Exception? Read<T>(string json, out T? value) where T : class
+    {
+        try
+        {
+            value = JsonSerializer.Deserialize<T>(json, JsonOptionsConstants.Default);
+            return null;
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException)
+        {
+            value = null;
+            return error;
+        }
+    }
+
+    /// <summary>Says which stored document did not read and why, by the exception's type and JSON path only.</summary>
+    private static string Unreadable(string what, Exception? error) => error switch
+    {
+        JsonException { Path: { Length: > 0 } path } => $"{what} could not be read ({error.GetType().Name} at {path}).",
+        not null => $"{what} could not be read ({error.GetType().Name}).",
+        null => $"{what} could not be read (the document is incomplete).",
+    };
+
+    /// <summary>Fails an item that cannot run, in its claim's transaction, and finishes its run when nothing else of it is
+    /// left; returns the run's verdict when this call finished it.</summary>
+    private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid itemId,
+        Guid runId, string message, DateTimeOffset now, CancellationToken ct)
+    {
+        await EngineSql.ExecuteAsync(connection, transaction,
+            """
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+              WHERE work_item_id=@id AND finished_at IS NULL;
+            UPDATE scfd.work_item SET state='failed',outcome=NULL,last_error=@message,finished_at=@now,lease_owner=NULL,lease_until=NULL
+              WHERE id=@id;
+            UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
+            """, ct, ("id", itemId), ("run", runId), ("now", now), ("message", message));
+        await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
+            $"""
+            UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
+                WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
+              completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN 'exhausted' ELSE 'detail_failures' END),
+              started_at=coalesce(started_at,@now),finished_at=@now
+            WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
+            RETURNING {PipelineAutoOff.Verdict}
+            """, ("run", runId), ("now", now));
+
+        return await finish.ExecuteScalarAsync(ct) as string;
     }
 
     /// <returns>True only when this call wrote the run's terminal status and the run's verdict is failed.</returns>
@@ -422,7 +600,7 @@ public sealed class ScfdEngine(
                     claim.Item.RunId, capture, envelope, ct);
 
                 if (saved is Result<CaptureSaveResult>.Failure failure)
-                    throw new InvalidOperationException(failure.Error.Message);
+                    throw new StoreRefusalException(failure.Error.Message);
 
                 var captureResult = ((Result<CaptureSaveResult>.Success)saved).Value;
                 detailLink ??= captureResult.LinkId;
@@ -452,7 +630,7 @@ public sealed class ScfdEngine(
                     observation, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)
-                    throw new InvalidOperationException(failure.Error.Message);
+                    throw new StoreRefusalException(failure.Error.Message);
             }
 
         int discovered = 0;
@@ -735,4 +913,7 @@ public sealed class ScfdEngine(
     }
 
     internal sealed record WorkClaim(StepItem Item, FrozenRun Frozen, ResolvedPlan Plan, string Owner);
+
+    /// <summary>Carries the post store's refusal of a capture or an observation, with the store's own message.</summary>
+    private sealed class StoreRefusalException(string message) : Exception(message);
 }

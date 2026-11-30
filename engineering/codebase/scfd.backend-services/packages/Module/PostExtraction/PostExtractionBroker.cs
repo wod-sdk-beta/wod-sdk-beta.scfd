@@ -62,7 +62,19 @@ internal sealed class PostExtractionBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default)
+    /// <remarks>Each post is matched against the pairs wanted in its own container or in every one.</remarks>
+    public Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default) =>
+        BackfillCoreAsync(request, null, cancellationToken);
+
+    /// <summary>Backfills one container only: a selector change queues the posts of the container its subscription follows.</summary>
+    /// <param name="containerId">The container whose posts may be queued.</param>
+    /// <param name="request">Which posts.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The number of extractions queued or re-armed.</returns>
+    internal Task<Result<int>> BackfillContainerAsync(Guid containerId, PostExtractionBackfillRequest request, CancellationToken cancellationToken) =>
+        BackfillCoreAsync(request, containerId, cancellationToken);
+
+    private async Task<Result<int>> BackfillCoreAsync(PostExtractionBackfillRequest request, Guid? containerId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Limit is < 1 or > MaxBackfill)
@@ -72,8 +84,8 @@ internal sealed class PostExtractionBroker(
 
         var wanted = await gate.WantedAsync(cancellationToken);
 
-        return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(), request.Limit,
-            time.GetUtcNow(), cancellationToken));
+        return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, containerId, request.SinceUtc?.ToUniversalTime(),
+            request.Limit, time.GetUtcNow(), cancellationToken));
     }
 
     /// <inheritdoc />
@@ -141,9 +153,10 @@ internal sealed class PostExtractionBroker(
 
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
                 // was chosen for its use case already; it needs only tags of the use case's entity type, not the demand.
+                // Any other row needs a pair wanted in the post's own container or in every one.
                 if (subject is not { Current: true } || !subject.Allows(claim.Explicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
-                        ? PostExtractionDemand.Match(wanted, tags.EntityType, tags.Domains)
+                        ? PostExtractionDemand.Match(wanted, subject.Post.ContainerId, tags.EntityType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.EntityType)) != claim.UseCase)
                 {
                     await PostExtractionStore.DropAsync(dataSource, claim, cancellationToken);

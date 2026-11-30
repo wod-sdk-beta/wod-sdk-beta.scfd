@@ -86,8 +86,7 @@ internal static class EntityMatchLookup
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.LogWarning("Event matching advice failed for {PostId} ({ErrorType}).",
-                post.PostId, exception.GetType().Name);
+            logger.LogWarning(exception, "Event matching advice failed for {PostId}", post.PostId);
         }
 
         return null;

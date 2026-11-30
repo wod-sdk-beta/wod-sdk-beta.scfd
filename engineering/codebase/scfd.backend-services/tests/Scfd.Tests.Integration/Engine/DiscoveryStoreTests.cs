@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -55,6 +57,105 @@ public sealed class DiscoveryStoreTests
     }
 
     [Fact]
+    public async Task DiscoveryStore_ShouldBackOffAFailingDetailAndParkItAtTheEighthFailure()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        PublishCatalog(host, "2026-10-25T09:00:00Z");
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
+        host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
+
+        for (int attempt = 1; attempt < DiscoveryStore.DetailAttemptLimit; attempt++)
+        {
+            await FollowUpAsync(host, registration.PipelineId);
+            var wait = DiscoveryStore.DetailRetryAfter(attempt);
+
+            (await AttemptsAsync(host, id)).Should().Be(attempt);
+            (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
+                .Should().Be(host.Clock.GetUtcNow() + wait, "failure {0} waits {1}", attempt, wait);
+            host.Clock.Advance(wait - TimeSpan.FromSeconds(1));
+            await StartFollowUpAsync(host, registration.PipelineId);
+            (await host.DrainAsync()).Should().Be(0, "the discovery is not due before its backoff ends");
+            host.Clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        await FollowUpAsync(host, registration.PipelineId);
+
+        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit);
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("failed");
+        (await host.ScalarAsync<bool>("SELECT next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().BeTrue();
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(DiscoveryStore.DetailAttemptLimit);
+
+        host.Clock.Advance(TimeSpan.FromDays(30));
+        await StartFollowUpAsync(host, registration.PipelineId);
+
+        (await host.DrainAsync()).Should().Be(0, "no seed selects a parked discovery");
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(DiscoveryStore.DetailAttemptLimit);
+        using var scope = host.Services.CreateScope();
+        var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+        (await stages.DiscoveriesAsync(registration.PipelineId, "failed", 0, 10, CancellationToken.None))
+            .Should().ContainSingle(row => row.Id == id && row.State == "failed", "the console still lists a parked discovery");
+        (await stages.DiscoveriesAsync(registration.PipelineId, null, 0, 10, CancellationToken.None)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task DiscoveryStore_ShouldResetTheAttemptsWhenTheDetailIsCaptured()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        PublishCatalog(host, "2026-10-25T09:00:00Z");
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
+        host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
+
+        await FollowUpAsync(host, registration.PipelineId);
+        host.Clock.Advance(DiscoveryStore.DetailRetryAfter(1));
+        await FollowUpAsync(host, registration.PipelineId);
+
+        (await AttemptsAsync(host, id)).Should().Be(2);
+
+        host.Fetcher.Set(Detail, EventPage);
+        host.Clock.Advance(DiscoveryStore.DetailRetryAfter(2));
+        await FollowUpAsync(host, registration.PipelineId);
+
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("captured");
+        (await AttemptsAsync(host, id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DiscoveryStore_ShouldQueueAParkedDiscoveryAgainOnlyWhenItsListingChanges()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        PublishCatalog(host, "2026-10-25T09:00:00Z");
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
+        await host.ExecuteAsync("""
+            UPDATE scfd.discoveries SET detail_state='failed',detail_attempts=@limit,next_detail_at='infinity' WHERE id=@id
+            """, ("limit", DiscoveryStore.DetailAttemptLimit), ("id", id));
+
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+
+        (await host.ScalarAsync<bool>("SELECT detail_state='failed' AND next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id",
+            ("id", id))).Should().BeTrue("an unchanged listing stays parked");
+
+        PublishCatalog(host, "2026-10-26T09:00:00Z");
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("pending");
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
+            .Should().Be(host.Clock.GetUtcNow(), "a changed listing is due at once");
+        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit, "only a capture or a gone finding resets the count");
+
+        host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
+        await FollowUpAsync(host, registration.PipelineId);
+
+        (await host.ScalarAsync<bool>("SELECT detail_state='failed' AND next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id",
+            ("id", id))).Should().BeTrue("one more failure parks it again");
+        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit + 1);
+    }
+
+    [Fact]
     public async Task DiscoveryStore_ShouldShareOneDiscoveryAcrossTwoPipelineScopes()
     {
         await using var host = await EngineHost.StartAsync();
@@ -99,4 +200,31 @@ public sealed class DiscoveryStoreTests
 
         (await host.DrainAsync()).Should().Be(1);
     }
+
+    // Runs one Post FollowUp Capture at the clock's time, which fetches the one discovery.
+    private static async Task FollowUpAsync(EngineHost host, Guid pipelineId)
+    {
+        await StartFollowUpAsync(host, pipelineId);
+
+        (await host.DrainAsync()).Should().Be(1);
+    }
+
+    private static async Task StartFollowUpAsync(EngineHost host, Guid pipelineId)
+    {
+        using var scope = host.Services.CreateScope();
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipelineId, WorkKind.PostFollowUpCapture));
+    }
+
+    private static Task<int> AttemptsAsync(EngineHost host, Guid id) =>
+        host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries WHERE id=@id", ("id", id));
+
+    private static FetchResponse TimedOut() => new()
+    {
+        Outcome = FetchOutcome.FetchTimeout, Message = "Fixture timeout.", Usage = new() { Requests = 1 },
+    };
+
+    private const string EventPage = """
+        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+        "name":"The fixture event","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+        """;
 }

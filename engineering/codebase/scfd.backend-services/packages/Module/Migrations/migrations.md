@@ -47,6 +47,14 @@ pair; a change takes the next free number. Source readers add no schema.
   `fieldSources`), and the field name in `scfd.post_revisions.changed`. A verdict kind that was an `extract-event` format
   became the base's `eventKind`, which the code writes now; a kind copied from the entity type went with the verdict. Its
   rollback is a documented no-op: a verdict depended on the wanted pairs the host had, so nothing can restore it.
+- A post's processing passes reach `scfd.processing_results` through the post's links: `038-processing-results-link`
+  builds `scfd.ix_processing_results_link` on `link_id` concurrently (`-- @no-transaction`). Its rollback drops the index
+  and keeps the results; a rollback runs in one transaction, so it drops it plainly, not concurrently.
+- A discovery counts its failed detail fetches in a row in `scfd.discoveries.detail_attempts` (`039-discovery-attempts`;
+  existing rows start at 0). Each failure waits 5 min × 2^(n-1), capped at 24 h; the 8th parks the discovery: it stays
+  `failed` with `next_detail_at` `infinity` (the column is NOT NULL, and the console reads it), so no seed selects it until
+  a catalog shows its listing changed. A capture or a gone finding resets the count (`Engine/DiscoveryStore`). Its rollback
+  drops the column and makes a parked discovery due again, since older code never parks.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

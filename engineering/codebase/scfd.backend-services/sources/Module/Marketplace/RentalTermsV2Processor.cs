@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -57,6 +60,12 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             return await input.Trace.RunOperationAsync("call-model",
                 () => Task.FromResult(Complete(input, RentalTermsAnswer.Empty, truncated: false, run: null)),
                 _ => new("skipped", Input: 0, Message: "No saved description to process."));
+
+        // A newer capture of the link whose description did not change (a price or photo edit) keeps the answer already checked
+        // against that description under the same route and prompt, so the model is not paid again for it.
+        if (await ProcessingStore.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
+            return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
+                _ => new("skipped", Input: 1, Output: 1, Message: "Reused the answer to an earlier capture with the same description."));
 
         string route = input.Model!;
         int version = input.PromptVersion!.Value;
@@ -246,6 +255,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             },
             modelRoute = input.Model,
             promptVersion = input.PromptVersion,
+            descriptionHash = DescriptionHash(input.Text ?? string.Empty),
             inputTruncated = truncated,
             fromCache = run?.FromCache ?? false,
             inferences = run?.Attempts.Select(attempt => new
@@ -258,6 +268,20 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         };
         return new(new StepResult { Outcome = FetchOutcome.Ok, Usage = Usage(run) },
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
+    }
+
+    /// <summary>Names the saved description a result answers: the lowercase hex SHA-256 of its UTF-8 text, the whole text and
+    /// not only the part sent to the model, as the evidence check reads both.</summary>
+    internal static string DescriptionHash(string description) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(description)));
+
+    // The stored payload as it was, marked as not freshly answered; the step reports no spend.
+    private static CaptureProcessResult Reused(JsonElement stored)
+    {
+        var payload = JsonNode.Parse(stored.GetRawText())!.AsObject();
+        payload["fromCache"] = true;
+
+        return new(new StepResult { Outcome = FetchOutcome.Ok, Usage = Usage(null) }, JsonSerializer.SerializeToElement(payload));
     }
 
     private static FetchUsage Usage(AiRunModel? run) => new()

@@ -4,6 +4,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -19,33 +20,54 @@ internal static class ProcessingStore
             .. (processor?.OperationKeys is { Count: > 0 } keys ? keys : ["process-capture"]),
             "save-result"];
 
+    // The current reading of each link in the pipeline's scope and the stage's filters that has no result under the stage's
+    // key, or a retryable attempt whose wait is over and that no queued, running or paused run holds.
+    private const string DueReadings = """
+        FROM scfd.post_links link
+        JOIN scfd.link_readings reading ON reading.link_id=link.id
+        JOIN scfd.posts post ON post.id=link.post_id
+        JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
+        LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
+        LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
+        WHERE link.container_id=@container AND link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
+          AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
+            SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
+            WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))
+          AND (@title::text IS NULL OR strpos(lower(COALESCE(reading.title,'')),lower(@title::text))>0)
+          AND (@since::timestamptz IS NULL OR post.published_at>=@since)
+          AND (result.capture_id IS NULL OR (result.result IS NULL AND result.next_ready_at<=@now AND NOT EXISTS (
+            SELECT 1 FROM scfd.runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
+        """;
+
+    /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now: its predicate with
+    /// <c>LIMIT 1</c>.</summary>
+    internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
+        SourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var command = EngineSql.Command(connection, transaction, $"SELECT 1 {DueReadings} LIMIT 1",
+            DueParameters(pipeline, source, stage, now));
+
+        return await command.ExecuteScalarAsync(ct) is not null;
+    }
+
+    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, SourceModel source, PipelineStageOptions stage,
+        DateTimeOffset now) =>
+    [
+        ("processor", CaptureProcessors.ResultKey(stage)), ("container", pipeline.ContainerId), ("source", source.Id),
+        ("whole", pipeline.ScopeKey == "*"), ("pipeline", pipeline.Id), ("url", pipeline.Scope.Url),
+        ("title", string.IsNullOrWhiteSpace(stage.TitleContains) ? null : stage.TitleContains.Trim()),
+        ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now),
+    ];
+
     internal static async Task SeedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
         Guid run, DateTimeOffset now, CancellationToken ct)
     {
         var stage = frozen.Stage!;
         var inputs = new List<(Guid Capture, Guid Link, string Url)>();
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
-        await using (var command = EngineSql.Command(connection, transaction, """
-            SELECT reading.capture_id,link.id,link.url
-            FROM scfd.post_links link
-            JOIN scfd.link_readings reading ON reading.link_id=link.id
-            JOIN scfd.posts post ON post.id=link.post_id
-            JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
-            LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
-            LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
-            WHERE link.container_id=@container AND link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
-              AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
-                SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
-                WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))
-              AND (@title::text IS NULL OR strpos(lower(COALESCE(reading.title,'')),lower(@title::text))>0)
-              AND (@since::timestamptz IS NULL OR post.published_at>=@since)
-              AND (result.capture_id IS NULL OR (result.result IS NULL AND result.next_ready_at<=@now AND NOT EXISTS (
-                SELECT 1 FROM scfd.runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
-            ORDER BY reading.captured_at,reading.capture_id LIMIT @batch
-            """, ("processor", processor), ("container", frozen.Pipeline.ContainerId), ("source", frozen.Source.Id),
-            ("whole", frozen.Pipeline.ScopeKey == "*"), ("pipeline", frozen.Pipeline.Id), ("url", frozen.Pipeline.Scope.Url),
-            ("title", string.IsNullOrWhiteSpace(stage.TitleContains) ? null : stage.TitleContains.Trim()),
-            ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now), ("batch", stage.BatchSize)))
+        await using (var command = EngineSql.Command(connection, transaction,
+            $"SELECT reading.capture_id,link.id,link.url {DueReadings} ORDER BY reading.captured_at,reading.capture_id LIMIT @batch",
+            [.. DueParameters(frozen.Pipeline, frozen.Source, stage, now), ("batch", stage.BatchSize)]))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -137,6 +159,37 @@ internal static class ProcessingStore
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetString(1)) : null;
+    }
+
+    /// <summary>Reads the done result of another capture of the same link, stored under the key the input's processor, model
+    /// route and prompt version make, whose payload carries the same <c>descriptionHash</c>; none on a host without the store.</summary>
+    /// <remarks>A processor returns it in place of a model call, and the engine saves it under the new capture as any answer.</remarks>
+    internal static async Task<JsonElement?> FindReusableAsync(IServiceProvider services, CaptureProcessInput input, string processor,
+        string descriptionHash, CancellationToken ct)
+    {
+        if (services.GetKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey) is not { } database)
+            return null;
+
+        string key = CaptureProcessors.ResultKey(new PipelineStageOptions
+        {
+            Processor = processor, Model = input.Model, PromptVersion = input.PromptVersion,
+        });
+        await using var connection = await database.OpenConnectionAsync(ct);
+        await using var command = EngineSql.Command(connection, null, """
+            SELECT result.result::text FROM scfd.captures capture
+            JOIN scfd.processing_results result ON result.capture_id=capture.id AND result.processor=@processor
+            WHERE capture.link_id=@link AND capture.id<>@capture
+              AND result.container_id=@container AND result.link_id=@link AND result.result IS NOT NULL
+              AND result.result->>'descriptionHash'=@hash
+            ORDER BY result.processed_at DESC LIMIT 1
+            """, ("processor", key), ("link", input.LinkId), ("capture", input.CaptureId), ("container", input.ContainerId),
+            ("hash", descriptionHash));
+
+        if (await command.ExecuteScalarAsync(ct) is not string stored)
+            return null;
+
+        using var document = JsonDocument.Parse(stored);
+        return document.RootElement.Clone();
     }
 
     internal static async Task<int> CompleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,

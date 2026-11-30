@@ -7,13 +7,17 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Drives Layer 2 extraction demand from the active selector subscriptions: the pairs the configured list names,
-/// plus an (entity type, domain key) pair for each domain include of each active selector.</summary>
+/// in every container, plus an (entity type, domain key) pair for each domain include of each active selector, in the
+/// container that selector's subscription follows.</summary>
 /// <remarks>
+///   - a selector's pair never reaches another container's posts: one tenant's selector buys no extraction of another
+///     tenant's posts or the pool's, unless it follows the pool
 ///   - <c>except</c> lists and topics add nothing: <see cref="PostExtractionWant"/> has no topic field, and a post under
 ///     an excepted node is still extracted, so the answer is ready the day the exception is removed
 ///   - the selectors are read at most every ten seconds; a selector change calls <see cref="Invalidate"/> so its own
 ///     extraction backfill sees the new pairs at once
-///   - the configured list keeps serving pairs no selector names, such as another product's listing pair
+///   - the configured list keeps serving pairs no selector names, such as another product's listing pair; a selector
+///     pair the list also names is the list's, wanted everywhere
 /// </remarks>
 public sealed class SelectorPostExtractionDemand(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
@@ -31,7 +35,7 @@ public sealed class SelectorPostExtractionDemand(
     {
         var selectorPairs = await SelectorPairsAsync(cancellationToken);
 
-        return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. selectorPairs]);
+        return PostExtractionDemand.Normalize([.. PostExtractionDemand.Everywhere(options.CurrentValue.Wanted), .. selectorPairs]);
     }
 
     /// <summary>Forgets the cached selector pairs, so the next call reads the active selectors again.</summary>
@@ -57,11 +61,15 @@ public sealed class SelectorPostExtractionDemand(
         }
 
         var pairs = new List<PostExtractionWant>();
-        await using (var command = dataSource.CreateCommand("SELECT selector::text FROM scfd.subscriptions WHERE kind='selector' AND state='active' ORDER BY created_at,id"))
+        await using (var command = dataSource.CreateCommand(
+                         "SELECT container_id,selector::text FROM scfd.subscriptions WHERE kind='selector' AND state='active' ORDER BY created_at,id"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                foreach (var (entityType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(0))))
-                    pairs.Add(new PostExtractionWant { EntityType = entityType, Domain = domain });
+            {
+                var containerId = reader.GetGuid(0);
+                foreach (var (entityType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(1))))
+                    pairs.Add(new PostExtractionWant { EntityType = entityType, Domain = domain, ContainerId = containerId });
+            }
         var read = (IReadOnlyList<PostExtractionWant>)[.. pairs.Distinct()];
 
         lock (gate)

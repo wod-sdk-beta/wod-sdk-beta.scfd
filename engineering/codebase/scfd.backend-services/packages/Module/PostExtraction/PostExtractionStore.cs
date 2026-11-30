@@ -64,6 +64,8 @@ internal static class PostExtractionStore
     /// <summary>Queues one use case for a post's content inside a post write's transaction, unless that content already
     /// has a done answer or a source supplying the title or text refuses the row; a waiting row takes newer content.</summary>
     /// <remarks>
+    ///   - the post must sit in <paramref name="containerId"/>, the container the caller matched the demand in
+    ///     (<c>PostExtractionDemand.Match</c>), so a pair wanted in another container never queues it
     ///   - a row nobody named needs every source in <c>auto</c> mode; an <paramref name="explicitRow"/> any mode but <c>off</c>
     ///   - <paramref name="force"/> (a re-run) queues even over a done answer and re-arms a waiting row for the same
     ///     content, unless a worker holds it
@@ -158,11 +160,14 @@ internal static class PostExtractionStore
             await EntityStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.RunId);
     }
 
-    /// <summary>Queues stored posts whose current title and text have done tags matching a wanted pair and no done answer
-    /// for that use case; a waiting row is re-armed unless a worker holds it.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset? since,
-        int limit, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Queues stored posts whose current title and text have done tags matching a pair wanted in the post's
+    /// container (or in every one) and no done answer for that use case; a waiting row is re-armed unless a worker holds it.</summary>
+    /// <remarks>A <c>containerId</c> bounds it to that container's posts, as a selector change asks; null covers every container.</remarks>
+    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, Guid? containerId,
+        DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
     {
+        if (containerId is { } only)
+            wanted = [.. wanted.Where(want => PostExtractionDemand.AppliesTo(want, only))];
         if (wanted.Count == 0)
             return 0;
 
@@ -170,14 +175,17 @@ internal static class PostExtractionStore
         string hash = PostTagsContent.SqlHash("p.base");
 
         return await PostSql.ExecuteAsync(connection, null, $"""
-            WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(entity_type,domain)),
+            WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
+                AS w(entity_type,domain,container_id)),
             due AS (
                 SELECT p.id,p.container_id,t.content_hash,'extract-' || t.entity_type AS kind FROM scfd.posts p
                 JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
+                  AND (CAST(@container AS uuid) IS NULL OR p.container_id=@container)
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   AND {PostTagsStore.AutoSql}
                   AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.entity_type=t.entity_type
+                      AND (w.container_id IS NULL OR w.container_id=p.container_id)
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
                       AND e.use_case='extract-' || t.entity_type AND e.status='done')
@@ -188,7 +196,8 @@ internal static class PostExtractionStore
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
             """, ct, ("types", wanted.Select(want => want.EntityType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("since", since), ("limit", limit), ("now", now));
+            ("containers", wanted.Select(want => want.ContainerId).ToArray()), ("container", containerId), ("since", since), ("limit", limit),
+            ("now", now));
     }
 
     /// <summary>Counts answers since a time per use case: by status and relation role, flags by field and proposed value,

@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Cronos;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -144,20 +146,22 @@ internal static partial class RegistrationRules
         return policy.MonthUsd is < 0 ? RegistrationErrors.Invalid("A monthly cap must not be negative.") : null;
     }
 
-    /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
+    /// <summary>Validates a pipeline's display name, schedules, step overrides and limits; a schedule's first slot is computed
+    /// from <c>now</c>, the system clock when null.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
-        IReadOnlySet<WorkKind>? disabledStages = null)
+        IReadOnlySet<WorkKind>? disabledStages = null, DateTimeOffset? now = null)
     {
         if (declaration.Name is { } name && NormalizeName(name, PipelineConstants.MaxNameLength).Error is { } nameError)
             return nameError;
 
-        return ValidateSchedules(declaration.Schedules, hasProcessor, disabledStages)
+        return ValidateSchedules(declaration.Schedules, hasProcessor, disabledStages, now)
             ?? ValidateStepOverrides(declaration.Steps) ?? ValidateLimits(declaration.Limits);
     }
 
-    /// <summary>Validates schedule rows: schedulable kinds, one row per kind, the spec each mode needs, a known zone.</summary>
+    /// <summary>Validates schedule rows: schedulable kinds, one row per kind, the spec each mode needs, a known zone, and a
+    /// first slot for every row that is not manual, computed from <c>now</c>, the system clock when null.</summary>
     public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules,
-        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkKind>? disabledStages = null)
+        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkKind>? disabledStages = null, DateTimeOffset? now = null)
     {
         var kinds = new HashSet<WorkKind>();
         bool scheduledCapture = false;
@@ -207,6 +211,8 @@ internal static partial class RegistrationRules
                 return RegistrationErrors.Invalid($"'{schedule.TimeZone}' is not a known time zone.");
             if (schedule.Window is { } window && window.Start == window.End)
                 return RegistrationErrors.Invalid("A schedule window must not open and close at the same time.");
+            if (ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()) is { } slotError)
+                return slotError;
 
             if (schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
             {
@@ -366,6 +372,8 @@ internal static partial class RegistrationRules
         ScheduleMode.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
         ScheduleMode.Cron when !IsCron(schedule.Cron) =>
             RegistrationErrors.Invalid("A cron schedule needs a five- or six-field cron expression."),
+        ScheduleMode.Cron when !CronExpression.TryParse(schedule.Cron!, CronFormatOf(schedule.Cron!), out _) =>
+            RegistrationErrors.Invalid($"The {ScheduleKindName(schedule.Kind)} schedule's cron expression '{schedule.Cron}' cannot be read."),
         ScheduleMode.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
         ScheduleMode.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Kind)
                                    || schedule.MaxEvery is not { } max || max < min =>
@@ -388,6 +396,40 @@ internal static partial class RegistrationRules
 
     private static bool IsCron(string? cron) =>
         cron is not null && cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6;
+
+    /// <summary>Reads a cron expression's format as the scheduler does: six fields carry seconds.</summary>
+    private static CronFormat CronFormatOf(string cron) =>
+        cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard;
+
+    /// <summary>Refuses a row that is not manual when the scheduler could compute no first slot for it, such as a cron that
+    /// never names a time inside its daily window, or a date that never occurs.</summary>
+    private static AppError? ValidateFirstSlot(ScheduleDeclaration schedule, DateTimeOffset now)
+    {
+        if (schedule.Mode == ScheduleMode.Manual)
+            return null;
+
+        // A disabled row is checked as if enabled, so enabling it later cannot leave it with no slot.
+        var model = new ScheduleModel
+        {
+            Id = Guid.Empty, Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery,
+            Cron = schedule.Cron, TimeZone = schedule.TimeZone, Window = schedule.Window, Enabled = true, Stage = schedule.Stage,
+        };
+
+        return ScheduleCalculator.Next(model, now, first: true) is null
+            ? RegistrationErrors.Invalid(schedule.Window is null
+                ? $"The {ScheduleKindName(schedule.Kind)} schedule never falls due: its cron expression '{schedule.Cron}' names no time that occurs."
+                : $"The {ScheduleKindName(schedule.Kind)} schedule never falls due: its cron expression '{schedule.Cron}' names no time inside its daily window.")
+            : null;
+    }
+
+    /// <summary>Names a schedule kind in messages and log text: a stage by its full name, any other kind in lower case.</summary>
+    internal static string ScheduleKindName(WorkKind kind) => kind switch
+    {
+        WorkKind.PostPreviewCapture => "Post Preview Capture",
+        WorkKind.PostFollowUpCapture => "Post FollowUp Capture",
+        WorkKind.PostContentProcessing => "Post Content Processing",
+        _ => kind.ToString().ToLowerInvariant(),
+    };
 
     private static string? NormalizeHost(string value)
     {

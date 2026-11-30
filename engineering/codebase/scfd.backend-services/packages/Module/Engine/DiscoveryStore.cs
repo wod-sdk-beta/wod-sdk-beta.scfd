@@ -11,6 +11,38 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
 internal static class DiscoveryStore
 {
+    /// <summary>The failed detail fetches in a row after which a discovery is parked: it keeps the state <c>failed</c>, its
+    /// next detail time becomes <c>infinity</c>, so no seed selects it, until a catalog shows its listing changed.</summary>
+    internal const int DetailAttemptLimit = 8;
+
+    /// <summary>The wait after a discovery's first failed detail fetch; each further failure doubles it.</summary>
+    internal static readonly TimeSpan FirstDetailRetry = TimeSpan.FromMinutes(5);
+
+    /// <summary>The longest wait between two detail fetches of a failing discovery.</summary>
+    internal static readonly TimeSpan MaxDetailRetry = TimeSpan.FromHours(24);
+
+    // The waits after failures 1 to DetailAttemptLimit - 1, indexed by the stored attempt count + 1 in CompleteDetailAsync;
+    // the failure after them parks the discovery. Declared after the two waits it reads, which initialize first.
+    private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(DetailRetryAfter)];
+
+    // A catalog observation that changes a saved listing's fingerprint: a new URL, a later source modification time, or
+    // other native fields. Read inside StoreListingAsync's ON CONFLICT update, where saved is the stored row.
+    private const string ListingChanged = "(saved.url<>excluded.url"
+        + " OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')"
+        + " OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields))";
+
+    /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch in a row:
+    /// <see cref="FirstDetailRetry"/> × 2^(attempt − 1), capped at <see cref="MaxDetailRetry"/>.</summary>
+    internal static TimeSpan DetailRetryAfter(int attempt)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
+        var wait = FirstDetailRetry;
+        for (int doubled = 1; doubled < attempt && wait < MaxDetailRetry; doubled++)
+            wait *= 2;
+
+        return wait < MaxDetailRetry ? wait : MaxDetailRetry;
+    }
+
     // Seeds a Post Preview Capture run's catalog pages: the cursor's unfinished pages, or the entry page when none is left. With restart, the
     // run clears every cursor row of the pipeline first and starts at the entry page, as a full or new walk does on every run.
     internal static async Task SeedCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
@@ -99,13 +131,15 @@ internal static class DiscoveryStore
     }
 
     /// <summary>Saves one listing and reports whether it is new: saved <c>pending</c> for the first time, or put back to
-    /// <c>pending</c> by a changed fingerprint. A listing already pending, captured, failed or gone and unchanged is not.</summary>
+    /// <c>pending</c> by a changed fingerprint. A listing already pending, captured, failed or gone and unchanged is not.
+    /// A parked discovery (<see cref="DetailAttemptLimit"/>) is due again only when its fingerprint changes; it keeps its
+    /// attempt count, so one more failed fetch parks it again.</summary>
     private static async Task<bool> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         StepTarget target, string address, DateTimeOffset now, CancellationToken ct)
     {
         var observation = target.Discovery;
         string externalKey = observation?.ExternalKey is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
-        await using var command = EngineSql.Command(connection, transaction, """
+        await using var command = EngineSql.Command(connection, transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
                 WHERE container_id=@container AND source_id=@source AND external_key=@external
@@ -127,15 +161,11 @@ internal static class DiscoveryStore
                         source_modified_at=GREATEST(excluded.source_modified_at,saved.source_modified_at),
                         native_fields=COALESCE(excluded.native_fields,saved.native_fields),
                         last_seen_at=excluded.last_seen_at,
-                        revision=saved.revision+CASE WHEN saved.url<>excluded.url
-                            OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')
-                            OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields)
-                            THEN 1 ELSE 0 END,
-                        detail_state=CASE WHEN saved.url<>excluded.url
-                            OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')
-                            OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields)
-                            THEN 'pending' ELSE saved.detail_state END,
-                        next_detail_at=CASE WHEN saved.detail_state IN ('captured','gone') THEN excluded.next_detail_at ELSE saved.next_detail_at END
+                        revision=saved.revision+CASE WHEN {{ListingChanged}} THEN 1 ELSE 0 END,
+                        detail_state=CASE WHEN {{ListingChanged}} THEN 'pending' ELSE saved.detail_state END,
+                        next_detail_at=CASE WHEN saved.detail_state IN ('captured','gone')
+                            OR (saved.next_detail_at='infinity' AND {{ListingChanged}})
+                            THEN excluded.next_detail_at ELSE saved.next_detail_at END
                 RETURNING id,detail_state
             ), scoped AS (
                 INSERT INTO scfd.discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
@@ -152,6 +182,8 @@ internal static class DiscoveryStore
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
+    // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come, the
+    // earliest first. A parked discovery's time is infinity, so it never comes; a failing one's moves out by its backoff.
     internal static async Task SeedDetailsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
         Guid run, string step, DateTimeOffset now, CancellationToken ct)
     {
@@ -185,7 +217,7 @@ internal static class DiscoveryStore
     }
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now: a pending or failed discovery of
-    /// the pipeline whose next detail time has come and that no queued, running or paused run holds.</summary>
+    /// the pipeline whose next detail time has come and that no queued, running or paused run holds. A parked one's never comes.</summary>
     internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         SourceModel source, DateTimeOffset now, CancellationToken ct)
     {
@@ -201,6 +233,10 @@ internal static class DiscoveryStore
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
+    /// <summary>Records a detail fetch on its discovery. A failure counts one attempt and waits <see cref="DetailRetryAfter"/>, or
+    /// longer when the host asked for <paramref name="retry"/>; the <see cref="DetailAttemptLimit"/>th failure in a row parks the
+    /// discovery. A capture or a gone finding resets the count. A listing that changed meanwhile goes back to pending, due now,
+    /// and keeps its count, since the fetch read an older revision.</summary>
     internal static Task<int> CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         FetchOutcome outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
     {
@@ -218,10 +254,17 @@ internal static class DiscoveryStore
         return EngineSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.discoveries
             SET detail_state=CASE WHEN revision=@revision THEN @state ELSE 'pending' END,
-                link_id=COALESCE(@link,link_id),next_detail_at=CASE WHEN revision=@revision THEN @next ELSE @now END,
+                link_id=COALESCE(@link,link_id),
+                detail_attempts=CASE WHEN revision<>@revision THEN detail_attempts
+                    WHEN @state='failed' THEN detail_attempts+1 ELSE 0 END,
+                next_detail_at=CASE WHEN revision<>@revision THEN @now
+                    WHEN @state<>'failed' THEN @next
+                    WHEN detail_attempts+1>=@limit THEN 'infinity'::timestamptz
+                    ELSE GREATEST(@retry::timestamptz,@now+(@retries::interval[])[detail_attempts+1]) END,
                 reserved_run_id=NULL
             WHERE id=@id AND container_id=@container AND source_id=@source AND reserved_run_id=@run
-            """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("now", now), ("revision", revision),
+            """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("retry", retry), ("now", now),
+            ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
             ("id", id), ("container", item.ContainerId), ("source", item.SourceId), ("run", item.RunId));
     }
 

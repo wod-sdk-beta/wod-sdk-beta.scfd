@@ -45,9 +45,11 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Queues Layer 2 extraction for a post's content once its tags are done: the use case of the tagged entity
-    /// type, when the demand gate wants a pair the tags match and the content has no done answer for it.</summary>
-    /// <remarks>Runs inside the write's transaction; a host without AI or demand skips it before any query. Tags an
-    /// operator asked for (<paramref name="explicitRow"/>) queue extraction under a <c>manual</c> source too.</remarks>
+    /// type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the
+    /// content has no done answer for it.</summary>
+    /// <remarks>Runs inside the write's transaction; a host without AI or demand, or a container nothing is wanted in,
+    /// skips it before any query. Tags an operator asked for (<paramref name="explicitRow"/>) queue extraction under a
+    /// <c>manual</c> source too.</remarks>
     private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, bool explicitRow = false)
     {
@@ -56,17 +58,18 @@ internal sealed partial class ModulePostBroker
 
         var wanted = await extraction.WantedAsync(ct);
 
-        if (wanted.Count == 0 || await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
+        if (!wanted.Any(want => PostExtractionDemand.AppliesTo(want, containerId))
+            || await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
             return;
 
-        if (PostExtractionDemand.Match(wanted, tags.EntityType, tags.Domains) is { } useCase)
+        if (PostExtractionDemand.Match(wanted, containerId, tags.EntityType, tags.Domains) is { } useCase)
             await PostExtractionStore.QueueAsync(connection, transaction, containerId, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow);
     }
 
     /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run: forced (a done answer is replaced)
     /// when the run asked for the tagged type's use case, or when the tags extraction reads changed and the demand wants
-    /// the pair; otherwise as after any tags.</summary>
+    /// the pair in the post's container; otherwise as after any tags.</summary>
     /// <remarks>A run over listed or all sources asks only for what the demand wants; one over named posts for any post
     /// tagged with the use case's entity type.</remarks>
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
@@ -78,7 +81,7 @@ internal sealed partial class ModulePostBroker
             return;
 
         var wanted = await extraction.WantedAsync(ct);
-        bool demanded = PostExtractionDemand.Match(wanted, tags.EntityType, tags.Domains) == useCase;
+        bool demanded = PostExtractionDemand.Match(wanted, record.ContainerId, tags.EntityType, tags.Domains) == useCase;
         var (asked, named) = await ReprocessingStore.AskedAsync(connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (named || demanded) || changed && demanded)
             await PostExtractionStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, useCase, now, ct,

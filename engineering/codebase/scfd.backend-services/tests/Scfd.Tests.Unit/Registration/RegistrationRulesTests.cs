@@ -131,6 +131,59 @@ public sealed class RegistrationRulesTests
             .Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData("61 * * * *")]
+    [InlineData("0 25 * * *")]
+    [InlineData("a b c d e")]
+    [InlineData("60 0 * * * *")]
+    public void ValidateSchedules_ShouldRefuseACronThatDoesNotParse_WhenItHasFiveOrSixFields(string cron)
+    {
+        var error = RegistrationRules.ValidateSchedules(
+            [new ScheduleDeclaration { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Cron, Cron = cron, Stage = new() }], now: Now);
+
+        (error?.Message).Should().Be($"The Post FollowUp Capture schedule's cron expression '{cron}' cannot be read.");
+    }
+
+    [Fact]
+    public void ValidateSchedules_ShouldRefuseACronWithNoSlotInsideItsWindow_EvenWhileTheRowIsDisabled()
+    {
+        var schedule = new ScheduleDeclaration
+        {
+            Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Cron, Cron = "0 3 * * *", TimeZone = "Asia/Tashkent", Stage = new(),
+            Window = new ScheduleWindow { Start = new TimeOnly(9, 0), End = new TimeOnly(17, 0) },
+        };
+        const string expected = "The Post Preview Capture schedule never falls due: its cron expression '0 3 * * *' names no time inside its daily window.";
+
+        (RegistrationRules.ValidateSchedules([schedule], now: Now)?.Message).Should().Be(expected);
+        (RegistrationRules.ValidateSchedules([schedule with { Enabled = false }], now: Now)?.Message).Should().Be(expected);
+        RegistrationRules.ValidateSchedules([schedule with { Cron = "0 10 * * *" }], now: Now).Should().BeNull();
+        RegistrationRules.ValidateSchedules([schedule with { Mode = ScheduleMode.Manual, Cron = null }], now: Now).Should().BeNull();
+    }
+
+    [Fact]
+    public void ValidateSchedules_ShouldRefuseACronWhoseDateNeverOccurs()
+    {
+        (RegistrationRules.ValidateSchedules(
+            [new ScheduleDeclaration { Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 0 30 2 *", TimeZone = "UTC" }], now: Now)?.Message)
+            .Should().Be("The refresh schedule never falls due: its cron expression '0 0 30 2 *' names no time that occurs.");
+        RegistrationRules.ValidateSchedules(
+            [new ScheduleDeclaration { Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 0 29 2 *", TimeZone = "UTC" }], now: Now)
+            .Should().BeNull("a leap day still occurs");
+    }
+
+    [Fact]
+    public void ValidatePipeline_ShouldRefuseACronWithNoSlot_AsTheDeclarationDoes()
+    {
+        var declaration = new PipelineDeclaration
+        {
+            ContainerId = Guid.NewGuid(), SourceId = Guid.NewGuid(),
+            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Cron, Cron = "0 0 31 4 *", TimeZone = "UTC" }],
+        };
+
+        (RegistrationRules.ValidatePipeline(declaration, now: Now)?.Message)
+            .Should().Be("The check schedule never falls due: its cron expression '0 0 31 4 *' names no time that occurs.");
+    }
+
     [Fact]
     public void ValidateSchedules_ShouldRefuseCatalogUrlOverrides()
     {

@@ -78,6 +78,11 @@ internal static class RunPlanner
         if (kind == WorkKind.PostFollowUpCapture && scheduleId is not null && available
             && !await DiscoveryStore.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
+        // A scheduled Post Content Processing slot with no reading to process passes the same way; a run started by hand still
+        // records no_items.
+        if (kind == WorkKind.PostContentProcessing && scheduleId is not null && available
+            && !await ProcessingStore.AnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
+            return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
 
         string? initialTarget = null;
         if (available && kind is not (WorkKind.Check or WorkKind.Refresh or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing))

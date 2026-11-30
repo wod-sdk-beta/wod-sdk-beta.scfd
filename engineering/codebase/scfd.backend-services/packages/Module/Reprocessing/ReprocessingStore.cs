@@ -99,9 +99,12 @@ internal static class ReprocessingStore
             {
                 parameters.Add(("types", wanted.Select(want => want.EntityType).ToArray()));
                 parameters.Add(("domains", wanted.Select(want => want.Domain).ToArray()));
+                parameters.Add(("containers", wanted.Select(want => want.ContainerId).ToArray()));
                 demand = """
-                    AND EXISTS(SELECT 1 FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(entity_type,domain),
+                    AND EXISTS(SELECT 1 FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
+                        AS w(entity_type,domain,container_id),
                         jsonb_array_elements(t.domains) d WHERE w.entity_type=t.entity_type
+                        AND (w.container_id IS NULL OR w.container_id=p.container_id)
                         AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                     """;
             }

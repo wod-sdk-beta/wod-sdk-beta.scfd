@@ -11,11 +11,13 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Reprocessing;
 
@@ -255,6 +257,48 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
+    public async Task Rerun_ShouldQueueASelectorPairOnlyInItsContainer_AndAConfiguredPairEverywhere()
+    {
+        var demand = new SwitchableDemand();
+        await using var host = await StartAsync(demand);
+        var tenantContainer = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration
+        {
+            Kind = ContainerKind.Private, TenantId = host.TenantId,
+        })).Id;
+        var tenantSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
+        {
+            ContainerId = tenantContainer, Family = SourceFamily.Site, Handle = "other.example", Coverage = SourceCoverage.Whole,
+            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+        })).Id;
+        var pooled = await host.SaveAsync("a", Title, Text);
+        var capture = new Capture
+        {
+            ExternalKey = "b", Url = "https://other.example/b", RequestUrl = "https://other.example/b", FinalUrl = "https://other.example/b",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = System.Text.Encoding.UTF8.GetBytes($"{Title}\n{Text}"),
+            ContentProjection = $"{Title}\n{Text}", HttpStatus = 200, ContentType = "text/html",
+        };
+        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantContainer, tenantSource, null, capture, PostStoreTests.Envelope(Title, Text)));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(TagsHost.Answer()));
+        (await host.Tags.ProcessDueAsync()).Should().Be(2);
+
+        demand.Wanted = [PostExtractionTests.Want("event", "style-fashion") with { ContainerId = tenantContainer }];
+        var selector = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+            .ValueOrThrow();
+
+        selector.Queued.Should().Be(1, "tenant A's selector pair applies only in A's container");
+        (await RunRowsAsync(host, selector.RunId!.Value, tenants.Post.Id)).Should().Be(1);
+        (await RunRowsAsync(host, selector.RunId!.Value, pooled.Post.Id)).Should().Be(0);
+
+        demand.Wanted = [PostExtractionTests.Want("event", "style-fashion")];
+        var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+            .ValueOrThrow();
+
+        configured.Queued.Should().Be(2, "a configured pair names no container and applies in every one");
+        (await RunRowsAsync(host, configured.RunId!.Value, pooled.Post.Id)).Should().Be(1);
+        (await RunRowsAsync(host, configured.RunId!.Value, tenants.Post.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Rerun_ShouldRefuseMalformedRequests_AndTaggingOff()
     {
         await using var host = await StartAsync();
@@ -363,14 +407,25 @@ public sealed class ReprocessingTests
     private static async Task<TagsHost> StartAsync(bool entities = false, params PostExtractionWant[] wanted) =>
         await StartAsync(enabled: true, entities, wanted);
 
-    private static async Task<TagsHost> StartAsync(bool enabled, bool entities = false, params PostExtractionWant[] wanted)
-    {
-        var host = await TagsHost.StartAsync(enabled, configure: services =>
+    private static async Task<TagsHost> StartAsync(bool enabled, bool entities = false, params PostExtractionWant[] wanted) =>
+        await RegisterExtractionAsync(await TagsHost.StartAsync(enabled, configure: services =>
         {
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted]);
             services.AddScfdEntities().Configure(options => options.Enabled = entities);
             services.AddScfdPostReprocessing();
-        });
+        }));
+
+    private static async Task<TagsHost> StartAsync(IPostExtractionDemand demand) =>
+        await RegisterExtractionAsync(await TagsHost.StartAsync(configure: services =>
+        {
+            services.AddSingleton(demand);
+            services.AddScfdPostExtraction();
+            services.AddScfdEntities().Configure(options => options.Enabled = false);
+            services.AddScfdPostReprocessing();
+        }));
+
+    private static async Task<TagsHost> RegisterExtractionAsync(TagsHost host)
+    {
         foreach (var useCase in PostExtractionConstants.UseCases)
         {
             (await host.Scoped.GetRequiredService<IPromptsBroker>().PutUseCaseAsync(new UseCaseModel
@@ -399,6 +454,18 @@ public sealed class ReprocessingTests
     private static IEntityBroker Entities(TagsHost host) => host.Scoped.GetRequiredService<IEntityBroker>();
 
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
+
+    private static Task<long> RunRowsAsync(TagsHost host, Guid runId, Guid postId) =>
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE run_id=@run AND post_id=@post AND kind='extract-event'",
+            ("run", runId), ("post", postId));
+
+    /// <summary>A demand whose pairs a test sets, as a selector host's would carry a container.</summary>
+    private sealed class SwitchableDemand : IPostExtractionDemand
+    {
+        internal IReadOnlyList<PostExtractionWant> Wanted { get; set; } = [];
+
+        public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Wanted);
+    }
 
     private static string Render(string template, IReadOnlyDictionary<string, string?> variables) =>
         variables.Aggregate(template, (text, variable) => text.Replace("{{" + variable.Key + "}}", variable.Value, StringComparison.Ordinal));

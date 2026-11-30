@@ -243,9 +243,10 @@ public sealed class ProcessingAdmissionTests
         failed.Output.Should().BeNull();
 
         host.Clock.Advance(TimeSpan.FromDays(1));
-        (await engine.QueueDueAsync()).Should().Be(1);
+        (await engine.QueueDueAsync()).Should().Be(0, "the capture waits for review, so a later slot for the same pin finds nothing due");
         (await host.DrainAsync()).Should().Be(0);
         processor.Calls.Should().Equal((captureId, (int?)1));
+        (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow().Single().RequiresReview.Should().BeTrue();
 
         await SetPromptAsync(services, pipeline, source, processor.Key, 2, every);
         host.Clock.Advance(every);
@@ -257,6 +258,50 @@ public sealed class ProcessingAdmissionTests
 
         history.Select(item => item.RequiresReview).Should().Equal(false, true);
         history[0].Output!.Value.GetProperty("promptVersion").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ProcessingRead_ShouldNotWaitForTheContainerLock_AndStillHideAMissingOrPurgedPost()
+    {
+        var processor = new RecordingProcessor();
+        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
+        var registration = await host.RegisterAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var broker = services.GetRequiredService<IPostProcessingBroker>();
+        var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await registry.GetSourceAsync(pipeline.SourceId)).ValueOrThrow();
+        var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
+        await SetPromptAsync(services, pipeline, source, processor.Key, 1);
+        (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        (await host.DrainAsync()).Should().Be(1);
+        var unlocked = JsonSerializer.Serialize((await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow());
+
+        // Another session holds the container's lock, as a capture, tags, extraction, merge or delivery write does.
+        await using var writer = new Npgsql.NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var write = await writer.BeginTransactionAsync();
+        await using (var hold = new Npgsql.NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(CAST(@container AS text),0))", writer, write))
+        {
+            hold.Parameters.AddWithValue("container", pipeline.ContainerId);
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var locked = await broker.ListAsync(pipeline.ContainerId, capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10));
+
+        JsonSerializer.Serialize(locked.ValueOrThrow()).Should().Be(unlocked, "the read takes no lock, so a held write lock neither delays nor changes it");
+        JsonSerializer.Deserialize<JsonElement>(unlocked).GetArrayLength().Should().Be(1);
+        (await broker.ListAsync(pipeline.ContainerId, Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(10)))
+            .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
+        (await broker.ListAsync(Guid.NewGuid(), capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10)))
+            .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
+        await write.RollbackAsync();
+
+        await host.ExecuteAsync("UPDATE scfd.posts SET purged_at=@now WHERE id=@post", ("now", host.Clock.GetUtcNow()), ("post", capture.Post.Id));
+
+        (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id))
+            .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
     }
 
     [Fact]

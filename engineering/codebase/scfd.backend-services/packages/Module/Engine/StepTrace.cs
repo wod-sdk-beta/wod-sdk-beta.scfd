@@ -68,8 +68,7 @@ internal sealed class StepTrace(
         }
         catch (NpgsqlException error)
         {
-            logger.LogWarning("Could not publish operation progress for work item {WorkItemId}. {ErrorType}",
-                item.WorkItemId, error.GetType().Name);
+            logger.LogWarning(error, "Could not publish operation progress for work item {WorkItemId}", item.WorkItemId);
         }
     }
 

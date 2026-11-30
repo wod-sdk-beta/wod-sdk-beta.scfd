@@ -26,7 +26,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
             "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys",
-            "037-drop-post-verdict"];
+            "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -664,7 +664,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldReadTheOldStageKindsAsTheNewOnes_AndRollbackShouldRestoreThem()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
         const string OldFrozen = """{"kind":"harvest","pipeline":{"schedules":[{"kind":"discover"},{"kind":"harvest"},{"kind":"process"}]},"adapter":{"plans":{"discover":["list"],"harvest":["detail"],"process":["process"]}}}""";
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -689,7 +689,7 @@ public sealed class MigrationTests : IAsyncLifetime
         var before = await ScalarAsync<string>(Kinds);
         before.Should().Be("capture,capture,discover,harvest,harvest,process,process");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(
             "capture,capture,post_content_processing,post_content_processing,post_follow_up_capture,post_follow_up_capture,post_preview_capture");
@@ -699,7 +699,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE kind = 'capture'")).Should().Contain("\"kind\": \"capture\"");
         (await ScalarAsync<bool>("SELECT count(*) = 1 FROM pg_constraint WHERE conname = 'ck_runs_kind' AND convalidated")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(before);
         var restored = await ScalarAsync<string>(Frozen);
@@ -714,13 +714,16 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         var plain = await ObjectNamesAsync();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
         var former = await ObjectNamesAsync();
 
         former.Should().OnlyContain(name => name.Contains("harvest_"), "every constraint and index at 032 holds the old prefix");
-        former.Select(name => name.Remove(name.IndexOf("harvest_", StringComparison.Ordinal), "harvest_".Length)).Should().BeEquivalentTo(plain);
+        former.Select(name => name.Remove(name.IndexOf("harvest_", StringComparison.Ordinal), "harvest_".Length)).Should()
+            .BeEquivalentTo(plain.Where(name => name != "index ix_processing_results_link"
+                && name != "constraint discoveries.discoveries_detail_attempts_not_null"),
+                "038 adds an index and 039 a NOT NULL column that 032 never had");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
         (await ObjectNamesAsync()).Should().BeEquivalentTo(plain);
         (await HarvestNamesAsync()).Should().BeEmpty();
     }
@@ -731,7 +734,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Subjects = "SELECT string_agg(coalesce(subject, '-'), ',' ORDER BY id) FROM ai.ai_inferences";
         const string Items = "SELECT string_agg(subject || '|' || labelled_by, ',' ORDER BY id) FROM ai.ai_eval_items";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         var post = Guid.NewGuid();
         await ExecuteAsync($"""
             CREATE SCHEMA ai;
@@ -741,11 +744,11 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO ai.ai_eval_items (id, subject, labelled_by) VALUES (1, 'harvest:post:{post:D}', 'harvest:current-answer'), (2, 'other:1', 'operator');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
         (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:post:{post:D}@3,scfd:capture:{post:D},-", "034 moves the post subjects and 036 the capture ones");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:post:{post:D}|scfd:current-answer,other:1|operator");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:post:{post:D}@3,harvest:capture:{post:D},-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:post:{post:D}|harvest:current-answer,other:1|operator");
     }
@@ -762,7 +765,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Offers = "SELECT string_agg(coalesce(offer->>'externalKey', '-') || '|' || coalesce(offer->>'link', ''), ',' ORDER BY entity_id) FROM scfd.entity_relations";
         const string Payloads = "SELECT string_agg(coalesce(payload->>'externalKey', '-'), ',' ORDER BY target) FROM scfd.work_item";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid(), run = Guid.NewGuid(), post = Guid.NewGuid(), capture = Guid.NewGuid();
         string oldKey = $"{Calendar}#harvest-row-{Hash}", newKey = $"{Calendar}#row-{Hash}";
         const string Olx = "https://olx.uz/d/obyavlenie/flat-1.html";
@@ -806,7 +809,7 @@ public sealed class MigrationTests : IAsyncLifetime
         string oldLinks = $"{oldKey}|{oldKey},{oldKey}-2|{oldKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
         string newLinks = $"{newKey}|{newKey},{newKey}-2|{newKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("036-scfd-data-keys", "037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
 
         (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:capture:{capture:D}|operator,other:1|operator");
@@ -816,7 +819,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(Payloads)).Should().Be($"{newKey},{Olx},-");
         (await ScalarAsync<bool>("SELECT count(DISTINCT external_key) = count(*) FROM scfd.post_links")).Should().BeTrue("the replace is one to one");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("037-drop-post-verdict", "036-scfd-data-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
 
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:capture:{capture:D}|operator,other:1|operator");
@@ -837,7 +840,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Payloads = "SELECT string_agg(payload::text, '|' ORDER BY id) FROM scfd.subscription_event";
         const string Revisions = "SELECT string_agg(array_to_string(changed, ',') || ';', '' ORDER BY revision) FROM scfd.post_revisions";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("037-drop-post-verdict");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
         Guid tenant = Guid.NewGuid(), pool = Guid.NewGuid(), source = Guid.NewGuid(), subscription = Guid.NewGuid(), link = Guid.NewGuid();
         Guid formatted = Guid.NewGuid(), typed = Guid.NewGuid(), plain = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -869,7 +872,7 @@ public sealed class MigrationTests : IAsyncLifetime
                    ('{{pool}}','{{formatted}}',3,now(),'{classification}');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
 
         var bases = await ScalarAsync<string>(Bases);
         bases.Should().NotContain("classification").And.NotContain("verdict");
@@ -885,10 +888,85 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var stripped = (bases, payloads);
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("037-drop-post-verdict");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
         (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "the verdicts cannot come back");
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
         (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "a rerun finds nothing left to do");
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldIndexProcessingResultsByLink_AndRollbackShouldDropOnlyTheIndex()
+    {
+        const string Index = "scfd.ix_processing_results_link";
+        // An index that does not exist reads as an empty definition.
+        const string Definition = $"SELECT coalesce(pg_get_indexdef(to_regclass('{Index}')), '')";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid(), post = Guid.NewGuid(), link = Guid.NewGuid(), run = Guid.NewGuid();
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            VALUES('{{source}}','{{pool}}','site','olx.uz','whole','complete','own_fetch',now(),now());
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            VALUES('{{pipeline}}','{{pool}}','{{source}}','*','active',now(),now());
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+            VALUES('{{run}}','{{pool}}','{{pipeline}}','post_content_processing','manual',now(),now(),'completed');
+            INSERT INTO scfd.posts(id,container_id,kind,state_since,first_seen_at,last_changed_at,base,field_prov)
+            VALUES('{{post}}','{{pool}}','listing',now(),now(),now(),'{"title":"Flat"}','{}');
+            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_changed_at)
+            VALUES('{{link}}','{{pool}}','{{source}}','{{post}}','flat','https://olx.uz/flat',decode(md5('flat'),'hex'),now(),now(),now());
+            INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at,processed_at,result)
+            VALUES(gen_random_uuid(),'rental-terms','{{pool}}','{{link}}','{{run}}','infinity',now(),'{}');
+            """);
+
+        (await ScalarAsync<string>(Definition)).Should().EndWith("ON scfd.processing_results USING btree (link_id)");
+        (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = '{Index}'::regclass")).Should().BeTrue();
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 37, CancellationToken.None)).Should().Equal("039-discovery-attempts", "038-processing-results-link");
+        (await ScalarAsync<string>(Definition)).Should().BeEmpty();
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results")).Should().Be(1, "the rollback drops the index, never the results");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("038-processing-results-link", "039-discovery-attempts");
+        (await ScalarAsync<string>(Definition)).Should().EndWith("ON scfd.processing_results USING btree (link_id)");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldCountDetailAttemptsFromZero_AndRollbackShouldMakeParkedDiscoveriesDueAgain()
+    {
+        const string Attempts = "SELECT string_agg(external_key || ':' || detail_state || ':' || detail_attempts, ',' ORDER BY external_key) FROM scfd.discoveries";
+        const string Column = "table_name = 'scfd.discoveries' AND column_name = 'detail_attempts'";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("039-discovery-attempts");
+        Guid pool = Guid.NewGuid(), source = Guid.NewGuid();
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            VALUES('{{source}}','{{pool}}','site','olx.uz','whole','complete','own_fetch',now(),now());
+            INSERT INTO scfd.discoveries(id,container_id,source_id,external_key,url,first_seen_at,last_seen_at,next_detail_at,detail_state)
+            VALUES (gen_random_uuid(),'{{pool}}','{{source}}','a','https://olx.uz/a',now(),now(),now(),'failed'),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','b','https://olx.uz/b',now(),now(),now(),'pending'),
+                   (gen_random_uuid(),'{{pool}}','{{source}}','c','https://olx.uz/c',now(),now(),now(),'captured');
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts");
+
+        (await ScalarAsync<string>(Attempts)).Should().Be("a:failed:0,b:pending:0,c:captured:0", "existing failed rows start at 0");
+        (await ColumnCountAsync($"{Column} AND data_type = 'integer' AND is_nullable = 'NO'")).Should().Be(1);
+        (await ScalarAsync<string>("SELECT column_default FROM information_schema.columns WHERE table_schema = 'scfd' "
+            + "AND table_name = 'discoveries' AND column_name = 'detail_attempts'")).Should().Be("0");
+
+        await ExecuteAsync("UPDATE scfd.discoveries SET detail_attempts = 8, next_detail_at = 'infinity' WHERE external_key = 'a'");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("039-discovery-attempts");
+
+        (await ColumnCountAsync(Column)).Should().Be(0);
+        (await ScalarAsync<string>("SELECT string_agg(external_key || ':' || detail_state, ',' ORDER BY external_key) FROM scfd.discoveries"))
+            .Should().Be("a:failed,b:pending,c:captured", "the rollback forgets the counts, never the discoveries");
+        (await ScalarAsync<bool>("SELECT next_detail_at > now() AND next_detail_at < 'infinity' FROM scfd.discoveries WHERE external_key = 'a'"))
+            .Should().BeTrue("older code never parks, so a parked discovery comes due again");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts");
+        (await ScalarAsync<string>(Attempts)).Should().Be("a:failed:0,b:pending:0,c:captured:0");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
     }
 
     [Fact]
@@ -906,12 +984,12 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<long>("SELECT count(*) FROM public.harvest_migration_history")).Should().Be(32);
 
-        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict");
+        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts");
 
         (await ScalarAsync<bool>("SELECT to_regclass('public.harvest_migration_history') IS NULL AND to_regclass('public.harvest_migration_history_events') IS NULL"))
             .Should().BeTrue("the set's first run moves the former name's history");
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'harvest-era'")).Should().Be(32);
-        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(5);
+        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(7);
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history_events WHERE verb = 'rename'")).Should().Be(1);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
         status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));

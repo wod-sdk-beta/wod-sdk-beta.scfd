@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -26,9 +27,10 @@ internal sealed partial class ModulePostBroker(
     PostTagsGate tagging,
     PostExtractionGate extraction,
     ImpliedTagResolver implied,
-    ListingFieldMaps listingMaps) : IPostBroker
+    ListingFieldMaps listingMaps,
+    ILogger<ModulePostBroker> logger) : IPostBroker
 {
-    private readonly DeliveryPostFilters postFilters = new(filters);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
 
     /// <inheritdoc />
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid containerId, Guid sourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)

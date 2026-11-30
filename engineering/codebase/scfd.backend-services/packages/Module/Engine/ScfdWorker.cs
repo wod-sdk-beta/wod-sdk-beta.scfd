@@ -36,7 +36,17 @@ internal sealed class ScfdWorker(
                 {
                     await using AsyncServiceScope scope = scopes.CreateAsyncScope();
                     ScfdEngine engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-                    await engine.QueueDueAsync(stoppingToken);
+
+                    // A scheduler tick that fails rolls back only its own queueing; the claims below still run.
+                    try
+                    {
+                        await engine.QueueDueAsync(stoppingToken);
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                    {
+                        logger.LogError(error, "SCFD scheduler tick failed; queued work still runs");
+                    }
+
                     if (shared is null or { IsCompleted: true }
                         && await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, stoppingToken) is { } sharedClaim)
                     {
@@ -57,7 +67,7 @@ internal sealed class ScfdWorker(
                 }
                 catch (Exception error)
                 {
-                    logger.LogError(error, "SCFD queue tick failed; expired work remains recoverable");
+                    logger.LogError(error, "SCFD claim tick failed; expired work remains recoverable");
                 }
 
                 // A finished claim is dropped here, so the wait below never hands the finished task to WhenAny, which would
