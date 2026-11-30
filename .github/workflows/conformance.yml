@@ -29,7 +29,12 @@ concurrency:
 
 jobs:
   image:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # The `branches` filter matches the triggering run's head branch, which a fork's pull request can also name main:
+    # only a successful push run of this repository tests the image.
+    if: >-
+      github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -60,10 +65,15 @@ jobs:
           docker network create scfd-conformance
           docker run --detach --name scfd-db --network scfd-conformance \
             --env POSTGRES_DB=harvest --env POSTGRES_USER=harvest --env POSTGRES_PASSWORD=conformance postgres:18-alpine
+          ready=false
           for _ in $(seq 1 30); do
-            docker exec scfd-db pg_isready --username harvest --dbname harvest >/dev/null 2>&1 && break
+            if docker exec scfd-db pg_isready --username harvest --dbname harvest >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
             sleep 2
           done
+          [ "$ready" = true ] || { echo "::error::postgres:18-alpine never accepted connections"; exit 1; }
           docker run --detach --name scfd --network scfd-conformance --publish 127.0.0.1:8080:8080 \
             --env ASPNETCORE_ENVIRONMENT=Development \
             --env DB_CONNECTION="Host=scfd-db;Database=harvest;Username=harvest;Password=conformance" \
@@ -75,13 +85,22 @@ jobs:
           echo "::error::$image never reported healthy"
           exit 1
 
+      # The Client suites whose fixtures reach the service over HTTP only: registration, reads, the pull feed, selector
+      # delivery and the subscription preview. The Run, Entities and SourceOverview fixtures seed rows over a direct
+      # database connection, so they cannot run against the image. A filter that matches no test fails the run.
       - name: Run the conformance suite against the image
         env:
           CONFORMANCE_BASE_URL: http://127.0.0.1:8080
-        run: >-
-          dotnet test engineering/codebase/scfd.backend-services/tests/Scfd.Tests.Conformance
-          --filter "FullyQualifiedName~ClientRegistrationConformanceTests|FullyQualifiedName~ClientScfdReadConformanceTests"
+        run: |
+          set -euo pipefail
+          suites=(ClientRegistrationConformanceTests ClientScfdReadConformanceTests ClientPostDeliveryConformanceTests
+            ClientSelectorDeliveryConformanceTests ClientSubscriptionPreviewConformanceTests)
+          filter=$(printf 'FullyQualifiedName~%s|' "${suites[@]}")
+          dotnet test engineering/codebase/scfd.backend-services/tests/Scfd.Tests.Conformance \
+            --filter "${filter%|}" -- RunConfiguration.TreatNoTestsAsError=true
 
-      - name: Service log
+      - name: Service and database logs
         if: failure()
-        run: docker logs scfd
+        run: |
+          docker logs scfd || true
+          docker logs scfd-db || true
