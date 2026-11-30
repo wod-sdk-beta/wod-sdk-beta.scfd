@@ -1,7 +1,7 @@
-# Build context = engineering/codebase/ (parent of harvest.backend-services + harvest.frontend-services).
+# Build context = engineering/codebase/ (parent of scfd.backend-services + scfd.frontend-services).
 
 # Test tiers never ship in the image
-harvest.backend-services/tests/
+scfd.backend-services/tests/
 
 # Build outputs — restored/rebuilt fresh inside the image
 **/bin/
@@ -27,7 +27,7 @@ harvest.backend-services/tests/
 **/*.key
 
 # Locally-deployed SPA — the spa stage rebuilds it from source
-harvest.backend-services/service/SCFD.Api/wwwroot/
+scfd.backend-services/service/SCFD.Api/wwwroot/
 
 # IDE / VCS / OS cruft
 **/.vs/

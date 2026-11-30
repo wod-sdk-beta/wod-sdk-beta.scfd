@@ -5,7 +5,7 @@ the readers over Hosting. Pipeline instances are registry data returned by the a
 
 ## Standalone UI
 
-From `engineering/codebase/harvest.frontend-services`:
+From `engineering/codebase/scfd.frontend-services`:
 
 ```sh
 pnpm install --frozen-lockfile

@@ -57,7 +57,7 @@ state; refusals never count as deletion evidence. Reviewed merges can be undone 
 - Events pulls the Ocharo subscriptions into Ocharo's private catalog; its classification accepts or holds each record,
   no person reviews it (events-integration #53), and nothing reaches a public surface.
 - Each named source's reading rules (discovery scope, identity, evidence limits) live in its folder's lead doc under
-  `engineering/codebase/harvest.backend-services/sources/`.
+  `engineering/codebase/scfd.backend-services/sources/`.
 
 ## Source posture
 

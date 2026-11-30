@@ -16,13 +16,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'engineering/codebase/harvest.backend-services/packages/**'
-      - 'engineering/codebase/harvest.backend-services/sources/**'
-      - 'engineering/codebase/harvest.backend-services/Directory.*.props'
-      - 'engineering/codebase/harvest.backend-services/Directory.Build.targets'
-      - 'engineering/codebase/harvest.backend-services/global.json'
-      - 'engineering/codebase/harvest.frontend-services/packages/**'
-      - 'engineering/codebase/harvest.frontend-services/pnpm-lock.yaml'
+      - 'engineering/codebase/scfd.backend-services/packages/**'
+      - 'engineering/codebase/scfd.backend-services/sources/**'
+      - 'engineering/codebase/scfd.backend-services/Directory.*.props'
+      - 'engineering/codebase/scfd.backend-services/Directory.Build.targets'
+      - 'engineering/codebase/scfd.backend-services/global.json'
+      - 'engineering/codebase/scfd.frontend-services/packages/**'
+      - 'engineering/codebase/scfd.frontend-services/pnpm-lock.yaml'
       - 'engineering/scripts/**'
       - '.github/workflows/publish-packages.yml'
   workflow_dispatch:
@@ -41,8 +41,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BACKEND: engineering/codebase/harvest.backend-services
-  FRONTEND: engineering/codebase/harvest.frontend-services
+  BACKEND: engineering/codebase/scfd.backend-services
+  FRONTEND: engineering/codebase/scfd.frontend-services
   FE_PACKAGE: '@wow-two-beta/fe-harvest'
 
 jobs:
@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: engineering/codebase/harvest.frontend-services/.nvmrc
+          node-version-file: engineering/codebase/scfd.frontend-services/.nvmrc
       - name: Pick the lines whose sources changed since their newest tag
         id: plan
         run: |
@@ -97,14 +97,14 @@ jobs:
       id-token: write # mint the OIDC token for NuGet trusted publishing
     defaults:
       run:
-        working-directory: engineering/codebase/harvest.backend-services
+        working-directory: engineering/codebase/scfd.backend-services
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          global-json-file: engineering/codebase/harvest.backend-services/global.json
+          global-json-file: engineering/codebase/scfd.backend-services/global.json
 
       - name: Next version
         id: version
@@ -187,19 +187,19 @@ jobs:
       id-token: write # npm trusted publishing and provenance
     defaults:
       run:
-        working-directory: engineering/codebase/harvest.frontend-services
+        working-directory: engineering/codebase/scfd.frontend-services
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          package_json_file: engineering/codebase/harvest.frontend-services/package.json
+          package_json_file: engineering/codebase/scfd.frontend-services/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: engineering/codebase/harvest.frontend-services/.nvmrc
+          node-version-file: engineering/codebase/scfd.frontend-services/.nvmrc
           cache: pnpm
-          cache-dependency-path: engineering/codebase/harvest.frontend-services/pnpm-lock.yaml
+          cache-dependency-path: engineering/codebase/scfd.frontend-services/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint

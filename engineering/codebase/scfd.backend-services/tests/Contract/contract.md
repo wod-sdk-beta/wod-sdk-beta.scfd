@@ -8,7 +8,7 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   without the switch it fails on the first byte that differs from these files.
 - Regenerate, only for a deliberate wire change:
   `HARVEST_WRITE_CONTRACT=1 dotnet test tests/Harvest.Tests.E2E --filter FullyQualifiedName~EventContractPagesTests`,
-  run from `harvest.backend-services/`
+  run from `scfd.backend-services/`
 - The subscription is Ocharo's: `wow2.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`, as
   `ocharo setup` provisions it; `subscription.json` carries the `filterKey` Events requires. Every post on a page
   passes the filter, and a concert saved before `01` shows a rejected post never appears.
@@ -42,7 +42,7 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 
 - Writer and check: `Harvest.Tests.E2E/Contract/SelectorContractPagesTests`, run beside the channel pages by
   `HARVEST_WRITE_CONTRACT=1 dotnet test tests/Harvest.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
-  `harvest.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
+  `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `entityTypes [event]`,
   `domains [style-fashion]`, one include ref to the container's source group with context `{"defaultKind":"exhibition"}`;
   one container, one group, one source.

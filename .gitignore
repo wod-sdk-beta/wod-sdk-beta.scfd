@@ -26,8 +26,8 @@ node_modules/
 .env
 
 # A built console copied into the host for a local run
-engineering/codebase/harvest.backend-services/service/SCFD.Api/wwwroot/*
-!engineering/codebase/harvest.backend-services/service/SCFD.Api/wwwroot/.gitkeep
+engineering/codebase/scfd.backend-services/service/SCFD.Api/wwwroot/*
+!engineering/codebase/scfd.backend-services/service/SCFD.Api/wwwroot/.gitkeep
 
 # IDE / OS
 **/.idea/*

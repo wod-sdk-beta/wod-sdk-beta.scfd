@@ -37,9 +37,9 @@ jobs:
       commit: ${{ inputs.commit }}
       # Database test tiers use PostgreSQL in Testcontainers and require Docker.
       backends: |
-        [{"name": "Backend", "dotnet": "engineering/codebase/harvest.backend-services/global.json",
-          "run": "dotnet test engineering/codebase/harvest.backend-services/SCFD.BackendServices.slnx",
-          "paths": ["engineering/codebase/harvest.backend-services/**",
+        [{"name": "Backend", "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": "dotnet test engineering/codebase/scfd.backend-services/SCFD.BackendServices.slnx",
+          "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Release scripts", "timeout": 10,
           "run": ["bash engineering/scripts/test-next-version.sh",
@@ -49,6 +49,6 @@ jobs:
           "paths": ["engineering/scripts/**"]}]
       # Independent frontend package and standalone demo checks.
       frontends: |
-        [{"name": "Frontend", "dir": "engineering/codebase/harvest.frontend-services",
+        [{"name": "Frontend", "dir": "engineering/codebase/scfd.frontend-services",
           "scripts": ["typecheck", "lint", "format:check", "test", "build", "check:package"],
-          "paths": ["engineering/codebase/harvest.frontend-services/**"]}]
+          "paths": ["engineering/codebase/scfd.frontend-services/**"]}]

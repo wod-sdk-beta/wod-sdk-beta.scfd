@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-25*
 
-The [registry](../codebase/harvest.backend-services/sources/Module/Ocharo/ocharo-event-sources.json)
+The [registry](../codebase/scfd.backend-services/sources/Module/Ocharo/ocharo-event-sources.json)
 holds 125 publishers and 224 reviewed channels. It keeps priority separate from
 whether a collector can run. Research citations, past editions and non-selected links stay in the business
 event index. A publisher can have several channels; shared social or government hosting does not make them the same publisher.

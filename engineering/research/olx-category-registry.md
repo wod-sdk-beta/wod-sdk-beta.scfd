@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-29*
 
-The [data file](../codebase/harvest.backend-services/sources/Olx/olx-uz.categories.json) holds OLX.uz's whole category
+The [data file](../codebase/scfd.backend-services/sources/Olx/olx-uz.categories.json) holds OLX.uz's whole category
 tree: 917 categories at depths 1-4. The OLX adapter ships it embedded as its `ISourceCategoryCatalog`, so an OLX change
 is an edit to that file, never to code. The tables below the marker are generated from it.
 
@@ -23,7 +23,7 @@ is an edit to that file, never to code. The tables below the marker are generate
 - read the list again from both pages into rows `[id, parentId, level, displayOrder, normalizedName, nameUz, nameRu,
   isAdding]`.
 - run `python3 -I tools/olx-categories.py <raw.json> [--slugs <slugs.json>] --read YYYY-MM-DD` in
-  `harvest.backend-services`; it rewrites the data file and the tables below the marker.
+  `scfd.backend-services`; it rewrites the data file and the tables below the marker.
 - a category already in the file keeps its key, matched by OLX id; a new one needs its English segment in
   `--slugs` (Russian name to segment), and the run lists the names that lack one.
 - after a hand edit of the data file, `--registry-only` rewrites the tables alone.

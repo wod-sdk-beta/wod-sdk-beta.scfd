@@ -99,7 +99,7 @@
 - Cookie writes require the session-bound `X-Csrf-Token`. An explicit service credential selects API-key auth even
   when invalid; a cookie cannot rescue an invalid key. API calls return 401/403 rather than an HTML sign-in redirect.
 - The anonymous `/api/console/access` probe describes mode and authorized visibility without returning credentials.
-- Post search requests, evidence and provider setup are described in [Search](../codebase/harvest.backend-services/packages/Module/Search/search.md).
+- Post search requests, evidence and provider setup are described in [Search](../codebase/scfd.backend-services/packages/Module/Search/search.md).
 
 ---
 
@@ -247,7 +247,7 @@ the step contract. Every type references the BCL and the kernel only.
 The module's `Module.*` registration extensions likewise opt each capability in separately.
 
 `AddScfdRealEstateClient` registers `IRealEstateSearchBroker` against the separate
-[real-estate search host](../codebase/harvest.backend-services/packages/Module/Search/search.md). Each category
+[real-estate search host](../codebase/scfd.backend-services/packages/Module/Search/search.md). Each category
 route requires `posts:read` and scopes search pages to that category, container and tenant.
 
 ---
@@ -764,7 +764,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 - Haven's `birbir-collection` uses a separate site pipeline and private subscription with the BirBir collector.
   Its source capabilities declare `sourceFieldsSchema`, the JSON Schema for the `birbir.ad.v1` listing envelope.
   Setup registers the public site source with open permission; the BirBir collection profile uses
-  the open source path. [BirBir reader](../codebase/harvest.backend-services/sources/BirBir/birbir.md)
+  the open source path. [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
 - Haven's `birbir-apartments-rent` and `domtut-apartments-rent` searches are restricted to imports. Setup reports
   `importOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;
   `description`, `priceText`, `city`, `district`, `sellerName`, `publishedAt`, `attributes` and `imageUrls` are optional.

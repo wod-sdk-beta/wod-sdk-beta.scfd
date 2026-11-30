@@ -26,7 +26,7 @@ logos and illustrations ship as SVG; a raster is exported only where a platform 
 ## Runtime dependencies
 
 - Python 3 with Pillow, for the build's lettering outline and the verify's pixel comparison.
-- Node with `@playwright/test` from `apps/web`'s `node_modules` (`pnpm install` in `harvest.frontend-services`) and
+- Node with `@playwright/test` from `apps/web`'s `node_modules` (`pnpm install` in `scfd.frontend-services`) and
   Playwright's Chromium (`pnpm exec playwright install chromium` in `apps/web`). The renderer resolves Playwright from
   `apps/web/package.json`.
 - A raster is identical only from the same Chromium build: after a Playwright upgrade, the verify can report pixel

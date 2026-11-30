@@ -21,8 +21,8 @@ engineering/             ← the HOW
 ├── deployment/          ← deploy.yml · Dockerfile · docker-compose.yml · .env.example · deployment.md
 ├── research/ · scripts/ ← source and provider reviews · release helpers publish-packages.yml calls
 └── codebase/            ← THE CODE — only place code lives
-    ├── harvest.backend-services/    ← SCFD.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/SCFD.Api · tests/ · tools/
-    └── harvest.frontend-services/   ← pnpm workspace: packages/fe-harvest (npm: contracts · kit · admin) · standalone demo
+    ├── scfd.backend-services/       ← SCFD.BackendServices.slnx: packages/{Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Afisha,Anons,Caex,Craftfair,Domtut,Instagram,Integrations,Olx,Telegram,Uzexpocentre,Module} (image only) · service/SCFD.Api · tests/ · tools/
+    └── scfd.frontend-services/      ← pnpm workspace: packages/fe-harvest (npm: contracts · kit · admin) · standalone demo
 ```
 
 ## Rules

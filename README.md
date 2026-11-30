@@ -60,7 +60,7 @@ services.AddHarvestRunClient();  // IRunBroker
 The registration extensions live in `Module.Capabilities`, `Module.Readers`, `Module.Extraction`, `Module.Posts`,
 `Module.Search`, `Module.Delivery`, `Module.Engine`, `Client.Delivery` and `Client.Runs`, under `WoW.Two.Sdk.Beta.Be.Harvest`.
 
-The separate [real-estate search API](engineering/codebase/harvest.backend-services/packages/Module/Search/search.md)
+The separate [real-estate search API](engineering/codebase/scfd.backend-services/packages/Module/Search/search.md)
 uses `AddScfdRealEstateClient` and `IRealEstateSearchBroker` for its category routes.
 
 ## Harvesting
@@ -93,8 +93,8 @@ subscriptions, schedules off unless asked. [Provisioning](engineering/deployment
 product/                 ← the capability: spec, state, features, flows, brand (no code)
 engineering/             ← the how: architecture (contract, package registry), planning, deployment, research, scripts
 └── codebase/
-    ├── harvest.backend-services/    ← packages/ (NuGet) · sources/ (readers, image only) · service/ · tests/ · tools/
-    └── harvest.frontend-services/   ← packages/fe-harvest (npm) · standalone demo
+    ├── scfd.backend-services/       ← packages/ (NuGet) · sources/ (readers, image only) · service/ · tests/ · tools/
+    └── scfd.frontend-services/      ← packages/fe-harvest (npm) · standalone demo
 ```
 
 ## Run it (dev)
@@ -106,7 +106,7 @@ cd engineering/deployment && docker compose up -d --build --wait
 
 # Source host from an IDE shell (the https launch profile sets LOCAL_SETTINGS=true, so appsettings.Local.json applies:
 # DatabaseSettings:ConnectionString and Harvest:Operator:ApiKey); https://localhost:8400
-cd engineering/codebase/harvest.backend-services && dotnet run --project service/SCFD.Api --launch-profile https
+cd engineering/codebase/scfd.backend-services && dotnet run --project service/SCFD.Api --launch-profile https
 ```
 
 `pnpm dev:demo` in the frontend workspace opens a standalone demo with synthetic pipelines; `pnpm dev:http` with
@@ -117,13 +117,13 @@ cd engineering/codebase/harvest.backend-services && dotnet run --project service
 ```bash
 # Backend: engine tiers (unit, integration, E2E, conformance, migrations) and source tiers (HarvestAdapters unit and
 # integration, HarvestSources E2E); the database tiers run postgres:18-alpine in Testcontainers (Docker).
-cd engineering/codebase/harvest.backend-services && dotnet test SCFD.BackendServices.slnx
+cd engineering/codebase/scfd.backend-services && dotnet test SCFD.BackendServices.slnx
 
 # OLX live-check tool: offline tests
-cd engineering/codebase/harvest.backend-services && python3 -m unittest discover -s tools/tests
+cd engineering/codebase/scfd.backend-services && python3 -m unittest discover -s tools/tests
 
 # Frontend: lint, tests (builds fe-harvest first), production build, packed-consumer check
-cd engineering/codebase/harvest.frontend-services && pnpm lint && pnpm test && pnpm build && pnpm check:package
+cd engineering/codebase/scfd.frontend-services && pnpm lint && pnpm test && pnpm build && pnpm check:package
 
 # Release scripts: the tag version logic
 bash engineering/scripts/test-next-version.sh

@@ -15,11 +15,11 @@ setup() { # setup <folder> <assembly>: a throwaway repository whose one packable
   repo="$fixture/$assembly/repo"
   artifacts="$fixture/$assembly/artifacts"
   content="$fixture/$assembly/content"
-  mkdir -p "$repo/engineering/codebase/harvest.backend-services/$1" "$artifacts" "$content/lib/net11.0"
+  mkdir -p "$repo/engineering/codebase/scfd.backend-services/$1" "$artifacts" "$content/lib/net11.0"
   git -C "$repo" init -q
-  touch "$repo/engineering/codebase/harvest.backend-services/$1/$assembly.csproj"
+  touch "$repo/engineering/codebase/scfd.backend-services/$1/$assembly.csproj"
   printf '<Project><BackendSdkVersion>%s</BackendSdkVersion></Project>\n' "$core" \
-    > "$repo/engineering/codebase/harvest.backend-services/Directory.Packages.props"
+    > "$repo/engineering/codebase/scfd.backend-services/Directory.Packages.props"
   touch "$content/README.md" "$content/lib/net11.0/$assembly.dll" "$artifacts/$id.$version.snupkg"
 }
 

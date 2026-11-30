@@ -6,7 +6,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
-web=engineering/codebase/harvest.frontend-services/apps/web
+web=engineering/codebase/scfd.frontend-services/apps/web
 work="$(mktemp -d "${TMPDIR:-/tmp}/scfd-brand.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 status=0

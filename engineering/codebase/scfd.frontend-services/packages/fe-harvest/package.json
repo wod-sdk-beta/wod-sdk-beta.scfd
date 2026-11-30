@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.harvest.git",
-    "directory": "engineering/codebase/harvest.frontend-services/packages/fe-harvest"
+    "directory": "engineering/codebase/scfd.frontend-services/packages/fe-harvest"
   },
   "files": [
     "dist",

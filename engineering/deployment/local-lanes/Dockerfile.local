@@ -11,7 +11,7 @@ ARG TARGETARCH
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src
-COPY harvest.backend-services/ ./
+COPY scfd.backend-services/ ./
 RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
     && dotnet publish service/SCFD.Api/SCFD.Api.csproj -c Release -o /app -r "$rid" \
        --self-contained false -p:SourceRevisionId="$VCS_REF"

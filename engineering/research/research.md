@@ -4,7 +4,7 @@ Technical research — spikes, comparisons, vendor and source evaluations; one d
 with its decision queue goes in `{slug}-analysis-{yyyy-mm}/`.
 
 Each review keeps the wording of its date. Those from before 2026-11-12 came over with the source readers: their
-`harvest-adapters.backend-services/packages/{Source}` paths now read `harvest.backend-services/sources/{Source}`, and
+`harvest-adapters.backend-services/packages/{Source}` paths now read `scfd.backend-services/sources/{Source}`, and
 their public/private split no longer exists.
 
 | Review | Covers | Date |

@@ -35,15 +35,15 @@ verify:
 sites:
   app: { primary: true }
 shared:
-  - codebase/harvest.backend-services/Directory.*.props
-  - codebase/harvest.backend-services/global.json
+  - codebase/scfd.backend-services/Directory.*.props
+  - codebase/scfd.backend-services/global.json
 services:
   harvest:
     build:
       dockerfile: deployment/Dockerfile
     paths:
-      - codebase/harvest.backend-services/**
-      - codebase/harvest.frontend-services/**
+      - codebase/scfd.backend-services/**
+      - codebase/scfd.frontend-services/**
       - deployment/Dockerfile
     health: /health
     memory: 512m

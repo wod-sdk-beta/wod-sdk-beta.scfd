@@ -431,7 +431,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
   image's `wwwroot`, and publishes `service/SCFD.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.15.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
   builds the release bundle. Wheelhouse v0.12+ runs migration, configuration check, rollout and verification.
-- The descriptor exposes `/` and `/api` on the `app` site, and a change under `harvest.frontend-services` rebuilds the
+- The descriptor exposes `/` and `/api` on the `app` site, and a change under `scfd.frontend-services` rebuilds the
   image. The service health probe calls `/health` over the platform network.
 - Target settings in `/app/appsettings.Target.json` include `DatabaseSettings:ConnectionString`, the service access
   settings above, `HarvestSources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or

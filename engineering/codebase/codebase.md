@@ -1,6 +1,6 @@
 # codebase/
 
-The code lives in `harvest.backend-services/` (.NET) and `harvest.frontend-services/` (Vue).
+The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` (Vue).
 
 ## Backend
 

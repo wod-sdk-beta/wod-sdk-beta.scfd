@@ -4,7 +4,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 
 ## Workspace
 
-- Frontend root: `engineering/codebase/harvest.frontend-services/`; Node `24.11.0` from `.nvmrc`, `pnpm@10.33.2`.
+- Frontend root: `engineering/codebase/scfd.frontend-services/`; Node `24.11.0` from `.nvmrc`, `pnpm@10.33.2`.
 - `packages/fe-harvest` is `@wow-two-beta/fe-harvest`, published to npm: `./contracts` (the TypeScript mirror of the
   registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wow-two-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
   version; `check:package` enforces it and fails when one of the three exports is missing.

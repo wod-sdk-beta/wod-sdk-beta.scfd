@@ -20,7 +20,7 @@ service and migration IDs. The shared Rider project dictionaries accept `scfd` i
 
 ## Artwork
 
-![SCFD](../../engineering/codebase/harvest.frontend-services/apps/web/src/presentation/console/assets/scfd-lockup.svg)
+![SCFD](../../engineering/codebase/scfd.frontend-services/apps/web/src/presentation/console/assets/scfd-lockup.svg)
 
 **Relay** is the SCFD symbol. Its offset shapes meet along a diagonal gap to suggest the handoff of collected records
 to subscribers. The horizontal logo pairs Relay with the existing uppercase SCFD lettering.
@@ -35,11 +35,11 @@ yet.
 
 | Composition | Export | Placement |
 |---|---|---|
-| Symbol | [scfd-symbol.svg](../../engineering/codebase/harvest.frontend-services/apps/web/src/presentation/console/assets/scfd-symbol.svg) | 1,024 square frame, which matches the favicon. The console draws it inline at 28 CSS px |
-| Horizontal logo | [scfd-lockup.svg](../../engineering/codebase/harvest.frontend-services/apps/web/src/presentation/console/assets/scfd-lockup.svg) | 718 × 168 frame with `<g id="symbol">` and `<g id="lettering">`. The console draws the lettering inline |
-| Favicon | [favicon.svg](../../engineering/codebase/harvest.frontend-services/apps/web/public/favicon.svg) · PNG fallback [Light](../../engineering/codebase/harvest.frontend-services/apps/web/public/favicon.png) · [Dark](../../engineering/codebase/harvest.frontend-services/apps/web/public/favicon-dark.png) | The SVG switches to the dark palette through `prefers-color-scheme`. The 256 × 256 PNGs are exports of `favicon.svg`, linked only for browsers without SVG favicons |
+| Symbol | [scfd-symbol.svg](../../engineering/codebase/scfd.frontend-services/apps/web/src/presentation/console/assets/scfd-symbol.svg) | 1,024 square frame, which matches the favicon. The console draws it inline at 28 CSS px |
+| Horizontal logo | [scfd-lockup.svg](../../engineering/codebase/scfd.frontend-services/apps/web/src/presentation/console/assets/scfd-lockup.svg) | 718 × 168 frame with `<g id="symbol">` and `<g id="lettering">`. The console draws the lettering inline |
+| Favicon | [favicon.svg](../../engineering/codebase/scfd.frontend-services/apps/web/public/favicon.svg) · PNG fallback [Light](../../engineering/codebase/scfd.frontend-services/apps/web/public/favicon.png) · [Dark](../../engineering/codebase/scfd.frontend-services/apps/web/public/favicon-dark.png) | The SVG switches to the dark palette through `prefers-color-scheme`. The 256 × 256 PNGs are exports of `favicon.svg`, linked only for browsers without SVG favicons |
 | Product icons | Symbol [Light](icons/short-colored-light.svg) · [Dark](icons/short-colored-dark.svg) · Logo [Light](icons/full-colored-light.svg) · [Dark](icons/full-colored-dark.svg) | The icons Wheelhouse reads, exported from `scfd-symbol.svg` and `scfd-lockup.svg`. Each is self-contained and carries its theme's fills, with no style block, custom property or `prefers-color-scheme` |
-| Touch icon | [180 × 180 PNG](../../engineering/codebase/harvest.frontend-services/apps/web/public/apple-touch-icon.png) | Dark-surface mark on an opaque evergreen tile, exported from `scfd-symbol.svg` |
+| Touch icon | [180 × 180 PNG](../../engineering/codebase/scfd.frontend-services/apps/web/public/apple-touch-icon.png) | Dark-surface mark on an opaque evergreen tile, exported from `scfd-symbol.svg` |
 
 The three SVG masters fill through the classes `ink` and `accent`, which read `--scfd-ink` and `--scfd-accent`. The
 light palette is the fallback, so one file serves both themes when the host sets the two properties. The product icons
@@ -86,9 +86,9 @@ asset. Chromium renders each from its SVG master at the file's own pixel size, w
 
 | Raster | Size | Source | Rendering | SHA-256 |
 |---|---|---|---|---|
-| [favicon.png](../../engineering/codebase/harvest.frontend-services/apps/web/public/favicon.png) | 256 × 256 | `favicon.svg` | light colour scheme, transparent | `52fdc4eadef8526c44afed40b96ceb79f0f69c8ee713be9f9fd8576c90f531cc` |
-| [favicon-dark.png](../../engineering/codebase/harvest.frontend-services/apps/web/public/favicon-dark.png) | 256 × 256 | `favicon.svg` | dark colour scheme, transparent | `197929cf2f809bc8abff4b855b4d306caec8f9634678fc0a6d96b17d84715906` |
-| [apple-touch-icon.png](../../engineering/codebase/harvest.frontend-services/apps/web/public/apple-touch-icon.png) | 180 × 180 | `scfd-symbol.svg` | dark palette, 144 × 144 at 18,18 on an opaque `#182520` tile | `db34d42ac8a8896eeeabe1cd017bda3103163cbf4a199dce2e59e7d53252a5e2` |
+| [favicon.png](../../engineering/codebase/scfd.frontend-services/apps/web/public/favicon.png) | 256 × 256 | `favicon.svg` | light colour scheme, transparent | `52fdc4eadef8526c44afed40b96ceb79f0f69c8ee713be9f9fd8576c90f531cc` |
+| [favicon-dark.png](../../engineering/codebase/scfd.frontend-services/apps/web/public/favicon-dark.png) | 256 × 256 | `favicon.svg` | dark colour scheme, transparent | `197929cf2f809bc8abff4b855b4d306caec8f9634678fc0a6d96b17d84715906` |
+| [apple-touch-icon.png](../../engineering/codebase/scfd.frontend-services/apps/web/public/apple-touch-icon.png) | 180 × 180 | `scfd-symbol.svg` | dark palette, 144 × 144 at 18,18 on an opaque `#182520` tile | `db34d42ac8a8896eeeabe1cd017bda3103163cbf4a199dce2e59e7d53252a5e2` |
 | [scfd-review.png](review/scfd-review.png) | 460 × 120 | `scfd-lockup.svg` · `scfd-symbol.svg` | the review sheet above, on `#FFFFFF` and `#17231E` | `199053b9de0730e0ffd96685e4107b48d9877ea6a35f30668a1930a8e51ba177` |
 
 The [brand scripts](../../engineering/scripts/brand/brand.md) rebuild the SVG masters, export the icons and the rasters

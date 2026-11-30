@@ -6,12 +6,12 @@
 # own platform whatever the image's.
 FROM --platform=$BUILDPLATFORM node:24.11.0-bookworm-slim AS console
 RUN npm install --global pnpm@10.33.2
-WORKDIR /src/harvest.frontend-services
-COPY harvest.frontend-services/package.json harvest.frontend-services/pnpm-lock.yaml harvest.frontend-services/pnpm-workspace.yaml ./
-COPY harvest.frontend-services/apps/web/package.json ./apps/web/package.json
-COPY harvest.frontend-services/packages/fe-harvest/package.json ./packages/fe-harvest/package.json
+WORKDIR /src/scfd.frontend-services
+COPY scfd.frontend-services/package.json scfd.frontend-services/pnpm-lock.yaml scfd.frontend-services/pnpm-workspace.yaml ./
+COPY scfd.frontend-services/apps/web/package.json ./apps/web/package.json
+COPY scfd.frontend-services/packages/fe-harvest/package.json ./packages/fe-harvest/package.json
 RUN pnpm install --frozen-lockfile
-COPY harvest.frontend-services/ ./
+COPY scfd.frontend-services/ ./
 # Declared after the dependency layers, since a changed build argument misses the cache of every RUN after it. Vite
 # writes both into the console's harvest-console.json.
 ARG APP_VERSION
@@ -23,7 +23,7 @@ ARG TARGETARCH
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src
-COPY harvest.backend-services/ ./
+COPY scfd.backend-services/ ./
 RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac \
     && dotnet publish service/SCFD.Api/SCFD.Api.csproj -c Release -o /app -r "$rid" \
        --self-contained false -p:SourceRevisionId="$VCS_REF"
@@ -37,7 +37,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 WORKDIR /app
 COPY --from=build /app ./
 # SCFD.Api's web root: the host serves these files and falls back to index.html for client routes.
-COPY --from=console /src/harvest.frontend-services/apps/web/dist/ ./wwwroot/
+COPY --from=console /src/scfd.frontend-services/apps/web/dist/ ./wwwroot/
 ENV ASPNETCORE_HTTP_PORTS=8080
 USER app
 EXPOSE 8080

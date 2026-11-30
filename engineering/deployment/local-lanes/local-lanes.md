@@ -30,7 +30,7 @@ engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram c
 ```
 
 - `build` first builds the console on the host (`pnpm --filter "@harvest/web..." build` in
-  `engineering/codebase/harvest.frontend-services`: type check, then vite), then runs `docker build` with BuildKit over
+  `engineering/codebase/scfd.frontend-services`: type check, then vite), then runs `docker build` with BuildKit over
   `engineering/codebase` using `Dockerfile.local`, which takes the host-built `apps/web/dist` as the named build context
   `console`. A failed host build stops the command before any image is built. `APP_VERSION` is the newest
   `engineering/planning/version-track/v{X.Y}/` folder name plus `-local.<git short sha>`, and `VCS_REF` is the HEAD
@@ -85,7 +85,7 @@ starts (the container applies the migrations the snapshot lacks):
 
 1. `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env up -d --wait database`
 2. Compare the snapshot's `public.harvest_migration_history` (`ordinal`, `name`) with the folders under
-   `engineering/codebase/harvest.backend-services/packages/Module/Migrations/`; stop if the snapshot holds a migration
+   `engineering/codebase/scfd.backend-services/packages/Module/Migrations/`; stop if the snapshot holds a migration
    the tree lacks.
 3. Stream `pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl` from `harvest-haven-olx-database-1` (read
    only) into `psql -v ON_ERROR_STOP=1` in `scfd-lane-haven-database-1`, with no file in between.

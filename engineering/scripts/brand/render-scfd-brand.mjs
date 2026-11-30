@@ -11,7 +11,7 @@ if (!repo || !outRoot) {
   process.exit(2);
 }
 
-const web = 'engineering/codebase/harvest.frontend-services/apps/web';
+const web = 'engineering/codebase/scfd.frontend-services/apps/web';
 const { chromium } = createRequire(join(repo, web, 'package.json'))('@playwright/test');
 
 const masters = {

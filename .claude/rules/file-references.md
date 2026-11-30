@@ -46,7 +46,7 @@
 
 > Individual files NOT listed — use `tree`/`find`/`grep`. Describe projects only.
 
-### `codebase/harvest.backend-services/`
+### `codebase/scfd.backend-services/`
 | Project | What it is |
 |---|---|
 | `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wow2.post.v1`, delivery types, the entity reads `IEntitiesBroker` |
@@ -65,7 +65,7 @@
 | `tools/verify-olx-live.py` | a separately requested, bounded OLX capture against a local source host |
 | `tools/olx-categories.py` | regenerates `sources/Olx/olx-uz.categories.json` and the OLX category registry from a fresh read |
 
-### `codebase/harvest.frontend-services/`
+### `codebase/scfd.frontend-services/`
 | Project | What it is |
 |---|---|
 | `packages/fe-harvest` | `@wow-two-beta/fe-harvest`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createHarvestClient`), `./admin` (`HarvestConsoleProvider` and one panel per console page) |

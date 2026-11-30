@@ -9,7 +9,7 @@ we'll have strict separation".
 
 Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Sources.Abstractions`, namespace root
 `WoW.Two.Sdk.Beta.Be.Sources`), its tests in `B/tests/Sources.Tests.Unit`; `B` =
-`engineering/codebase/harvest.backend-services`.
+`engineering/codebase/scfd.backend-services`.
 
 ## Packages
 
