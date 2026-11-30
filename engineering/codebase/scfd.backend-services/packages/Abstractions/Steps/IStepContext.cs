@@ -1,9 +1,9 @@
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Gives a step broker what its claim needs: a direct HTTP client, the renderer when the step renders, the
 /// detectors and the clock.</summary>
@@ -23,7 +23,7 @@ public interface IStepContext
     /// <summary>Gets the pipeline's run limits, frozen when the run was queued.</summary>
     PipelineLimits Limits => new();
 
-    /// <summary>Gets a direct client under Harvest's user agent with the run's anonymous cookie jar; the caller does not
+    /// <summary>Gets a direct client under SCFD's user agent with the run's anonymous cookie jar; the caller does not
     /// dispose it.</summary>
     HttpClient Http { get; }
 
@@ -40,7 +40,7 @@ public interface IStepContext
     bool AllowsDestination(Uri destination) => true;
 
     /// <summary>Reserves one provider request under the resolved host's durable permission and pace. Use this for
-    /// SDK/provider calls that do not pass through Harvest's already-paced HTTP client.</summary>
+    /// SDK/provider calls that do not pass through SCFD's already-paced HTTP client.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
     /// <returns>A lease held through the provider response; send only when its outcome is <see cref="FetchOutcome.Ok"/>.</returns>
     Task<ISourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)

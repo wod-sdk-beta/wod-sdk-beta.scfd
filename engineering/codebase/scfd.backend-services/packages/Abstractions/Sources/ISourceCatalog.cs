@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Declares one catalog of registered sources an instance may turn on: the entries the image ships, how to set one up and
 /// which stored sources already belong to which.</summary>

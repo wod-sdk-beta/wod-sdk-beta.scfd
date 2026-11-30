@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Refers to why a pipeline is paused.</summary>
 public enum PipelinePauseReason

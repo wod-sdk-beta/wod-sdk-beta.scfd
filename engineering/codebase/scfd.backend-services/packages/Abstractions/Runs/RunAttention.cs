@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Holds the one rule for whether a run needs a person's attention, which <see cref="RunModel.NeedsAttention"/> and
 /// the source run filter apply.</summary>

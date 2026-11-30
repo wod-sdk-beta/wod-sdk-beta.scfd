@@ -8,12 +8,12 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
-/// <summary>Ports ListingShelf's OLX extraction into pure Harvest reading and source-aware availability evidence.</summary>
+/// <summary>Ports ListingShelf's OLX extraction into pure SCFD reading and source-aware availability evidence.</summary>
 public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy
 {
     private const string ParserVersion = "olx-html@2";

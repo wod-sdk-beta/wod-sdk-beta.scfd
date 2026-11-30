@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Names the harvest section a post's text came from, for the <c>{{section}}</c> variable of an <c>extract-listing</c>
 /// prompt: the source adapter's catalog key (<c>apartments-rent</c>, <c>houses-rent</c>, <c>daily-rent</c> for OLX) when the
@@ -21,7 +21,7 @@ internal sealed class PostSections(IServiceProvider services)
     internal async Task<string?> NameAsync(PostTagsSubject subject, CancellationToken ct)
     {
         if (subject.SectionUrl is not { } address || subject.SourceId is not { } sourceId
-            || services.GetService<HarvestDbContext>() is not { } db)
+            || services.GetService<ScfdDbContext>() is not { } db)
             return subject.Section;
 
         var row = await db.Sources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == sourceId, ct);

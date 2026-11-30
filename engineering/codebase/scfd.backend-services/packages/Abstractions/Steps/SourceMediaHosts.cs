@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents the hosts outside its own that serve a source's post images, and how many of a post's images are
 /// worth copying from them.</summary>

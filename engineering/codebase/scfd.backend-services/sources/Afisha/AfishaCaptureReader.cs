@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Discovers Afisha's visible category links and reads explicit event data from its public HTML.</summary>
 public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinationPolicy

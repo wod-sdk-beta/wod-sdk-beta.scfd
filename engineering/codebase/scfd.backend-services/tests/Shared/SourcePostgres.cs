@@ -1,7 +1,7 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace HarvestAdapters.Tests.Shared;
+namespace ScfdAdapters.Tests.Shared;
 
 internal static class SourcePostgres
 {

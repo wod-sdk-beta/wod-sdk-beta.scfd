@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents one event of a subscription's log: references to what changed, plus the payload rendered at send
 /// or read time.</summary>

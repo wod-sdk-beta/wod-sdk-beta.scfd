@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents a snapshot of a post's counters, outside its content hash; hidden counts are null.</summary>
 public sealed record PostEngagement

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Holds the entity routes, their query parameters and limits, shared by the service and the HTTP client.</summary>
 public static class EntityRouteConstants

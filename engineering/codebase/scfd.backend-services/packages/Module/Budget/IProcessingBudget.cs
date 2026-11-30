@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Reads how much of the AI spend limit the host has used in the current window, so every pass that calls a model
 /// can slow down and then stop before a credit runs out.</summary>

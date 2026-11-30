@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Scfd.Application/Scfd.Application.csproj" />
+    <ProjectReference Include="../Scfd.Domain/Scfd.Domain.csproj" />
+    <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+  </ItemGroup>
+</Project>

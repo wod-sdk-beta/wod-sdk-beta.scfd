@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations;
 
 /// <summary>Keeps private provider origins exact and credential-free.</summary>
 internal static class IntegrationValidation

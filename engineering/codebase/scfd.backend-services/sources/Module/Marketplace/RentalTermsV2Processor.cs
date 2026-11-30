@@ -6,14 +6,14 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
 /// <summary>Produces reviewable rental terms from the description in a saved OLX capture.</summary>
 internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions<RentalTermsOptions> options) : ICaptureProcessor

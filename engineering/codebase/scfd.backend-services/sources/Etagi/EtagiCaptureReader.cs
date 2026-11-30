@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>Reads Etagi Tashkent's apartment catalogs and the structured fields of each ad from the page's embedded
 /// <c>var data</c> state and its server-rendered blocks, without running any page script.</summary>

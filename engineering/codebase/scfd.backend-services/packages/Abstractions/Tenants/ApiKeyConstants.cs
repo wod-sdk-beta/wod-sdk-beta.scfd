@@ -1,9 +1,9 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-/// <summary>Holds the shape of Harvest API key secrets.</summary>
+/// <summary>Holds the shape of SCFD API key secrets.</summary>
 public static class ApiKeyConstants
 {
-    /// <summary>Holds the marker every Harvest secret starts with, so a leaked key is recognizable.</summary>
+    /// <summary>Holds the marker every SCFD secret starts with, so a leaked key is recognizable.</summary>
     public const string Marker = "hv_";
 
     /// <summary>Holds how many random letters and digits follow the marker.</summary>

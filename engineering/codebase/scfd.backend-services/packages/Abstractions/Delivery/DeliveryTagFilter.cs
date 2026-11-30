@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Applies a literal post tag requested by a pull subscription.</summary>
 public static class DeliveryTagFilter

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Restores the packed nupkgs in a throwaway consumer, as a product would take them, and compiles a composition root
 # that wires both forms behind the contract plus the test kit, and names a type of the registry-neutral Sources
-# contract the Harvest family builds on. A private packages folder keeps the local versions out of the machine's NuGet
+# contract the SCFD family builds on. A private packages folder keeps the local versions out of the machine's NuGet
 # cache.
 #
 #   pack-smoke.sh <artifact-dir> <version>
@@ -34,10 +34,10 @@ cat > "$consumer/Consumer.csproj" <<XML
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Module" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Hosting" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Client" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Harvest.Testing" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Module" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Client" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Testing" Version="$version" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Sources.Abstractions" Version="$version" />
   </ItemGroup>
 </Project>
@@ -45,39 +45,39 @@ XML
 
 cat > "$consumer/Program.cs" <<CS
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Harvest.Client;
-using WoW.Two.Sdk.Beta.Be.Harvest.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Client.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Client;
+using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Client.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 var formOne = new ServiceCollection().AddLogging();
-formOne.AddHarvest().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");
-formOne.AddHarvestFetching();
-formOne.AddHarvestReaders();
-formOne.AddHarvestExtraction();
-formOne.AddHarvestPosts();
-formOne.AddHarvestDelivery();
-formOne.AddHarvestEngine();
+formOne.AddScfd().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");
+formOne.AddScfdFetching();
+formOne.AddScfdReaders();
+formOne.AddScfdExtraction();
+formOne.AddScfdPosts();
+formOne.AddScfdDelivery();
+formOne.AddScfdEngine();
 
 var formThree = new ServiceCollection();
-formThree.AddHarvestClient(options => options.BaseAddress = new Uri("https://service.example.test/"));
-formThree.AddHarvestDataClient();
-formThree.AddHarvestRunClient();
+formThree.AddScfdClient(options => options.BaseAddress = new Uri("https://service.example.test/"));
+formThree.AddScfdDataClient();
+formThree.AddScfdRunClient();
 
 foreach (var collection in new[] { formOne, formThree })
 {

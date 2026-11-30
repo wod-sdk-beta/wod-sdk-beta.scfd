@@ -4,22 +4,22 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes the registry tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error, and the unique indexes catch the race.</remarks>
-internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider time, SourceSectionRegistration sections,
+internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, SourceSectionRegistration sections,
     IServiceProviderIsKeyedService keyedServices, IServiceProvider services, IEnumerable<ISourceAdapter> adapters) : IRegistrationBroker
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -59,7 +59,7 @@ internal sealed class ModuleRegistrationBroker(HarvestDbContext db, TimeProvider
         return null;
     }
 
-    /// <summary>Mints Harvest-shaped secrets with core's factory, independent of any key scheme the host registers.</summary>
+    /// <summary>Mints SCFD-shaped secrets with core's factory, independent of any key scheme the host registers.</summary>
     private static readonly ApiKeySecretFactory Secrets = new(Options.Create(new ApiKeyOptions
     {
         Marker = ApiKeyConstants.Marker,

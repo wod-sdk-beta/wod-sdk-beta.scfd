@@ -1,15 +1,15 @@
 <Project>
 
   <!--
-    Solution-wide build defaults for the Harvest domain (.NET 11). The folder decides the role:
-      packages/  the NuGet family WoW2.Sdk.Beta.Be.Harvest.* — packable, XML docs, warnings as errors
+    Solution-wide build defaults for the SCFD domain (.NET 11). The folder decides the role:
+      packages/  the NuGet family WoW2.Sdk.Beta.Be.Scfd.* — packable, XML docs, warnings as errors
       sources/   the registry-neutral NuGet family WoW2.Sdk.Beta.Be.Sources.* (project name WoW.Two.Sdk.Beta.Be.Sources.*)
                  — packable like packages/; the other projects there are the source readers and their composition
                  — not packable, built into the image
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
     Per-project .csproj files stay minimal: they declare only references and a package description.
-    The Sources family references no Harvest project (Directory.Build.targets, engineering/development/sources-family.md).
+    The Sources family references no SCFD project (Directory.Build.targets, engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -24,12 +24,12 @@
   </PropertyGroup>
 
   <!--
-    The Sources contract's namespaces, global in every project that reaches it through Harvest (not the Sources family,
+    The Sources contract's namespaces, global in every project that reaches it through SCFD (not the Sources family,
     which names its own, and not the projects that reference no contract), so code that used a moved type from a
-    Harvest namespace compiles unchanged.
+    SCFD namespace compiles unchanged.
   -->
   <PropertyGroup>
-    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/SCFD.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
+    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
     <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Readers" />
@@ -62,12 +62,12 @@
     <Authors>WoW 2.0</Authors>
     <Company>WoW 2.0</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.harvest</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.harvest</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.scfd</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.scfd</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags Condition="'$(IsSourcesFamily)' != 'true'">wow2;sdk;harvest</PackageTags>
+    <PackageTags Condition="'$(IsSourcesFamily)' != 'true'">wow2;sdk;scfd</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wow2;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -88,7 +88,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/SCFD.InterfaceDocumentation.csproj"
+    <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 

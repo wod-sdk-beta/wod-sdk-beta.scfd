@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
 /// <summary>Delivers marketplace listings only: a search page, an article or an unrecognised post stays out of the stream.</summary>
 /// <remarks>Lifecycle events of a post the subscription already received (<c>link.state</c>, merges) pass regardless, as

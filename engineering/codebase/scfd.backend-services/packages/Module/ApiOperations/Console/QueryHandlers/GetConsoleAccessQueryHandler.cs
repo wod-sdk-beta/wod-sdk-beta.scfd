@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console.Models;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console.QueryHandlers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.QueryHandlers;
 
-internal sealed class GetConsoleAccessQueryHandler(IOptions<HarvestConsoleOptions> options)
+internal sealed class GetConsoleAccessQueryHandler(IOptions<ScfdConsoleOptions> options)
     : IQueryHandler<GetConsoleAccessQuery, AppResult<ConsoleAccessModel>>
 {
     public ValueTask<AppResult<ConsoleAccessModel>> HandleAsync(GetConsoleAccessQuery query, CancellationToken cancellationToken)

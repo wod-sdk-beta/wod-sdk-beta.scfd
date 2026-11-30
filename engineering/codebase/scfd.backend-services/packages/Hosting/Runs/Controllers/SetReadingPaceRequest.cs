@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Runs.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
 /// <summary>Sets the least gap between two requests to a source's host.</summary>
 public sealed record SetReadingPaceRequest

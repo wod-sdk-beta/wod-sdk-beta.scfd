@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents a checked answer: the answer as stored, its relation role and its flags.</summary>
 internal sealed record ValidatedExtraction(JsonElement Answer, string Role, IReadOnlyList<PostTagsFlag> Flags);

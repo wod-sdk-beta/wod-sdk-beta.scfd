@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
 /// <summary>Serializes the fake's snapshots with the public wire conventions without depending on core implementation.</summary>
 internal static class TestWireJson

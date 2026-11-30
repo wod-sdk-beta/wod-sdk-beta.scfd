@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
 internal sealed class PostSearchStartQueryValidator : AbstractValidator<PostSearchStartQuery>
 {

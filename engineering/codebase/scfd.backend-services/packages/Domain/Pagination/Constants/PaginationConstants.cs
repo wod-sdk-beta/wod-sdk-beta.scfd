@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Domain.Pagination.Constants;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 
 /// <summary>Holds the defaults and limits for SCFD pagination.</summary>
 public static class PaginationConstants

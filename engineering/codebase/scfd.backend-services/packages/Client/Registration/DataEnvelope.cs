@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Client.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
 
 /// <summary>Represents the service's success envelope around a value.</summary>
 /// <typeparam name="T">The value's type.</typeparam>

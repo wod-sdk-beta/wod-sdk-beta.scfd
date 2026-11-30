@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Refers to a pipeline's lifecycle.</summary>
 public enum PipelineState

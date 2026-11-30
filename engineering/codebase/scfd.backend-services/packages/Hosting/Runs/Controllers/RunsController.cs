@@ -1,22 +1,22 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Runs.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Runs.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Runs.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
 /// <summary>Controls runs while keeping each tenant inside its containers.</summary>
 [ApiController]
@@ -25,7 +25,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 {
     /// <summary>Queues work in a writable pipeline.</summary>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRun)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRun)]
     public async Task<IActionResult> Start([FromBody] StartRunRequest request, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -39,7 +39,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Lists recent runs of a visible pipeline.</summary>
     [HttpGet]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> List([FromQuery] Guid pipelineId, [FromQuery] int limit = 50,
         CancellationToken ct = default)
     {
@@ -62,7 +62,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <param name="pageSize">The page size, clamped to 1–100; none takes 30.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.Runs)]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<SourceRunPage>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListBySource(Guid sourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? needsAttention,
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? pageToken, [FromQuery] int? pageSize,
@@ -82,7 +82,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Reads a run in a visible container.</summary>
     [HttpGet("{runId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Get(Guid runId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -95,7 +95,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Reads an authorized run's individual step attempts.</summary>
     [HttpGet("{runId:guid}/audit")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Audit(Guid runId, [FromQuery] int offset = 0, [FromQuery] int limit = 100,
         [FromQuery] bool newestFirst = false, CancellationToken ct = default)
     {
@@ -109,7 +109,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Cancels outstanding work without removing its history.</summary>
     [HttpPost("{runId:guid}/cancel")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRun)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRun)]
     public async Task<IActionResult> Cancel(Guid runId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -122,7 +122,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Pauses or resumes a writable pipeline.</summary>
     [HttpPost("/api/pipelines/{pipelineId:guid}/pause")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesManage)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> Pause(Guid pipelineId, [FromBody] PausePipelineRequest request, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -135,7 +135,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
 
     /// <summary>Reads host lanes without exposing another container's queue.</summary>
     [HttpGet("/api/hosts")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Hosts([FromQuery] Guid containerId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);

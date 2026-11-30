@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Holds the limits and seeded vocabularies of source registration.</summary>
 public static class SourceConstants

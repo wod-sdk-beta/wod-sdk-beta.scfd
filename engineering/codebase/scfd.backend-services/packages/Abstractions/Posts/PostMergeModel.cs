@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents a recorded merge whose original link membership can be restored.</summary>
 public sealed record PostMergeModel

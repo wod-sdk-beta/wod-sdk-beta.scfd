@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents one tenant's interest — a channel, tags, keywords or a selector — with its own event log and delivery.</summary>
 public sealed record SubscriptionModel

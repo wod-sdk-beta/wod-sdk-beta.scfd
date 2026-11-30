@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Containers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 
 /// <summary>Represents a request to register a container — the pool, or a tenant's private container.</summary>
 public sealed record ContainerRegistration

@@ -1,7 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Reads the console's Sources area: each source's overview, the posts one source shows and a post's
 /// revisions.</summary>

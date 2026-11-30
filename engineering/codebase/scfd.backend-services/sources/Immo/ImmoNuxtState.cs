@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Decodes the Nuxt state a page assigns to <c>window.__NUXT__</c> into JSON without running any script.</summary>
 /// <remarks>Nuxt serializes the state as <c>window.__NUXT__=(function(a,b,…){a[0]={…};…;return {…}}(1,"x",…))</c>: a

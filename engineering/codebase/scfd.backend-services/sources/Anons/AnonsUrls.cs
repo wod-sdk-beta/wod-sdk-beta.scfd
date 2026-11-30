@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 internal static partial class AnonsUrls
 {

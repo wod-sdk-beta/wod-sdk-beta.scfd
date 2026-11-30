@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Operates a selector subscription's cutover from older subscriptions: compares it with a filter, explains one
 /// post's verdict, and adopts the posts the older subscriptions delivered.</summary>

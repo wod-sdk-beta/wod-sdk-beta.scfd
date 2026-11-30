@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Configures the Layer 2 extraction, bound from <see cref="PostExtractionConstants.SectionName"/>.</summary>
 /// <remarks>Extraction queues only for the pairs in <see cref="Wanted"/>, only when the host composes the shared AI

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Separates a registry identity from the adapter's request origin and shared host budget.</summary>
 internal sealed record SourceAddress(string HostKey, Uri? Origin)

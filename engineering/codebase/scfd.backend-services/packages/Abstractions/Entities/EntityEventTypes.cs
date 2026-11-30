@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Holds the types of the entity change feed's events.</summary>
 public static class EntityEventTypes

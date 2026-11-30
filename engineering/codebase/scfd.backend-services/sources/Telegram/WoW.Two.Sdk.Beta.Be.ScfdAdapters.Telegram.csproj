@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Telegram public channel preview source adapter and deterministic reader for SCFD.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

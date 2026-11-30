@@ -1,17 +1,17 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Delivery.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Delivery.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Delivery.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 
 /// <summary>Exposes tenant-owned pipeline and selector subscriptions and resumable pull delivery.</summary>
 [ApiController]
@@ -20,7 +20,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
 {
     /// <summary>Subscribes a tenant to a pipeline in an accessible container, or with a selector to Layer 1 tags and sources over one.</summary>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.SubscriptionsManage)]
+    [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> Subscribe([FromBody] SubscriptionDeclaration declaration, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -46,7 +46,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
 
     /// <summary>Reads a subscription owned by the caller.</summary>
     [HttpGet("{subscriptionId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.EventsRead)]
+    [Authorize(Policy = ScfdScopeConstants.EventsRead)]
     public async Task<IActionResult> Get(Guid subscriptionId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -59,7 +59,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
 
     /// <summary>Reads a snapshot-stable event page, returning a cursor suitable for a later poll.</summary>
     [HttpGet("{subscriptionId:guid}/events")]
-    [Authorize(Policy = HarvestScopeConstants.EventsRead)]
+    [Authorize(Policy = ScfdScopeConstants.EventsRead)]
     public async Task<IActionResult> Pull(Guid subscriptionId, [FromQuery] string? cursor, [FromQuery] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -72,7 +72,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
 
     /// <summary>Replaces a selector subscription's selector and re-judges its window on the same cursor.</summary>
     [HttpPut("{subscriptionId:guid}/selector")]
-    [Authorize(Policy = HarvestScopeConstants.SubscriptionsManage)]
+    [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorChange change, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -85,7 +85,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
 
     /// <summary>Moves a subscription between active and suspended, or to archived, which is final.</summary>
     [HttpPut("{subscriptionId:guid}/state")]
-    [Authorize(Policy = HarvestScopeConstants.SubscriptionsManage)]
+    [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateChange change, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);

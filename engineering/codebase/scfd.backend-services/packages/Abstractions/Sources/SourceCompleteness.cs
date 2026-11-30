@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to whether a source's enumeration can prove a post is absent.</summary>
 public enum SourceCompleteness

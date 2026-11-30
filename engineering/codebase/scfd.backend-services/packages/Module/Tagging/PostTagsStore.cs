@@ -1,15 +1,15 @@
 using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, the strictest model-processing mode of the sources supplying
 /// its title and text, and the section hint for <c>sourceCategory</c>.</summary>

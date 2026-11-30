@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Binds one source origin to one route and optional account-session pool.</summary>
 public sealed class FetchRouteOptions

@@ -1,14 +1,14 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Module.ApiOperations.Marketplace.Queries;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Module.ApiOperations.Marketplace.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Queries;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Module.ApiOperations.Marketplace.Handlers;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Handlers;
 
 internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provisioner, MarketplaceListingImporter importer)
     : IQueryHandler<ListMarketplaceProfilesQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,

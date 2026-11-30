@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Reads Realt24's Tashkent apartment catalogs and the structured fields of each ad from the page's
 /// <c>__NEXT_DATA__</c>, without running any page script.</summary>

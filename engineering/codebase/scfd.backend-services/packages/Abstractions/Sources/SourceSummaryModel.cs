@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one source as its Overview tab shows it: what needs the operator, each section's stages now and
 /// next, and its activity by day.</summary>

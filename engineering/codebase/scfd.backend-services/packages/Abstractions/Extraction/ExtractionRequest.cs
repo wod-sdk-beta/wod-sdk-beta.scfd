@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents what an extractor needs beside the capture: the source family and the AI gates.</summary>
 /// <remarks>The model ceiling is the lowest gate: the pipeline switch, the source's <c>ai_allowed</c>, the host signal

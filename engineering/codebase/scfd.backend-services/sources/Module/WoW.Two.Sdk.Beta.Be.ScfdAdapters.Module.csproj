@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Composes the source readers over SCFD contracts and runtime services. -->
+  <PropertyGroup>
+    <Description>Source composition and Ocharo event filtering over the SCFD engine.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Afisha\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
+    <ProjectReference Include="..\Anons\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
+    <ProjectReference Include="..\BirBir\WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
+    <ProjectReference Include="..\Caex\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex.csproj" />
+    <ProjectReference Include="..\Craftfair\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair.csproj" />
+    <ProjectReference Include="..\Telegram\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram.csproj" />
+    <ProjectReference Include="..\Uzexpocentre\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
+    <ProjectReference Include="..\Integrations\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.csproj" />
+    <ProjectReference Include="..\Instagram\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram.csproj" />
+    <ProjectReference Include="..\Olx\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\Domtut\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut.csproj" />
+    <ProjectReference Include="..\Hata\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
+    <ProjectReference Include="..\Realting\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting.csproj" />
+    <ProjectReference Include="..\Realt24\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24.csproj" />
+    <ProjectReference Include="..\SalomUy\WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
+    <ProjectReference Include="..\Immo\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo.csproj" />
+    <ProjectReference Include="..\Etagi\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi.csproj" />
+    <ProjectReference Include="..\Uybor\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
+    <ProjectReference Include="..\Joymee\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
+    <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Ocharo/ocharo-event-sources.json" LogicalName="Ocharo.EventSources.json" />
+    <EmbeddedResource Include="Ocharo/ocharo-selector.json" LogicalName="Ocharo.Selector.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Api" />
+  </ItemGroup>
+</Project>

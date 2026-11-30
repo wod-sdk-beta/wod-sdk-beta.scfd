@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>Selects what <see cref="OcharoFashionFilter"/> selects, plus the posts the AI tags call relevant to Ocharo:
 /// a <c>relevant</c> classification at <see cref="MinConfidence"/> or above on a post tagged an event under

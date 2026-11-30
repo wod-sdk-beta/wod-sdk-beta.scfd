@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents a capture write, including whether the content projection changed.</summary>
 public sealed record CaptureSaveResult

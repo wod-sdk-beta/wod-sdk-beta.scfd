@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one UTC day of a source's activity: the stage runs that finished and the links first seen.</summary>
 public sealed record SourceDayActivityModel

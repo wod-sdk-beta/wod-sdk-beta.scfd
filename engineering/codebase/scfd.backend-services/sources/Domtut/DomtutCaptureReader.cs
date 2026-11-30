@@ -9,12 +9,12 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
-/// <summary>Ports ListingShelf's Domtut extraction into pure Harvest reading and source-aware availability evidence.</summary>
+/// <summary>Ports ListingShelf's Domtut extraction into pure SCFD reading and source-aware availability evidence.</summary>
 /// <remarks>A Domtut listing is a residential-complex page under <c>/nedvizhimost/{slug}</c>. Its key is the numeric post
 /// ID the page carries, not the slug, so a renamed slug keeps the post.</remarks>
 public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy

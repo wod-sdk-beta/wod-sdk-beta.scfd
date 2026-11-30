@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Refers to what a step does; render is a capability a step requires, never a step.</summary>
 public enum StepRole

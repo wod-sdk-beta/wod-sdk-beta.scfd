@@ -5,15 +5,15 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads a source's processed posts: the tags answer each post carries, its verdict and the extraction answer
 /// about the same content, with each answer's cost, latency and token counts from the AI module's inference log.</summary>

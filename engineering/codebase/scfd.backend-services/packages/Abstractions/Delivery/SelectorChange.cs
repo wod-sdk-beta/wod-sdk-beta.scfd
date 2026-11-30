@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Declares a new selector for a selector subscription.</summary>
 public sealed record SelectorChange

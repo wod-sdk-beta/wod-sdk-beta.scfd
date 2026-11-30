@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Reads saved processing results without executing a processor or modifying captured facts.</summary>
 public interface IPostProcessingBroker

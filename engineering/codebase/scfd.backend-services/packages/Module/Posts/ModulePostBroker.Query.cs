@@ -4,15 +4,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 internal sealed partial class ModulePostBroker
 {

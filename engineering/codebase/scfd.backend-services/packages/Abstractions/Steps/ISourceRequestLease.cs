@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Serializes a provider request under the run's shared host permission and pacing policy.</summary>
 public interface ISourceRequestLease : IAsyncDisposable

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents one year an entity has something for: the occurrences starting in it and the posts about it.</summary>
 public sealed record EntityYearSummaryModel

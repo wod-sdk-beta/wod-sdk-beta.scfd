@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents an operator's existence observation over the HTTP form.</summary>
 public sealed record LinkObservationRequest

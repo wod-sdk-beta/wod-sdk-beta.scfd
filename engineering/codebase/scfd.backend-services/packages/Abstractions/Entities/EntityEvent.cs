@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents one change to an entity in its container's change feed: what changed, the entity as it then was
 /// and, for an occurrence, its state after and before.</summary>

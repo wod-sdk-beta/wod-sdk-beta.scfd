@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Encodes the opaque cursors of the entity reads: the change feed's <c>(transaction, row id)</c> position, bound
 /// to its container as the subscription pull binds its cursor to its subscription, and an entity's posts' position in

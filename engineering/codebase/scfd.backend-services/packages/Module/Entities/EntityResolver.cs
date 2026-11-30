@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Binds one post's extraction answers to entities inside the caller's transaction, under its container lock.</summary>
 /// <remarks>

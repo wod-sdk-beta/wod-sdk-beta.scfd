@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to a tier of the extraction cascade, run in order; a later tier fills only what is missing.</summary>
 public enum ExtractionTier

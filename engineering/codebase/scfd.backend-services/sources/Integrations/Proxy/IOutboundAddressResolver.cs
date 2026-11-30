@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Resolves destinations for explicit proxy validation without coupling tests to live DNS.</summary>
 public interface IOutboundAddressResolver

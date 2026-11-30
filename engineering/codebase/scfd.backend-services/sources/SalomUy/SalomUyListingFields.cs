@@ -4,7 +4,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>The fields published for a Tashkent resale apartment on SalomUy.</summary>
 /// <param name="ExternalId">The original listing ID.</param>

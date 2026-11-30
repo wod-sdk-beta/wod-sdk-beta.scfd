@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Form 1: SCFD in the consumer's process, over the consumer's PostgreSQL database (Npgsql, keyed data source).
+    Ships its schema as the embedded migration set "harvest" (Migrations/NNN-name/{Apply,Rollback}.sql); the host applies
+    it with MigrateScfdOnStartupAsync (the service does on boot), which also runs the store's self-test.
+  -->
+  <PropertyGroup>
+    <Description>SCFD Form 1: the registry and engine over the consumer's PostgreSQL database, with its SQL migration set and boot self-test.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Identity.Auth" />
+    <!-- Another domain's contract only: the post-tags pass calls IAiRunner when a host composes the AI module. -->
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Cronos" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+  </ItemGroup>
+
+  <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\**\*.sql">
+      <LogicalName>Migrations/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+    <InternalsVisibleTo Include="Scfd.Tests.Integration" />
+    <InternalsVisibleTo Include="Scfd.Tests.Migrations" />
+    <!-- The entity reads' conformance seeds entities through the layer's own writers, change events included. -->
+    <InternalsVisibleTo Include="Scfd.Tests.Conformance" />
+    <!-- The OLX rental-terms@2 processor shares the evidence check and answer types of PostExtraction/. -->
+    <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.Scfd.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Api" />
+    <InternalsVisibleTo Include="Scfd.RealEstate.Api" />
+    <InternalsVisibleTo Include="Scfd.Infrastructure" />
+    <InternalsVisibleTo Include="Scfd.Tests.E2E" />
+  </ItemGroup>
+</Project>

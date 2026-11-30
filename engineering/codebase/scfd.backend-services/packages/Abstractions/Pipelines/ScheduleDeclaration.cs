@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one cadence row of a pipeline: a work kind with its mode, spec and window.</summary>
 /// <remarks>A pipeline holds at most one row per kind; a whole-site sweep is a <see cref="WorkKind.Discover"/>, a

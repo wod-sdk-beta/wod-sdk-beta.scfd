@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>A bounded page or an explicit platform outcome; never contains an access token or a provider error body.</summary>
 public sealed record InstagramMediaPage

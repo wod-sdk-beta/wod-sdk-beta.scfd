@@ -1,7 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Validates an adapter's saved pipeline configuration before the registry writes it, without provider I/O.</summary>
 public interface ISourcePipelineValidator

@@ -1,19 +1,19 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes sources over HTTP: the operator registers them (<c>sources:manage</c>), names and groups them; any key
 /// reads the sources of the containers it may see, and <c>pipelines:read</c> reads their groups.</summary>
@@ -25,7 +25,7 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
     /// <param name="registration">The source to register.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.SourcesManage)]
+    [Authorize(Policy = ScfdScopeConstants.SourcesManage)]
     [ProducesResponseType<ApiResponse<SourceModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register([FromBody] SourceRegistration registration, CancellationToken ct)
     {
@@ -72,7 +72,7 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
     /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("groups")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceGroupModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListGroups([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
     {

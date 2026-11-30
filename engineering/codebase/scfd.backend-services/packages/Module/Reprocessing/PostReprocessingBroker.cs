@@ -7,16 +7,16 @@ using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Reprocessing;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Queues operator re-runs through the passes' work queue, reads their progress, and fills eval sets from stored posts.</summary>
 internal sealed partial class PostReprocessingBroker(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     PostTagsGate tagging,
     PostExtractionGate extraction,
     IOptions<PostTagsOptions> tagOptions,

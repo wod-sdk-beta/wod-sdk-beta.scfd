@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Resolves proxy and source hosts through the host's normal DNS resolver.</summary>
 internal sealed class SystemOutboundAddressResolver : IOutboundAddressResolver

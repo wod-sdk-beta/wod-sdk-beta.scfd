@@ -1,7 +1,7 @@
 # Sources/
 
 The read side of the console's Sources area. `ISourceOverviewBroker` answers one overview per registered source of a
-container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddHarvestSources()` registers the PostgreSQL
+container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdSources()` registers the PostgreSQL
 implementation. Source groups and display names are the registry's (`Registration/`), the reading pace the engine's
 (`IRunBroker.SetReadingPaceAsync`).
 

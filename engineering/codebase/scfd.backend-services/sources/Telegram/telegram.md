@@ -1,8 +1,8 @@
-# HarvestAdapters.Telegram
+# ScfdAdapters.Telegram
 
 `TelegramSourceAdapter` declares the `telegram-preview` source and `TelegramPreviewCaptureReader` reads a public
 channel's web preview, `https://t.me/s/{username}`. The package performs no network requests: register both through
-Harvest's web broker (`AddHarvestWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
+Harvest's web broker (`AddScfdWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
 access-failure reporting. No login, session, bot or proxy is involved.
 
 ## Sources

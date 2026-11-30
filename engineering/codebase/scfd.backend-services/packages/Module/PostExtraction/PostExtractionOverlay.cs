@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the stored event format, first occurrence and whether the answer identifies a current event.</summary>
 internal sealed record StoredEventExtraction(string? Format, EventOccurrence? First, bool IdentifiesCurrentEvent)

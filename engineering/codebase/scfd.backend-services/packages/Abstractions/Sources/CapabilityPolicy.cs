@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source's capability policy: defaults for every step, per-step limits and a budget.</summary>
 /// <remarks>Layered over the adapter's declared defaults and frozen into each run at queue time; a pipeline may lower it,

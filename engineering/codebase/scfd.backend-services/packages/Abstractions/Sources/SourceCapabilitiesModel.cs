@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Describes the installed implementation selected for a visible source on this runtime.</summary>
 public sealed record SourceCapabilitiesModel

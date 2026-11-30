@@ -2,7 +2,7 @@ using System.Text.Json;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 internal static class AnonsContent
 {

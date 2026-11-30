@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Holds the routes exposed by the real-estate API.</summary>
 public static class RealEstateSearchRoutes

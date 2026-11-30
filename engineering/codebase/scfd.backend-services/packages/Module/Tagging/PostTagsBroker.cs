@@ -9,16 +9,16 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Tags posts through the shared AI runner and stores each answer per title-and-text hash.</summary>
 internal sealed class PostTagsBroker(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ModulePostBroker posts,
     ListingFieldMaps listingMaps,
     IOptions<PostTagsOptions> options,

@@ -1,9 +1,9 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Fetches one direct web step, selects a generic parser and reports refusal or link evidence unchanged.</summary>
 public sealed class GenericStepBroker : IStepBroker

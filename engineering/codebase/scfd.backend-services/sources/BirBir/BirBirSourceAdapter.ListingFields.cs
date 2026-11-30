@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>Maps a BirBir ad's native fields (<c>birbir.ad.v1</c>) to the apartment rental projection; the listing prompt
 /// receives none of its attributes and no seller.</summary>

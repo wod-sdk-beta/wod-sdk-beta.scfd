@@ -1,9 +1,9 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Reprocessing;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Represents which posts a re-run or a sample reads: named posts, listed sources or every source, changed since a
 /// time. Named posts and listed sources are explicit operator choices: a <c>manual</c> source's posts run; only a run over

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Executes parameterized commands within a post or delivery transaction.</summary>
 internal static class PostSql

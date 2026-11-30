@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Reads and writes the instance's record of which catalog entries are turned on, for the setup that provisions sources.</summary>
 /// <remarks>A provisioner calls it after a successful setup: it links the sources to their entry and writes the entry's record, as

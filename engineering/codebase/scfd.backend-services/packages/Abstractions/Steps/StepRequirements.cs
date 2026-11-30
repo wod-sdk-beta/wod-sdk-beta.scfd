@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents what a step needs to read its content: a static fetch or a rendering browser, and how slowly it
 /// paces its host.</summary>

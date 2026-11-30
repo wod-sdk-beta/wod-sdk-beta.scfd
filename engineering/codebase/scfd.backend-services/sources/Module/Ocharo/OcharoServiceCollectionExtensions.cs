@@ -1,18 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Caex;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Craftfair;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Telegram;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uzexpocentre;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>Composes private source parsers over the public Harvest engine.</summary>
+/// <summary>Composes private source parsers over the public SCFD engine.</summary>
 public static class OcharoServiceCollectionExtensions
 {
     /// <summary>Registers source brokers and the Ocharo delivery filters, <c>ocharo-fashion-v1</c> (rules) and
@@ -20,12 +20,12 @@ public static class OcharoServiceCollectionExtensions
     /// (<see cref="OcharoSourceCatalog"/>); registration performs no I/O.</summary>
     public static IServiceCollection AddOcharoEventSources(this IServiceCollection services)
     {
-        services.AddHarvestWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
-        services.AddHarvestWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();
-        services.AddHarvestWebBroker<CraftfairSourceAdapter, CraftfairCaptureReader>();
-        services.AddHarvestWebBroker<CaexSourceAdapter, CaexCaptureReader>();
-        services.AddHarvestWebBroker<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>();
-        services.AddHarvestWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
+        services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
+        services.AddScfdWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();
+        services.AddScfdWebBroker<CraftfairSourceAdapter, CraftfairCaptureReader>();
+        services.AddScfdWebBroker<CaexSourceAdapter, CaexCaptureReader>();
+        services.AddScfdWebBroker<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>();
+        services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
         services.TryAddScoped<OcharoSourceProvisioner>();

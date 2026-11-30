@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Declares bounded recent-media collection for saved professional publisher profile URLs.</summary>
 public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options = null) : ISourceAdapter, ISourceConfigurationProvider, ISourcePipelineValidator, ISourceRunLimitsResolver

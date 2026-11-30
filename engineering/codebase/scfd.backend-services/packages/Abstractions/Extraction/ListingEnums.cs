@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to the property kind.</summary>
 public enum ListingPropertyKind

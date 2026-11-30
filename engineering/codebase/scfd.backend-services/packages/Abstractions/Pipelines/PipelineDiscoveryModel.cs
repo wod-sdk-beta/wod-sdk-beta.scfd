@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one listing seen in a section's catalog.</summary>
 /// <param name="Id">The discovery's internal identity.</param>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>The durable identifiers needed to run and pull one Ocharo source pipeline.</summary>
 /// <param name="SourceKey">The named adapter.</param>

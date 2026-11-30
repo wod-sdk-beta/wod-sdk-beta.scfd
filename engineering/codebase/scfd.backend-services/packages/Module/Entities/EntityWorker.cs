@@ -2,15 +2,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Drains the resolution queue while the entity layer and the host's engine worker are enabled.</summary>
 internal sealed class EntityWorker(
     IServiceScopeFactory scopes,
     IOptionsMonitor<EntityOptions> options,
-    IOptions<HarvestEngineOptions> engine,
+    IOptions<ScfdEngineOptions> engine,
     TimeProvider clock,
     ILogger<EntityWorker> logger) : BackgroundService
 {

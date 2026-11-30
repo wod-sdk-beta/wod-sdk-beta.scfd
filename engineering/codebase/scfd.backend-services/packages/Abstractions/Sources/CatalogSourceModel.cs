@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one catalog entry as an instance stands on it: what it is, whether it is turned on and which sources it set up.</summary>
 public sealed record CatalogSourceModel

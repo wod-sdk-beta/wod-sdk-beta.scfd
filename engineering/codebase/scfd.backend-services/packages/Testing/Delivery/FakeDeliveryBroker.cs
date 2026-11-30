@@ -3,17 +3,17 @@ using System.Text;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Testing.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
 /// <summary>Implements pull subscriptions over a <see cref="FakePostBroker"/> for consumer tests: channels over one
 /// pipeline and selectors over Layer 1 tags and sources, by the module's rules.</summary>

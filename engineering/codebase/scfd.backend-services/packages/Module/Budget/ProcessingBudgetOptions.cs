@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Configures the AI spend guard, bound from <see cref="ProcessingBudgetConstants.SectionName"/>.</summary>
 /// <remarks>The guard compares the host's inference log with <see cref="LimitUsd"/> over one window: a month that starts on

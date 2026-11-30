@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Telegram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Reads one page of a public Telegram channel preview, <c>t.me/s/{username}</c>, into one capture per message.</summary>
 /// <remarks>The page's time is the publication time, never an event date. View counts, reactions and the clock label never

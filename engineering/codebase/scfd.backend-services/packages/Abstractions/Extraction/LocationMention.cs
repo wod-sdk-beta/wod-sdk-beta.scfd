@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents a place a post mentions, as raw text; resolving it is the consumer's.</summary>
 public sealed record LocationMention

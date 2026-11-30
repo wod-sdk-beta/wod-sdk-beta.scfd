@@ -1,11 +1,11 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
 /// <summary>Offers the marketplace sites to the instance's source catalog: one entry per distinct site across the reviewed profiles,
 /// keyed <c>marketplace.{siteKey}</c>.</summary>

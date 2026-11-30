@@ -1,9 +1,9 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 internal sealed partial class ModulePostBroker
 {

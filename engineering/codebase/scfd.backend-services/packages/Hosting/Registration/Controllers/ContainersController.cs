@@ -1,18 +1,18 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes containers over HTTP: the operator registers them (<c>containers:manage</c>); any key reads the pool
 /// and its own tenant's.</summary>
@@ -24,7 +24,7 @@ public sealed class ContainersController(ISender sender, CallerResolver callers)
     /// <param name="registration">The container to register.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.ContainersManage)]
+    [Authorize(Policy = ScfdScopeConstants.ContainersManage)]
     [ProducesResponseType<ApiResponse<ContainerModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register([FromBody] ContainerRegistration registration, CancellationToken ct)
     {

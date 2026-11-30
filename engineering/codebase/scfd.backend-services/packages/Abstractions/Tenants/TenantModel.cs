@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents a registered tenant: who holds keys, containers and subscriptions.</summary>
 public sealed record TenantModel

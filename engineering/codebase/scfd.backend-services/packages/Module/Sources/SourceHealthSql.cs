@@ -1,10 +1,10 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads host state and refused runs for source health; the overview and the reading-pace write share it.</summary>
 internal static class SourceHealthSql

@@ -1,11 +1,11 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Extracts source fields and text rules into the base envelope without a model or an external integration.</summary>
 public sealed class RulesPostExtractor : IPostExtractor

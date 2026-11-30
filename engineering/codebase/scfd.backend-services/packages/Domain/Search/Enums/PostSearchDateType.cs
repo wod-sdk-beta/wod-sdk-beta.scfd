@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 /// <summary>Refers to the dates used to filter and sort posts.</summary>
 public enum PostSearchDateType

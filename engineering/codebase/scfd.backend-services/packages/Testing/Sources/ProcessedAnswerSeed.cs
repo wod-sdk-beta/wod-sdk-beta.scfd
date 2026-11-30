@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
 /// <summary>Describes the AI answers a test writes straight into an implementation's store for one post, as the
 /// <c>post-tags</c> pass and extraction would have left them about the post's current title and text.</summary>

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Observes the numeric Meta application quota on the SDK client's existing HTTP transport.</summary>
 internal sealed partial class InstagramQuotaHandler(ILogger<InstagramQuotaHandler> logger) : DelegatingHandler

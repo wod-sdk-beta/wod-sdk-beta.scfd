@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents a price as published; unknown is null, never zero, and free is its own flag.</summary>
 public sealed record PostPrice

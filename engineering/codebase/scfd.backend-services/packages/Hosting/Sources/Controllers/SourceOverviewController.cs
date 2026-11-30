@@ -1,20 +1,20 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Sources.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Sources.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
 /// <summary>Exposes the console's Sources reads inside the containers a caller may see: the overview, a source's summary and
 /// groups take <c>pipelines:read</c>, a source's posts and a post's revisions take <c>posts:read</c>.</summary>
@@ -25,7 +25,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + SourceRouteConstants.Overview)]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceOverviewModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Overview([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
     {
@@ -42,7 +42,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="sourceId">The source.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.Summary)]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<SourceSummaryModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Summary(Guid sourceId, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="limit">The most posts to return, 1–500.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.Posts)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourcePostModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Posts(Guid sourceId, [FromQuery(Name = SourceRouteConstants.LimitParameter)] int limit = SourceConstants.DefaultPostsLimit,
         CancellationToken ct = default)
@@ -77,7 +77,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="query">The search, filters, and page request.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.PostQuery)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [RequestSizeLimit(16_384)]
     [ProducesResponseType<ApiResponse<SourcePostPage>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> QueryPosts(Guid sourceId, [FromBody] SourcePostQuery query, CancellationToken ct)
@@ -96,7 +96,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="query">The search, filters, order and page request.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.ProcessedQuery)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [RequestSizeLimit(16_384)]
     [ProducesResponseType<ApiResponse<SourceProcessedPage>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Processed(Guid sourceId, [FromBody] SourceProcessedQuery query, CancellationToken ct)
@@ -115,7 +115,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + RegistrationRouteConstants.Sources + "/{sourceId:guid}/" + SourceRouteConstants.Processed + "/{postId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<SourceProcessedPostDetailsModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessedPost(Guid sourceId, Guid postId, CancellationToken ct)
     {
@@ -133,7 +133,7 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <param name="containerId">The post's container, when the caller knows it.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + PostRouteConstants.Posts + "/{postId:guid}/" + SourceRouteConstants.Revisions)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PostRevisionModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Revisions(Guid postId, [FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid? containerId,
         CancellationToken ct)

@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>The versioned fields of an Etagi Tashkent apartment ad, read from the page's embedded <c>var data</c>
 /// state and its server-rendered blocks.</summary>

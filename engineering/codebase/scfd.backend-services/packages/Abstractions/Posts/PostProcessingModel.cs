@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>A processor result for a saved capture, kept separate from the source's assertions.</summary>
 public sealed record PostProcessingModel

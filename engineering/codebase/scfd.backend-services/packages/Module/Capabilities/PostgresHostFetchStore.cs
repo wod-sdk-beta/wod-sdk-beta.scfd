@@ -2,11 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
 internal sealed class PostgresHostFetchStore(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider clock) : IFetchHostStore
 {
     public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)

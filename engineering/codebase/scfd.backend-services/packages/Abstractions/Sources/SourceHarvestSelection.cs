@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Selects collection activity consistently for the console and its consumer fakes.</summary>
 public static class SourceHarvestSelection

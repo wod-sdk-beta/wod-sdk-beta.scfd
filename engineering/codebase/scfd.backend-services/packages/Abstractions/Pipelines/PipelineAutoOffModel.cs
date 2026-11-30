@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents the automatic turn-off of a pipeline's harvesting schedules after failed runs in a row.</summary>
 public sealed record PipelineAutoOffModel

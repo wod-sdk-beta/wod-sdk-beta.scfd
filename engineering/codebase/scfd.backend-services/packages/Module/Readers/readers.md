@@ -13,7 +13,7 @@ Generic family readers parse fetched bytes without I/O. Named-source brokers com
 
 ## Composition
 
-`AddHarvestReaders()` registers parsers in order: sitemap, feed, ICS, JSON-LD event, plain page. It also registers
+`AddScfdReaders()` registers parsers in order: sitemap, feed, ICS, JSON-LD event, plain page. It also registers
 `generic-site`, `generic-structured`, `generic-page`, `generic-feed`, and `generic-link`, each with `enumerate`,
 `detail`, and `check` step brokers. A host separately registers `IPageFetcher`; built-in steps never fetch through an
 unpaced `HttpClient`.

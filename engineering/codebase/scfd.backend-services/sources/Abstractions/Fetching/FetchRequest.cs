@@ -27,6 +27,6 @@ public sealed record FetchRequest
     /// <summary>Gets an optional source rule for ending a successful UTF-8 HTML response read early.</summary>
     public IFetchHtmlPrefixPolicy? HtmlPrefixPolicy { get; init; }
 
-    /// <summary>Gets whether to cache the response in Harvest's conditional page cache.</summary>
+    /// <summary>Gets whether to cache the response in SCFD's conditional page cache.</summary>
     public bool CacheResponse { get; init; } = true;
 }

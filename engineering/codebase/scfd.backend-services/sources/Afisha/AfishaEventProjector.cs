@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Maps explicit Afisha fields into an event while keeping participation and missing dates honest.</summary>
 internal static partial class AfishaEventProjector

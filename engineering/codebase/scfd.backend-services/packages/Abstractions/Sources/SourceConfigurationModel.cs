@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Public display metadata supplied by an adapter; never contains provider credentials or session values.</summary>
 public sealed record SourceConfigurationModel

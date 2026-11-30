@@ -1,8 +1,8 @@
 using System.Data.Common;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Store;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Store;
 
-/// <summary>Checks that the database can hold Harvest: UTF-8, and trigrams that see Cyrillic.</summary>
+/// <summary>Checks that the database can hold SCFD: UTF-8, and trigrams that see Cyrillic.</summary>
 /// <remarks>Matching folds Cyrillic and Uzbek Latin into trigrams; a non-UTF-8 database or a locale that skips non-ASCII
 /// letters would match nothing and fail silently, so boot refuses instead.</remarks>
 internal static class StoreSelfTest
@@ -30,7 +30,7 @@ internal static class StoreSelfTest
         return before with { TrigramCount = count };
     }
 
-    /// <summary>Lists what the probe shows is missing; empty when the database can hold Harvest.</summary>
+    /// <summary>Lists what the probe shows is missing; empty when the database can hold SCFD.</summary>
     public static IReadOnlyList<string> Evaluate(StoreProbe probe)
     {
         var failures = new List<string>();

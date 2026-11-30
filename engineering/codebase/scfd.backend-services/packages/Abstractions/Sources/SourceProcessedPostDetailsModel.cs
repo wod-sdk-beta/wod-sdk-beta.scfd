@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one processed post opened in full: the post as the processed list shows it, beside what the list
 /// leaves out — the quotes behind each extracted date, price and rental term, and each pass's run.</summary>

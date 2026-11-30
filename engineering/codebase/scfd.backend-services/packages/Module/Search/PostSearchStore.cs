@@ -3,14 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed record SearchMatch(Guid PostId, Guid LinkId, int Revision, Guid DuplicateGroup, double Closeness, DateTimeOffset? SortDate);
 
@@ -18,7 +18,7 @@ internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 
 internal sealed record SearchEmbeddingInput(Guid PostId, byte[] ContentHash, string Text);
 
-internal sealed partial class PostSearchStore([FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ListingFieldMaps listingMaps)
 {
     private const string EvidenceFields = "'title','text','tags','location','dates','kind','postedAt'";

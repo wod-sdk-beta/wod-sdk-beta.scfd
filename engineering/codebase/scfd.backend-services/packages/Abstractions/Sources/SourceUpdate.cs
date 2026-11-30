@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a change to a source's name, group, master pause or model processing; omitted values keep what is stored.</summary>
 public sealed record SourceUpdate

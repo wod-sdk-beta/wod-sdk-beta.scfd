@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the packable projects of the be line, one absolute path per line, sorted: the Harvest family
+# Prints the packable projects of the be line, one absolute path per line, sorted: the SCFD family
 # (packages/*/*.csproj) and the registry-neutral Sources family (sources/*/WoW.Two.Sdk.Beta.Be.Sources.*.csproj).
 # Directory.Build.props marks the same set packable; publish-packages.yml packs it, verify-release-packages.sh checks it.
 #

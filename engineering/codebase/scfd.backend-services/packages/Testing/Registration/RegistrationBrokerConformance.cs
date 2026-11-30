@@ -1,14 +1,14 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using Xunit;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>The conformance suite of <see cref="IRegistrationBroker"/>: one set of rules every implementation passes.</summary>
 /// <remarks>Derive a test class per implementation — the module, the client against a host, the fake — and supply the
@@ -85,7 +85,7 @@ public abstract class RegistrationBrokerConformance
         var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
         {
             Name = " events-service ",
-            Scopes = [HarvestScopeConstants.PipelinesManage, HarvestScopeConstants.EventsRead],
+            Scopes = [ScfdScopeConstants.PipelinesManage, ScfdScopeConstants.EventsRead],
             ExpiresAtUtc = expires,
         }));
 
@@ -94,7 +94,7 @@ public abstract class RegistrationBrokerConformance
         issued.Secret.Should().StartWith(issued.Key.Prefix);
         issued.Key.Should().Match<ApiKeyModel>(key => key.TenantId == tenant.Id && key.Name == "events-service"
             && key.State == ApiKeyState.Active && key.RevokedAtUtc == null);
-        issued.Key.Scopes.Should().BeEquivalentTo([HarvestScopeConstants.PipelinesManage, HarvestScopeConstants.EventsRead]);
+        issued.Key.Scopes.Should().BeEquivalentTo([ScfdScopeConstants.PipelinesManage, ScfdScopeConstants.EventsRead]);
         issued.Key.ExpiresAtUtc.Should().BeCloseTo(expires, TimeSpan.FromMilliseconds(1));
         Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Should().BeEquivalentTo(issued.Key);
         Value(await Broker.ListApiKeysAsync(tenant.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
@@ -103,8 +103,8 @@ public abstract class RegistrationBrokerConformance
     /// <summary>A key grants tenant scopes only: no operator scope, no unknown scope, at least one.</summary>
     /// <param name="scopes">The comma-separated scopes asked for.</param>
     [Theory]
-    [InlineData(HarvestScopeConstants.TenantsManage)]
-    [InlineData(HarvestScopeConstants.SourcesManage)]
+    [InlineData(ScfdScopeConstants.TenantsManage)]
+    [InlineData(ScfdScopeConstants.SourcesManage)]
     [InlineData("pipelines:delete")]
     [InlineData("")]
     public async Task IssueApiKey_ShouldFailValidation_WhenAScopeIsNotATenantScope(string scopes)
@@ -129,7 +129,7 @@ public abstract class RegistrationBrokerConformance
         var result = await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
         {
             Name = "key",
-            Scopes = [HarvestScopeConstants.PostsRead],
+            Scopes = [ScfdScopeConstants.PostsRead],
             ExpiresAtUtc = Clock.GetUtcNow().AddMinutes(-1),
         });
 
@@ -140,7 +140,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task IssueApiKey_ShouldReturnNotFound_WhenTheTenantIsUnknown()
     {
-        Error(await Broker.IssueApiKeyAsync(Guid.NewGuid(), new ApiKeyIssue { Name = "key", Scopes = [HarvestScopeConstants.PostsRead] }))
+        Error(await Broker.IssueApiKeyAsync(Guid.NewGuid(), new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] }))
             .Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -149,7 +149,7 @@ public abstract class RegistrationBrokerConformance
     public async Task RevokeApiKey_ShouldRevokeOnce_WhenTheTenantHoldsTheKey()
     {
         var tenant = await TenantAsync();
-        var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "key", Scopes = [HarvestScopeConstants.PostsRead] }));
+        var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] }));
 
         var revoked = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
         var again = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
@@ -166,7 +166,7 @@ public abstract class RegistrationBrokerConformance
     {
         var owner = await TenantAsync();
         var other = await TenantAsync();
-        var issued = Value(await Broker.IssueApiKeyAsync(owner.Id, new ApiKeyIssue { Name = "key", Scopes = [HarvestScopeConstants.PostsRead] }));
+        var issued = Value(await Broker.IssueApiKeyAsync(owner.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] }));
 
         Error(await Broker.RevokeApiKeyAsync(other.Id, issued.Key.Id)).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.RevokeApiKeyAsync(owner.Id, Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);

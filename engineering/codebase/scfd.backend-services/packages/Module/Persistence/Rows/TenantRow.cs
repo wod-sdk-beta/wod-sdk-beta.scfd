@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.tenants</c>.</summary>
 internal sealed class TenantRow

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents an issued API key as the store keeps it: the prefix and metadata, never the secret.</summary>
 public sealed record ApiKeyModel

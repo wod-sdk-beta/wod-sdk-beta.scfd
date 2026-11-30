@@ -13,7 +13,7 @@ Deterministic and rule tiers implement `IPostExtractor` without model or provide
 
 ## Composition
 
-`AddHarvestExtraction()` registers `RulesPostExtractor`. Structured Event fields win; text rules fill missing dates,
+`AddScfdExtraction()` registers `RulesPostExtractor`. Structured Event fields win; text rules fill missing dates,
 prices and contacts. Every filled field records its parser or rule in `FieldSources`, and each envelope records
 `norm@1` and `rules@5`.
 

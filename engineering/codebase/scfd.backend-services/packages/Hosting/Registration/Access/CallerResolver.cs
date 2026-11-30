@@ -1,15 +1,15 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using System.Security.Claims;
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Identity.Bff;
 using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Resolves authenticated service credentials or browser sessions to an SCFD operator or tenant.</summary>
 /// <param name="broker">The tenant and key registry.</param>
@@ -17,10 +17,10 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
 /// <param name="console">The browser session's operator and organization bindings.</param>
 public sealed class CallerResolver(
     IRegistrationBroker broker,
-    IOptions<HarvestServiceAccessOptions> options,
-    IOptions<HarvestConsoleOptions> console)
+    IOptions<ScfdServiceAccessOptions> options,
+    IOptions<ScfdConsoleOptions> console)
 {
-    /// <summary>Resolves the caller, or null when the principal has no live Harvest authority.</summary>
+    /// <summary>Resolves the caller, or null when the principal has no live SCFD authority.</summary>
     /// <param name="user">The authenticated principal.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     public async Task<Caller?> ResolveAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ public sealed class CallerResolver(
         var keyId = identity?.FindFirst(ApiKeyAuthenticationDefaults.KeyIdClaim)?.Value;
 
         if (keyId == ApiKeyConstants.OperatorKeyId)
-            return new Caller(IsOperator: true, TenantId: null) { Scopes = HarvestScopeConstants.All };
+            return new Caller(IsOperator: true, TenantId: null) { Scopes = ScfdScopeConstants.All };
         if (keyId is not null)
         {
             if (!Guid.TryParse(keyId, out var id))
@@ -61,7 +61,7 @@ public sealed class CallerResolver(
         if (settings.OperatorSubjectIds.Contains(subject, StringComparer.Ordinal))
             return new Caller(IsOperator: true, TenantId: null)
             {
-                Scopes = HarvestScopeConstants.All,
+                Scopes = ScfdScopeConstants.All,
                 IsIdentitySession = true,
             };
 
@@ -74,7 +74,7 @@ public sealed class CallerResolver(
                 is not Result<TenantModel>.Success { Value.State: TenantState.Active })
             return null;
 
-        var scopes = HarvestScopeConstants.All.Where(scope => scope != HarvestScopeConstants.TenantsManage
+        var scopes = ScfdScopeConstants.All.Where(scope => scope != ScfdScopeConstants.TenantsManage
             && principal.HasOrganizationPermission(organizationId, settings.PermissionNamespace + ":" + scope)).ToArray();
         return scopes.Length == 0 ? null : new Caller(IsOperator: false, TenantId: tenantId)
         {
@@ -86,7 +86,7 @@ public sealed class CallerResolver(
     private async Task<Caller?> ResolveServiceAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var identity = user.Identities.FirstOrDefault(candidate => candidate.IsAuthenticated
-            && candidate.AuthenticationType == HarvestServiceAccessOptions.Scheme);
+            && candidate.AuthenticationType == ScfdServiceAccessOptions.Scheme);
         var clientId = identity?.FindFirst("client_id")?.Value;
 
         if (identity is null || clientId is null || clientId != identity.FindFirst("sub")?.Value
@@ -98,7 +98,7 @@ public sealed class CallerResolver(
             .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .ToHashSet(StringComparer.Ordinal);
         // Identity scopes are harvest.{noun}-{verb}; the grant and API keys keep the registry's {noun}:{verb} names.
-        var scopes = grant.Scopes.Where(scope => tokenScopes.Contains(HarvestScopeConstants.ToIdentityScope(scope))).ToArray();
+        var scopes = grant.Scopes.Where(scope => tokenScopes.Contains(ScfdScopeConstants.ToIdentityScope(scope))).ToArray();
 
         if (scopes.Length == 0 || grant.TenantId is { } tenantId
             && await broker.GetTenantAsync(tenantId, cancellationToken)

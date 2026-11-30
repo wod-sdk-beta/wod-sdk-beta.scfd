@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>The versioned fields of an Immo Tashkent apartment ad or new-build complex, read from the page's Nuxt state
 /// and JSON-LD.</summary>

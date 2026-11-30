@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents what a selector subscription follows: Layer 1 tags and sources over one container, as one fixed
 /// boolean form, <c>entityTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧ sources</c>.</summary>

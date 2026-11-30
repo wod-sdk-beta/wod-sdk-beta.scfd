@@ -1,8 +1,8 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Lists the instance's source catalog and turns its entries on and off.</summary>
 /// <remarks>The list merges every registered <see cref="ISourceCatalog"/>'s entries with the instance's records and stamped sources; with

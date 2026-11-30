@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents what an adapter declares for a source: its steps and the step plan of each work kind.</summary>
 public sealed record AdapterDescriptor

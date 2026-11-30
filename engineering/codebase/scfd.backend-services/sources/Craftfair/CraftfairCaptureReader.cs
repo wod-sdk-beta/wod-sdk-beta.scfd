@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Craftfair;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Reads published event dates and artisan application evidence separately.</summary>
 public sealed partial class CraftfairCaptureReader : ICaptureReader

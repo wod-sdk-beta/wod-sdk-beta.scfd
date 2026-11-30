@@ -1,9 +1,9 @@
 using FluentValidation;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Pagination.Constants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
 internal sealed class PostSearchResultValidator : AbstractValidator<AppResult<PostSearchResult>>
 {

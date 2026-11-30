@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents one entity a search finds: who it is, the years it has something for and its counts.</summary>
 public sealed record EntitySummaryModel

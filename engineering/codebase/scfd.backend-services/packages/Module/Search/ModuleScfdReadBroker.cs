@@ -1,11 +1,11 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Reads;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Integrates the SCFD read contract over the local store with operator access.</summary>
 internal sealed class ModuleScfdReadBroker(IPostSearchService search, IPostBroker posts, IRegistrationBroker registry) : IScfdReadBroker

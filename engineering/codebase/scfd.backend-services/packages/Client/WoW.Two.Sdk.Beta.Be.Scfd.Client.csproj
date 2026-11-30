@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Forms 2 and 3: the contract over the running SCFD service's HTTP API, authenticated with an API key. -->
+  <PropertyGroup>
+    <Description>SCFD Forms 2 and 3: the contract over the running SCFD service's HTTP API.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Identity.Auth" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+  </ItemGroup>
+
+</Project>

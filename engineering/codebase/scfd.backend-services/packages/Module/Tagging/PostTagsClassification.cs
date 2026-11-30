@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Turns a post's stored tags into its relevance verdict for the wanted (entity type, domain) pairs: the
 /// <c>classification</c> a subscriber's <c>payload</c> classifier reads (events-integration S16).</summary>

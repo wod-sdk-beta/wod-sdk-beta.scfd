@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Represents the eligibility criteria stored with a search ranking.</summary>
 internal sealed record PostSearchCriteria

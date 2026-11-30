@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using AngleSharp.Dom;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Reads OLX's literal structured data without running JavaScript or calling private APIs.</summary>
 internal static class OlxEmbeddedData

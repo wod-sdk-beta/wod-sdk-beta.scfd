@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>A publisher channel, access route or corroborating link, with its own collection decision.</summary>
 public sealed record OcharoSourceChannel

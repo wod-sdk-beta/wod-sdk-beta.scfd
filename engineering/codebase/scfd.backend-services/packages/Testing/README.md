@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Harvest.Testing
+# WoW2.Sdk.Beta.Be.Scfd.Testing
 
 The Harvest test kit:
 
@@ -19,5 +19,5 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 `RegisterRun` method supplies a run reference when a consumer tests run-attributed ingest.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Harvest.Testing --prerelease
+dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease
 ```

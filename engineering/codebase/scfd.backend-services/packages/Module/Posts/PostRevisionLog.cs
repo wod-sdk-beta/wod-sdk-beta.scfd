@@ -1,7 +1,7 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Writes <c>scfd.post_revisions</c> inside the transaction that creates a post or raises its revision.</summary>
 /// <remarks>The changed field names come from PostgreSQL's own jsonb comparison of the previous and the new <c>base</c>,

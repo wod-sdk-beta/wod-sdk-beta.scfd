@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Replaces phone numbers in a post's words with <c>[phone]</c> before any prompt renders them, so no model call and no
 /// stored prompt holds a number a person could call.</summary>

@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Describes the versioned <see cref="PostTagsConstants.UseCase"/> use case: its code-owned answer schema and the
 /// prompt variables the pass supplies.</summary>

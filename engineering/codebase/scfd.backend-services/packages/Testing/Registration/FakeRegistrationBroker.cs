@@ -4,16 +4,16 @@ using System.Text;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
-/// <summary>Integrates an in-memory stand-in for Harvest's registry, for a consumer's tests; it passes the conformance
+/// <summary>Integrates an in-memory stand-in for SCFD's registry, for a consumer's tests; it passes the conformance
 /// suite, so a test may rely on it as on the module.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
 public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker
@@ -97,7 +97,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (Name(issue.Name, ApiKeyConstants.MaxNameLength) is not { } name)
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("The key name is malformed."));
-            if (issue.Scopes is not { Count: > 0 } || issue.Scopes.Any(scope => !HarvestScopeConstants.TenantScopes.Contains(scope)))
+            if (issue.Scopes is not { Count: > 0 } || issue.Scopes.Any(scope => !ScfdScopeConstants.TenantScopes.Contains(scope)))
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("A key grants one or more tenant scopes."));
             if (issue.ExpiresAtUtc is { } expires && expires <= now)
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("A key must expire in the future."));

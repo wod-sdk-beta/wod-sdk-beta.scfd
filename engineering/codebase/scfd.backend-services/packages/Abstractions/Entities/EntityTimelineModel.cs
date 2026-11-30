@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents an entity with its occurrences by year: the history of an event and its predicted next run.</summary>
 public sealed record EntityTimelineModel

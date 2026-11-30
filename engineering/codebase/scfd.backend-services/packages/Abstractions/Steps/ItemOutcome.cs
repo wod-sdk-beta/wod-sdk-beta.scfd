@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Refers to what happened to one post or URL — the third of the three outcome levels.</summary>
 public enum ItemOutcome

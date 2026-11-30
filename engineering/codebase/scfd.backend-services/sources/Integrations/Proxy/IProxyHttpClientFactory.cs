@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Creates a proxy client restricted to one source origin.</summary>
 public interface IProxyHttpClientFactory

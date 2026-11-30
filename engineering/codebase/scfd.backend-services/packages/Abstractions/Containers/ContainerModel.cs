@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Containers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 
 /// <summary>Represents a registered container: the visibility boundary every source, pipeline and post lives in.</summary>
 public sealed record ContainerModel

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters;
 
 internal static class ScheduleProvisioning
 {

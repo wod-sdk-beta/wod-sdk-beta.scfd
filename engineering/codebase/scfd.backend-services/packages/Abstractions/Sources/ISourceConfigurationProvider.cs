@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>An optional adapter interface for safe, declarative console metadata.</summary>
 public interface ISourceConfigurationProvider
@@ -7,7 +7,7 @@ public interface ISourceConfigurationProvider
     /// <param name="source">The source already authorized for the caller.</param>
     SourceConfigurationModel DescribeConfiguration(SourceModel source);
 
-    /// <summary>Provides the source's time zone for dates without an offset, or uses the Harvest default.</summary>
+    /// <summary>Provides the source's time zone for dates without an offset, or uses the SCFD default.</summary>
     TimeZoneInfo? PostTimeZone(SourceModel source) => null;
 
     /// <summary>Reads a declared source-specific facet from the stored post, without outbound I/O.</summary>

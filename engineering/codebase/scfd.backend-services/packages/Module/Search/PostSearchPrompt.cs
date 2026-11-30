@@ -4,10 +4,10 @@ using System.Text.Unicode;
 using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Defines the question and evidence contract used by the shared AI runner.</summary>
 public static class PostSearchPrompt

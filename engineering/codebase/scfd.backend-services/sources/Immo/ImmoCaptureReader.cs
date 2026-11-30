@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Reads Immo's Tashkent apartment sale catalog, its new-build complex catalog and each complex page from the
 /// page's Nuxt state and JSON-LD, without running any page script.</summary>

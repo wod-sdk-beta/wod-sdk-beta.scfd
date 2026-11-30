@@ -1,7 +1,7 @@
 # Delivery/
 
 `IDeliveryBroker` registers a tenant's channel or selector subscription and reads its durable event log.
-`AddHarvestDelivery()` registers the PostgreSQL implementation. Webhook delivery remains outside v0.1.
+`AddScfdDelivery()` registers the PostgreSQL implementation. Webhook delivery remains outside v0.1.
 
 | Implements (Abstractions) | How |
 |---|---|
@@ -45,7 +45,7 @@
   that follows it, with `extras.listingAi` on the delivered post (`contract.md` § Listing delivery). The item id adds
   `:ai{promptVersion}:{model}`, so a replay of the same answer is a no-op and another prompt version or model is its own
   event; the reason is `ingest`. The stored post never holds the extras, and no revision is raised
-- `ApiDeliveryBroker` and `ApiPostBroker` share `AddHarvestDataClient()`; `PostDeliveryBrokerConformance` runs the same
+- `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` runs the same
   contract cases against the module, HTTP client and in-memory consumer fakes
 
 ### Selector subscriptions

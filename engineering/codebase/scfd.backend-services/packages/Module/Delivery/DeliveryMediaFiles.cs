@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Fills the <c>fileRef</c> of each image in a rendered event payload's <c>media[]</c> with the id of the Files copy
 /// SCFD holds for that image's source URL. The source <c>url</c> stays beside it as the credit link.</summary>

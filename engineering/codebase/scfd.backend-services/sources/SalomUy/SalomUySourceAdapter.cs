@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>Declares SalomUy's public Tashkent resale apartment catalog.</summary>
 public sealed partial class SalomUySourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

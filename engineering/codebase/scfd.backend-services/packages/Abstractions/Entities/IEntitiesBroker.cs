@@ -1,7 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Reads the entities posts are about — events, one record across their years, and listings, one record across
 /// authors and sites — and their change feed, inside one container.</summary>

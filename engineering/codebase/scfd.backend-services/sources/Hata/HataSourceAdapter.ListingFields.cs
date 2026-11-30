@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares a HATA ad's native fields (<c>hata.ad.v1</c>) for listing work: the listing prompt receives its
 /// attribute lines; it has no deterministic projection and no seller.</summary>

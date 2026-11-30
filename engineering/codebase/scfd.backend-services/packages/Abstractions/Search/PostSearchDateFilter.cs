@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Filters and orders results on one date field using inclusive calendar days.</summary>
 /// <param name="Type">The required date field to use.</param>

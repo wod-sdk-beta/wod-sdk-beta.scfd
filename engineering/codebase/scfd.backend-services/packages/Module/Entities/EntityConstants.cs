@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Holds the names the entity layer shares with hosts, the store and its readers.</summary>
 public static class EntityConstants

@@ -3,12 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Captcha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Implements 2Captcha's v2 submit/result protocol with one submission and bounded polling.</summary>
 public sealed class TwoCaptchaSolver(
     IHttpClientFactory clients,
-    IOptions<HarvestIntegrationOptions> integrations,
+    IOptions<ScfdIntegrationOptions> integrations,
     TimeProvider clock) : ICaptchaSolver
 {
     /// <summary>Holds the isolated guarded provider HTTP client name.</summary>

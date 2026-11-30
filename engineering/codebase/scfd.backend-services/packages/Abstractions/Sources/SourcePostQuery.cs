@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Search, general filters and order for one source's posts.</summary>
 public sealed record SourcePostQuery
@@ -74,7 +74,7 @@ public static class SourcePostFilterKeys
 {
     /// <summary>Post kind on Posts, entity type on Processed.</summary>
     public const string Type = "type";
-    /// <summary>Harvest section, or the publisher category where the source declares one.</summary>
+    /// <summary>SCFD section, or the publisher category where the source declares one.</summary>
     public const string Section = "section";
     /// <summary>Language of the source post.</summary>
     public const string Language = "language";

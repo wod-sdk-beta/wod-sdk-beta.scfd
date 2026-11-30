@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Sources.Queries;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
 internal sealed record ListPostRevisionsQuery(
     Guid PostId,

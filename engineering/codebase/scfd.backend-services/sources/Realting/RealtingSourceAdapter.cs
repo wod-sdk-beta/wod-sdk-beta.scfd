@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Declares Realting's public Tashkent sale and long-term rental catalogs.</summary>
 public sealed class RealtingSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

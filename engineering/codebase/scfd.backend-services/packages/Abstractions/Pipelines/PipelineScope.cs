@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents what part of a source a pipeline harvests: a listing URL and filter parameters, or the whole
 /// source when both are empty.</summary>

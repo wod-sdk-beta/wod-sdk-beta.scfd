@@ -2,16 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Drains the post-tags queue while tagging is on and the host's engine worker is enabled.</summary>
 internal sealed class PostTagsWorker(
     IServiceScopeFactory scopes,
     PostTagsGate gate,
     IOptions<PostTagsOptions> options,
-    IOptions<HarvestEngineOptions> engine,
+    IOptions<ScfdEngineOptions> engine,
     TimeProvider clock,
     ILogger<PostTagsWorker> logger) : BackgroundService
 {

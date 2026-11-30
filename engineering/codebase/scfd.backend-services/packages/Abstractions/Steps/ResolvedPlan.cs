@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents what the engine resolved for one claim: the step, its lane and host, and its requirements.</summary>
 public sealed record ResolvedPlan

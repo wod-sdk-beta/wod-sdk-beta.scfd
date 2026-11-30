@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Represents a request to compare a selector subscription's verdicts with a registered filter's over the same
 /// posts, so a shadow period can show where the two disagree before a consumer switches.</summary>

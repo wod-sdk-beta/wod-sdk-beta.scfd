@@ -4,15 +4,15 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Client.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
 
-/// <summary>Integrates the running Harvest service's registration API.</summary>
+/// <summary>Integrates the running SCFD service's registration API.</summary>
 /// <remarks>Maps the service's problems back onto the contract: 400 → <c>Validation</c>, 401 → <c>Unauthorized</c>,
 /// 403 → <c>Forbidden</c>, 404 → <c>NotFound</c>, 409 → <c>Conflict</c>; an unreachable or failing service is
 /// <c>ExternalUnavailable</c>.</remarks>

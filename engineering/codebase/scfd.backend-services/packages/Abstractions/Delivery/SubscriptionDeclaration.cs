@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Declares a tenant's pull subscription to a pipeline, or to a selector over one container.</summary>
 public sealed record SubscriptionDeclaration

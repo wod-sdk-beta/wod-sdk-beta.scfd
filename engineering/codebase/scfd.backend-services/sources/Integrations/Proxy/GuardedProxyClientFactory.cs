@@ -2,9 +2,9 @@ using System.Net;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
-/// <summary>Builds the SDK's public-address proxy transport for a Harvest source.</summary>
+/// <summary>Builds the SDK's public-address proxy transport for an SCFD source.</summary>
 public sealed class GuardedProxyClientFactory(IOutboundAddressResolver resolver) : IProxyHttpClientFactory
 {
     /// <inheritdoc />

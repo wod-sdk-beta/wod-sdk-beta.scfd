@@ -2,13 +2,13 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Says which (entity type, domain) pairs some subscriber wants extracted: the demand gate of Layer 2.</summary>
 /// <remarks>The module's default reads <c>Harvest:Processing:Extraction:Wanted</c>; the subscription selector replaces
-/// it by registering its own implementation before <c>AddHarvestPostExtraction</c>. A post qualifies for a pair when its
+/// it by registering its own implementation before <c>AddScfdPostExtraction</c>. A post qualifies for a pair when its
 /// done <c>post-tags</c> answer has the pair's entity type and a domain node at or under the pair's key.</remarks>
 public interface IPostExtractionDemand
 {

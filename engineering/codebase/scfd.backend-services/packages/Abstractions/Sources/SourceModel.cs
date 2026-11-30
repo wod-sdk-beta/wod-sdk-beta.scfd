@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a registered source: where posts come from, with its posture switches and capability policy.</summary>
 public sealed record SourceModel
@@ -59,7 +59,7 @@ public sealed record SourceModel
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public required RobotsPolicy RobotsPolicy { get; init; }
 
-    /// <summary>Gets who consented to the source's content reaching Harvest.</summary>
+    /// <summary>Gets who consented to the source's content reaching SCFD.</summary>
     public required ConsentBasis ConsentBasis { get; init; }
 
     /// <summary>Gets how close the source is to the thing it reports, 0–100.</summary>

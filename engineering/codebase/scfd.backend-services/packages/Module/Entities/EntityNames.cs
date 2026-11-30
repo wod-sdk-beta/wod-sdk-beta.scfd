@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Turns an entity's name into the key matching compares: Russian, Uzbek Latin, Uzbek Cyrillic and English forms
 /// of one name collapse to one key, without years or ordinals.</summary>

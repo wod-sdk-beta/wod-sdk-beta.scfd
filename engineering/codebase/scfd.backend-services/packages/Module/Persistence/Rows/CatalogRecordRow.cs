@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.catalog_sources</c>: the instance's decision on one catalog entry (019).</summary>
 internal sealed class CatalogRecordRow

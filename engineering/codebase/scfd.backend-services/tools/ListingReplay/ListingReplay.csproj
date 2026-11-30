@@ -3,8 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Harvest.Module.csproj" />
-    <ProjectReference Include="../../sources/Joymee/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee.csproj" />
-    <ProjectReference Include="../../sources/Olx/WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx.csproj" />
+    <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="../../sources/Joymee/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
+    <ProjectReference Include="../../sources/Olx/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
   </ItemGroup>
 </Project>

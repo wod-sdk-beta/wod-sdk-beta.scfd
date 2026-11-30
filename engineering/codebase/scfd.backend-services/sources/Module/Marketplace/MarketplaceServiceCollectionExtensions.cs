@@ -1,41 +1,41 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realt24;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
-/// <summary>Composes private marketplace sources over Harvest without subscribing them to the Ocharo event feed.</summary>
+/// <summary>Composes private marketplace sources over SCFD without subscribing them to the Ocharo event feed.</summary>
 public static class MarketplaceServiceCollectionExtensions
 {
     /// <summary>Registers marketplace readers, the listing delivery filter, the profile provisioner and the site catalog
     /// (<see cref="MarketplaceSourceCatalog"/>).</summary>
-    public static IServiceCollection AddHarvestListingSources(this IServiceCollection services)
+    public static IServiceCollection AddScfdListingSources(this IServiceCollection services)
     {
-        services.AddHarvestWebBroker<OlxSourceAdapter, OlxCaptureReader>();
-        services.AddHarvestWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
-        services.AddHarvestWebBroker<DomtutSourceAdapter, DomtutCaptureReader>();
-        services.AddHarvestWebBroker<HataSourceAdapter, HataCaptureReader>();
-        services.AddHarvestWebBroker<RealtingSourceAdapter, RealtingCaptureReader>();
-        services.AddHarvestWebBroker<Realt24SourceAdapter, Realt24CaptureReader>();
-        services.AddHarvestWebBroker<SalomUySourceAdapter, SalomUyCaptureReader>();
-        services.AddHarvestWebBroker<ImmoSourceAdapter, ImmoCaptureReader>();
-        services.AddHarvestWebBroker<EtagiSourceAdapter, EtagiCaptureReader>();
-        services.AddHarvestWebBroker<UyborSourceAdapter, UyborCaptureReader>();
-        services.AddHarvestWebBroker<JoymeeSourceAdapter, JoymeeCaptureReader>();
+        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+        services.AddScfdWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
+        services.AddScfdWebBroker<DomtutSourceAdapter, DomtutCaptureReader>();
+        services.AddScfdWebBroker<HataSourceAdapter, HataCaptureReader>();
+        services.AddScfdWebBroker<RealtingSourceAdapter, RealtingCaptureReader>();
+        services.AddScfdWebBroker<Realt24SourceAdapter, Realt24CaptureReader>();
+        services.AddScfdWebBroker<SalomUySourceAdapter, SalomUyCaptureReader>();
+        services.AddScfdWebBroker<ImmoSourceAdapter, ImmoCaptureReader>();
+        services.AddScfdWebBroker<EtagiSourceAdapter, EtagiCaptureReader>();
+        services.AddScfdWebBroker<UyborSourceAdapter, UyborCaptureReader>();
+        services.AddScfdWebBroker<JoymeeSourceAdapter, JoymeeCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);
         services.AddOptions<RentalTermsOptions>();

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Holds the names the spend guard shares with hosts and the passes it gates.</summary>
 public static class ProcessingBudgetConstants

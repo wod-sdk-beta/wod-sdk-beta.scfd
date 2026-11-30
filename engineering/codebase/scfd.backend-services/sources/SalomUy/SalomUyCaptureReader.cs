@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>Reads SalomUy's public Tashkent resale apartment pages and their published listing data.</summary>
 public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestinationPolicy

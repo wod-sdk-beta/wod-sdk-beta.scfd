@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents one post bound to an entity: what it did for the entity and where it was published. It carries
 /// the post's title and link, never its text.</summary>

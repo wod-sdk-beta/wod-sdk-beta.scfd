@@ -1,21 +1,21 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes pipelines over HTTP: <c>pipelines:manage</c> declares — the operator anywhere, a tenant in its own
 /// private containers; <c>pipelines:read</c> reads the pool's and its own.</summary>
@@ -27,7 +27,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <param name="declaration">The pipeline to declare.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesManage)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Declare([FromBody] PipelineDeclaration declaration, CancellationToken ct)
     {
@@ -44,7 +44,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <param name="update">The replacement name, scope and schedules, and any limits to set (operator only).</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPut("{pipelineId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesManage)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(Guid pipelineId, [FromBody] PipelineUpdate update, CancellationToken ct)
     {
@@ -60,7 +60,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <param name="pipelineId">The pipeline's identifier.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{pipelineId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid pipelineId, CancellationToken ct)
     {
@@ -76,7 +76,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PipelineModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
     {
@@ -90,7 +90,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
 
     /// <summary>Reads discovery, harvest and processing for a visible section.</summary>
     [HttpGet("{pipelineId:guid}/stages")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Stages(Guid pipelineId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -104,7 +104,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <summary>Sets one stage's independent settings and cadence; <c>pipelines:manage</c>, like the pipeline update that
     /// writes the same stage settings.</summary>
     [HttpPut("{pipelineId:guid}/stages")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesManage)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> SaveStage(Guid pipelineId, [FromBody] ScheduleDeclaration schedule, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -117,7 +117,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
 
     /// <summary>Reads a section's persisted discoveries before and after detail capture.</summary>
     [HttpGet("{pipelineId:guid}/discoveries")]
-    [Authorize(Policy = HarvestScopeConstants.PipelinesRead)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? state, [FromQuery] int offset = 0,
         [FromQuery] int limit = 50, CancellationToken ct = default)
     {

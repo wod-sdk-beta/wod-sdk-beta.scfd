@@ -1,16 +1,16 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Entities.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Entities.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Entities.Handlers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Entities.Handlers;
 
 internal sealed class EntitiesRequestHandler(IEntitiesBroker entities, IRegistrationBroker registry)
     : IQueryHandler<SearchEntitiesQuery, AppResult<IReadOnlyList<EntitySummaryModel>>>,

@@ -1,9 +1,9 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Represents one post-tags answer to store: a done answer carries its validated tags.</summary>
 internal sealed record PostTagsRecord(
@@ -153,7 +153,7 @@ internal sealed partial class ModulePostBroker
     ///     stored tags to overlay, or null when the post is not section-implied
     /// </remarks>
     private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        Guid postId, WoW.Two.Sdk.Beta.Be.Harvest.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
+        Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
         int bump, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved)
@@ -222,7 +222,7 @@ internal sealed partial class ModulePostBroker
     /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on and every source
     /// supplying them processes automatically; a waiting row takes the newer content and starts its attempts over.</summary>
     private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
-        WoW.Two.Sdk.Beta.Be.Harvest.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
+        WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved))
             return;

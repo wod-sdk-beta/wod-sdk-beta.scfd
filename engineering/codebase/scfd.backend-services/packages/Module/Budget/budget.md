@@ -20,4 +20,4 @@ stop before a provider credit runs out (`engineering/development/ai-operations.m
   `BudgetReading.Routes` — the last route only at `soft`; an operator `RunAsync` is refused with `Conflict` at `hard`),
   `RentalTermsV2Processor` in `sources/Module` (no model call at `hard`) and `PostReprocessingBroker` (a dry run carries the
   reading). The host reads it through `processing budget` and `GET api/processing/budget`.
-- `AddHarvestProcessingBudget()` is called by the tags, extraction and re-run registrations; the host binds the section once.
+- `AddScfdProcessingBudget()` is called by the tags, extraction and re-run registrations; the host binds the section once.

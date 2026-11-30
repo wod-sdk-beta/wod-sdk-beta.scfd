@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>Discovers apartment rentals from BirBir's catalog and reads the published listing details.</summary>
 public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinationPolicy

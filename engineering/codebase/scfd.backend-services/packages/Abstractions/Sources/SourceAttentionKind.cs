@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to what on a source needs the operator, as the source summary reports it.</summary>
 public enum SourceAttentionKind

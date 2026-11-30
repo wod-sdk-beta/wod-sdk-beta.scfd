@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a request to register a source in a container.</summary>
 /// <remarks>The posture switches ship permissive; a ban or a takedown later changes one value, never the schema.</remarks>
@@ -51,7 +51,7 @@ public sealed record SourceRegistration
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
 
-    /// <summary>Gets who consented to the source's content reaching Harvest.</summary>
+    /// <summary>Gets who consented to the source's content reaching SCFD.</summary>
     public ConsentBasis ConsentBasis { get; init; } = ConsentBasis.None;
 
     /// <summary>Gets how close the source is to the thing it reports, 0–100 (organizer 80, aggregator 50, repost 20).</summary>

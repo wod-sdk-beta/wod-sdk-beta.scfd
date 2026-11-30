@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Refers to a work item's place in its host's queue; a higher value is claimed first, never paced faster.</summary>
 public enum WorkPriority

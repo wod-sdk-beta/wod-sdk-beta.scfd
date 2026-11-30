@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Holds the event types a subscription's log carries, as they travel on the wire.</summary>
 public static class DeliveryEventTypes

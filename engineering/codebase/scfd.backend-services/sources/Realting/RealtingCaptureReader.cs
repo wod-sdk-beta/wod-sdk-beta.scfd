@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Reads Realting's Tashkent catalog cards and the facts each property page publishes.</summary>
 /// <remarks>Sale pages carry a JSON-LD graph (<c>RealEstateListing</c>, the property node, <c>Offer</c>, the agent); rental

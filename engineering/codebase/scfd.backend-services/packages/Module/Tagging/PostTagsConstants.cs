@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Holds the names the post-tags pass shares with hosts, prompts and subscribers.</summary>
 public static class PostTagsConstants
@@ -30,7 +30,7 @@ public static class PostTagsConstants
     /// <summary>The tag prefix of an open English topic: <c>topic:textile</c>.</summary>
     public const string TopicTagPrefix = "topic:";
 
-    /// <summary>The rule, versioned, that writes the tags a source section implies (<see cref="WoW.Two.Sdk.Beta.Be.Harvest.Sources.SectionImpliedTags"/>),
+    /// <summary>The rule, versioned, that writes the tags a source section implies (<see cref="WoW.Two.Sdk.Beta.Be.Scfd.Sources.SectionImpliedTags"/>),
     /// as the tags' <c>version</c>.</summary>
     internal const string SectionRule = "section-implied@1";
 

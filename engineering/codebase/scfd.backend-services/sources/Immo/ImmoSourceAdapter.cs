@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Immo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Declares Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
 public sealed class ImmoSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

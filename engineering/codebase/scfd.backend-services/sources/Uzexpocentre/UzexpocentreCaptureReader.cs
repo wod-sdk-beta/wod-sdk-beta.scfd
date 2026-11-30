@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uzexpocentre;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
 /// <summary>Reads exhibition rows with carried table cells and dates tied to the printed calendar year.</summary>
 public sealed partial class UzexpocentreCaptureReader : ICaptureReader

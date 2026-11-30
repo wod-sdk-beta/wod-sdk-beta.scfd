@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents the base envelope <c>wow2.post.v1</c>: what extraction makes of one capture, whatever the source.</summary>
 /// <remarks>Every field but the schema is nullable or empty: a missing value is null, never a default. Text stays in the

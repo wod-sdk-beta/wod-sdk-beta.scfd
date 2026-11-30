@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a change to a group's short display name; the group's name is its identity and stays.</summary>
 public sealed record SourceGroupUpdate

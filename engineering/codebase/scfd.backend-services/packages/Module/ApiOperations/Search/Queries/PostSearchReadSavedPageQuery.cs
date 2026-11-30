@@ -1,11 +1,11 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Paging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
 /// <summary>Represents a query to read a numbered page from a saved post search.</summary>
 internal sealed record PostSearchReadSavedPageQuery : IQuery<AppResult<PostSearchResult>>, IIndexedPagination

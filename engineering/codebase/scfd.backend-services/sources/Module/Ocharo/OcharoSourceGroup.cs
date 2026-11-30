@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>One publisher or operator. Shared hosting does not establish shared ownership.</summary>
 public sealed record OcharoSourceGroup

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to the kind of origin a source is, which picks the adapters that can read it.</summary>
 public enum SourceFamily

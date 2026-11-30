@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Anons;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 /// <summary>Reads ANONS's public event pages and discovers links present in listing HTML.</summary>
 public sealed partial class AnonsCaptureReader : ICaptureReader

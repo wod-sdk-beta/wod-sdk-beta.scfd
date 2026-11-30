@@ -1,7 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Runs the Layer 1 <c>post-tags</c> pass: tags a post through the shared AI runner, stores the answer per
 /// title-and-text hash and writes done tags back to the post as a new revision.</summary>

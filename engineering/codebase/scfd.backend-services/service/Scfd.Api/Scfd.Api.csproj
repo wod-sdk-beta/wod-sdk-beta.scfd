@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Client" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Hosting" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Module" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Providers" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Scfd.Application/Scfd.Application.csproj" />
+    <ProjectReference Include="../Scfd.Infrastructure/Scfd.Infrastructure.csproj" />
+    <ProjectReference Include="../Scfd.Persistence/Scfd.Persistence.csproj" />
+    <ProjectReference Include="../../sources/Module/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
+    <ProjectReference Include="../../packages/Hosting/WoW.Two.Sdk.Beta.Be.Scfd.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="wwwroot/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScfdSources.Tests.E2E" />
+  </ItemGroup>
+</Project>

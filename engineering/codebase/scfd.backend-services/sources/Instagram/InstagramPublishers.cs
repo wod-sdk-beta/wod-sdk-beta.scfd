@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Validates professional publisher names and the profile scopes saved in the registry.</summary>
 public static class InstagramPublishers

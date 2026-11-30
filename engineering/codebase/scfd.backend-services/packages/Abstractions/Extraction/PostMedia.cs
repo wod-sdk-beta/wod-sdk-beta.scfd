@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents media in a post: the source URL always, the stored file once fetched.</summary>
 public sealed record PostMedia

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Holds a fixed proxy endpoint and optional credentials from a private host file or vault.</summary>
 public sealed class ProxyConnectionOptions

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents a pipeline's per-run limits; a null keeps the adapter's default.</summary>
 public sealed record PipelineLimits

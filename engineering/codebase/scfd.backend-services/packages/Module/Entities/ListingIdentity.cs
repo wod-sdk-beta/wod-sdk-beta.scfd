@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Represents a price an offer asks: its amount, currency and, for a rent, its period.</summary>
 internal sealed record ListingPrice(decimal Amount, string? Currency, string? Period);

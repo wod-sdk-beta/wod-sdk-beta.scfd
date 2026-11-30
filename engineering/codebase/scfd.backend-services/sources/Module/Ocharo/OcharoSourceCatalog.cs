@@ -1,9 +1,9 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher group with at least one
 /// channel in <c>harvest</c> or <c>provider</c> mode, keyed <c>ocharo.{groupId}</c>.</summary>
@@ -48,9 +48,9 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
     /// <inheritdoc />
     public async Task<IReadOnlyList<CatalogSourceLink>> FindSourcesAsync(CancellationToken cancellationToken = default)
     {
-        if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Harvest.Tenants.TenantModel>>.Success { Value: var tenants }
+        if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
             || tenants.SingleOrDefault(item => item.Slug == OcharoSourceProvisioner.DefaultTenantSlug) is not { } tenant
-            || await registry.ListContainersAsync(tenant.Id, cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Harvest.Containers.ContainerModel>>.Success { Value: var containers }
+            || await registry.ListContainersAsync(tenant.Id, cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Scfd.Containers.ContainerModel>>.Success { Value: var containers }
             || containers.SingleOrDefault(item => item.ExternalRef == "ocharo-events") is not { } container
             || await registry.ListSourcesAsync(container.Id, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
             return [];

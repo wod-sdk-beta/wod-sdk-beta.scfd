@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Declares the public direct-fetch plans for one cooperating web source family.</summary>
 public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog

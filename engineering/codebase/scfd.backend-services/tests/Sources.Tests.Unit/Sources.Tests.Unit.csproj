@@ -6,7 +6,7 @@
 
   <!--
     Unit tier of the registry-neutral Sources family — zero I/O (no database, no network, no Docker). It references
-    Sources.* projects only; the layer guard rejects any Harvest or SCFD reference (Directory.Build.targets).
+    Sources.* projects only; the layer guard rejects any SCFD reference (Directory.Build.targets).
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

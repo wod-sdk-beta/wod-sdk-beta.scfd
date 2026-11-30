@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Maps one site's native source fields, the <c>source</c> extra of <c>wow2.post.v1</c> with its own schema, to what
 /// listing work reads: the deterministic <see cref="ListingProjection"/>, the attribute lines the listing prompt receives and

@@ -3,10 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Ai.Evals;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Resolves <c>harvest:post:{id}@{revision}</c> eval subjects to the prompt variables of the use case the set
 /// evaluates, once, when an eval item is added — exactly as the passes build them.</summary>
@@ -21,7 +21,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
 ///     adding an item names the post
 /// </remarks>
 internal sealed class PostTagsSubjectSource(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptions<PostTagsOptions> options,
     IOptions<PostExtractionOptions> extraction,
     PostSections sections,

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Reads one kind of source by declaring steps; a generic family reader serves every source of its family, a
 /// named-source broker serves its own hosts.</summary>

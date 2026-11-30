@@ -1,8 +1,8 @@
 # Harvest source integrations
 
 Opt-in transport and challenge clients for named Harvest sources. Call
-`AddHarvestIntegrations` after the generic Harvest fetching services and bind
-`HarvestIntegrationOptions` from the host's configuration and secret provider.
+`AddScfdIntegrations` after the generic Harvest fetching services and bind
+`ScfdIntegrationOptions` from the host's configuration and secret provider.
 Both `Enabled` and `Captcha.Enabled` default to `false`.
 
 - `FetchRouteOptions` selects one direct, fixed-proxy, or IP-lease route for an

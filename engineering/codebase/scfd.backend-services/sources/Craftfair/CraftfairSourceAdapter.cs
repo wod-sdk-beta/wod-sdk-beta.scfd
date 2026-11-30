@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Craftfair;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Declares the public Hunarmand event directory and its individual calls.</summary>
 public sealed class CraftfairSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

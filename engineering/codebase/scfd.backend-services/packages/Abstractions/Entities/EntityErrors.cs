@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Holds the error catalogue of the entity reads.</summary>
 public static class EntityErrors

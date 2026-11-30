@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 internal sealed class ReplayReport
 {

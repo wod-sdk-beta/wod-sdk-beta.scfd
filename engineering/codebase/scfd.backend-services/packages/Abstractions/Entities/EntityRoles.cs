@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Holds what a post does for its entity (scfd-entity-model #3.1).</summary>
 public static class EntityRoles

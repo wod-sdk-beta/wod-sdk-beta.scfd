@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Reads another eligible professional publisher through Meta's official Business Discovery API.</summary>
 public interface IInstagramMediaBroker

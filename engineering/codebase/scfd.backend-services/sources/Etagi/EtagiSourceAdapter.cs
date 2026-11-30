@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Etagi;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>Declares Etagi Tashkent's public apartment sale and rent catalogs.</summary>
 public sealed class EtagiSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

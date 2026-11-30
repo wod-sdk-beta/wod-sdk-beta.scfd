@@ -1,18 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Caex;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Telegram;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>The reviewed source registry. Listing it has no network or storage side effects.</summary>
 public sealed partial record OcharoSourceRegistry
 {
-    // A generic-* key is the key of that family's generic adapter from AddHarvestReaders(). A source reaches its adapter
+    // A generic-* key is the key of that family's generic adapter from AddScfdReaders(). A source reaches its adapter
     // by family, never by ExternalRef (which only carries the profile key): the generic adapter of the profile's family
     // serves it, unless a named adapter serves its host, and the named one wins. A generic-site channel on a host a
     // named reader owns therefore runs that reader.

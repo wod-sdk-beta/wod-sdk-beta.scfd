@@ -1,17 +1,17 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Sources.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Sources.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Sources.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
 /// <summary>Exposes the instance's source catalog to platform operators: which registered sources this instance turns on. The read
 /// lists the whole registry, not one tenant's sources, so it needs the operator too.</summary>

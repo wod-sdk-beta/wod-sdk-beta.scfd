@@ -1,4 +1,4 @@
-# HarvestAdapters.Module
+# ScfdAdapters.Module
 
 Source composition over Harvest.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the Telegram preview
 reader (`telegram-preview`, one source per channel, handle `tg:{username}`), the registry's three
@@ -9,9 +9,9 @@ or above for an event under `style-fashion`; `engineering/development/post-tags.
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
 or `followRegistry` for every provisioned publisher, resolved to a container's source groups at setup) and explicit
 repeatable source setup (`Ocharo/`); OLX and Domtut listings, the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
-`AddHarvestListingSources`, `MarketplaceProvisioner`).
+`AddScfdListingSources`, `MarketplaceProvisioner`).
 
-Not packable: `SCFD.Api` references this project and the image ships it.
+Not packable: `Scfd.Api` references this project and the image ships it.
 
 ```csharp
 // After the Harvest engine, readers, posts and delivery registrations:

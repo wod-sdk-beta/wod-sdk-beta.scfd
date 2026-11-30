@@ -1,7 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Builds <c>extras.listingAi</c>, what a done <c>extract-listing</c> answer carries to a subscriber inside its
 /// <c>post.extracted</c> event.</summary>

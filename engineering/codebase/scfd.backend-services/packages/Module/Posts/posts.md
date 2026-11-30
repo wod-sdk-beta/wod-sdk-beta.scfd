@@ -1,7 +1,7 @@
 # Posts/
 
 The post store resolves one post from the links that show it. `IPostBroker` exposes capture writes, observations,
-container-scoped reads, merge and unmerge; `AddHarvestPosts()` registers the PostgreSQL implementation.
+container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementation.
 
 | Implements | Over |
 |---|---|

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>One explicitly provisioned private Ocharo workspace, with no secrets in the result.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>

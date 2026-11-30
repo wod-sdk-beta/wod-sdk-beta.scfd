@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Captcha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Describes a named adapter's explicit token-task request; it carries no account cookies or headers.</summary>
 public sealed record CaptchaTask

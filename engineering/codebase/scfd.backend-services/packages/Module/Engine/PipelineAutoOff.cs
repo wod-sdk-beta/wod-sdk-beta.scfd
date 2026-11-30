@@ -4,10 +4,10 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>The pipeline's own threshold, and the turn-off of its harvesting schedules once that many capture, check, refresh,
 /// discover or harvest runs in a row have failed. A pipeline's state, its process rows and runs started by hand stay as they are.</summary>
@@ -15,8 +15,8 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
 /// harvesting runs, newest first, among the runs queued at or after <c>scfd.pipelines.failures_since</c>. Nothing here is written
 /// inside a run's completion transaction.</remarks>
 public sealed class PipelineAutoOff(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource database,
-    IOptions<HarvestEngineOptions> options,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    IOptions<ScfdEngineOptions> options,
     TimeProvider clock,
     ILogger<PipelineAutoOff> logger)
 {

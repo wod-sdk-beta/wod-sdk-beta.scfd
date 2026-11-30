@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the wire options of the evidence-checked AI answers: <c>rental-terms@2</c> (the OLX capture processor in
 /// <c>sources/Module</c>) and the <c>extract-event</c> and <c>extract-listing</c> use cases, which embed its terms.</summary>

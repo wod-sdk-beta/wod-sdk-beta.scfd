@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents an engine host lane's current pause and queue.</summary>
 public sealed record HostHealthModel

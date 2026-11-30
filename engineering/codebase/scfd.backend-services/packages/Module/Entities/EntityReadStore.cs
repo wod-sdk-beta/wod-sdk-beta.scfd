@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Represents one entity a search keeps, before its years and counts are read.</summary>
 internal sealed record EntityHit(Guid Id, string EntityType, string Name, string[] Aliases, string? PrimaryDomain, string Status, string Cadence,

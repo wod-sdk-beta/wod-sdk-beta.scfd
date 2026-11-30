@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 public sealed partial class OlxSourceAdapter : ISourceCategoryCatalog
 {

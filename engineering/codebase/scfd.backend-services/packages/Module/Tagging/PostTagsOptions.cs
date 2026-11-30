@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Configures the post-tags pass, bound from <see cref="PostTagsConstants.SectionName"/>.</summary>
 /// <remarks>The pass queues and runs only when <see cref="Enabled"/> is set and the host composes the shared AI module,

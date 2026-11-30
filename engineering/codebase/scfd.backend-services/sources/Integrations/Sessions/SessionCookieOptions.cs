@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Sessions;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 
 /// <summary>Holds one operator-supplied cookie; its origin is supplied by the account session.</summary>
 public sealed class SessionCookieOptions

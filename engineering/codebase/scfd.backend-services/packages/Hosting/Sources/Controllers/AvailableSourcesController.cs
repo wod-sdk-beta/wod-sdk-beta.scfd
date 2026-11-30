@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Sources.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
 /// <summary>Exposes the sources a caller can read within a container.</summary>
 [ApiController]
@@ -17,7 +17,7 @@ public sealed class AvailableSourcesController(ISender sender, CallerResolver ca
 {
     /// <summary>Lists visible source and group IDs for the container.</summary>
     [HttpGet]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllSources([FromQuery] Guid containerId, CancellationToken ct)
     {

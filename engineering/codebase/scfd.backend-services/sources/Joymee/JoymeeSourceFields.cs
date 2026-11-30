@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Describes the public Joymee listing facts retained by the reader.</summary>
 internal static class JoymeeSourceFields

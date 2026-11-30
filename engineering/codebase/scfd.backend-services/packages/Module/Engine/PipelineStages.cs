@@ -4,18 +4,18 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Runs;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Reads and updates the staged source console over the shared Harvest schema.</summary>
+/// <summary>Reads and updates the staged source console over the shared SCFD schema.</summary>
 public sealed class PipelineStages(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IEnumerable<ISourceAdapter> adapters,
     IEnumerable<IStepBroker> brokers,
     TimeProvider clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)

@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.SalomUy;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
 /// <summary>One consuming product's marketplace intake: the tenant and private container it owns, the saved searches that
 /// feed it, their cadence and run budget, and the name of the key the product pulls with.</summary>

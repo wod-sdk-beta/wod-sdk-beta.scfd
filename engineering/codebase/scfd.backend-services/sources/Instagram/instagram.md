@@ -5,7 +5,7 @@ provider's results into Harvest outcomes; `InstagramStepBroker` reads the frozen
 normalizes posts and advances the cursor. The generic engine owns persistence, revisions, delivery and backoff.
 
 ```csharp
-services.AddHarvestInstagram().Bind(configuration.GetSection("HarvestInstagram"));
+services.AddScfdInstagram().Bind(configuration.GetSection("HarvestInstagram"));
 ```
 
 Only connection details belong in host configuration:

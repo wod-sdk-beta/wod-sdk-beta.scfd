@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.sources</c>.</summary>
 internal sealed class SourceRow

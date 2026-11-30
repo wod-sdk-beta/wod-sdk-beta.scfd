@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 /// <summary>Reads one format of fetched document — RSS, ICS, JSON-LD, a sitemap, a link card — into captures.</summary>
-/// <remarks>Generic family readers stay public in Harvest; named-source brokers compose them. A reader does no I/O of
+/// <remarks>Generic family readers stay public in SCFD; named-source brokers compose them. A reader does no I/O of
 /// its own: the step fetches, the reader parses.</remarks>
 public interface ICaptureReader
 {

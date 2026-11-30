@@ -1,11 +1,11 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Paging.Models;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
 /// <summary>Represents a query to start a ranked post search with an explicit mode and page size.</summary>
 internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>>

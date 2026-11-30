@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Represents one occurrence on a calendar, with the event it belongs to.</summary>
 public sealed record EntityCalendarEntryModel

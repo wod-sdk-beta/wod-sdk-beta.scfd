@@ -4,7 +4,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Typed real-estate facts carried in <c>wow2.post.v1</c>'s listing extra. The post and its links carry identity, text and media.</summary>
 public sealed record ListingProjection

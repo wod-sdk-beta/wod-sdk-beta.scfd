@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Catalog;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Represents the instance's record of one catalog entry.</summary>
 /// <param name="Key">The entry's key.</param>
@@ -18,7 +18,7 @@ public sealed record CatalogRecord(string Key, bool TurnedOn, DateTimeOffset Cha
 /// switch cannot race a run being queued.</remarks>
 /// <param name="dataSource">The module's keyed data source.</param>
 /// <param name="clock">The clock the records are stamped with.</param>
-public sealed class SourceCatalogStore([FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
+public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
     : ISourceCatalogRecords
 {
     private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('harvest:scheduler',0))";

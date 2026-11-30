@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Reads RSS 2.0 and Atom feeds, retaining each item's own identity and content projection.</summary>
 public sealed class FeedCaptureReader : ICaptureReader

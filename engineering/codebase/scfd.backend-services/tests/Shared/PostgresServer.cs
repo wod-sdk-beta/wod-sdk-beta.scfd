@@ -1,7 +1,7 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace Harvest.Tests.Shared;
+namespace Scfd.Tests.Shared;
 
 /// <summary>Runs one throwaway PostgreSQL server (the platform image, <c>postgres:18-alpine</c>) per test assembly and
 /// hands out a fresh database per fixture, so suites run in parallel and never share rows by accident.</summary>
@@ -24,7 +24,7 @@ public sealed class PostgresServer
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
     public static Task<PostgresServer> SharedAsync() => SharedServer.Value;
 
-    /// <summary>Returns the connection string of a database that does not exist yet; Harvest's boot creates it.</summary>
+    /// <summary>Returns the connection string of a database that does not exist yet; SCFD's boot creates it.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
     public string NewDatabase(string prefix) =>
         new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString;

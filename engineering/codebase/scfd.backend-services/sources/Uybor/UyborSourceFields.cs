@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>The versioned fields of a Uybor Tashkent apartment ad, read from an item of the listing API's catalog. Field
 /// names follow the API's own; provider codes (operation, currency, repair, foundation, room) are kept as sent.</summary>

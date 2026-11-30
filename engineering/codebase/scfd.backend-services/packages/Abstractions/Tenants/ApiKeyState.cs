@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Refers to whether an API key still authenticates.</summary>
 public enum ApiKeyState

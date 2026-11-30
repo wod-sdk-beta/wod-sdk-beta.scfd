@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Reads a page of Uybor's public listing API, filtered to Tashkent apartments for rent or sale, and captures
 /// every item on it with the URL a visitor opens on <c>uybor.uz</c>.</summary>

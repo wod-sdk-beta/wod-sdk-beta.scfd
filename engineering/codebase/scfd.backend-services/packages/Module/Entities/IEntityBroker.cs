@@ -1,7 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Runs the entity layer: binds each extracted post, with a role, to the one real-world event or listing it is
 /// about, keeps events' editions with a cadence and a predicted next run and listings' offers across authors and sites,

@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Filters and pages the runs of every pipeline of one source, newest queued first. The wire names follow the be
 /// SDK's <c>TokenPageApiRequest</c>: <c>pageToken</c> and <c>pageSize</c>.</summary>

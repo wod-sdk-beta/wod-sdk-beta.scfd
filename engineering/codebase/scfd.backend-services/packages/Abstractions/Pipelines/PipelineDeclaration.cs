@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents a request to declare a pipeline: a standing harvest of a source, in a container, with a scope,
 /// schedules and step overrides.</summary>

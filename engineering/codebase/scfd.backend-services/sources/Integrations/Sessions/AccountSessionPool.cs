@@ -2,10 +2,10 @@ using System.Net;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Sessions;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 
 /// <summary>Leases existing HTTPS account sessions to one in-process fetch at a time.</summary>
-public sealed class AccountSessionPool(IOptions<HarvestIntegrationOptions> options, TimeProvider clock)
+public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options, TimeProvider clock)
 {
     private readonly Lock gate = new();
     private readonly Dictionary<string, Entry> sessions = new(StringComparer.Ordinal);

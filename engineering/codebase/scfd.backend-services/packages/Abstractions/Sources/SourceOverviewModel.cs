@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one registered source as the console's Sources area shows it: its state, last and next harvest,
 /// new posts per day, sections and host health.</summary>

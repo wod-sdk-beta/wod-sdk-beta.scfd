@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents the operator's limits for one step of a source, layered over the adapter's defaults.</summary>
 /// <remarks>Every member is optional: a null keeps the adapter's value.</remarks>

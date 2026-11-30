@@ -1,9 +1,9 @@
 using System.Net;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Sessions;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Fences one fetch to its selected origin, account and finite IP allocation.</summary>
 /// <remarks>A client the lease does not own is a shared proxy client (<c>SharedProxyClients</c>): disposing the lease leaves it, and

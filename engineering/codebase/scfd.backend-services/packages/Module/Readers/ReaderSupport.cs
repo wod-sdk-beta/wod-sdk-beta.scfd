@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Shares deterministic, I/O-free parsing and capture normalization between the family readers.</summary>
 internal static partial class ReaderSupport

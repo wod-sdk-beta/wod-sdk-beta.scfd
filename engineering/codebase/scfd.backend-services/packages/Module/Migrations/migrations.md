@@ -1,15 +1,15 @@
 # Migrations/
 
 The module's schema: the embedded migration set `harvest`, one `NNN-name/{Apply,Rollback}.sql` pair per change, applied
-in order by the be sdk's bespoke migrator when a host boots (`MigrateHarvestOnStartupAsync`). Never edit an applied
+in order by the be sdk's bespoke migrator when a host boots (`MigrateScfdOnStartupAsync`). Never edit an applied
 pair; a change takes the next free number. Source readers add no schema.
 
 - A file runs in one transaction unless headed `-- @no-transaction`, which `CREATE INDEX CONCURRENTLY` needs. Either
   way every statement can run again, so a rerun after an interrupted run finishes the rest.
-- `Harvest.Tests.Migrations` applies the set to a fresh database, checks it is idempotent, rolls it back and applies it
+- `Scfd.Tests.Migrations` applies the set to a fresh database, checks it is idempotent, rolls it back and applies it
   again, checks the shapes the lanes rely on, and runs the be sdk lint on every file after 010. The lint wants a file
   to expand only, unless the file says why (`-- lint-allow: <rule> <reason>`), and lock-safe changes on existing tables.
-- The EF context (`Persistence/HarvestDbContext`) maps over the SQL in the same schema and never creates it.
+- The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
 
 ## Schema
 

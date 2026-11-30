@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a request to declare a group of sources in a container; declaring a taken name returns that
 /// group, with the short name filled in only when it had none.</summary>

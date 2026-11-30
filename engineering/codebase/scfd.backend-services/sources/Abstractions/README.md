@@ -1,7 +1,7 @@
 # WoW2.Sdk.Beta.Be.Sources.Abstractions
 
 The registry-neutral Sources contract. A registry library and its readers reference this package; SCFD
-(`WoW2.Sdk.Beta.Be.Harvest.*`) builds on it, and it references no SCFD package. It takes the kernel
+(`WoW2.Sdk.Beta.Be.Scfd.*`) builds on it, and it references no SCFD package. It takes the kernel
 `WoW2.Sdk.Beta.Be.Abstractions` alone.
 
 | Namespace | Holds |

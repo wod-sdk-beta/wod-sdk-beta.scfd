@@ -3,14 +3,14 @@ using Microsoft.Extensions.Logging;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Pagination.Constants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed partial class PostSearchService(PostSearchStore store, PostSearchAi ai, IServiceProvider services,
     TimeProvider time, ILogger<PostSearchService> logger, IRegistrationBroker registry) : IPostSearchService

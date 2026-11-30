@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents the stored answer a post's resolution writes back: a <c>done</c> row of <c>scfd.post_tags</c>,
 /// with the model that gave it, <c>{provider}/{model}</c>, or the rule that wrote it in code instead.</summary>

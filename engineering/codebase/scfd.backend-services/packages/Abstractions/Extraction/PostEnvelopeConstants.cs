@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Holds the names of the base envelope and the consumer schemas mapped from it.</summary>
 public static class PostEnvelopeConstants

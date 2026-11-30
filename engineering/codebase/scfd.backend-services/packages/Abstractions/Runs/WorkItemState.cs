@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Refers to where a claimable work item stands.</summary>
 public enum WorkItemState

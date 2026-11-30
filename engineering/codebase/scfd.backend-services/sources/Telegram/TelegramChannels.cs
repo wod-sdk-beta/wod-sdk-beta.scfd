@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Telegram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Names a public Telegram channel the way the registry, the preview page and the permalinks each spell it.</summary>
 /// <remarks>The registry stores a channel's handle as <c>tg:{username}</c>; the preview page is

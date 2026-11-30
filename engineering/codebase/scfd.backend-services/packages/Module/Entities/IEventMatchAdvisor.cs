@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Uses a post's evidence and a scoped read-only lookup to resolve an uncertain event identity.</summary>
 public interface IEventMatchAdvisor

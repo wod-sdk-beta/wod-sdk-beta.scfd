@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Represents an entity as it was before a change: what the change feed compares against.</summary>
 /// <param name="Status">The entity's status.</param>

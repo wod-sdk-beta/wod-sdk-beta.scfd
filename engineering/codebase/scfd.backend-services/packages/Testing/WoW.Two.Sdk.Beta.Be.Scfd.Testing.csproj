@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The SCFD test kit: a fake over the contract and the conformance suite every implementation must pass. -->
+  <PropertyGroup>
+    <Description>SCFD test kit: a fake registration broker and the conformance suite every implementation must pass.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+    <!-- The fakes page in memory with the be SDK's keyset paging, as the module pages over SQL. -->
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,14 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents the tags the source sections of a post imply: the entity type and its taxonomy nodes, primary first.</summary>
 internal sealed record ImpliedTags(string EntityType, IReadOnlyList<string> Nodes)
@@ -40,7 +40,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
     internal async Task<ImpliedTags?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId,
         IReadOnlyList<Guid> linkIds, CancellationToken ct)
     {
-        if (linkIds.Count == 0 || services.GetService<HarvestDbContext>() is not { } db)
+        if (linkIds.Count == 0 || services.GetService<ScfdDbContext>() is not { } db)
             return null;
 
         var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is ISourceSectionCatalog).ToArray();

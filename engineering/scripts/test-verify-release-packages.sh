@@ -59,19 +59,19 @@ rejects() { # rejects <expected error> <label>: the packed fixture fails with th
   echo "ok   $2"
 }
 
-setup packages/Module WoW.Two.Sdk.Beta.Be.Harvest.Module
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Harvest.Abstractions=$version" \
+setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
   "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
-accepts 'independent Identity.Auth version is not a Harvest family dependency'
+accepts 'independent Identity.Auth version is not an SCFD family dependency'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Harvest.Abstractions=11.0.0-beta"
-rejects "a family dependency is not at $version" 'mismatched Harvest family dependency is rejected'
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'mismatched SCFD family dependency is rejected'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Harvest.Abstractions=$version" \
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
   "WoW2.Sdk.Beta.Be.Sources.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'mismatched Sources family dependency is rejected'
 
-pack "WoW2.Sdk.Beta.Be=11.0.0-beta" "WoW2.Sdk.Beta.Be.Harvest.Abstractions=$version"
+pack "WoW2.Sdk.Beta.Be=11.0.0-beta" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects "be sdk floor is not the pin $core" 'mismatched core dependency is rejected'
 
 setup sources/Collection WoW.Two.Sdk.Beta.Be.Sources.Collection
@@ -79,8 +79,8 @@ pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
 accepts 'a Sources package on the core and its own family is accepted'
 
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Harvest.Abstractions=$version"
-rejects 'a Sources package depends on a Harvest package' 'a Sources package on a Harvest package is rejected'
+  "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a Sources package depends on an SCFD package' 'a Sources package on an SCFD package is rejected'
 
 setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Sources.Abstractions
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core"
@@ -89,11 +89,11 @@ accepts 'the Sources contract on the kernel alone is accepted'
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on a third-party package is rejected'
 
-setup packages/Abstractions WoW.Two.Sdk.Beta.Be.Harvest.Abstractions
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Harvest.Domain=$version" \
+setup packages/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Abstractions
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
-accepts 'the Harvest contract on the kernel, its Domain and the Sources contract is accepted'
+accepts 'the SCFD contract on the kernel, its Domain and the Sources contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Harvest.Domain=$version" \
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Sources.Collection=$version"
-rejects 'the contract depends on more than its allowed contracts' 'the Harvest contract on a Sources implementation is rejected'
+rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Sources implementation is rejected'

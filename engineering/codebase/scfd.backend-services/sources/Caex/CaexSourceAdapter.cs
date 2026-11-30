@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Caex;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 
 /// <summary>Collects the explicitly dated events in the public CAEx calendar.</summary>
 public sealed class CaexSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

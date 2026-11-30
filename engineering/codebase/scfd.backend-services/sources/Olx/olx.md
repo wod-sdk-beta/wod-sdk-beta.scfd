@@ -1,8 +1,8 @@
-# HarvestAdapters.Olx
+# ScfdAdapters.Olx
 
 OLX Uzbekistan source reader for Harvest. This package performs no network I/O itself:
 `ICaptureReader` parses fetched HTML and `ILinkAvailabilityReader` supplies source-aware checks through Harvest's
-paced, robots-aware fetcher. `AddHarvestListingSources` in HarvestAdapters.Module composes the source.
+paced, robots-aware fetcher. `AddScfdListingSources` in ScfdAdapters.Module composes the source.
 
 Supports public Russian/Uzbek category and search URLs, saved query filters, forward pagination, stable ad IDs,
 description, seller, source attributes, explicit prices/currency, publication time, photos and native field snapshots.

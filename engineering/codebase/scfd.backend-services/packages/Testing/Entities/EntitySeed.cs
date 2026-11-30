@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Testing.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Entities;
 
 /// <summary>Describes an entity a test writes straight into an implementation's store, as resolution would have left it:
 /// its occurrences and the posts bound to it. Seeding appends the change events resolution appends for a new entity:

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Returns the property facts used to select a listing.</summary>
 /// <param name="Type">The most precise evidenced listing type.</param>

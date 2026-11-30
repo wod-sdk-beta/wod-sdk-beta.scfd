@@ -1,19 +1,19 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Entities.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Entities.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Entities.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Entities.Controllers;
 
 /// <summary>Exposes the entity reads and change feed inside the containers a caller may see, under <c>posts:read</c>:
 /// entities are what posts are about, and every read carries no more of a post than its title and link.</summary>
@@ -29,7 +29,7 @@ public sealed class EntitiesController(ISender sender, CallerResolver callers) :
     /// <param name="limit">The most entities, 1 to 100.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<EntitySummaryModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Search([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         [FromQuery(Name = EntityRouteConstants.QueryParameter)] string? query, [FromQuery(Name = EntityRouteConstants.TypeParameter)] string? type,
@@ -49,7 +49,7 @@ public sealed class EntitiesController(ISender sender, CallerResolver callers) :
     /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{entityId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<EntityTimelineModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid entityId, [FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         CancellationToken ct)
@@ -71,7 +71,7 @@ public sealed class EntitiesController(ISender sender, CallerResolver callers) :
     /// <param name="cursor">The cursor a previous page returned.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{entityId:guid}/" + EntityRouteConstants.Posts)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<CursorPage<EntityPostModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Posts(Guid entityId, [FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         [FromQuery(Name = EntityRouteConstants.YearParameter)] int? year, [FromQuery(Name = EntityRouteConstants.RoleParameter)] string? role,
@@ -94,7 +94,7 @@ public sealed class EntitiesController(ISender sender, CallerResolver callers) :
     /// <param name="type">The entity type.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet(EntityRouteConstants.Calendar)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<EntityCalendarEntryModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Calendar([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         [FromQuery(Name = EntityRouteConstants.FromParameter)] DateOnly? from, [FromQuery(Name = EntityRouteConstants.ToParameter)] DateOnly? to,
@@ -117,7 +117,7 @@ public sealed class EntitiesController(ISender sender, CallerResolver callers) :
     /// <param name="domain">The taxonomy key the entity's primary domain equals or sits under.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet(EntityRouteConstants.Events)]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<CursorPage<EntityEvent>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Events([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId,
         [FromQuery(Name = EntityRouteConstants.CursorParameter)] string? cursor,

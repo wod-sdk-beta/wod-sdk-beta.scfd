@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Configures the entity layer, bound from <see cref="EntityConstants.SectionName"/>.</summary>
 /// <remarks>Resolution queues and its worker runs only while <see cref="Enabled"/> is set; the operator verbs read and

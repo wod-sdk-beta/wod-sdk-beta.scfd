@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Realting;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>The versioned fields of one Realting property ad, as its page publishes them.</summary>
 /// <remarks>Every field the ad shows in its JSON-LD, its location and parameter blocks, its header and its price history has

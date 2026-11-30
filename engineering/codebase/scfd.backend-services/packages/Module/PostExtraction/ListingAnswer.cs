@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents an <c>extract-listing@2</c> answer as the schema states it: the facts of one listing, a real-estate ad
 /// first, widened from a housing app's classification fields minus every contact (no name, phone, registration date or confidence).</summary>

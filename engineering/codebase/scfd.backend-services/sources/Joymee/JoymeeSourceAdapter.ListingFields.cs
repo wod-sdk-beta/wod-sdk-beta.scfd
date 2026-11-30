@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Maps a Joymee ad's native fields (<c>joymee.ad.v1</c>) for listing work: the apartment projection from the API's
 /// provider codes, the attribute lines and the advertiser type.</summary>

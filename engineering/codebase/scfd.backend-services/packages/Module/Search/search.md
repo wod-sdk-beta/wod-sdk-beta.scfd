@@ -1,6 +1,6 @@
 # Real-estate listing search
 
-`SCFD.RealEstate.Api` serves listing search as a separate process over the SCFD database. Each route fixes the
+`Scfd.RealEstate.Api` serves listing search as a separate process over the SCFD database. Each route fixes the
 property category. The host shares SCFD's caller scope, ranked reads and saved pages. Each hit has an original
 URL and listing facts from the native projection and current validated extraction. The collector exposes
 source discovery and full post reads.
@@ -98,7 +98,7 @@ The two registrations accept independent URLs and credentials in the same applic
 Start the project from the backend solution with the existing SCFD connection and access settings. For example:
 
 ```sh
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project service/SCFD.RealEstate.Api --no-launch-profile -- --urls http://127.0.0.1:18453
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project service/Scfd.RealEstate.Api --no-launch-profile -- --urls http://127.0.0.1:18453
 ```
 
 Use `DB_CONNECTION` or `DatabaseSettings:ConnectionString` and the same SCFD tenant keys or Identity grants with

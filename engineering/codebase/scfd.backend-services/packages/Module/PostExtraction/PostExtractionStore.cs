@@ -1,9 +1,9 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process; a re-run's row
 /// carries its run and whether an operator named the post.</summary>

@@ -18,12 +18,12 @@ calls the adapter's brokers.
   writes; no transaction spans network I/O; `UNIQUE (pipeline_id, kind, scheduled_for)` makes scheduling idempotent.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
   for another route.
-- Adapters register in code (`AddHarvestBroker<T>()`); named-source brokers come from `sources/`, registered by
-  `SCFD.Api`.
+- Adapters register in code (`AddScfdBroker<T>()`); named-source brokers come from `sources/`, registered by
+  `Scfd.Api`.
 
 ## Execution
 
-- `AddHarvestEngine` registers `IRunBroker` and `HarvestEngine`; `AddHarvestWorker` explicitly starts the polling worker.
+- `AddScfdEngine` registers `IRunBroker` and `ScfdEngine`; `AddScfdWorker` explicitly starts the polling worker.
 - two claim pools, both under the same row locks and lane pause checks: the shared pool claims for runs whose frozen stage has no
   `parallel` or `parallel` 1, one running item per host lane, counting only those runs' items; the parallel pool claims for runs
   with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs on the lane. The worker

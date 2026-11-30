@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Host-only Meta connection settings. Collection policy belongs to the persisted source and pipelines.</summary>
 public sealed class InstagramOptions

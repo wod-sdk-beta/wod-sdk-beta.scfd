@@ -4,7 +4,7 @@ The inline capability layer — iteration 2, the fetch lane: direct fetching, pe
 detection. The fetching itself (handler, page fetcher, robots, decoding, metering, the direct route and the generic
 detector) lives in the registry-neutral `sources/Collection` (`WoW2.Sdk.Beta.Be.Sources.Collection`, `AddSourceCollection`);
 this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHostStore`), `SourceRequestGate` and
-`AddHarvestFetching`, which plugs the store in and requires a user agent that names Harvest.
+`AddScfdFetching`, which plugs the store in and requires a user agent that names Harvest.
 
 | Implements (Abstractions) | Implementation |
 |---|---|
@@ -44,7 +44,7 @@ this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHost
   as `FetchOutcome.DecodeError`: a failed fetch, neither a refusal nor a block, so the host is not paused. The returned content
   holds the decoded bytes with no `Content-Encoding` and no wire `Content-Length`, so robots parsing, challenge detection, the
   readers, `raw_hash`, `body_inline`, the validator body and the content hash see the bytes an unencoded reply would carry.
-- Register explicitly with `AddHarvestFetching`, then bind `SourceFetchOptions` to `Harvest:Fetch` in the host. The defaults identify
+- Register explicitly with `AddScfdFetching`, then bind `SourceFetchOptions` to `Harvest:Fetch` in the host. The defaults identify
   `Harvest/0.1`, require a two-second gap and bound a response to 5 MiB of decoded bytes (`MaximumResponseBytes`): the limit
   is enforced inside the decode loop, so a small compressed body that inflates past it fails as `ResponseTooLarge`, and a
   `Content-Length` above it still fails before a byte is read. The configured user agent must name Harvest.

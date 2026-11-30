@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Sessions;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Selects one exact-origin route before fetching and holds it fixed for the whole request.</summary>
 /// <remarks>A fixed proxy route (an inline proxy or a fixed profile) reuses one guarded client, and so one connection pool, for the
@@ -14,7 +14,7 @@ namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Routing;
 /// factory, which a host does at shutdown, disposes the shared clients.</remarks>
 public sealed class ConfiguredFetchTransportFactory(
     IHttpClientFactory clients,
-    IOptions<HarvestIntegrationOptions> options,
+    IOptions<ScfdIntegrationOptions> options,
     AccountSessionPool sessions,
     IProxyHttpClientFactory proxies,
     OutboundProxyBroker broker,
@@ -41,7 +41,7 @@ public sealed class ConfiguredFetchTransportFactory(
         if (!IntegrationValidation.IsWeb(destination))
             throw new FetchTransportUnavailableException("The source destination is invalid.");
 
-        HarvestIntegrationOptions settings = options.Value;
+        ScfdIntegrationOptions settings = options.Value;
 
         if (!settings.Enabled)
             return Direct(destination, runCookies, allowPrefix);

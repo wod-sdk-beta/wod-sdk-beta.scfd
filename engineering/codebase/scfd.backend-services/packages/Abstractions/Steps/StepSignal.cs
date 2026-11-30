@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents one observation a step reports while it runs, which the host gate and the usage meters learn from.</summary>
 public sealed record StepSignal

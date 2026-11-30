@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Capabilities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Reuses the HTTP host store for provider SDK calls without replacing their transport.</summary>
 internal static class SourceRequestGate

@@ -3,7 +3,7 @@
   <!--
     The registry-neutral Sources contract: the reader, fetch, challenge and render seams, captures and source
     category trees. It references the kernel WoW2.Sdk.Beta.Be.Abstractions alone: no framework reference, no
-    third-party package, no Harvest project (engineering/development/sources-family.md).
+    third-party package, no SCFD project (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources</RootNamespace>

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Proxy;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Keeps one guarded proxy client, and so one connection pool, for each fixed proxy route and source origin for the
 /// life of the process.</summary>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Captcha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Configures 2Captcha's JSON v2 protocol; no task is submitted until explicitly enabled and called.</summary>
 public sealed class TwoCaptchaOptions

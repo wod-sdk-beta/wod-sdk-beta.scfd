@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace SCFD.InterfaceDocumentation;
+namespace Scfd.InterfaceDocumentation;
 
 /// <summary>Checks that interface implementations inherit their XML documentation.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

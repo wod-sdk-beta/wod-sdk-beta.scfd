@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Generates document and query embeddings in the same vector space.</summary>
 public interface IPostSearchEmbeddings

@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Entities;
 
 /// <summary>Holds the request rules every form of <see cref="IEntitiesBroker"/> applies, so the module, the client's
 /// service and the fake refuse the same requests: filters are trimmed and lowercased, then checked.</summary>

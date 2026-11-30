@@ -1,7 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>Writes and reads the store's jsonb columns in the SDK's wire shape, so a column reads as its API model does.</summary>
 internal static class StoreJson

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a section of a source summary: one pipeline and the stages it can run.</summary>
 public sealed record SourceSummarySectionModel

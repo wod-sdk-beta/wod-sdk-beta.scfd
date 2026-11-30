@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Caex;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 
 /// <summary>Reads CAEx venue calendar rows without treating detail URL dates or access links as event facts.</summary>
 public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinationPolicy

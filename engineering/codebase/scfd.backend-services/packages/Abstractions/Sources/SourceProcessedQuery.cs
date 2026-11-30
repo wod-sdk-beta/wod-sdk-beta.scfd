@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Search, general filters and order for the posts of one source that the AI passes processed; the same
 /// request shape as <see cref="SourcePostQuery"/>, with <see cref="SourcePostFilterKeys.Type"/> naming the entity type.</summary>

@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares HATA's public Tashkent long-term apartment rental search.</summary>
 public sealed partial class HataSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

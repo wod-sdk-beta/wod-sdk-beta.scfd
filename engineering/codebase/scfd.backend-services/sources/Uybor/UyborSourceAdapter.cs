@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Uybor;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Declares Uybor's public Tashkent apartment rent and sale catalogs, read from its listing API.</summary>
 public sealed class UyborSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Records one claim of a run step.</summary>
 /// <param name="WorkItemId">The work item this attempt tried.</param>

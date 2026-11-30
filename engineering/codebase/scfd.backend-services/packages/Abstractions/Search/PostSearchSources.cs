@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Holds the source and group filters available to the caller.</summary>
 /// <param name="Sources">Eligible sources, including sources with no harvested posts.</param>

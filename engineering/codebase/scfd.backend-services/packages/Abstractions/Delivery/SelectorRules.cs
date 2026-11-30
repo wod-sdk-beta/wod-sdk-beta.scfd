@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Holds the limits, validation and tree rules of a <see cref="SubscriptionSelector"/>, shared by every form so a
 /// selector means the same in the module, the fake, the preview and a diff.</summary>

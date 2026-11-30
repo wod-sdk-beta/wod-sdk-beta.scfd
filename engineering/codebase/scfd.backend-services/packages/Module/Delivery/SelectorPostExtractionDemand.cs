@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Drives Layer 2 extraction demand from the active selector subscriptions: the pairs the configured list names,
 /// plus an (entity type, domain key) pair for each domain include of each active selector.</summary>
@@ -16,7 +16,7 @@ namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
 ///   - the configured list keeps serving pairs no selector names, such as another product's listing pair
 /// </remarks>
 public sealed class SelectorPostExtractionDemand(
-    [FromKeyedServices(HarvestModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptionsMonitor<PostExtractionOptions> options,
     TimeProvider time) : IPostExtractionDemand
 {

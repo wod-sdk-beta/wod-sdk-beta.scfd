@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
 /// <summary>Restricts Domtut navigation to its server-rendered catalog and listing routes and preserves the saved
 /// catalog filters across pagination.</summary>

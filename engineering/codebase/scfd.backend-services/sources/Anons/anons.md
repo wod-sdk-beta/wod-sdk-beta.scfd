@@ -1,4 +1,4 @@
-# HarvestAdapters.Anons
+# ScfdAdapters.Anons
 
 `AnonsSourceAdapter` declares the `anons-uz` source and `AnonsCaptureReader` reads
 ANONS.uz's public HTML. The package performs no network requests. Register both

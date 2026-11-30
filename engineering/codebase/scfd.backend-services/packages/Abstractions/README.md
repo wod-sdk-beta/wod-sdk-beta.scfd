@@ -1,10 +1,10 @@
-# WoW2.Sdk.Beta.Be.Harvest.Abstractions
+# WoW2.Sdk.Beta.Be.Scfd.Abstractions
 
 The Harvest contract. A product's Domain and Application projects reference this package only; its composition root
 picks an implementation:
 
-- `WoW2.Sdk.Beta.Be.Harvest.Module` — Form 1, in process, over the product's own PostgreSQL database.
-- `WoW2.Sdk.Beta.Be.Harvest.Client` — Forms 2 and 3, over the running Harvest service.
+- `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process, over the product's own PostgreSQL database.
+- `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running Harvest service.
 
 The capability seams (fetching, challenge detection, rendering), reader output (`Capture`, `ICaptureReader`) and
 source category trees come from the registry-neutral `WoW2.Sdk.Beta.Be.Sources.Abstractions`, which this package
@@ -21,5 +21,5 @@ depends on.
 | `Entities` | `IEntitiesBroker` — entities searched with their years, an entity's occurrences by year, its posts per year, the calendar and the entity change feed — its routes, rules and errors |
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Harvest.Abstractions --prerelease
+dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease
 ```

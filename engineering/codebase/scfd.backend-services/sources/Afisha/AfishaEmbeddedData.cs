@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AngleSharp.Dom;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Afisha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Reads literal data shipped in Afisha's HTML without executing scripts or requesting its API.</summary>
 internal static class AfishaEmbeddedData

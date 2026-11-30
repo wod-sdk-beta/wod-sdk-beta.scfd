@@ -1,6 +1,6 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Refers to who consented to a source's content reaching Harvest.</summary>
+/// <summary>Refers to who consented to a source's content reaching SCFD.</summary>
 public enum ConsentBasis
 {
     /// <summary>The content's owner, such as an owner-installed bot.</summary>

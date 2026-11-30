@@ -1,0 +1,19 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+
+/// <summary>Registers the deterministic and rules extraction tiers.</summary>
+public static class ScfdExtractionServiceCollectionExtensions
+{
+    /// <summary>Registers the model-free base-envelope extractor; no external capabilities are enabled.</summary>
+    /// <param name="services">The host's services.</param>
+    /// <returns>The same collection for chaining.</returns>
+    public static IServiceCollection AddScfdExtraction(this IServiceCollection services)
+    {
+        ListingFieldMaps.TryAddTo(services);
+        services.TryAddSingleton<IPostExtractor, RulesPostExtractor>();
+        return services;
+    }
+}

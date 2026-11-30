@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.containers</c>.</summary>
 internal sealed class ContainerRow

@@ -1,32 +1,32 @@
 using System.Globalization;
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Entities;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Client.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Entities;
 
-/// <summary>Reads entities and their change feed over the running Harvest service's <c>api/entities</c> routes.</summary>
+/// <summary>Reads entities and their change feed over the running SCFD service's <c>api/entities</c> routes.</summary>
 internal sealed class ApiEntitiesBroker(HttpClient http) : IEntitiesBroker
 {
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<EntitySummaryModel>>> SearchAsync(Guid containerId, string? query, string? entityType = null, string? domain = null,
         int limit = EntityRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<IReadOnlyList<EntitySummaryModel>>(http, HttpMethod.Get, Route(EntityRouteConstants.Entities, containerId,
+        ScfdDataHttp.SendAsync<IReadOnlyList<EntitySummaryModel>>(http, HttpMethod.Get, Route(EntityRouteConstants.Entities, containerId,
             (EntityRouteConstants.QueryParameter, query), (EntityRouteConstants.TypeParameter, entityType), (EntityRouteConstants.DomainParameter, domain),
             (EntityRouteConstants.LimitParameter, Number(limit))), null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<EntityTimelineModel>> GetAsync(Guid containerId, Guid entityId, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<EntityTimelineModel>(http, HttpMethod.Get, Route($"{EntityRouteConstants.Entities}/{entityId:D}", containerId), null,
+        ScfdDataHttp.SendAsync<EntityTimelineModel>(http, HttpMethod.Get, Route($"{EntityRouteConstants.Entities}/{entityId:D}", containerId), null,
             cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<CursorPage<EntityPostModel>>> ListPostsAsync(Guid containerId, Guid entityId, int? year = null, string? role = null,
         int limit = EntityRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<CursorPage<EntityPostModel>>(http, HttpMethod.Get,
+        ScfdDataHttp.SendAsync<CursorPage<EntityPostModel>>(http, HttpMethod.Get,
             Route($"{EntityRouteConstants.Entities}/{entityId:D}/{EntityRouteConstants.Posts}", containerId,
                 (EntityRouteConstants.YearParameter, year is { } value ? Number(value) : null), (EntityRouteConstants.RoleParameter, role),
                 (EntityRouteConstants.LimitParameter, Number(limit)), (EntityRouteConstants.CursorParameter, cursor)), null, cancellationToken);
@@ -34,7 +34,7 @@ internal sealed class ApiEntitiesBroker(HttpClient http) : IEntitiesBroker
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<EntityCalendarEntryModel>>> CalendarAsync(Guid containerId, DateOnly from, DateOnly to, string? domain = null,
         string? entityType = null, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<IReadOnlyList<EntityCalendarEntryModel>>(http, HttpMethod.Get,
+        ScfdDataHttp.SendAsync<IReadOnlyList<EntityCalendarEntryModel>>(http, HttpMethod.Get,
             Route($"{EntityRouteConstants.Entities}/{EntityRouteConstants.Calendar}", containerId, (EntityRouteConstants.FromParameter, Day(from)),
                 (EntityRouteConstants.ToParameter, Day(to)), (EntityRouteConstants.DomainParameter, domain), (EntityRouteConstants.TypeParameter, entityType)),
             null, cancellationToken);
@@ -42,7 +42,7 @@ internal sealed class ApiEntitiesBroker(HttpClient http) : IEntitiesBroker
     /// <inheritdoc />
     public Task<Result<CursorPage<EntityEvent>>> PullEventsAsync(Guid containerId, string? cursor = null, int limit = EntityRouteConstants.DefaultEventsLimit,
         string? entityType = null, string? domain = null, CancellationToken cancellationToken = default) =>
-        HarvestDataHttp.SendAsync<CursorPage<EntityEvent>>(http, HttpMethod.Get,
+        ScfdDataHttp.SendAsync<CursorPage<EntityEvent>>(http, HttpMethod.Get,
             Route($"{EntityRouteConstants.Entities}/{EntityRouteConstants.Events}", containerId, (EntityRouteConstants.CursorParameter, cursor),
                 (EntityRouteConstants.LimitParameter, Number(limit)), (EntityRouteConstants.TypeParameter, entityType),
                 (EntityRouteConstants.DomainParameter, domain)), null, cancellationToken);

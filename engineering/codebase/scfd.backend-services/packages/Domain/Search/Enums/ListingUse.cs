@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Domain.Search.Enums;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 /// <summary>Identifies the use for which a listing is advertised.</summary>
 public enum ListingUse

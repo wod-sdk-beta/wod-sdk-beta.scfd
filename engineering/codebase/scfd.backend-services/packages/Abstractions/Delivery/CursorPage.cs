@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents one page of a pull cursor: <c>{ data, next, hasMore }</c>.</summary>
 /// <remarks>The client holds the cursor; passing an older one within retention replays, omitting it starts over.</remarks>

@@ -1,12 +1,12 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-/// <summary>Integrates Harvest's registry — tenants, their API keys, containers, sources and pipelines — in process or
+/// <summary>Integrates SCFD's registry — tenants, their API keys, containers, sources and pipelines — in process or
 /// over the running service.</summary>
 /// <remarks>
 /// Every form implements this one contract, and <c>RegistrationBrokerConformance</c> runs against each. Failures are

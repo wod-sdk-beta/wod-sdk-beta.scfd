@@ -6,7 +6,7 @@
 #   unlist-packages.sh <id>@<version> [...]      the named versions only
 #   unlist-packages.sh --list <selection>        prints the targets; calls nothing and needs no key
 #
-# The family is what packable-projects.sh prints (Harvest.* and Sources.*).
+# The family is what packable-projects.sh prints (Scfd.* and Sources.*).
 # Env: NUGET_API_KEY   the temporary key NuGet/login returns; the policy needs the "Unlist or relist" scope
 set -euo pipefail
 

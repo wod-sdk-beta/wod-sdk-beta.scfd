@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Reports the result of one operation inside a work item.</summary>
 /// <param name="Status">Completed, failed, skipped or interrupted, in lowercase.</param>

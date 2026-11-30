@@ -1,10 +1,10 @@
-# WoW2.Sdk.Beta.Be.Harvest.Client
+# WoW2.Sdk.Beta.Be.Scfd.Client
 
 Forms 2 and 3 of Harvest: the contract's brokers over the running Harvest service's HTTP API. The product changes form
 by configuration with `AddScfdClient(…)` in its composition root.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Harvest.Client --prerelease
+dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease
 ```
 
 ```csharp
@@ -13,10 +13,10 @@ services.AddScfdClient(options =>
     options.BaseAddress = new Uri("https://harvest.example.com/");
     options.ApiKey = secrets["Harvest:ApiKey"]; // hv_…, scoped to what the product does
 });
-services.AddHarvestDataClient(); // Client.Delivery: IPostBroker, IDeliveryBroker
-services.AddHarvestRunClient();  // Client.Runs: IRunBroker
-services.AddHarvestSourceClient(); // Client.Sources: ISourceOverviewBroker
-services.AddHarvestEntityClient(); // Client.Entities: IEntitiesBroker, under posts:read
+services.AddScfdDataClient(); // Client.Delivery: IPostBroker, IDeliveryBroker
+services.AddScfdRunClient();  // Client.Runs: IRunBroker
+services.AddScfdSourceClient(); // Client.Sources: ISourceOverviewBroker
+services.AddScfdEntityClient(); // Client.Entities: IEntitiesBroker, under posts:read
 ```
 
 A service that trusts the same Identity issuer as SCFD sends a client-credentials token instead of an API key:
@@ -33,7 +33,7 @@ services.AddScfdClient(options =>
         Scope = "harvest.events-read",
     };
 });
-services.AddHarvestDataClient(); // takes the same token
+services.AddScfdDataClient(); // takes the same token
 ```
 
 The resource defaults to `BaseAddress` with its trailing slash. Set `ApiKey` or `Identity`, not both.

@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.PostExtraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Repairs a model answer's JSON before the strict read, so a value the model is unsure of, or one the enum lacks,
 /// becomes <c>unsure</c> plus a flag instead of discarding the whole answer (scfd-entity-model #9).</summary>

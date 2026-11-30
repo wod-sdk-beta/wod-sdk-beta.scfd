@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Uybor's public Tashkent apartment rent and sale listing API reader for SCFD.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

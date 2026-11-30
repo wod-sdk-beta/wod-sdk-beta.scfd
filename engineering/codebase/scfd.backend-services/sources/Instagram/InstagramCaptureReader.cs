@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Projects media records without metrics, paging URLs or credentials. Publication time is never an event date.</summary>
 public static partial class InstagramCaptureReader

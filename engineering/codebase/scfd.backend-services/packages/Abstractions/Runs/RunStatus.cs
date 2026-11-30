@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Runs;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Refers to where a run stands; only <see cref="Completed"/> after a complete enumeration may infer absence.</summary>
 public enum RunStatus

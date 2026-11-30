@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Meta;
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
@@ -14,14 +14,14 @@ using WoW.Two.Sdk.Beta.Be.Identity.Bff;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 
 /// <summary>Extends the host builder and the web application for startup wiring.</summary>
 public static partial class HostConfiguration
 {
     /// <summary>Configures the application builder (services).</summary>
     /// <param name="builder">The web application builder to configure.</param>
-    /// <param name="defaults">Optional SDK API defaults a host applies after Harvest's own, such as the app bundle it
+    /// <param name="defaults">Optional SDK API defaults a host applies after SCFD's own, such as the app bundle it
     /// serves (<see cref="ApiDefaultsOptions.SpaHosting"/>).</param>
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder, Action<ApiDefaultsOptions>? defaults = null)
     {
@@ -37,14 +37,14 @@ public static partial class HostConfiguration
         });
 
         builder.Services
-            .AddMediator(typeof(HarvestModuleAssembly).Assembly)
-            .AddFluentValidatorsFromAssemblies(typeof(HarvestModuleAssembly).Assembly)
+            .AddMediator(typeof(ScfdModuleAssembly).Assembly)
+            .AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly)
             .AddMediatorValidatingInterceptor();
 
         return builder
-            .AddHarvestModule()
+            .AddScfdModule()
             .AddConsoleIdentity()
-            .AddHarvestAccess()
+            .AddScfdAccess()
             .AddControllers();
     }
 
@@ -52,15 +52,15 @@ public static partial class HostConfiguration
     /// <param name="app">The built web application to configure.</param>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
-        var consoleIdentity = app.Services.GetRequiredService<IOptions<HarvestConsoleOptions>>().Value.IsIdentityEnabled;
+        var consoleIdentity = app.Services.GetRequiredService<IOptions<ScfdConsoleOptions>>().Value.IsIdentityEnabled;
         if (app.Configuration.IsDeployed())
         {
             await app.Services.VerifyMigrationLevelsOnStartupAsync(app.Lifetime.ApplicationStopping);
-            await app.Services.VerifyHarvestStoreAsync(app.Lifetime.ApplicationStopping);
+            await app.Services.VerifyScfdStoreAsync(app.Lifetime.ApplicationStopping);
         }
         else
         {
-            await app.Services.MigrateHarvestOnStartupAsync("startup", app.Lifetime.ApplicationStopping);
+            await app.Services.MigrateScfdOnStartupAsync("startup", app.Lifetime.ApplicationStopping);
             if (consoleIdentity)
             {
                 var cache = app.Services.GetRequiredService<IMigrationSetRegistry>()
@@ -68,7 +68,7 @@ public static partial class HostConfiguration
                 (await cache.ApplyPendingAsync("startup", app.Lifetime.ApplicationStopping)).ValueOrThrow();
             }
         }
-        var serviceAccess = app.Services.GetRequiredService<IOptions<HarvestServiceAccessOptions>>().Value.Enabled;
+        var serviceAccess = app.Services.GetRequiredService<IOptions<ScfdServiceAccessOptions>>().Value.Enabled;
 
         app.UseApiDefaults(access =>
         {

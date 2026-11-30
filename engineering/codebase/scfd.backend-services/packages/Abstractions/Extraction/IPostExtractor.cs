@@ -1,7 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Turns a capture into the base envelope through the tier cascade, so every capture yields one envelope.</summary>
 public interface IPostExtractor

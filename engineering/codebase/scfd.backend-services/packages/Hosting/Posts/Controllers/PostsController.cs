@@ -1,19 +1,19 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Posts;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Posts.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Posts.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Posts.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
 
 /// <summary>Exposes post queries and operator-only ingestion and merge controls.</summary>
 [ApiController]
@@ -22,7 +22,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
 {
     /// <summary>Lists canonical posts inside a visible container.</summary>
     [HttpGet]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     public async Task<IActionResult> List([FromQuery] Guid containerId, [FromQuery] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -35,7 +35,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
 
     /// <summary>Reads a canonical post and its link provenance.</summary>
     [HttpGet("{postId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.PostsRead)]
+    [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     public async Task<IActionResult> GetPostById(Guid postId, [FromQuery] Guid containerId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);

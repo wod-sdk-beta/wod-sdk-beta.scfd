@@ -1,7 +1,7 @@
 using Cronos;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Engine;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Computes future schedule slots in their declared time zone and daily window.</summary>
 internal static class ScheduleCalculator

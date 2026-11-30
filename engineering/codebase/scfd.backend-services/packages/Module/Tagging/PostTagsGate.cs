@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Answers whether post writes queue tagging: the host enabled it and composed the shared AI runner.</summary>
 internal sealed class PostTagsGate(IOptions<PostTagsOptions> options, IServiceProviderIsService services)

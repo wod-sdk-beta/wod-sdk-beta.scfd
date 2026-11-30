@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Instagram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Applies SCFD publisher policy and translates the reusable provider client into pipeline outcomes.</summary>
 public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<InstagramOptions> configuration) : IInstagramMediaBroker

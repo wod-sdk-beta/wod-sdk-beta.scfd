@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Integrations.Captcha;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Describes a submitted task or its result without echoing provider keys or unsanitized diagnostics.</summary>
 public sealed record CaptchaTaskResult

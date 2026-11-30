@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiKeys;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
 /// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
 /// <remarks>A tenant key is live while it is unrevoked, unexpired and its tenant is active; the operator key holds every
 /// scope and is never touched.</remarks>
-internal sealed class ModuleApiKeyRepository(HarvestDbContext db, IOptions<HarvestModuleOptions> options, TimeProvider time) : IApiKeyRepository
+internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModuleOptions> options, TimeProvider time) : IApiKeyRepository
 {
     /// <inheritdoc />
     public async Task<ApiKeyRecord?> FindLiveByHashAsync(string hash, CancellationToken cancellationToken)
@@ -22,7 +22,7 @@ internal sealed class ModuleApiKeyRepository(HarvestDbContext db, IOptions<Harve
                 Id = ApiKeyConstants.OperatorKeyId,
                 Name = ApiKeyConstants.OperatorKeyId,
                 LastUsedAt = time.GetUtcNow(),
-                Scopes = HarvestScopeConstants.All,
+                Scopes = ScfdScopeConstants.All,
             };
         }
 

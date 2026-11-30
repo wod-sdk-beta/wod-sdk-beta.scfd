@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents the verdict a selector event carries: which selector version judged the revision, what it said and
 /// the clauses that decided it.</summary>

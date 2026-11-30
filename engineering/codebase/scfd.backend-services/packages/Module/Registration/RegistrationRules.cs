@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Harvest.Containers;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Normalizes and validates registration requests — the registry's pure rules, with no store access.</summary>
 /// <remarks>Each rule returns the error for the first problem it finds, or null; normalizers return the stored form.</remarks>
@@ -68,9 +68,9 @@ internal static partial class RegistrationRules
 
         foreach (var scope in issue.Scopes)
         {
-            if (HarvestScopeConstants.OperatorScopes.Contains(scope))
+            if (ScfdScopeConstants.OperatorScopes.Contains(scope))
                 return RegistrationErrors.Invalid($"The scope '{scope}' belongs to the operator key and is never issued to a tenant.");
-            if (!HarvestScopeConstants.TenantScopes.Contains(scope))
+            if (!ScfdScopeConstants.TenantScopes.Contains(scope))
                 return RegistrationErrors.Invalid($"The scope '{scope}' is not a Harvest scope.");
         }
 

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Replaces a pipeline's display name, saved scope and cadence, and sets the limits it names. Container, source,
 /// step overrides, lifecycle and previously queued runs are preserved. Omitted work kinds become disabled schedules.</summary>

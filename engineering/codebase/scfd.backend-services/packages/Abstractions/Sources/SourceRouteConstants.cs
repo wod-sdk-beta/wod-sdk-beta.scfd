@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Holds the HTTP routes of the console's Sources area, shared by the service and the client.</summary>
 public static class SourceRouteConstants

@@ -2,7 +2,7 @@
 
   <!--
     The registry-neutral, store-less collection edge: fetching (robots, pacing, decoding, metering), the in-memory host
-    store and AddSourceCollection. It references the Sources contract and core alone, never a Harvest project
+    store and AddSourceCollection. It references the Sources contract and core alone, never an SCFD project
     (engineering/development/sources-family.md); SCFD plugs its PostgreSQL host store in through IFetchHostStore.
   -->
   <PropertyGroup>

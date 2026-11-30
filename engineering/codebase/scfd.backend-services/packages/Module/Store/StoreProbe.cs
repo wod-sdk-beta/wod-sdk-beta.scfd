@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Store;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Store;
 
 /// <summary>Represents what the self-test read of the database before and after migrating.</summary>
 /// <param name="Encoding">The database's encoding, such as <c>UTF8</c>.</param>

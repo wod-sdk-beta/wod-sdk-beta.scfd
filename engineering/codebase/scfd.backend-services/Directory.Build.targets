@@ -2,9 +2,9 @@
 
   <!--
     The Sources family's layer rules, checked before any reference resolves (engineering/development/sources-family.md):
-      - a WoW.Two.Sdk.Beta.Be.Sources.* or Sources.Tests.* project references no SCFD project (a name starting WoW.Two.Sdk.Beta.Be.Harvest,
-        Harvest - the Harvest.Tests.*, HarvestAdapters.Tests.* and HarvestSources.Tests.* tiers - or SCFD.) and no
-        WoW2.Sdk.Beta.Be.Harvest.* package (an analyzer, ReferenceOutputAssembly=false, is no reference);
+      - a WoW.Two.Sdk.Beta.Be.Sources.* or Sources.Tests.* project references no SCFD project (a name starting WoW.Two.Sdk.Beta.Be.Scfd or
+        Scfd - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and the Scfd.* hosts) and no
+        WoW2.Sdk.Beta.Be.Scfd.* package (an analyzer, ReferenceOutputAssembly=false, is no reference);
       - Sources.Abstractions takes the kernel alone: no framework reference beyond the runtime, no other package, no project;
       - a Sources.* project opens its internals to Sources.Tests.* only.
     SourcesSeparationTests (tests/Sources.Tests.Unit) checks the built assemblies, verify-release-packages.sh the nuspecs.
@@ -12,9 +12,9 @@
   <Target Name="CheckSourcesFamilySeparation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(IsSourcesFamily)' == 'true'">
-    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Harvest')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Harvest')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('SCFD.')))"
+    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd')))"
            Text="$(MSBuildProjectName): the Sources family must not reference the SCFD project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
-    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Harvest'))"
+    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd'))"
            Text="$(MSBuildProjectName): the Sources family must not reference the SCFD package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
     <Error Condition="'$(MSBuildProjectName)' != 'Sources.Tests.Unit' And '%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Sources.Tests.'))"
            Text="$(MSBuildProjectName): a Sources project opens its internals to Sources.Tests.* only, not %(InternalsVisibleTo.Identity)." />

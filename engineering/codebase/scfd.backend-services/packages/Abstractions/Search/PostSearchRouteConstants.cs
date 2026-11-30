@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Holds the source directory route shared by SCFD and its client.</summary>
 public static class PostSearchRouteConstants

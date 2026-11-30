@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Uybor's public Tashkent apartment rent and sale listing API reader for Harvest.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Harvest.Abstractions.csproj" />
-  </ItemGroup>
-</Project>

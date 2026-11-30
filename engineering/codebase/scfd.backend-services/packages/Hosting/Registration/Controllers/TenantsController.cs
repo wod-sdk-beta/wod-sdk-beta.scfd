@@ -1,16 +1,16 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Harvest.Registration;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Registration.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Controllers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes the operator's tenant and credential registry.</summary>
 [ApiController]
@@ -21,7 +21,7 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     /// <param name="registration">The tenant to register.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = HarvestScopeConstants.TenantsManage)]
+    [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<TenantModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register([FromBody] TenantRegistration registration, CancellationToken ct)
     {
@@ -68,7 +68,7 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     /// <param name="issue">The key's name, scopes and expiry.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys)]
-    [Authorize(Policy = HarvestScopeConstants.TenantsManage)]
+    [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<IssuedApiKeyModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> IssueKey(Guid tenantId, [FromBody] ApiKeyIssue issue, CancellationToken ct)
     {
@@ -83,7 +83,7 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     /// <param name="tenantId">The tenant.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys)]
-    [Authorize(Policy = HarvestScopeConstants.TenantsManage)]
+    [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<ApiKeyModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListKeys(Guid tenantId, CancellationToken ct)
     {
@@ -99,7 +99,7 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     /// <param name="keyId">The key's identifier.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpDelete("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys + "/{keyId:guid}")]
-    [Authorize(Policy = HarvestScopeConstants.TenantsManage)]
+    [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<ApiKeyModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeKey(Guid tenantId, Guid keyId, CancellationToken ct)
     {

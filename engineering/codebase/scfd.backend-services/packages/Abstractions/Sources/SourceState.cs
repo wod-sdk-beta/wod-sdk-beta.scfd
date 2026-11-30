@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to a source's availability; an unavailable source pauses its link checks and marks nothing gone.</summary>
 public enum SourceState

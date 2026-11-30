@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using static WoW.Two.Sdk.Beta.Be.Harvest.Extraction.ListingFieldInput;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using static WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Maps an OLX ad's native fields (<c>olx.ad.v1</c>) for listing work: the housing projection from its category path
 /// and its Russian and Uzbek attribute labels, the attribute lines and the seller badge.</summary>

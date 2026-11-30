@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Normalizes known native housing fields while preserving their source evidence. Each site's fields map through
 /// the <see cref="IListingFieldMap"/> its reader declares; the mapper names no site.</summary>

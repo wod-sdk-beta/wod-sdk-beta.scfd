@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents the work outcome and the resulting data for this capture.</summary>
 /// <param name="StepResult">The outcome of the processing claim.</param>

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Budget;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Sums the AI module's inference log over the current window and keeps the result for the refresh interval, so
 /// the workers' polling reads memory, not the database.</summary>

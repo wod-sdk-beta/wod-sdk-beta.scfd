@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents the daily window a schedule's work may run in, in the schedule's time zone; it may wrap midnight.</summary>
 public sealed record ScheduleWindow

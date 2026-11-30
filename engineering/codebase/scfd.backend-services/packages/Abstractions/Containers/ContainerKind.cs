@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Containers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 
 /// <summary>Refers to a container's visibility: the shared pool or one tenant's own.</summary>
 public enum ContainerKind

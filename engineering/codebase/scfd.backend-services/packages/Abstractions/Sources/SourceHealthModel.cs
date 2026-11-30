@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents how a source's host is read: its pace, its pause and its failures.</summary>
 /// <remarks>The host's state is shared by every source and container on that host.</remarks>

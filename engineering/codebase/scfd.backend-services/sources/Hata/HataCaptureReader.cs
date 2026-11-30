@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Hata;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Reads HATA's rental cards and the facts published on the corresponding detail pages.</summary>
 public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy

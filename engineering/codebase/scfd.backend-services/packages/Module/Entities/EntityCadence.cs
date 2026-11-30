@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
 
 /// <summary>Represents an inferred cadence: its name, how sure it is, 0 to 1, and its period in days when it has one.</summary>
 internal sealed record CadenceEstimate(string Cadence, decimal Confidence, int? PeriodDays);

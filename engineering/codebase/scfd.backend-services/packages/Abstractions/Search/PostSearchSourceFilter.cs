@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Search;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents the included and excluded sources and source groups for a new search.</summary>
 public sealed record PostSearchSourceFilter

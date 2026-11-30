@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Domtut;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
 /// <summary>Declares Domtut's public catalog, detail, refresh and availability operations.</summary>
 public sealed class DomtutSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog

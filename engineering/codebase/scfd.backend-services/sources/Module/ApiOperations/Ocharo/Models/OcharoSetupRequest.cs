@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Module.ApiOperations.Ocharo.Models;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Models;
 
 /// <summary>Explicit setup options; manual runs remain available with disabled schedules.</summary>
 public sealed record OcharoSetupRequest

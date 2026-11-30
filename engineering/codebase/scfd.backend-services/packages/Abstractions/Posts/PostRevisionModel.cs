@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Posts;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents one revision of a post: when its revision rose and which base fields changed.</summary>
 public sealed record PostRevisionModel

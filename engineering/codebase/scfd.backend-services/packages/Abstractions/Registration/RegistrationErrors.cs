@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 /// <summary>Holds the error catalogue of the registration contract.</summary>
 public static class RegistrationErrors

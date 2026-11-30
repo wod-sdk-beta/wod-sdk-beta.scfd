@@ -1,9 +1,9 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Registration.Access;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Holds the authorization policies beside the one-per-scope policies, which take the scope's name.</summary>
 public static class AccessPolicies
 {
-    /// <summary>Holds the policy for an authenticated Harvest caller.</summary>
+    /// <summary>Holds the policy for an authenticated SCFD caller.</summary>
     public const string AnyCaller = "harvest:any-caller";
 
     /// <summary>Holds the policy for operators and sessions reading their own tenant.</summary>

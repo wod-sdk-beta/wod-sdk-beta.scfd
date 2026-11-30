@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Tagging;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents an answer checked against the active taxonomy: every stored node exists, topics are normalized
 /// English slugs, and whatever did not fit is a flag (scfd-entity-model #9).</summary>

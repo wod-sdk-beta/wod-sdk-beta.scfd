@@ -1,10 +1,10 @@
-# WoW2.Sdk.Beta.Be.Harvest.Hosting
+# WoW2.Sdk.Beta.Be.Scfd.Hosting
 
 The shared SCFD HTTP host provides API-key access, tenant isolation, controller routes, startup migration and
 health. The generic service and the source host both reference this package.
 
 ```csharp
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configure();

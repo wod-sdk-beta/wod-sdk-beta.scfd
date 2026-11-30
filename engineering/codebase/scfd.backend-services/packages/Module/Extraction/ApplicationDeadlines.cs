@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Reads the application deadline a named reader records in its <c>schemaOrg.{reader}</c> namespace.</summary>
 /// <remarks>The reader namespace stays as recorded; this only copies a stated date into a typed

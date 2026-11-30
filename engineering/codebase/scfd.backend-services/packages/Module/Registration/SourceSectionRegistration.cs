@@ -1,17 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Persistence.Rows;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Harvest.Sources;
-using WoW.Two.Sdk.Beta.Be.Harvest.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Registration;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Registers the adapter's sections as dormant pipelines on source creation and backfills existing sources, except those the
 /// instance turned off.</summary>
-internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
+internal sealed class SourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
 {
     internal async Task ReconcileAsync(CancellationToken ct)
     {
@@ -91,11 +91,11 @@ internal sealed class SourceSectionRegistration(HarvestDbContext db, IEnumerable
             ? catalog.Sections(source).Where(section => section.RegisterPassivePipeline).ToArray() : [];
 }
 
-/// <summary>Reconciles registered source sections after the Harvest schema is ready.</summary>
+/// <summary>Reconciles registered source sections after the SCFD schema is ready.</summary>
 public static class SourceSectionStartupExtensions
 {
     /// <summary>Creates missing passive sections without changing existing pipelines or subscriptions.</summary>
-    public static async Task ReconcileHarvestSourceSectionsAsync(this IServiceProvider services, CancellationToken ct)
+    public static async Task ReconcileScfdSourceSectionsAsync(this IServiceProvider services, CancellationToken ct)
     {
         await using AsyncServiceScope scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<SourceSectionRegistration>().ReconcileAsync(ct);

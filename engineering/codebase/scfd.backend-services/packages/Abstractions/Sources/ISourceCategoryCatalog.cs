@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Defines the category tree a source adapter ships for the sources it serves.</summary>
 /// <remarks>The tree is reference data of the image: a change on the source's side is an edit to the adapter's data

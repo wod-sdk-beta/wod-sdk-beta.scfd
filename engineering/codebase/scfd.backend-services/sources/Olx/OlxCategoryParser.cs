@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Sources.Categories;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Parses OLX's category data file, <c>olx-uz.categories.json</c>, into a source category tree.</summary>
 /// <remarks>The file holds the base URL once and one entry per category: our English key path, native id, uz and ru

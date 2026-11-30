@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Polls nuget.org until every package of the family shows at <version>; one deadline for the whole family. The family
-# is what packable-projects.sh prints (Harvest.* and Sources.*); --list prints its ids and calls nothing.
+# is what packable-projects.sh prints (Scfd.* and Sources.*); --list prints its ids and calls nothing.
 #
 #   verify-published-packages.sh <version> [timeout-seconds] [poll-seconds]
 #   verify-published-packages.sh --list

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Telegram;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Turns a message's HTML body into plain text and keeps its links: each web link stays in the text beside
 /// its label and joins the capture's links; hashtag and mention links add nothing.</summary>

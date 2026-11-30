@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Extraction;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to a classification step's relevance verdict on a post, for the subscriber whose taxonomy it applied.</summary>
 public enum ClassificationVerdict

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Delivery;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Reacts to a selector subscription that was created or whose selector changed, after the change committed.</summary>
 /// <remarks>The delivery broker calls each registered hook once the transaction is durable, so a hook sees the stored

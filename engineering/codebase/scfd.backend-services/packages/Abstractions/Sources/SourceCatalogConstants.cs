@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Holds the vocabulary of the source catalog shared by the store, the catalogs and the hosts.</summary>
 public static class SourceCatalogConstants

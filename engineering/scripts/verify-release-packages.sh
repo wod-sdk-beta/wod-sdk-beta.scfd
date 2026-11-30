@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Harvest.* and Sources.*), each at the release version, MIT, README, the release commit,
-# its assembly; family dependencies (Harvest and Sources, one be line) at the same version; every dependency on the be
+# packable-projects.sh prints (Scfd.* and Sources.*), each at the release version, MIT, README, the release commit,
+# its assembly; family dependencies (SCFD and Sources, one be line) at the same version; every dependency on the be
 # sdk at the core pin; the pure Domain package on the BCL; Sources.Abstractions on the kernel alone and
-# Harvest.Abstractions on the kernel, the shared Domain package and Sources.Abstractions, neither with a framework
-# reference; no Sources package on any Harvest package; test frameworks only in the Testing packages.
+# Scfd.Abstractions on the kernel, the shared Domain package and Sources.Abstractions, neither with a framework
+# reference; no Sources package on any SCFD package; test frameworks only in the Testing packages.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -46,9 +46,9 @@ for project in "${projects[@]}"; do
   grep -Fxq 'README.md' <<< "$files" || fail "$id: README.md not packed"
   grep -Fxq "lib/net11.0/$assembly.dll" <<< "$files" || fail "$id: lib/net11.0/$assembly.dll not packed"
 
-  # Implementation and contract packages reach the SDK directly or through the Harvest or Sources family.
+  # Implementation and contract packages reach the SDK directly or through the SCFD or Sources family.
   sdk=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.Testing[A-Za-z.]*)?" version="[^"]+"' <<< "$nuspec" || true)
-  family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.(Harvest|Sources)\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
+  family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.(Scfd|Sources)\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   if [[ "$id" == *.Domain ]]; then
     if grep -Eq 'dependency id=|frameworkReference' <<< "$nuspec"; then
       fail "$id: the pure domain package must use the BCL alone"
@@ -61,14 +61,14 @@ for project in "${projects[@]}"; do
     fail "$id: a family dependency is not at $version"
   fi
   # The Sources family is registry-neutral: it never depends on SCFD (engineering/development/sources-family.md).
-  if [[ "$id" == WoW2.Sdk.Beta.Be.Sources.* ]] && grep -Eq 'dependency id="WoW2\.Sdk\.Beta\.Be\.Harvest[A-Za-z.]*"' <<< "$nuspec"; then
-    fail "$id: a Sources package depends on a Harvest package"
+  if [[ "$id" == WoW2.Sdk.Beta.Be.Sources.* ]] && grep -Eq 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec"; then
+    fail "$id: a Sources package depends on an SCFD package"
   fi
   if [[ "$id" == *.Abstractions ]]; then
     if [[ "$id" == WoW2.Sdk.Beta.Be.Sources.* ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.Abstractions"$'
     else
-      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Harvest\.Domain|Sources\.Abstractions)"$'
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Scfd\.Domain|Sources\.Abstractions)"$'
     fi
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" | grep -vE "$allowed" || true)
     [ -z "$others" ] || fail "$id: the contract depends on more than its allowed contracts: $others"

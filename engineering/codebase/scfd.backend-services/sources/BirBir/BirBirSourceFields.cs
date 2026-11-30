@@ -5,7 +5,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.BirBir;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>The versioned fields for a BirBir apartment rental.</summary>
 public sealed record BirBirSourceFields

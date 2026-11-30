@@ -2,7 +2,7 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Reads schema.org Event nodes from JSON-LD scripts or a JSON-LD response, including arrays and graphs.</summary>
 public sealed class JsonLdEventReader : ICaptureReader

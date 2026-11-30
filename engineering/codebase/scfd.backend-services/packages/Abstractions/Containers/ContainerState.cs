@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Containers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 
 /// <summary>Refers to whether a container takes new sources and pipelines.</summary>
 public enum ContainerState

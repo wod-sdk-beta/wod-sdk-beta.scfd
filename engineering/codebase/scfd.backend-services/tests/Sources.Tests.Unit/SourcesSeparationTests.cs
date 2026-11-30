@@ -15,9 +15,9 @@ public sealed class SourcesSeparationTests
     private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Sources.";
     private const string ContractName = "WoW.Two.Sdk.Beta.Be.Sources.Abstractions";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
-    // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Harvest*), its test tiers (Harvest.Tests.*,
-    // HarvestAdapters.Tests.*, HarvestSources.Tests.*) and its hosts (SCFD.*).
-    private static readonly string[] ScfdPrefixes = ["WoW.Two.Sdk.Beta.Be.Harvest", "Harvest", "SCFD."];
+    // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
+    // ScfdAdapters.Tests.*, ScfdSources.Tests.*) and its hosts (SCFD.*).
+    private static readonly string[] ScfdPrefixes = ["WoW.Two.Sdk.Beta.Be.Scfd", "Scfd"];
 
     [Fact]
     public void Family_ShouldIncludeTheContract()

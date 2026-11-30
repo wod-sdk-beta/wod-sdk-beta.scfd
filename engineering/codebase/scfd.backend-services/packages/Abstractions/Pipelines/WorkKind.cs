@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Refers to a kind of work a pipeline does; each names a step plan its adapter declares.</summary>
 public enum WorkKind

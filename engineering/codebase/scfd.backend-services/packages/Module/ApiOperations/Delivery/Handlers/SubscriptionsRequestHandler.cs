@@ -1,14 +1,14 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Delivery;
-using WoW.Two.Sdk.Beta.Be.Harvest.Tenants;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Delivery.Queries;
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Delivery.Commands;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Delivery.Handlers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
 
 internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
     : IQueryHandler<ListSubscriptionsQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,
@@ -26,8 +26,8 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
 
         if (caller is null)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.Unauthorized());
-        if (!caller.Scopes.Contains(HarvestScopeConstants.SubscriptionsManage)
-            && !(caller.IsIdentitySession && caller.Scopes.Contains(HarvestScopeConstants.EventsRead)))
+        if (!caller.Scopes.Contains(ScfdScopeConstants.SubscriptionsManage)
+            && !(caller.IsIdentitySession && caller.Scopes.Contains(ScfdScopeConstants.EventsRead)))
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.Forbidden("The caller cannot list subscriptions."));
         if (!caller.IsOperator && tenantId is not null && tenantId != caller.TenantId)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.NotFound("The tenant was not found."));

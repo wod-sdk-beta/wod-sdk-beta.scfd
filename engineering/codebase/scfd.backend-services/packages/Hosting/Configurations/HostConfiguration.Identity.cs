@@ -1,17 +1,17 @@
-using WoW.Two.Sdk.Beta.Be.Harvest.Module.ApiOperations.Console;
-using WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.AspNetCore.DataProtection;
 using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Identity.Bff;
 
-namespace WoW.Two.Sdk.Beta.Be.Harvest.Hosting.Configurations;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 
 public static partial class HostConfiguration
 {
     private static WebApplicationBuilder AddConsoleIdentity(this WebApplicationBuilder builder)
     {
-        builder.Services.AddValidatedSettings<HarvestConsoleOptions>(builder.Configuration, HarvestConsoleOptions.SectionName, rules => rules
+        builder.Services.AddValidatedSettings<ScfdConsoleOptions>(builder.Configuration, ScfdConsoleOptions.SectionName, rules => rules
             .Validate(options => !string.IsNullOrWhiteSpace(options.PermissionNamespace) && !options.PermissionNamespace.Contains(':'),
                 "Harvest:Console:PermissionNamespace must be a nonempty namespace without ':'.")
             .Validate(options => options.OperatorSubjectIds.All(id => !string.IsNullOrWhiteSpace(id) && id == id.Trim()),
@@ -20,7 +20,7 @@ public static partial class HostConfiguration
                 && organization != Guid.Empty && binding.Value != Guid.Empty),
                 "Harvest:Console:OrganizationTenants must bind nonempty organization and tenant identifiers."));
 
-        if (!builder.Configuration.GetValue<bool>(HarvestConsoleOptions.SectionName + ":IsIdentityEnabled"))
+        if (!builder.Configuration.GetValue<bool>(ScfdConsoleOptions.SectionName + ":IsIdentityEnabled"))
             return builder;
 
         var keysPath = builder.Configuration["DataProtection:KeysPath"];

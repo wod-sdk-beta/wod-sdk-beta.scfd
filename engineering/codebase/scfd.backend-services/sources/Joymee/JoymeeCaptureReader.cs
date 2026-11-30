@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.HarvestAdapters.Joymee;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Reads the public listing JSON and emits the URL a renter opens in Joymee.</summary>
 public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolicy

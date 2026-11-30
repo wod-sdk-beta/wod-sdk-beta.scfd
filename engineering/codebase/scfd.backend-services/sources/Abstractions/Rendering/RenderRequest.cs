@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
 
-/// <summary>Represents a page to render, fetched direct under Harvest's user agent.</summary>
+/// <summary>Represents a page to render, fetched direct under SCFD's user agent.</summary>
 public sealed record RenderRequest
 {
     /// <summary>Gets the page to render.</summary>
