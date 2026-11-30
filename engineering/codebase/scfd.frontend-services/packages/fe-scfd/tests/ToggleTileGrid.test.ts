@@ -25,7 +25,7 @@ function mountGrid(props: Partial<InstanceType<typeof ToggleTileGrid>['$props']>
 const tile = (wrapper: VueWrapper, value: string) => wrapper.get(`[data-tile="${value}"]`);
 
 describe('ToggleTileGrid', () => {
-  it('draws one native button per option, its state in aria-pressed, a selected tile tinted with a check', () => {
+  it('draws one native button per option, its state in aria-pressed, an outlined tile, a selected one highlighted, no check', () => {
     const wrapper = mountGrid();
     const group = wrapper.get('[role="group"]');
     expect(group.attributes('aria-label')).toBe('Choices');
@@ -33,12 +33,22 @@ describe('ToggleTileGrid', () => {
     expect(tiles.map((button) => button.attributes('type'))).toEqual(['button', 'button', 'button']);
     expect(tiles.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false', 'false']);
     expect(tiles.map((button) => button.text())).toEqual(options.map((option) => option.label));
-    expect(tile(wrapper, 'a').classes()).toEqual(expect.arrayContaining(['bg-primary/12', 'border-primary/45']));
-    expect(tile(wrapper, 'a').find('[data-tile-check]').exists()).toBe(true);
-    expect(tile(wrapper, 'b').classes()).toEqual(expect.arrayContaining(['bg-card', 'border-border']));
-    expect(tile(wrapper, 'b').find('[data-tile-check]').exists()).toBe(false);
+    expect(tile(wrapper, 'a').classes()).toEqual(
+      expect.arrayContaining(['border', 'border-primary', 'ring-1', 'ring-primary', 'bg-primary/12']),
+    );
+    expect(tile(wrapper, 'b').classes()).toEqual(expect.arrayContaining(['border', 'border-border', 'bg-card']));
+    expect(tile(wrapper, 'b').classes()).not.toContain('ring-1');
+    // The label sits alone in the cell: no check, ring or other leading indicator.
+    for (const value of ['a', 'b']) {
+      expect(
+        tile(wrapper, value)
+          .findAll('span')
+          .map((span) => span.attributes()),
+      ).toEqual([{ 'data-tile-label': '', class: expect.any(String) }]);
+      expect(tile(wrapper, value).find('svg').exists()).toBe(false);
+    }
     // The words wrap inside the tile instead of truncating.
-    const words = tile(wrapper, 'b').get('span:last-child');
+    const words = tile(wrapper, 'b').get('[data-tile-label]');
     expect(words.classes()).toEqual(expect.arrayContaining(['min-w-0', 'wrap-break-word']));
     expect(words.classes().some((name) => /^(truncate|whitespace-nowrap|line-clamp)/.test(name))).toBe(false);
   });
@@ -69,14 +79,15 @@ describe('ToggleTileGrid', () => {
     expect(tile(wrapper, 'b').attributes('aria-pressed')).toBe('true');
   });
 
-  it('shows a pending tile busy, with a spinner for its check, and takes no taps on it', async () => {
+  it('shows a pending tile busy, with a small spinner at its trailing edge, and takes no taps on it', async () => {
     const wrapper = mountGrid({ modelValue: ['a', 'b'], pendingValues: ['b'] });
     const busy = tile(wrapper, 'b');
     expect(busy.attributes('aria-busy')).toBe('true');
     expect(busy.attributes()).toHaveProperty('data-pending');
     expect(busy.attributes('disabled')).toBeDefined();
     expect(busy.find('[data-tile-spinner]').exists()).toBe(true);
-    expect(busy.find('[data-tile-check]').exists()).toBe(false);
+    expect(busy.element.lastElementChild?.hasAttribute('data-tile-spinner')).toBe(true);
+    expect(tile(wrapper, 'a').find('[data-tile-spinner]').exists()).toBe(false);
     // A busy tile keeps its full colour; only a stopped one dims.
     expect(busy.classes()).not.toContain('opacity-50');
     expect(tile(wrapper, 'a').attributes('aria-busy')).toBeUndefined();
@@ -84,7 +95,8 @@ describe('ToggleTileGrid', () => {
     expect(wrapper.emitted('toggle')).toBeUndefined();
     await wrapper.setProps({ pendingValues: [] });
     expect(tile(wrapper, 'b').attributes('disabled')).toBeUndefined();
-    expect(tile(wrapper, 'b').find('[data-tile-check]').exists()).toBe(true);
+    expect(tile(wrapper, 'b').find('[data-tile-spinner]').exists()).toBe(false);
+    expect(tile(wrapper, 'b').attributes('aria-busy')).toBeUndefined();
   });
 
   it('stops one tile by its option and every tile by isDisabled', async () => {

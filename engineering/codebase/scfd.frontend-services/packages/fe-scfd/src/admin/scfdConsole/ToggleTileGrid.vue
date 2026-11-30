@@ -12,17 +12,17 @@ const ColumnClass = { 1: 'grid-cols-1', 2: 'grid-cols-2' } as const;
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Check } from 'lucide-vue-next';
-import { Icon, Spinner } from '@wow-two-beta/fe/foundation/icons';
+import { Spinner } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
- * An on/off set of short labels as a grid of tiles, one or two columns and never more. Each tile is a native button
- * that states its state with `aria-pressed`: a selected tile is tinted in the primary tone and carries a filled check,
- * an unselected one stays plain with an empty ring. A tap emits `toggle(value, on)`, `on` being the state the tile asks
- * for; the grid holds no selection of its own, so the parent applies the change and passes the new `modelValue` back.
- * A tile listed in `pendingValues` spins in place of its check, reads `aria-busy` and takes no taps until it leaves
- * the list; `isDisabled` stops every tile, an option's own `isDisabled` stops that tile. Labels wrap inside their
+ * An on/off set of short labels as a grid of outlined tiles, one or two columns and never more. Each tile is a
+ * native button that states its state with `aria-pressed` and carries its label alone, with no checkbox, radio or
+ * check ring: an unselected tile is a plain outlined cell, a selected one is highlighted in the primary tone -- a
+ * primary border doubled by a 1px ring, so selection never rests on fill colour alone, over a primary tint. A tap emits
+ * `toggle(value, on)`, `on` being the state the tile asks for; the grid holds no selection of its own, so the parent
+ * applies the change and passes the new `modelValue` back. A tile listed in `pendingValues` shows a small spinner at
+ * its trailing edge, reads `aria-busy` and takes no taps until it leaves the list; `isDisabled` stops every tile, an option's own `isDisabled` stops that tile. Labels wrap inside their
  * tile. Tab, Enter and Space reach and press the tiles; under a coarse pointer each tile's hit area is at least 44px.
  * The group's accessible name comes from the caller's `aria-label` or `aria-labelledby`.
  *
@@ -80,7 +80,7 @@ function press(option: ToggleTileOption) {
       :class="[
         CoarseHitArea.After,
         isOn(option)
-          ? 'border-primary/45 bg-primary/12 text-primary-soft-foreground enabled:hover:bg-primary/18'
+          ? 'border-primary bg-primary/12 text-primary-soft-foreground ring-1 ring-primary enabled:hover:bg-primary/18'
           : 'border-border bg-card text-foreground enabled:hover:bg-muted/50',
         isStopped(option) && !isPending(option) && 'opacity-50',
       ]"
@@ -90,15 +90,13 @@ function press(option: ToggleTileOption) {
       v-bind="{ 'data-tile': option.value, 'data-pending': isPending(option) ? '' : undefined }"
       @click="press(option)"
     >
-      <span
+      <span class="min-w-0 flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">{{ option.label }}</span>
+      <Spinner
+        v-if="isPending(option)"
         aria-hidden="true"
-        class="flex size-5 shrink-0 items-center justify-center rounded-full"
-        :class="isOn(option) ? 'bg-primary text-primary-foreground' : 'border border-border bg-background text-primary'"
-      >
-        <Spinner v-if="isPending(option)" class="size-3.5" v-bind="{ 'data-tile-spinner': '' }" />
-        <Icon v-else-if="isOn(option)" :icon="Check" :size="14" v-bind="{ 'data-tile-check': '' }" />
-      </span>
-      <span class="min-w-0 flex-1 wrap-break-word">{{ option.label }}</span>
+        class="size-3.5 shrink-0"
+        v-bind="{ 'data-tile-spinner': '' }"
+      />
     </button>
   </div>
 </template>
