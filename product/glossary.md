@@ -10,11 +10,13 @@ version doc's Terminology iteration; code renames follow the rename sweep.
 A source runs up to three stages, in order. The UI shows the full words; the initials are shorthand in code, logs and
 docs.
 
-| Stage | Initials | What it does | Name in code today |
+| Stage | Initials | What it does | Code (`WorkKind`) · wire |
 |---|---|---|---|
-| Post Preview Capture | PPC | captures what a source's list or feed shows | `Discover` |
-| Post FollowUp Capture | PFC | optional: opens each previewed post's own page and captures the rest | `Harvest` (details) |
-| Post Content Processing | PCP | runs the source's processor over captured content: AI tags, extracted fields, rental terms | `Process` |
+| Post Preview Capture | PPC | captures what a source's list or feed shows | `PostPreviewCapture` · `postPreviewCapture` |
+| Post FollowUp Capture | PFC | optional: opens each previewed post's own page and captures the rest | `PostFollowUpCapture` · `postFollowUpCapture` |
+| Post Content Processing | PCP | runs the source's processor over captured content: AI tags, extracted fields, rental terms | `PostContentProcessing` · `postContentProcessing` |
+
+- Migration `035-stage-names` converted the stored `discover`, `harvest` and `process` values to the new names.
 
 - A preview is partial or full, by source (developer, 2026-11-30):
   - partial on paginated sources (OLX, Uybor, Afisha): a list card's title, price, image and the link to the post's

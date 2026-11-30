@@ -21,7 +21,7 @@ page does not prove exhibitor, vendor, runway or artisan admission.
 |---|---|---|
 | In-process library | `Scfd.Module` over the consumer's PostgreSQL | implemented locally |
 | Self-hosted service | the `harvest` image and `Scfd.Client` | implemented; no self-hosted consumer yet |
-| Provided service | `Scfd.Client` or the HTTP API pointed at the WoW2 instance | the dev SCFD serves Events; prod rollout remains separate |
+| Provided service | `Scfd.Client` or the HTTP API pointed at the WoW2 instance | the dev SCFD serves Events; harvest-prod serves Haven's listings |
 
 ## Model
 
@@ -68,8 +68,9 @@ evidence. Afisha, ANONS, CAEx, Craftfair and Uzexpocentre are read directly. Pro
 account sessions, the CAPTCHA client and Instagram ship in the image and stay disabled until an operator configures
 them. A configured route stays fixed for its source origin; rotating proxy pools to get past a site's limits stay out
 (events-integration #50, #63). Generic fetching never changes routes automatically or submits a challenge; the
-service neither creates accounts nor logs in. JavaScript-only pages report the unbound rendering capability. AI stays
-off.
+service neither creates accounts nor logs in. JavaScript-only pages report the unbound rendering capability. AI passes
+(tagging, extraction, rental terms) run only where an operator turns on shared AI (`Scfd:Processing:Ai:Enabled`) and a
+source's model processing (`off` · `manual` · `auto`).
 
 ## Boundaries
 
