@@ -66,7 +66,8 @@ Changing the source's mode affects queued work when the worker starts processing
 while **Run now** still processes. An already started
 processing operation may finish; opting out does not cancel a request already in progress. Successful results are
 keyed by capture, processor, model route and prompt version. The same successful configuration is skipped; a new
-capture or prompt pin is eligible.
+capture or prompt pin is eligible. A new capture whose description is unchanged (same SHA-256) reuses the link's
+earlier done answer without a model call.
 
 The shared SDK handles bounded provider retries within one execution. Once a version-2 model execution fails or
 its output fails evidence validation, that capture/configuration requires review and is not automatically

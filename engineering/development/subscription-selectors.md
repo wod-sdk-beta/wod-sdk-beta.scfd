@@ -20,8 +20,9 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   the container provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
 - Extraction demand: each active selector adds an (entity type × domain include) pair beside
-  `Scfd__Processing__Extraction__Wanted__N__*`, so no new setting is needed. A change queues the extractions for its
-  new pairs (`extraction.md`).
+  `Scfd__Processing__Extraction__Wanted__N__*`, wanted only in the container the selector follows, so no new setting
+  is needed and no other tenant's posts are extracted for it, nor the pool's unless it follows the pool. A change
+  queues the extractions for its new pairs in that container (`extraction.md`).
 
 ## Running the verb
 

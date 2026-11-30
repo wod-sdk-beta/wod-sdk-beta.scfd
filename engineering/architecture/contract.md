@@ -437,9 +437,10 @@ Access is as for subscribing: an active tenant, and the pool or the tenant's own
 
 ### Extraction demand and operations
 
-- Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted` united with the (entity
-  type × domain include key) pairs of active selector subscriptions (`SelectorRules.Pairs`; an empty `entityTypes` means
-  event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
+- Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted`, wanted in every
+  container, united with the (entity type × domain include key) pairs of active selector subscriptions, each wanted only
+  in the container its subscription follows (`PostExtractionWant.ContainerId`; `SelectorRules.Pairs`; an empty
+  `entityTypes` means event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
   invalidates the cached demand and, when extraction is on, backfills the changed window.
 - `ISubscriptionOperationsBroker` (module; the `subscriptions` host verb calls it):
   - `DiffAsync`: current verdicts of a selector subscription against a registered filter over a window (default 7 days,
@@ -549,13 +550,15 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   those writes instead of treating an ignored `paused` field as a successful update.
 - The post resolve writes `scfd.post_revisions` on create (`changed = {created}`) and on each revision rise, naming
   the top-level `base` fields that changed (never `extraction`, `fieldSources`, `flags`).
-- The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and
-  text, else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and
-  latency are the answer's attempt as the AI module's inference log holds it, read by the post revision it answered,
-  and absent on a host without the log; the fake keeps no log. It carries no post text beyond the title, and its
-  summaries leave out the evidence quotes. The details read returns them (`evidence`): the answer stores a quote only
-  behind a date, a price, a registration date and a rental term, so no other field has one; `inferenceId` is the stored
-  `inference_id` of each answer, present with or without the inference log, absent in the fake.
+- The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and text,
+  else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and latency
+  are the answer's attempt as the AI module's inference log holds it, read by the post revision it answered, and absent
+  when the log holds no row for it: every internal host composes the log's read side whatever
+  `Scfd:Processing:Ai:Enabled` says, and only a public host keeps none; the fake keeps no log. It carries no post text
+  beyond the title, and its summaries leave out the evidence quotes. The details read returns them (`evidence`): the
+  answer stores a quote only behind a date, a price, a registration date and a rental term, so no other field has one;
+  `inferenceId` is the stored `inference_id` of each answer, present with or without the inference log, absent in the
+  fake.
 - Summary (`GetSummaryAsync`, `SourceSummaryRules`, shared by every form):
   - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
     steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.disabled`). Stages keep the console order
@@ -565,14 +568,15 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
     `onDemand`. `every` is that row's interval (none on a cron) and `nextDueAt` its due time. `overdue` holds when
     `nextDueAt` lies more than one `every` in the past.
   - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
-    its queued, running or paused run. `pending` (Post FollowUp Capture only) is the stage list's count of pending or failed
-    discoveries. A section's `name` is the pipeline's name, else its URL, else the source's name or handle.
+    its queued, running or paused run. `pending` and `failed` (Post FollowUp Capture only) are the stage list's counts of
+    discoveries with `detail_state` `pending` (queued) and `failed` (parked included). A section's `name` is the
+    pipeline's name, else its URL, else the source's name or handle.
   - `attention` holds only problems that need action, danger before warning, then newest `at` first (none last);
     ties keep sections first, in stage order, then the host and runs. A cancelled or interrupted run resolves itself
     and a late schedule shows in the console's header, so neither raises an item:
     - `stageFailed`: the stage's `lastRun` failed (danger); `at` is when it finished.
-    - `backlog`: a Post FollowUp Capture stage has `pending` > 0 and its `lastRun` is not completed or partial (warning); `count`
-      is the pending items.
+    - `backlog`: a Post FollowUp Capture stage has `pending` + `failed` > 0 and its `lastRun` is not completed or partial
+      (warning); `count` is that sum.
     - `consecutiveFailures`: `health.consecutiveFailures` from 1 (warning) and from 3 (danger); `count` is the
       failures.
     - `hostPaused`: `health.pausedUntil` is in the future (warning); `reason` is the pause reason, and there is no `at`.
@@ -731,7 +735,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | POST | `/api/processing/reruns` | `harvest:manage-storage`: `containers:manage` held by the operator | `PostRerunModel`: `202` with `runId` and its status route, or `200` for `dryRun`; queued, skipped and refused counts and a cost estimate per use case |
 | GET | `/api/processing/reruns/{runId}` | the same | `PostRerunStatusModel`: the counts it queued with and, per work kind, the rows still waiting, running or retrying |
 | POST | `/api/processing/eval-sets` | the same | `PostEvalSetModel`: a seeded sample of stored posts added to an AI eval set |
-| any | `/api/ai/*` (`MapAiApi`) | each route's own `ai.*` scope, which an operator holds; a live SCFD caller | the AI module's use cases, prompts, labels, prices, runs, inference log, eval sets, eval runs and reports |
+| any | `/api/ai/*` (`MapAiApi`) | `harvest:operator`: a live SCFD operator, and each route's own `ai.*` scope, which an operator holds | the AI module's use cases, prompts, labels, prices, runs, inference log, eval sets, eval runs and reports |
 
 - A tenant key reaches none of them (`403`); without shared AI, `api/ai` is not mapped (`404`) and the processing
   routes refuse (`409`).
