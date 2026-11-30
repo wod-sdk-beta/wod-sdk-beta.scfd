@@ -35,7 +35,59 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   `fileRef: null`, since no copy exists for it.
 - The host runs with the shared AI module on and Ocharo's wanted pair, tagging off; only case 11 runs the passes, for
   its one post, so no other case carries an answer.
-- Events copies `wow2.event.v1/` unchanged and records the tag and commit it copied from.
+- Events copies `wow2.event.v1/` unchanged and records the tag and commit it copied from (§ Copying the pages).
+
+## Copying the pages
+
+Events holds its copy in `tests/Events.Tests.Unit/Intake/Contract/wow2.event.v1/`. To re-copy, from the Events repo root,
+with `SCFD` the path of this repo and `TAG` the first tag that holds the pages to pin:
+
+```sh
+rm -rf engineering/codebase/events.backend-services/tests/Events.Tests.Unit/Intake/Contract/wow2.event.v1
+git -C "$SCFD" archive "$TAG" engineering/codebase/scfd.backend-services/tests/Contract/wow2.event.v1 \
+  | tar -x --strip-components=5 -C engineering/codebase/events.backend-services/tests/Events.Tests.Unit/Intake/Contract
+```
+
+- The `rm` first: a page renamed or removed here must not linger in the copy.
+- Then set the copy's `source.json`: `repository` `wow-two-sdk-beta/wow-two-sdk-beta.scfd`, `path`
+  `engineering/codebase/scfd.backend-services/tests/Contract/wow2.event.v1`, `tag`, `commit` (`git -C "$SCFD" rev-parse
+  "$TAG^{commit}"`) and `copiedOn`.
+- Point Events' page and replay tests at any renamed case file in the same pass.
+
+## Wire changes
+
+The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
+
+- An added field keeps the schema id. Consumers ignore fields they do not read.
+- A removed field, a renamed field or a changed meaning (a value a consumer reads differently) is a `refactor!`. The
+  same pass regenerates these pages, adds a dated line to § Change log and names every consumer to move: the Events
+  golden copy (§ Copying the pages), Haven's `HarvestOlxClient`, the Ocharo events smoke and the `fe-scfd`
+  `./contracts` mirror.
+- A change that regenerates pages without changing the wire (a new case, a renumbered Guid) is no `refactor!`, but
+  still gets a change-log line so a consumer knows to re-copy.
+
+## Change log
+
+`wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
+
+- 2026-11-30: the relevance verdict left SCFD (`b6a68dc`). `classification` is gone from every page; a tags-only
+  revision reads `kind: null` where it read the entity type; `06-classification` became `06-event-kind`. Breaking.
+- 2026-11-30: the code path became `scfd.backend-services` (`7bcf762`); the bytes did not change.
+- 2026-11-20: `media[].fileRef`, `null` on every page until then, carries a copied image's file id;
+  `13-image-copied` added (`7145e76`). Additive.
+- 2026-11-20: the `selector/` pages added (`4527cd8`). Additive.
+- 2026-11-19: `titles[]` carries the machine `en` title; `12-english-title` added and `11-estimated` regenerated with
+  it (`dd66b28`). Additive.
+- 2026-11-19: `starts.certainty` and `ends.certainty` added and `11-estimated` added (`174d3cd`). Additive.
+- 2026-11-17: typed application `deadlines` (`[]` on every other page) and `09-deadline` added; `mapping.rules` moved
+  from `rules@4` to `rules@5` (`89fe25d`). Additive.
+- 2026-11-17: `post.unmatched` delivered when a held post stops matching; `10-unmatched` added (`5bbdabc`).
+- 2026-11-17: the pages became Ocharo's subscription: `subscription.json` carries the `filterKey`
+  `ocharo-fashion-v1`, the context `catalog` moved from `events` to `ocharo-fashion` and the sample posts became fashion
+  posts (`6fde53b`).
+- 2026-11-10: the pages added, `data.classification` in every post payload among them (`882b652`).
+
+`wow2.post.v1`: no golden pages yet; log its wire changes here by the same rule, from the next one on.
 
 ## `wow2.event.v1/selector/`
 
