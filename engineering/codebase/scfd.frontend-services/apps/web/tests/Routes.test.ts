@@ -221,7 +221,9 @@ describe('console routes', () => {
     await wrapper.get(link).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('pipeline-stage'));
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Post Preview Capture pipeline'));
-    expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Post Preview Capture');
+    const stageCrumb = wrapper.get('[data-app-frame-bar] .trail-initials');
+    expect(stageCrumb.get('[aria-hidden="true"]').text()).toBe('PPC');
+    expect(stageCrumb.get('.sr-only').text()).toBe('Post Preview Capture');
     const settings = 'button[aria-label="Schedule for Post Preview Capture"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
     expect(wrapper.get(settings).element.closest('article')?.querySelector('input[type="number"]')).toBeNull();

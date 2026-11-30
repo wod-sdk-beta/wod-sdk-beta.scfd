@@ -15,10 +15,23 @@ export const WorkLabels: Record<WorkKind, string> = {
   intake: 'Intake',
 };
 
-/** A run's kind in words, lowercase, for a sentence; the screen never shows a stage's initials. */
-export function runKindWords(kind: WorkKind) {
+/**
+ * Each stage's pipeline by its initials, for a row, a table cell or a chip; there its full name (`WorkLabels`) sits in
+ * a tooltip and the accessible name. Headings and sentences keep the full name.
+ */
+export const WorkInitials: Partial<Record<WorkKind, string>> = {
+  postPreviewCapture: 'PPC',
+  postFollowUpCapture: 'PFC',
+  postContentProcessing: 'PCP',
+};
+
+/**
+ * A run's kind in words: lowercase for a sentence, or a stage's initials when `compact` suits a row, a cell or a chip.
+ * A kind without initials keeps its lowercase words either way; a legacy full collection is `collection`.
+ */
+export function runKindWords(kind: WorkKind, compact = false) {
   if (kind === 'capture') return 'collection';
-  return WorkLabels[kind].toLowerCase();
+  return (compact ? WorkInitials[kind] : undefined) ?? WorkLabels[kind].toLowerCase();
 }
 
 export const RunTones = {

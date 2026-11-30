@@ -26,7 +26,7 @@ export {
   type ReadMethod,
 } from './scfdConsole/SourceWords';
 export { OtherGroupKey, groupElementId, type GalleryGroup } from './scfdConsole/SourceGroups';
-export { WorkLabels } from './scfdConsole/PipelineActivity';
+export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
 export { groupLabel } from './scfdConsole/GroupLabel';
 export { sourceTypeLabel } from './scfdConsole/SourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';

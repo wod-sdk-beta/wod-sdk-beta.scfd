@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { RunModel, WorkKind } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import BackLink from './BackLink.vue';
@@ -9,7 +10,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole, type PipelineTab } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
-import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
+import { activeRun, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords } from './PipelineSchedule';
 import PipelineDiscoveries from './PipelineDiscoveries.vue';
 import PipelineStageCard from './PipelineStageCard.vue';
@@ -331,7 +332,15 @@ async function togglePipeline() {
                 :class="{ 'bg-primary/10': run.id === selectedId }"
               >
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <span class="text-sm font-medium">{{ workLabel(run.kind) }}</span>
+                  <Tooltip :content="workLabel(run.kind)" :open-delay="200">
+                    <span class="text-sm font-medium" v-bind="{ 'data-run-stage': run.kind }">
+                      <template v-if="WorkInitials[run.kind]">
+                        <span aria-hidden="true">{{ WorkInitials[run.kind] }}</span>
+                        <span class="sr-only">{{ workLabel(run.kind) }}</span>
+                      </template>
+                      <template v-else>{{ workLabel(run.kind) }}</template>
+                    </span>
+                  </Tooltip>
                   <CollectionPill :tone="RunTones[run.status]">
                     {{ statusWords(run.status) }}
                   </CollectionPill>

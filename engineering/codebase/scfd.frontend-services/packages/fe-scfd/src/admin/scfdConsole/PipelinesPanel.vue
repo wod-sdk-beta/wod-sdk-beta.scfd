@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
@@ -9,17 +10,19 @@ import { useScfdConsole } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
 import SourceFilterPills from './SourceFilterPills.vue';
 import { isFailedRun } from './ConsoleFormat';
-import { activeRun, runCounts, runKindWords, RunTones, WorkLabels } from './PipelineActivity';
+import { activeRun, runCounts, runKindWords, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 import { sourceFilterSummaryLabels } from './SourceHeadStyles';
 import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWords';
 
 /**
  * Every section of the open workspace, one row each: its name and source, a chip per stage toned by that stage's own
- * latest run, and the Last run cell. The Last run cell holds what shows at every width: the run in flight, the
- * section's state, an auto-off with its reason and its run, and how the run history read (loading, failed with a
- * retry, stale). A section needs attention when a stage's latest run, or its newest run of any kind, needs an
- * operator's eye by the console's one rule (`isFailedRun`), or when its schedules turned off after failed runs.
+ * latest run, and the Last run cell. A stage's pipeline goes by its initials (`PPC`, `PFC`, `PCP`) in the chips and
+ * the cells, its full name in their tooltips and accessible names. The Last run cell holds what shows at every width:
+ * the run in flight, the section's state, an auto-off with its reason and its run, and how the run history read
+ * (loading, failed with a retry, stale). A section needs attention when a stage's latest run, or its newest run of any
+ * kind, needs an operator's eye by the console's one rule (`isFailedRun`), or when its schedules turned off after
+ * failed runs.
  *
  * The filters sit in one strip: the search, the pill group, then the `N of M` summary that clears them.
  */
@@ -54,6 +57,7 @@ const pipelines = computed(() => {
           run,
           at,
           name: `Open ${WorkLabels[kind]} pipeline for ${label}${run ? `: ${statusWords(run.status)} ${agoOf(at)}` : ''}`,
+          hint: run ? `${WorkLabels[kind]} · ${statusWords(run.status)} · ${dateTimeOf(at)}` : WorkLabels[kind],
         };
       });
       return {
@@ -199,25 +203,19 @@ async function retry(pipelineId: string) {
                 </ConsoleLink>
                 <div class="mt-0.5 break-words text-muted-foreground">{{ row.source }}</div>
                 <div class="mt-2 flex flex-wrap gap-1.5">
-                  <ConsoleLink
-                    v-for="stage in row.stages"
-                    :key="stage.kind"
-                    :to="{ kind: 'pipeline', id: row.pipeline.id, stage: stage.kind }"
-                    v-bind="{
-                      'aria-label': stage.name,
-                      title: stage.run
-                        ? `${WorkLabels[stage.kind]} · ${statusWords(stage.run.status)} · ${dateTimeOf(stage.at)}`
-                        : WorkLabels[stage.kind],
-                      'data-stage-chip': stage.kind,
-                    }"
-                    class="inline-flex max-w-full rounded-full hover:opacity-80"
-                    :class="['relative', CoarseHitArea.After]"
-                  >
-                    <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : 'dashed'" wrap>
-                      {{ runKindWords(stage.kind) }}
-                      <span v-if="stage.at" class="font-normal">· {{ shortAgeOf(stage.at) }}</span>
-                    </CollectionPill>
-                  </ConsoleLink>
+                  <Tooltip v-for="stage in row.stages" :key="stage.kind" :content="stage.hint" :open-delay="200">
+                    <ConsoleLink
+                      :to="{ kind: 'pipeline', id: row.pipeline.id, stage: stage.kind }"
+                      v-bind="{ 'aria-label': stage.name, 'data-stage-chip': stage.kind }"
+                      class="inline-flex max-w-full rounded-full hover:opacity-80"
+                      :class="['relative', CoarseHitArea.After]"
+                    >
+                      <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : 'dashed'" wrap>
+                        {{ runKindWords(stage.kind, true) }}
+                        <span v-if="stage.at" class="font-normal">· {{ shortAgeOf(stage.at) }}</span>
+                      </CollectionPill>
+                    </ConsoleLink>
+                  </Tooltip>
                 </div>
               </td>
               <td class="px-4 py-3 sm:px-5">
@@ -239,7 +237,22 @@ async function retry(pipelineId: string) {
                   </div>
                   <div v-if="row.active">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span class="font-medium">{{ WorkLabels[row.active.kind] }}</span>
+                      <Tooltip :content="WorkLabels[row.active.kind]" :open-delay="200">
+                        <span
+                          class="relative rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          :class="CoarseHitArea.After"
+                          v-bind="{
+                            tabindex: 0,
+                            'data-run-stage': row.active.kind,
+                          }"
+                        >
+                          <template v-if="WorkInitials[row.active.kind]">
+                            <span aria-hidden="true">{{ WorkInitials[row.active.kind] }}</span>
+                            <span class="sr-only">{{ WorkLabels[row.active.kind] }}</span>
+                          </template>
+                          <template v-else>{{ WorkLabels[row.active.kind] }}</template>
+                        </span>
+                      </Tooltip>
                       <CollectionPill :tone="RunTones[row.active.status]">
                         {{ statusWords(row.active.status) }}
                       </CollectionPill>
@@ -293,7 +306,23 @@ async function retry(pipelineId: string) {
               </td>
               <td class="hidden px-5 py-3 md:table-cell">
                 <div v-if="row.next" class="font-medium">
-                  {{ WorkLabels[row.next.kind] }} · {{ clockOf(row.next.nextDueAtUtc) }}
+                  <Tooltip :content="WorkLabels[row.next.kind]" :open-delay="200">
+                    <span
+                      class="relative rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      :class="CoarseHitArea.After"
+                      v-bind="{
+                        tabindex: 0,
+                        'data-next-stage': row.next.kind,
+                      }"
+                    >
+                      <template v-if="WorkInitials[row.next.kind]">
+                        <span aria-hidden="true">{{ WorkInitials[row.next.kind] }}</span>
+                        <span class="sr-only">{{ WorkLabels[row.next.kind] }}</span>
+                      </template>
+                      <template v-else>{{ WorkLabels[row.next.kind] }}</template>
+                    </span>
+                  </Tooltip>
+                  · {{ clockOf(row.next.nextDueAtUtc) }}
                 </div>
                 <div v-else class="text-muted-foreground">—</div>
               </td>

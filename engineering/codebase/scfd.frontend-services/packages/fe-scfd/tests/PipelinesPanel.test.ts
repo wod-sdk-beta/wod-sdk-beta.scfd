@@ -104,7 +104,7 @@ describe('needs attention', () => {
 });
 
 describe('stage chips', () => {
-  it("tones each stage by that stage's own latest run and keeps its full name", () => {
+  it("tones each stage by that stage's own latest run and names its pipeline by initials, in full in its tooltip", async () => {
     const { wrapper } = show(
       [pipelineOf('p1', { name: 'Fashion' })],
       [
@@ -118,8 +118,11 @@ describe('stage chips', () => {
     expect(chip('postPreviewCapture').get('[data-tone]').attributes('data-tone')).toBe('success');
     expect(chip('postContentProcessing').get('[data-tone]').attributes('data-tone')).toBe('danger');
     expect(chip('postFollowUpCapture').get('[data-tone]').attributes('data-tone')).toBe('dashed');
-    expect(chip('postContentProcessing').text()).toContain('post content processing');
-    expect(chip('postContentProcessing').text()).not.toContain('PCP');
+    expect(chip('postPreviewCapture').text()).toMatch(/^PPC/);
+    expect(chip('postFollowUpCapture').text()).toBe('PFC');
+    expect(chip('postContentProcessing').text()).toMatch(/^PCP/);
+    expect(chip('postContentProcessing').text()).not.toContain('post content processing');
+    expect(chip('postContentProcessing').attributes('title')).toBeUndefined();
     expect(chip('postContentProcessing').attributes('aria-label')).toMatch(
       /^Open Post Content Processing pipeline for Fashion: failed /,
     );
@@ -131,11 +134,22 @@ describe('stage chips', () => {
       id: 'p1',
       stage: 'postContentProcessing',
     });
+    await chip('postFollowUpCapture').trigger('focus');
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post FollowUp Capture'),
+    );
   });
 
-  it('keeps the Last run cell for the run in flight', () => {
+  it("keeps the Last run cell for the run in flight and names its stage, and the next run's, by initials", async () => {
+    const next = {
+      kind: 'postContentProcessing',
+      mode: 'interval',
+      every: 'PT2H',
+      enabled: true,
+      nextDueAtUtc: '2026-11-30T10:00:00Z',
+    } as PipelineModel['schedules'][number];
     const { wrapper } = show(
-      [pipelineOf('busy'), pipelineOf('idle')],
+      [pipelineOf('busy', { schedules: [next] }), pipelineOf('idle')],
       [
         runOf('busy', { kind: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
         runOf('idle', { status: 'completed' }),
@@ -146,9 +160,21 @@ describe('stage chips', () => {
       'Last run',
       'Next run',
     ]);
-    expect(rowOf(wrapper, 'busy').text()).toContain('Post FollowUp Capture');
+    const stage = rowOf(wrapper, 'busy').get('[data-run-stage]');
+    expect(stage.get('[aria-hidden="true"]').text()).toBe('PFC');
+    expect(stage.get('.sr-only').text()).toBe('Post FollowUp Capture');
+    expect(stage.attributes('aria-label')).toBeUndefined();
+    expect(stage.attributes('tabindex')).toBe('0');
     expect(rowOf(wrapper, 'busy').text()).toContain('running');
+    const nextStage = rowOf(wrapper, 'busy').get('[data-next-stage]');
+    expect(nextStage.get('[aria-hidden="true"]').text()).toBe('PCP');
+    expect(nextStage.get('.sr-only').text()).toBe('Post Content Processing');
+    expect(nextStage.attributes('tabindex')).toBe('0');
     expect(rowOf(wrapper, 'idle').text()).toContain('Nothing in flight');
+    await stage.trigger('focus');
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post FollowUp Capture'),
+    );
   });
 });
 

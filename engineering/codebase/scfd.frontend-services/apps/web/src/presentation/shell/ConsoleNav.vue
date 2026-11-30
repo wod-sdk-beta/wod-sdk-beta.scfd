@@ -6,6 +6,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
   OtherGroupKey,
   SourceIcon,
+  WorkInitials,
   WorkLabels,
   groupElementId,
   groupLabel,
@@ -72,7 +73,8 @@ const trail = computed(() => {
       pipelineId && session.can('pipelines:read')
         ? {
             id: pipelineId,
-            label: stageLabel ? `${stageLabel} pipeline` : section,
+            // A stage's pipeline goes by its initials here; the tooltip and the link's name keep the full words.
+            label: stage ? (WorkInitials[stage] ?? `${stageLabel} pipeline`) : section,
             action: stageLabel ? `Open ${stageLabel} pipeline for ${section}` : `Open ${section} pipelines`,
             stage,
           }

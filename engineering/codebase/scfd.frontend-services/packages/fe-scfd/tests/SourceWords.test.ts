@@ -104,9 +104,14 @@ describe('source words', () => {
     );
   });
 
-  it('names a stage in full words, never its initials', () => {
+  it("names a stage in full words for a sentence and by its pipeline's initials where compact", () => {
     expect(runKindWords('postPreviewCapture')).toBe('post preview capture');
+    expect(runKindWords('postPreviewCapture', true)).toBe('PPC');
+    expect(runKindWords('postFollowUpCapture', true)).toBe('PFC');
+    expect(runKindWords('postContentProcessing', true)).toBe('PCP');
+    expect(runKindWords('refresh', true)).toBe('refresh');
     expect(runKindWords('capture')).toBe('collection');
+    expect(runKindWords('capture', true)).toBe('collection');
   });
 
   it('says how long a run took, once it has a start and an end', () => {

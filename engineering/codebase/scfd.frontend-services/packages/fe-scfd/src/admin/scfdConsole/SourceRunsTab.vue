@@ -34,14 +34,15 @@ import {
   sourceFilterSummaryLabels,
   sourceNewItemsClass,
 } from './SourceHeadStyles';
-import { runCountParts, runKindWords, RunTones, WorkLabels, type RunCountPart } from './PipelineActivity';
+import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
 import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
 /**
- * A source's runs, newest first: when (its tooltip adds how long the run took), which section with the stage's full
- * name under it, how it ended as a toned pill, and what it found by its stage — pages and found posts for Post Preview
- * Capture, captured or processed and unchanged items for the others — with its failed items in red and why it stopped.
+ * A source's runs, newest first: when (its tooltip adds how long the run took), which section with its stage's
+ * pipeline under it by initials (`PPC`; the full name in its tooltip and accessible name), how it ended as a toned pill,
+ * and what it found by its stage — pages and found posts for Post Preview Capture, captured or processed and unchanged
+ * items for the others — with its failed items in red and why it stopped.
  * A failure's kind is a small label and its message its own sentence. The pills narrow the list on the server to the
  * runs that need attention or one section, and count the source's whole history. On desktop the pills, the day tag and
  * the count pill (its icon-only refresh inside) are one strip, the pills scrolling sideways when the strip is short;
@@ -56,7 +57,8 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * Touch: the runs table is a dense list (`data-touch-change="dense"`). In the card layout, below 46rem, a run's link,
  * section and finding sit 4px apart, too close for 44px each; every hit area grows by half the gap only, so neighbours
  * never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table layout's 48px rows leave room for the
- * full 44px.
+ * full 44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never
+ * grow taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
  */
 defineOptions({ name: 'SourceRunsTab' });
 const props = defineProps<{
@@ -362,9 +364,19 @@ const countingRuns = computed(
                       <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
                     </ConsoleLink>
                   </Tooltip>
-                  <span class="block truncate text-xs text-muted-foreground" v-bind="{ 'data-run-stage': run.kind }">
-                    {{ WorkLabels[run.kind] }}
-                  </span>
+                  <Tooltip :content="WorkLabels[run.kind]" :open-delay="200">
+                    <span
+                      class="relative block w-fit max-w-full truncate rounded text-xs text-muted-foreground [--coarse-hit-gap-y:0px] focus-visible:outline-2 focus-visible:outline-ring"
+                      :class="CoarseHitArea.After"
+                      v-bind="{ tabindex: 0, 'data-run-stage': run.kind }"
+                    >
+                      <template v-if="WorkInitials[run.kind]">
+                        <span aria-hidden="true">{{ WorkInitials[run.kind] }}</span>
+                        <span class="sr-only">{{ WorkLabels[run.kind] }}</span>
+                      </template>
+                      <template v-else>{{ WorkLabels[run.kind] }}</template>
+                    </span>
+                  </Tooltip>
                 </td>
                 <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
                   <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'data-run-status': run.status }">

@@ -26,7 +26,7 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { ContainerSwitch, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import { ContainerSwitch, WorkInitials, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
@@ -87,14 +87,18 @@ const crumbs = computed<TrailItem[]>(() => {
           ? 'Discoveries'
           : '';
     const stageLabel = stage ? WorkLabels[stage as PipelineStageKind] : '';
+    // A stage's pipeline goes by its initials in the trail; the tooltip and screen readers keep the full words.
+    const stageCrumb = stage
+      ? { label: WorkInitials[stage as PipelineStageKind] ?? stageLabel, title: stageLabel }
+      : { label: stageLabel };
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
       stage || detail ? { label, href: router.resolve({ name: 'pipeline', params: { id } }).href } : { label },
       ...(stage
         ? [
             detail
-              ? { label: stageLabel, href: router.resolve({ name: 'pipeline-stage', params: { id, stage } }).href }
-              : { label: stageLabel },
+              ? { ...stageCrumb, href: router.resolve({ name: 'pipeline-stage', params: { id, stage } }).href }
+              : stageCrumb,
           ]
         : []),
       ...(detail ? [{ label: detail }] : []),
@@ -126,13 +130,16 @@ const crumbs = computed<TrailItem[]>(() => {
     ...(isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
   ];
 });
-/** The phone bar's short trail, by `phoneTrailOf`. */
+/**
+ * The phone bar's short trail, by `phoneTrailOf`. Its plain title is the page's title, so a plain crumb named by its
+ * initials hands over its full words.
+ */
 const phoneCrumbs = computed(() =>
   phoneTrailOf({
     routeName: routeName.value,
     sourceName: session.overviewOf(String(route.params['id'] ?? ''))?.name,
     postTitle: session.pageTitle.value ?? undefined,
-    crumbs: crumbs.value,
+    crumbs: crumbs.value.map((item) => (!item.glyph && item.title ? { ...item, label: item.title } : item)),
   }),
 );
 const account = computed(() => {

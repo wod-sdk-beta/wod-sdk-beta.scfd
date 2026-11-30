@@ -4,7 +4,8 @@ import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scf
 
 /**
  * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label
- * shortens: the group's full name, or the source's name where the label is its type.
+ * shortens: the group's full name, the source's name where the label is its type, or the stage's full name where
+ * the label is its initials.
  */
 export interface TrailItem extends BreadcrumbItem {
   readonly glyph?: ReadMethod | 'group';

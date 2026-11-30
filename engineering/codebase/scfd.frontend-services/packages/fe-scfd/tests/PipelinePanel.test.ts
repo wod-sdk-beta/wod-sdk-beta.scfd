@@ -177,4 +177,16 @@ describe('run history', () => {
     expect(row.get('[data-fact="duration"]').text()).toContain('4.0s');
     expect(row.get('[data-fact="trigger"]').text()).toContain('schedule');
   });
+
+  it("names each run's stage pipeline by its initials, in full for a screen reader and in its tooltip", async () => {
+    const { wrapper } = await show({ tab: 'logs' });
+    await vi.waitFor(() => expect(wrapper.get('[aria-label="Run history"]').find('li').exists()).toBe(true));
+    const stage = wrapper.get('[aria-label="Run history"] li [data-run-stage="postPreviewCapture"]');
+    expect(stage.get('[aria-hidden="true"]').text()).toBe('PPC');
+    expect(stage.get('.sr-only').text()).toBe('Post Preview Capture');
+    await stage.trigger('pointerenter');
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),
+    );
+  });
 });

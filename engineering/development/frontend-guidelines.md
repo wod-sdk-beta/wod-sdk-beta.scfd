@@ -21,9 +21,10 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
   and links sit in a side column. The Posts and Processed tab labels carry the source's totals
   (`Posts 88`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or filter
-  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, collection and subscriber, never pipeline, host
-  lane, tenant, container or scope names. It takes
-  `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
+  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, collection and
+  subscriber, never host lane, tenant, container or scope names; a stage's pipeline goes by its initials (`PPC`,
+  `PFC`, `PCP`) in compact places and by its full name in headings and sentences (`product/glossary.md` § Stages). It
+  takes `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
 - The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `page_limit` or `item_limit`; a run that stops

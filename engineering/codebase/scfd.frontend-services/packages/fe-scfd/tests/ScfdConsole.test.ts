@@ -1180,6 +1180,33 @@ describe('a source', () => {
     expect(wrapper.get('table[aria-label="Runs"]').text()).toContain('Fashion');
   });
 
+  it("names a run's stage pipeline by its initials under its section, in full in its tooltip and accessible name", async () => {
+    const runs = [
+      {
+        ...runOf('run-preview', 'completed', 'exhausted'),
+        kind: 'postPreviewCapture',
+        queuedAtUtc: '2026-11-11T08:00:00Z',
+      },
+      runOf('run-legacy', 'completed', 'exhausted'),
+    ] as RunModel[];
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch: fetchWithRuns(runs) }) },
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+    });
+    await flushPromises();
+    const table = wrapper.get('table[aria-label="Runs"]');
+    const stage = table.get('[data-run-stage="postPreviewCapture"]');
+    expect(stage.get('[aria-hidden="true"]').text()).toBe('PPC');
+    expect(stage.get('.sr-only').text()).toBe('Post Preview Capture');
+    expect(stage.attributes('tabindex')).toBe('0');
+    expect(table.find('[aria-label="Open post preview capture run audit"]').exists()).toBe(true);
+    expect(table.get('[data-run-stage="capture"]').text()).toBe('Full collection');
+    await stage.trigger('focus');
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),
+    );
+  });
+
   it('turns a section on by creating its collection from the section URL, never a typed one', async () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({

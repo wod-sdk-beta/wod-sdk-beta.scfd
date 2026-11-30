@@ -7,8 +7,9 @@ version doc's Terminology iteration; code renames follow the rename sweep.
 
 ## Stages
 
-A source runs up to three stages, in order. The UI shows the full words; the initials are shorthand in code, logs and
-docs.
+A source runs up to three stages, in order, each as its own pipeline. The UI names a stage's pipeline by its initials
+in rows, cells, chips, the sidebar and the top-bar trail, with the full words in its tooltip, and by the full words in
+headings and sentences.
 
 | Stage | Initials | What it does | Code (`WorkKind`) · wire |
 |---|---|---|---|
