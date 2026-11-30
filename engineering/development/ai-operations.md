@@ -12,7 +12,7 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 A source's **Model processing** is a mode (`ModelProcessingMode`, migration `016`), set in the console's source settings
 or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 
-| Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Process stage · Process stage started by hand |
+| Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
 |---|---|---|---|
 | `off` | no | refused | refused · refused |
 | `manual` | no | yes | refused · yes |
@@ -25,7 +25,7 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 - `post-tags run --post` and `extract run --post` name the post: they run under `manual`, and the extraction or entity
   resolution that follows them does too.
 - The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
-  run, enabling an automatic Process schedule, and a scheduled run queued before the switch.
+  run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
 - Migration `016` maps the old switch: `aiAllowed` `true` became `auto`, `false` became `off`; the column then
   defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
   `aiAllowed` (true unless `off`); a client that sends only `aiAllowed` sets `auto` or `off`, and `modelProcessing`

@@ -8,9 +8,9 @@ public enum ModelProcessingMode
     Off,
 
     /// <summary>Nothing queues on its own; an operator run that names the posts or lists the source, an eval item, or a
-    /// Process stage started by hand may send its posts to a model.</summary>
+    /// Post Content Processing stage started by hand may send its posts to a model.</summary>
     Manual,
 
-    /// <summary>Post writes queue model processing, and scheduled Process stages may use a model.</summary>
+    /// <summary>Post writes queue model processing, and scheduled Post Content Processing stages may use a model.</summary>
     Auto,
 }

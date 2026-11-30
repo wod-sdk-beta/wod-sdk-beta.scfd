@@ -16,7 +16,7 @@ public sealed record PipelineStageModel(WorkKind Kind, bool Available, ScheduleM
     /// <summary>Gets the published entry link for discovery.</summary>
     public SourceSectionDefinition? Catalog { get; init; }
 
-    /// <summary>Gets the configured processor choices for a Process stage.</summary>
+    /// <summary>Gets the configured processor choices for a Post Content Processing stage.</summary>
     public IReadOnlyList<string> ProcessorKeys { get; init; } = [];
 
     /// <summary>Gets the console name of each key in <see cref="ProcessorKeys"/>.</summary>

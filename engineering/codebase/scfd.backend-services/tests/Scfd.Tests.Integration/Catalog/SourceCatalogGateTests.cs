@@ -51,7 +51,7 @@ public sealed class SourceCatalogGateTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         await CatalogSql.TurnOffAsync(host.ConnectionString, await SourceOfAsync(scope, registration.PipelineId));
 
-        var started = await runs.StartAsync(registration.PipelineId, WorkKind.Discover);
+        var started = await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture);
 
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true)).State.Should().Be(PipelineState.Paused, "a pause is never refused");
 
@@ -75,7 +75,7 @@ public sealed class SourceCatalogGateTests
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         await CatalogSql.TurnOffAsync(host.ConnectionString, await SourceOfAsync(scope, registration.PipelineId));
 
         (await host.ProcessAsync()).Should().BeFalse("the claim leaves an off source's work alone");
@@ -157,7 +157,7 @@ public sealed class SourceCatalogGateTests
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
         await host.ExecuteAsync("UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);

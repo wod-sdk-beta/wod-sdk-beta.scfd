@@ -12,7 +12,7 @@ public sealed class TwoCaptchaSolver(
     TimeProvider clock) : ICaptchaSolver
 {
     /// <summary>Holds the isolated guarded provider HTTP client name.</summary>
-    public const string ProviderClientName = "Harvest.Integrations.Providers";
+    public const string ProviderClientName = "Scfd.Integrations.Providers";
 
     /// <inheritdoc />
     public async Task<CaptchaTaskResult> SubmitAsync(CaptchaTask task, CancellationToken cancellationToken = default)

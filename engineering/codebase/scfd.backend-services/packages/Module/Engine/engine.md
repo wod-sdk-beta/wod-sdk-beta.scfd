@@ -31,12 +31,12 @@ calls the adapter's brokers.
   a task in its own scope; it claims again when a claim ends or the poll interval passes
 - a run's stage settings are frozen with it: `walk`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
   or parallel fetches freezes `pace` into its work items' plan, which the fetch lane reads (`Capabilities/capabilities.md`)
-- a discover run's walk: `resume` reads from its cursor under the pipeline's page, item and request budgets; `full` and `new`
+- a Post Preview Capture run's walk: `resume` reads from its cursor under the pipeline's page, item and request budgets; `full` and `new`
   clear the cursor rows, start at the entry page and drop the pipeline's request budget (the byte and time budgets and the
   engine's own request ceiling still apply), so a `full` run ends `exhausted` at the last page; `new` also stops paging at the
   first catalog page that saved no new listing (`pending` for the first time, or reset to `pending` by a changed fingerprint)
-- a harvest run takes at most its `BatchSize` pending items (1–500) and is not cut by the pipeline's request budget
-- a scheduled harvest slot with no pending item queues no run and still advances `next_due_at`; a manual harvest records `no_items`
+- a Post FollowUp Capture run takes at most its `BatchSize` pending items (1–500) and is not cut by the pipeline's request budget
+- a scheduled Post FollowUp Capture slot with no pending item queues no run and still advances `next_due_at`; a manual Post FollowUp Capture records `no_items`
 - the scheduler holds one transaction advisory lock, advances each stored due time past now and coalesces downtime
 - interval/adaptive-minimum and five/six-field cron schedules use their IANA time zone and optional daily window
 - each run freezes its source, pipeline, adapter and steps; query parameters are applied before work is queued
@@ -45,7 +45,7 @@ calls the adapter's brokers.
 - capture persistence is idempotent if a worker dies after ingest but before frontier completion; negative checks deduplicate by run
 - item limits apply across multi-item pages; frontier, request, byte, page and runtime limits stop remaining work
 - `maxPages` bounds the pages a run whose plan reads listings admits, listing and detail pages alike; admitted pages
-  finish within the other budgets and the run ends `page_limit`; a refresh or staged harvest counts listing pages only
+  finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
 - request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
 - a refusal pauses its lane and normally terminates the run as partial
@@ -54,7 +54,7 @@ calls the adapter's brokers.
   Its run audit records the retry boundary, and cancellation still blocks the queued page
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step
-- `PipelineAutoOff` turns a pipeline's capture, check, refresh, discover and harvest schedules off after `AutoOffAfter` failed
+- `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
   run with nothing saved and no failed step; `reset` for anything saved or any other `completed` run) among runs queued at or after

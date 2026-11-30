@@ -79,7 +79,7 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, ISourceConfigurationP
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
             {
                 [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.Discover] = ["enumerate", "detail"],
+                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
                 [WorkKind.Sweep] = ["enumerate", "detail"],
             },
         };

@@ -135,7 +135,7 @@ public abstract class RunBrokerConformance
             .SelectMany(status => reasons.Select(reason => (Status: status, Reason: reason, Kind: WorkKind.Capture)));
         // One run of a kind may be active at a time, so each active status takes a kind of its own.
         (RunStatus Status, RunReason? Reason, WorkKind Kind)[] active =
-            [(RunStatus.Queued, null, WorkKind.Capture), (RunStatus.Running, null, WorkKind.Discover), (RunStatus.Paused, null, WorkKind.Refresh)];
+            [(RunStatus.Queued, null, WorkKind.Capture), (RunStatus.Running, null, WorkKind.PostPreviewCapture), (RunStatus.Paused, null, WorkKind.Refresh)];
         var seeds = finished.Concat(active).Select((row, index) =>
             Seed(context, context.Pipelines[0], SeedStart.AddSeconds(index), row.Status, row.Reason, row.Kind)).ToArray();
         await SeedRunsAsync(seeds);
@@ -326,7 +326,7 @@ public abstract class RunBrokerConformance
         var first = await ContextAsync();
         var second = await ContextAsync();
         Value(await Runs.StartAsync(first.Pipeline));
-        Value(await Runs.StartAsync(first.Pipeline, WorkKind.Discover));
+        Value(await Runs.StartAsync(first.Pipeline, WorkKind.PostPreviewCapture));
         var foreign = Value(await Runs.StartAsync(second.Pipeline));
 
         Value(await Runs.ListAsync(first.Pipeline)).Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);

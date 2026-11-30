@@ -111,7 +111,7 @@ public static partial class SubscriptionsVerb
         }
         catch (DbException)
         {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD harvest migrations.");
+            await error.WriteLineAsync("The store could not be reached. Check the SCFD migrations.");
 
             return 1;
         }

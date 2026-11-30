@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source's newest collection or processing run across its sections.</summary>
-public sealed record SourceHarvestModel
+public sealed record SourcePostFollowUpCaptureModel
 {
     /// <summary>Gets the run's identifier.</summary>
     public required Guid RunId { get; init; }

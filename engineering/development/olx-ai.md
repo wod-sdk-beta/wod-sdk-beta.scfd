@@ -2,7 +2,7 @@
 
 This slice interprets saved OLX rental descriptions through the shared AI SDK. It does not recapture listings,
 overwrite source assertions, or publish a consumer listing. The console shows processor-owned fields and their
-literal supporting quotes under **Processing results**.
+literal supporting quotes on the processed post page; the post page links it.
 
 The processor key is `rental-terms@2`; its database use case is `olx-rental-terms`. It extracts deposit,
 minimum stay, advance rent and utility billing, preserving unknown, explicitly absent, present and conflicting
@@ -46,23 +46,23 @@ dotnet Scfd.Api.dll rental-terms prompt --file /private/path/rental-terms-draft.
 `--file -` reads the same JSON from standard input. The command creates the versioned use case with the
 code-owned output schema and `KeepOutputs=false`, then saves a new immutable prompt version. It prints only the
 use case, version, content hash and ID. It refuses an existing incompatible use case rather than replacing it.
-Pin the returned version on the Process stage. A missing version or a fallback to a different version is rejected
+Pin the returned version on the Post Content Processing stage. A missing version or a fallback to a different version is rejected
 before a model call.
 
 ## First operator trial
 
 1. In OLX **Settings**, set **Model processing** to **Automatic**, or **Manual** to allow only Process runs started
    by hand (`ai-operations.md`).
-2. On the intended section's Process stage, select **Rental terms with evidence**, the configured
+2. On the intended section's Post Content Processing stage, select **Rental terms with evidence**, the configured
    `provider/model` route and the saved positive prompt version.
 3. Keep scheduling on demand and start with a small batch of saved captures. **Run now** starts processing in place.
-4. Inspect the run's resolve, call and validation operations, then each post's **Processing results**. Compare
+4. Inspect the run's resolve, call and validation operations, then each post's processed post page. Compare
    every field and quote with the saved description, including unknowns and conflicts.
 5. Review a labeled Russian/Uzbek sample before enabling unattended processing. Record accuracy, rejected outputs,
    tokens, priced cost and latency; `priced=false` means no price was configured, not a free call.
 
 Changing the source's mode affects queued work when the worker starts processing it: `off` refuses every run, and
-`manual` refuses a scheduled run, enabling an automatic Process schedule, and a scheduled run queued before the switch,
+`manual` refuses a scheduled run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch,
 while **Run now** still processes. An already started
 processing operation may finish; opting out does not cancel a request already in progress. Successful results are
 keyed by capture, processor, model route and prompt version. The same successful configuration is skipped; a new

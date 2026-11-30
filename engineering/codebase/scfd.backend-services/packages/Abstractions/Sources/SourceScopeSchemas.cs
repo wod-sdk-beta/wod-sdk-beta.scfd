@@ -8,7 +8,7 @@ public static class SourceScopeSchemas
     /// <summary>Describes the published content sections and their entry links.</summary>
     public static JsonElement Catalog(IReadOnlyList<SourceSectionDefinition> sections) => JsonSerializer.SerializeToElement(new
     {
-        schema = "harvest.scope.v1",
+        schema = "scfd.scope.v1",
         type = "object",
         sections = sections.Select(section => new
         {
@@ -22,7 +22,7 @@ public static class SourceScopeSchemas
     /// <param name="required">Whether this adapter requires an explicit URL.</param>
     public static JsonElement WebUrl(string description, bool required = true) => JsonSerializer.SerializeToElement(new
     {
-        schema = "harvest.scope.v1",
+        schema = "scfd.scope.v1",
         type = "object",
         properties = new
         {

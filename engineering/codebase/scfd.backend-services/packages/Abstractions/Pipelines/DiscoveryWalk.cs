@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Refers to how a discover stage walks its section's catalog on each run.</summary>
+/// <summary>Refers to how a Post Preview Capture stage walks its section's catalog on each run.</summary>
 public enum DiscoveryWalk
 {
     /// <summary>Resume at the catalog cursor the last run left; a finished cycle starts again at the first page. The default.</summary>

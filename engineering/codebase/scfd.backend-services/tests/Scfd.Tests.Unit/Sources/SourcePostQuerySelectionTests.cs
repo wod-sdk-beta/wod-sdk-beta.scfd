@@ -21,7 +21,7 @@ public sealed class SourcePostQuerySelectionTests
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
-    // Harvested oldest first: a, b, c, d. Posted order: d (falls back to its harvest), c, a, b. Gone: c, then b before it.
+    // Collected oldest first: a, b, c, d. Posted order: d (falls back to its Post FollowUp Capture), c, a, b. Gone: c, then b before it.
     private static readonly SourcePostModel[] Posts =
     [
         Post("a", PostKind.Event, "ru", hours: 1, posted: "2026-11-20"),
@@ -57,7 +57,7 @@ public sealed class SourcePostQuerySelectionTests
     [Theory]
     [InlineData(null, new[] { "d", "c", "a", "b" })]
     [InlineData("posted", new[] { "d", "c", "a", "b" })]
-    [InlineData("harvested", new[] { "d", "c", "b", "a" })]
+    [InlineData("collected", new[] { "d", "c", "b", "a" })]
     [InlineData("deleted", new[] { "c", "b", "d", "a" })]
     public void Query_ShouldOrderNewestFirst(string? sort, string[] titles)
     {
@@ -75,7 +75,7 @@ public sealed class SourcePostQuerySelectionTests
 
         Titles(Run(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["news", "event", "news"])) })).Should().Equal("a");
         Start(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["event"])) }).Should().BeOfType<Result<SourcePostQuerySelection>.Failure>();
-        Start(new() { Limit = 1, Cursor = first.NextCursor, Sort = "harvested", Filters = Filters(("type", ["event", "news"])) })
+        Start(new() { Limit = 1, Cursor = first.NextCursor, Sort = "collected", Filters = Filters(("type", ["event", "news"])) })
             .Should().BeOfType<Result<SourcePostQuerySelection>.Failure>();
         Start(new() { Sort = "eventDate" }).Should().BeOfType<Result<SourcePostQuerySelection>.Failure>();
     }

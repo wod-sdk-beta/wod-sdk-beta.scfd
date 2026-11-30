@@ -15,7 +15,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <remarks>Each rule returns the error for the first problem it finds, or null; normalizers return the stored form.</remarks>
 internal static partial class RegistrationRules
 {
-    internal const string SchedulePathConflict = "A section runs either capture or the discover and harvest stages.";
+    internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
 
     private static readonly IdnMapping Idn = new();
 
@@ -71,7 +71,7 @@ internal static partial class RegistrationRules
             if (ScfdScopeConstants.OperatorScopes.Contains(scope))
                 return RegistrationErrors.Invalid($"The scope '{scope}' belongs to the operator key and is never issued to a tenant.");
             if (!ScfdScopeConstants.TenantScopes.Contains(scope))
-                return RegistrationErrors.Invalid($"The scope '{scope}' is not a Harvest scope.");
+                return RegistrationErrors.Invalid($"The scope '{scope}' is not an SCFD scope.");
         }
 
         return issue.ExpiresAtUtc is { } expires && expires <= now
@@ -165,7 +165,7 @@ internal static partial class RegistrationRules
         foreach (var schedule in schedules)
         {
             if (!PipelineConstants.SchedulableKinds.Contains(schedule.Kind))
-                return RegistrationErrors.Invalid($"A schedule row cannot run '{schedule.Kind}'; declare a sweep as discover, refresh and check rows.");
+                return RegistrationErrors.Invalid($"A schedule row cannot run '{schedule.Kind}'; declare a sweep as Post Preview Capture, refresh and check rows.");
             if (!kinds.Add(schedule.Kind))
                 return RegistrationErrors.Invalid($"A pipeline holds one schedule row per kind; '{schedule.Kind}' repeats.");
             if (ValidateScheduleSpec(schedule) is { } specError)
@@ -175,17 +175,17 @@ internal static partial class RegistrationRules
             {
                 if (stage.CatalogUrl is not null)
                     return RegistrationErrors.Invalid("Discovery entry points come from the source catalog.");
-                if (schedule.Kind == WorkKind.Harvest && stage.BatchSize is < 1 or > PipelineConstants.MaxHarvestBatch)
-                    return RegistrationErrors.Invalid($"The Harvest batch size must be 1–{PipelineConstants.MaxHarvestBatch}.");
-                if (schedule.Kind == WorkKind.Process && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)
-                    return RegistrationErrors.Invalid($"The Process batch size must be 1–{PipelineConstants.MaxItemsCap}.");
-                if (schedule.Kind is not (WorkKind.Discover or WorkKind.Harvest or WorkKind.Process)
+                if (schedule.Kind == WorkKind.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
+                    return RegistrationErrors.Invalid($"The Post FollowUp Capture batch size must be 1–{PipelineConstants.MaxPostFollowUpCaptureBatch}.");
+                if (schedule.Kind == WorkKind.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)
+                    return RegistrationErrors.Invalid($"The Post Content Processing batch size must be 1–{PipelineConstants.MaxItemsCap}.");
+                if (schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing)
                     || ((stage.TitleContains is not null || stage.PublishedSinceUtc is not null || stage.Model is not null || stage.Processor is not null
                         || stage.PromptVersion is not null)
-                        && schedule.Kind != WorkKind.Process)
-                    || (stage.Walk is not null && schedule.Kind != WorkKind.Discover)
-                    || (stage.Parallel is not null && schedule.Kind != WorkKind.Harvest)
-                    || (stage.GapMs is not null && schedule.Kind is not (WorkKind.Discover or WorkKind.Harvest)))
+                        && schedule.Kind != WorkKind.PostContentProcessing)
+                    || (stage.Walk is not null && schedule.Kind != WorkKind.PostPreviewCapture)
+                    || (stage.Parallel is not null && schedule.Kind != WorkKind.PostFollowUpCapture)
+                    || (stage.GapMs is not null && schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)))
                     return RegistrationErrors.Invalid("These stage settings do not apply to this work kind.");
                 if (stage.GapMs is < 0 or > PipelineConstants.MaxGapMs)
                     return RegistrationErrors.Invalid($"The request gap must be 0–{PipelineConstants.MaxGapMs} ms.");
@@ -211,7 +211,7 @@ internal static partial class RegistrationRules
             if (schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
             {
                 scheduledCapture |= schedule.Kind == WorkKind.Capture;
-                scheduledStages |= schedule.Kind is WorkKind.Discover or WorkKind.Harvest
+                scheduledStages |= schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
                     && !(schedule.Stage?.Disabled ?? disabledStages?.Contains(schedule.Kind) ?? false);
             }
         }
@@ -360,8 +360,8 @@ internal static partial class RegistrationRules
     private static AppError? ValidateScheduleSpec(ScheduleDeclaration schedule) => schedule.Mode switch
     {
         ScheduleMode.Interval when schedule.Every is not { } every || every < PipelineConstants.MinIntervalFor(schedule.Kind) =>
-            RegistrationErrors.Invalid(schedule.Kind == WorkKind.Harvest
-                ? $"A harvest interval schedule runs every {PipelineConstants.MinHarvestInterval.TotalSeconds:0} seconds or more."
+            RegistrationErrors.Invalid(schedule.Kind == WorkKind.PostFollowUpCapture
+                ? $"A Post FollowUp Capture interval schedule runs every {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds or more."
                 : $"An interval schedule runs every {PipelineConstants.MinInterval.TotalMinutes:0} minutes or more."),
         ScheduleMode.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
         ScheduleMode.Cron when !IsCron(schedule.Cron) =>
@@ -369,7 +369,7 @@ internal static partial class RegistrationRules
         ScheduleMode.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
         ScheduleMode.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Kind)
                                    || schedule.MaxEvery is not { } max || max < min =>
-            RegistrationErrors.Invalid(schedule.Kind == WorkKind.Harvest
+            RegistrationErrors.Invalid(schedule.Kind == WorkKind.PostFollowUpCapture
                 ? "An adaptive schedule needs a shortest interval of at least fifteen seconds and a longest at or above it."
                 : "An adaptive schedule needs a shortest interval of at least five minutes and a longest at or above it."),
         _ => null,

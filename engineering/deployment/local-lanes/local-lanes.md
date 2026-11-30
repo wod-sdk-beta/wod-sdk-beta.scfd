@@ -80,7 +80,7 @@ refuses is left as it is. Posts are read with the operator key from the env file
 
 The Haven lane starts from a SNAPSHOT of the `harvest-haven-olx` database, so the listing console has real posts and
 AI answers; it is not live. Its worker stays off: the snapshot carries live schedules for OLX, Joymee and BirBir, and
-a running worker would harvest from this machine's IP. Seed it once, before the lane's `scfd` container first
+a running worker would collect from this machine's IP. Seed it once, before the lane's `scfd` container first
 starts (the container applies the migrations the snapshot lacks):
 
 1. `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env up -d --wait database`
@@ -96,7 +96,7 @@ fresh snapshot, remove the lane's volume by hand (a deliberate step; no script d
 
 ## Instagram connection
 
-To test Instagram-harvested posts on a lane, run from the repo root (`haven` works the same):
+To test Instagram-collected posts on a lane, run from the repo root (`haven` works the same):
 
 ```sh
 engineering/scripts/lanes.sh instagram ocharo
@@ -114,7 +114,7 @@ engineering/scripts/lanes.sh instagram ocharo
 - `compose.yml` hands the keys to the host as `Scfd__Instagram__AccessToken`, `__ProfessionalAccountId` and
   `__ApiVersion`, with `SCFD_INSTAGRAM_BASE_ADDRESS` (default `https://graph.facebook.com/`) and
   `SCFD_INSTAGRAM_REQUESTS_PER_HOUR` (default `120`) as optional hand-added keys. A lane without the three reports
-  "configuration required" and makes no network call. The connection alone harvests nothing: publishers and schedules
+  "configuration required" and makes no network call. The connection alone collects nothing: publishers and schedules
   live in SCFD tables (`../instagram.md`).
 - To clear it, delete those three lines from `local-lanes/<lane>/.env`, then `lanes.sh up` (Compose recreates the
   container, its environment changed).

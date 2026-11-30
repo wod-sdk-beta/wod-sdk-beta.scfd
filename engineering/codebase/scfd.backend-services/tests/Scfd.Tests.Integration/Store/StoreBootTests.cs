@@ -22,7 +22,7 @@ public sealed class StoreBootTests
             "021-pipeline-auto-off", "022-post-duplicates", "023-source-image-policy", "024-enable-image-presets", "025-post-search",
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
             "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
-            "034-scfd-ai-subjects");
+            "034-scfd-ai-subjects", "035-stage-names");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -50,7 +50,7 @@ public sealed class StoreBootTests
         var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
 
         (await boot.Should().ThrowAsync<InvalidOperationException>())
-            .WithMessage("Harvest refuses to start on this database: the database encoding is SQL_ASCII, not UTF8*");
+            .WithMessage("SCFD refuses to start on this database: the database encoding is SQL_ASCII, not UTF8*");
         (await host.ScalarAsync<bool>("SELECT to_regclass('public.harvest_tenants') IS NULL AND to_regnamespace('scfd') IS NULL")).Should().BeTrue();
     }
 

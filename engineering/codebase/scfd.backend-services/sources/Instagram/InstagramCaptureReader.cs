@@ -12,7 +12,7 @@ public static partial class InstagramCaptureReader
     /// <summary>Reads one media record into a durable capture; malformed identity or off-platform permalinks are rejected.</summary>
     /// <param name="record">The bounded API media record.</param>
     /// <param name="username">The verified requested publisher.</param>
-    /// <param name="profileUrl">The public profile being harvested, never the authenticated API request URL.</param>
+    /// <param name="profileUrl">The public profile being collected, never the authenticated API request URL.</param>
     /// <param name="capturedAt">The capture clock.</param>
     public static Capture? Read(JsonElement record, string username, string profileUrl, DateTimeOffset capturedAt)
     {

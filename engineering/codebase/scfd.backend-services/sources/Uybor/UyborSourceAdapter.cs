@@ -84,7 +84,7 @@ public sealed class UyborSourceAdapter : ISourceAdapter, ISourceConfigurationPro
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
             {
                 [WorkKind.Capture] = ["enumerate"],
-                [WorkKind.Discover] = ["enumerate"],
+                [WorkKind.PostPreviewCapture] = ["enumerate"],
                 [WorkKind.Sweep] = ["enumerate"],
             },
         };

@@ -29,6 +29,10 @@ pair; a change takes the next free number. Source readers add no schema.
   data source follow the name; the scheduler takes the advisory lock `scfd:scheduler`.
 - The AI module's records name a post by the eval subject `scfd:post:{id}@{revision}` and the reprocessing label by
   `scfd:current-answer`; `034-scfd-ai-subjects` converted the stored `harvest:` ones.
+- The pipeline stages read `post_preview_capture`, `post_follow_up_capture` and `post_content_processing` in
+  `scfd.schedules.kind` and `scfd.runs.kind` (wire `postPreviewCapture`, `postFollowUpCapture`, `postContentProcessing`,
+  C# `WorkKind` members of the same names); `035-stage-names` converted the stored `discover`, `harvest` and `process`
+  rows, the kind checks, and the kind and plan keys a run froze in `scfd.runs.frozen`. Its rollback restores them.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

@@ -4,18 +4,18 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Selects collection activity consistently for the console and its consumer fakes.</summary>
-public static class SourceHarvestSelection
+public static class SourceCollectionSelection
 {
     /// <summary>Tells whether work contributes to collection or processing activity.</summary>
     public static bool IsCollection(WorkKind kind) =>
-        kind is WorkKind.Capture or WorkKind.Discover or WorkKind.Harvest or WorkKind.Process;
+        kind is WorkKind.Capture or WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing;
 
     /// <summary>Gets the work that captures post details: <see cref="WorkKind.Capture"/>, which discovers and then
-    /// captures each item, and <see cref="WorkKind.Harvest"/>, which captures the pending listings of the discovery
-    /// index. Only these runs cover a source's posts: <see cref="WorkKind.Discover"/> pages through the listing without
-    /// the details, and <see cref="WorkKind.Process"/> works on posts already stored. A source's last harvest and last
-    /// successful harvest are the newest of these runs.</summary>
-    public static IReadOnlySet<WorkKind> DetailsKinds { get; } = new HashSet<WorkKind> { WorkKind.Capture, WorkKind.Harvest };
+    /// captures each item, and <see cref="WorkKind.PostFollowUpCapture"/>, which captures the pending listings of the discovery
+    /// index. Only these runs cover a source's posts: <see cref="WorkKind.PostPreviewCapture"/> pages through the listing without
+    /// the details, and <see cref="WorkKind.PostContentProcessing"/> works on posts already stored. A source's last Post FollowUp Capture and last
+    /// successful Post FollowUp Capture are the newest of these runs.</summary>
+    public static IReadOnlySet<WorkKind> DetailsKinds { get; } = new HashSet<WorkKind> { WorkKind.Capture, WorkKind.PostFollowUpCapture };
 
     /// <summary>Tells whether work captures post details, as <see cref="DetailsKinds"/> holds.</summary>
     public static bool IsDetailsRun(WorkKind kind) => DetailsKinds.Contains(kind);
@@ -33,7 +33,7 @@ public static class SourceHarvestSelection
         .Where(schedule => IsCollection(schedule.Kind) && schedule.Enabled
             && schedule.Mode != ScheduleMode.Manual && schedule.Stage?.Disabled != true);
 
-    /// <summary>Gets the section's manual action: its legacy capture path, else the saved harvest stage, discovery,
+    /// <summary>Gets the section's manual action: its legacy capture path, else the saved Post FollowUp Capture stage, discovery,
     /// or processing. Turning automation off does not disable an otherwise enabled manual stage.</summary>
     public static WorkKind? ManualKind(PipelineModel pipeline)
     {
@@ -42,7 +42,7 @@ public static class SourceHarvestSelection
         if (pipeline.Schedules.Any(schedule => schedule.Kind == WorkKind.Capture && schedule.Enabled))
             return WorkKind.Capture;
 
-        foreach (var kind in new[] { WorkKind.Harvest, WorkKind.Discover, WorkKind.Process })
+        foreach (var kind in new[] { WorkKind.PostFollowUpCapture, WorkKind.PostPreviewCapture, WorkKind.PostContentProcessing })
             if (pipeline.Schedules.Any(schedule => schedule.Kind == kind && schedule.Stage?.Disabled != true))
                 return kind;
 

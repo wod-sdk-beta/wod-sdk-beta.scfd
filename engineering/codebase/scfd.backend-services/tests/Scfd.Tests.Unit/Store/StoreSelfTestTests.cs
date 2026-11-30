@@ -27,6 +27,6 @@ public sealed class StoreSelfTestTests
         failures[0].Should().Contain("SQL_ASCII").And.Contain("UTF8");
         failures[1].Should().Contain("pg_trgm");
         failures[2].Should().Contain("show_trgm('привет')");
-        StoreSelfTest.Describe(failures).Should().StartWith("Harvest refuses to start on this database: ");
+        StoreSelfTest.Describe(failures).Should().StartWith("SCFD refuses to start on this database: ");
     }
 }

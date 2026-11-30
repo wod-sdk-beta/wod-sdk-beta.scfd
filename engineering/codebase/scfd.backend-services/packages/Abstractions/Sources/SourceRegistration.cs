@@ -26,7 +26,7 @@ public sealed record SourceRegistration
     /// <summary>Gets the route class the source is read through; required.</summary>
     public required SourcePosture Posture { get; init; }
 
-    /// <summary>Gets the operator's harvesting switch.</summary>
+    /// <summary>Gets the operator's collecting switch.</summary>
     public SourcePermission Permission { get; init; } = SourcePermission.Open;
 
     /// <summary>Gets whether a model may read the source's text: <see cref="ModelProcessing"/> is not

@@ -91,6 +91,28 @@ public sealed class SourceProcessedTests
         var pass = details.Passes.Should().ContainSingle().Subject;
         pass.Should().Match<ProcessedPassModel>(value => value.Pass == "post-tags" && value.Status == "done" && value.InferenceId != null
             && value.Answer.LatencyMs == 50 && value.Answer.InputTokens == 100 && value.Answer.OutputTokens == 20);
+        pass.Attempts.Should().ContainSingle().Which.Should().Match<ProcessedAttemptModel>(attempt => attempt.Id == pass.InferenceId
+            && attempt.Outcome == "succeeded" && attempt.LatencyMs == 50 && attempt.Provider == "anthropic");
         (await overview.GetSourceProcessedPostAsync(host.SourceId, untagged.Post.Id)).Should().BeOfType<Result<SourceProcessedPostDetailsModel>.Failure>();
+    }
+
+    [Fact]
+    public async Task GetSourceProcessedPost_ShouldListTheFailedAttemptsBeforeTheFinalOne()
+    {
+        await using var host = await TagsHost.StartAsync(configure: services => services.AddScfdSources());
+        var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
+        host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        host.Clock.Advance(TimeSpan.FromMinutes(16));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
+        var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
+        var pass = PostHost.Value(await overview.GetSourceProcessedPostAsync(host.SourceId, saved.Post.Id)).Passes.Single();
+
+        pass.Attempts.Select(attempt => attempt.Outcome).Should().Equal("failed", "succeeded");
+        pass.Attempts[0].ErrorKind.Should().Be("rateLimited");
+        pass.Attempts[^1].Id.Should().Be(pass.InferenceId!.Value);
+        pass.Attempts[0].AtUtc.Should().BeBefore(pass.Attempts[^1].AtUtc);
     }
 }

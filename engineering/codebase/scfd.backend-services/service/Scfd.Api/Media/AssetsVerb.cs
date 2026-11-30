@@ -126,7 +126,7 @@ public static class AssetsVerb
         }
         catch (DbException)
         {
-            await error.WriteLineAsync("The store could not be read. Check the SCFD harvest migrations (020-asset-outcomes).");
+            await error.WriteLineAsync("The store could not be read. Check the SCFD migrations (020-asset-outcomes).");
 
             return 1;
         }

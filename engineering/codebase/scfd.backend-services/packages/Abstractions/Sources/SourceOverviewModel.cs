@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one registered source as the console's Sources area shows it: its state, last and next harvest,
+/// <summary>Represents one registered source as the console's Sources area shows it: its state, last and next Post FollowUp Capture,
 /// new posts per day, sections and host health.</summary>
 public sealed record SourceOverviewModel
 {
@@ -25,8 +25,8 @@ public sealed record SourceOverviewModel
     /// <summary>Gets the source's group; null when ungrouped.</summary>
     public Guid? GroupId { get; init; }
 
-    /// <summary>Gets where the source's harvesting stands.</summary>
-    public required SourceHarvestState State { get; init; }
+    /// <summary>Gets where the source's collecting stands.</summary>
+    public required SourceCollectionState State { get; init; }
 
     /// <summary>Gets the source's master availability, independent of its sections' individual pauses.</summary>
     public SourceState SourceState { get; init; } = SourceState.Active;
@@ -34,20 +34,20 @@ public sealed record SourceOverviewModel
     /// <summary>Gets the source's fetching permission; enabling the source never changes this permission.</summary>
     public SourcePermission Permission { get; init; } = SourcePermission.Open;
 
-    /// <summary>Gets the newest run across the source's sections that captures post details, a capture or a harvest
-    /// (<see cref="SourceHarvestSelection.DetailsKinds"/>), whatever its outcome. Discovery and processing runs never
+    /// <summary>Gets the newest run across the source's sections that captures post details, a capture or a Post FollowUp Capture
+    /// (<see cref="SourceCollectionSelection.DetailsKinds"/>), whatever its outcome. Discovery and processing runs never
     /// count: pagination alone does not cover the posts, and processing works on posts already stored.</summary>
-    public SourceHarvestModel? LastHarvest { get; init; }
+    public SourcePostFollowUpCaptureModel? LastPostFollowUpCapture { get; init; }
 
     /// <summary>Gets the newest of those runs that succeeded — completed or partial, as
-    /// <see cref="SourceHarvestSelection.IsSuccessful"/> tells, even with no new post — so the console can show when the
+    /// <see cref="SourceCollectionSelection.IsSuccessful"/> tells, even with no new post — so the console can show when the
     /// source's posts were last covered; null before the first one.</summary>
-    public SourceHarvestModel? LastSuccessfulHarvest { get; init; }
+    public SourcePostFollowUpCaptureModel? LastSuccessfulPostFollowUpCapture { get; init; }
 
     /// <summary>Gets the earliest next automatic collection or processing run among the source's sections (UTC).</summary>
-    public DateTimeOffset? NextHarvestAt { get; init; }
+    public DateTimeOffset? NextPostFollowUpCaptureAt { get; init; }
 
-    /// <summary>Gets the number of distinct posts this source shows, including posts without a harvest section.</summary>
+    /// <summary>Gets the number of distinct posts this source shows, including posts without a Post FollowUp Capture section.</summary>
     public int? PostCount { get; init; }
 
     /// <summary>Gets the number of the source's non-merged posts that carry a tags answer, whatever its status; it equals

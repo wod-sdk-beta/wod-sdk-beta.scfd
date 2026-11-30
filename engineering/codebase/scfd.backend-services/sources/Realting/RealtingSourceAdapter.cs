@@ -60,7 +60,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, ISourceConfiguration
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
             {
                 [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.Discover] = ["enumerate", "detail"],
+                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
                 [WorkKind.Sweep] = ["enumerate", "detail"],
             },
         };

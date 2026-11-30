@@ -51,7 +51,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
         Message = "Reads the channel's public web preview with no account, bot or proxy. Each post links to its t.me permalink; access is checked on each run.",
         ScopeSchema = JsonSerializer.SerializeToElement(new
         {
-            schema = "harvest.scope.v1", type = "object",
+            schema = "scfd.scope.v1", type = "object",
             properties = new
             {
                 url = new

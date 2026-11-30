@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 /// <summary>Restricts discovery and canonical identity to Afisha's public source routes.</summary>
 internal static partial class AfishaUrls
 {
-    internal const string HarvestLocale = "ru";
+    internal const string CollectedLocale = "ru";
 
     internal static IReadOnlyDictionary<string, string> Sections { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -21,8 +21,8 @@ internal static partial class AfishaUrls
     }
 
     internal static bool IsRussianPath(Uri uri) =>
-        uri.AbsolutePath == "/" + HarvestLocale
-        || uri.AbsolutePath.StartsWith("/" + HarvestLocale + "/", StringComparison.Ordinal);
+        uri.AbsolutePath == "/" + CollectedLocale
+        || uri.AbsolutePath.StartsWith("/" + CollectedLocale + "/", StringComparison.Ordinal);
 
     internal static Uri? Resolve(Uri basis, string? value)
     {
@@ -41,7 +41,7 @@ internal static partial class AfishaUrls
 
     internal static bool IsCategory(Uri uri) => Section(uri) is not null;
 
-    /// <summary>Names the harvested section a category listing URL belongs to, or null for any other URL.</summary>
+    /// <summary>Names the collected section a category listing URL belongs to, or null for any other URL.</summary>
     internal static string? Section(Uri uri)
     {
         if (!IsHost(uri.IdnHost))

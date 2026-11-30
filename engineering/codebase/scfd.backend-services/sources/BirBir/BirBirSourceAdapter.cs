@@ -62,7 +62,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigu
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
             {
                 [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.Discover] = ["enumerate", "detail"],
+                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
                 [WorkKind.Link] = ["detail"],
             },
         };

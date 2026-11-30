@@ -6,10 +6,10 @@ public sealed record PipelineModel
     /// <summary>Gets the pipeline's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the container the pipeline harvests into.</summary>
+    /// <summary>Gets the container the pipeline collects into.</summary>
     public required Guid ContainerId { get; init; }
 
-    /// <summary>Gets the source the pipeline harvests.</summary>
+    /// <summary>Gets the source the pipeline collects.</summary>
     public required Guid SourceId { get; init; }
 
     /// <summary>Gets the canonical scope: <c>*</c> for the whole source, else the normalized URL and sorted parameters.</summary>

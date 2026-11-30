@@ -17,7 +17,7 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 
 | Catalog | Entry | Key | 2026-11-21 |
 |---|---|---|---|
-| Ocharo registry (`ocharo-event-sources.json`) | a publisher group with at least one channel in `mode` `harvest` or `provider` | `ocharo.{groupId}`, e.g. `ocharo.afisha` | 57 entries |
+| Ocharo registry (`ocharo-event-sources.json`) | a publisher group with at least one channel in `mode` `reader` or `provider` | `ocharo.{groupId}`, e.g. `ocharo.afisha` | 57 entries |
 | Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx-uz` | 4 entries (BirBir's import and collection sites share `birbir-uz`) |
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
@@ -82,7 +82,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Manual runs, setup `--run`, run resume | `RunPlanner.QueueAsync`, `ModuleRunBroker` resume | refused with `source-turned-off` |
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
-| AI: tags, extraction, entities, re-runs, the Process stage | the model-processing fragments (`PostTagsStore.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
+| AI: tags, extraction, entities, re-runs, the Post Content Processing stage | the model-processing fragments (`PostTagsStore.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
 | Image copies | the source-asset worker (`SourceAssetStore`) | leaves its queued copies queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
 | Section staging at boot | `ReconcileScfdSourceSectionsAsync` | is skipped |

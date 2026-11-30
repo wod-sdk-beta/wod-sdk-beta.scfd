@@ -45,4 +45,56 @@ public sealed record ProcessedPassModel
 
     /// <summary>Gets who answered: provider, model, prompt version, cost, latency, tokens and when.</summary>
     public required ProcessedAnswerModel Answer { get; init; }
+
+    /// <summary>Gets every attempt the inference log holds for this pass over the post revision the answer is about,
+    /// oldest first: failed calls and earlier re-runs beside the attempt whose id is <see cref="InferenceId"/>. Eval
+    /// calls are left out. Empty for a rule's answer, or when the host keeps no inference log.</summary>
+    public IReadOnlyList<ProcessedAttemptModel> Attempts { get; init; } = [];
+}
+
+/// <summary>Represents one model call the inference log keeps for a pass: when it ran, how it ended, what it cost and how
+/// long it took.</summary>
+public sealed record ProcessedAttemptModel
+{
+    /// <summary>Gets the inference id, the attempt's row in the inference log.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>Gets when the call started (UTC).</summary>
+    public required DateTimeOffset AtUtc { get; init; }
+
+    /// <summary>Gets the provider, such as <c>anthropic</c>.</summary>
+    public required string Provider { get; init; }
+
+    /// <summary>Gets the model id, such as <c>claude-haiku-5-5</c>.</summary>
+    public required string Model { get; init; }
+
+    /// <summary>Gets the prompt version the call used.</summary>
+    public int PromptVersion { get; init; }
+
+    /// <summary>Gets the call's number within its run, from 1, when the AI module retried it.</summary>
+    public int Attempt { get; init; }
+
+    /// <summary>Gets how the call ended: <c>succeeded</c>, <c>failed</c>, <c>refused</c> or <c>schemaInvalid</c>.</summary>
+    public required string Outcome { get; init; }
+
+    /// <summary>Gets the error's kind for a call that did not succeed, such as <c>rateLimited</c> or <c>timeout</c>.</summary>
+    public string? ErrorKind { get; init; }
+
+    /// <summary>Gets the provider's or the checks' error message for a call that did not succeed.</summary>
+    public string? Error { get; init; }
+
+    /// <summary>Gets the call's cost in micro-USD.</summary>
+    public long CostMicroUsd { get; init; }
+
+    /// <summary>Gets whether the route had a price, so <see cref="CostMicroUsd"/> is a real cost rather than zero.</summary>
+    public bool Priced { get; init; }
+
+    /// <summary>Gets the call's wall-clock time in milliseconds.</summary>
+    public long LatencyMs { get; init; }
+
+    /// <summary>Gets the input tokens, cached ones included.</summary>
+    public long InputTokens { get; init; }
+
+    /// <summary>Gets the output tokens, reasoning included.</summary>
+    public long OutputTokens { get; init; }
 }

@@ -9,10 +9,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>The pipeline's own threshold, and the turn-off of its harvesting schedules once that many capture, check, refresh,
-/// discover or harvest runs in a row have failed. A pipeline's state, its process rows and runs started by hand stay as they are.</summary>
+/// <summary>The pipeline's own threshold, and the turn-off of its collecting schedules once that many capture, check, refresh,
+/// Post Preview Capture or Post FollowUp Capture runs in a row have failed. A pipeline's state, its process rows and runs started by hand stay as they are.</summary>
 /// <remarks>The failure count is read from <c>scfd.runs</c>, never stored: it is the leading <c>failed</c> verdicts of the pipeline's
-/// harvesting runs, newest first, among the runs queued at or after <c>scfd.pipelines.failures_since</c>. Nothing here is written
+/// collecting runs, newest first, among the runs queued at or after <c>scfd.pipelines.failures_since</c>. Nothing here is written
 /// inside a run's completion transaction.</remarks>
 public sealed class PipelineAutoOff(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
@@ -24,32 +24,32 @@ public sealed class PipelineAutoOff(
     public const int MaxAfter = 1000;
 
     /// <summary>Holds the work kinds that count and turn off, as the SQL list the verb's five kinds spell.</summary>
-    internal const string Kinds = "'capture','check','refresh','discover','harvest'";
+    internal const string Kinds = "'capture','check','refresh','post_preview_capture','post_follow_up_capture'";
 
     /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: <c>failed</c> when it saved nothing and was
     /// refused, errored or failed at queue time, <c>reset</c> when it saved anything or completed, <c>skip</c> when it says nothing.</summary>
     internal const string Verdict =
         """
         CASE
-          WHEN r.kind NOT IN ('capture','check','refresh','discover','harvest')
+          WHEN r.kind NOT IN ('capture','check','refresh','post_preview_capture','post_follow_up_capture')
             OR r.status NOT IN ('completed','partial','failed')
             OR (r.status = 'completed' AND r.completion_reason = 'no_items') THEN 'skip'
           WHEN r.status = 'completed'
-            OR r.captured + r.unchanged + CASE WHEN r.kind = 'discover' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
+            OR r.captured + r.unchanged + CASE WHEN r.kind = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
           WHEN r.status = 'failed' OR r.failed > 0 THEN 'failed'
           ELSE 'skip'
         END
         """;
 
-    /// <summary>Tells whether a schedule kind is one of the five that count and turn off; <c>process</c> never is.</summary>
+    /// <summary>Tells whether a schedule kind is one of the five that count and turn off; Post Content Processing never is.</summary>
     /// <param name="kind">The schedule's work kind.</param>
-    /// <returns>True for capture, check, refresh, discover and harvest.</returns>
-    internal static bool IsHarvesting(WorkKind kind) =>
-        kind is WorkKind.Capture or WorkKind.Check or WorkKind.Refresh or WorkKind.Discover or WorkKind.Harvest;
+    /// <returns>True for capture, check, refresh, Post Preview Capture and Post FollowUp Capture.</returns>
+    internal static bool IsCollecting(WorkKind kind) =>
+        kind is WorkKind.Capture or WorkKind.Check or WorkKind.Refresh or WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
 
     private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";
 
-    /// <summary>Turns the pipeline's harvesting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
+    /// <summary>Turns the pipeline's collecting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
     /// <param name="connection">The caller's open connection.</param>
     /// <param name="transaction">The caller's transaction, which holds the scheduler lock.</param>
     /// <param name="pipelineId">The pipeline.</param>
@@ -127,7 +127,7 @@ public sealed class PipelineAutoOff(
             WHERE id=@pipeline
             """, ct, ("now", now), ("run", newest), ("failures", after), ("reason", reason), ("pipeline", pipelineId));
         logger.LogWarning(
-            "Harvest pipeline {PipelineId} turned its {Kinds} schedules off after {Failures} failed runs in a row; run {RunId} ended {Reason}",
+            "Pipeline {PipelineId} turned its {Kinds} schedules off after {Failures} failed runs in a row; run {RunId} ended {Reason}",
             pipelineId, string.Join(",", kinds.Order(StringComparer.Ordinal)), after, newest, reason);
         return true;
     }
@@ -231,7 +231,7 @@ public sealed class PipelineAutoOff(
 }
 
 /// <summary>Holds a pipeline's failed-run threshold, its failed runs in a row so far and the turn-off in force.</summary>
-/// <param name="After">The failed runs in a row that turn its harvesting schedules off; <c>0</c> never does.</param>
+/// <param name="After">The failed runs in a row that turn its collecting schedules off; <c>0</c> never does.</param>
 /// <param name="FromDefault">Whether <paramref name="After"/> is the host's value, because the pipeline has none of its own.</param>
 /// <param name="Failures">The failed runs in a row so far.</param>
 /// <param name="Off">The turn-off in force, or null when there is none.</param>

@@ -48,7 +48,7 @@ public sealed class ScheduleProvisioningTests
     [Fact]
     public void EnabledCadence_ShouldKeepCaptureOff_WhenTheSectionRunsTheStagedPath()
     {
-        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false), Row(WorkKind.Discover, enabled: true));
+        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false), Row(WorkKind.PostPreviewCapture, enabled: true));
 
         var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
 

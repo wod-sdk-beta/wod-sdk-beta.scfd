@@ -25,13 +25,13 @@ internal static class ScfdDataHttp
                 {
                     var value = await response.Content.ReadFromJsonAsync<T>(JsonOptionsConstants.Default, ct);
 
-                    return value is null ? Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data.")) : Result<T>.Ok(value);
+                    return value is null ? Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered without data.")) : Result<T>.Ok(value);
                 }
 
                 var envelope = await response.Content.ReadFromJsonAsync<DataEnvelope<T>>(JsonOptionsConstants.Default, ct);
 
                 return envelope is { Data: { } data } ? Result<T>.Ok(data)
-                    : Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data."));
+                    : Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered without data."));
             }
 
             ProblemBody? problem = null;
@@ -39,7 +39,7 @@ internal static class ScfdDataHttp
             try { problem = await response.Content.ReadFromJsonAsync<ProblemBody>(JsonOptionsConstants.Default, ct); }
             catch (JsonException) { }
 
-            var message = problem?.Detail ?? problem?.Title ?? $"The Harvest service answered {(int)response.StatusCode}.";
+            var message = problem?.Detail ?? problem?.Title ?? $"The SCFD service answered {(int)response.StatusCode}.";
             return Result<T>.Fail(response.StatusCode switch
             {
                 HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => AppErrorFactory.Validation(message),
@@ -50,8 +50,8 @@ internal static class ScfdDataHttp
                 _ => AppErrorFactory.ExternalUnavailable(message),
             });
         }
-        catch (HttpRequestException) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The Harvest service is unreachable.")); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The Harvest service timed out.")); }
-        catch (JsonException exception) { return Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered malformed JSON.", exception)); }
+        catch (HttpRequestException) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service is unreachable.")); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service timed out.")); }
+        catch (JsonException exception) { return Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered malformed JSON.", exception)); }
     }
 }

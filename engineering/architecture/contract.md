@@ -38,8 +38,8 @@
 - A source's `groupId` is optional here, but the registries always declare a group per source, a lone one included
   (`../development/source-catalog.md` § Every source has a group).
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
-  its own, but a re-run naming posts or listing sources, an eval item or a Process stage started by hand may; `auto` also queues on
-  every write and lets scheduled Process stages run. `SourceModel.aiAllowed` stays on the wire, true unless the mode is
+  its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
+  every write and lets scheduled Post Content Processing stages run. `SourceModel.aiAllowed` stays on the wire, true unless the mode is
   `off`; on a registration or an update `aiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `paused: true` persists `SourceState.Paused`; `false` resumes an active/paused source without changing permission,
@@ -51,7 +51,7 @@
   `scfd.host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
   ends. Display-name and group changes with `paused` omitted preserve the source state. The existing
   source-management route and access policy apply; this is not a pipeline bulk-enable operation.
-- Schedules: one row per kind of `capture` · `discover` · `refresh` · `check` · `metrics` (a sweep is three rows);
+- Schedules: one row per kind of `capture` · `postPreviewCapture` · `refresh` · `check` · `metrics` (a sweep is three rows);
   `interval` ≥ 5 min, `cron` five or six fields, `adaptive` min and max, IANA zone (default `Asia/Tashkent`), optional
   daily window. `nextDueAtUtc` stays null until the scheduler computes it.
 - Step overrides and capability policies set a step's lane and monthly cap (never negative); a policy adds the source's
@@ -194,9 +194,9 @@ the step contract. Every type references the BCL and the kernel only.
   `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
   404. `RunModel.needsAttention` is
   `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
-- `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's harvest
+- `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's Post FollowUp Capture
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
-  a service that predates the field reads as `manual`. The source overview's `lastHarvest` and each section's
+  a service that predates the field reads as `manual`. The source overview's `lastPostFollowUpCapture` and each section's
   `lastRun` carry the same `trigger`.
 - `IPostBroker`: `SaveCaptureAsync`, `ObserveLinkAsync`, `GetPostAsync`, `ListPostsAsync`, `MergeAsync`, `UnmergeAsync`.
   Routes: `api/posts`, operator-only `captures`/`observations`, `api/post-merges`.
@@ -517,7 +517,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync(containerId)` | one `SourceOverviewModel` per registered source, by name: operational `state`, persisted `sourceState`, `permission`, `lastHarvest` with its work `kind` and `lastSuccessfulHarvest` (both details runs only, below), `nextHarvestAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | `NotFound` container |
+| `ListOverviewAsync(containerId)` | one `SourceOverviewModel` per registered source, by name: operational `state`, persisted `sourceState`, `permission`, `lastPostFollowUpCapture` with its work `kind` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | `NotFound` container |
 | `GetSummaryAsync(sourceId)` | `SourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListSourcePostsAsync(sourceId, limit = 200)` | `SourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QuerySourcePostsAsync(sourceId, query)` | `SourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
@@ -526,7 +526,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 | `ListPostRevisionsAsync(containerId, postId)` | `PostRevisionModel` newest first: `revision`, `at`, `changed`; empty for a post from before `006` | `NotFound` post in the container |
 
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
-  even with a run queued behind the pause; else `harvesting` while a run is queued or running; else `needsAttention`
+  even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
   needs attention as the summary judges it (`SourceSummaryRules.NeedsAttention`): the stage's `lastRun` failed — the
   `stageFailed` item; a cancelled or interrupted run and an `overdue` stage do not count; else `healthy` when a
@@ -534,16 +534,16 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   source's stage runs in one query, the summary's own. A master-paused source is
   `idle`; another unreadable source needs attention. `sourceState` and `permission` distinguish these causes without
   inferring enablement from operational health.
-- A section's `harvesting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
-  Discover, Harvest or Process schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
+- A section's `collecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
+  Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
   earliest such due schedule.
-- `lastHarvest` is the source's newest details run, a `capture` or a `harvest` (`SourceHarvestSelection.DetailsKinds`),
-  whatever its outcome, and `lastHarvest.kind` says which; `lastSuccessfulHarvest` is the newest of them that completed
-  or ended partial, even with 0 new posts. Only a details run covers the source's posts: a `discover` run pages
-  through the listing without the details and a `process` run works on stored posts, so neither moves the two fields,
+- `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture` (`SourceCollectionSelection.DetailsKinds`),
+  whatever its outcome, and `lastPostFollowUpCapture.kind` says which; `lastSuccessfulPostFollowUpCapture` is the newest of them that completed
+  or ended partial, even with 0 new posts. Only a details run covers the source's posts: a `postPreviewCapture` run pages
+  through the listing without the details and a `postContentProcessing` run works on stored posts, so neither moves the two fields,
   while `state` still weighs them.
-- `sections[].harvestKind` selects the available manual action: enabled legacy Capture, then a configured,
-  non-disabled Harvest, Discover or Process stage. Stage automation may be off while manual execution remains
+- `sections[].postFollowUpCaptureKind` selects the available manual action: enabled legacy Capture, then a configured,
+  non-disabled Post FollowUp Capture, Post Preview Capture or Post Content Processing stage. Stage automation may be off while manual execution remains
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
   wire. Older servers lacking `sourceState` cannot support the console's master source control; the client withholds
   those writes instead of treating an ignored `paused` field as a successful update.
@@ -558,25 +558,25 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   `inference_id` of each answer, present with or without the inference log, absent in the fake.
 - Summary (`GetSummaryAsync`, `SourceSummaryRules`, shared by every form):
   - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
-    steps, a discovery catalog for Discover), less a stage turned off (`stage.disabled`). Stages keep the console order
-    discover, harvest, process; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
+    steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.disabled`). Stages keep the console order
+    Post Preview Capture, Post FollowUp Capture, Post Content Processing; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
     capture, check and refresh runs belong to none.
   - A stage's `mode` is `scheduled` when an enabled, non-manual, non-disabled row of its kind drives it, else
     `onDemand`. `every` is that row's interval (none on a cron) and `nextDueAt` its due time. `overdue` holds when
     `nextDueAt` lies more than one `every` in the past.
   - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
-    its queued, running or paused run. `pending` (harvest only) is the stage list's count of pending or failed
+    its queued, running or paused run. `pending` (Post FollowUp Capture only) is the stage list's count of pending or failed
     discoveries. A section's `name` is the pipeline's name, else its URL, else the source's name or handle.
   - `attention` holds only problems that need action, danger before warning, then newest `at` first (none last);
     ties keep sections first, in stage order, then the host and runs. A cancelled or interrupted run resolves itself
     and a late schedule shows in the console's header, so neither raises an item:
     - `stageFailed`: the stage's `lastRun` failed (danger); `at` is when it finished.
-    - `backlog`: a harvest stage has `pending` > 0 and its `lastRun` is not completed or partial (warning); `count`
+    - `backlog`: a Post FollowUp Capture stage has `pending` > 0 and its `lastRun` is not completed or partial (warning); `count`
       is the pending items.
     - `consecutiveFailures`: `health.consecutiveFailures` from 1 (warning) and from 3 (danger); `count` is the
       failures.
     - `hostPaused`: `health.pausedUntil` is in the future (warning); `reason` is the pause reason, and there is no `at`.
-    - `refusal`: `health.lastRefusal` is newer than `lastSuccessfulHarvest.at`, or there is no successful harvest
+    - `refusal`: `health.lastRefusal` is newer than `lastSuccessfulPostFollowUpCapture.at`, or there is no successful Post FollowUp Capture
       (danger); `reason` is the fetch outcome (`challenge`).
     - `runsNeedAttention`: the source's runs of any kind that finished in the last 7 days and match
       `RunAttention.Matches` (warning); `count` is those runs, `at` the newest.
@@ -585,7 +585,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
     counts the stage runs by the day they finished, keyed by stage, a stage with none left out; `failed` counts those
     that failed; `newPosts` counts the source's links first seen that day (`scfd.post_links.first_seen_at`).
   - Module: the registry's source and pipelines, then four queries whatever the section count — each stage's last
-    and active run, each section's pending and subscribers, the attention runs with the last successful harvest, and
+    and active run, each section's pending and subscribers, the attention runs with the last successful Post FollowUp Capture, and
     the days. The overview's two health reads follow, and `031-run-finished-index` serves the finished-time ranges.
 - Routes: `GET api/sources/overview?containerId`, `GET api/sources/{id}/summary`, `GET api/sources/{id}/posts?limit`,
   `POST api/sources/{id}/processed/query` (the Posts query's body, `SourceProcessedQuery`),
@@ -613,8 +613,8 @@ the standard `data` envelope.
 
 | Route | Access | Request and response |
 |---|---|---|
-| `GET /api/pipelines/{id}/stages` | `pipelines:read` and container read | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Process, the registered processor keys with their console labels (`processorLabels`) |
-| `PUT /api/pipelines/{id}/stages` | `pipelines:manage` and container write, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Discover, Harvest or Process. Returns whether settings were saved |
+| `GET /api/pipelines/{id}/stages` | `pipelines:read` and container read | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
+| `PUT /api/pipelines/{id}/stages` | `pipelines:manage` and container write, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` and container read | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
 | `GET /api/sources/{id}/runs` | `pipelines:read` and container read | Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, maximum 100). `SourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` and the run's container read | Optional `offset`, `limit` (default 100, maximum 200) and `newestFirst`. Returns `RunAttemptModel[]` with outcomes, retry times, HTTP statuses and recorded operations |
@@ -629,11 +629,11 @@ thin wrapper, not SCFD.
 - `filters` maps a key to a list: values in one key are any-of, keys combine with AND; an empty list or a missing key
   is no filter. Keys (`SourcePostFilterKeys`): `type` (the post kind on Posts: `event`, `listing`, `offer`, `news`,
   `promo`, `discussion`, `other`; the tags' entity type on Processed, which adds `none` and `unsure`), `section` (the
-  harvest section, or the publisher category where the adapter declares `publisherCategory`), `language`,
+  Post FollowUp Capture section, or the publisher category where the adapter declares `publisherCategory`), `language`,
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
   ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
 - `sort` (`SourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
-  harvested; `harvested` is first harvested; `deleted` is when the post went gone (the latest `scfd.post_links.gone_at`
+  collected; `collected` is first collected; `deleted` is when the post went gone (the latest `scfd.post_links.gone_at`
   of the source's links), then gone posts without a time, then live posts by `posted`. Dates without an offset use the
   adapter's time zone, with Asia/Tashkent as the default.
 - `matched` counts the search and the filters; `total` counts the source's posts (or processed posts) with no search
@@ -657,7 +657,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 | POST | `/api/ocharo/sources/setup` | operator `tenants:manage` | `{ tenantId, containerId, sources: [{ sourceKey, seed, groupId, channelId, eventFamily?, sourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
 
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))
-  lists each publisher, its channels and each channel's collection mode: `harvest` (installed reader), `provider`
+  lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
   measures relevance, not readiness; only owned channels with an installed collector can be provisioned.
 - Setup takes `{ enableSchedules: false, includeInstagram: false, groupIds?: string[], selector: false, selectorReset: false }`;

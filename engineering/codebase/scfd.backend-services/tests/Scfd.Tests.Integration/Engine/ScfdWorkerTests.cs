@@ -19,11 +19,11 @@ public sealed class ScfdWorkerTests
     public async Task IdleWorker_ShouldWaitThePollIntervalBetweenTicks_AfterAClaimHasFinished()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [DiscoverSchedule()]);
+        var registration = await host.RegisterAsync(schedules: [PostPreviewCaptureSchedule()]);
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         using var worker = NewWorker(ticks, parallelSlots: 4);
 
@@ -59,7 +59,7 @@ public sealed class ScfdWorkerTests
         var started = new List<Guid>();
         foreach (string site in sites)
         {
-            var registration = await host.RegisterAsync(site, schedules: [DiscoverSchedule()]);
+            var registration = await host.RegisterAsync(site, schedules: [PostPreviewCaptureSchedule()]);
             string url = $"https://{site}/sitemap.xml";
             host.Fetcher.Set(url, async (_, token) =>
             {
@@ -67,7 +67,7 @@ public sealed class ScfdWorkerTests
 
                 return host.Fetcher.Response(url, "<urlset></urlset>", "application/xml");
             });
-            started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover)).Id);
+            started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture)).Id);
         }
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         using var worker = NewWorker(ticks, parallelSlots: 4);
@@ -94,14 +94,14 @@ public sealed class ScfdWorkerTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
         [
-            DiscoverSchedule(),
-            new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 3, Parallel = 3 } },
+            PostPreviewCaptureSchedule(),
+            new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 3, Parallel = 3 } },
         ]);
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset>" + string.Concat(Enumerable.Range(1, 3)
             .Select(index => $"<url><loc>https://mstar.uz/events/{index}</loc></url>")) + "</urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         var inFlight = new Gauge();
@@ -116,7 +116,7 @@ public sealed class ScfdWorkerTests
             });
         }
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var harvest = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Harvest));
+        var postFollowUpCapture = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         using var worker = NewWorker(ticks, parallelSlots: 4);
 
@@ -124,8 +124,8 @@ public sealed class ScfdWorkerTests
 
         try
         {
-            await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(harvest.Id)).Status
-                is not (RunStatus.Queued or RunStatus.Running), "the harvest run to end");
+            await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(postFollowUpCapture.Id)).Status
+                is not (RunStatus.Queued or RunStatus.Running), "the Post FollowUp Capture run to end");
         }
         finally
         {
@@ -139,7 +139,7 @@ public sealed class ScfdWorkerTests
         Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
         TimeProvider.System, NullLogger<ScfdWorker>.Instance);
 
-    private static ScheduleDeclaration DiscoverSchedule() => new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() };
+    private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() };
 
     private static async Task WaitForAsync(Func<Task<bool>> done, string what)
     {

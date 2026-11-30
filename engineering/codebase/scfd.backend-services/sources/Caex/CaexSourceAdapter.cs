@@ -42,7 +42,7 @@ public sealed class CaexSourceAdapter : ISourceAdapter, ISourceConfigurationProv
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
             [WorkKind.Capture] = ["enumerate"],
-            [WorkKind.Discover] = ["enumerate"],
+            [WorkKind.PostPreviewCapture] = ["enumerate"],
             [WorkKind.Sweep] = ["enumerate"],
         },
     };

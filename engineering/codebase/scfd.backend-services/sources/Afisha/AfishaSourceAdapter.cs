@@ -30,7 +30,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationPr
     public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
         [.. from section in AfishaUrls.Sections
             select new SourceSectionDefinition(section.Value,
-                $"https://{source.Handle}/{AfishaUrls.HarvestLocale}/{section.Key}", AfishaUrls.HarvestLocale)
+                $"https://{source.Handle}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
                 Key = section.Key,
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
@@ -79,7 +79,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, ISourceConfigurationPr
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
             {
                 [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.Discover] = ["enumerate", "detail"],
+                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
                 [WorkKind.Sweep] = ["enumerate", "detail"],
                 [WorkKind.Refresh] = ["detail"],
                 [WorkKind.Link] = ["detail"],

@@ -13,7 +13,7 @@ internal static class PipelineRules
     public static AppError? ValidateSource(PipelineDeclaration declaration, Guid sourceContainerId, SourcePermission permission, SourceCoverage coverage)
     {
         if (sourceContainerId != declaration.ContainerId)
-            return RegistrationErrors.Invalid("A pipeline harvests a source of its own container.");
+            return RegistrationErrors.Invalid("A pipeline collects a source of its own container.");
         if (permission == SourcePermission.Denied)
             return RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.");
 

@@ -54,7 +54,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 return Result<RunModel>.Ok(sameSlot);
 
             bool available = source.Family is SourceFamily.Site or SourceFamily.Page or SourceFamily.Structured or SourceFamily.Feed or SourceFamily.Link
-                && kind is WorkKind.Capture or WorkKind.Discover or WorkKind.Refresh or WorkKind.Sweep or WorkKind.Check or WorkKind.Link;
+                && kind is WorkKind.Capture or WorkKind.PostPreviewCapture or WorkKind.Refresh or WorkKind.Sweep or WorkKind.Check or WorkKind.Link;
             bool empty = kind is WorkKind.Check or WorkKind.Refresh;
             var run = new RunModel
             {

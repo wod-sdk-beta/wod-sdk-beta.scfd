@@ -28,7 +28,7 @@ internal sealed partial class PostSearchStore
     private static string DateFilter(PostSearchSort sort) => sort switch
     {
         PostSearchSort.PostDate => TimestampFilter("p.published_at"),
-        PostSearchSort.HarvestDate => TimestampFilter("p.first_seen_at"),
+        PostSearchSort.CollectedDate => TimestampFilter("p.first_seen_at"),
         PostSearchSort.EventDate => "AND (p.kind = 'event' OR t.entity_type = 'event')",
         _ => "",
     };
@@ -42,14 +42,14 @@ internal sealed partial class PostSearchStore
     private static string SortDate(PostSearchSort sort) => sort switch
     {
         PostSearchSort.PostDate => "p.published_at",
-        PostSearchSort.HarvestDate => "p.first_seen_at",
+        PostSearchSort.CollectedDate => "p.first_seen_at",
         PostSearchSort.EventDate => "(matching_event.starts::timestamp AT TIME ZONE 'UTC')",
         _ => "NULL::timestamptz",
     };
 
     private static string DateOrder(PostSearchSort sort) => sort switch
     {
-        PostSearchSort.PostDate or PostSearchSort.HarvestDate => "sort_date DESC NULLS LAST, ",
+        PostSearchSort.PostDate or PostSearchSort.CollectedDate => "sort_date DESC NULLS LAST, ",
         PostSearchSort.EventDate => "sort_date ASC NULLS LAST, ",
         _ => "",
     };

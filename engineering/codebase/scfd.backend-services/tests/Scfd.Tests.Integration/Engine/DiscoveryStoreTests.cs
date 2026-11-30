@@ -19,14 +19,14 @@ public sealed class DiscoveryStoreTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         var externalKey = await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries");
 
         (await host.ScalarAsync<long>("SELECT revision FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be(1);
 
         PublishCatalog(host, "2026-10-26T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries WHERE id=@id", ("id", id)))
@@ -40,14 +40,14 @@ public sealed class DiscoveryStoreTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("pending");
         host.Fetcher.Set(Detail, string.Empty, status: 410);
 
-        await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture);
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("gone");
@@ -72,8 +72,8 @@ public sealed class DiscoveryStoreTests
         section.Id.Should().NotBe(wholeSource.Id);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
 
-        await RunAsync(host, wholeSource.Id, WorkKind.Discover);
-        await RunAsync(host, section.Id, WorkKind.Discover);
+        await RunAsync(host, wholeSource.Id, WorkKind.PostPreviewCapture);
+        await RunAsync(host, section.Id, WorkKind.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
 

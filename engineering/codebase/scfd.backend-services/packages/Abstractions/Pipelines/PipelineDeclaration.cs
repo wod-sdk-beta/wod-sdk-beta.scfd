@@ -1,18 +1,18 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents a request to declare a pipeline: a standing harvest of a source, in a container, with a scope,
+/// <summary>Represents a request to declare a pipeline: a standing collection of a source, in a container, with a scope,
 /// schedules and step overrides.</summary>
 /// <remarks>The pipeline's identity is <c>(container, source, scope key)</c>; declaring the same identity twice is a
 /// conflict, so a second consumer joins the first pipeline instead of copying it.</remarks>
 public sealed record PipelineDeclaration
 {
-    /// <summary>Gets the container the pipeline harvests into; it must hold the source.</summary>
+    /// <summary>Gets the container the pipeline collects into; it must hold the source.</summary>
     public required Guid ContainerId { get; init; }
 
-    /// <summary>Gets the source the pipeline harvests.</summary>
+    /// <summary>Gets the source the pipeline collects.</summary>
     public required Guid SourceId { get; init; }
 
-    /// <summary>Gets the part of the source the pipeline harvests; the whole source when null or empty.</summary>
+    /// <summary>Gets the part of the source the pipeline collects; the whole source when null or empty.</summary>
     public PipelineScope? Scope { get; init; }
 
     /// <summary>Gets the pipeline's display name.</summary>

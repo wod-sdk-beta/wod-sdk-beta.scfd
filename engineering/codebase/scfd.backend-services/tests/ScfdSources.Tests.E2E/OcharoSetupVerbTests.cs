@@ -213,7 +213,7 @@ public sealed class OcharoSetupVerbTests
             Schedules =
             [
                 new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), Enabled = false },
-                new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 17 } },
+                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 17 } },
             ],
         }));
 
@@ -229,10 +229,10 @@ public sealed class OcharoSetupVerbTests
         var capture = saved.Schedules.Single(row => row.Kind == WorkKind.Capture);
         capture.Enabled.Should().BeFalse();
         capture.Every.Should().Be(TimeSpan.FromHours(12));
-        var harvest = saved.Schedules.Single(row => row.Kind == WorkKind.Harvest);
-        harvest.Enabled.Should().BeTrue();
-        harvest.Every.Should().Be(TimeSpan.FromMinutes(30));
-        harvest.Stage!.BatchSize.Should().Be(17);
+        var postFollowUpCapture = saved.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture);
+        postFollowUpCapture.Enabled.Should().BeTrue();
+        postFollowUpCapture.Every.Should().Be(TimeSpan.FromMinutes(30));
+        postFollowUpCapture.Stage!.BatchSize.Should().Be(17);
         saved.Schedules.Single(row => row.Kind == WorkKind.Check).Enabled.Should().BeTrue();
     }
 

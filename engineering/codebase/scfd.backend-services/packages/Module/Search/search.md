@@ -56,9 +56,9 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   Repeat the query parameter to send more than one ID. `excludeSourceIds` and `excludeSourceGroupIds` remove matching sources.
   An ID in both include and exclude lists for its dimension is a validation error.
 - A new search can use `tag` and one `dateFilter`. Send `dateFilter.type`, `dateFilter.start` and `dateFilter.end` in
-  the query string. Listing routes accept `postDate` and `harvestDate`. At least one bound is required with the type.
+  the query string. Listing routes accept `postDate` and `collectedDate`. At least one bound is required with the type.
   Date values are inclusive `YYYY-MM-DD` days. An invalid date, repeated scalar field or reversed range returns `400`.
-- `postDate` filters on publication days in UTC. `harvestDate` uses first-harvest days in UTC. Both sort newest first.
+- `postDate` filters on publication days in UTC. `collectedDate` uses first-collected days in UTC. Both sort newest first.
 - A date range orders all saved pages in each search mode. Relevance breaks ties within the same date and determines
   the order when the request omits a date range.
 - Start a search with `containerId` and optional `searchText` and filters. The request mapper supplies `text` when `mode`

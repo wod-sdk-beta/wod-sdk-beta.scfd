@@ -66,9 +66,9 @@ public sealed class SourceControlTests
             ContainerId = host.ContainerId, SourceId = source,
             Schedules =
             [
-                new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(3), Stage = new() },
-                new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } },
-                new() { Kind = WorkKind.Process, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 50, Disabled = true } },
+                new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(3), Stage = new() },
+                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } },
+                new() { Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 50, Disabled = true } },
             ],
         }));
         var now = host.Clock.GetUtcNow();
@@ -77,23 +77,23 @@ public sealed class SourceControlTests
         var overview = host.Overview;
         var before = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
 
-        before.State.Should().Be(SourceHarvestState.Healthy);
-        before.NextHarvestAt.Should().Be(now.AddHours(1));
-        before.Sections.Single().Should().Match<SourceSectionModel>(section => section.HarvestKind == WorkKind.Harvest
-            && section.NextWorkKind == WorkKind.Harvest && section.Harvesting);
+        before.State.Should().Be(SourceCollectionState.Healthy);
+        before.NextPostFollowUpCaptureAt.Should().Be(now.AddHours(1));
+        before.Sections.Single().Should().Match<SourceSectionModel>(section => section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture
+            && section.NextWorkKind == WorkKind.PostFollowUpCapture && section.Collecting);
 
-        var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkKind.Discover));
+        var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
         var after = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
 
-        after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Discover);
-        after.LastHarvest.Should().BeNull("a discovery run captures no post details");
+        after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostPreviewCapture);
+        after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
         var paused = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
 
-        paused.State.Should().Be(SourceHarvestState.Idle);
-        paused.NextHarvestAt.Should().BeNull();
-        paused.Sections.Single().HarvestKind.Should().BeNull();
+        paused.State.Should().Be(SourceCollectionState.Idle);
+        paused.NextPostFollowUpCaptureAt.Should().BeNull();
+        paused.Sections.Single().PostFollowUpCaptureKind.Should().BeNull();
     }
 
     [Theory]

@@ -81,7 +81,7 @@ public abstract class SourceOverviewBrokerConformance
 
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
     [Fact]
-    public async Task ListOverview_ShouldListEverySourceOnce_WhenNothingHarvests()
+    public async Task ListOverview_ShouldListEverySourceOnce_WhenNothingCollects()
     {
         var context = await ContextAsync();
         var second = await SourceAsync(context.Container, "b-" + Unique() + ".example");
@@ -96,10 +96,10 @@ public abstract class SourceOverviewBrokerConformance
         var first = overviews[1];
         first.Name.Should().Be(context.Source.Handle);
         first.GroupId.Should().BeNull();
-        first.State.Should().Be(SourceHarvestState.Idle);
-        first.LastHarvest.Should().BeNull();
-        first.LastSuccessfulHarvest.Should().BeNull();
-        first.NextHarvestAt.Should().BeNull();
+        first.State.Should().Be(SourceCollectionState.Idle);
+        first.LastPostFollowUpCapture.Should().BeNull();
+        first.LastSuccessfulPostFollowUpCapture.Should().BeNull();
+        first.NextPostFollowUpCaptureAt.Should().BeNull();
         first.Sections.Should().BeEmpty();
         first.NewPostsDaily.Should().HaveCount(SourceConstants.OverviewDays).And.OnlyContain(count => count == 0);
         first.Health.Should().Match<SourceHealthModel>(health => health.HostKey == context.Source.Handle
@@ -108,52 +108,52 @@ public abstract class SourceOverviewBrokerConformance
         Error(await Overview.ListOverviewAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>A section with an enabled capture schedule harvests; a queued run makes the source harvesting, and a
+    /// <summary>A section with an enabled capture schedule collects; a queued run makes the source collecting, and a
     /// paused pipeline stops its section.</summary>
     [Fact]
-    public async Task ListOverview_ShouldFollowTheSectionsAndRuns_WhenAPipelineHarvests()
+    public async Task ListOverview_ShouldFollowTheSectionsAndRuns_WhenAPipelineCollects()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
 
         var healthy = Single(await Overview.ListOverviewAsync(context.Container));
 
-        healthy.State.Should().Be(SourceHarvestState.Healthy);
+        healthy.State.Should().Be(SourceCollectionState.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
         section.Should().Match<SourceSectionModel>(value => value.PipelineId == pipeline.Id && value.Name == "Afisha · Events"
-            && value.Url == $"https://{context.Source.Handle}/ru/fashion" && value.Harvesting && !value.Paused
+            && value.Url == $"https://{context.Source.Handle}/ru/fashion" && value.Collecting && !value.Paused
             && value.CaptureEvery == TimeSpan.FromHours(6) && value.CheckEvery == TimeSpan.FromDays(1) && value.MaxPages == 5
             && value.LastRun == null && value.Posts == 0 && value.Subscribers == 0);
 
         var run = Value(await Runs.StartAsync(pipeline.Id));
-        var harvesting = Single(await Overview.ListOverviewAsync(context.Container));
+        var collecting = Single(await Overview.ListOverviewAsync(context.Container));
 
-        harvesting.State.Should().Be(SourceHarvestState.Harvesting);
-        harvesting.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == run.Id && last.PipelineId == pipeline.Id
+        collecting.State.Should().Be(SourceCollectionState.Collecting);
+        collecting.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.PipelineId == pipeline.Id
             && last.Status == RunStatus.Queued && last.Trigger == RunTrigger.Manual && last.NewPosts == 0 && last.Found == 0);
-        harvesting.LastSuccessfulHarvest.Should().BeNull();
-        harvesting.Sections[0].LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Capture
+        collecting.LastSuccessfulPostFollowUpCapture.Should().BeNull();
+        collecting.Sections[0].LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Capture
             && last.Trigger == RunTrigger.Manual);
 
         Value(await Runs.CancelAsync(run.Id));
         var cancelled = Single(await Overview.ListOverviewAsync(context.Container));
 
-        cancelled.State.Should().Be(SourceHarvestState.Healthy);
-        cancelled.LastHarvest!.Status.Should().Be(RunStatus.Cancelled);
-        cancelled.LastHarvest.Reason.Should().Be("cancelled");
-        cancelled.LastSuccessfulHarvest.Should().BeNull();
+        cancelled.State.Should().Be(SourceCollectionState.Healthy);
+        cancelled.LastPostFollowUpCapture!.Status.Should().Be(RunStatus.Cancelled);
+        cancelled.LastPostFollowUpCapture.Reason.Should().Be("cancelled");
+        cancelled.LastSuccessfulPostFollowUpCapture.Should().BeNull();
 
         Value(await Runs.SetPausedAsync(pipeline.Id, true));
         var paused = Single(await Overview.ListOverviewAsync(context.Container));
 
-        paused.State.Should().Be(SourceHarvestState.Idle);
-        paused.Sections[0].Should().Match<SourceSectionModel>(value => value.Paused && !value.Harvesting && value.NextDueAt == null);
+        paused.State.Should().Be(SourceCollectionState.Idle);
+        paused.Sections[0].Should().Match<SourceSectionModel>(value => value.Paused && !value.Collecting && value.NextDueAt == null);
     }
 
-    /// <summary>The last successful harvest is the newest completed or partial run: a later cancelled run is the last
-    /// harvest but not a successful one.</summary>
+    /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run: a later cancelled run is the last
+    /// Post FollowUp Capture but not a successful one.</summary>
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastSuccessfulHarvest_WhenALaterRunDidNotSucceed()
+    public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenALaterRunDidNotSucceed()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -165,20 +165,20 @@ public abstract class SourceOverviewBrokerConformance
 
         var done = Single(await Overview.ListOverviewAsync(context.Container));
 
-        done.LastSuccessfulHarvest.Should().BeEquivalentTo(done.LastHarvest);
-        done.LastSuccessfulHarvest!.RunId.Should().Be(completed.Id);
+        done.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(done.LastPostFollowUpCapture);
+        done.LastSuccessfulPostFollowUpCapture!.RunId.Should().Be(completed.Id);
 
         var cancelled = await CancelledRunAsync(context, pipeline);
         var after = Single(await Overview.ListOverviewAsync(context.Container));
 
-        after.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == cancelled.Id && last.Status == RunStatus.Cancelled);
-        after.LastSuccessfulHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == completed.Id && last.Status == RunStatus.Completed);
+        after.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == cancelled.Id && last.Status == RunStatus.Cancelled);
+        after.LastSuccessfulPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == completed.Id && last.Status == RunStatus.Completed);
     }
 
-    /// <summary>The last harvest and the last successful one count only the runs that capture post details: a later
+    /// <summary>The last Post FollowUp Capture and the last successful one count only the runs that capture post details: a later
     /// successful discovery or processing run moves neither.</summary>
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastHarvest_WhenALaterDiscoverOrProcessRunSucceeded()
+    public async Task ListOverview_ShouldKeepTheLastPostFollowUpCapture_WhenALaterPostPreviewCaptureOrPostContentProcessingRunSucceeded()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -188,22 +188,22 @@ public abstract class SourceOverviewBrokerConformance
         if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
             return;
 
-        var discover = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover));
-        var process = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Process));
-        await FinishRunAsync(discover, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        var process = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
+        await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
         await FinishRunAsync(process, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync(context.Container));
 
-        overview.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == capture.Id && last.Kind == WorkKind.Capture
+        overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == capture.Id && last.Kind == WorkKind.Capture
             && last.Status == RunStatus.Completed);
-        overview.LastSuccessfulHarvest.Should().BeEquivalentTo(overview.LastHarvest);
+        overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(overview.LastPostFollowUpCapture);
     }
 
-    /// <summary>A completed harvest run is the last successful harvest even when it found no new post: it still covered
+    /// <summary>A completed Post FollowUp Capture run is the last successful Post FollowUp Capture even when it found no new post: it still covered
     /// the source's pending posts.</summary>
     [Fact]
-    public async Task ListOverview_ShouldTakeACompletedHarvestRunWithNoNewPost_AsTheLastSuccessfulHarvest()
+    public async Task ListOverview_ShouldTakeACompletedPostFollowUpCaptureRunWithNoNewPost_AsTheLastSuccessfulPostFollowUpCapture()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -213,14 +213,14 @@ public abstract class SourceOverviewBrokerConformance
         if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2)))
             return;
 
-        var harvest = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
-        await FinishRunAsync(harvest, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync(context.Container));
 
-        overview.LastSuccessfulHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == harvest.Id && last.Kind == WorkKind.Harvest
+        overview.LastSuccessfulPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == postFollowUpCapture.Id && last.Kind == WorkKind.PostFollowUpCapture
             && last.Status == RunStatus.Completed && last.NewPosts == 0);
-        overview.LastHarvest.Should().BeEquivalentTo(overview.LastSuccessfulHarvest);
+        overview.LastPostFollowUpCapture.Should().BeEquivalentTo(overview.LastSuccessfulPostFollowUpCapture);
     }
 
     /// <summary>A host paused by a refusal makes its source need attention even with a run queued behind the pause, since
@@ -239,8 +239,8 @@ public abstract class SourceOverviewBrokerConformance
         var overview = Single(await Overview.ListOverviewAsync(context.Container));
 
         overview.Health.PausedUntil.Should().Be(until);
-        overview.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == run.Id && last.Status == RunStatus.Queued);
-        overview.State.Should().Be(SourceHarvestState.NeedsAttention);
+        overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.Status == RunStatus.Queued);
+        overview.State.Should().Be(SourceCollectionState.NeedsAttention);
     }
 
     /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention, as the
@@ -251,24 +251,24 @@ public abstract class SourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var harvest = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
-        OnRunStarted(harvest, context.Source.Id);
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        OnRunStarted(postFollowUpCapture, context.Source.Id);
 
-        if (!await FinishRunAsync(harvest, RunStatus.Failed, Clock.GetUtcNow().AddHours(-4)))
+        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, Clock.GetUtcNow().AddHours(-4)))
             return;
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Process)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
         var failed = Single(await Overview.ListOverviewAsync(context.Container));
 
-        failed.State.Should().Be(SourceHarvestState.NeedsAttention, "the harvest stage's newest finished run failed");
+        failed.State.Should().Be(SourceCollectionState.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
         Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().Contain(item => item.Kind == SourceAttentionKind.StageFailed
-            && item.Severity == SourceAttentionSeverity.Danger && item.StageKind == WorkKind.Harvest);
+            && item.Severity == SourceAttentionSeverity.Danger && item.StageKind == WorkKind.PostFollowUpCapture);
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
 
         Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
-            .Be(SourceHarvestState.Healthy, "the harvest stage succeeded since, and a cancelled discovery resolves itself");
+            .Be(SourceCollectionState.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
     }
 
     /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item; the console's
@@ -279,15 +279,15 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
 
-        if (!await SetNextDueAsync(pipeline, WorkKind.Harvest, Clock.GetUtcNow().AddMinutes(-30)))
+        if (!await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddMinutes(-30)))
             return;
 
-        Single(await Overview.ListOverviewAsync(context.Container)).State.Should().Be(SourceHarvestState.Healthy);
+        Single(await Overview.ListOverviewAsync(context.Container)).State.Should().Be(SourceCollectionState.Healthy);
 
-        await SetNextDueAsync(pipeline, WorkKind.Harvest, Clock.GetUtcNow().AddHours(-2));
+        await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2));
 
         Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
-            .Be(SourceHarvestState.Healthy, "a late schedule shows in the header, not as attention");
+            .Be(SourceCollectionState.Healthy, "a late schedule shows in the header, not as attention");
         Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().BeEmpty();
     }
 
@@ -419,13 +419,13 @@ public abstract class SourceOverviewBrokerConformance
             Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Type] = ["event"], [SourcePostFilterKeys.Availability] = ["gone"] },
         })).Matched.Should().Be(0);
 
-        var harvested = Value(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Sort = SourcePostSorts.Harvested, Limit = SourcePostQuery.MaxLimit }));
-        harvested.Items.Should().BeInDescendingOrder(post => post.FirstSeenAt);
+        var collected = Value(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Sort = SourcePostSorts.Collected, Limit = SourcePostQuery.MaxLimit }));
+        collected.Items.Should().BeInDescendingOrder(post => post.FirstSeenAt);
         Value(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Sort = SourcePostSorts.Deleted, Limit = SourcePostQuery.MaxLimit }))
             .Items.Should().HaveCount(32);
         Error(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Cursor = first.NextCursor, Search = "Concert" }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Cursor = first.NextCursor, Sort = SourcePostSorts.Harvested }))
+        Error(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Cursor = first.NextCursor, Sort = SourcePostSorts.Collected }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Overview.QuerySourcePostsAsync(context.Source.Id, new() { Sort = "eventDate" })).Type.Should().Be(AppErrorType.Validation);
     }
@@ -535,7 +535,7 @@ public abstract class SourceOverviewBrokerConformance
         var events = Value(await Overview.QuerySourceProcessedAsync(context.Source.Id, new()
         {
             Filters = new Dictionary<string, IReadOnlyList<string>> { [SourcePostFilterKeys.Type] = ["event"], ["verdict"] = ["relevant"] },
-            Sort = SourcePostSorts.Harvested,
+            Sort = SourcePostSorts.Collected,
         }));
         events.Matched.Should().Be(1);
         events.Total.Should().Be(3);
@@ -741,32 +741,32 @@ public abstract class SourceOverviewBrokerConformance
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContainerId = context.Container, SourceId = context.Source.Id,
-            Schedules = [new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+            Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
         var enabled = Single(await Overview.ListOverviewAsync(context.Container));
 
         enabled.SourceState.Should().Be(SourceState.Active);
         enabled.Permission.Should().Be(context.Source.Permission);
-        enabled.State.Should().Be(SourceHarvestState.Healthy);
-        enabled.Sections.Single().Should().Match<SourceSectionModel>(section => section.Harvesting && section.HarvestKind == WorkKind.Harvest);
+        enabled.State.Should().Be(SourceCollectionState.Healthy);
+        enabled.Sections.Single().Should().Match<SourceSectionModel>(section => section.Collecting && section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture);
 
-        var run = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Process));
+        var run = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
         var after = Single(await Overview.ListOverviewAsync(context.Container));
 
-        after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Process);
-        after.LastHarvest.Should().BeNull("a processing run captures no post details");
+        after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostContentProcessing);
+        after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
         Value(await Registry.UpdateSourceAsync(context.Source.Id, new SourceUpdate { Paused = true }));
         var paused = Single(await Overview.ListOverviewAsync(context.Container));
 
         paused.SourceState.Should().Be(SourceState.Paused);
-        paused.State.Should().Be(SourceHarvestState.Idle);
-        paused.NextHarvestAt.Should().BeNull();
-        paused.Sections.Single().Should().Match<SourceSectionModel>(section => !section.Harvesting && !section.Paused && section.HarvestKind == null);
+        paused.State.Should().Be(SourceCollectionState.Idle);
+        paused.NextPostFollowUpCaptureAt.Should().BeNull();
+        paused.Sections.Single().Should().Match<SourceSectionModel>(section => !section.Collecting && !section.Paused && section.PostFollowUpCaptureKind == null);
 
         Value(await Registry.UpdateSourceAsync(context.Source.Id, new SourceUpdate { Paused = false }));
 
-        Single(await Overview.ListOverviewAsync(context.Container)).Sections.Single().Harvesting.Should().BeTrue();
+        Single(await Overview.ListOverviewAsync(context.Container)).Sections.Single().Collecting.Should().BeTrue();
     }
 
     /// <summary>A healthy source's summary lists each section with an available stage — a whole-site section all three, a
@@ -791,16 +791,16 @@ public abstract class SourceOverviewBrokerConformance
             .Equal(Single(await Overview.ListOverviewAsync(context.Container)).Sections.Select(section => section.PipelineId), "the overview's section order");
         var whole = summary.Sections.Single(section => section.PipelineId == staged.Id);
         whole.Should().Match<SourceSummarySectionModel>(section => section.Name == "Whole site" && section.Url == null && section.Subscribers == 1);
-        whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.Discover, SourceStageMode.OnDemand),
-            (WorkKind.Harvest, SourceStageMode.Scheduled), (WorkKind.Process, SourceStageMode.OnDemand));
+        whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.PostPreviewCapture, SourceStageMode.OnDemand),
+            (WorkKind.PostFollowUpCapture, SourceStageMode.Scheduled), (WorkKind.PostContentProcessing, SourceStageMode.OnDemand));
         whole.Stages[1].Should().Match<SourceStageSummaryModel>(stage => stage.Every == TimeSpan.FromHours(1) && stage.NextDueAt == null
             && !stage.Overdue && stage.Pending == 0 && stage.LastRun == null && stage.ActiveRun == null);
-        whole.Stages.Where(stage => stage.Kind != WorkKind.Harvest).Should()
+        whole.Stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
             .OnlyContain(stage => stage.Every == null && stage.Pending == null && !stage.Overdue && stage.LastRun == null);
         var section = summary.Sections.Single(value => value.PipelineId == listing.Id);
         section.Should().Match<SourceSummarySectionModel>(value => value.Name == "Afisha · Events"
             && value.Url == $"https://{context.Source.Handle}/ru/fashion" && value.Subscribers == 0);
-        section.Stages.Select(stage => stage.Kind).Should().Equal([WorkKind.Harvest, WorkKind.Process], "a listing section has no discovery catalog");
+        section.Stages.Select(stage => stage.Kind).Should().Equal([WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing], "a listing section has no discovery catalog");
         section.Stages.Should().OnlyContain(stage => stage.Mode == SourceStageMode.OnDemand);
 
         Value(await Runs.SetPausedAsync(listing.Id, true));
@@ -816,29 +816,29 @@ public abstract class SourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var harvest = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
-        OnRunStarted(harvest, context.Source.Id);
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        OnRunStarted(postFollowUpCapture, context.Source.Id);
         var failedAt = Clock.GetUtcNow().AddHours(-1);
 
-        if (!await FinishRunAsync(harvest, RunStatus.Failed, failedAt))
+        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, failedAt))
             return;
 
-        var discover = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
         var running = Value(await Overview.GetSummaryAsync(context.Source.Id)).Sections.Single();
 
-        running.Stages.Single(stage => stage.Kind == WorkKind.Discover).ActiveRun.Should()
-            .Match<SourceHarvestModel>(run => run.RunId == discover.Id && run.Status == RunStatus.Queued && run.Kind == WorkKind.Discover);
+        running.Stages.Single(stage => stage.Kind == WorkKind.PostPreviewCapture).ActiveRun.Should()
+            .Match<SourcePostFollowUpCaptureModel>(run => run.RunId == postPreviewCapture.Id && run.Status == RunStatus.Queued && run.Kind == WorkKind.PostPreviewCapture);
 
-        Value(await Runs.CancelAsync(discover.Id));
+        Value(await Runs.CancelAsync(postPreviewCapture.Id));
         var summary = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
         var stages = summary.Sections.Single().Stages;
-        stages.Single(stage => stage.Kind == WorkKind.Harvest).LastRun.Should()
-            .Match<SourceHarvestModel>(run => run.RunId == harvest.Id && run.Status == RunStatus.Failed && run.Kind == WorkKind.Harvest);
-        stages.Single(stage => stage.Kind == WorkKind.Discover).Should().Match<SourceStageSummaryModel>(stage => stage.ActiveRun == null
-            && stage.LastRun != null && stage.LastRun.RunId == discover.Id && stage.LastRun.Status == RunStatus.Cancelled);
+        stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).LastRun.Should()
+            .Match<SourcePostFollowUpCaptureModel>(run => run.RunId == postFollowUpCapture.Id && run.Status == RunStatus.Failed && run.Kind == WorkKind.PostFollowUpCapture);
+        stages.Single(stage => stage.Kind == WorkKind.PostPreviewCapture).Should().Match<SourceStageSummaryModel>(stage => stage.ActiveRun == null
+            && stage.LastRun != null && stage.LastRun.RunId == postPreviewCapture.Id && stage.LastRun.Status == RunStatus.Cancelled);
         summary.Attention.Select(item => (item.Kind, item.Severity, item.StageKind)).Should().Equal(
-            (SourceAttentionKind.StageFailed, SourceAttentionSeverity.Danger, WorkKind.Harvest),
+            (SourceAttentionKind.StageFailed, SourceAttentionSeverity.Danger, WorkKind.PostFollowUpCapture),
             (SourceAttentionKind.RunsNeedAttention, SourceAttentionSeverity.Warning, (WorkKind?)null));
         summary.Attention[0].PipelineId.Should().Be(pipeline.Id);
         summary.Attention[0].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
@@ -855,21 +855,21 @@ public abstract class SourceOverviewBrokerConformance
         var pipeline = await StagedPipelineAsync(context);
         var late = Clock.GetUtcNow().AddMinutes(-30);
 
-        if (!await SetNextDueAsync(pipeline, WorkKind.Harvest, late))
+        if (!await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, late))
             return;
 
         var due = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
-        var stage = due.Sections.Single().Stages.Single(value => value.Kind == WorkKind.Harvest);
+        var stage = due.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
         stage.NextDueAt.Should().BeCloseTo(late, TimeSpan.FromMilliseconds(1));
         stage.Overdue.Should().BeFalse();
         due.Attention.Should().BeEmpty();
 
         var overdueAt = Clock.GetUtcNow().AddHours(-2);
-        await SetNextDueAsync(pipeline, WorkKind.Harvest, overdueAt);
+        await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, overdueAt);
         var overdue = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
-        var stale = overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.Harvest);
+        var stale = overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
         stale.Overdue.Should().BeTrue();
         stale.NextDueAt.Should().BeCloseTo(overdueAt, TimeSpan.FromMilliseconds(1));
         overdue.Attention.Should().BeEmpty();
@@ -896,23 +896,23 @@ public abstract class SourceOverviewBrokerConformance
                 && item.Severity == SourceAttentionSeverity.Danger && item.Count == SourceSummaryRules.DangerFailures);
     }
 
-    /// <summary>A refusal is danger while it is newer than the last successful harvest, and drops out once a later harvest
+    /// <summary>A refusal is danger while it is newer than the last successful Post FollowUp Capture, and drops out once a later Post FollowUp Capture
     /// succeeds; the refused stage's own failure stays.</summary>
     [Fact]
-    public async Task GetSummary_ShouldReportARefusal_OnlyWhileItIsNewerThanTheLastSuccessfulHarvest()
+    public async Task GetSummary_ShouldReportARefusal_OnlyWhileItIsNewerThanTheLastSuccessfulPostFollowUpCapture()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var harvest = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
-        OnRunStarted(harvest, context.Source.Id);
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        OnRunStarted(postFollowUpCapture, context.Source.Id);
 
-        if (!await FinishRunAsync(harvest, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
+        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
             return;
 
-        var discover = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
         var refusedAt = Clock.GetUtcNow().AddHours(-1);
 
-        if (!await RefuseRunAsync(discover, FetchOutcome.Challenge, refusedAt))
+        if (!await RefuseRunAsync(postPreviewCapture, FetchOutcome.Challenge, refusedAt))
             return;
 
         var refused = Value(await Overview.GetSummaryAsync(context.Source.Id));
@@ -922,12 +922,12 @@ public abstract class SourceOverviewBrokerConformance
             && item.PipelineId == null && item.StageKind == null);
         refusal.At.Should().BeCloseTo(refusedAt, TimeSpan.FromMilliseconds(1));
 
-        var later = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Harvest));
+        var later = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
         await FinishRunAsync(later, RunStatus.Completed, Clock.GetUtcNow().AddMinutes(-30));
         var recovered = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
         recovered.Attention.Should().NotContain(item => item.Kind == SourceAttentionKind.Refusal);
-        recovered.Attention.Should().Contain(item => item.Kind == SourceAttentionKind.StageFailed && item.StageKind == WorkKind.Discover
+        recovered.Attention.Should().Contain(item => item.Kind == SourceAttentionKind.StageFailed && item.StageKind == WorkKind.PostPreviewCapture
             && item.Severity == SourceAttentionSeverity.Danger, "the discovery's own last run still failed");
     }
 
@@ -941,19 +941,19 @@ public abstract class SourceOverviewBrokerConformance
         var today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
         var day = today.AddDays(-2);
         var noon = new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
-        var discover = Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover));
-        OnRunStarted(discover, context.Source.Id);
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        OnRunStarted(postPreviewCapture, context.Source.Id);
 
-        if (!await FinishRunAsync(discover, RunStatus.Completed, noon))
+        if (!await FinishRunAsync(postPreviewCapture, RunStatus.Completed, noon))
             return;
 
         foreach (var (kind, status, minutes) in new[]
         {
-            (WorkKind.Harvest, RunStatus.Failed, 1), (WorkKind.Harvest, RunStatus.Completed, 2), (WorkKind.Process, RunStatus.Completed, 3),
+            (WorkKind.PostFollowUpCapture, RunStatus.Failed, 1), (WorkKind.PostFollowUpCapture, RunStatus.Completed, 2), (WorkKind.PostContentProcessing, RunStatus.Completed, 3),
         })
             await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, kind)), status, noon.AddMinutes(minutes));
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.Discover)), RunStatus.Completed,
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Completed,
             noon.AddDays(-SourceSummaryRules.Days));
         Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "one"), Envelope("One")));
         Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "two"), Envelope("Two")));
@@ -961,7 +961,7 @@ public abstract class SourceOverviewBrokerConformance
         var days = Value(await Overview.GetSummaryAsync(context.Source.Id)).Days;
 
         days.Select(value => value.Day).Should().Equal(day, today);
-        days[0].Runs.Should().BeEquivalentTo(new Dictionary<WorkKind, int> { [WorkKind.Discover] = 1, [WorkKind.Harvest] = 2, [WorkKind.Process] = 1 });
+        days[0].Runs.Should().BeEquivalentTo(new Dictionary<WorkKind, int> { [WorkKind.PostPreviewCapture] = 1, [WorkKind.PostFollowUpCapture] = 2, [WorkKind.PostContentProcessing] = 1 });
         days[0].Should().Match<SourceDayActivityModel>(value => value.Failed == 1 && value.NewPosts == 0);
         days[1].Runs.Should().BeEmpty();
         days[1].Should().Match<SourceDayActivityModel>(value => value.Failed == 0 && value.NewPosts == 2);
@@ -970,7 +970,7 @@ public abstract class SourceOverviewBrokerConformance
     private async Task<PipelineModel> StagedPipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {
         ContainerId = context.Container, SourceId = context.Source.Id, Name = "Whole site",
-        Schedules = [new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+        Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
     }));
 
     private async Task<Context> ContextAsync()

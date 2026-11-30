@@ -99,7 +99,7 @@ internal static partial class PostExtractionContent
     /// <param name="tags">The done tags for the post's current title and text.</param>
     /// <param name="maxTextChars">How much of the text the prompt receives.</param>
     /// <param name="firstSeen">The post's first capture, which bounds an unknown publication date.</param>
-    /// <param name="section">The harvest section the post came from: its catalog key, else its name; none reads empty.</param>
+    /// <param name="section">The Post FollowUp Capture section the post came from: its catalog key, else its name; none reads empty.</param>
     internal static Dictionary<string, string?> VariablesFor(string useCase, PostEnvelope envelope, ListingFieldMaps maps, string? sourceCategory, ExtractionTags tags,
         int maxTextChars, DateTimeOffset? firstSeen = null, string? section = null)
     {
@@ -147,7 +147,7 @@ internal static partial class PostExtractionContent
     internal static string Seller(PostEnvelope envelope, ListingFieldMaps maps) =>
         maps.Find(envelope) is { } found ? found.Map.Seller(found.Fields) : "";
 
-    /// <summary>Renders the harvest section the post came from, or empty when none is known.</summary>
+    /// <summary>Renders the Post FollowUp Capture section the post came from, or empty when none is known.</summary>
     internal static string Section(string? section) => Line(section);
 
     private static string Line(string? text) => text is null ? ""

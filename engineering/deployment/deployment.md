@@ -151,7 +151,7 @@ database, API audience and operator credentials.
 `dotnet Scfd.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
-- It creates or reuses tenant `ocharo`, the private container `ocharo-events`, one pipeline per harvest channel of each
+- It creates or reuses tenant `ocharo`, the private container `ocharo-events`, one pipeline per reader channel of each
   selected publisher and one `wow2.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
   `catalog=ocharo-fashion`). Repeating the verb keeps every existing row.
 - Afisha's adapter registers Russian Fashion, Exhibitions and Concerts when the source is created. Host
@@ -328,22 +328,22 @@ output's `searches[].pipelineId`.
 
 - `pipelines pace --source site/www.olx.uz --tenant haven --ms 15000` sets the least gap between two requests to the source's
   host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone.
-- `pipelines run --pipeline <id> [--kind capture|check|refresh|discover|harvest]` queues one run (capture by default) and is
+- `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
   refused while a run of that kind is queued or running. `sweep` is a usage error.
-- `pipelines schedule --pipeline <id> --kind capture|check|refresh|discover|harvest --every 2h [--off] [--walk full|new|resume]
+- `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture --every 2h [--off] [--walk full|new|resume]
   [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]` sets that kind's interval (`15s`, `15m`, `1h`, `2h30m` or
-  `01:00:00`; at least 5 minutes, and for `harvest` at least 15 seconds), disabled with `--off`; the other schedules, the name,
-  the scope and the limits stay. A `discover` or `harvest` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves
+  `01:00:00`; at least 5 minutes, and for `Post FollowUp Capture` at least 15 seconds), disabled with `--off`; the other schedules, the name,
+  the scope and the limits stay. A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves
   it; enabling one while the pipeline has an enabled capture schedule is refused with exit `1`, and the message names the
   command to run first (`pipelines schedule --pipeline <id> --kind capture --every <d> --off`). Turning a row on that was off
   clears the pipeline's automatic turn-off and starts its failed-run count again, and the report line says so.
-  - The stage flags tune the stage row, and an omitted flag keeps the stored value: `--walk` (discover only) is `full` to read
+  - The stage flags tune the stage row, and an omitted flag keeps the stored value: `--walk` (Post Preview Capture only) is `full` to read
     the whole catalog on every run, `new` to read from the first page until a page saves nothing new, or `resume` (the
-    default) to continue at the cursor; `--batch` (harvest only) is the items a run takes, 1–500; `--parallel` (harvest only)
-    is how many it fetches at once, 1–16; `--gap-ms` (discover and harvest) is the gap between the starts of the stage's own
+    default) to continue at the cursor; `--batch` (Post FollowUp Capture only) is the items a run takes, 1–500; `--parallel` (Post FollowUp Capture only)
+    is how many it fetches at once, 1–16; `--gap-ms` (Post Preview Capture and Post FollowUp Capture) is the gap between the starts of the stage's own
     requests to its host, 0–60000 ms, and `host` clears it so the host's pace applies again. A flag on another kind, a
     repeated flag or a value that is not a number is a usage error (exit `2`); a number out of range is refused with exit `1`
-    and nothing saved. Each stage row (discover, harvest, process) prints a `stage` object
+    and nothing saved. Each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a `stage` object
     `{"batch","walk","gapMs","parallel","disabled"}` in this form and in `show`, with `"resume"`, `"host"` and `1` for the
     unset values.
   - Only an operator sets `--gap-ms` and `--parallel`, as only an operator sets the host pace: the verb runs as the host's
@@ -359,39 +359,39 @@ output's `searches[].pipelineId`.
   schedules off: `0` never, `default` the host's value. It writes only that value; it never turns a row on or off and never
   starts the count again. Exit `2` for a missing or out-of-range `--after` or any other flag.
 - `pipelines show --pipeline <id> [--runs <n>]` writes nothing; it reads the pipeline's name, state, limits and schedules, the
-  discover and harvest stage rows among them, its `autoOff` (`after`, `fromDefault`, the `failures` in a row so far and `off`,
+  Post Preview Capture and Post FollowUp Capture stage rows among them, its `autoOff` (`after`, `fromDefault`, the `failures` in a row so far and `off`,
   null or the turn-off's `atUtc`, `runId`, `failures` and `reason`), and its newest runs' counters, with no post text and no URL. Each run row has `bytes`, the metered wire bytes (gzip/br as
   received) since v0.2.67 and the decoded bytes for a run before it; `last24h` (`since`, `runs`, `requests`, `bytes` and `byKind`
   with the same three sums per kind) totals the pipeline's runs that started, or never started and were queued, in the last 24
   hours, so the OLX IP server's per-GB bill reads without the SCFD console.
 
 A capture run restarts at catalog page 1 and re-reads the newest ads, so a source with a large catalog (Joymee on harvest-prod)
-is walked with the discover and harvest pair instead: discover lists the catalog's pages into the saved discoveries (from its
-cursor, or from the first page with `--walk full` or `--walk new`), and harvest captures the pending ones in batches (§ Source
-stages). Capture off, the whole catalog listed every 5 minutes, 50 ads harvested every 15 seconds, 250 ms apart, 4 at once:
+is walked with the Post Preview Capture and Post FollowUp Capture pair instead: discover lists the catalog's pages into the saved discoveries (from its
+cursor, or from the first page with `--walk full` or `--walk new`), and Post FollowUp Capture captures the pending ones in batches (§ Source
+stages). Capture off, the whole catalog listed every 5 minutes, 50 ads collected every 15 seconds, 250 ms apart, 4 at once:
 
 ```
 pipelines schedule --pipeline <id> --kind capture --every 6h --off
-pipelines schedule --pipeline <id> --kind discover --every 5m --walk full
-pipelines schedule --pipeline <id> --kind harvest --every 15s --batch 50 --gap-ms 250 --parallel 4
+pipelines schedule --pipeline <id> --kind post_preview_capture --every 5m --walk full
+pipelines schedule --pipeline <id> --kind post_follow_up_capture --every 15s --batch 50 --gap-ms 250 --parallel 4
 ```
 
-Add `--gap-ms` to the discover line when the walk should not slow the harvest. A walk that takes longer than its interval runs
-back to back: a slot that finds the pipeline's discover run still active queues nothing and passes, so the next run starts at
+Add `--gap-ms` to the Post Preview Capture line when the walk should not slow the Post FollowUp Capture. A walk that takes longer than its interval runs
+back to back: a slot that finds the pipeline's Post Preview Capture run still active queues nothing and passes, so the next run starts at
 the first slot after the walk ends. `--walk new` reads only the newest pages (it stops at the first page that holds nothing
 new), which costs about a page or two per run when little is new.
 
-`pipelines run --pipeline <id> --kind discover` and `--kind harvest` start either stage at once, before its first due time.
+`pipelines run --pipeline <id> --kind discover` and `--kind post_follow_up_capture` start either stage at once, before its first due time.
 
 A pipeline stays as it is while its runs fail: each blocked run is data, so nothing stops a source that refuses us. Only a long
-streak does, and only by itself. When 10 capture, check, refresh, discover or harvest runs in a row have failed, the pipeline's
+streak does, and only by itself. When 10 capture, check, refresh, Post Preview Capture or Post FollowUp Capture runs in a row have failed, the pipeline's
 schedules of those five kinds turn off (`enabled` false, no next due time) and the turn-off is logged and recorded with the time,
 the run that reached the count and what it ended on (`pipelines show`'s `autoOff`; the console's Pipelines pages). A run fails
 when it saved nothing and ended `failed`, or `partial` after a failed step: a block, a challenge, a waiting room, a rate limit,
 a login or robots refusal, a network error, a limit reached with every step failing, or a queue-time failure. A run that
-captured anything, `partial` included, a discover run that saved discoveries and any other `completed` run start the count
+captured anything, `partial` included, a Post Preview Capture run that saved discoveries and any other `completed` run start the count
 again; a `completed` `no_items` run, a cancelled run and a run with nothing saved and no failed step (a page limit) neither
-count nor reset. Process schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
+count nor reset. Post Content Processing schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
 `pipelines schedule … --every <d>`, the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,
 and the startup stage seeds, leave a turned-off pipeline as it is.
@@ -448,31 +448,31 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 
 ### Source stages
 
-Each registered section has independent Discover, Harvest, and Process schedules.
-Batch size bounds Harvest detail captures (1–500) and Process saved captures (1–2000). Discover ignores `BatchSize` and follows
+Each registered section has independent Post Preview Capture, Post FollowUp Capture, and Post Content Processing schedules.
+Batch size bounds Post FollowUp Capture detail captures (1–500) and Post Content Processing saved captures (1–2000). Post Preview Capture ignores `BatchSize` and follows
 the declared catalog and run budgets.
 
-- **Walk** (`Walk` on a Discover stage): `Resume`, the default, continues at the saved cursor and keeps the pipeline's request
+- **Walk** (`Walk` on a Post Preview Capture stage): `Resume`, the default, continues at the saved cursor and keeps the pipeline's request
   budget. `Full` clears the cursor and lists the whole catalog from its first page on every run, saving only the ads it does
   not hold yet (a known ad stays captured); `New` clears the cursor too but stops paging at the first catalog page that saves
   no new ad, so a newest-first catalog costs about a page or two per run when little is new. A `Full` or `New` walk is not cut
   by the pipeline's request budget: a run of it ends `exhausted` at the catalog's last page (or `New`'s first known page), and
   only its byte and time budgets (and the engine's own request ceiling) still end it early.
-- **Harvest budget**: a run takes up to its `BatchSize` pending items and its request budget does not cut it, so a batch of
-  100 under a pipeline `MaxRequests` of 70 captures 100. A scheduled Harvest slot with nothing pending queues no run (the next
+- **Post FollowUp Capture budget**: a run takes up to its `BatchSize` pending items and its request budget does not cut it, so a batch of
+  100 under a pipeline `MaxRequests` of 70 captures 100. A scheduled Post FollowUp Capture slot with nothing pending queues no run (the next
   due time still moves on), which keeps a 15-second schedule from filling the run history; a run started by hand with nothing
   pending still records `no_items`.
-- **Interval**: a Harvest schedule may run as often as every 15 seconds (`00:00:15`); every other schedule stays at 5 minutes or
+- **Interval**: a Post FollowUp Capture schedule may run as often as every 15 seconds (`00:00:15`); every other schedule stays at 5 minutes or
   more.
-- **Gap and parallel fetches** (`GapMs` 0–60000 ms and `Parallel` 1–16 on a Harvest stage; `GapMs` also on Discover): the
+- **Gap and parallel fetches** (`GapMs` 0–60000 ms and `Parallel` 1–16 on a Post FollowUp Capture stage; `GapMs` also on Post Preview Capture): the
   gap between the starts of the stage's own requests to its host replaces the host pace, the reader's gap and the 2 s fetch
-  minimum, and a Harvest stage with `Parallel` above 1 fetches that many items at once. The host's `Crawl-delay`, `Retry-After`,
+  minimum, and a Post FollowUp Capture stage with `Parallel` above 1 fetches that many items at once. The host's `Crawl-delay`, `Retry-After`,
   pauses and refusal delays still bind, and only an operator may set either (a tenant key gets 403). A run that sets neither
   paces and claims as before.
 - **Claim pools**: `Scfd:Worker:ParallelSlots` (default 16, 1–64) is how many claims of parallel runs a worker executes at
   once, beside its one slot for every other run; a parallel run never holds more items than its `Parallel`.
 The console's Pipelines tab controls automatic scheduling and manual runs.
-Choose scheduled Capture or scheduled Discover and Harvest per section. Check and Process can run with either path.
+Choose scheduled Capture or scheduled Post Preview Capture and Post FollowUp Capture per section. Check and Process can run with either path.
 
 Migration `008-pipeline-stages` applies once to the shared schema. It does no source backfill.
 Migration `009-step-operations` stores attempt operations for the run audit; both belong to this release.
@@ -494,9 +494,9 @@ Existing stage settings take precedence over the seed on restart. `Walk` is `Res
       "Family": "Site",
       "SectionUrl": "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry",
       "Schedules": [
-        { "Kind": "Discover", "Mode": "Interval", "Every": "00:05:00", "Enabled": false, "Stage": { "Walk": "Full" } },
-        { "Kind": "Harvest", "Mode": "Interval", "Every": "00:00:15", "Enabled": false, "Stage": { "BatchSize": 50, "GapMs": 250, "Parallel": 4 } },
-        { "Kind": "Process", "Mode": "Manual", "Enabled": false, "Stage": { "BatchSize": 20 } }
+        { "Kind": "PostPreviewCapture", "Mode": "Interval", "Every": "00:05:00", "Enabled": false, "Stage": { "Walk": "Full" } },
+        { "Kind": "PostFollowUpCapture", "Mode": "Interval", "Every": "00:00:15", "Enabled": false, "Stage": { "BatchSize": 50, "GapMs": 250, "Parallel": 4 } },
+        { "Kind": "PostContentProcessing", "Mode": "Manual", "Enabled": false, "Stage": { "BatchSize": 20 } }
       ]
     }]
   }

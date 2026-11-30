@@ -21,7 +21,7 @@ public sealed record OcharoSourceChannel
     /// <summary>Marks the starting URL for researching this group. It need not be a collectible feed.</summary>
     public bool Primary { get; init; }
 
-    /// <summary>Harvest, provider opt-in, planned reader, manual review or reference.</summary>
+    /// <summary>Reader (an installed reader), provider opt-in, planned reader, manual review or reference.</summary>
     public required string Mode { get; init; }
 
     /// <summary>The intended collection method, independent of whether a reader is ready.</summary>
@@ -42,7 +42,7 @@ public sealed record OcharoSourceChannel
     /// <summary>The other publisher, when a related or corroborating URL is also indexed there.</summary>
     public string? RelatedGroupId { get; init; }
 
-    /// <summary>The installed reader key for a harvest or provider channel.</summary>
+    /// <summary>The installed reader key for a reader or provider channel.</summary>
     public string? AdapterKey { get; init; }
 
     /// <summary>Whether default setup includes the channel or it needs explicit group selection.</summary>

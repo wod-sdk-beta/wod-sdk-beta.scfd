@@ -92,7 +92,7 @@ public sealed class RegistrationRulesTests
     {
         RegistrationRules.ValidateSchedules(
         [
-            new ScheduleDeclaration { Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) },
+            new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) },
             new ScheduleDeclaration { Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 3 * * 1", TimeZone = "UTC" },
             new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Adaptive, Every = TimeSpan.FromHours(1), MaxEvery = TimeSpan.FromDays(1) },
             new ScheduleDeclaration { Kind = WorkKind.Metrics, Mode = ScheduleMode.Manual },
@@ -100,17 +100,17 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(WorkKind.Discover)]
-    [InlineData(WorkKind.Harvest)]
-    public void ScheduleSet_ShouldRefuseCaptureBesideHarvestStages(WorkKind stageKind)
+    [InlineData(WorkKind.PostPreviewCapture)]
+    [InlineData(WorkKind.PostFollowUpCapture)]
+    public void ScheduleSet_ShouldRefuseCaptureBesidePostFollowUpCaptureStages(WorkKind stageKind)
     {
         var capture = new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6) };
         var staged = capture with { Kind = stageKind, Stage = new() { BatchSize = 5 } };
         var check = capture with { Kind = WorkKind.Check };
-        var process = staged with { Kind = WorkKind.Process };
+        var process = staged with { Kind = WorkKind.PostContentProcessing };
 
         RegistrationRules.ValidateSchedules([capture, staged, check, process])?.Message
-            .Should().Be("A section runs either capture or the discover and harvest stages.");
+            .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
         RegistrationRules.ValidateSchedules([capture, staged with { Enabled = false }, check, process]).Should().BeNull();
         RegistrationRules.ValidateSchedules([capture with { Enabled = false }, staged, check, process]).Should().BeNull();
     }
@@ -135,15 +135,15 @@ public sealed class RegistrationRulesTests
     public void ValidateSchedules_ShouldRefuseCatalogUrlOverrides()
     {
         var error = RegistrationRules.ValidateSchedules(
-            [new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual,
+            [new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual,
                 Stage = new() { BatchSize = 1, CatalogUrl = "https://catalog.example.test/alternate" } }]);
 
         (error?.Message).Should().Be("Discovery entry points come from the source catalog.");
     }
 
     [Theory]
-    [InlineData(WorkKind.Harvest, PipelineConstants.MaxHarvestBatch)]
-    [InlineData(WorkKind.Process, PipelineConstants.MaxItemsCap)]
+    [InlineData(WorkKind.PostFollowUpCapture, PipelineConstants.MaxPostFollowUpCaptureBatch)]
+    [InlineData(WorkKind.PostContentProcessing, PipelineConstants.MaxItemsCap)]
     public void ValidateSchedules_ShouldEnforceTheStageBatchBoundsForEachKind(WorkKind kind, int cap)
     {
         var schedule = new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = cap } };
@@ -152,21 +152,21 @@ public sealed class RegistrationRulesTests
         foreach (int batch in new[] { 0, cap + 1 })
         {
             var error = RegistrationRules.ValidateSchedules([schedule with { Stage = new() { BatchSize = batch } }]);
-            (error?.Message).Should().Be($"The {kind} batch size must be 1–{cap}.");
+            (error?.Message).Should().Be($"The {(kind == WorkKind.PostFollowUpCapture ? "Post FollowUp Capture" : "Post Content Processing")} batch size must be 1–{cap}.");
         }
     }
 
     [Fact]
     public void ValidateSchedules_ShouldHoldTheStageBatchLimitsAsDocumented()
     {
-        PipelineConstants.MaxHarvestBatch.Should().Be(500);
+        PipelineConstants.MaxPostFollowUpCaptureBatch.Should().Be(500);
         PipelineConstants.MaxItemsCap.Should().Be(2000);
-        var harvest = new ScheduleDeclaration { Kind = WorkKind.Harvest, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 500 } };
+        var postFollowUpCapture = new ScheduleDeclaration { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 500 } };
 
-        RegistrationRules.ValidateSchedules([harvest]).Should().BeNull();
-        (RegistrationRules.ValidateSchedules([harvest with { Stage = new() { BatchSize = 501 } }])?.Message)
-            .Should().Be("The Harvest batch size must be 1–500.");
-        RegistrationRules.ValidateSchedules([harvest with { Kind = WorkKind.Process, Stage = new() { BatchSize = 2000 } }]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([postFollowUpCapture]).Should().BeNull();
+        (RegistrationRules.ValidateSchedules([postFollowUpCapture with { Stage = new() { BatchSize = 501 } }])?.Message)
+            .Should().Be("The Post FollowUp Capture batch size must be 1–500.");
+        RegistrationRules.ValidateSchedules([postFollowUpCapture with { Kind = WorkKind.PostContentProcessing, Stage = new() { BatchSize = 2000 } }]).Should().BeNull();
     }
 
     [Theory]
@@ -175,9 +175,9 @@ public sealed class RegistrationRulesTests
     [InlineData(PipelineConstants.MaxGapMs, true)]
     [InlineData(-1, false)]
     [InlineData(PipelineConstants.MaxGapMs + 1, false)]
-    public void ValidateSchedules_ShouldBoundTheRequestGapOfDiscoverAndHarvest(int gapMs, bool valid)
+    public void ValidateSchedules_ShouldBoundTheRequestGapOfPostPreviewCaptureAndPostFollowUpCapture(int gapMs, bool valid)
     {
-        foreach (var kind in new[] { WorkKind.Discover, WorkKind.Harvest })
+        foreach (var kind in new[] { WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture })
         {
             var schedule = new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 5, GapMs = gapMs } };
 
@@ -195,9 +195,9 @@ public sealed class RegistrationRulesTests
     [InlineData(PipelineConstants.MaxParallel, true)]
     [InlineData(0, false)]
     [InlineData(PipelineConstants.MaxParallel + 1, false)]
-    public void ValidateSchedules_ShouldBoundTheParallelFetchesOfAHarvestStage(int parallel, bool valid)
+    public void ValidateSchedules_ShouldBoundTheParallelFetchesOfAPostFollowUpCaptureStage(int parallel, bool valid)
     {
-        var schedule = new ScheduleDeclaration { Kind = WorkKind.Harvest, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 5, Parallel = parallel } };
+        var schedule = new ScheduleDeclaration { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 5, Parallel = parallel } };
 
         var error = RegistrationRules.ValidateSchedules([schedule]);
         if (valid)
@@ -207,11 +207,11 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(WorkKind.Harvest, nameof(PipelineStageOptions.Walk))]
-    [InlineData(WorkKind.Process, nameof(PipelineStageOptions.Walk))]
-    [InlineData(WorkKind.Discover, nameof(PipelineStageOptions.Parallel))]
-    [InlineData(WorkKind.Process, nameof(PipelineStageOptions.Parallel))]
-    [InlineData(WorkKind.Process, nameof(PipelineStageOptions.GapMs))]
+    [InlineData(WorkKind.PostFollowUpCapture, nameof(PipelineStageOptions.Walk))]
+    [InlineData(WorkKind.PostContentProcessing, nameof(PipelineStageOptions.Walk))]
+    [InlineData(WorkKind.PostPreviewCapture, nameof(PipelineStageOptions.Parallel))]
+    [InlineData(WorkKind.PostContentProcessing, nameof(PipelineStageOptions.Parallel))]
+    [InlineData(WorkKind.PostContentProcessing, nameof(PipelineStageOptions.GapMs))]
     [InlineData(WorkKind.Capture, nameof(PipelineStageOptions.GapMs))]
     [InlineData(WorkKind.Check, nameof(PipelineStageOptions.Parallel))]
     public void ValidateSchedules_ShouldRefuseTheWalkTheGapAndParallelFetchesOnTheWrongKind(WorkKind kind, string setting)
@@ -229,30 +229,30 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void ValidateSchedules_ShouldAcceptEachWalkOnADiscoverStage()
+    public void ValidateSchedules_ShouldAcceptEachWalkOnAPostPreviewCaptureStage()
     {
         foreach (var walk in Enum.GetValues<DiscoveryWalk>())
             RegistrationRules.ValidateSchedules(
-                [new ScheduleDeclaration { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1, Walk = walk } }])
+                [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1, Walk = walk } }])
                 .Should().BeNull(walk.ToString());
     }
 
     [Theory]
     [InlineData(ScheduleMode.Interval)]
     [InlineData(ScheduleMode.Adaptive)]
-    public void ValidateSchedules_ShouldLetOnlyAHarvestStageRunEveryFifteenSeconds(ScheduleMode mode)
+    public void ValidateSchedules_ShouldLetOnlyAPostFollowUpCaptureStageRunEveryFifteenSeconds(ScheduleMode mode)
     {
         ScheduleDeclaration Row(WorkKind kind, int seconds) => new()
         {
             Kind = kind, Mode = mode, Every = TimeSpan.FromSeconds(seconds), MaxEvery = TimeSpan.FromHours(1),
-            Stage = kind is WorkKind.Discover or WorkKind.Harvest ? new() { BatchSize = 5 } : null,
+            Stage = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
         };
 
-        RegistrationRules.ValidateSchedules([Row(WorkKind.Harvest, 15)]).Should().BeNull();
-        RegistrationRules.ValidateSchedules([Row(WorkKind.Harvest, 14)]).Should().NotBeNull();
-        foreach (var kind in new[] { WorkKind.Capture, WorkKind.Discover, WorkKind.Check, WorkKind.Refresh })
+        RegistrationRules.ValidateSchedules([Row(WorkKind.PostFollowUpCapture, 15)]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([Row(WorkKind.PostFollowUpCapture, 14)]).Should().NotBeNull();
+        foreach (var kind in new[] { WorkKind.Capture, WorkKind.PostPreviewCapture, WorkKind.Check, WorkKind.Refresh })
             RegistrationRules.ValidateSchedules([Row(kind, 15)]).Should().NotBeNull(kind.ToString());
-        RegistrationRules.ValidateSchedules([Row(WorkKind.Discover, 300)]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([Row(WorkKind.PostPreviewCapture, 300)]).Should().BeNull();
     }
 
     [Fact]
@@ -261,15 +261,15 @@ public sealed class RegistrationRulesTests
         ScheduleDeclaration Interval(WorkKind kind, int seconds) => new()
         {
             Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromSeconds(seconds),
-            Stage = kind is WorkKind.Discover or WorkKind.Harvest ? new() { BatchSize = 5 } : null,
+            Stage = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
         };
 
-        (RegistrationRules.ValidateSchedules([Interval(WorkKind.Harvest, 14)])?.Message)
-            .Should().Be("A harvest interval schedule runs every 15 seconds or more.");
-        foreach (var kind in new[] { WorkKind.Capture, WorkKind.Discover })
+        (RegistrationRules.ValidateSchedules([Interval(WorkKind.PostFollowUpCapture, 14)])?.Message)
+            .Should().Be("A Post FollowUp Capture interval schedule runs every 15 seconds or more.");
+        foreach (var kind in new[] { WorkKind.Capture, WorkKind.PostPreviewCapture })
             (RegistrationRules.ValidateSchedules([Interval(kind, 15)])?.Message)
                 .Should().Be("An interval schedule runs every 5 minutes or more.", kind.ToString());
-        PipelineConstants.MinIntervalFor(WorkKind.Harvest).Should().Be(TimeSpan.FromSeconds(15));
+        PipelineConstants.MinIntervalFor(WorkKind.PostFollowUpCapture).Should().Be(TimeSpan.FromSeconds(15));
         PipelineConstants.MinIntervalFor(WorkKind.Capture).Should().Be(PipelineConstants.MinInterval);
     }
 
@@ -280,7 +280,7 @@ public sealed class RegistrationRulesTests
     {
         var schedule = new ScheduleDeclaration
         {
-            Kind = WorkKind.Discover, Mode = ScheduleMode.Manual,
+            Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual,
             Stage = new() { BatchSize = batchSize },
         };
 
@@ -288,14 +288,14 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(WorkKind.Discover, nameof(PipelineStageOptions.TitleContains))]
-    [InlineData(WorkKind.Discover, nameof(PipelineStageOptions.PublishedSinceUtc))]
-    [InlineData(WorkKind.Discover, nameof(PipelineStageOptions.Model))]
-    [InlineData(WorkKind.Discover, nameof(PipelineStageOptions.PromptVersion))]
-    [InlineData(WorkKind.Harvest, nameof(PipelineStageOptions.TitleContains))]
-    [InlineData(WorkKind.Harvest, nameof(PipelineStageOptions.PublishedSinceUtc))]
-    [InlineData(WorkKind.Harvest, nameof(PipelineStageOptions.Model))]
-    [InlineData(WorkKind.Harvest, nameof(PipelineStageOptions.PromptVersion))]
+    [InlineData(WorkKind.PostPreviewCapture, nameof(PipelineStageOptions.TitleContains))]
+    [InlineData(WorkKind.PostPreviewCapture, nameof(PipelineStageOptions.PublishedSinceUtc))]
+    [InlineData(WorkKind.PostPreviewCapture, nameof(PipelineStageOptions.Model))]
+    [InlineData(WorkKind.PostPreviewCapture, nameof(PipelineStageOptions.PromptVersion))]
+    [InlineData(WorkKind.PostFollowUpCapture, nameof(PipelineStageOptions.TitleContains))]
+    [InlineData(WorkKind.PostFollowUpCapture, nameof(PipelineStageOptions.PublishedSinceUtc))]
+    [InlineData(WorkKind.PostFollowUpCapture, nameof(PipelineStageOptions.Model))]
+    [InlineData(WorkKind.PostFollowUpCapture, nameof(PipelineStageOptions.PromptVersion))]
     public void ValidateSchedules_ShouldRefuseProcessSettingsOnOtherStages(WorkKind kind, string setting)
     {
         var options = new PipelineStageOptions { BatchSize = 1 };
@@ -311,7 +311,7 @@ public sealed class RegistrationRulesTests
 
         var error = RegistrationRules.ValidateSchedules([schedule], _ => true);
         (error?.Message).Should().Be("These stage settings do not apply to this work kind.");
-        RegistrationRules.ValidateSchedules([schedule with { Kind = WorkKind.Process }], _ => true).Should().BeNull();
+        RegistrationRules.ValidateSchedules([schedule with { Kind = WorkKind.PostContentProcessing }], _ => true).Should().BeNull();
     }
 
     [Theory]
@@ -324,7 +324,7 @@ public sealed class RegistrationRulesTests
     {
         var schedule = new ScheduleDeclaration
         {
-            Kind = WorkKind.Process, Mode = ScheduleMode.Manual,
+            Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
             Stage = new() { BatchSize = 1, Processor = processor, Model = model },
         };
 

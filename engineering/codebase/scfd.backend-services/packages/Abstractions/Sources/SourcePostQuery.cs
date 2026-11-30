@@ -90,13 +90,13 @@ public static class SourcePostFilterKeys
 /// <summary>The orders of the Posts and Processed queries, each newest first.</summary>
 public static class SourcePostSorts
 {
-    /// <summary>The publisher's date, falling back to first harvested. The default.</summary>
+    /// <summary>The publisher's date, falling back to first collected. The default.</summary>
     public const string Posted = "posted";
-    /// <summary>First harvested.</summary>
-    public const string Harvested = "harvested";
+    /// <summary>First collected.</summary>
+    public const string Collected = "collected";
     /// <summary>When the post went gone at the source; live posts follow the gone ones.</summary>
     public const string Deleted = "deleted";
 
     /// <summary>Gets every order.</summary>
-    public static IReadOnlyList<string> All { get; } = [Posted, Harvested, Deleted];
+    public static IReadOnlyList<string> All { get; } = [Posted, Collected, Deleted];
 }

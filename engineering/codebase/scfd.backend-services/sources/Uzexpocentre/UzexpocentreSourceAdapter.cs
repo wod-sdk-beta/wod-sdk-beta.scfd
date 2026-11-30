@@ -37,7 +37,7 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, ISourceConfigura
         ],
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate"], [WorkKind.Discover] = ["enumerate"],
+            [WorkKind.Capture] = ["enumerate"], [WorkKind.PostPreviewCapture] = ["enumerate"],
             [WorkKind.Sweep] = ["enumerate"], [WorkKind.Refresh] = ["detail"],
             [WorkKind.Link] = ["detail"], [WorkKind.Check] = ["check"],
         },

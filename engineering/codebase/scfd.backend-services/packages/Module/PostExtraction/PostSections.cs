@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Names the harvest section a post's text came from, for the <c>{{section}}</c> variable of an <c>extract-listing</c>
+/// <summary>Names the Post FollowUp Capture section a post's text came from, for the <c>{{section}}</c> variable of an <c>extract-listing</c>
 /// prompt: the source adapter's catalog key (<c>apartments-rent</c>, <c>houses-rent</c>, <c>daily-rent</c> for OLX) when the
 /// pipeline's address is one of the catalog's sections, else the pipeline's own name, else none.</summary>
 /// <remarks>The catalog is the adapter's (<see cref="ISourceSectionCatalog"/>), read for the post's source as the Posts query

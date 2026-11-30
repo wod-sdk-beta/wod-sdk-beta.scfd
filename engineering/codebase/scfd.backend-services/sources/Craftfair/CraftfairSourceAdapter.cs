@@ -37,7 +37,7 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, ISourceConfiguratio
         ],
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate", "detail"], [WorkKind.Discover] = ["enumerate", "detail"],
+            [WorkKind.Capture] = ["enumerate", "detail"], [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
             [WorkKind.Sweep] = ["enumerate", "detail"], [WorkKind.Refresh] = ["detail"],
             [WorkKind.Link] = ["detail"], [WorkKind.Check] = ["check"],
         },

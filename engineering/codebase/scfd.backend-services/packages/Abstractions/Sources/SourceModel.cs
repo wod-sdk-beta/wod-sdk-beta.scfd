@@ -33,7 +33,7 @@ public sealed record SourceModel
     /// <summary>Gets the route class the source is read through.</summary>
     public required SourcePosture Posture { get; init; }
 
-    /// <summary>Gets the operator's harvesting switch.</summary>
+    /// <summary>Gets the operator's collecting switch.</summary>
     public required SourcePermission Permission { get; init; }
 
     /// <summary>Gets whether a model may read the source's text at all: <see cref="ModelProcessing"/> is not

@@ -46,7 +46,7 @@ public sealed class OcharoRegistryTests
         registry.Validate();
 
         registry.Groups.Should().HaveCount(125);
-        registry.Groups.SelectMany(group => group.Channels).Count(channel => channel.Mode == "harvest")
+        registry.Groups.SelectMany(group => group.Channels).Count(channel => channel.Mode == "reader")
             .Should().Be(62, "the 6 named readers' channels, the 25 Wave 1 generic channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels");
     }
 
@@ -299,7 +299,7 @@ public sealed class OcharoRegistryTests
 
         routes.Select(route => $"{route.Group.Id}/{route.Channel.Id} {route.Profile.Key} {route.Channel.PipelineUrl}")
             .Should().BeEquivalentTo(Wave1.Select(row => $"{row.Channel} {row.Route} {row.Seed}"));
-        routes.Should().OnlyContain(route => route.Channel.Mode == "harvest" && route.Channel.Setup == "default"
+        routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Setup == "default"
             && route.Channel.Relationship == "owned" && (route.Channel.Note ?? string.Empty).Contains("2026-11-21")
             && route.Profile.Authority == 60 && route.Profile.Cadence == OcharoSourceRegistry.CaptureCadence.Default);
         foreach (var route in routes)
@@ -352,7 +352,7 @@ public sealed class OcharoRegistryTests
     {
         string[] newsrooms = ["uzdaily", "kabar", "yuz", "dunyo", "namangan-today", "tashkent-city"];
         // Glamour Avenue's robots.txt names a sitemap on another host, a shop's. The related channels are not owned, so none
-        // passes the registry check for a harvest channel.
+        // passes the registry check for a reader channel.
         string[] related = ["acdf/bukhara-biennial-programme", "namangan-region/flower-festival-programme", "kfw/astana-edition-publisher"];
         var channels = OcharoSourceRegistry.Current.Groups
             .SelectMany(group => group.Channels.Select(channel => (Group: group.Id, Channel: channel))).ToArray();
@@ -364,7 +364,7 @@ public sealed class OcharoRegistryTests
         leftOut.Should().HaveCountGreaterThan(related.Length + newsrooms.Length);
         // Wave 2 takes the one Telegram channel of the tashkent-city newsroom group; the rest of the group stays out.
         leftOut.Where(row => row.Channel.AdapterKey != TelegramSourceAdapter.AdapterKey).Should()
-            .OnlyContain(row => row.Channel.Mode != "harvest" && row.Channel.AdapterKey == null && row.Channel.Setup == null);
+            .OnlyContain(row => row.Channel.Mode != "reader" && row.Channel.AdapterKey == null && row.Channel.Setup == null);
         channels.Where(row => related.Contains($"{row.Group}/{row.Channel.Id}")).Should()
             .HaveCount(related.Length).And.OnlyContain(row => row.Channel.Relationship == "related");
     }
@@ -408,7 +408,7 @@ public sealed class OcharoRegistryTests
         ("glamour-avenue/official-telegram", "glamour_avenue"),
     ];
 
-    /// <summary>The probes' other four Telegram routes: channels a publisher does not own, which the registry check keeps out of harvest.</summary>
+    /// <summary>The probes' other four Telegram routes: channels a publisher does not own, which the registry check keeps out of reader mode.</summary>
     private static readonly string[] Wave2Related =
     [
         "fergana-region/regional-tourism-updates", "khorezm-region/regional-tourism-updates",
@@ -427,7 +427,7 @@ public sealed class OcharoRegistryTests
 
         routes.Select(route => $"{route.Group.Id}/{route.Channel.Id} {route.Channel.PipelineUrl}").Should()
             .BeEquivalentTo(Wave2.Select(row => $"{row.Channel} https://t.me/s/{row.Username}"));
-        routes.Should().OnlyContain(route => route.Channel.Mode == "harvest" && route.Channel.Method == "harvest"
+        routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Method == "reader"
             && route.Channel.Setup == "default" && route.Channel.Relationship == "owned"
             && (route.Channel.Note ?? string.Empty).Contains("Wave 2, reviewed 2026-11-21: telegram-preview")
             && route.Profile.Family == SourceFamily.Telegram && route.Profile.Authority == 80 && route.Profile.CheckPolicy == "none"
@@ -454,7 +454,7 @@ public sealed class OcharoRegistryTests
             (channels[key].Mode, channels[key].Method, channels[key].AdapterKey, channels[key].Setup, channels[key].Seed)
                 .Should().Be(("manual", "manual-social", (string?)null, (string?)null, (string?)null), key);
         foreach (string key in Wave2Related)
-            channels[key].Relationship.Should().Be("related", "only an owned channel harvests");
+            channels[key].Relationship.Should().Be("related", "only an owned channel collects");
         Wave2.Should().HaveCount(10);
         (Wave2.Length + Wave2Related.Length).Should().Be(14, "the probe ledger routed 14 channels to telegram-preview");
     }
@@ -570,7 +570,7 @@ public sealed class OcharoRegistryTests
         {
             var channel = group.Channels.Single(channel => channel.Setup == "default");
             (channel.Id, channel.Primary, channel.Relationship, channel.Mode, channel.Setup, channel.AdapterKey)
-                .Should().Be(("primary", true, "owned", "harvest", "default", row.Route), group.Id);
+                .Should().Be(("primary", true, "owned", "reader", "default", row.Route), group.Id);
             channel.Note.Should().StartWith($"Wave 5, reviewed 2026-11-21: {row.Route}; ", group.Id);
             channel.PipelineUrl.Should().Be(row.Seed, group.Id);
             switch (row.Route)
@@ -590,7 +590,7 @@ public sealed class OcharoRegistryTests
                     break;
             }
         }
-        OcharoSourceRegistry.Current.Groups.SelectMany(group => group.Channels).Where(channel => channel.Mode == "harvest")
+        OcharoSourceRegistry.Current.Groups.SelectMany(group => group.Channels).Where(channel => channel.Mode == "reader")
             .Select(channel => channel.PipelineUrl).Should().OnlyHaveUniqueItems().And.OnlyContain(seed => seed.StartsWith("https://", StringComparison.Ordinal));
 
         var registry = new FakeRegistrationBroker();
@@ -631,11 +631,11 @@ public sealed class OcharoRegistryTests
     private static OcharoSourceChannel Channel(string id, string adapterKey, string url, string relationship = "owned",
         string setup = "default") => new()
     {
-        Id = id, Url = url, Role = "a synthetic channel", Relationship = relationship, Mode = "harvest", Method = "feed",
+        Id = id, Url = url, Role = "a synthetic channel", Relationship = relationship, Mode = "reader", Method = "feed",
         Plan = "Read the synthetic channel.", AdapterKey = adapterKey, Setup = setup,
     };
 
-    /// <summary>A registry of one synthetic publisher: its reference home page and the given harvest channels.</summary>
+    /// <summary>A registry of one synthetic publisher: its reference home page and the given reader channels.</summary>
     private static OcharoSourceRegistry Registry(params OcharoSourceChannel[] channels) => new()
     {
         Format = "ocharo.event-sources.v1", ReviewedOn = new DateOnly(2026, 11, 21),

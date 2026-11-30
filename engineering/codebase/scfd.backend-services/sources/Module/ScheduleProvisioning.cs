@@ -13,7 +13,7 @@ internal static class ScheduleProvisioning
         if (pipeline.AutoOff is not null)
             return null;
 
-        bool staged = pipeline.Schedules.Any(row => row.Kind is WorkKind.Discover or WorkKind.Harvest
+        bool staged = pipeline.Schedules.Any(row => row.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             && row.Enabled && row.Mode != ScheduleMode.Manual && row.Stage?.Disabled is not true);
         var missing = defaults.Where(row => row.Enabled && (!staged || row.Kind != WorkKind.Capture))
             .ToDictionary(row => row.Kind);

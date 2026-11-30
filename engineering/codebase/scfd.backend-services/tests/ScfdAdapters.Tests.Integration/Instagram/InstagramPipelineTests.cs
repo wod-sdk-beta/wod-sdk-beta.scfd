@@ -285,7 +285,7 @@ public sealed class InstagramPipelineTests
         await using var fixture = await Fixture.CreateAsync();
 
         var runs = fixture.Services.GetRequiredService<IRunBroker>();
-        var started = Value(await runs.StartAsync(fixture.PipelineId, WorkKind.Discover));
+        var started = Value(await runs.StartAsync(fixture.PipelineId, WorkKind.PostPreviewCapture));
         var refused = Value(await runs.GetAsync(started.Id));
 
         refused.Status.Should().Be(RunStatus.Failed);

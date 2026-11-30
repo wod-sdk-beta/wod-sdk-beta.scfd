@@ -18,7 +18,7 @@ public sealed class SourceCatalogTests
     public void OcharoCatalog_ShouldListTheCollectibleGroupsOnly_UnderOcharoKeys()
     {
         var registry = OcharoSourceRegistry.Current;
-        var collectible = registry.Groups.Where(group => group.Channels.Any(channel => channel.Mode is "harvest" or "provider")).ToArray();
+        var collectible = registry.Groups.Where(group => group.Channels.Any(channel => channel.Mode is "reader" or "provider")).ToArray();
 
         var entries = Ocharo().Entries();
 

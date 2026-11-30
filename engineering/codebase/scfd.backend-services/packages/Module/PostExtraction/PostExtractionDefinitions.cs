@@ -30,7 +30,7 @@ public static class PostExtractionDefinitions
     ];
 
     /// <summary>The variables only an <c>extract-listing</c> prompt may use: the post's own listing <c>attributes</c> (OLX's
-    /// <c>label: value</c> lines, empty for other sources), its harvest <c>section</c> and the <c>seller</c> category
+    /// <c>label: value</c> lines, empty for other sources), its Post FollowUp Capture <c>section</c> and the <c>seller</c> category
     /// (<c>business</c> · <c>private</c> · <c>unknown</c>, empty for other sources).</summary>
     public static IReadOnlyList<string> ListingVariables { get; } = ["attributes", "section", "seller"];
 

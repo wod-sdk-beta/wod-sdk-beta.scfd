@@ -16,7 +16,7 @@ namespace Scfd.Tests.Integration.Engine;
 public sealed class RunTriggerTests
 {
     [Fact]
-    public async Task Runs_ShouldRecordManual_ForHarvestNow_AndSchedule_ForTheScheduler()
+    public async Task Runs_ShouldRecordManual_ForCollectNow_AndSchedule_ForTheScheduler()
     {
         await using var host = await EngineHost.StartAsync(services => services.AddScfdSources());
         var registration = await host.RegisterAsync(schedules:
@@ -31,10 +31,10 @@ public sealed class RunTriggerTests
         var first = EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Single();
 
         scheduled.Trigger.Should().Be(RunTrigger.Schedule);
-        first.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
+        first.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
         first.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Schedule);
 
-        // The scheduler's slot holds the current second; a harvest now a second later takes a slot of its own.
+        // The scheduler's slot holds the current second; a Post FollowUp Capture now a second later takes a slot of its own.
         EngineHost.Data(await runs.CancelAsync(scheduled.Id));
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var manual = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
@@ -44,7 +44,7 @@ public sealed class RunTriggerTests
         manual.Trigger.Should().Be(RunTrigger.Manual);
         EngineHost.Data(await runs.GetAsync(manual.Id)).Trigger.Should().Be(RunTrigger.Manual);
         EngineHost.Data(await runs.GetAsync(scheduled.Id)).Trigger.Should().Be(RunTrigger.Schedule);
-        second.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == manual.Id && last.Trigger == RunTrigger.Manual);
+        second.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == manual.Id && last.Trigger == RunTrigger.Manual);
         second.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Manual);
     }
 

@@ -43,7 +43,7 @@ public sealed class InstagramSourceConfigurationTests
         resolved.PageSize.Should().Be(50);
         resolved.MaxPages.Should().Be(100);
         var processing = new PipelineLimits { MaxItems = 7 };
-        adapter.ResolveRunLimits(Source(), processing, WorkKind.Process).Should().Be(processing);
+        adapter.ResolveRunLimits(Source(), processing, WorkKind.PostContentProcessing).Should().Be(processing);
     }
 
     [Theory]

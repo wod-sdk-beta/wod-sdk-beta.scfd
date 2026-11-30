@@ -63,7 +63,7 @@ public sealed class ScfdEngine(
               AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
               AND (s.kind<>'capture' OR NOT EXISTS (
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
-                    AND staged.kind IN ('discover','harvest') AND staged.enabled AND staged.mode<>'manual'
+                    AND staged.kind IN ('post_preview_capture','post_follow_up_capture') AND staged.enabled AND staged.mode<>'manual'
                     AND staged.stage_options->>'disabled' IS DISTINCT FROM 'true'))
               AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
@@ -97,7 +97,7 @@ public sealed class ScfdEngine(
             }
             catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
             {
-                logger.LogWarning(error, "Disabling invalid Harvest schedule {ScheduleId}", id);
+                logger.LogWarning(error, "Disabling invalid Post FollowUp Capture schedule {ScheduleId}", id);
                 await EngineSql.ExecuteAsync(connection, transaction,
                     "UPDATE scfd.schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
                 continue;
@@ -145,7 +145,7 @@ public sealed class ScfdEngine(
         lifetime.CancelAfter(options.Value.LeaseDuration - TimeSpan.FromSeconds(5));
         var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
 
-        if (claim.Frozen.Kind == WorkKind.Process)
+        if (claim.Frozen.Kind == WorkKind.PostContentProcessing)
         {
             await ProcessSavedCaptureAsync(claim, trace, lifetime.Token, cancellationToken);
             return;
@@ -186,7 +186,7 @@ public sealed class ScfdEngine(
 
             if (result.Outcome == FetchOutcome.Ok && result.Captures.Count > 0)
             {
-                var captures = claim.Frozen.Kind == WorkKind.Discover ? result.Captures
+                var captures = claim.Frozen.Kind == WorkKind.PostPreviewCapture ? result.Captures
                     : result.Captures.Take(claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems).ToArray();
                 await trace.RunAsync("normalize-capture", async () =>
                 {
@@ -208,7 +208,7 @@ public sealed class ScfdEngine(
                     return readings.Count;
                 }, count => new(Input: captures.Count, Output: count));
             }
-            if (claim.Frozen.Kind == WorkKind.Harvest && result.Outcome == FetchOutcome.Ok && readings.Count == 0)
+            if (claim.Frozen.Kind == WorkKind.PostFollowUpCapture && result.Outcome == FetchOutcome.Ok && readings.Count == 0)
                 result = result with { Outcome = FetchOutcome.UnexpectedContent, Message = "The listing did not yield a capture." };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -221,7 +221,7 @@ public sealed class ScfdEngine(
         }
         catch (Exception error)
         {
-            logger.LogError(error, "Harvest step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
+            logger.LogError(error, "SCFD step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
             result = new StepResult { Outcome = FetchOutcome.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
 
@@ -269,9 +269,9 @@ public sealed class ScfdEngine(
     {
         string? operation = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone ? claim.Frozen.Kind switch
         {
-            WorkKind.Discover => "save-discoveries",
-            WorkKind.Harvest => "save-capture",
-            WorkKind.Process => processingOutput is not null ? "save-result" : null,
+            WorkKind.PostPreviewCapture => "save-discoveries",
+            WorkKind.PostFollowUpCapture => "save-capture",
+            WorkKind.PostContentProcessing => processingOutput is not null ? "save-result" : null,
             _ => readings.Count > 0 ? "save-capture" : null,
         } : null;
         int? index = operation is null ? null : await trace.BeginAsync(operation);
@@ -291,7 +291,7 @@ public sealed class ScfdEngine(
 
     /// <summary>Claims one due item from a pool, or returns null when no lane of that pool can currently work.</summary>
     /// <remarks>The shared pool holds the runs that fetch one item at a time, and keeps one running item per host lane across
-    /// them. The parallel pool holds the runs whose harvest stage sets <c>parallel</c> above 1, and lets such a run hold as many
+    /// them. The parallel pool holds the runs whose Post FollowUp Capture stage sets <c>parallel</c> above 1, and lets such a run hold as many
     /// running items as it states, on one host lane. Both pools skip locked rows and keep the host and lane pauses. An
     /// operator-paused source holds its runs that have not started, while a run that already started finishes its work.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPool pool, CancellationToken ct)
@@ -327,7 +327,7 @@ public sealed class ScfdEngine(
               AND (s.state='active' OR (s.state='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.SourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
-              AND (r.kind='process' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
+              AND (r.kind='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
               AND (w.plan_ref->'requirements'->>'queueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
@@ -414,7 +414,7 @@ public sealed class ScfdEngine(
             await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
                 "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", claim.Item.RunId));
             int used = (int)(await count.ExecuteScalarAsync(ct))!;
-            int remaining = claim.Frozen.Kind == WorkKind.Discover ? readings.Count
+            int remaining = claim.Frozen.Kind == WorkKind.PostPreviewCapture ? readings.Count
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
             {
@@ -445,7 +445,7 @@ public sealed class ScfdEngine(
             {
                 if (result.Captures.Count > 0 && !savedKeys.Contains(observation.ExternalKey))
                     continue;
-                if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.Harvest))
+                if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.PostFollowUpCapture))
                     continue;
 
                 Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContainerId, claim.Item.SourceId,
@@ -457,17 +457,17 @@ public sealed class ScfdEngine(
 
         int discovered = 0;
         int savedResults = 0;
-        if (claim.Frozen.Kind == WorkKind.Harvest && limit is null)
+        if (claim.Frozen.Kind == WorkKind.PostFollowUpCapture && limit is null)
             await DiscoveryStore.CompleteDetailAsync(connection, transaction, claim.Item, result.Outcome, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
 
-        if (claim.Frozen.Kind == WorkKind.Process)
+        if (claim.Frozen.Kind == WorkKind.PostContentProcessing)
         {
             savedResults = await ProcessingStore.CompleteAsync(connection, transaction, claim.Frozen, claim.Item, processingOutput, now, ct, retryProcessing);
             if (processingOutput is not null && savedResults > 0)
                 captured++;
         }
-        else if (claim.Frozen.Kind == WorkKind.Discover && limit is null && result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone)
+        else if (claim.Frozen.Kind == WorkKind.PostPreviewCapture && limit is null && result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone)
         {
             var (found, pageLimit) = await DiscoveryStore.CompleteCatalogAsync(connection, transaction, claim.Frozen,
                 claim.Item, result.Next, now, ct);
@@ -477,7 +477,7 @@ public sealed class ScfdEngine(
                     "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId));
         }
-        else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.Harvest)
+        else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.PostFollowUpCapture)
         {
             int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
                 + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
@@ -520,7 +520,7 @@ public sealed class ScfdEngine(
         bool gatedByExistingCooldown = rateLimitedCapture && result.Usage.Requests == 0 && result.RetryAfter is not null;
         if (refused && !gatedByExistingCooldown)
             await BackoffAsync(connection, transaction, claim, result, now, ct);
-        else if (ok && claim.Frozen.Kind != WorkKind.Process)
+        else if (ok && claim.Frozen.Kind != WorkKind.PostContentProcessing)
             await ClearBackoffAsync(connection, transaction, claim, now, ct);
         DateTimeOffset? resumeAt = rateLimitedCapture && limit is null
             ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
@@ -531,12 +531,12 @@ public sealed class ScfdEngine(
         {
             var measurement = claim.Frozen.Kind switch
             {
-                WorkKind.Discover => new StepOperationResult(Input: result.Next.Count, Output: discovered),
-                WorkKind.Process => new StepOperationResult(Input: 1, Output: savedResults),
+                WorkKind.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered),
+                WorkKind.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
                 _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
                     Message: result.Outcome is FetchOutcome.Gone ? "Marked the detail as gone." : null),
             };
-            trace.End(index, withinLimits || claim.Frozen.Kind == WorkKind.Process
+            trace.End(index, withinLimits || claim.Frozen.Kind == WorkKind.PostContentProcessing
                 ? measurement : new("skipped", Message: "The run reached its limit before saving."));
         }
         await EngineSql.ExecuteAsync(connection, transaction,
@@ -561,7 +561,7 @@ public sealed class ScfdEngine(
             ("outcome", SnakeCaseEnum<FetchOutcome>.ToText(result.Outcome)), ("deferred", deferred), ("resume", resumeAt),
             ("message", result.Message), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", httpStatus is { } status ? (short)status : null),
-            ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Kind != WorkKind.Process),
+            ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Kind != WorkKind.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
             ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.Usage.Requests, int.MaxValue))),
             ("bytes", result.Usage.Bytes), ("cost", result.Usage.EstimatedUsd), ("complete", result.EnumerationComplete && limit is null), ("ok", ok));
@@ -651,7 +651,7 @@ public sealed class ScfdEngine(
         await reader.ReadAsync(ct);
         PipelineLimits limits = claim.Frozen.Pipeline.Limits;
 
-        if (claim.Frozen.Kind is not (WorkKind.Discover or WorkKind.Process)
+        if (claim.Frozen.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostContentProcessing)
             && reader.GetInt32(0) >= (limits.MaxItems ?? options.Value.MaxItems))
             return RunReason.ItemLimit;
         if (reader.GetInt32(1) >= (limits.MaxRequests ?? options.Value.MaxRequests))

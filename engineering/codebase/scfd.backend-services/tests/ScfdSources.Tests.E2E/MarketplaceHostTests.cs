@@ -162,16 +162,16 @@ public sealed class MarketplaceHostTests
         var stages = await Data(await admin.GetAsync(stagesUrl));
 
         stages.EnumerateArray().Select(stage => stage.GetProperty("kind").GetString()).Should()
-            .Equal("discover", "harvest", "process");
-        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "harvest", mode = "manual", enabled = false,
+            .Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
+        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "postFollowUpCapture", mode = "manual", enabled = false,
             stage = new { batchSize = 1 } }))).GetBoolean().Should().BeTrue();
 
-        await RunAsync(admin, host.Services, pipelineId.ToString(), "discover");
+        await RunAsync(admin, host.Services, pipelineId.ToString(), "postPreviewCapture");
         var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?state=pending"));
 
         discoveries.EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
 
-        await RunAsync(admin, host.Services, pipelineId.ToString(), "harvest");
+        await RunAsync(admin, host.Services, pipelineId.ToString(), "postFollowUpCapture");
         using HttpClient haven = host.GetTestClient();
         haven.DefaultRequestHeaders.Add("X-Api-Key", setup.GetProperty("consumerKey").GetProperty("secret").GetString()!);
         var page = await PullAsync(haven, $"/api/subscriptions/{subscriptionId}/events?limit=50", expected: 1);
@@ -218,7 +218,7 @@ public sealed class MarketplaceHostTests
         link.GetProperty("sourceFields").GetProperty("fields").GetProperty("priceText").GetString().Should().Be("450.00 USD");
 
         string pipelineId = search.GetProperty("pipelineId").GetString()!;
-        var processing = await RunAsync(client, host.Services, pipelineId, "process");
+        var processing = await RunAsync(client, host.Services, pipelineId, "postContentProcessing");
 
         processing.GetProperty("captured").GetInt32().Should().Be(1);
         processing.GetProperty("requests").GetInt32().Should().Be(0);
@@ -227,7 +227,7 @@ public sealed class MarketplaceHostTests
 
         attempts.EnumerateArray().Single().GetProperty("target").GetString().Should().Be("https://joymee.uz/announcements/1842");
 
-        var replay = await RunAsync(client, host.Services, pipelineId, "process");
+        var replay = await RunAsync(client, host.Services, pipelineId, "postContentProcessing");
 
         replay.GetProperty("completionReason").GetString().Should().Be("noItems");
     }

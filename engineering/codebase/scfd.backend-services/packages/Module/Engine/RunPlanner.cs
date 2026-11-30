@@ -47,7 +47,7 @@ internal static class RunPlanner
 
         if (stage?.Disabled is true)
             return Result<Guid>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
-        if (kind == WorkKind.Process
+        if (kind == WorkKind.PostContentProcessing
             && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct,
                 automatic: scheduleId is not null) is { } processingError)
             return Result<Guid>.Fail(processingError);
@@ -67,20 +67,20 @@ internal static class RunPlanner
             return Result<Guid>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         var steps = StageSteps(descriptor, kind);
-        if (kind == WorkKind.Process)
+        if (kind == WorkKind.PostContentProcessing)
             descriptor = descriptor with { Steps = [.. descriptor.Steps, new StepDescriptor { Key = ProcessingStore.Step, Role = StepRole.Extract }] };
-        var catalog = kind == WorkKind.Discover ? DiscoverySection(adapter, source, pipeline.Scope) : null;
-        bool available = steps.Count > 0 && (kind != WorkKind.Discover || catalog is not null);
+        var catalog = kind == WorkKind.PostPreviewCapture ? DiscoverySection(adapter, source, pipeline.Scope) : null;
+        bool available = steps.Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
 
-        // A scheduled harvest slot with nothing due queues no run, so a 15 s cadence does not fill a pipeline's run lists with
-        // no_items runs; the scheduler passes the slot without stamping it. A harvest that fails at queue time still records its
-        // failure, and a manual harvest still records no_items.
-        if (kind == WorkKind.Harvest && scheduleId is not null && available
+        // A scheduled Post FollowUp Capture slot with nothing due queues no run, so a 15 s cadence does not fill a pipeline's run lists with
+        // no_items runs; the scheduler passes the slot without stamping it. A Post FollowUp Capture that fails at queue time still records its
+        // failure, and a manual Post FollowUp Capture still records no_items.
+        if (kind == WorkKind.PostFollowUpCapture && scheduleId is not null && available
             && !await DiscoveryStore.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to harvest."));
+            return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
 
         string? initialTarget = null;
-        if (available && kind is not (WorkKind.Check or WorkKind.Refresh or WorkKind.Harvest or WorkKind.Process))
+        if (available && kind is not (WorkKind.Check or WorkKind.Refresh or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing))
         {
             initialTarget = catalog?.Url ?? pipeline.Scope.Url
                 ?? descriptor.SourceUrl ?? $"https://{source.Handle}/{(steps[0] == "enumerate" ? "sitemap.xml" : "")}";
@@ -101,13 +101,13 @@ internal static class RunPlanner
             }
         }
         // A full or new walk ends at the catalog's end, a page with nothing new, or its byte and time budgets, so the pipeline's
-        // request budget does not cut it; a harvest run's requests follow its batch, so the pipeline's request budget does not bind
+        // request budget does not cut it; a Post FollowUp Capture run's requests follow its batch, so the pipeline's request budget does not bind
         // it either. The engine's own request default still bounds both.
         bool wholeWalk = stage?.Walk is DiscoveryWalk.Full or DiscoveryWalk.New;
         var limits = kind switch
         {
-            WorkKind.Discover => pipeline.Limits with { MaxPages = null, MaxRequests = wholeWalk ? null : pipeline.Limits.MaxRequests },
-            WorkKind.Harvest => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
+            WorkKind.PostPreviewCapture => pipeline.Limits with { MaxPages = null, MaxRequests = wholeWalk ? null : pipeline.Limits.MaxRequests },
+            WorkKind.PostFollowUpCapture => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
             _ => pipeline.Limits,
         };
         if (adapter is ISourceRunLimitsResolver resolver)
@@ -119,7 +119,7 @@ internal static class RunPlanner
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
             Kind = kind, Stage = stage,
-            CatalogEntry = kind == WorkKind.Discover && initialTarget is not null ? DiscoveryStore.Address(initialTarget) : null,
+            CatalogEntry = kind == WorkKind.PostPreviewCapture && initialTarget is not null ? DiscoveryStore.Address(initialTarget) : null,
         };
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await EngineSql.ExecuteAsync(connection, transaction,
@@ -135,7 +135,7 @@ internal static class RunPlanner
             ("slot", scheduledFor ?? now), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
             ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
             ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
-            ("message", available ? null : kind == WorkKind.Discover && catalog is null
+            ("message", available ? null : kind == WorkKind.PostPreviewCapture && catalog is null
                 ? "This pipeline has no published discovery catalog." : "No registered adapter offers this work kind."));
         if (outcome is not null)
         {
@@ -153,16 +153,16 @@ internal static class RunPlanner
         if (!available)
             return Result<Guid>.Ok(runId);
 
-        if (kind == WorkKind.Discover)
+        if (kind == WorkKind.PostPreviewCapture)
         {
             await DiscoveryStore.SeedCatalogAsync(connection, transaction, frozen, runId, steps[0], frozen.CatalogEntry!,
                 restart: wholeWalk, now, ct);
         }
-        else if (kind == WorkKind.Harvest)
+        else if (kind == WorkKind.PostFollowUpCapture)
         {
             await DiscoveryStore.SeedDetailsAsync(connection, transaction, frozen, runId, steps[0], now, ct);
         }
-        else if (kind == WorkKind.Process)
+        else if (kind == WorkKind.PostContentProcessing)
         {
             await ProcessingStore.SeedAsync(connection, transaction, frozen, runId, now, ct);
         }
@@ -210,20 +210,20 @@ internal static class RunPlanner
     internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkKind kind) =>
         pipeline.Schedules.FirstOrDefault(row => row.Kind == kind)?.Stage ?? kind switch
         {
-            WorkKind.Discover => new PipelineStageOptions { BatchSize = pipeline.Limits.MaxPages ?? 10 },
-            WorkKind.Harvest => new PipelineStageOptions { BatchSize = Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxHarvestBatch) },
-            WorkKind.Process => new PipelineStageOptions { BatchSize = 50 },
+            WorkKind.PostPreviewCapture => new PipelineStageOptions { BatchSize = pipeline.Limits.MaxPages ?? 10 },
+            WorkKind.PostFollowUpCapture => new PipelineStageOptions { BatchSize = Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) },
+            WorkKind.PostContentProcessing => new PipelineStageOptions { BatchSize = 50 },
             _ => null,
         };
 
     internal static IReadOnlyList<string> StageSteps(AdapterDescriptor descriptor, WorkKind kind) => kind switch
     {
-        WorkKind.Discover => (descriptor.Plans.GetValueOrDefault(WorkKind.Discover)
+        WorkKind.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkKind.PostPreviewCapture)
             ?? descriptor.Plans.GetValueOrDefault(WorkKind.Capture) ?? [])
             .Where(key => descriptor.Steps.Any(step => step.Key == key && step.Role == StepRole.Enumerate)).ToArray(),
-        WorkKind.Harvest => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.Optional)
+        WorkKind.PostFollowUpCapture => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.Optional)
             .Select(step => step.Key).Take(1).ToArray(),
-        WorkKind.Process => [ProcessingStore.Step],
+        WorkKind.PostContentProcessing => [ProcessingStore.Step],
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
     };
 
@@ -267,7 +267,7 @@ internal static class RunPlanner
         var sourceAddress = SourceAddress.Resolve(frozen.Source, frozen.Adapter);
 
         if (step is null || sourceAddress is null
-            || (frozen.Kind != WorkKind.Process && !InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter)))
+            || (frozen.Kind != WorkKind.PostContentProcessing && !InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter)))
             return EnqueueResult.Skipped;
 
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
@@ -275,7 +275,7 @@ internal static class RunPlanner
         if (step.Optional && change?.Enabled != true)
             return EnqueueResult.Skipped;
 
-        string address = frozen.Kind == WorkKind.Process ? target.Target : DiscoveryStore.Address(target.Target);
+        string address = frozen.Kind == WorkKind.PostContentProcessing ? target.Target : DiscoveryStore.Address(target.Target);
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {
@@ -293,11 +293,11 @@ internal static class RunPlanner
                 return EnqueueResult.PageLimit;
         }
         StepCapabilityPolicy? policy = frozen.Source.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
-        string lane = frozen.Kind == WorkKind.Process ? ProcessingStore.Step
+        string lane = frozen.Kind == WorkKind.PostContentProcessing ? ProcessingStore.Step
             : change?.Lane ?? policy?.Lane ?? frozen.Source.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
-        // A discover or harvest stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
+        // A Post Preview Capture or Post FollowUp Capture stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
         // so work already queued keeps the pacing it was queued with.
-        StepRequirements requirements = frozen.Kind is WorkKind.Discover or WorkKind.Harvest
+        StepRequirements requirements = frozen.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             && frozen.Stage is { } tuned && (tuned.GapMs is not null || tuned.Parallel > 1)
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
             : step.Requires;
@@ -324,7 +324,7 @@ internal static class RunPlanner
 
     /// <summary>Names the steps whose pages count against <see cref="PipelineLimits.MaxPages"/>.</summary>
     /// <remarks>A run whose plan reads listings counts its listing pages and the detail pages they admit alike, so the
-    /// limit bounds every page it reads. Any other run, such as a refresh or a staged harvest of saved listings, counts
+    /// limit bounds every page it reads. Any other run, such as a refresh or a staged Post FollowUp Capture of saved listings, counts
     /// listing pages only.</remarks>
     internal static string[] PageSteps(FrozenRun frozen)
     {

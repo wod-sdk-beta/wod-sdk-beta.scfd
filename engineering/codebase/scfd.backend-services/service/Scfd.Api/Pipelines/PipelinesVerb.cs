@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -17,48 +18,48 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace Scfd.Api.Pipelines;
 
 /// <summary>Answers <c>pipelines</c>: sets a host's reading pace, queues one pipeline run, sets one schedule's interval, sets
-/// how many failed runs in a row turn a pipeline's harvesting schedules off and reads a pipeline's state from the deployed
+/// how many failed runs in a row turn a pipeline's collecting schedules off and reads a pipeline's state from the deployed
 /// host, so a platform job does each with no operator token — the verb forms of
 /// <c>PUT api/sources/{id}/reading</c>, <c>POST api/runs</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>
 /// and <c>GET api/pipelines/{id}</c>.</summary>
 /// <remarks>
-///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|discover|harvest]</c> queues one run (capture by
+///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]</c> queues one run (capture by
 ///     default) and is refused while the pipeline has a queued or running run of that kind; the last stdout line is
-///     <c>{"pipelineId","runId","kind","status"}</c>; <c>discover</c> and <c>harvest</c> are the pair that walks a whole
+///     <c>{"pipelineId","runId","kind","status"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
 ///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error
 ///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt; [--tenant &lt;slug&gt;]</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
 ///     <c>sources processing</c> names it, and the last line is <c>{"sourceId","host","minDelayMs"}</c>
-///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|discover|harvest --every &lt;duration&gt; [--off]
+///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture --every &lt;duration&gt; [--off]
 ///     [--walk full|new|resume] [--batch &lt;1-500&gt;] [--gap-ms &lt;0-60000|host&gt;] [--parallel &lt;1-16&gt;]</c>
 ///     makes the schedule of that kind an interval schedule (<c>15m</c>, <c>1h</c>, <c>2h30m</c> or <c>01:00:00</c>, at least
-///     five minutes, and for <c>harvest</c> at least 15 seconds, <c>15s</c>), disabled with <c>--off</c>; every other schedule,
+///     five minutes, and for <c>post_follow_up_capture</c> at least 15 seconds, <c>15s</c>), disabled with <c>--off</c>; every other schedule,
 ///     the name, the scope and the limits stay as stored, and a pipeline with no schedule of that kind gets one; the last line is
 ///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","enabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
 ///     was off (or manual, or stage-disabled) clears a pipeline's automatic turn-off and starts its failed-run count again, and the
 ///     report line says so; the stage flags tune a stage row, and an omitted flag keeps the stored value:
-///       <c>--walk</c> (discover only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
+///       <c>--walk</c> (Post Preview Capture only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
 ///       page saves nothing new (<c>new</c>) or resumes at the cursor (<c>resume</c>, the default);
-///       <c>--batch</c> (harvest only) is the items a run takes, and <c>--parallel</c> (harvest only) how many it fetches at
+///       <c>--batch</c> (Post FollowUp Capture only) is the items a run takes, and <c>--parallel</c> (Post FollowUp Capture only) how many it fetches at
 ///       once;
-///       <c>--gap-ms</c> (discover and harvest) is the gap between the starts of the stage's own requests to its host, which
+///       <c>--gap-ms</c> (Post Preview Capture and Post FollowUp Capture) is the gap between the starts of the stage's own requests to its host, which
 ///       replaces the host's pace for them, and <c>host</c> clears it;
 ///       a flag on another kind, a repeated flag or a non-number is a usage error, and a value out of range is refused with
-///       nothing saved; each stage row (discover, harvest, process) prints a <c>stage</c> object
+///       nothing saved; each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a <c>stage</c> object
 ///       <c>{"batch","walk","gapMs","parallel","disabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
 ///       values, in this form and in <c>show</c>; the verb runs as the host's operator, which may set the gap and the parallel
 ///       fetches
 ///   - <c>pipelines auto-off --pipeline &lt;id&gt; --after &lt;0-1000|default&gt;</c> sets how many capture, check, refresh,
-///     discover or harvest runs in a row may fail before the pipeline's schedules of those kinds turn themselves off (a
+///     Post Preview Capture or Post FollowUp Capture runs in a row may fail before the pipeline's schedules of those kinds turn themselves off (a
 ///     pipeline's own value wins over <c>Scfd:Worker:AutoOffAfter</c>, 10 by default; <c>0</c> never turns it off;
 ///     <c>default</c> returns to the host's); it writes only that value, never turns a row on or off and never starts the
 ///     count again; the last line is <c>{"pipelineId","autoOff":{"after","fromDefault","failures","off"}}</c>
-///   - a <c>discover</c> or <c>harvest</c> row is a stage row: it is saved through <see cref="PipelineStages.SaveAsync"/>, as
+///   - a <c>post_preview_capture</c> or <c>post_follow_up_capture</c> row is a stage row: it is saved through <see cref="PipelineStages.SaveAsync"/>, as
 ///     <c>PUT api/pipelines/{id}/stages</c> saves it, with the stage's stored settings (or the defaults a run would use);
 ///     enabling one while the pipeline has an enabled capture schedule is refused and names the
 ///     <c>pipelines schedule --kind capture --every &lt;d&gt; --off</c> that comes first
 ///   - <c>pipelines show --pipeline &lt;id&gt; [--runs &lt;n&gt;]</c> writes nothing; the last line carries the pipeline's name,
-///     state, limits and schedules (the discover and harvest stage rows among them), its <c>autoOff</c>
+///     state, limits and schedules (the Post Preview Capture and Post FollowUp Capture stage rows among them), its <c>autoOff</c>
 ///     (<c>{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reason"}}</c>) and its newest <c>n</c>
 ///     runs (5 by default, 0–20), with counters only: no post text and no URL; each run row carries <c>bytes</c>, the metered wire
 ///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
@@ -78,9 +79,9 @@ public static partial class PipelinesVerb
     private const int ActiveRunScan = 200;
 
     private const string Usage = """
-        Usage: pipelines run --pipeline <id> [--kind <capture|check|refresh|discover|harvest>]
+        Usage: pipelines run --pipeline <id> [--kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>]
                pipelines pace --source <id|family/handle> --ms <1000-60000> [--tenant <slug>]
-               pipelines schedule --pipeline <id> --kind <capture|check|refresh|discover|harvest> --every <15s|15m|1h|2h30m|01:00:00> [--off]
+               pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture> --every <15s|15m|1h|2h30m|01:00:00> [--off]
                    [--walk <full|new|resume>] [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]
                pipelines auto-off --pipeline <id> --after <0-1000|default>
                pipelines show --pipeline <id> [--runs <0-20>]
@@ -170,18 +171,18 @@ public static partial class PipelinesVerb
         var every = request.Every!.Value;
 
         if (every < PipelineConstants.MinIntervalFor(kind))
-            throw new Refusal(kind == WorkKind.Harvest
-                ? $"--every must be at least {PipelineConstants.MinHarvestInterval.TotalSeconds:0} seconds."
+            throw new Refusal(kind == WorkKind.PostFollowUpCapture
+                ? $"--every must be at least {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds."
                 : $"--every must be at least {PipelineConstants.MinInterval.TotalMinutes:0} minutes.");
 
         var pipeline = Value(await registry.GetPipelineAsync(pipelineId, ct));
-        var saved = kind is WorkKind.Discover or WorkKind.Harvest
+        var saved = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             ? await SaveStageAsync(registry, stages, pipeline, kind, every, request, ct)
             : await SaveScheduleAsync(registry, pipeline, kind, every, request.Off, ct);
         string cleared = pipeline.AutoOff is not null && saved.AutoOff is null
             ? "; the automatic turn-off is cleared and its failed-run count starts again" : "";
         string tuning = saved.Schedules.FirstOrDefault(schedule => schedule.Kind == kind) is { Stage: { } stage }
-            && kind is WorkKind.Discover or WorkKind.Harvest ? ", " + Settings(kind, stage) : "";
+            && kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture ? ", " + Settings(kind, stage) : "";
         await error.WriteLineAsync($"{Snake(kind)} of pipeline {pipelineId:D} runs every {Duration(every)}{(request.Off ? ", off" : "")}{tuning}{cleared}");
 
         return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Kind).Select(Describe).ToArray() };
@@ -204,15 +205,15 @@ public static partial class PipelinesVerb
             new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules }, ct));
     }
 
-    /// <summary>Sets a discover or harvest stage row as <c>PUT api/pipelines/{id}/stages</c> does, so no other row is touched.</summary>
+    /// <summary>Sets a Post Preview Capture or Post FollowUp Capture stage row as <c>PUT api/pipelines/{id}/stages</c> does, so no other row is touched.</summary>
     private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
         WorkKind kind, TimeSpan every, Request request, CancellationToken ct)
     {
         bool off = request.Off;
 
         if (!off && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { Enabled: true, Mode: not ScheduleMode.Manual })
-            throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the discover and "
-                + $"harvest stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --every <d> --off` first.");
+            throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
+                + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --every <d> --off` first.");
 
         var source = Value(await registry.GetSourceAsync(pipeline.SourceId, ct));
         var stored = pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
@@ -232,19 +233,19 @@ public static partial class PipelinesVerb
         return Value(await registry.GetPipelineAsync(pipeline.Id, ct));
     }
 
-    /// <summary>Gives a stage with no stored row the batch a run of it would use: the pipeline's page limit for discover, its item
-    /// limit for harvest, at most the harvest batch's own limit.</summary>
+    /// <summary>Gives a stage with no stored row the batch a run of it would use: the pipeline's page limit for Post Preview Capture, its item
+    /// limit for Post FollowUp Capture, at most the Post FollowUp Capture batch's own limit.</summary>
     private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkKind kind) => new()
     {
-        BatchSize = kind == WorkKind.Harvest
-            ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxHarvestBatch) : pipeline.Limits.MaxPages ?? 10,
+        BatchSize = kind == WorkKind.PostFollowUpCapture
+            ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) : pipeline.Limits.MaxPages ?? 10,
     };
 
-    /// <summary>Spells a stage's tuning for the report line: the walk and gap of a discover row, the batch, gap and parallel fetches of a harvest row.</summary>
+    /// <summary>Spells a stage's tuning for the report line: the walk and gap of a Post Preview Capture row, the batch, gap and parallel fetches of a Post FollowUp Capture row.</summary>
     private static string Settings(WorkKind kind, PipelineStageOptions stage)
     {
         string gap = stage.GapMs is { } ms ? $"{ms} ms" : "host pace";
-        return kind == WorkKind.Discover
+        return kind == WorkKind.PostPreviewCapture
             ? $"walk {Snake(stage.Walk ?? DiscoveryWalk.Resume)}, gap {gap}"
             : $"batch {stage.BatchSize}, gap {gap}, parallel {stage.Parallel ?? 1}";
     }
@@ -255,8 +256,8 @@ public static partial class PipelinesVerb
         var state = Value(await autoOff.SetAfterAsync(pipelineId, request.After, ct));
         string origin = state.FromDefault ? " (host default)" : "";
         await error.WriteLineAsync(state.After == 0
-            ? $"pipeline {pipelineId:D} never turns its harvesting schedules off{origin}; {state.Failures} so far"
-            : $"pipeline {pipelineId:D} turns its harvesting schedules off after {state.After} failed runs in a row{origin}; {state.Failures} so far");
+            ? $"pipeline {pipelineId:D} never turns its collecting schedules off{origin}; {state.Failures} so far"
+            : $"pipeline {pipelineId:D} turns its collecting schedules off after {state.After} failed runs in a row{origin}; {state.Failures} so far");
 
         return new { pipelineId, autoOff = DescribeAutoOff(state) };
     }
@@ -341,7 +342,7 @@ public static partial class PipelinesVerb
             runs = kinds.Sum(item => item.Runs), requests = kinds.Sum(item => item.Requests), bytes = kinds.Sum(item => item.Bytes),
             byKind = kinds.Select(item => new
             {
-                kind = Enum.TryParse<WorkKind>(item.Kind, true, out var kind) ? Snake(kind) : item.Kind,
+                kind = SnakeCaseEnum<WorkKind>.TryParse(item.Kind, out var kind) ? Snake(kind) : item.Kind,
                 runs = item.Runs, requests = item.Requests, bytes = item.Bytes,
             }).ToArray(),
         };
@@ -351,7 +352,7 @@ public static partial class PipelinesVerb
     {
         kind = Snake(schedule.Kind), mode = Snake(schedule.Mode), every = schedule.Every is { } every ? Duration(every) : null,
         cron = schedule.Cron, enabled = schedule.Enabled, nextDueAtUtc = schedule.NextDueAtUtc,
-        stage = schedule.Kind is WorkKind.Discover or WorkKind.Harvest or WorkKind.Process ? DescribeStage(schedule.Stage) : null,
+        stage = schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
     };
 
     /// <summary>Reads a stage row's tuning for the report; an unset walk is <c>resume</c>, an unset gap <c>host</c> and unset parallel fetches 1.</summary>
@@ -533,13 +534,13 @@ public static partial class PipelinesVerb
         };
     }
 
-    /// <summary>Reads whether the stage flags given belong to the kind: <c>--walk</c> to discover, <c>--batch</c> and
-    /// <c>--parallel</c> to harvest, <c>--gap-ms</c> to either.</summary>
+    /// <summary>Reads whether the stage flags given belong to the kind: <c>--walk</c> to Post Preview Capture, <c>--batch</c> and
+    /// <c>--parallel</c> to collect, <c>--gap-ms</c> to either.</summary>
     private static bool FlagsFitKind(WorkKind kind, HashSet<string> seen) =>
-        (!seen.Contains("--walk") || kind == WorkKind.Discover)
-        && (!seen.Contains("--batch") || kind == WorkKind.Harvest)
-        && (!seen.Contains("--parallel") || kind == WorkKind.Harvest)
-        && (!seen.Contains("--gap-ms") || kind is WorkKind.Discover or WorkKind.Harvest);
+        (!seen.Contains("--walk") || kind == WorkKind.PostPreviewCapture)
+        && (!seen.Contains("--batch") || kind == WorkKind.PostFollowUpCapture)
+        && (!seen.Contains("--parallel") || kind == WorkKind.PostFollowUpCapture)
+        && (!seen.Contains("--gap-ms") || kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture);
 
     /// <summary>Reads <c>--walk</c>: <c>full</c>, <c>new</c> or <c>resume</c>.</summary>
     private static bool TryParseWalk(string value, out DiscoveryWalk walk)
@@ -570,19 +571,11 @@ public static partial class PipelinesVerb
         return true;
     }
 
-    private static bool TryParseKind(string value, out WorkKind kind)
-    {
-        foreach (var candidate in new[] { WorkKind.Capture, WorkKind.Check, WorkKind.Refresh, WorkKind.Discover, WorkKind.Harvest })
-        {
-            if (string.Equals(Snake(candidate), value, StringComparison.OrdinalIgnoreCase))
-            {
-                kind = candidate;
-                return true;
-            }
-        }
-        kind = default;
-        return false;
-    }
+    private static bool TryParseKind(string value, out WorkKind kind) =>
+        SnakeCaseEnum<WorkKind>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
+
+    private static readonly HashSet<WorkKind> SchedulableByVerb =
+        [WorkKind.Capture, WorkKind.Check, WorkKind.Refresh, WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture];
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
     {

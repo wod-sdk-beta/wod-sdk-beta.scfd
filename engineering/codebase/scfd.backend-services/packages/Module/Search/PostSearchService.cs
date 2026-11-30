@@ -316,7 +316,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             || listing.Transaction is { } transaction && !Enum.IsDefined(transaction)
             || listing.PropertyUse is { } use && !Enum.IsDefined(use)
             || query.DateFilter?.Type == PostSearchDateType.EventDate))
-            return AppErrorFactory.Validation("Use valid real-estate filters and a post or harvest date range.");
+            return AppErrorFactory.Validation("Use valid real-estate filters and a post or Post FollowUp Capture date range.");
 
         if (sourceFilter.IncludeSourceIds.Intersect(sourceFilter.ExcludeSourceIds).Any()
             || sourceFilter.IncludeSourceGroupIds.Intersect(sourceFilter.ExcludeSourceGroupIds).Any())

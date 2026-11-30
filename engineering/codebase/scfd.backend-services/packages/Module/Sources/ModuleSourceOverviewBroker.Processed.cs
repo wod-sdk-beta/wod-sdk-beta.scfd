@@ -45,7 +45,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         var page = selection.Complete();
         var byId = rows.ToDictionary(entry => entry.Row.Post.PostId, entry => entry.Row);
         var shown = page.Items.Select(post => byId[post.PostId]).ToList();
-        var attempts = await AttemptsAsync(shown, cancellationToken);
+        var attempts = ById(await SubjectsAsync(shown, cancellationToken));
         return Result<SourceProcessedPage>.Ok(page with { Items = [.. shown.Select(row => Priced(row, attempts))] });
     }
 
@@ -62,13 +62,15 @@ internal sealed partial class ModuleSourceOverviewBroker
             return Result<SourceProcessedPostDetailsModel>.Fail(SourceProcessedQueryRules.PostNotFound(sourceId, postId));
 
         var row = rows[0].Row;
-        var post = Priced(row, await AttemptsAsync([row], cancellationToken));
+        var logged = await SubjectsAsync([row], cancellationToken);
+        var post = Priced(row, ById(logged));
         var passes = new List<ProcessedPassModel>
         {
             new()
             {
                 Pass = PostTagsConstants.UseCase, Status = post.Tags.Status, Error = post.Tags.Error,
                 InferenceId = row.TagsInference?.InferenceId, Answer = post.Tags.Answer,
+                Attempts = post.Tags.Answer.Rule is null ? AttemptsOf(PostTagsConstants.UseCase, row.TagsInference, logged) : [],
             },
         };
         if (post.Extraction is { } extraction)
@@ -76,6 +78,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             {
                 Pass = extraction.UseCase, Status = extraction.Status, Error = extraction.Error,
                 InferenceId = row.ExtractionInference?.InferenceId, Answer = extraction.Answer,
+                Attempts = AttemptsOf(extraction.UseCase, row.ExtractionInference, logged),
             });
 
         return Result<SourceProcessedPostDetailsModel>.Ok(new SourceProcessedPostDetailsModel
@@ -237,28 +240,46 @@ internal sealed partial class ModuleSourceOverviewBroker
         return new(post, Attempt(post.PostId, Number(21), Id(19)), Attempt(post.PostId, Number(32), Id(30)), Text(26));
     }
 
-    /// <summary>Reads each answer's attempt from the inference log, one read per post revision the answers name; empty
-    /// when the host composes no inference log.</summary>
-    private async Task<IReadOnlyDictionary<Guid, InferenceModel>> AttemptsAsync(IReadOnlyList<ProcessedRow> rows, CancellationToken ct)
+    /// <summary>Reads the inference log's rows for each post revision the answers name, one read per revision; empty when
+    /// the host composes no inference log.</summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(IReadOnlyList<ProcessedRow> rows,
+        CancellationToken ct)
     {
-        var found = new Dictionary<Guid, InferenceModel>();
+        var found = new Dictionary<string, IReadOnlyList<InferenceModel>>(StringComparer.Ordinal);
 
         if (services.GetService<IInferencesBroker>() is not { } inferences)
             return found;
 
-        var wanted = rows.SelectMany(row => new[] { row.TagsInference, row.ExtractionInference }).OfType<AttemptKey>()
-            .GroupBy(key => key.Subject);
-        foreach (var subject in wanted)
-        {
-            var ids = subject.Select(key => key.InferenceId).ToHashSet();
-            if (await inferences.ListAsync(new InferenceQuery { Subject = subject.Key, Limit = InferencesPerSubject }, ct)
+        var subjects = rows.SelectMany(row => new[] { row.TagsInference, row.ExtractionInference }).OfType<AttemptKey>()
+            .Select(key => key.Subject).Distinct(StringComparer.Ordinal);
+        foreach (var subject in subjects)
+            if (await inferences.ListAsync(new InferenceQuery { Subject = subject, Limit = InferencesPerSubject }, ct)
                 is Result<IReadOnlyList<InferenceModel>>.Success { Value: var attempts })
-                foreach (var attempt in attempts.Where(attempt => ids.Contains(attempt.Id)))
-                    found[attempt.Id] = attempt;
-        }
+                found[subject] = attempts;
 
         return found;
     }
+
+    /// <summary>Indexes every logged attempt by its inference id, to price the answer each one produced.</summary>
+    private static IReadOnlyDictionary<Guid, InferenceModel> ById(IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
+        subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
+
+    /// <summary>Returns a pass's attempts over the revision its answer is about, oldest first, leaving out eval calls.</summary>
+    private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(string useCase, AttemptKey? key,
+        IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
+        key is not null && subjects.TryGetValue(key.Subject, out var attempts)
+            ? [.. attempts.Where(attempt => attempt.EvalRunId is null && string.Equals(attempt.UseCase, useCase, StringComparison.Ordinal))
+                .OrderBy(attempt => attempt.AtUtc).ThenBy(attempt => attempt.Attempt)
+                .Select(attempt => new ProcessedAttemptModel
+                {
+                    Id = attempt.Id, AtUtc = attempt.AtUtc, Provider = attempt.Provider, Model = attempt.Model,
+                    PromptVersion = attempt.PromptVersion, Attempt = attempt.Attempt,
+                    Outcome = JsonNamingPolicy.CamelCase.ConvertName(attempt.Outcome.ToString()),
+                    ErrorKind = attempt.ErrorKind is { } kind ? JsonNamingPolicy.CamelCase.ConvertName(kind.ToString()) : null,
+                    Error = attempt.Error, CostMicroUsd = attempt.CostMicroUsd, Priced = attempt.Priced,
+                    LatencyMs = attempt.LatencyMs, InputTokens = attempt.InputTokens, OutputTokens = attempt.OutputTokens,
+                })]
+            : [];
 
     private static AttemptKey? Attempt(Guid postId, int? revision, Guid? inferenceId) =>
         revision is { } number && inferenceId is { } id ? new($"{PostTagsConstants.SubjectPrefix}{postId:D}@{number}", id) : null;

@@ -15,13 +15,13 @@ public sealed record SourceSectionModel
     public string? Url { get; init; }
 
     /// <summary>Gets whether the source and pipeline can run an automatic collection or processing schedule.</summary>
-    public required bool Harvesting { get; init; }
+    public required bool Collecting { get; init; }
 
     /// <summary>Gets whether the pipeline is paused.</summary>
     public required bool Paused { get; init; }
 
     /// <summary>Gets the configured manual action, or null when the source, pipeline or selected stage cannot run.</summary>
-    public WorkKind? HarvestKind { get; init; }
+    public WorkKind? PostFollowUpCaptureKind { get; init; }
 
     /// <summary>Gets the kind of the earliest next automatic run, when its due time is known.</summary>
     public WorkKind? NextWorkKind { get; init; }
@@ -38,7 +38,7 @@ public sealed record SourceSectionModel
     /// <summary>Gets the pipeline's newest run of any kind.</summary>
     public SourceSectionRunModel? LastRun { get; init; }
 
-    /// <summary>Gets when the next collection or processing run is due (UTC); null unless the section is harvesting and the scheduler has
+    /// <summary>Gets when the next collection or processing run is due (UTC); null unless the section is collecting and the scheduler has
     /// computed it.</summary>
     public DateTimeOffset? NextDueAt { get; init; }
 

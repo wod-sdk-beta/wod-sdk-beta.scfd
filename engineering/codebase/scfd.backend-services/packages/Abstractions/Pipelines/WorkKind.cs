@@ -3,11 +3,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 /// <summary>Refers to a kind of work a pipeline does; each names a step plan its adapter declares.</summary>
 public enum WorkKind
 {
-    /// <summary>Discover through the listing path, then capture each item.</summary>
+    /// <summary>Legacy: list through the listing path, then capture each item.</summary>
     Capture,
 
-    /// <summary>Enumerate only, writing addresses to the frontier.</summary>
-    Discover,
+    /// <summary>The Post Preview Capture stage: capture what the source's list or feed shows, writing the post addresses to
+    /// the frontier. A preview is partial on paginated sources and full on feed sources.</summary>
+    PostPreviewCapture,
 
     /// <summary>Re-capture the known frontier, least recently captured first.</summary>
     Refresh,
@@ -27,9 +28,10 @@ public enum WorkKind
     /// <summary>Consented submissions; never scheduled.</summary>
     Intake,
 
-    /// <summary>Capture pending listings from the saved discovery index.</summary>
-    Harvest,
+    /// <summary>The Post FollowUp Capture stage: open each partially previewed post's own page and capture the rest, from the
+    /// saved discovery index; optional, and run after a preview.</summary>
+    PostFollowUpCapture,
 
-    /// <summary>Process saved captures using the configured processor.</summary>
-    Process,
+    /// <summary>The Post Content Processing stage: run the configured processor over saved captures.</summary>
+    PostContentProcessing,
 }

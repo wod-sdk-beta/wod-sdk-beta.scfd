@@ -84,10 +84,10 @@ internal sealed partial class ModuleSourceOverviewBroker
     /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stageRuns">Each stage's newest finished and active run.</param>
-    /// <param name="pending">The section's harvest backlog; none where only the stage's state matters.</param>
+    /// <param name="pending">The section's Post FollowUp Capture backlog; none where only the stage's state matters.</param>
     /// <param name="now">The clock's time.</param>
     private static List<SourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, SourceModel source, AdapterDescriptor descriptor,
-        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourceHarvestModel> stageRuns,
+        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourcePostFollowUpCaptureModel> stageRuns,
         long? pending, DateTimeOffset now)
     {
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
@@ -100,10 +100,10 @@ internal sealed partial class ModuleSourceOverviewBroker
 
     /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
     /// state, in one query; the overview asks it once for every listed source's pipelines.</summary>
-    private static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourceHarvestModel>> StageRunsAsync(
+    private static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool Active), SourcePostFollowUpCaptureModel>> StageRunsAsync(
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {
-        var runs = new Dictionary<(Guid, WorkKind, bool), SourceHarvestModel>();
+        var runs = new Dictionary<(Guid, WorkKind, bool), SourcePostFollowUpCaptureModel>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT r.active,{RunColumns}
             FROM unnest(@pipelines) p(id) CROSS JOIN unnest(@kinds) k(kind)
@@ -120,19 +120,19 @@ internal sealed partial class ModuleSourceOverviewBroker
         {
             var run = ReadRun(reader, 1);
             if (PipelineStageKinds.StageOf(run.Kind) is { } stage)
-                runs[(run.PipelineId, stage, reader.GetBoolean(0))] = HarvestOf(run);
+                runs[(run.PipelineId, stage, reader.GetBoolean(0))] = PostFollowUpCaptureOf(run);
         }
 
         return runs;
     }
 
-    /// <summary>Reads each section's harvest backlog, by the stage list's own count, and its active subscriptions.</summary>
+    /// <summary>Reads each section's Post FollowUp Capture backlog, by the stage list's own count, and its active subscriptions.</summary>
     private static async Task<Dictionary<Guid, (long Pending, int Subscribers)>> SectionCountsAsync(NpgsqlConnection connection,
         Guid[] pipelines, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, (long, int)>();
         await using var command = PostSql.Command(connection, null, $"""
-            SELECT p.id,{PipelineStages.HarvestPending("p.id")},
+            SELECT p.id,{PipelineStages.PostFollowUpCapturePending("p.id")},
                 (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
             FROM unnest(@pipelines) p(id)
             """, ("pipelines", pipelines));
@@ -144,7 +144,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     }
 
     /// <summary>Reads the source's runs that need attention in the window (<see cref="RunAttention.Matches"/>, as the store
-    /// repeats it) and its last successful details run, the overview's <c>lastSuccessfulHarvest</c>.</summary>
+    /// repeats it) and its last successful details run, the overview's <c>lastSuccessfulPostFollowUpCapture</c>.</summary>
     private static async Task<SummaryRuns> SummaryRunsAsync(NpgsqlConnection connection, Guid[] pipelines, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -158,11 +158,11 @@ internal sealed partial class ModuleSourceOverviewBroker
                 ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
             ) r ON true
             """, ("pipelines", pipelines), ("since", now.AddDays(-SourceSummaryRules.AttentionDays)),
-            ("details", SourceHarvestSelection.DetailsKinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()));
+            ("details", SourceCollectionSelection.DetailsKinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
 
-        return new SummaryRuns(reader.IsDBNull(2) ? null : HarvestOf(ReadRun(reader, 2)), reader.GetInt32(0),
+        return new SummaryRuns(reader.IsDBNull(2) ? null : PostFollowUpCaptureOf(ReadRun(reader, 2)), reader.GetInt32(0),
             reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1));
     }
 
@@ -206,7 +206,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         })];
     }
 
-    private static SourceHarvestModel HarvestOf(RunRow run) => new()
+    private static SourcePostFollowUpCaptureModel PostFollowUpCaptureOf(RunRow run) => new()
     {
         RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
         Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,
@@ -219,5 +219,5 @@ internal sealed partial class ModuleSourceOverviewBroker
     /// <param name="LastSuccessful">The newest completed or partial details run.</param>
     /// <param name="NeedingAttention">The runs that finished in the window and need attention.</param>
     /// <param name="LastNeedingAttentionAt">When the newest of them finished.</param>
-    private sealed record SummaryRuns(SourceHarvestModel? LastSuccessful, int NeedingAttention, DateTimeOffset? LastNeedingAttentionAt);
+    private sealed record SummaryRuns(SourcePostFollowUpCaptureModel? LastSuccessful, int NeedingAttention, DateTimeOffset? LastNeedingAttentionAt);
 }

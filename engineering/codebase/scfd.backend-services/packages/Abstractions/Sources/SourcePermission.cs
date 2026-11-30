@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Refers to the operator's switch on harvesting a source; the stricter of source and host wins.</summary>
+/// <summary>Refers to the operator's switch on collecting a source; the stricter of source and host wins.</summary>
 public enum SourcePermission
 {
-    /// <summary>Harvest freely; the default.</summary>
+    /// <summary>Post FollowUp Capture freely; the default.</summary>
     Open,
 
     /// <summary>Not scheduled until granted; manual entry only.</summary>

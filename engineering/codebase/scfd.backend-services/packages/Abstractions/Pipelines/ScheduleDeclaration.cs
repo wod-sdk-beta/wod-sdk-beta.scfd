@@ -1,11 +1,11 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one cadence row of a pipeline: a work kind with its mode, spec and window.</summary>
-/// <remarks>A pipeline holds at most one row per kind; a whole-site sweep is a <see cref="WorkKind.Discover"/>, a
+/// <remarks>A pipeline holds at most one row per kind; a whole-site sweep is a <see cref="WorkKind.PostPreviewCapture"/>, a
 /// <see cref="WorkKind.Refresh"/> and a <see cref="WorkKind.Check"/> row.</remarks>
 public sealed record ScheduleDeclaration
 {
-    /// <summary>Gets the work the row runs: capture, discover, refresh, check or metrics.</summary>
+    /// <summary>Gets the work the row runs: capture, Post Preview Capture, refresh, check, metrics, Post FollowUp Capture or Post Content Processing.</summary>
     public required WorkKind Kind { get; init; }
 
     /// <summary>Gets how the row decides when its work is due.</summary>
@@ -13,7 +13,7 @@ public sealed record ScheduleDeclaration
 
     /// <summary>Gets the interval for <see cref="ScheduleMode.Interval"/>, or the shortest one for
     /// <see cref="ScheduleMode.Adaptive"/>; at least <see cref="PipelineConstants.MinIntervalFor"/> of the row's kind: 15 seconds
-    /// for harvest, 5 minutes for every other kind.</summary>
+    /// for Post FollowUp Capture, 5 minutes for every other kind.</summary>
     public TimeSpan? Every { get; init; }
 
     /// <summary>Gets the longest interval for <see cref="ScheduleMode.Adaptive"/>.</summary>
@@ -31,6 +31,6 @@ public sealed record ScheduleDeclaration
     /// <summary>Gets whether the row is live.</summary>
     public bool Enabled { get; init; } = true;
 
-    /// <summary>Gets the independent settings for a discovery, harvest or processing stage.</summary>
+    /// <summary>Gets the independent settings for a discovery, Post FollowUp Capture or processing stage.</summary>
     public PipelineStageOptions? Stage { get; init; }
 }

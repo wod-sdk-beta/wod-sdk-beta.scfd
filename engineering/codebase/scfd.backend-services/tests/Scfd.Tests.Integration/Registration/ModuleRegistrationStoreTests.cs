@@ -64,13 +64,13 @@ public sealed class ModuleRegistrationStoreTests
         {
             ContainerId = container.Id,
             SourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
         (await host.ScalarAsync<string>($"SELECT state || '|' || scope_key || '|' || ai_mode FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
             .Should().Be("pending_approval|*|off");
         (await host.ScalarAsync<string>($"SELECT kind || '|' || mode || '|' || every_interval::text FROM scfd.schedules WHERE pipeline_id = '{pipeline.Id}'"))
-            .Should().Be("discover|interval|01:00:00");
+            .Should().Be("post_preview_capture|interval|01:00:00");
     }
 
     [Fact]

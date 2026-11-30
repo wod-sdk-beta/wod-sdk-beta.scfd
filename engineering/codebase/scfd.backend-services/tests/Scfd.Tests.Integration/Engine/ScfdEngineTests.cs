@@ -23,37 +23,37 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
         [
-            new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() },
+            new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() },
         ]);
         await host.ExecuteAsync("""
             UPDATE scfd.schedules SET stage_options=stage_options || '{"catalogUrl":"https://mstar.uz/private"}'::jsonb
-            WHERE pipeline_id=@id AND kind='discover'
+            WHERE pipeline_id=@id AND kind='post_preview_capture'
             """, ("id", registration.PipelineId));
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Discovered.Should().Be(1);
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml");
 
         var custom = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/unpublished" });
-        var unavailable = EngineHost.Data(await runs.StartAsync(custom.PipelineId, WorkKind.Discover));
+        var unavailable = EngineHost.Data(await runs.StartAsync(custom.PipelineId, WorkKind.PostPreviewCapture));
 
         unavailable.FetchOutcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         (await host.DrainAsync()).Should().Be(0);
     }
 
     [Fact]
-    public async Task Harvest_ShouldKeepTheBatchBacklogWhenTheHostGoesOffline()
+    public async Task PostFollowUpCapture_ShouldKeepTheBatchBacklogWhenTheHostGoesOffline()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
         Fixtures(host, "mstar.uz", count: 2);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         foreach (var index in new[] { 1, 2 })
@@ -63,7 +63,7 @@ public sealed class ScfdEngineTests
                 RetryAfter = TimeSpan.FromMinutes(5), Usage = new() { Requests = 1 },
             }));
 
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Harvest));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Partial);
@@ -77,7 +77,7 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var cadence = new ScheduleDeclaration
         {
-            Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
+            Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
             Stage = new() { BatchSize = 5 },
         };
         var registration = await host.RegisterAsync(schedules: [cadence]);
@@ -100,13 +100,13 @@ public sealed class ScfdEngineTests
         saved.Enabled.Should().BeTrue();
         options.BatchSize.Should().Be(7);
         options.Disabled.Should().BeTrue();
-        (await runs.StartAsync(pipeline.Id, WorkKind.Harvest)).Should().BeOfType<Result<RunModel>.Failure>();
+        (await runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)).Should().BeOfType<Result<RunModel>.Failure>();
         (await engine.QueueDueAsync()).Should().Be(0);
 
         await Save(cadence with { Stage = new() { BatchSize = 7, Disabled = false } });
-        // A scheduled harvest slot queues a run only when a discovery is due, so the section holds one.
+        // A scheduled Post FollowUp Capture slot queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
-        EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkKind.Discover));
+        EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, true)).State.Should().Be(PipelineState.Paused);
@@ -122,7 +122,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var capture = new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6) };
-        var stage = capture with { Kind = WorkKind.Harvest, Stage = new() { BatchSize = 7 } };
+        var stage = capture with { Kind = WorkKind.PostFollowUpCapture, Stage = new() { BatchSize = 7 } };
         var registration = await host.RegisterAsync(schedules: [capture]);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -136,7 +136,7 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await Save(stage, seedOnly: true)).Should().BeFalse();
         EngineHost.Data(await Save(stage, seedOnly: true)).Should().BeFalse();
         Assert.IsType<Result<bool>.Failure>(await Save(stage)).Error.Message
-            .Should().Be("A section runs either capture or the discover and harvest stages.");
+            .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
         EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 5, Disabled = true } })).Should().BeTrue();
         EngineHost.Data(await Save(stage)).Should().BeTrue("saving options at the same cadence keeps the stage disabled");
 
@@ -145,7 +145,7 @@ public sealed class ScfdEngineTests
             Scope = pipeline.Scope, Schedules = [capture, stage with { Stage = null }],
         }));
 
-        updated.Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage!.Disabled.Should().BeTrue();
+        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.Disabled.Should().BeTrue();
 
         EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
@@ -157,14 +157,14 @@ public sealed class ScfdEngineTests
 
         var saved = EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id));
 
-        saved.Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage!.BatchSize.Should().Be(7);
+        saved.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.BatchSize.Should().Be(7);
 
         // A mixed row created before the policy cannot queue duplicate capture work.
         await host.ExecuteAsync("UPDATE scfd.schedules SET enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
             ("pipeline", pipeline.Id));
-        // The scheduled harvest queues a run only when a discovery is due, so the section holds one.
+        // The scheduled Post FollowUp Capture queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.Discover));
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync()).Should().Be(1);
@@ -190,7 +190,7 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var audit = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Discover));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         var execution = host.ProcessAsync();
 
         try
@@ -225,7 +225,7 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
         await host.ExecuteAsync("UPDATE scfd.link_readings SET fields='[]'::jsonb");
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Process));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostContentProcessing));
 
         (await host.DrainAsync()).Should().Be(1);
 
@@ -241,9 +241,9 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxPages = 1 }, schedules:
         [
-            new() { Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
-            new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
-            new() { Kind = WorkKind.Process, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
         ]);
         const string root = "https://mstar.uz/sitemap.xml";
         const string next = "https://mstar.uz/next.xml";
@@ -264,7 +264,7 @@ public sealed class ScfdEngineTests
             return EngineHost.Data(await broker.GetAsync(queued.Id));
         }
 
-        var first = await Run(WorkKind.Discover, drain: false);
+        var first = await Run(WorkKind.PostPreviewCapture, drain: false);
 
         (await host.ProcessAsync()).Should().BeTrue();
         host.Fetcher.Calls.Should().Equal(root);
@@ -284,19 +284,19 @@ public sealed class ScfdEngineTests
         host.Fetcher.Calls.Should().Equal(root, next);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
 
-        (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
+        (await Run(WorkKind.PostFollowUpCapture)).Captured.Should().Be(1);
 
         string pending = await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='pending'");
         await host.RestartAsync();
 
-        (await Run(WorkKind.Harvest)).Captured.Should().Be(1);
+        (await Run(WorkKind.PostFollowUpCapture)).Captured.Should().Be(1);
         host.Fetcher.Calls.Last().Should().Be(pending);
         host.Fetcher.Calls.Should().OnlyHaveUniqueItems();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.step_attempts WHERE outcome='ok'")).Should().Be(4);
 
-        (await Run(WorkKind.Process)).Requests.Should().Be(0);
-        (await Run(WorkKind.Process)).Captured.Should().Be(1);
-        (await Run(WorkKind.Process)).CompletionReason.Should().Be(RunReason.NoItems);
+        (await Run(WorkKind.PostContentProcessing)).Requests.Should().Be(0);
+        (await Run(WorkKind.PostContentProcessing)).Captured.Should().Be(1);
+        (await Run(WorkKind.PostContentProcessing)).CompletionReason.Should().Be(RunReason.NoItems);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results WHERE result IS NOT NULL")).Should().Be(2);
         host.Fetcher.Calls.Count.Should().Be(4);
     }

@@ -357,7 +357,7 @@ public abstract class RegistrationBrokerConformance
             Name = " mstar sweep ",
             Schedules =
             [
-                new ScheduleDeclaration { Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) },
+                new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) },
                 new ScheduleDeclaration
                 {
                     Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 2 * * 1",
@@ -378,7 +378,7 @@ public abstract class RegistrationBrokerConformance
 
         pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.State == PipelineState.Active
             && model.PauseReason == null && model.Name == "mstar sweep" && model.Pinned && model.Ai == AiMode.Gaps);
-        pipeline.Schedules.Select(schedule => schedule.Kind).Should().Equal(WorkKind.Discover, WorkKind.Refresh, WorkKind.Check);
+        pipeline.Schedules.Select(schedule => schedule.Kind).Should().Equal(WorkKind.PostPreviewCapture, WorkKind.Refresh, WorkKind.Check);
         pipeline.Schedules[0].Every.Should().Be(TimeSpan.FromHours(1));
         pipeline.Schedules[1].Should().Match<ScheduleModel>(schedule => schedule.Cron == "0 2 * * 1"
             && schedule.TimeZone == PipelineConstants.DefaultTimeZone && schedule.Window!.End == new TimeOnly(6, 0));
@@ -486,55 +486,55 @@ public abstract class RegistrationBrokerConformance
             Error(await Broker.DeclarePipelineAsync(declaration)).Type.Should().Be(AppErrorType.Validation, declaration.ToString());
     }
 
-    /// <summary>A harvest row runs every 15 seconds with its batch, gap and parallel fetches, and a discover row walks its catalog and
-    /// paces its requests; both read back as saved, while a harvest every 14 seconds and a discover every 15 seconds are refused.</summary>
+    /// <summary>A Post FollowUp Capture row runs every 15 seconds with its batch, gap and parallel fetches, and a Post Preview Capture row walks its catalog and
+    /// paces its requests; both read back as saved, while a Post FollowUp Capture every 14 seconds and a Post Preview Capture every 15 seconds are refused.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
         var (container, source) = await SourceAsync(SourceCoverage.Whole);
 
-        ScheduleDeclaration Harvest(TimeSpan every) => new()
+        ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
         {
-            Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = every,
+            Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = every,
             Stage = new() { BatchSize = 500, GapMs = 250, Parallel = 4 },
         };
 
-        var discover = new ScheduleDeclaration
+        var postPreviewCapture = new ScheduleDeclaration
         {
-            Kind = WorkKind.Discover, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
+            Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
             Stage = new() { BatchSize = 1, Walk = DiscoveryWalk.New, GapMs = 100 },
         };
 
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Schedules = [discover, Harvest(TimeSpan.FromSeconds(15))] }));
+        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] }));
 
-        var harvest = declared.Schedules.Single(row => row.Kind == WorkKind.Harvest);
-        harvest.Every.Should().Be(TimeSpan.FromSeconds(15));
-        harvest.Stage.Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
-        declared.Schedules.Single(row => row.Kind == WorkKind.Discover).Stage
+        var postFollowUpCapture = declared.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture);
+        postFollowUpCapture.Every.Should().Be(TimeSpan.FromSeconds(15));
+        postFollowUpCapture.Stage.Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
+        declared.Schedules.Single(row => row.Kind == WorkKind.PostPreviewCapture).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 1, Walk = DiscoveryWalk.New, GapMs = 100 });
         // A live scheduler may queue the 15-second row between reads, so its next due time is not compared.
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
         var elsewhere = Pipeline(container, source) with { Scope = new() { Url = $"https://{source.Handle}/other" } };
-        Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [Harvest(TimeSpan.FromSeconds(14))] })).Type
+        Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(14))] })).Type
             .Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [discover with { Every = TimeSpan.FromSeconds(15) }] })).Type
+        Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [postPreviewCapture with { Every = TimeSpan.FromSeconds(15) }] })).Type
             .Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate
         {
-            Scope = declared.Scope, Schedules = [Harvest(TimeSpan.FromSeconds(14))],
+            Scope = declared.Scope, Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(14))],
         })).Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
         var updated = Value(await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate
         {
-            Scope = declared.Scope, Schedules = [Harvest(TimeSpan.FromSeconds(30))],
+            Scope = declared.Scope, Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(30))],
         }));
 
-        updated.Schedules.Single(row => row.Kind == WorkKind.Harvest).Every.Should().Be(TimeSpan.FromSeconds(30));
-        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Kind == WorkKind.Harvest).Stage
+        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Every.Should().Be(TimeSpan.FromSeconds(30));
+        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
     }
 
@@ -850,7 +850,7 @@ public abstract class RegistrationBrokerConformance
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContainerId = container.Id, SourceId = source.Id,
-            Schedules = [new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+            Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
         var paused = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Paused = true }));

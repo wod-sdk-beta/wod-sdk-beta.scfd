@@ -68,21 +68,21 @@ public sealed class FakeSourceOverviewBroker(
             var own = pipelines.Where(pipeline => pipeline.SourceId == source.Id).OrderBy(pipeline => pipeline.CreatedAtUtc).ThenBy(pipeline => pipeline.Id).ToList();
             var ids = own.Select(pipeline => pipeline.Id).ToHashSet();
             var sourceRuns = allRuns.Where(run => ids.Contains(run.PipelineId)).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
-            var readable = SourceHarvestSelection.CanRead(source);
+            var readable = SourceCollectionSelection.CanRead(source);
             var sections = own.Select(pipeline => Section(pipeline, source, sourceRuns, firstPipelines, subscriptions)).ToList();
             var health = await HealthAsync(source, now, cancellationToken);
-            // The state still weighs the newest collection or processing run; the last harvests count only the details runs.
-            var lastCollection = sourceRuns.FirstOrDefault(run => SourceHarvestSelection.IsCollection(run.Kind));
-            var details = sourceRuns.Where(run => SourceHarvestSelection.IsDetailsRun(run.Kind)).ToList();
-            var lastHarvest = HarvestOf(details.FirstOrDefault());
-            var lastSuccessfulHarvest = HarvestOf(details.FirstOrDefault(run => SourceHarvestSelection.IsSuccessful(run.Status)));
-            var state = !readable ? source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention
-                : health.PausedUntil is not null ? SourceHarvestState.NeedsAttention
-                : sourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? SourceHarvestState.Harvesting
+            // The state still weighs the newest collection or processing run; the last collects count only the details runs.
+            var lastCollection = sourceRuns.FirstOrDefault(run => SourceCollectionSelection.IsCollection(run.Kind));
+            var details = sourceRuns.Where(run => SourceCollectionSelection.IsDetailsRun(run.Kind)).ToList();
+            var lastPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault());
+            var lastSuccessfulPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault(run => SourceCollectionSelection.IsSuccessful(run.Status)));
+            var state = !readable ? source.State == SourceState.Paused ? SourceCollectionState.Idle : SourceCollectionState.NeedsAttention
+                : health.PausedUntil is not null ? SourceCollectionState.NeedsAttention
+                : sourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? SourceCollectionState.Collecting
                 : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
                     || own.Any(pipeline => Stages(pipeline, source, sourceRuns, null, now).Any(SourceSummaryRules.NeedsAttention))
-                    ? SourceHarvestState.NeedsAttention
-                : sections.Any(section => section.Harvesting) ? SourceHarvestState.Healthy : SourceHarvestState.Idle;
+                    ? SourceCollectionState.NeedsAttention
+                : sections.Any(section => section.Collecting) ? SourceCollectionState.Healthy : SourceCollectionState.Idle;
             overviews.Add(new SourceOverviewModel
             {
                 SourceId = source.Id,
@@ -94,9 +94,9 @@ public sealed class FakeSourceOverviewBroker(
                 State = state,
                 SourceState = source.State,
                 Permission = source.Permission,
-                LastHarvest = lastHarvest,
-                LastSuccessfulHarvest = lastSuccessfulHarvest,
-                NextHarvestAt = sections.Where(section => section.Harvesting && section.NextDueAt is not null).Min(section => section.NextDueAt),
+                LastPostFollowUpCapture = lastPostFollowUpCapture,
+                LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
+                NextPostFollowUpCaptureAt = sections.Where(section => section.Collecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
                 PostCount = links.Where(link => link.SourceId == source.Id).Select(link => link.PostId).Distinct()
                     .Count(postId => posts.Find(postId) is { MergedInto: null }),
                 ProcessedCount = processed.GetValueOrDefault(source.Id),
@@ -111,7 +111,7 @@ public sealed class FakeSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    /// <remarks>The fake has no adapters, so it stands in the generic ones the module falls back to: harvest runs on the
+    /// <remarks>The fake has no adapters, so it stands in the generic ones the module falls back to: Post FollowUp Capture runs on the
     /// page, structured, site, feed and link families, discovery on a whole-site section (its sitemap catalog), processing
     /// everywhere. <see cref="SeedPending"/> stands in for the discovery index.</remarks>
     public async Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default)
@@ -151,8 +151,8 @@ public sealed class FakeSourceOverviewBroker(
             });
         }
 
-        var lastSuccessful = HarvestOf(sourceRuns.FirstOrDefault(run => SourceHarvestSelection.IsDetailsRun(run.Kind)
-            && SourceHarvestSelection.IsSuccessful(run.Status)));
+        var lastSuccessful = PostFollowUpCaptureOf(sourceRuns.FirstOrDefault(run => SourceCollectionSelection.IsDetailsRun(run.Kind)
+            && SourceCollectionSelection.IsSuccessful(run.Status)));
         var since = now.AddDays(-SourceSummaryRules.AttentionDays);
         var needing = sourceRuns.Where(run => run.FinishedAtUtc is { } finished && finished >= since
             && RunAttention.Matches(run.Status, run.CompletionReason)).ToList();
@@ -296,7 +296,7 @@ public sealed class FakeSourceOverviewBroker(
     }
 
     /// <summary>Sets a section's discovered items waiting for a details capture, as the discovery index would hold them; the
-    /// summary's harvest stage reports them as pending.</summary>
+    /// summary's Post FollowUp Capture stage reports them as pending.</summary>
     /// <param name="pipelineId">The section's pipeline.</param>
     /// <param name="count">The waiting items.</param>
     public void SeedPending(Guid pipelineId, long count)
@@ -337,25 +337,25 @@ public sealed class FakeSourceOverviewBroker(
 
         return [.. PipelineStageKinds.All
             .Where(kind => StageAvailable(pipeline, source, kind) && !SourceSummaryRules.IsDisabled(pipeline, kind))
-            .Select(kind => SourceSummaryRules.Stage(pipeline, kind, HarvestOf(Newest(kind, SourceSummaryRules.Finished)),
-                HarvestOf(Newest(kind, SourceSummaryRules.Active)), waiting, now))];
+            .Select(kind => SourceSummaryRules.Stage(pipeline, kind, PostFollowUpCaptureOf(Newest(kind, SourceSummaryRules.Finished)),
+                PostFollowUpCaptureOf(Newest(kind, SourceSummaryRules.Active)), waiting, now))];
     }
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
-    /// an active pipeline; harvest on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
+    /// an active pipeline; Post FollowUp Capture on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
     private static bool StageAvailable(PipelineModel pipeline, SourceModel source, WorkKind stage)
     {
-        if (pipeline.State != PipelineState.Active || !SourceHarvestSelection.CanRead(source))
+        if (pipeline.State != PipelineState.Active || !SourceCollectionSelection.CanRead(source))
             return false;
 
         var generic = source.Family is SourceFamily.Site or SourceFamily.Page or SourceFamily.Structured or SourceFamily.Feed or SourceFamily.Link;
         return stage switch
         {
-            WorkKind.Harvest => generic,
-            WorkKind.Discover => source.Family == SourceFamily.Site && pipeline.Scope.Parameters.Count == 0
+            WorkKind.PostFollowUpCapture => generic,
+            WorkKind.PostPreviewCapture => source.Family == SourceFamily.Site && pipeline.Scope.Parameters.Count == 0
                 && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
                     || string.Equals(pipeline.Scope.Url, $"https://{source.Handle}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
-            WorkKind.Process => true,
+            WorkKind.PostContentProcessing => true,
             _ => false,
         };
     }
@@ -502,9 +502,9 @@ public sealed class FakeSourceOverviewBroker(
     {
         var capture = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture && row.Enabled);
         var check = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Check && row.Enabled);
-        var readable = SourceHarvestSelection.CanRead(source);
-        var harvesting = readable && pipeline.State == PipelineState.Active && SourceHarvestSelection.Automatic(pipeline).Any();
-        var next = harvesting ? SourceHarvestSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
+        var readable = SourceCollectionSelection.CanRead(source);
+        var collecting = readable && pipeline.State == PipelineState.Active && SourceCollectionSelection.Automatic(pipeline).Any();
+        var next = collecting ? SourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
             .OrderBy(schedule => schedule.NextDueAtUtc).FirstOrDefault() : null;
         var last = sourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id);
         return new SourceSectionModel
@@ -512,9 +512,9 @@ public sealed class FakeSourceOverviewBroker(
             PipelineId = pipeline.Id,
             Name = pipeline.Name,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
-            Harvesting = harvesting,
+            Collecting = collecting,
             Paused = pipeline.State == PipelineState.Paused,
-            HarvestKind = readable ? SourceHarvestSelection.ManualKind(pipeline) : null,
+            PostFollowUpCaptureKind = readable ? SourceCollectionSelection.ManualKind(pipeline) : null,
             NextWorkKind = next?.Kind,
             CaptureEvery = capture?.Every,
             CheckEvery = check?.Every,
@@ -545,8 +545,8 @@ public sealed class FakeSourceOverviewBroker(
             .Select(index => counts.GetValueOrDefault(today.AddDays(index - (SourceConstants.OverviewDays - 1))))];
     }
 
-    /// <summary>Shows a run as a source's harvest, as the store reads it; null for no run.</summary>
-    private static SourceHarvestModel? HarvestOf(RunModel? run) => run is null ? null : new SourceHarvestModel
+    /// <summary>Shows a run as a source's Post FollowUp Capture, as the store reads it; null for no run.</summary>
+    private static SourcePostFollowUpCaptureModel? PostFollowUpCaptureOf(RunModel? run) => run is null ? null : new SourcePostFollowUpCaptureModel
     {
         RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger,
         At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,

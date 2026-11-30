@@ -39,9 +39,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private async Task<AppError?> ValidateProcessSchedulesAsync(SourceRow source,
         IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
     {
-        foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.Process && item.Enabled && item.Mode != ScheduleMode.Manual))
+        foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.PostContentProcessing && item.Enabled && item.Mode != ScheduleMode.Manual))
         {
-            var old = previous.FirstOrDefault(item => item.Kind == WorkKind.Process)?.Stage;
+            var old = previous.FirstOrDefault(item => item.Kind == WorkKind.PostContentProcessing)?.Stage;
             var options = schedule.Stage ?? old ?? new PipelineStageOptions();
 
             if ((options.Disabled ?? old?.Disabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
@@ -647,8 +647,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 || previous.Window != spec.Window || previous.Enabled != spec.Enabled
                 || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
                     || (previous.Stage?.Disabled is true) != (stage.Disabled is true)));
-            // A harvesting row the scheduler would not run and now would starts the failed-run count again.
-            if (PipelineAutoOff.IsHarvesting(spec.Kind)
+            // A collecting row the scheduler would not run and now would starts the failed-run count again.
+            if (PipelineAutoOff.IsCollecting(spec.Kind)
                 && !(existed && previous.Enabled && previous.Mode != ScheduleMode.Manual && previous.Stage?.Disabled is not true)
                 && spec.Enabled && spec.Mode != ScheduleMode.Manual && (stage ?? previous.Stage)?.Disabled is not true)
                 turnedOn = true;

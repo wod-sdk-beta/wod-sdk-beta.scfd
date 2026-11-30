@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Instagram Business Discovery adapter with bounded, credential-isolated recent-media harvesting.</Description>
+    <Description>Instagram Business Discovery adapter with bounded, credential-isolated recent-media collecting.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

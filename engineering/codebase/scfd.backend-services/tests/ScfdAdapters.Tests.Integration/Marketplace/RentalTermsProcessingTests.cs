@@ -52,7 +52,7 @@ public sealed class RentalTermsProcessingTests
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(container.Id, source.Id, null)));
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.Process);
+        var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.PostContentProcessing);
 
         process.ProcessorKeys.Should().Equal(Processor, ICaptureProcessor.DefaultKey);
         process.ProcessorLabels.Should().BeEquivalentTo(new Dictionary<string, string>
@@ -85,7 +85,7 @@ public sealed class RentalTermsProcessingTests
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, setup.ContainerId, apartments.SourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var blocked = await runs.StartAsync(pipeline.Id, WorkKind.Process);
+        var blocked = await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing);
 
         blocked.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         host.Chat.Input.Should().BeNull("a source closed to models never reaches the model");
@@ -107,7 +107,7 @@ public sealed class RentalTermsProcessingTests
         ContainerId = containerId, SourceId = sourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
         Schedules = [new()
         {
-            Kind = WorkKind.Process, Mode = ScheduleMode.Manual,
+            Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
             Stage = new() { BatchSize = 1, Processor = Processor, Model = Model },
         }],
     };
@@ -131,7 +131,7 @@ public sealed class RentalTermsProcessingTests
     private static async Task<RunStatus> RunAsync(IServiceProvider services, Guid pipelineId)
     {
         var runs = services.GetRequiredService<IRunBroker>();
-        var run = Value(await runs.StartAsync(pipelineId, WorkKind.Process));
+        var run = Value(await runs.StartAsync(pipelineId, WorkKind.PostContentProcessing));
         var engine = services.GetRequiredService<ScfdEngine>();
         while (await engine.ProcessNextAsync())
         {

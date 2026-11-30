@@ -26,7 +26,7 @@ public sealed class SourcePostQuerySelection
     /// <param name="source">The selected source.</param>
     /// <param name="query">The requested filters, search, order and page.</param>
     /// <param name="now">The time of the first page request.</param>
-    /// <param name="pipelines">The source's registered harvest sections.</param>
+    /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
     /// <returns>A selection ready to count and page summaries.</returns>
     public static Result<SourcePostQuerySelection> Start(SourceModel source, SourcePostQuery query, DateTimeOffset now,
@@ -81,7 +81,7 @@ public sealed class SourceProcessedQuerySelection
     /// <param name="source">The selected source.</param>
     /// <param name="query">The requested filters, search, order and page.</param>
     /// <param name="now">The time of the first page request.</param>
-    /// <param name="pipelines">The source's registered harvest sections.</param>
+    /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
     /// <returns>A selection ready to count and page processed posts.</returns>
     public static Result<SourceProcessedQuerySelection> Start(SourceModel source, SourceProcessedQuery query, DateTimeOffset now,
@@ -130,7 +130,7 @@ public sealed class SourceProcessedQuerySelection
 internal sealed record SourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
     DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool Gone, bool? SearchHit);
 
-/// <summary>Resolves a source's sections: the harvest sections, or the adapter's publisher categories where it declares them.</summary>
+/// <summary>Resolves a source's sections: the Post FollowUp Capture sections, or the adapter's publisher categories where it declares them.</summary>
 internal sealed class SourceQuerySections
 {
     /// <summary>The post kinds, in the type facet's fixed order.</summary>
@@ -327,7 +327,7 @@ internal sealed class SourceQuerySelection<TItem>
         var posted = -(facts.PostedAt ?? facts.FirstSeenAt).UtcTicks;
         var (group, date) = sort switch
         {
-            SourcePostSorts.Harvested => (0, -facts.FirstSeenAt.UtcTicks),
+            SourcePostSorts.Collected => (0, -facts.FirstSeenAt.UtcTicks),
             SourcePostSorts.Deleted when facts.Gone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
             SourcePostSorts.Deleted when facts.Gone => (1, posted),
             SourcePostSorts.Deleted => (2, posted),

@@ -13,7 +13,7 @@ public sealed record SelectorLink(Guid LinkId, Guid SourceId, Guid? GroupId, str
 /// <summary>Represents a pipeline a selector's section ref names: its source and its path scope.</summary>
 /// <param name="PipelineId">The pipeline's identifier.</param>
 /// <param name="SourceId">The source the pipeline reads.</param>
-/// <param name="Scope">What part of that source the pipeline harvests.</param>
+/// <param name="Scope">What part of that source the pipeline collects.</param>
 public sealed record SelectorSection(Guid PipelineId, Guid SourceId, PipelineScope Scope);
 
 /// <summary>Represents what a selector judges: one revision's envelope and its live links.</summary>

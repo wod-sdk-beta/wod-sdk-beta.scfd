@@ -444,14 +444,14 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         post.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("postDate");
         Hits(post).Should().Equal(single.Post.Id, ongoing.Post.Id);
 
-        var harvest = await DataAsync(await SearchAsync(admin, request with
+        var postFollowUpCapture = await DataAsync(await SearchAsync(admin, request with
         {
-            DateFilter = new(PostSearchDateType.HarvestDate, DateOnly.FromDateTime(single.Post.FirstSeenAtUtc.UtcDateTime),
+            DateFilter = new(PostSearchDateType.CollectedDate, DateOnly.FromDateTime(single.Post.FirstSeenAtUtc.UtcDateTime),
                 DateOnly.FromDateTime(ongoing.Post.FirstSeenAtUtc.UtcDateTime)),
         }));
 
-        harvest.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("harvestDate");
-        Hits(harvest).Should().Equal(ongoing.Post.Id, single.Post.Id);
+        postFollowUpCapture.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("collectedDate");
+        Hits(postFollowUpCapture).Should().Equal(ongoing.Post.Id, single.Post.Id);
 
         var eventPage = await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.EventDate, saturday, saturday), PageSize = 1 });
 
@@ -505,12 +505,12 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var route = $"/api/_test/post-search?containerId={source.ContainerId}&searchText=studio%20bazaar";
         (await admin.GetAsync(route + "&dateFilter.type=postDate&dateFilter.type=eventDate&dateFilter.start=2026-10-17"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await admin.GetAsync(route + "&dateFilter.type=harvestDate&dateFilter.start=2026-02-30"))
+        (await admin.GetAsync(route + "&dateFilter.type=collectedDate&dateFilter.start=2026-02-30"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await SearchAsync(admin, request with { DateFilter = new(null, Start: saturday) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.EventDate, saturday, saturday.AddDays(-1)) }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.HarvestDate) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.CollectedDate) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     private static IEnumerable<Guid> Hits(JsonElement data) =>
@@ -551,10 +551,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         provider.Calls.Should().Be(callsAfterSearch);
 
         var result = await DataAsync(await SearchAsync(admin, request with
-            { DateFilter = new(PostSearchDateType.HarvestDate, End: DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime)) }));
+            { DateFilter = new(PostSearchDateType.CollectedDate, End: DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime)) }));
         var method = result.GetProperty("method");
         method.GetProperty("ranking").GetString().Should().Be("cosineSimilarity");
-        method.GetProperty("sortBy").GetString().Should().Be("harvestDate");
+        method.GetProperty("sortBy").GetString().Should().Be("collectedDate");
         method.GetProperty("models")[0].GetProperty("provider").GetString().Should().Be("fixture");
         method.GetProperty("models")[0].GetProperty("model").GetString().Should().Be("shape");
         result.GetProperty("hits").GetArrayLength().Should().Be(1);

@@ -46,7 +46,7 @@ internal static class StoreSelfTest
 
     /// <summary>Formats the failures as the message boot stops with.</summary>
     public static string Describe(IReadOnlyList<string> failures) =>
-        "Harvest refuses to start on this database: " + string.Join("; ", failures) + ".";
+        "SCFD refuses to start on this database: " + string.Join("; ", failures) + ".";
 
     private static async Task<T?> ScalarAsync<T>(DbConnection connection, string sql, CancellationToken cancellationToken)
     {

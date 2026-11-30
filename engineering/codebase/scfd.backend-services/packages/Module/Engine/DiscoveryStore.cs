@@ -11,7 +11,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
 internal static class DiscoveryStore
 {
-    // Seeds a discover run's catalog pages: the cursor's unfinished pages, or the entry page when none is left. With restart, the
+    // Seeds a Post Preview Capture run's catalog pages: the cursor's unfinished pages, or the entry page when none is left. With restart, the
     // run clears every cursor row of the pipeline first and starts at the entry page, as a full or new walk does on every run.
     internal static async Task SeedCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         FrozenRun frozen, Guid run, string step, string entry, bool restart, DateTimeOffset now, CancellationToken ct)

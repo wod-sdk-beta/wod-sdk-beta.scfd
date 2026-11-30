@@ -33,7 +33,7 @@ public sealed partial record OcharoSourceRegistry
     /// <summary>The registry format version.</summary>
     public required string Format { get; init; }
 
-    /// <summary>The date of the source and channel review, not the date of a harvest.</summary>
+    /// <summary>The date of the source and channel review, not the date of a collection.</summary>
     public required DateOnly ReviewedOn { get; init; }
 
     /// <summary>The ranked source groups and their channels.</summary>
@@ -107,11 +107,11 @@ public sealed partial record OcharoSourceRegistry
             foreach (OcharoSourceChannel channel in group.Channels)
             {
                 CollectionProfile? profile = Profiles.SingleOrDefault(item => item.Key == channel.AdapterKey);
-                bool supported = channel.Mode is "harvest" or "provider";
+                bool supported = channel.Mode is "reader" or "provider";
 
                 if (!Identifier().IsMatch(channel.Id) || !PublicUrl(channel.Url)
                     || channel.Relationship is not ("owned" or "related" or "cross-check" or "route")
-                    || channel.Mode is not ("harvest" or "provider" or "planned" or "manual" or "reference")
+                    || channel.Mode is not ("reader" or "provider" or "planned" or "manual" or "reference")
                     || (channel.RelatedGroupId is { } related && (related == group.Id || !groupIds.Contains(related)))
                     || (channel.EventFamily is { } family && !group.EventFamilies.Contains(family))
                     || (supported && (profile is null || channel.Relationship != "owned"

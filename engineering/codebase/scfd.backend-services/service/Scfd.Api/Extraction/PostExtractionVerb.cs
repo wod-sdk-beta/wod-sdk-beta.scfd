@@ -78,7 +78,7 @@ public static class PostExtractionVerb
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException)
         {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD harvest and ai migrations.");
+            await error.WriteLineAsync("The store could not be reached. Check the SCFD and ai migrations.");
 
             return 1;
         }

@@ -130,11 +130,11 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
 
                 return envelope is { Data: { } value }
                     ? Result<T>.Ok(value)
-                    : Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered without data."));
+                    : Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered without data."));
             }
 
             var problem = await ReadProblemAsync(response, cancellationToken);
-            var message = problem?.Detail ?? problem?.Title ?? $"The Harvest service answered {(int)response.StatusCode}.";
+            var message = problem?.Detail ?? problem?.Title ?? $"The SCFD service answered {(int)response.StatusCode}.";
             return Result<T>.Fail(response.StatusCode switch
             {
                 HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => AppErrorFactory.Validation(message),
@@ -147,11 +147,11 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         }
         catch (HttpRequestException)
         {
-            return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The Harvest service is unreachable."));
+            return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service is unreachable."));
         }
         catch (JsonException exception)
         {
-            return Result<T>.Fail(AppErrorFactory.SerializationFailed("The Harvest service answered malformed JSON.", exception));
+            return Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered malformed JSON.", exception));
         }
     }
 

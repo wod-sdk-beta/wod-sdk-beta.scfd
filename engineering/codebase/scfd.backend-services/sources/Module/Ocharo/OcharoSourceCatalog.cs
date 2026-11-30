@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher group with at least one
-/// channel in <c>harvest</c> or <c>provider</c> mode, keyed <c>ocharo.{groupId}</c>.</summary>
+/// channel in <c>reader</c> or <c>provider</c> mode, keyed <c>ocharo.{groupId}</c>.</summary>
 /// <remarks>A group with no collectible channel is no entry, since nothing of it could run. An entry's sources land in the owning
 /// tenant's <c>ocharo-events</c> container, as <c>ocharo setup</c> puts them, one per host (an Instagram channel's host is its username, a Telegram channel's its <c>tg:{username}</c>).
 /// Listing the entries performs no I/O.</remarks>

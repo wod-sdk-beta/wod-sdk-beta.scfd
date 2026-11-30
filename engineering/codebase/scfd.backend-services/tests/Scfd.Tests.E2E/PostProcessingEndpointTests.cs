@@ -214,7 +214,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         await using var seed = new NpgsqlCommand("""
             WITH run AS (
                 INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
-                VALUES(@run,@container,@pipeline,'process','manual',@queued,@queued,@status)
+                VALUES(@run,@container,@pipeline,'post_content_processing','manual',@queued,@queued,@status)
                 RETURNING id
             )
             INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at,processed_at,result)

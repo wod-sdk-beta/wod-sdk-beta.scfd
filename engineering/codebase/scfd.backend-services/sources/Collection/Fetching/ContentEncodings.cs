@@ -25,7 +25,7 @@ internal sealed class ContentDecoder : IAsyncDisposable
         this.gzip = gzip;
     }
 
-    /// <summary>The <c>Accept-Encoding</c> tokens every harvest fetch sends, robots included.</summary>
+    /// <summary>The <c>Accept-Encoding</c> tokens every Post FollowUp Capture fetch sends, robots included.</summary>
     internal static readonly string[] Requested = ["gzip", "br"];
 
     /// <summary>Gets the stream the decoded body is read from.</summary>

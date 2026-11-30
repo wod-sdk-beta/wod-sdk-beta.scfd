@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Resolves a Process stage's processor and the key its results are stored under.</summary>
+/// <summary>Resolves a Post Content Processing stage's processor and the key its results are stored under.</summary>
 internal static class CaptureProcessors
 {
     internal static string ResolveKey(PipelineStageOptions? options) => options?.Processor ?? ICaptureProcessor.DefaultKey;
@@ -44,7 +44,7 @@ internal static class CaptureProcessors
         : processor.RequiresAi && source.ModelProcessing == ModelProcessingMode.Off
             ? AppErrorFactory.Forbidden("Model processing is disabled for this source.")
         : processor.RequiresAi && automatic && source.ModelProcessing != ModelProcessingMode.Auto
-            ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Process stage by hand.")
+            ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Post Content Processing stage by hand.")
         : null;
 
     internal static async Task<AppError?> PreflightAsync(ICaptureProcessor? processor, SourceModel source,

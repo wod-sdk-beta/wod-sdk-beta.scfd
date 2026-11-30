@@ -7,23 +7,23 @@ implementation. Source groups and display names are the registry's (`Registratio
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.ISourceOverviewBroker` → `SourceOverviewModel` (sections, last harvest, 14-day series, health), `SourcePostModel`, `SourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
+| `Sources.ISourceOverviewBroker` → `SourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `SourcePostModel`, `SourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - Owns: no table; it reads the lanes' tables, one query per table for the whole container.
-- `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `harvesting` while a
+- `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention
   (`SourceSummaryRules.NeedsAttention`: its newest finished run failed — the summary's `stageFailed` item; a late
-  schedule does not count); else `healthy` when a section harvests; else `idle`
+  schedule does not count); else `healthy` when a section collects; else `idle`
   (`SourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
   read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
-- A section harvests when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
-  are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section harvests.
-- `lastHarvest` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
+- A section collects when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
+  are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section collects.
+- `lastPostFollowUpCapture` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
   kind; `at` is `finished_at`, else `queued_at`; `reason` is the stored snake_case `completion_reason`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
 - Summary (`ModuleSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `SourceSummaryRules`
-  (Abstractions) over the stage availability and harvest pending count `Engine/PipelineStages` shares. It reads in
+  (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
   four queries whatever the section count: each stage's last finished and active run, each section's pending and
   subscribers, the 7-day runs needing attention (`EngineSql.RunNeedsAttention`) with the last successful details run,
   and the 371 UTC days of finished stage runs and first-seen links. The overview's two health reads follow;

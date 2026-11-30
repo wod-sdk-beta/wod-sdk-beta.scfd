@@ -48,7 +48,7 @@ public sealed class ScheduleCalculatorTests
     {
         var schedule = Schedule(ScheduleMode.Cron) with
         {
-            Kind = WorkKind.Discover, Cron = cron, TimeZone = "Asia/Tashkent",
+            Kind = WorkKind.PostPreviewCapture, Cron = cron, TimeZone = "Asia/Tashkent",
             Stage = new() { BatchSize = 3, StartsOn = new(2026, 11, 18) },
         };
         ScheduleCalculator.Next(schedule, DateTimeOffset.Parse("2026-11-16T00:00:00Z"), first: true)

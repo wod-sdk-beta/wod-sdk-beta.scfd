@@ -10,14 +10,17 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   version; `check:package` enforces it and fails when one of the three exports is missing.
 - `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its
   Overview, Posts, Processed, Pipelines, Activity and Settings tabs; Pipelines; Entities and one entity; Subscribers;
-  Access) inside the fe sdk `AppFrame`. Posts shows the original post. Processed uses the same media proportions and
+  Access) inside the fe sdk `AppFrame`. Posts shows the original post. The post page (`/sources/{id}/posts/{postId}`)
+  sets the photos and a listing's fact panels (property, building and finish, one per feature group) in a main column
+  beside a 22rem side column (offer, place, capture, revisions); its header links the processed post when one exists,
+  and processing answers live only there. Processed uses the same media proportions and
   shows the model's fields and AI brand mark. Event dates and stated event languages sit in the extraction summary. The AI brand mark
   (`@wow-two-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
   latency, tokens and prompt version.
   The processed post page (`/sources/{id}/processed/{postId}`) centers the full photo and shows the original title,
   classification, tags, extraction evidence and AI passes. The Posts and Processed tab labels carry the source's totals
   (`Posts 88`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or filter
-  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, harvest and subscriber, never pipeline, host
+  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, Post FollowUp Capture and subscriber, never pipeline, host
   lane, tenant, container or scope names. It takes
   `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
@@ -57,14 +60,14 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - At the desktop breakpoint `lg`, every entity card gallery uses four columns with the sidebar open and five
   with the sidebar collapsed to its rail. Use `entityCardGridClass` in `PostGalleryStyles.ts` for the shared rule.
   Review tablet and phone column counts separately.
-- Over cover images, use the Ocharo Events glass badge treatment. `HarvestPill` with `tone="glass"` uses the
+- Over cover images, use the Ocharo Events glass badge treatment. `CollectionPill` with `tone="glass"` uses the
   SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful
   accessible name for each icon-only pill.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
   the original title available as the card link's accessible name and on the detail page. Flag conflicting
   floor values for review and keep the captured values in the detailed record.
-- Use distinct icon and time pills for the external publication and first harvest. Add the stated move-in day
-  when it is known for an apartment rental. Keep the publication, harvest and availability dates independent.
+- Use distinct icon and time pills for the external publication and first Post FollowUp Capture. Add the stated move-in day
+  when it is known for an apartment rental. Keep the publication, Post FollowUp Capture and availability dates independent.
 
 ## Trail and group names
 

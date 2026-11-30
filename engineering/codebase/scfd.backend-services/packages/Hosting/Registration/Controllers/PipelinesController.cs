@@ -88,7 +88,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads discovery, harvest and processing for a visible section.</summary>
+    /// <summary>Reads discovery, Post FollowUp Capture and processing for a visible section.</summary>
     [HttpGet("{pipelineId:guid}/stages")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Stages(Guid pipelineId, CancellationToken ct)

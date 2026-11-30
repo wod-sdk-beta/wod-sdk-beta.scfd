@@ -19,7 +19,7 @@ public sealed class SourceOverviewStoreTests
     private static readonly DateTimeOffset DayOne = new(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task ListOverview_ShouldDescribeEveryField_WhenTheSourceHasHarvested()
+    public async Task ListOverview_ShouldDescribeEveryField_WhenTheSourceHasCollected()
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -64,18 +64,18 @@ public sealed class SourceOverviewStoreTests
         var overview = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
 
         overview.Should().Match<SourceOverviewModel>(value => value.SourceId == source && value.Name == "Afisha.uz" && value.Family == SourceFamily.Site
-            && value.Handle == Handle && value.GroupId == group.Id && value.State == SourceHarvestState.NeedsAttention && value.NextHarvestAt == due);
-        overview.LastHarvest.Should().BeEquivalentTo(new SourceHarvestModel
+            && value.Handle == Handle && value.GroupId == group.Id && value.State == SourceCollectionState.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
+        overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
             RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = "page_limit", NewPosts = 4, Found = 23,
         });
-        overview.LastSuccessfulHarvest.Should().BeEquivalentTo(overview.LastHarvest, "a partial run still stored posts");
+        overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(overview.LastPostFollowUpCapture, "a partial run still stored posts");
         overview.NewPostsDaily.Should().Equal(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1);
         overview.Sections.Select(section => section.PipelineId).Should().Equal(fashion.Id, theatre.Id);
         overview.Sections[0].Should().BeEquivalentTo(new SourceSectionModel
         {
-            PipelineId = fashion.Id, Name = "Afisha · Ocharo", Url = $"https://{Handle}/ru/fashion", Harvesting = true, Paused = false,
-            HarvestKind = WorkKind.Capture, NextWorkKind = WorkKind.Capture,
+            PipelineId = fashion.Id, Name = "Afisha · Ocharo", Url = $"https://{Handle}/ru/fashion", Collecting = true, Paused = false,
+            PostFollowUpCaptureKind = WorkKind.Capture, NextWorkKind = WorkKind.Capture,
             CaptureEvery = TimeSpan.FromHours(6), CheckEvery = TimeSpan.FromDays(1), MaxPages = 5,
             LastRun = new SourceSectionRunModel
             {
@@ -85,7 +85,7 @@ public sealed class SourceOverviewStoreTests
         });
         overview.Sections[1].Should().BeEquivalentTo(new SourceSectionModel
         {
-            PipelineId = theatre.Id, Name = "Afisha · Theatre", Url = $"https://{Handle}/ru/theatre", Harvesting = false, Paused = false,
+            PipelineId = theatre.Id, Name = "Afisha · Theatre", Url = $"https://{Handle}/ru/theatre", Collecting = false, Paused = false,
             CaptureEvery = null, CheckEvery = TimeSpan.FromDays(1), MaxPages = null,
             LastRun = new SourceSectionRunModel
             {
@@ -101,20 +101,20 @@ public sealed class SourceOverviewStoreTests
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Healthy);
+        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.Healthy);
 
         await RunAsync(host, theatre.Id, "check", "queued", null, 0, 0, now, null);
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.Harvesting);
+        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.Collecting);
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=@until WHERE host_key=@host",
             ("until", now.AddMinutes(30)), ("host", Handle));
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceHarvestState.NeedsAttention);
+        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.NeedsAttention);
     }
 
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastSuccessfulHarvest_WhenTheLatestRunFailedOrWasCancelled()
+    public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenTheLatestRunFailedOrWasCancelled()
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -126,8 +126,8 @@ public sealed class SourceOverviewStoreTests
 
         var overview = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
 
-        overview.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
-        overview.LastSuccessfulHarvest.Should().BeEquivalentTo(new SourceHarvestModel
+        overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
+        overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
             RunId = completed, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Completed, Reason = "exhausted",
             NewPosts = 3, Found = 12,
@@ -135,37 +135,37 @@ public sealed class SourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListOverview_ShouldReadTheLastHarvests_FromTheRunsThatCapturePostDetailsOnly()
+    public async Task ListOverview_ShouldReadTheLastPostFollowUpCaptures_FromTheRunsThatCapturePostDetailsOnly()
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
         var fashion = await FashionAsync(host, source);
         var capture = await RunAsync(host, fashion.Id, "capture", "completed", "exhausted", 3, 12, DayOne, DayOne.AddMinutes(5));
-        await RunAsync(host, fashion.Id, "discover", "completed", "exhausted", 0, 40, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
-        await RunAsync(host, fashion.Id, "process", "completed", "exhausted", 0, 0, DayOne.AddHours(2), DayOne.AddHours(2).AddMinutes(1));
+        await RunAsync(host, fashion.Id, "post_preview_capture", "completed", "exhausted", 0, 40, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
+        await RunAsync(host, fashion.Id, "post_content_processing", "completed", "exhausted", 0, 0, DayOne.AddHours(2), DayOne.AddHours(2).AddMinutes(1));
 
         var paged = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
 
-        paged.LastHarvest.Should().Match<SourceHarvestModel>(last => last.RunId == capture && last.Kind == WorkKind.Capture);
-        paged.LastSuccessfulHarvest.Should().BeEquivalentTo(paged.LastHarvest, "pagination and processing capture no post details");
+        paged.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == capture && last.Kind == WorkKind.Capture);
+        paged.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(paged.LastPostFollowUpCapture, "pagination and processing capture no post details");
 
-        var harvest = await RunAsync(host, fashion.Id, "harvest", "completed", "no_items", 0, 0, DayOne.AddHours(3),
+        var postFollowUpCapture = await RunAsync(host, fashion.Id, "post_follow_up_capture", "completed", "no_items", 0, 0, DayOne.AddHours(3),
             DayOne.AddHours(3).AddMinutes(1));
-        var harvested = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
+        var collected = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
 
-        harvested.LastSuccessfulHarvest.Should().BeEquivalentTo(new SourceHarvestModel
+        collected.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
-            RunId = harvest, PipelineId = fashion.Id, Kind = WorkKind.Harvest, At = DayOne.AddHours(3).AddMinutes(1),
+            RunId = postFollowUpCapture, PipelineId = fashion.Id, Kind = WorkKind.PostFollowUpCapture, At = DayOne.AddHours(3).AddMinutes(1),
             Status = RunStatus.Completed, Reason = "no_items", NewPosts = 0, Found = 0,
-        }, "a harvest that found no new post still covered the pending posts");
-        harvested.LastHarvest.Should().BeEquivalentTo(harvested.LastSuccessfulHarvest);
-        harvested.State.Should().Be(SourceHarvestState.Healthy);
+        }, "a Post FollowUp Capture that found no new post still covered the pending posts");
+        collected.LastPostFollowUpCapture.Should().BeEquivalentTo(collected.LastSuccessfulPostFollowUpCapture);
+        collected.State.Should().Be(SourceCollectionState.Healthy);
 
-        await RunAsync(host, fashion.Id, "discover", "failed", "source_outcome", 0, 0, DayOne.AddHours(4), DayOne.AddHours(4).AddMinutes(1));
+        await RunAsync(host, fashion.Id, "post_preview_capture", "failed", "source_outcome", 0, 0, DayOne.AddHours(4), DayOne.AddHours(4).AddMinutes(1));
         var failed = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
 
-        failed.LastHarvest.Should().BeEquivalentTo(harvested.LastHarvest);
-        failed.State.Should().Be(SourceHarvestState.NeedsAttention, "the state still weighs the newest collection or processing run");
+        failed.LastPostFollowUpCapture.Should().BeEquivalentTo(collected.LastPostFollowUpCapture);
+        failed.State.Should().Be(SourceCollectionState.NeedsAttention, "the state still weighs the newest collection or processing run");
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public sealed class SourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task QuerySourcePosts_ShouldSortByPostedHarvestedAndDeletedAcrossPages()
+    public async Task QuerySourcePosts_ShouldSortByPostedCollectedAndDeletedAcrossPages()
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         const string handle = "events.example";
@@ -343,8 +343,8 @@ public sealed class SourceOverviewStoreTests
         (await host.Overview.QuerySourcePostsAsync(source, byPosted with { Cursor = deletedFirst.NextCursor }))
             .Should().BeOfType<Result<SourcePostPage>.Failure>();
 
-        var harvested = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, new SourcePostQuery { Sort = SourcePostSorts.Harvested }));
-        harvested.Items.Should().HaveCount(6).And.BeInDescendingOrder(post => post.FirstSeenAt);
+        var collected = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, new SourcePostQuery { Sort = SourcePostSorts.Collected }));
+        collected.Items.Should().HaveCount(6).And.BeInDescendingOrder(post => post.FirstSeenAt);
 
         var gone = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, byPosted with
         {

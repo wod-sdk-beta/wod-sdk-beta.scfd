@@ -10,7 +10,7 @@ access-failure reporting. No login, session, bot or proxy is involved.
 One source per channel: family `telegram`, handle `tg:{username}` (the registry's form of the public username),
 posture `own_fetch`, filtered/window coverage and check policy `none`. Every channel source declares the host key
 `t.me`, so all channels share one lane and one polite pace, however many are registered. The Ocharo registry seeds each
-channel at `https://t.me/s/{username}` (`adapterKey` `telegram-preview`); only an `owned` channel harvests.
+channel at `https://t.me/s/{username}` (`adapterKey` `telegram-preview`); only an `owned` channel collects.
 
 A pipeline's scope is its own channel's preview URL, with no query overrides or path restriction; the API rejects any
 other. `maxPages` is 1–3 and a run never reads more.

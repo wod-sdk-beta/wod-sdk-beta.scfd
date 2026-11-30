@@ -25,7 +25,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates",
             "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
-            "033-scfd-object-names", "034-scfd-ai-subjects"];
+            "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -169,12 +169,12 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES('{{staged}}','{{pool}}','{{source}}','staged','active',now(),now()),
                   ('{{legacy}}','{{pool}}','{{source}}','legacy','active',now(),now());
             INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,created_at,stage_options)
-            VALUES(gen_random_uuid(),'{{pool}}','{{staged}}','discover','manual',now(),'{"batchSize":5}'),
-                  (gen_random_uuid(),'{{pool}}','{{legacy}}','discover','manual',now(),NULL);
+            VALUES(gen_random_uuid(),'{{pool}}','{{staged}}','post_preview_capture','manual',now(),'{"batchSize":5}'),
+                  (gen_random_uuid(),'{{pool}}','{{legacy}}','post_preview_capture','manual',now(),NULL);
             INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,frozen)
-            VALUES('{{pending}}','{{pool}}','{{staged}}','discover','manual',now(),now(),'queued',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
-                  ('{{finished}}','{{pool}}','{{staged}}','discover','manual',now()-interval '1 day',now(),'completed',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
-                  ('{{queued}}','{{pool}}','{{legacy}}','discover','manual',now(),now(),'queued','{}');
+            VALUES('{{pending}}','{{pool}}','{{staged}}','post_preview_capture','manual',now(),now(),'queued',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
+                  ('{{finished}}','{{pool}}','{{staged}}','post_preview_capture','manual',now()-interval '1 day',now(),'completed',jsonb_build_object('stage', jsonb_build_object('batchSize', 5))),
+                  ('{{queued}}','{{pool}}','{{legacy}}','post_preview_capture','manual',now(),now(),'queued','{}');
             """);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 7, CancellationToken.None)).Should().Equal(Migrations.Skip(7).Reverse());
@@ -660,18 +660,66 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyPending_ShouldReadTheOldStageKindsAsTheNewOnes_AndRollbackShouldRestoreThem()
+    {
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("035-stage-names");
+        const string OldFrozen = """{"kind":"harvest","pipeline":{"schedules":[{"kind":"discover"},{"kind":"harvest"},{"kind":"process"}]},"adapter":{"plans":{"discover":["list"],"harvest":["detail"],"process":["process"]}}}""";
+        Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
+            INSERT INTO scfd.sources(id,container_id,family,handle,coverage,completeness,posture,state_since,created_at)
+            VALUES('{{source}}','{{pool}}','site','www.afisha.uz','whole','complete','own_fetch',now(),now());
+            INSERT INTO scfd.pipelines(id,container_id,source_id,scope_key,state,state_since,created_at)
+            VALUES('{{pipeline}}','{{pool}}','{{source}}','stages','active',now(),now());
+            INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,created_at)
+            VALUES(gen_random_uuid(),'{{pool}}','{{pipeline}}','discover','manual',now()),
+                  (gen_random_uuid(),'{{pool}}','{{pipeline}}','harvest','manual',now()),
+                  (gen_random_uuid(),'{{pool}}','{{pipeline}}','process','manual',now()),
+                  (gen_random_uuid(),'{{pool}}','{{pipeline}}','capture','manual',now());
+            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,frozen)
+            VALUES(gen_random_uuid(),'{{pool}}','{{pipeline}}','harvest','manual',now(),now(),'queued',
+                   '{{OldFrozen}}'),
+                  (gen_random_uuid(),'{{pool}}','{{pipeline}}','process','manual',now(),now(),'completed','{}'),
+                  (gen_random_uuid(),'{{pool}}','{{pipeline}}','capture','manual',now(),now(),'completed','{"kind":"capture"}');
+            """);
+        const string Kinds = "SELECT string_agg(kind, ',' ORDER BY kind) FROM (SELECT kind FROM scfd.schedules UNION ALL SELECT kind FROM scfd.runs) all_kinds";
+        const string Frozen = "SELECT frozen::text FROM scfd.runs WHERE kind IN ('harvest','post_follow_up_capture')";
+        var before = await ScalarAsync<string>(Kinds);
+        before.Should().Be("capture,capture,discover,harvest,harvest,process,process");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names");
+
+        (await ScalarAsync<string>(Kinds)).Should().Be(
+            "capture,capture,post_content_processing,post_content_processing,post_follow_up_capture,post_follow_up_capture,post_preview_capture");
+        var frozen = await ScalarAsync<string>(Frozen);
+        frozen.Should().Contain("\"kind\": \"postFollowUpCapture\"").And.Contain("\"postPreviewCapture\": [").And.Contain("\"postContentProcessing\": [")
+            .And.NotContain("\"discover\"").And.NotContain("\"harvest\"");
+        (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE kind = 'capture'")).Should().Contain("\"kind\": \"capture\"");
+        (await ScalarAsync<bool>("SELECT count(*) = 1 FROM pg_constraint WHERE conname = 'ck_runs_kind' AND convalidated")).Should().BeTrue();
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("035-stage-names");
+
+        (await ScalarAsync<string>(Kinds)).Should().Be(before);
+        var restored = await ScalarAsync<string>(Frozen);
+        restored.Should().Contain("\"kind\": \"harvest\"").And.Contain("\"discover\": [").And.Contain("\"process\": [").And.NotContain("postFollowUpCapture");
+        await FluentActions.Awaiting(() => ExecuteAsync($"INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,created_at) VALUES(gen_random_uuid(),'{pool}','{pipeline}','post_preview_capture','manual',now())"))
+            .Should().ThrowAsync<Npgsql.PostgresException>("the old check names only the old kinds");
+    }
+
+    [Fact]
     public async Task Rollback_ShouldPutHarvestBackIntoEachName_AndApplyShouldTakeItOutAgain_AcrossTheObjectNameMigration()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         var plain = await ObjectNamesAsync();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "033-scfd-object-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
         var former = await ObjectNamesAsync();
 
         former.Should().OnlyContain(name => name.Contains("harvest_"), "every constraint and index at 032 holds the old prefix");
         former.Select(name => name.Remove(name.IndexOf("harvest_", StringComparison.Ordinal), "harvest_".Length)).Should().BeEquivalentTo(plain);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names");
         (await ObjectNamesAsync()).Should().BeEquivalentTo(plain);
         (await HarvestNamesAsync()).Should().BeEmpty();
     }
@@ -682,7 +730,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Subjects = "SELECT string_agg(coalesce(subject, '-'), ',' ORDER BY id) FROM ai.ai_inferences";
         const string Items = "SELECT string_agg(subject || '|' || labelled_by, ',' ORDER BY id) FROM ai.ai_eval_items";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects");
         var post = Guid.NewGuid();
         await ExecuteAsync($"""
             CREATE SCHEMA ai;
@@ -692,11 +740,11 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO ai.ai_eval_items (id, subject, labelled_by) VALUES (1, 'harvest:post:{post:D}', 'harvest:current-answer'), (2, 'other:1', 'operator');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names");
         (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:post:{post:D}@3,harvest:capture:{post:D},-", "only post subjects move");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:post:{post:D}|scfd:current-answer,other:1|operator");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("035-stage-names", "034-scfd-ai-subjects");
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:post:{post:D}@3,harvest:capture:{post:D},-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:post:{post:D}|harvest:current-answer,other:1|operator");
     }
@@ -716,12 +764,12 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<long>("SELECT count(*) FROM public.harvest_migration_history")).Should().Be(32);
 
-        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names");
 
         (await ScalarAsync<bool>("SELECT to_regclass('public.harvest_migration_history') IS NULL AND to_regclass('public.harvest_migration_history_events') IS NULL"))
             .Should().BeTrue("the set's first run moves the former name's history");
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'harvest-era'")).Should().Be(32);
-        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(2);
+        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(3);
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history_events WHERE verb = 'rename'")).Should().Be(1);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
         status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));

@@ -46,10 +46,10 @@ internal sealed partial class ModuleSourceOverviewBroker(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var lastRuns = await LastRunsAsync(connection, containerId, cancellationToken);
-        // The state still weighs the newest collection or processing run; the last harvests count only the details runs.
-        var lastCollections = await LastHarvestsAsync(connection, containerId, CollectionKinds, successful: false, cancellationToken);
-        var lastHarvests = await LastHarvestsAsync(connection, containerId, SourceHarvestSelection.DetailsKinds, successful: false, cancellationToken);
-        var lastSuccessfulHarvests = await LastHarvestsAsync(connection, containerId, SourceHarvestSelection.DetailsKinds, successful: true, cancellationToken);
+        // The state still weighs the newest collection or processing run; the last collects count only the details runs.
+        var lastCollections = await LastPostFollowUpCapturesAsync(connection, containerId, CollectionKinds, successful: false, cancellationToken);
+        var lastPostFollowUpCaptures = await LastPostFollowUpCapturesAsync(connection, containerId, SourceCollectionSelection.DetailsKinds, successful: false, cancellationToken);
+        var lastSuccessfulPostFollowUpCaptures = await LastPostFollowUpCapturesAsync(connection, containerId, SourceCollectionSelection.DetailsKinds, successful: true, cancellationToken);
         var active = await ActiveSourcesAsync(connection, containerId, cancellationToken);
         var daily = await DailyAsync(connection, containerId, now, cancellationToken);
         var (sourcePosts, sectionPosts) = await PostCountsAsync(connection, containerId, cancellationToken);
@@ -74,12 +74,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var bySource = pipelines.ToLookup(pipeline => pipeline.SourceId);
         // The state weighs each section stage as the summary does: one read of every readable source's stage runs.
         var stageRuns = await StageRunsAsync(connection,
-            [.. sources.Where(SourceHarvestSelection.CanRead).SelectMany(source => bySource[source.Id]).Select(pipeline => pipeline.Id)],
+            [.. sources.Where(SourceCollectionSelection.CanRead).SelectMany(source => bySource[source.Id]).Select(pipeline => pipeline.Id)],
             cancellationToken);
         var overviews = new List<SourceOverviewModel>(sources.Count);
         foreach (var source in sources)
         {
-            var readable = SourceHarvestSelection.CanRead(source);
+            var readable = SourceCollectionSelection.CanRead(source);
             var sections = bySource[source.Id].Select(pipeline => Section(pipeline, source, lastRuns, sectionPosts, subscribers)).ToList();
             string hostKey = addresses[source.Id].HostKey;
             var health = SourceOverviewRules.Health(hostKey, hosts.GetValueOrDefault(hostKey), refusals.GetValueOrDefault(source.Id), now);
@@ -99,12 +99,12 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? SourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 GroupId = source.GroupId,
                 State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
-                    : source.State == SourceState.Paused ? SourceHarvestState.Idle : SourceHarvestState.NeedsAttention,
+                    : source.State == SourceState.Paused ? SourceCollectionState.Idle : SourceCollectionState.NeedsAttention,
                 SourceState = source.State,
                 Permission = source.Permission,
-                LastHarvest = lastHarvests.GetValueOrDefault(source.Id),
-                LastSuccessfulHarvest = lastSuccessfulHarvests.GetValueOrDefault(source.Id),
-                NextHarvestAt = sections.Where(section => section.Harvesting && section.NextDueAt is not null).Min(section => section.NextDueAt),
+                LastPostFollowUpCapture = lastPostFollowUpCaptures.GetValueOrDefault(source.Id),
+                LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCaptures.GetValueOrDefault(source.Id),
+                NextPostFollowUpCaptureAt = sections.Where(section => section.Collecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
                 PostCount = sourcePosts.GetValueOrDefault(source.Id),
                 ProcessedCount = processed.GetValueOrDefault(source.Id),
                 NewPostsDaily = SourceOverviewRules.DailySeries(daily.GetValueOrDefault(source.Id) ?? [], now),
@@ -346,9 +346,9 @@ internal sealed partial class ModuleSourceOverviewBroker(
     private static SourceSectionModel Section(PipelineModel pipeline, SourceModel source, IReadOnlyDictionary<Guid, RunRow> lastRuns,
         IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
     {
-        var readable = SourceHarvestSelection.CanRead(source);
-        var harvesting = readable && SourceOverviewRules.IsHarvesting(pipeline);
-        var next = harvesting ? SourceHarvestSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
+        var readable = SourceCollectionSelection.CanRead(source);
+        var collecting = readable && SourceOverviewRules.IsCollecting(pipeline);
+        var next = collecting ? SourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
             .OrderBy(schedule => schedule.NextDueAtUtc).FirstOrDefault() : null;
         var run = lastRuns.GetValueOrDefault(pipeline.Id);
         return new SourceSectionModel
@@ -356,9 +356,9 @@ internal sealed partial class ModuleSourceOverviewBroker(
             PipelineId = pipeline.Id,
             Name = pipeline.Name,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
-            Harvesting = harvesting,
+            Collecting = collecting,
             Paused = pipeline.State == PipelineState.Paused,
-            HarvestKind = readable ? SourceHarvestSelection.ManualKind(pipeline) : null,
+            PostFollowUpCaptureKind = readable ? SourceCollectionSelection.ManualKind(pipeline) : null,
             NextWorkKind = next?.Kind,
             CaptureEvery = SourceOverviewRules.Enabled(pipeline, WorkKind.Capture)?.Every,
             CheckEvery = SourceOverviewRules.Enabled(pipeline, WorkKind.Check)?.Every,
@@ -399,16 +399,16 @@ internal sealed partial class ModuleSourceOverviewBroker(
         return runs;
     }
 
-    /// <summary>Holds the collection and processing work (<see cref="SourceHarvestSelection.IsCollection"/>) whose newest run
+    /// <summary>Holds the collection and processing work (<see cref="SourceCollectionSelection.IsCollection"/>) whose newest run
     /// decides the state.</summary>
-    private static readonly WorkKind[] CollectionKinds = [.. Enum.GetValues<WorkKind>().Where(SourceHarvestSelection.IsCollection)];
+    private static readonly WorkKind[] CollectionKinds = [.. Enum.GetValues<WorkKind>().Where(SourceCollectionSelection.IsCollection)];
 
     /// <summary>Reads each source's newest run of <paramref name="kinds"/> across its pipelines; with <paramref name="successful"/>,
-    /// the newest completed or partial one (<see cref="SourceHarvestSelection.IsSuccessful"/>).</summary>
-    private static async Task<Dictionary<Guid, SourceHarvestModel>> LastHarvestsAsync(NpgsqlConnection connection, Guid containerId,
+    /// the newest completed or partial one (<see cref="SourceCollectionSelection.IsSuccessful"/>).</summary>
+    private static async Task<Dictionary<Guid, SourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, Guid containerId,
         IEnumerable<WorkKind> kinds, bool successful, CancellationToken ct)
     {
-        var harvests = new Dictionary<Guid, SourceHarvestModel>();
+        var collects = new Dictionary<Guid, SourcePostFollowUpCaptureModel>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT DISTINCT ON (p.source_id) p.source_id,{RunColumns}
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
@@ -420,14 +420,14 @@ internal sealed partial class ModuleSourceOverviewBroker(
         while (await reader.ReadAsync(ct))
         {
             var run = ReadRun(reader, 1);
-            harvests[reader.GetGuid(0)] = new SourceHarvestModel
+            collects[reader.GetGuid(0)] = new SourcePostFollowUpCaptureModel
             {
                 RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
                 Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,
             };
         }
 
-        return harvests;
+        return collects;
     }
 
     /// <summary>Reads the sources with a queued, running or temporarily paused run.</summary>
@@ -468,7 +468,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         return counts;
     }
 
-    /// <summary>Counts each source's posts and attributes their first captures to harvest sections.</summary>
+    /// <summary>Counts each source's posts and attributes their first captures to collect sections.</summary>
     private static async Task<(Dictionary<Guid, int> Sources, Dictionary<Guid, int> Sections)> PostCountsAsync(
         NpgsqlConnection connection, Guid containerId, CancellationToken ct)
     {

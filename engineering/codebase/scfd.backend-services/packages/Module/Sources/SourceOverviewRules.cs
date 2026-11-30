@@ -19,29 +19,29 @@ internal static class SourceOverviewRules
     };
 
     /// <summary>Decides a source's state: needing attention while its host is paused, even with a run queued, since that
-    /// run waits for the pause to end; else harvesting while a run is queued or running; else needing attention when its
-    /// host has failed <see cref="AttentionFailures"/> or more times in a row, its last harvest failed, or a section stage
+    /// run waits for the pause to end; else collecting while a run is queued or running; else needing attention when its
+    /// host has failed <see cref="AttentionFailures"/> or more times in a row, its last Post FollowUp Capture failed, or a section stage
     /// needs attention (<see cref="SourceSummaryRules.NeedsAttention"/>: the stage's newest finished run failed — the
-    /// summary's <c>stageFailed</c> item; a late schedule does not count); else healthy when a section is harvesting; else
+    /// summary's <c>stageFailed</c> item; a late schedule does not count); else healthy when a section is collecting; else
     /// idle.</summary>
     /// <param name="runActive">Whether any of the source's runs is queued or running.</param>
     /// <param name="health">The source's host health; a pause in it is current.</param>
-    /// <param name="lastHarvest">The source's newest collection or processing run.</param>
+    /// <param name="lastPostFollowUpCapture">The source's newest collection or processing run.</param>
     /// <param name="sections">The source's sections.</param>
     /// <param name="stages">The source's available section stages, as the summary builds them
     /// (<see cref="SourceSummaryRules.Stage"/>).</param>
-    internal static SourceHarvestState State(bool runActive, SourceHealthModel health, SourceHarvestModel? lastHarvest,
+    internal static SourceCollectionState State(bool runActive, SourceHealthModel health, SourcePostFollowUpCaptureModel? lastPostFollowUpCapture,
         IEnumerable<SourceSectionModel> sections, IEnumerable<SourceStageSummaryModel> stages)
     {
         if (health.PausedUntil is not null)
-            return SourceHarvestState.NeedsAttention;
+            return SourceCollectionState.NeedsAttention;
         if (runActive)
-            return SourceHarvestState.Harvesting;
-        if (health.ConsecutiveFailures >= AttentionFailures || lastHarvest?.Status == RunStatus.Failed
+            return SourceCollectionState.Collecting;
+        if (health.ConsecutiveFailures >= AttentionFailures || lastPostFollowUpCapture?.Status == RunStatus.Failed
             || stages.Any(SourceSummaryRules.NeedsAttention))
-            return SourceHarvestState.NeedsAttention;
+            return SourceCollectionState.NeedsAttention;
 
-        return sections.Any(section => section.Harvesting) ? SourceHarvestState.Healthy : SourceHarvestState.Idle;
+        return sections.Any(section => section.Collecting) ? SourceCollectionState.Healthy : SourceCollectionState.Idle;
     }
 
     /// <summary>Returns the first moment the daily series counts: midnight UTC <see cref="SourceConstants.OverviewDays"/>
@@ -67,8 +67,8 @@ internal static class SourceOverviewRules
 
     /// <summary>Tells whether an active section has automatic collection or processing work.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
-    internal static bool IsHarvesting(PipelineModel pipeline) =>
-        pipeline.State == PipelineState.Active && SourceHarvestSelection.Automatic(pipeline).Any();
+    internal static bool IsCollecting(PipelineModel pipeline) =>
+        pipeline.State == PipelineState.Active && SourceCollectionSelection.Automatic(pipeline).Any();
 
     /// <summary>Returns the enabled schedule row of a work kind, or null when that work is off.</summary>
     /// <param name="pipeline">The pipeline.</param>

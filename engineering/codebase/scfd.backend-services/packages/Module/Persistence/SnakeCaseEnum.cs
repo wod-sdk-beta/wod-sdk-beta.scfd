@@ -18,6 +18,13 @@ internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
             ? value
             : throw new InvalidOperationException($"'{text}' is not a stored {typeof(TEnum).Name}.");
 
+    /// <summary>Reads a stored text into a value, ignoring case, and reports whether the text names one.</summary>
+    /// <param name="text">The snake_case text, such as <c>post_follow_up_capture</c>.</param>
+    /// <param name="value">The value, or the default when the text names none.</param>
+    /// <returns>Whether the text names a value.</returns>
+    public static bool TryParse(string text, out TEnum value) =>
+        Values.TryGetValue(text.ToLowerInvariant(), out value);
+
     private static string ToSnake(string name)
     {
         var builder = new StringBuilder(name.Length + 4);

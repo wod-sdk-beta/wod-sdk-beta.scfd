@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Exercises a stage's own tuning end to end: the catalog walks, the harvest batch and budgets, the skipped empty slot and
+/// <summary>Exercises a stage's own tuning end to end: the catalog walks, the Post FollowUp Capture batch and budgets, the skipped empty slot and
 /// the claims of a run that fetches in parallel.</summary>
 public sealed class StageTuningTests
 {
@@ -26,10 +26,10 @@ public sealed class StageTuningTests
     {
         await using var host = await StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3 },
-            schedules: [Discover(DiscoveryWalk.Full), Harvest(batch: 1)]);
+            schedules: [PostPreviewCapture(DiscoveryWalk.Full), PostFollowUpCapture(batch: 1)]);
         PublishCatalog(host);
 
-        var first = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var first = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         first.Status.Should().Be(RunStatus.Completed);
         first.CompletionReason.Should().Be(RunReason.Exhausted);
@@ -37,13 +37,13 @@ public sealed class StageTuningTests
         first.Discovered.Should().Be(10);
         PageCalls(host).Should().Equal(Pages(5));
 
-        (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(1);
+        (await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture)).Captured.Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(1);
 
         string known = await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='captured'");
         host.Fetcher.Calls.Clear();
 
-        var second = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var second = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         second.Status.Should().Be(RunStatus.Completed);
         second.CompletionReason.Should().Be(RunReason.Exhausted);
@@ -59,7 +59,7 @@ public sealed class StageTuningTests
     {
         await using var host = await StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3, MaxDuration = TimeSpan.FromSeconds(30) },
-            schedules: [Discover(DiscoveryWalk.Full)]);
+            schedules: [PostPreviewCapture(DiscoveryWalk.Full)]);
         PublishCatalog(host);
         foreach (string page in Pages(5))
         {
@@ -71,7 +71,7 @@ public sealed class StageTuningTests
             });
         }
 
-        var run = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var run = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         run.Status.Should().Be(RunStatus.Partial);
         run.CompletionReason.Should().Be(RunReason.TimeLimit);
@@ -82,23 +82,23 @@ public sealed class StageTuningTests
     public async Task ResumeWalk_ShouldKeepTodaysCursorAndRequestBudget()
     {
         await using var host = await StartAsync();
-        var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3 }, schedules: [Discover(walk: null)]);
+        var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3 }, schedules: [PostPreviewCapture(walk: null)]);
         PublishCatalog(host);
 
-        var first = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var first = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         first.Status.Should().Be(RunStatus.Partial);
         first.CompletionReason.Should().Be(RunReason.RequestLimit);
         PageCalls(host).Should().Equal(Pages(3));
         host.Fetcher.Calls.Clear();
 
-        var second = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var second = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         second.Status.Should().Be(RunStatus.Completed);
         PageCalls(host).Should().Equal(Pages(5).Skip(3), "the next run resumes at the cursor");
         host.Fetcher.Calls.Clear();
 
-        var third = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var third = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         third.CompletionReason.Should().Be(RunReason.RequestLimit);
         PageCalls(host).Should().Equal(Pages(3), "a finished cycle starts at page 1 again");
@@ -108,10 +108,10 @@ public sealed class StageTuningTests
     public async Task NewWalk_ShouldReadEveryPageWhileEachHoldsSomethingNew_AndStopAtTheFirstPageThatDoesNot()
     {
         await using var host = await StartAsync();
-        var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3 }, schedules: [Discover(DiscoveryWalk.New)]);
+        var registration = await host.RegisterAsync(limits: new() { MaxRequests = 3 }, schedules: [PostPreviewCapture(DiscoveryWalk.New)]);
         PublishCatalog(host);
 
-        var everyPageNew = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var everyPageNew = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         everyPageNew.Status.Should().Be(RunStatus.Completed);
         everyPageNew.Pages.Should().Be(5, "every page held something new, and the request budget does not cut the walk");
@@ -120,7 +120,7 @@ public sealed class StageTuningTests
         // A newest-first catalog gains one ad on its first page; page 2 holds only ads already held.
         string[] pages = Pages(5);
         host.Fetcher.Set(pages[0], CatalogBody(pages[0], 5, 2, extra: [$"https://{Host}/events/11"]), CatalogType);
-        var stopped = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var stopped = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         stopped.Status.Should().Be(RunStatus.Completed);
         stopped.CompletionReason.Should().Be(RunReason.Exhausted);
@@ -130,7 +130,7 @@ public sealed class StageTuningTests
         host.Fetcher.Calls.Clear();
 
         // Nothing is new anywhere: the first page alone ends the walk.
-        var quiet = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var quiet = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         quiet.Pages.Should().Be(1);
         PageCalls(host).Should().Equal(pages.Take(1));
@@ -140,23 +140,23 @@ public sealed class StageTuningTests
     public async Task NewWalk_ShouldCountAKnownAdThatAChangedFingerprintPutBackToPendingAsNew()
     {
         await using var host = await StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Discover(DiscoveryWalk.New), Harvest(batch: 10)]);
+        var registration = await host.RegisterAsync(schedules: [PostPreviewCapture(DiscoveryWalk.New), PostFollowUpCapture(batch: 10)]);
         PublishCatalog(host);
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
-        (await RunAsync(host, registration.PipelineId, WorkKind.Harvest)).Captured.Should().Be(10);
+        (await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture)).Captured.Should().Be(10);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(10);
         host.Fetcher.Calls.Clear();
 
         // Every ad is held and captured, so the first page holds nothing new and the walk ends there.
         string[] pages = Pages(5);
-        (await RunAsync(host, registration.PipelineId, WorkKind.Discover)).Pages.Should().Be(1);
+        (await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture)).Pages.Should().Be(1);
         PageCalls(host).Should().Equal(pages.Take(1));
         host.Fetcher.Calls.Clear();
 
         // The first page's first ad changed upstream: its fingerprint puts it back to pending, which counts as new.
         host.Fetcher.Set(pages[0], CatalogBody(pages[0], 5, 2, modified: new Dictionary<int, string> { [1] = "2026-11-01T09:00:00Z" }), CatalogType);
-        var run = await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        var run = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
         run.Status.Should().Be(RunStatus.Completed);
         PageCalls(host).Should().Equal(pages.Take(2), "page 1 held a changed ad, so page 2 was read; it held nothing new");
@@ -166,57 +166,57 @@ public sealed class StageTuningTests
     // ── Budgets ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Harvest_ShouldCaptureItsWholeBatchOf100_UnderAPipelineRequestBudgetOf70()
+    public async Task PostFollowUpCapture_ShouldCaptureItsWholeBatchOf100_UnderAPipelineRequestBudgetOf70()
     {
         await using var host = await StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxRequests = 70 },
-            schedules: [Discover(walk: null), Harvest(batch: 100)]);
+            schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 100)]);
         host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 100), CatalogType);
         for (int index = 1; index <= 100; index++)
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
-        var run = await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
+        var run = await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture);
 
         run.Captured.Should().Be(100);
         run.Status.Should().Be(RunStatus.Completed);
         run.Requests.Should().Be(100);
     }
 
-    // ── Empty and fast harvest slots ────────────────────────────────────────────────────────────────────────────────
+    // ── Empty and fast Post FollowUp Capture slots ────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ScheduledHarvestSlot_ShouldInsertNoRunWhenNothingIsDue_AndStillAdvanceItsNextDueTime()
+    public async Task ScheduledPostFollowUpCaptureSlot_ShouldInsertNoRunWhenNothingIsDue_AndStillAdvanceItsNextDueTime()
     {
         await using var host = await StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Harvest(batch: 5, every: TimeSpan.FromSeconds(15))]);
+        var registration = await host.RegisterAsync(schedules: [PostFollowUpCapture(batch: 5, every: TimeSpan.FromSeconds(15))]);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
         (await engine.QueueDueAsync()).Should().Be(0);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId))).Should().Be(0);
-        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@p AND kind='harvest'",
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@p AND kind='post_follow_up_capture'",
             ("p", registration.PipelineId))).Should().Be(host.Clock.GetUtcNow().AddSeconds(15));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND last_queued_at IS NOT NULL",
             ("p", registration.PipelineId))).Should().Be(0, "no run was queued, so the schedule does not look freshly queued");
 
-        // A manual harvest still records that it had nothing to do.
-        var manual = await RunAsync(host, registration.PipelineId, WorkKind.Harvest);
+        // A manual Post FollowUp Capture still records that it had nothing to do.
+        var manual = await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture);
 
         manual.Status.Should().Be(RunStatus.Completed);
         manual.CompletionReason.Should().Be(RunReason.NoItems);
     }
 
     [Fact]
-    public async Task ScheduledHarvest_ShouldQueueTwoRunsFifteenSecondsApart_AndNoneOnceNothingIsLeft()
+    public async Task ScheduledPostFollowUpCapture_ShouldQueueTwoRunsFifteenSecondsApart_AndNoneOnceNothingIsLeft()
     {
         await using var host = await StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Discover(walk: null), Harvest(batch: 1, every: TimeSpan.FromSeconds(15))]);
+        var registration = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 1, every: TimeSpan.FromSeconds(15))]);
         host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 2), CatalogType);
         for (int index = 1; index <= 2; index++)
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
-        await RunAsync(host, registration.PipelineId, WorkKind.Discover);
+        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         host.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -232,7 +232,7 @@ public sealed class StageTuningTests
         (await engine.QueueDueAsync()).Should().Be(0, "every discovery is captured");
 
         var slots = await host.ScalarAsync<DateTimeOffset[]>(
-            "SELECT array_agg(scheduled_for ORDER BY scheduled_for) FROM scfd.runs WHERE pipeline_id=@p AND kind='harvest' AND trigger='schedule'",
+            "SELECT array_agg(scheduled_for ORDER BY scheduled_for) FROM scfd.runs WHERE pipeline_id=@p AND kind='post_follow_up_capture' AND trigger='schedule'",
             ("p", registration.PipelineId));
 
         slots.Should().HaveCount(2);
@@ -246,18 +246,18 @@ public sealed class StageTuningTests
     public async Task ParallelRun_ShouldClaimThreeItemsOnOneHostLane_WhileADefaultRunBesideItClaimsItsOne()
     {
         await using var host = await StartAsync();
-        var parallel = await host.RegisterAsync(schedules: [Discover(walk: null), Harvest(batch: 5, parallel: 3, gapMs: 250)]);
-        var plain = await host.RegisterAsync(schedules: [Discover(walk: null), Harvest(batch: 5)]);
+        var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5, parallel: 3, gapMs: 250)]);
+        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5)]);
         host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 5), CatalogType);
         for (int index = 1; index <= 5; index++)
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
-        await RunAsync(host, parallel.PipelineId, WorkKind.Discover);
-        await RunAsync(host, plain.PipelineId, WorkKind.Discover);
+        await RunAsync(host, parallel.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, plain.PipelineId, WorkKind.PostPreviewCapture);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(parallel.PipelineId, WorkKind.Harvest));
-        EngineHost.Data(await runs.StartAsync(plain.PipelineId, WorkKind.Harvest));
+        EngineHost.Data(await runs.StartAsync(parallel.PipelineId, WorkKind.PostFollowUpCapture));
+        EngineHost.Data(await runs.StartAsync(plain.PipelineId, WorkKind.PostFollowUpCapture));
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         var claims = new List<ScfdEngine.WorkClaim>();
 
@@ -290,14 +290,14 @@ public sealed class StageTuningTests
     public async Task WorkItemsOfAGapOrParallelRun_ShouldCarryTheirPaceInThePlan_AndOtherRunsNone()
     {
         await using var host = await StartAsync();
-        var gapped = await host.RegisterAsync(schedules: [Discover(walk: null, gapMs: 100), Harvest(batch: 2, gapMs: 250)]);
-        var parallel = await host.RegisterAsync(schedules: [Discover(walk: null), Harvest(batch: 2, parallel: 3)]);
-        var plain = await host.RegisterAsync(schedules: [Discover(walk: null), Harvest(batch: 2)]);
+        var gapped = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null, gapMs: 100), PostFollowUpCapture(batch: 2, gapMs: 250)]);
+        var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2, parallel: 3)]);
+        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2)]);
         host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 2), CatalogType);
         foreach (var registration in new[] { gapped, parallel, plain })
         {
-            await RunAsync(host, registration.PipelineId, WorkKind.Discover);
-            await RunAsync(host, registration.PipelineId, WorkKind.Harvest, drain: false);
+            await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+            await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture, drain: false);
         }
 
         async Task<ResolvedPlan[]> Plans(Guid pipeline, string kind)
@@ -309,19 +309,19 @@ public sealed class StageTuningTests
             return [.. json.Select(text => JsonSerializer.Deserialize<ResolvedPlan>(text, JsonOptionsConstants.Default)!)];
         }
 
-        var discoverGap = await Plans(gapped.PipelineId, "discover");
+        var postPreviewCaptureGap = await Plans(gapped.PipelineId, "post_preview_capture");
 
-        discoverGap.Should().OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == TimeSpan.FromMilliseconds(100));
+        postPreviewCaptureGap.Should().OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == TimeSpan.FromMilliseconds(100));
 
-        var gap = await Plans(gapped.PipelineId, "harvest");
+        var gap = await Plans(gapped.PipelineId, "post_follow_up_capture");
 
         gap.Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == TimeSpan.FromMilliseconds(250));
 
-        var parallelOnly = await Plans(parallel.PipelineId, "harvest");
+        var parallelOnly = await Plans(parallel.PipelineId, "post_follow_up_capture");
 
         parallelOnly.Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace != null && plan.Requirements.Pace.Gap == null);
-        (await Plans(plain.PipelineId, "harvest")).Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace == null);
-        (await Plans(plain.PipelineId, "discover")).Should().OnlyContain(plan => plan.Requirements.Pace == null);
+        (await Plans(plain.PipelineId, "post_follow_up_capture")).Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace == null);
+        (await Plans(plain.PipelineId, "post_preview_capture")).Should().OnlyContain(plan => plan.Requirements.Pace == null);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -329,14 +329,14 @@ public sealed class StageTuningTests
     private static Task<EngineHost> StartAsync() => EngineHost.StartAsync(services =>
         services.Insert(0, ServiceDescriptor.Singleton<ICaptureReader>(new CatalogReader())));
 
-    private static ScheduleDeclaration Discover(DiscoveryWalk? walk, int? gapMs = null) => new()
+    private static ScheduleDeclaration PostPreviewCapture(DiscoveryWalk? walk, int? gapMs = null) => new()
     {
-        Kind = WorkKind.Discover, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 10, Walk = walk, GapMs = gapMs },
+        Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 10, Walk = walk, GapMs = gapMs },
     };
 
-    private static ScheduleDeclaration Harvest(int batch, TimeSpan? every = null, int? parallel = null, int? gapMs = null) => new()
+    private static ScheduleDeclaration PostFollowUpCapture(int batch, TimeSpan? every = null, int? parallel = null, int? gapMs = null) => new()
     {
-        Kind = WorkKind.Harvest, Mode = every is null ? ScheduleMode.Manual : ScheduleMode.Interval, Every = every,
+        Kind = WorkKind.PostFollowUpCapture, Mode = every is null ? ScheduleMode.Manual : ScheduleMode.Interval, Every = every,
         Stage = new() { BatchSize = batch, Parallel = parallel, GapMs = gapMs },
     };
 

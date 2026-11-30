@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Runs explicitly enabled schedules and claims until the host stops.</summary>
 /// <remarks>One dispatcher queues the due schedules and fills the worker's slots, and each claim runs as its own task in its own
 /// service scope. The shared slot takes the claims of every run that fetches one item at a time, one claim at a time; each of
-/// <see cref="ScfdEngineOptions.ParallelSlots"/> parallel slots takes a claim of a run whose harvest stage sets parallel
+/// <see cref="ScfdEngineOptions.ParallelSlots"/> parallel slots takes a claim of a run whose Post FollowUp Capture stage sets parallel
 /// fetches. With no such run, only the shared slot works: one claim at a time. When nothing was claimed, the dispatcher waits for
 /// <see cref="ScfdEngineOptions.PollInterval"/> or for a running claim to end, whichever comes first, because a run's own
 /// completion locks its run row and the claim query skips locked rows, so a full wait would leave the slots idle.</remarks>
@@ -57,7 +57,7 @@ internal sealed class ScfdWorker(
                 }
                 catch (Exception error)
                 {
-                    logger.LogError(error, "Harvest queue tick failed; expired work remains recoverable");
+                    logger.LogError(error, "SCFD queue tick failed; expired work remains recoverable");
                 }
 
                 // A finished claim is dropped here, so the wait below never hands the finished task to WhenAny, which would
@@ -117,7 +117,7 @@ internal sealed class ScfdWorker(
         }
         catch (Exception error)
         {
-            logger.LogError(error, "Harvest queue tick failed; expired work remains recoverable");
+            logger.LogError(error, "SCFD queue tick failed; expired work remains recoverable");
         }
     }, CancellationToken.None);
 }

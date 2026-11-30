@@ -199,7 +199,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
     private static string Pipeline(string container, string source) => $$"""
         {"containerId":"{{container}}","sourceId":"{{source}}",
-         "schedules":[{"kind":"discover","mode":"interval","every":"PT1H"}]}
+         "schedules":[{"kind":"postPreviewCapture","mode":"interval","every":"PT1H"}]}
         """;
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string json) =>

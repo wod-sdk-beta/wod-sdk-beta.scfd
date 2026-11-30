@@ -56,11 +56,11 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             : materialLocale.Trim();
 
         if (!string.IsNullOrEmpty(declaredLocale)
-            && !declaredLocale.Equals(AfishaUrls.HarvestLocale, StringComparison.OrdinalIgnoreCase)
-            && !declaredLocale.StartsWith(AfishaUrls.HarvestLocale + "-", StringComparison.OrdinalIgnoreCase))
+            && !declaredLocale.Equals(AfishaUrls.CollectedLocale, StringComparison.OrdinalIgnoreCase)
+            && !declaredLocale.StartsWith(AfishaUrls.CollectedLocale + "-", StringComparison.OrdinalIgnoreCase))
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha article declares a different language."));
 
-        const string locale = AfishaUrls.HarvestLocale;
+        const string locale = AfishaUrls.CollectedLocale;
 
         JsonElement? original = AfishaEmbeddedData.Event(html);
         string title = Clean(AfishaEmbeddedData.String(material, "title") ?? html.QuerySelector("article h1, h1")?.TextContent);

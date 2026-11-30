@@ -37,7 +37,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         section.GetProperty("name").GetString().Should().Be("Whole site");
         section.GetProperty("subscribers").GetInt32().Should().Be(0);
         var stages = section.GetProperty("stages").EnumerateArray().ToList();
-        stages.Select(stage => stage.GetProperty("kind").GetString()).Should().Equal("discover", "harvest", "process");
+        stages.Select(stage => stage.GetProperty("kind").GetString()).Should().Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
         Keys(stages[0]).Should().BeEquivalentTo("kind", "mode", "overdue");
         stages[0].GetProperty("mode").GetString().Should().Be("onDemand");
         Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "overdue", "pending");
@@ -46,10 +46,10 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         stages[1].GetProperty("overdue").GetBoolean().Should().BeFalse();
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
 
-        // A manual harvest with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
-        await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "harvest" })));
-        var discover = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "discover" })));
-        await DataAsync(await admin.PostAsync($"/api/runs/{discover.GetProperty("id").GetString()}/cancel", Json(new { })));
+        // A manual Post FollowUp Capture with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
+        await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "postFollowUpCapture" })));
+        var postPreviewCapture = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "postPreviewCapture" })));
+        await DataAsync(await admin.PostAsync($"/api/runs/{postPreviewCapture.GetProperty("id").GetString()}/cancel", Json(new { })));
         await CaptureAsync(admin, lane, "Concert");
 
         var busy = await DataAsync(await admin.GetAsync($"/api/sources/{lane.SourceId}/summary"));
@@ -57,13 +57,13 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         busy.GetProperty("attention").GetArrayLength().Should().Be(0, "a cancelled run resolves itself and raises no item");
         var lastRun = busy.GetProperty("sections")[0].GetProperty("stages")[0].GetProperty("lastRun");
         lastRun.GetProperty("status").GetString().Should().Be("cancelled");
-        lastRun.GetProperty("kind").GetString().Should().Be("discover");
+        lastRun.GetProperty("kind").GetString().Should().Be("postPreviewCapture");
         var day = busy.GetProperty("days").EnumerateArray().Single();
         Keys(day).Should().BeEquivalentTo("day", "runs", "failed", "newPosts");
         // The host's clock decides the day, so only its `YYYY-MM-DD` shape is fixed here.
         day.GetProperty("day").GetString().Should().MatchRegex(@"^\d{4}-\d{2}-\d{2}$");
-        Keys(day.GetProperty("runs")).Should().BeEquivalentTo("discover", "harvest");
-        day.GetProperty("runs").GetProperty("harvest").GetInt32().Should().Be(1);
+        Keys(day.GetProperty("runs")).Should().BeEquivalentTo("postPreviewCapture", "postFollowUpCapture");
+        day.GetProperty("runs").GetProperty("postFollowUpCapture").GetInt32().Should().Be(1);
         day.GetProperty("failed").GetInt32().Should().Be(0);
         day.GetProperty("newPosts").GetInt32().Should().Be(1);
 
@@ -99,7 +99,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
         {
             containerId, sourceId, name = "Whole site",
-            schedules = new object[] { new { kind = "harvest", mode = "interval", every = "PT1H", stage = new { batchSize = 50 } } },
+            schedules = new object[] { new { kind = "postFollowUpCapture", mode = "interval", every = "PT1H", stage = new { batchSize = 50 } } },
         })));
 
         return new Lane(tenantId, containerId, sourceId, pipeline.GetProperty("id").GetString()!, host);

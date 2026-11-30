@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a small, manual OLX pipeline through a local Harvest source host and save the evidence."""
+"""Run a small, manual OLX pipeline through a local Post FollowUp Capture source host and save the evidence."""
 
 import argparse
 import json
@@ -34,7 +34,7 @@ def create_requester(api, key, ca_file=None):
         except urllib.error.HTTPError as error:
             # Do not echo arbitrary response bodies or forward the operator key through redirects.
             error.close()
-            raise RuntimeError(f"Harvest returned HTTP {error.code} for {path}.") from error
+            raise RuntimeError(f"Post FollowUp Capture returned HTTP {error.code} for {path}.") from error
 
     return request
 
@@ -52,7 +52,7 @@ def main():
     source_url = urllib.parse.urlsplit(args.url)
     if api.scheme not in {"http", "https"} or api.hostname not in {"localhost", "127.0.0.1", "::1"} \
             or api.username or api.password or api.path not in {"", "/"} or api.query or api.fragment:
-        parser.error("This verification script targets a local Harvest preview.")
+        parser.error("This verification script targets a local Post FollowUp Capture preview.")
     if source_url.scheme != "https" or source_url.hostname not in {"olx.uz", "www.olx.uz"} or source_url.username or source_url.password:
         parser.error("Use a public HTTPS OLX Uzbekistan URL.")
     key = os.environ.get("SCFD_API_KEY")

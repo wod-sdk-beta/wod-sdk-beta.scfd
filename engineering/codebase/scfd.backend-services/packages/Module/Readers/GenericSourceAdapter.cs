@@ -44,7 +44,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
             [WorkKind.Capture] = Family == SourceFamily.Site ? ["enumerate", "detail"] : ["detail"],
-            [WorkKind.Discover] = ["enumerate"],
+            [WorkKind.PostPreviewCapture] = ["enumerate"],
             [WorkKind.Refresh] = ["detail"],
             [WorkKind.Sweep] = ["enumerate", "detail", "check"],
             [WorkKind.Check] = ["check"],

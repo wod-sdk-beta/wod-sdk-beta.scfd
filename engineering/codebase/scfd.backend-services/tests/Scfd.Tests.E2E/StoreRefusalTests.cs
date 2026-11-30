@@ -15,6 +15,6 @@ public sealed class StoreRefusalTests
         var boot = () => host.CreateClient();
 
         boot.Should().Throw<Exception>()
-            .Which.ToString().Should().Contain("Harvest refuses to start on this database: the database encoding is SQL_ASCII, not UTF8");
+            .Which.ToString().Should().Contain("SCFD refuses to start on this database: the database encoding is SQL_ASCII, not UTF8");
     }
 }

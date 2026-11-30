@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The overview's pure rules: the state order, the 14-day series, a section's harvesting switch, the host's
+/// <summary>The overview's pure rules: the state order, the 14-day series, a section's collecting switch, the host's
 /// health and the limits an update merges.</summary>
 public sealed class SourceOverviewRulesTests
 {
@@ -20,54 +20,54 @@ public sealed class SourceOverviewRulesTests
     public void State_ShouldNeedAttention_WhenTheHostIsPausedEvenWithARunQueuedBehindThePause()
     {
         var state = SourceOverviewRules.State(true, Calm with { PausedUntil = Now.AddHours(1), ConsecutiveFailures = 9 },
-            Harvest(RunStatus.Failed), [Section(harvesting: true)], [Stage(RunStatus.Failed, overdue: true)]);
+            PostFollowUpCapture(RunStatus.Failed), [Section(collecting: true)], [Stage(RunStatus.Failed, overdue: true)]);
 
-        state.Should().Be(SourceHarvestState.NeedsAttention);
+        state.Should().Be(SourceCollectionState.NeedsAttention);
     }
 
     [Theory]
     [InlineData(0, RunStatus.Completed)]
     [InlineData(9, RunStatus.Failed)]
-    public void State_ShouldBeHarvesting_WhenARunIsActiveAndTheHostIsNotPaused(int failures, RunStatus last)
+    public void State_ShouldBeCollecting_WhenARunIsActiveAndTheHostIsNotPaused(int failures, RunStatus last)
     {
-        var state = SourceOverviewRules.State(true, Calm with { ConsecutiveFailures = failures }, Harvest(last), [], [Stage(last, overdue: true)]);
+        var state = SourceOverviewRules.State(true, Calm with { ConsecutiveFailures = failures }, PostFollowUpCapture(last), [], [Stage(last, overdue: true)]);
 
-        state.Should().Be(SourceHarvestState.Harvesting);
+        state.Should().Be(SourceCollectionState.Collecting);
     }
 
     [Theory]
     [InlineData(true, 0, RunStatus.Completed)]
     [InlineData(false, 3, RunStatus.Completed)]
     [InlineData(false, 0, RunStatus.Failed)]
-    public void State_ShouldNeedAttention_WhenTheHostIsPausedFailingOrTheLastHarvestFailed(bool paused, int failures, RunStatus last)
+    public void State_ShouldNeedAttention_WhenTheHostIsPausedFailingOrTheLastPostFollowUpCaptureFailed(bool paused, int failures, RunStatus last)
     {
         var health = Calm with { PausedUntil = paused ? Now.AddMinutes(5) : null, ConsecutiveFailures = failures };
 
-        SourceOverviewRules.State(false, health, Harvest(last), [Section(harvesting: true)], []).Should().Be(SourceHarvestState.NeedsAttention);
+        SourceOverviewRules.State(false, health, PostFollowUpCapture(last), [Section(collecting: true)], []).Should().Be(SourceCollectionState.NeedsAttention);
     }
 
     [Fact]
-    public void State_ShouldBeHealthyOrIdle_ByWhetherASectionHarvests()
+    public void State_ShouldBeHealthyOrIdle_ByWhetherASectionCollects()
     {
-        var partial = Harvest(RunStatus.Partial);
+        var partial = PostFollowUpCapture(RunStatus.Partial);
 
         SourceOverviewRules.State(false, Calm with { ConsecutiveFailures = 2 }, partial, [Section(false), Section(true)], [])
-            .Should().Be(SourceHarvestState.Healthy);
-        SourceOverviewRules.State(false, Calm, partial, [Section(false)], []).Should().Be(SourceHarvestState.Idle);
-        SourceOverviewRules.State(false, Calm, null, [], []).Should().Be(SourceHarvestState.Idle);
+            .Should().Be(SourceCollectionState.Healthy);
+        SourceOverviewRules.State(false, Calm, partial, [Section(false)], []).Should().Be(SourceCollectionState.Idle);
+        SourceOverviewRules.State(false, Calm, null, [], []).Should().Be(SourceCollectionState.Idle);
     }
 
     [Fact]
     public void State_ShouldNeedAttention_WhenAStageFailed_ButNotWhenItWasCancelledInterruptedOrIsOverdue()
     {
-        var partial = Harvest(RunStatus.Partial);
+        var partial = PostFollowUpCapture(RunStatus.Partial);
 
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Completed), Stage(RunStatus.Failed)])
-            .Should().Be(SourceHarvestState.NeedsAttention);
+            .Should().Be(SourceCollectionState.NeedsAttention);
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(null, overdue: true)])
-            .Should().Be(SourceHarvestState.Healthy);
+            .Should().Be(SourceCollectionState.Healthy);
         SourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Cancelled), Stage(RunStatus.Interrupted), Stage(null)])
-            .Should().Be(SourceHarvestState.Healthy);
+            .Should().Be(SourceCollectionState.Healthy);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class SourceOverviewRulesTests
     }
 
     [Fact]
-    public void IsHarvesting_ShouldRequireAnActivePipelineWithAnEnabledCaptureSchedule()
+    public void IsCollecting_ShouldRequireAnActivePipelineWithAnEnabledCaptureSchedule()
     {
         var pipeline = Pipeline(PipelineState.Active, new ScheduleModel
         {
@@ -101,17 +101,17 @@ public sealed class SourceOverviewRulesTests
             TimeZone = PipelineConstants.DefaultTimeZone, Enabled = true,
         });
 
-        SourceOverviewRules.IsHarvesting(pipeline).Should().BeTrue();
-        SourceOverviewRules.IsHarvesting(pipeline with { State = PipelineState.Paused }).Should().BeFalse();
-        SourceOverviewRules.IsHarvesting(pipeline with { State = PipelineState.PendingApproval }).Should().BeFalse();
-        SourceOverviewRules.IsHarvesting(pipeline with { Schedules = [pipeline.Schedules[0] with { Enabled = false }] }).Should().BeFalse();
-        SourceOverviewRules.IsHarvesting(pipeline with { Schedules = [pipeline.Schedules[0] with { Kind = WorkKind.Check }] }).Should().BeFalse();
+        SourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
+        SourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.Paused }).Should().BeFalse();
+        SourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.PendingApproval }).Should().BeFalse();
+        SourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Enabled = false }] }).Should().BeFalse();
+        SourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Kind = WorkKind.Check }] }).Should().BeFalse();
     }
 
     [Theory]
-    [InlineData(WorkKind.Discover)]
-    [InlineData(WorkKind.Harvest)]
-    [InlineData(WorkKind.Process)]
+    [InlineData(WorkKind.PostPreviewCapture)]
+    [InlineData(WorkKind.PostFollowUpCapture)]
+    [InlineData(WorkKind.PostContentProcessing)]
     public void StageSelection_ShouldDistinguishAutomationFromManualAvailability(WorkKind kind)
     {
         var schedule = new ScheduleModel
@@ -121,15 +121,15 @@ public sealed class SourceOverviewRulesTests
         };
         var pipeline = Pipeline(PipelineState.Active, schedule);
 
-        SourceOverviewRules.IsHarvesting(pipeline).Should().BeTrue();
-        SourceHarvestSelection.ManualKind(pipeline).Should().Be(kind);
+        SourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
+        SourceCollectionSelection.ManualKind(pipeline).Should().Be(kind);
         var manual = pipeline with { Schedules = [schedule with { Mode = ScheduleMode.Manual, Enabled = false }] };
-        SourceOverviewRules.IsHarvesting(manual).Should().BeFalse();
-        SourceHarvestSelection.ManualKind(manual).Should().Be(kind);
+        SourceOverviewRules.IsCollecting(manual).Should().BeFalse();
+        SourceCollectionSelection.ManualKind(manual).Should().Be(kind);
         var disabled = pipeline with { Schedules = [schedule with { Stage = new() { Disabled = true } }] };
-        SourceOverviewRules.IsHarvesting(disabled).Should().BeFalse();
-        SourceHarvestSelection.ManualKind(disabled).Should().BeNull();
-        SourceHarvestSelection.ManualKind(pipeline with { State = PipelineState.Paused }).Should().BeNull();
+        SourceOverviewRules.IsCollecting(disabled).Should().BeFalse();
+        SourceCollectionSelection.ManualKind(disabled).Should().BeNull();
+        SourceCollectionSelection.ManualKind(pipeline with { State = PipelineState.Paused }).Should().BeNull();
     }
 
     [Fact]
@@ -137,13 +137,13 @@ public sealed class SourceOverviewRulesTests
     {
         var schedule = new ScheduleModel
         {
-            Id = Guid.NewGuid(), Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Id = Guid.NewGuid(), Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
             TimeZone = PipelineConstants.DefaultTimeZone, Enabled = true, Stage = new(),
         };
-        var staged = Pipeline(PipelineState.Active, schedule with { Kind = WorkKind.Discover }, schedule,
-            schedule with { Kind = WorkKind.Process });
-        SourceHarvestSelection.ManualKind(staged).Should().Be(WorkKind.Harvest);
-        SourceHarvestSelection.ManualKind(staged with { Schedules = [schedule with { Kind = WorkKind.Capture }, schedule with { Kind = WorkKind.Process }] })
+        var staged = Pipeline(PipelineState.Active, schedule with { Kind = WorkKind.PostPreviewCapture }, schedule,
+            schedule with { Kind = WorkKind.PostContentProcessing });
+        SourceCollectionSelection.ManualKind(staged).Should().Be(WorkKind.PostFollowUpCapture);
+        SourceCollectionSelection.ManualKind(staged with { Schedules = [schedule with { Kind = WorkKind.Capture }, schedule with { Kind = WorkKind.PostContentProcessing }] })
             .Should().Be(WorkKind.Capture);
     }
 
@@ -186,20 +186,20 @@ public sealed class SourceOverviewRulesTests
         RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxItems = 0 }).Error.Should().NotBeNull();
     }
 
-    private static SourceHarvestModel Harvest(RunStatus status) => new()
+    private static SourcePostFollowUpCaptureModel PostFollowUpCapture(RunStatus status) => new()
     {
         RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now, Status = status, NewPosts = 4, Found = 23,
     };
 
     private static SourceStageSummaryModel Stage(RunStatus? last, bool overdue = false) => new()
     {
-        Kind = WorkKind.Harvest, Mode = SourceStageMode.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
-        LastRun = last is { } status ? Harvest(status) : null, Overdue = overdue,
+        Kind = WorkKind.PostFollowUpCapture, Mode = SourceStageMode.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
+        LastRun = last is { } status ? PostFollowUpCapture(status) : null, Overdue = overdue,
     };
 
-    private static SourceSectionModel Section(bool harvesting) => new()
+    private static SourceSectionModel Section(bool collecting) => new()
     {
-        PipelineId = Guid.NewGuid(), Harvesting = harvesting, Paused = !harvesting, Posts = 0, Subscribers = 0,
+        PipelineId = Guid.NewGuid(), Collecting = collecting, Paused = !collecting, Posts = 0, Subscribers = 0,
     };
 
     private static PipelineModel Pipeline(PipelineState state, params ScheduleModel[] schedules) => new()

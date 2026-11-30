@@ -6,8 +6,8 @@ public enum PostSearchDateType
     /// <summary>The post publication day in UTC.</summary>
     PostDate,
 
-    /// <summary>The first harvest day in UTC.</summary>
-    HarvestDate,
+    /// <summary>The first Post FollowUp Capture day in UTC.</summary>
+    CollectedDate,
 
     /// <summary>The event's stated calendar days.</summary>
     EventDate,

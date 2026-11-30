@@ -50,10 +50,10 @@ public static class SourceSummaryRules
     /// <param name="stage">The stage.</param>
     /// <param name="lastRun">The stage's newest finished run.</param>
     /// <param name="activeRun">The stage's queued, running or paused run.</param>
-    /// <param name="pending">The section's discovered items waiting for a details capture; kept for the harvest stage only.</param>
+    /// <param name="pending">The section's discovered items waiting for a details capture; kept for the Post FollowUp Capture stage only.</param>
     /// <param name="now">The clock's time.</param>
-    public static SourceStageSummaryModel Stage(PipelineModel pipeline, WorkKind stage, SourceHarvestModel? lastRun,
-        SourceHarvestModel? activeRun, long? pending, DateTimeOffset now)
+    public static SourceStageSummaryModel Stage(PipelineModel pipeline, WorkKind stage, SourcePostFollowUpCaptureModel? lastRun,
+        SourcePostFollowUpCaptureModel? activeRun, long? pending, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(pipeline);
 
@@ -69,7 +69,7 @@ public static class SourceSummaryRules
             ActiveRun = activeRun,
             NextDueAt = due,
             Overdue = every is { } interval && due is { } next && now - next > interval,
-            Pending = stage == WorkKind.Harvest ? pending ?? 0 : null,
+            Pending = stage == WorkKind.PostFollowUpCapture ? pending ?? 0 : null,
         };
     }
 
@@ -94,8 +94,8 @@ public static class SourceSummaryRules
     /// one last); items that tie keep the order found: each section's stages, then the source's host and runs.</summary>
     /// <param name="sections">The summary's sections.</param>
     /// <param name="health">The source's host health.</param>
-    /// <param name="lastSuccessfulHarvest">The source's newest completed or partial details run
-    /// (<see cref="SourceOverviewModel.LastSuccessfulHarvest"/>).</param>
+    /// <param name="lastSuccessfulPostFollowUpCapture">The source's newest completed or partial details run
+    /// (<see cref="SourceOverviewModel.LastSuccessfulPostFollowUpCapture"/>).</param>
     /// <param name="runsNeedingAttention">The source's runs that finished in the last <see cref="AttentionDays"/> days and
     /// need attention (<see cref="RunAttention.Matches"/>).</param>
     /// <param name="lastNeedingAttentionAt">When the newest of those runs finished.</param>
@@ -103,18 +103,18 @@ public static class SourceSummaryRules
     /// <returns>The items: <list type="bullet">
     /// <item><see cref="SourceAttentionKind.StageFailed"/> — a stage's last run failed (danger); <c>at</c> is when it
     /// finished. A cancelled or interrupted run raises none, nor does a late schedule.</item>
-    /// <item><see cref="SourceAttentionKind.Backlog"/> — a harvest stage has pending items and its last run is not completed
+    /// <item><see cref="SourceAttentionKind.Backlog"/> — a Post FollowUp Capture stage has pending items and its last run is not completed
     /// or partial (warning); <c>count</c> is the pending items, <c>at</c> the last run's.</item>
     /// <item><see cref="SourceAttentionKind.ConsecutiveFailures"/> — the host failed in a row: a warning from 1, danger from
     /// <see cref="DangerFailures"/>; <c>count</c> is the failures.</item>
     /// <item><see cref="SourceAttentionKind.HostPaused"/> — the host is paused (warning); <c>reason</c> is its pause reason.</item>
-    /// <item><see cref="SourceAttentionKind.Refusal"/> — the last refusal is newer than the last successful harvest, or there
+    /// <item><see cref="SourceAttentionKind.Refusal"/> — the last refusal is newer than the last successful Post FollowUp Capture, or there
     /// is none (danger); <c>at</c> is the refusal's, <c>reason</c> its fetch outcome.</item>
     /// <item><see cref="SourceAttentionKind.RunsNeedAttention"/> — runs needing attention in the last
     /// <see cref="AttentionDays"/> days (warning); <c>count</c> and the newest one's <c>at</c>.</item>
     /// </list></returns>
     public static IReadOnlyList<SourceAttentionModel> Attention(IEnumerable<SourceSummarySectionModel> sections, SourceHealthModel health,
-        SourceHarvestModel? lastSuccessfulHarvest, int runsNeedingAttention, DateTimeOffset? lastNeedingAttentionAt, DateTimeOffset now)
+        SourcePostFollowUpCaptureModel? lastSuccessfulPostFollowUpCapture, int runsNeedingAttention, DateTimeOffset? lastNeedingAttentionAt, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(health);
@@ -130,7 +130,7 @@ public static class SourceSummaryRules
                         Kind = SourceAttentionKind.StageFailed, Severity = SourceAttentionSeverity.Danger,
                         PipelineId = section.PipelineId, StageKind = stage.Kind, At = stage.LastRun!.At,
                     });
-                if (stage.Kind == WorkKind.Harvest && stage.Pending is > 0 and var pending
+                if (stage.Kind == WorkKind.PostFollowUpCapture && stage.Pending is > 0 and var pending
                     && stage.LastRun?.Status is not (RunStatus.Completed or RunStatus.Partial))
                     found.Add(new SourceAttentionModel
                     {
@@ -153,7 +153,7 @@ public static class SourceSummaryRules
             {
                 Kind = SourceAttentionKind.HostPaused, Severity = SourceAttentionSeverity.Warning, Reason = health.PauseReason,
             });
-        if (health.LastRefusal is { } refusal && (lastSuccessfulHarvest is null || refusal.At > lastSuccessfulHarvest.At))
+        if (health.LastRefusal is { } refusal && (lastSuccessfulPostFollowUpCapture is null || refusal.At > lastSuccessfulPostFollowUpCapture.At))
             found.Add(new SourceAttentionModel
             {
                 Kind = SourceAttentionKind.Refusal, Severity = SourceAttentionSeverity.Danger, At = refusal.At,

@@ -9,8 +9,8 @@ public enum PostSearchSort
     /// <summary>Most recently published first.</summary>
     PostDate,
 
-    /// <summary>Most recently first harvested first.</summary>
-    HarvestDate,
+    /// <summary>Most recently first collected first.</summary>
+    CollectedDate,
 
     /// <summary>Earliest matching event start first.</summary>
     EventDate,

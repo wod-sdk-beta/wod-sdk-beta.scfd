@@ -22,7 +22,7 @@ namespace ScfdSources.Tests.E2E;
 
 /// <summary>The <c>pipelines</c> host verb: it queues a run, sets a host's reading pace and one schedule's interval, sets how
 /// many failed runs turn a pipeline's schedules off and reads a pipeline, on the deployed host's own services with no
-/// operator token; its discover and harvest kinds walk a whole catalog.</summary>
+/// operator token; its Post Preview Capture and Post FollowUp Capture kinds walk a whole catalog.</summary>
 public sealed class PipelinesVerbTests
 {
     [Fact]
@@ -89,54 +89,54 @@ public sealed class PipelinesVerbTests
     }
 
     [Fact]
-    public async Task Run_discover_queues_a_discover_run_and_refuses_a_second_while_it_is_queued()
+    public async Task Run_post_preview_capture_queues_a_post_preview_capture_run_and_refuses_a_second_while_it_is_queued()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
 
-        var first = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "discover");
-        var second = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "Discover");
+        var first = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_preview_capture");
+        var second = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "Post_Preview_Capture");
         var other = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "capture");
 
         first.Exit.Should().Be(0, first.Error);
         var line = LastLine(first.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
-        line.GetProperty("kind").GetString().Should().Be("discover");
+        line.GetProperty("kind").GetString().Should().Be("post_preview_capture");
         line.GetProperty("status").GetString().Should().Be("queued");
         second.Exit.Should().Be(1);
-        second.Error.Should().Contain("pipelines run:").And.Contain("already has a discover run").And.Contain("queued");
+        second.Error.Should().Contain("pipelines run:").And.Contain("already has a post_preview_capture run").And.Contain("queued");
         second.Output.Should().BeEmpty();
-        other.Exit.Should().Be(0, "another kind is not blocked by the queued discover run");
+        other.Exit.Should().Be(0, "another kind is not blocked by the queued Post Preview Capture run");
 
         var stored = await RunsAsync(host.Services, pipelineId);
 
-        stored.Select(item => item.Kind).Should().BeEquivalentTo([WorkKind.Discover, WorkKind.Capture]);
-        stored.Single(item => item.Kind == WorkKind.Discover).Id.Should().Be(line.GetProperty("runId").GetGuid());
+        stored.Select(item => item.Kind).Should().BeEquivalentTo([WorkKind.PostPreviewCapture, WorkKind.Capture]);
+        stored.Single(item => item.Kind == WorkKind.PostPreviewCapture).Id.Should().Be(line.GetProperty("runId").GetGuid());
     }
 
     [Fact]
-    public async Task Run_harvest_starts_a_harvest_run_and_refuses_a_second_while_one_is_running()
+    public async Task Run_post_follow_up_capture_starts_a_post_follow_up_capture_run_and_refuses_a_second_while_one_is_running()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
 
-        var first = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest");
+        var first = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture");
         string runId = LastLine(first.Output).GetProperty("runId").GetGuid().ToString("D");
         await SetStatusAsync(host.Services, runId, "running");
-        var second = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest");
+        var second = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture");
         await SetStatusAsync(host.Services, runId, "completed");
-        var again = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest");
+        var again = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture");
 
         first.Exit.Should().Be(0, first.Error);
-        LastLine(first.Output).GetProperty("kind").GetString().Should().Be("harvest");
+        LastLine(first.Output).GetProperty("kind").GetString().Should().Be("post_follow_up_capture");
 
         var stored = (await RunsAsync(host.Services, pipelineId)).Should().Contain(item => item.Id.ToString("D") == runId).Subject;
 
-        stored.Kind.Should().Be(WorkKind.Harvest);
+        stored.Kind.Should().Be(WorkKind.PostFollowUpCapture);
         second.Exit.Should().Be(1);
-        second.Error.Should().Contain("pipelines run:").And.Contain("already has a harvest run").And.Contain("running");
+        second.Error.Should().Contain("pipelines run:").And.Contain("already has a post_follow_up_capture run").And.Contain("running");
         second.Output.Should().BeEmpty();
-        again.Exit.Should().Be(0, "a finished harvest run does not block the next");
+        again.Exit.Should().Be(0, "a finished Post FollowUp Capture run does not block the next");
         LastLine(again.Output).GetProperty("runId").GetGuid().Should().NotBe(Guid.Parse(runId));
     }
 
@@ -249,12 +249,12 @@ public sealed class PipelinesVerbTests
         after.Limits.MaxPages.Should().Be(7);
         after.Steps.Should().BeEquivalentTo(before.Steps);
         after.State.Should().Be(before.State);
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest).Stage!.BatchSize.Should().Be(17);
+        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture).Stage!.BatchSize.Should().Be(17);
 
         var line = LastLine(run.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
         var printed = line.GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => schedule.Kind.ToString().ToLowerInvariant()));
+        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
         printed["capture"].GetProperty("mode").GetString().Should().Be("interval");
         printed["capture"].GetProperty("every").GetString().Should().Be("15m");
         printed["capture"].GetProperty("cron").ValueKind.Should().Be(JsonValueKind.Null);
@@ -289,39 +289,39 @@ public sealed class PipelinesVerbTests
     }
 
     [Fact]
-    public async Task Schedule_saves_the_discover_and_harvest_rows_and_keeps_every_other_row_the_name_the_scope_and_the_limits()
+    public async Task Schedule_saves_the_post_preview_capture_and_post_follow_up_capture_rows_and_keeps_every_other_row_the_name_the_scope_and_the_limits()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         await TuneAsync(host.Services, pipelineId);
         var before = await ReadAsync(host.Services, pipelineId);
 
-        var discover = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "discover", "--every", "1h");
-        var harvest = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest", "--every", "20m");
+        var postPreviewCapture = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "post_preview_capture", "--every", "1h");
+        var postFollowUpCapture = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture", "--every", "20m");
 
-        discover.Exit.Should().Be(0, discover.Error);
-        harvest.Exit.Should().Be(0, harvest.Error);
-        discover.Error.Should().Contain("discover of pipeline").And.Contain("runs every 1h");
+        postPreviewCapture.Exit.Should().Be(0, postPreviewCapture.Error);
+        postFollowUpCapture.Exit.Should().Be(0, postFollowUpCapture.Error);
+        postPreviewCapture.Error.Should().Contain("post_preview_capture of pipeline").And.Contain("runs every 1h");
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var saved = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Discover);
+        var saved = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
         (saved.Mode, saved.Every, saved.Cron, saved.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
         saved.Stage.Should().NotBeNull("a stage row carries its settings");
-        var tuned = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
+        var tuned = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
         (tuned.Mode, tuned.Every, tuned.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(20), true));
         tuned.Stage!.BatchSize.Should().Be(17, "the stored stage settings stay");
-        after.Schedules.Where(schedule => schedule.Kind is not (WorkKind.Discover or WorkKind.Harvest)).Should()
-            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind is not (WorkKind.Discover or WorkKind.Harvest)),
+        after.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)).Should()
+            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)),
                 "the other rows stay as stored");
         after.Name.Should().Be(before.Name);
         after.Scope.Should().BeEquivalentTo(before.Scope);
         after.Limits.Should().BeEquivalentTo(before.Limits);
         after.State.Should().Be(before.State);
-        var printed = LastLine(harvest.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => schedule.Kind.ToString().ToLowerInvariant()));
-        printed["discover"].GetProperty("every").GetString().Should().Be("1h");
-        printed["harvest"].GetProperty("every").GetString().Should().Be("20m");
-        printed["harvest"].GetProperty("enabled").GetBoolean().Should().BeTrue();
+        var printed = LastLine(postFollowUpCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
+        printed["post_preview_capture"].GetProperty("every").GetString().Should().Be("1h");
+        printed["post_follow_up_capture"].GetProperty("every").GetString().Should().Be("20m");
+        printed["post_follow_up_capture"].GetProperty("enabled").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
@@ -329,25 +329,25 @@ public sealed class PipelinesVerbTests
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
-        await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "discover", "--every", "1h");
-        await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest", "--every", "30m");
+        await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "post_preview_capture", "--every", "1h");
+        await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture", "--every", "30m");
 
-        var off = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "harvest", "--every", "45m", "--off");
+        var off = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture", "--every", "45m", "--off");
 
         off.Exit.Should().Be(0, off.Error);
-        off.Error.Should().Contain("harvest of pipeline").And.Contain("runs every 45m, off");
+        off.Error.Should().Contain("post_follow_up_capture of pipeline").And.Contain("runs every 45m, off");
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var harvest = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
-        (harvest.Mode, harvest.Every, harvest.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.Discover).Enabled.Should().BeTrue();
-        var printed = LastLine(off.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "harvest");
+        var postFollowUpCapture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
+        (postFollowUpCapture.Mode, postFollowUpCapture.Every, postFollowUpCapture.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
+        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).Enabled.Should().BeTrue();
+        var printed = LastLine(off.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "post_follow_up_capture");
         printed.GetProperty("enabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
     }
 
     [Theory]
-    [InlineData("discover")]
-    [InlineData("harvest")]
+    [InlineData("post_preview_capture")]
+    [InlineData("post_follow_up_capture")]
     public async Task Schedule_of_a_stage_while_capture_is_enabled_is_refused_names_the_fix_and_saves_nothing(string kind)
     {
         await using var host = await StartAsync();
@@ -366,22 +366,22 @@ public sealed class PipelinesVerbTests
     }
 
     [Fact]
-    public async Task A_catalog_walk_is_capture_off_then_discover_then_harvest_and_show_lists_the_three_rows()
+    public async Task A_catalog_walk_is_capture_off_then_post_preview_capture_then_post_follow_up_capture_and_show_lists_the_three_rows()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
         string id = pipelineId.ToString("D");
 
         var capture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "capture", "--every", "6h", "--off");
-        var discover = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "discover", "--every", "1h");
-        var harvest = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "30m");
+        var postPreviewCapture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_preview_capture", "--every", "1h");
+        var postFollowUpCapture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_follow_up_capture", "--every", "30m");
         var show = await Run(host.Services, "show", "--pipeline", id);
 
-        foreach (var step in new[] { capture, discover, harvest, show })
+        foreach (var step in new[] { capture, postPreviewCapture, postFollowUpCapture, show })
             step.Exit.Should().Be(0, step.Error);
         var rows = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
         rows["capture"].GetProperty("enabled").GetBoolean().Should().BeFalse();
-        foreach (var (kind, every) in new[] { ("discover", "1h"), ("harvest", "30m") })
+        foreach (var (kind, every) in new[] { ("post_preview_capture", "1h"), ("post_follow_up_capture", "30m") })
         {
             rows[kind].GetProperty("mode").GetString().Should().Be("interval");
             rows[kind].GetProperty("every").GetString().Should().Be(every);
@@ -390,7 +390,7 @@ public sealed class PipelinesVerbTests
         }
         var stored = await ReadAsync(host.Services, pipelineId);
 
-        stored.Schedules.Where(schedule => schedule.Kind is WorkKind.Discover or WorkKind.Harvest).Should().OnlyContain(schedule => schedule.Enabled);
+        stored.Schedules.Where(schedule => schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture).Should().OnlyContain(schedule => schedule.Enabled);
     }
 
     [Theory]
@@ -412,42 +412,42 @@ public sealed class PipelinesVerbTests
     }
 
     [Fact]
-    public async Task Schedule_of_a_harvest_saves_the_interval_batch_gap_and_parallel_fetches_and_prints_them()
+    public async Task Schedule_of_a_post_follow_up_capture_saves_the_interval_batch_gap_and_parallel_fetches_and_prints_them()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         string id = pipelineId.ToString("D");
 
-        var harvest = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "15s",
+        var postFollowUpCapture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_follow_up_capture", "--every", "15s",
             "--batch", "50", "--gap-ms", "250", "--parallel", "4");
-        var discover = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "discover", "--every", "5m", "--walk", "full");
+        var postPreviewCapture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_preview_capture", "--every", "5m", "--walk", "full");
 
-        harvest.Exit.Should().Be(0, harvest.Error);
-        harvest.Error.Should().Contain("harvest of pipeline").And.Contain("runs every 15s").And.Contain("batch 50, gap 250 ms, parallel 4");
-        discover.Exit.Should().Be(0, discover.Error);
-        discover.Error.Should().Contain("runs every 5m").And.Contain("walk full, gap host pace");
+        postFollowUpCapture.Exit.Should().Be(0, postFollowUpCapture.Error);
+        postFollowUpCapture.Error.Should().Contain("post_follow_up_capture of pipeline").And.Contain("runs every 15s").And.Contain("batch 50, gap 250 ms, parallel 4");
+        postPreviewCapture.Exit.Should().Be(0, postPreviewCapture.Error);
+        postPreviewCapture.Error.Should().Contain("runs every 5m").And.Contain("walk full, gap host pace");
 
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules;
-        var saved = stored.Single(schedule => schedule.Kind == WorkKind.Harvest);
+        var saved = stored.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
         (saved.Every, saved.Enabled).Should().Be((TimeSpan.FromSeconds(15), true));
         (saved.Stage!.BatchSize, saved.Stage.GapMs, saved.Stage.Parallel).Should().Be((50, 250, 4));
-        stored.Single(schedule => schedule.Kind == WorkKind.Discover).Stage!.Walk.Should().Be(DiscoveryWalk.Full);
-        var rows = LastLine(discover.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        var harvestStage = rows["harvest"].GetProperty("stage");
-        harvestStage.GetProperty("batch").GetInt32().Should().Be(50);
-        harvestStage.GetProperty("gapMs").GetInt32().Should().Be(250);
-        harvestStage.GetProperty("parallel").GetInt32().Should().Be(4);
-        harvestStage.GetProperty("walk").GetString().Should().Be("resume");
-        harvestStage.GetProperty("disabled").GetBoolean().Should().BeFalse();
-        rows["discover"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
-        rows["discover"].GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
-        rows["discover"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(1);
-        rows["discover"].GetProperty("every").GetString().Should().Be("5m");
+        stored.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).Stage!.Walk.Should().Be(DiscoveryWalk.Full);
+        var rows = LastLine(postPreviewCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        var postFollowUpCaptureStage = rows["post_follow_up_capture"].GetProperty("stage");
+        postFollowUpCaptureStage.GetProperty("batch").GetInt32().Should().Be(50);
+        postFollowUpCaptureStage.GetProperty("gapMs").GetInt32().Should().Be(250);
+        postFollowUpCaptureStage.GetProperty("parallel").GetInt32().Should().Be(4);
+        postFollowUpCaptureStage.GetProperty("walk").GetString().Should().Be("resume");
+        postFollowUpCaptureStage.GetProperty("disabled").GetBoolean().Should().BeFalse();
+        rows["post_preview_capture"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
+        rows["post_preview_capture"].GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
+        rows["post_preview_capture"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(1);
+        rows["post_preview_capture"].GetProperty("every").GetString().Should().Be("5m");
 
         var show = await Run(host.Services, "show", "--pipeline", id);
         var shown = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        shown["harvest"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(4);
-        shown["discover"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
+        shown["post_follow_up_capture"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(4);
+        shown["post_preview_capture"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
     }
 
     [Fact]
@@ -456,34 +456,34 @@ public sealed class PipelinesVerbTests
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         string id = pipelineId.ToString("D");
-        await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "1m", "--batch", "30", "--gap-ms", "500", "--parallel", "3");
+        await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_follow_up_capture", "--every", "1m", "--batch", "30", "--gap-ms", "500", "--parallel", "3");
 
-        var later = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "2m");
+        var later = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_follow_up_capture", "--every", "2m");
 
         later.Exit.Should().Be(0, later.Error);
 
-        var kept = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
+        var kept = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
 
         (kept.Every, kept.Stage!.BatchSize, kept.Stage.GapMs, kept.Stage.Parallel).Should().Be((TimeSpan.FromMinutes(2), 30, 500, 3));
 
-        var cleared = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "harvest", "--every", "2m", "--gap-ms", "host");
+        var cleared = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_follow_up_capture", "--every", "2m", "--gap-ms", "host");
 
         cleared.Exit.Should().Be(0, cleared.Error);
         cleared.Error.Should().Contain("gap host pace");
 
-        var after = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Harvest);
+        var after = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
 
         (after.Stage!.BatchSize, after.Stage.GapMs, after.Stage.Parallel).Should().Be((30, null, 3));
-        LastLine(cleared.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "harvest")
+        LastLine(cleared.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "post_follow_up_capture")
             .GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
     }
 
     [Theory]
-    [InlineData("harvest", "14s")]
-    [InlineData("harvest", "0:00:14")]
+    [InlineData("post_follow_up_capture", "14s")]
+    [InlineData("post_follow_up_capture", "0:00:14")]
     [InlineData("capture", "15s")]
-    [InlineData("discover", "15s")]
-    public async Task Schedule_under_its_floor_is_refused_and_a_harvest_floor_is_fifteen_seconds(string kind, string every)
+    [InlineData("post_preview_capture", "15s")]
+    public async Task Schedule_under_its_floor_is_refused_and_a_post_follow_up_capture_floor_is_fifteen_seconds(string kind, string every)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -492,18 +492,18 @@ public sealed class PipelinesVerbTests
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", every);
 
         run.Exit.Should().Be(1);
-        run.Error.Should().Contain("pipelines schedule:").And.Contain(kind == "harvest" ? "15 seconds" : "5 minutes");
+        run.Error.Should().Contain("pipelines schedule:").And.Contain(kind == "post_follow_up_capture" ? "15 seconds" : "5 minutes");
         run.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Should().BeEquivalentTo(before);
     }
 
     [Theory]
-    [InlineData("harvest", "--batch", "501")]
-    [InlineData("harvest", "--batch", "0")]
-    [InlineData("harvest", "--parallel", "17")]
-    [InlineData("harvest", "--parallel", "0")]
-    [InlineData("harvest", "--gap-ms", "60001")]
-    [InlineData("discover", "--gap-ms", "60001")]
+    [InlineData("post_follow_up_capture", "--batch", "501")]
+    [InlineData("post_follow_up_capture", "--batch", "0")]
+    [InlineData("post_follow_up_capture", "--parallel", "17")]
+    [InlineData("post_follow_up_capture", "--parallel", "0")]
+    [InlineData("post_follow_up_capture", "--gap-ms", "60001")]
+    [InlineData("post_preview_capture", "--gap-ms", "60001")]
     public async Task Schedule_with_a_stage_value_out_of_range_is_refused_and_saves_nothing(string kind, string flag, string value)
     {
         await using var host = await StartAsync();
@@ -597,7 +597,7 @@ public sealed class PipelinesVerbTests
         line.GetProperty("limits").GetProperty("maxPages").GetInt32().Should().Be(7);
         line.GetProperty("limits").GetProperty("maxItems").GetInt32().Should().Be(before.Limits.MaxItems!.Value);
         line.GetProperty("schedules").EnumerateArray().Select(item => item.GetProperty("kind").GetString())
-            .Should().BeEquivalentTo(before.Schedules.Select(schedule => schedule.Kind.ToString().ToLowerInvariant()));
+            .Should().BeEquivalentTo(before.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
         var runs = line.GetProperty("runs").EnumerateArray().ToArray();
         runs.Select(item => item.GetProperty("kind").GetString()).Should().Equal("capture", "refresh");
         runs.Select(item => item.GetProperty("status").GetString()).Should().Equal("queued", "completed");
@@ -643,7 +643,7 @@ public sealed class PipelinesVerbTests
         (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("fromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
             .Should().Be((3, false, 0));
         autoOff.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
-        three.Error.Should().Contain($"pipeline {id} turns its harvesting schedules off after 3 failed runs in a row; 0 so far")
+        three.Error.Should().Contain($"pipeline {id} turns its collecting schedules off after 3 failed runs in a row; 0 so far")
             .And.NotContain("host default");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(3);
 
@@ -651,7 +651,7 @@ public sealed class PipelinesVerbTests
 
         never.Exit.Should().Be(0, never.Error);
         LastLine(never.Output).GetProperty("autoOff").GetProperty("after").GetInt32().Should().Be(0);
-        never.Error.Should().Contain($"pipeline {id} never turns its harvesting schedules off");
+        never.Error.Should().Contain($"pipeline {id} never turns its collecting schedules off");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(0);
 
         var fallback = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "default");
@@ -659,7 +659,7 @@ public sealed class PipelinesVerbTests
         fallback.Exit.Should().Be(0, fallback.Error);
         var cleared = LastLine(fallback.Output).GetProperty("autoOff");
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("fromDefault").GetBoolean()).Should().Be((10, true));
-        fallback.Error.Should().Contain("turns its harvesting schedules off after 10 failed runs in a row (host default); 0 so far");
+        fallback.Error.Should().Contain("turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
         (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.Enabled || schedule.Kind != WorkKind.Capture,
             "setting the count never turns a row off");
@@ -704,7 +704,7 @@ public sealed class PipelinesVerbTests
 
     [Theory]
     [InlineData("capture")]
-    [InlineData("discover")]
+    [InlineData("post_preview_capture")]
     public async Task Show_prints_a_record_set_by_sql_and_schedule_turning_a_row_on_clears_it_and_says_so(string kind)
     {
         await using var host = await StartAsync();
@@ -790,20 +790,20 @@ public sealed class PipelinesVerbTests
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every soon")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --off --off")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind sweep --every 1h")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind process --every 1h")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --walk full")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_content_processing --every 1h")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --walk full")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --walk full")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind discover --every 1h --walk sideways")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind discover --every 1h --batch 5")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_preview_capture --every 1h --walk sideways")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_preview_capture --every 1h --batch 5")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --batch 5")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind discover --every 1h --parallel 2")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_preview_capture --every 1h --parallel 2")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --parallel 2")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --gap-ms 100")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --gap-ms fast")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --gap-ms -5")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --batch many")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --parallel 2 --parallel 3")]
-    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind harvest --every 1h --parallel")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --gap-ms fast")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --gap-ms -5")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --batch many")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --parallel 2 --parallel 3")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_follow_up_capture --every 1h --parallel")]
     [InlineData("show --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --batch 5")]
     [InlineData("auto-off")]
     [InlineData("auto-off --after 3")]
@@ -868,8 +868,8 @@ public sealed class PipelinesVerbTests
         return LastLine(output.ToString()).GetProperty("subscriptions")[0].GetProperty("pipelineId").GetGuid();
     }
 
-    /// <summary>Names the pipeline and sets a page limit, and adds a disabled harvest stage with its own settings, so a schedule
-    /// edit has a name, a limit and a stage to keep; an enabled harvest stage would conflict with the capture schedule.</summary>
+    /// <summary>Names the pipeline and sets a page limit, and adds a disabled Post FollowUp Capture stage with its own settings, so a schedule
+    /// edit has a name, a limit and a stage to keep; an enabled Post FollowUp Capture stage would conflict with the capture schedule.</summary>
     private static async Task TuneAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
@@ -887,7 +887,7 @@ public sealed class PipelinesVerbTests
                     TimeZone = schedule.TimeZone, Window = schedule.Window, Enabled = schedule.Enabled,
                     Stage = schedule.Stage,
                 }),
-                new() { Kind = WorkKind.Harvest, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Enabled = false, Stage = new() { BatchSize = 17 } },
+                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Enabled = false, Stage = new() { BatchSize = 17 } },
             ],
             Limits = new() { MaxPages = 7 },
         }));
