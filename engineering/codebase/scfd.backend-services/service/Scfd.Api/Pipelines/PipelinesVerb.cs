@@ -3,10 +3,13 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Cronos;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -17,25 +20,45 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Api.Pipelines;
 
-/// <summary>Answers <c>pipelines</c>: sets a host's reading pace, queues one pipeline run, sets one schedule's interval, sets
-/// how many failed runs in a row turn a pipeline's collecting schedules off and reads a pipeline's state from the deployed
-/// host, so a platform job does each with no operator token — the verb forms of
-/// <c>PUT api/sources/{id}/reading</c>, <c>POST api/runs</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>
-/// and <c>GET api/pipelines/{id}</c>.</summary>
+/// <summary>Answers <c>pipelines</c>: sets a host's reading pace, queues, lists and cancels runs, pauses and resumes a pipeline,
+/// sets one schedule's cadence or switch, sets how many failed runs in a row turn a pipeline's collecting schedules off, and reads
+/// a pipeline's state and the host lanes' pauses from the deployed host, so a platform job does each with no operator token — the
+/// verb forms of <c>PUT api/sources/{id}/reading</c>, <c>POST api/runs</c>, <c>POST api/runs/{id}/cancel</c>,
+/// <c>POST api/pipelines/{id}/pause</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>,
+/// <c>GET api/pipelines/{id}</c> and <c>GET api/hosts</c>.</summary>
 /// <remarks>
 ///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]</c> queues one run (capture by
 ///     default) and is refused while the pipeline has a queued or running run of that kind; the last stdout line is
-///     <c>{"pipelineId","runId","kind","status"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
-///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error
+///     <c>{"pipelineId","runId","kind","status","workerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
+///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error; on a target whose
+///     <c>Scfd:Worker:Enabled</c> is false the run is queued, stderr says it waits for a worker, and <c>workerEnabled</c> is false
+///   - <c>pipelines cancel --run &lt;id&gt;</c> cancels a queued, running or paused run and fences its outstanding work; a finished
+///     or unknown run is refused; the last line is <c>{"runId","pipelineId","kind","status","previousStatus"}</c>
+///   - <c>pipelines pause|resume --pipeline &lt;id&gt;</c> pauses a pipeline as the operator, or resumes one the operator paused;
+///     a pipeline paused for another reason, or a resume of a pipeline whose source is off, is refused; the last line is
+///     <c>{"pipelineId","state","pauseReason"}</c>
+///   - <c>pipelines active [--tenant &lt;slug&gt;]</c> writes nothing and lists every queued, running and paused run, oldest first,
+///     in one read-only query: <c>{"tenant","runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}</c>,
+///     <c>age</c> since it was queued
+///   - <c>pipelines hosts [--tenant &lt;slug&gt;]</c> writes nothing and lists each host lane the containers' work items use, with the
+///     lane's pause and its host's pause and Retry-After (read from <c>host_state</c> in one read-only query):
+///     <c>{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}</c>;
+///     <c>paused</c> is true while any of the three is in the future, except on the <c>process</c> lane, where only the lane's own
+///     pause counts: the engine's claim skips the host's pause and Retry-After for Post Content Processing, whose items all sit
+///     in that lane, so its row still prints the host fields but is not counted paused by them; stderr names each pause and why
 ///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt; [--tenant &lt;slug&gt;]</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
 ///     <c>sources processing</c> names it, and the last line is <c>{"sourceId","host","minDelayMs"}</c>
-///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture --every &lt;duration&gt; [--off]
+///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
+///     (--every &lt;duration&gt; | --cron '&lt;expr&gt;' [--tz &lt;zone&gt;]) [--off|--on]
 ///     [--walk full|new|resume] [--batch &lt;1-500&gt;] [--gap-ms &lt;0-60000|host&gt;] [--parallel &lt;1-16&gt;]</c>
-///     makes the schedule of that kind an interval schedule (<c>15m</c>, <c>1h</c>, <c>2h30m</c> or <c>01:00:00</c>, at least
-///     five minutes, and for <c>post_follow_up_capture</c> at least 15 seconds, <c>15s</c>), disabled with <c>--off</c>; every other schedule,
+///     sets the schedule of that kind: <c>--every</c> makes it an interval schedule (<c>15m</c>, <c>1h</c>, <c>2h30m</c> or <c>01:00:00</c>, at least
+///     five minutes, and for <c>post_follow_up_capture</c> at least 15 seconds, <c>15s</c>), <c>--cron</c> a cron schedule (five or six
+///     fields, read by Cronos) in <c>--tz</c>, an IANA zone this host knows, else in the row's stored zone (<c>Asia/Tashkent</c> for a new
+///     row); either one is enabled unless <c>--off</c> is given; <c>--off</c> or <c>--on</c> alone turns the stored row off or on and keeps
+///     its mode, cron, zone, interval and window, and a kind with no row then is refused; every other schedule,
 ///     the name, the scope and the limits stay as stored, and a pipeline with no schedule of that kind gets one; the last line is
-///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","enabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
+///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","enabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
 ///     was off (or manual, or stage-disabled) clears a pipeline's automatic turn-off and starts its failed-run count again, and the
 ///     report line says so; the stage flags tune a stage row, and an omitted flag keeps the stored value:
 ///       <c>--walk</c> (Post Preview Capture only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
@@ -57,7 +80,7 @@ namespace Scfd.Api.Pipelines;
 ///   - a <c>post_preview_capture</c> or <c>post_follow_up_capture</c> row is a stage row: it is saved through <see cref="PipelineStages.SaveAsync"/>, as
 ///     <c>PUT api/pipelines/{id}/stages</c> saves it, with the stage's stored settings (or the defaults a run would use);
 ///     enabling one while the pipeline has an enabled capture schedule is refused and names the
-///     <c>pipelines schedule --kind capture --every &lt;d&gt; --off</c> that comes first
+///     <c>pipelines schedule --kind capture --off</c> that comes first
 ///   - <c>pipelines show --pipeline &lt;id&gt; [--runs &lt;n&gt;]</c> writes nothing; the last line carries the pipeline's name,
 ///     state, limits and schedules (the Post Preview Capture and Post FollowUp Capture stage rows among them), its <c>autoOff</c>
 ///     (<c>{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reason"}}</c>) and its newest <c>n</c>
@@ -65,14 +88,17 @@ namespace Scfd.Api.Pipelines;
 ///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
 ///     <c>{"since","runs","requests","bytes","byKind":[{"kind","runs","requests","bytes"}]}</c> over the pipeline's runs that
 ///     started (or, never started, were queued) since the UTC cutoff <c>since</c>, read in one read-only query
-///   - <c>--tenant</c> narrows <c>--source</c> to one tenant's containers; a <c>family/handle</c> that matches sources of
-///     several tenants is refused
-///   - exit codes: <c>0</c> done, <c>1</c> refused or not found, <c>2</c> usage
+///   - <c>--tenant</c> narrows <c>--source</c>, <c>active</c> and <c>hosts</c> to one tenant's containers; a <c>family/handle</c> that
+///     matches sources of several tenants is refused
+///   - exit codes: <c>0</c> done, <c>1</c> refused, not found or a store error (the host's <see cref="VerbGuard"/>), <c>2</c> usage
 /// </remarks>
 public static partial class PipelinesVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "pipelines";
+
+    /// <summary>Holds the stderr line a verb writes after it queues a run on a target whose engine worker is off.</summary>
+    public const string WorkerOffWarning = "Scfd:Worker:Enabled is false on this target; the run waits for a worker.";
 
     private const int DefaultRuns = 5;
     private const int MaxRuns = 20;
@@ -80,12 +106,24 @@ public static partial class PipelinesVerb
 
     private const string Usage = """
         Usage: pipelines run --pipeline <id> [--kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>]
+               pipelines cancel --run <id>
+               pipelines pause|resume --pipeline <id>
+               pipelines active [--tenant <slug>]
+               pipelines hosts [--tenant <slug>]
                pipelines pace --source <id|family/handle> --ms <1000-60000> [--tenant <slug>]
-               pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture> --every <15s|15m|1h|2h30m|01:00:00> [--off]
+               pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>
+                   (--every <15s|15m|1h|2h30m|01:00:00> | --cron '<expr>' [--tz <zone>]) [--off|--on]
                    [--walk <full|new|resume>] [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]
+               pipelines schedule --pipeline <id> --kind <kind> --off|--on
                pipelines auto-off --pipeline <id> --after <0-1000|default>
                pipelines show --pipeline <id> [--runs <0-20>]
         """;
+
+    /// <summary>Reads whether the host's engine worker runs queued work: <c>Scfd:Worker:Enabled</c>, on by default.</summary>
+    /// <param name="services">The host's services.</param>
+    /// <returns>Whether a queued run will be claimed on this target.</returns>
+    public static bool WorkerEnabled(IServiceProvider services) =>
+        services.GetService<IOptions<ScfdEngineOptions>>()?.Value.Enabled ?? true;
 
     /// <summary>Runs the verb over the host's services.</summary>
     /// <param name="services">The built host's services.</param>
@@ -120,7 +158,11 @@ public static partial class PipelinesVerb
         {
             object result = request.Command switch
             {
-                "run" => await QueueAsync(runs, request, error, ct),
+                "run" => await QueueAsync(runs, request, WorkerEnabled(scope.ServiceProvider), error, ct),
+                "cancel" => await CancelAsync(runs, request, error, ct),
+                "pause" or "resume" => await PauseAsync(runs, request, error, ct),
+                "active" => await ActiveAsync(registry, scope.ServiceProvider, request, error, ct),
+                "hosts" => await HostsAsync(registry, runs, scope.ServiceProvider, request, error, ct),
                 "pace" => await PaceAsync(registry, runs, request, error, ct),
                 "schedule" => await ScheduleAsync(registry, stages, request, error, ct),
                 "auto-off" => await AutoOffAsync(autoOff, request, error, ct),
@@ -138,7 +180,7 @@ public static partial class PipelinesVerb
         }
     }
 
-    private static async Task<object> QueueAsync(IRunBroker runs, Request request, TextWriter error, CancellationToken ct)
+    private static async Task<object> QueueAsync(IRunBroker runs, Request request, bool workerEnabled, TextWriter error, CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Kind ?? WorkKind.Capture;
@@ -149,8 +191,169 @@ public static partial class PipelinesVerb
 
         var started = Value(await runs.StartAsync(pipelineId, kind, ct));
         await error.WriteLineAsync($"{Snake(kind)} run {started.Id:D} {Snake(started.Status)} for pipeline {pipelineId:D}");
+        if (!workerEnabled)
+            await error.WriteLineAsync(WorkerOffWarning);
 
-        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status) };
+        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), workerEnabled };
+    }
+
+    /// <summary>Cancels a queued, running or paused run; a finished one, or one that finishes before the cancel lands, is refused.</summary>
+    private static async Task<object> CancelAsync(IRunBroker runs, Request request, TextWriter error, CancellationToken ct)
+    {
+        var runId = request.RunId!.Value;
+        var before = Value(await runs.GetAsync(runId, ct));
+
+        if (before.Status is not (RunStatus.Queued or RunStatus.Running or RunStatus.Paused))
+            throw new Refusal($"Run {runId:D} is {Snake(before.Status)}; only a queued, running or paused run can be cancelled.");
+
+        var after = Value(await runs.CancelAsync(runId, ct));
+
+        if (after.Status != RunStatus.Cancelled)
+            throw new Refusal($"Run {runId:D} finished as {Snake(after.Status)} before the cancel.");
+
+        await error.WriteLineAsync($"{Snake(after.Kind)} run {runId:D} of pipeline {after.PipelineId:D} cancelled (was {Snake(before.Status)}); its outstanding work is fenced");
+
+        return new { runId, pipelineId = after.PipelineId, kind = Snake(after.Kind), status = Snake(after.Status), previousStatus = Snake(before.Status) };
+    }
+
+    /// <summary>Pauses a pipeline as the operator, or resumes one the operator paused.</summary>
+    private static async Task<object> PauseAsync(IRunBroker runs, Request request, TextWriter error, CancellationToken ct)
+    {
+        var pipelineId = request.Pipeline!.Value;
+        var pipeline = Value(await runs.SetPausedAsync(pipelineId, request.Command == "pause", ct));
+        string? reason = pipeline.PauseReason is { } pause ? Snake(pause) : null;
+        await error.WriteLineAsync($"pipeline {pipelineId:D} is {Snake(pipeline.State)}{(reason is null ? "" : $" ({reason})")}");
+
+        return new { pipelineId, state = Snake(pipeline.State), pauseReason = reason };
+    }
+
+    private const string ActiveSql = """
+        SELECT id,pipeline_id,kind,status,trigger,queued_at,started_at
+        FROM scfd.runs WHERE status IN ('queued','running','paused') AND (@all OR container_id = ANY(@containers))
+        ORDER BY queued_at,id
+        """;
+
+    /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
+    private static async Task<object> ActiveAsync(IRegistrationBroker registry, IServiceProvider services, Request request, TextWriter error,
+        CancellationToken ct)
+    {
+        Guid[] containers = request.Tenant is null ? [] : [.. (await ReadContainersAsync(registry, request.Tenant, ct)).Select(container => container.Id)];
+        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        var rows = new List<(Guid Run, Guid Pipeline, string Kind, string Status, string Trigger, DateTimeOffset Queued, DateTimeOffset? Started)>();
+        await using (var connection = await dataSource.OpenConnectionAsync(ct))
+        await using (var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
+                await readOnly.ExecuteNonQueryAsync(ct);
+            await using var command = new NpgsqlCommand(ActiveSql, connection, transaction);
+            command.Parameters.AddWithValue("all", request.Tenant is null);
+            command.Parameters.AddWithValue("containers", containers);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                    reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6)));
+        }
+
+        var runs = rows.Select(row => new
+        {
+            runId = row.Run,
+            pipelineId = row.Pipeline,
+            kind = SnakeCaseEnum<WorkKind>.TryParse(row.Kind, out var kind) ? Snake(kind) : row.Kind,
+            status = row.Status,
+            trigger = row.Trigger,
+            queuedAtUtc = row.Queued,
+            startedAtUtc = row.Started,
+            age = Age(now - row.Queued),
+        }).ToArray();
+        foreach (var run in runs)
+            await error.WriteLineAsync($"{run.kind} run {run.runId:D} of pipeline {run.pipelineId:D} {run.status} ({run.trigger}), queued {run.age} ago");
+        await error.WriteLineAsync($"{runs.Length} active run(s)" + (request.Tenant is null ? "" : $" for tenant {request.Tenant}"));
+
+        return new { tenant = request.Tenant, runs };
+    }
+
+    private const string HostStateSql = """
+        SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
+        """;
+
+    /// <summary>Holds the lane of every Post Content Processing work item (the engine's <c>ProcessingStore.Step</c>): the claim skips
+    /// the host's pause and Retry-After for those runs, so only the lane's own pause holds it.</summary>
+    private const string ProcessLane = "process";
+
+    /// <summary>Lists the host lanes the containers' work items use, merged across containers, with each lane's pause and its host's
+    /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two on every lane but
+    /// <see cref="ProcessLane"/>.</summary>
+    private static async Task<object> HostsAsync(IRegistrationBroker registry, IRunBroker runs, IServiceProvider services, Request request,
+        TextWriter error, CancellationToken ct)
+    {
+        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var lanes = new Dictionary<(string Host, string Lane), HostHealthModel>();
+        foreach (var container in await ReadContainersAsync(registry, request.Tenant, ct))
+            foreach (var lane in Value(await runs.HostsAsync(container.Id, ct)))
+                lanes[(lane.HostKey, lane.Lane)] = lanes.TryGetValue((lane.HostKey, lane.Lane), out var seen)
+                    ? seen with { Queued = seen.Queued + lane.Queued, Running = seen.Running + lane.Running }
+                    : lane;
+
+        var states = new Dictionary<string, (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)>(StringComparer.Ordinal);
+        if (lanes.Count > 0)
+        {
+            var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+            await using var connection = await dataSource.OpenConnectionAsync(ct);
+            await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
+                await readOnly.ExecuteNonQueryAsync(ct);
+            await using var command = new NpgsqlCommand(HostStateSql, connection, transaction);
+            command.Parameters.AddWithValue("hosts", lanes.Keys.Select(key => key.Host).Distinct(StringComparer.Ordinal).ToArray());
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                states[reader.GetString(0)] = (reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
+                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+        }
+
+        var hosts = lanes.Values.OrderBy(lane => lane.HostKey, StringComparer.Ordinal).ThenBy(lane => lane.Lane, StringComparer.Ordinal)
+            .Select(lane =>
+            {
+                var state = states.GetValueOrDefault(lane.HostKey);
+
+                return new
+                {
+                    host = lane.HostKey,
+                    lane = lane.Lane,
+                    paused = lane.PausedUntilUtc > now
+                        || (lane.Lane != ProcessLane && (state.PausedUntil > now || state.RetryAfterUntil > now)),
+                    pausedUntilUtc = lane.PausedUntilUtc,
+                    consecutiveFailures = lane.ConsecutiveFailures,
+                    lastChallengeKind = lane.LastChallengeKind,
+                    hostPausedUntilUtc = state.PausedUntil,
+                    retryAfterUntilUtc = state.RetryAfterUntil,
+                    pauseReason = state.Reason,
+                    queued = lane.Queued,
+                    running = lane.Running,
+                };
+            }).ToArray();
+        foreach (var lane in hosts)
+            if (lane.pausedUntilUtc is { } until && until > now)
+                await error.WriteLineAsync($"{lane.host}/{lane.lane} paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} after "
+                    + $"{lane.consecutiveFailures} failure(s) in a row" + (lane.lastChallengeKind is { Length: > 0 } challenge ? $", last challenge {challenge}" : ""));
+        foreach (var group in hosts.GroupBy(lane => lane.host))
+        {
+            // The host's pause and Retry-After hold every lane but the process lane, so a host with only that lane prints neither.
+            if (group.All(lane => lane.lane == ProcessLane))
+                continue;
+
+            var host = group.First();
+            string held = group.Any(lane => lane.lane == ProcessLane) ? $", every lane but {ProcessLane}" : "";
+            if (host.hostPausedUntilUtc is { } until && until > now)
+                await error.WriteLineAsync($"{host.host} paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's pause"
+                    + (host.pauseReason is { Length: > 0 } reason ? $" ({reason})" : "") + held);
+            if (host.retryAfterUntilUtc is { } retry && retry > now)
+                await error.WriteLineAsync($"{host.host} paused until {retry.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's Retry-After{held}");
+        }
+        await error.WriteLineAsync($"{hosts.Length} host lane(s), {hosts.Count(lane => lane.paused)} paused"
+            + (request.Tenant is null ? "" : $" for tenant {request.Tenant}"));
+
+        return new { tenant = request.Tenant, hosts };
     }
 
     private static async Task<object> PaceAsync(IRegistrationBroker registry, IRunBroker runs, Request request, TextWriter error,
@@ -168,34 +371,61 @@ public static partial class PipelinesVerb
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Kind!.Value;
-        var every = request.Every!.Value;
 
-        if (every < PipelineConstants.MinIntervalFor(kind))
+        if (request.Every is { } every && every < PipelineConstants.MinIntervalFor(kind))
             throw new Refusal(kind == WorkKind.PostFollowUpCapture
                 ? $"--every must be at least {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds."
                 : $"--every must be at least {PipelineConstants.MinInterval.TotalMinutes:0} minutes.");
 
         var pipeline = Value(await registry.GetPipelineAsync(pipelineId, ct));
+
+        if (request.Every is null && request.Cron is null && pipeline.Schedules.All(schedule => schedule.Kind != kind))
+            throw new Refusal($"Pipeline {pipelineId:D} has no {Snake(kind)} schedule to turn {(request.Off ? "off" : "on")}; give --every or --cron.");
+
         var saved = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
-            ? await SaveStageAsync(registry, stages, pipeline, kind, every, request, ct)
-            : await SaveScheduleAsync(registry, pipeline, kind, every, request.Off, ct);
+            ? await SaveStageAsync(registry, stages, pipeline, kind, request, ct)
+            : await SaveScheduleAsync(registry, pipeline, kind, request, ct);
         string cleared = pipeline.AutoOff is not null && saved.AutoOff is null
             ? "; the automatic turn-off is cleared and its failed-run count starts again" : "";
-        string tuning = saved.Schedules.FirstOrDefault(schedule => schedule.Kind == kind) is { Stage: { } stage }
-            && kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture ? ", " + Settings(kind, stage) : "";
-        await error.WriteLineAsync($"{Snake(kind)} of pipeline {pipelineId:D} runs every {Duration(every)}{(request.Off ? ", off" : "")}{tuning}{cleared}");
+        var row = saved.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
+        string tuning = row is { Stage: { } stage } && kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
+            ? ", " + Settings(kind, stage) : "";
+        string cadence = row is null ? "is saved" : Cadence(row) + (row.Enabled ? "" : ", off");
+        await error.WriteLineAsync($"{Snake(kind)} of pipeline {pipelineId:D} {cadence}{tuning}{cleared}");
 
         return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Kind).Select(Describe).ToArray() };
     }
 
+    /// <summary>Spells a row's cadence for the report line: <c>runs every 1h</c>, <c>runs on cron '0 1 * * *' in Asia/Tashkent</c>.</summary>
+    private static string Cadence(ScheduleModel schedule) => schedule switch
+    {
+        { Mode: ScheduleMode.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
+        { Mode: ScheduleMode.Adaptive, Every: { } least, MaxEvery: { } most } => $"runs every {Duration(least)} to {Duration(most)}",
+        { Mode: not ScheduleMode.Manual, Every: { } every } => $"runs every {Duration(every)}",
+        _ => "runs only when queued",
+    };
+
+    /// <summary>Applies the request to a row: <c>--every</c> makes it an interval row, <c>--cron</c> a cron row in <c>--tz</c> (else its
+    /// stored zone), and with neither the row keeps its mode, cron, zone, interval and window; it is on unless <c>--off</c> is given.</summary>
+    private static ScheduleDeclaration Apply(ScheduleDeclaration row, Request request)
+    {
+        var cadence = request switch
+        {
+            { Every: { } every } => row with { Mode = ScheduleMode.Interval, Every = every, MaxEvery = null, Cron = null },
+            { Cron: { } cron } => row with { Mode = ScheduleMode.Cron, Every = null, MaxEvery = null, Cron = cron, TimeZone = request.TimeZone ?? row.TimeZone },
+            _ => row,
+        };
+
+        return cadence with { Enabled = !request.Off };
+    }
+
     /// <summary>Sets a capture, check or refresh row through the pipeline update, which carries every other row as stored.</summary>
     private static async Task<PipelineModel> SaveScheduleAsync(IRegistrationBroker registry, PipelineModel pipeline, WorkKind kind,
-        TimeSpan every, bool off, CancellationToken ct)
+        Request request, CancellationToken ct)
     {
         var schedules = pipeline.Schedules.Select(Declare).ToList();
         var index = schedules.FindIndex(schedule => schedule.Kind == kind);
-        var changed = (index >= 0 ? schedules[index] : new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval })
-            with { Mode = ScheduleMode.Interval, Every = every, MaxEvery = null, Cron = null, Enabled = !off };
+        var changed = Apply(index >= 0 ? schedules[index] : new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval }, request);
         if (index >= 0)
             schedules[index] = changed;
         else
@@ -207,13 +437,13 @@ public static partial class PipelinesVerb
 
     /// <summary>Sets a Post Preview Capture or Post FollowUp Capture stage row as <c>PUT api/pipelines/{id}/stages</c> does, so no other row is touched.</summary>
     private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
-        WorkKind kind, TimeSpan every, Request request, CancellationToken ct)
+        WorkKind kind, Request request, CancellationToken ct)
     {
         bool off = request.Off;
 
         if (!off && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { Enabled: true, Mode: not ScheduleMode.Manual })
             throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
-                + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --every <d> --off` first.");
+                + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --off` first.");
 
         var source = Value(await registry.GetSourceAsync(pipeline.SourceId, ct));
         var stored = pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
@@ -226,8 +456,8 @@ public static partial class PipelinesVerb
             GapMs = request.GapHost ? null : request.GapMs ?? current.GapMs,
             Parallel = request.Parallel ?? current.Parallel,
         };
-        var stage = (stored is null ? new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval } : Declare(stored))
-            with { Mode = ScheduleMode.Interval, Every = every, MaxEvery = null, Cron = null, Enabled = !off, Stage = tuned };
+        var stage = Apply(stored is null ? new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval } : Declare(stored), request)
+            with { Stage = tuned };
         Value(await stages.SaveAsync(pipeline, source, stage, seedOnly: false, ct));
 
         return Value(await registry.GetPipelineAsync(pipeline.Id, ct));
@@ -351,7 +581,7 @@ public static partial class PipelinesVerb
     private static object Describe(ScheduleModel schedule) => new
     {
         kind = Snake(schedule.Kind), mode = Snake(schedule.Mode), every = schedule.Every is { } every ? Duration(every) : null,
-        cron = schedule.Cron, enabled = schedule.Enabled, nextDueAtUtc = schedule.NextDueAtUtc,
+        cron = schedule.Cron, timeZone = schedule.TimeZone, enabled = schedule.Enabled, nextDueAtUtc = schedule.NextDueAtUtc,
         stage = schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
     };
 
@@ -408,6 +638,10 @@ public static partial class PipelinesVerb
         return text.ToString();
     }
 
+    /// <summary>Spells how long ago a run was queued, in whole seconds: <c>0s</c>, <c>45s</c>, <c>3h12m</c>.</summary>
+    private static string Age(TimeSpan age) =>
+        age < TimeSpan.FromSeconds(1) ? "0s" : Duration(TimeSpan.FromSeconds(Math.Floor(age.TotalSeconds)));
+
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
@@ -415,6 +649,18 @@ public static partial class PipelinesVerb
         JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
 
     private static async Task<List<Entry>> ReadSourcesAsync(IRegistrationBroker registry, string? tenantSlug, CancellationToken ct)
+    {
+        var entries = new List<Entry>();
+        foreach (var container in await ReadContainersAsync(registry, tenantSlug, ct))
+            foreach (var source in Value(await registry.ListSourcesAsync(container.Id, ct)))
+                entries.Add(new(source, Label(source)));
+
+        return entries;
+    }
+
+    /// <summary>Reads the containers of the tenant <paramref name="tenantSlug"/> names, or of every tenant when it is null; an unknown
+    /// tenant is refused.</summary>
+    private static async Task<IReadOnlyList<ContainerModel>> ReadContainersAsync(IRegistrationBroker registry, string? tenantSlug, CancellationToken ct)
     {
         Guid? tenantId = null;
         if (tenantSlug is not null)
@@ -424,12 +670,7 @@ public static partial class PipelinesVerb
             tenantId = tenant.Id;
         }
 
-        var entries = new List<Entry>();
-        foreach (var container in Value(await registry.ListContainersAsync(tenantId, ct)))
-            foreach (var source in Value(await registry.ListSourcesAsync(container.Id, ct)))
-                entries.Add(new(source, Label(source)));
-
-        return entries;
+        return Value(await registry.ListContainersAsync(tenantId, ct));
     }
 
     private static Entry Resolve(List<Entry> all, string token)
@@ -450,7 +691,7 @@ public static partial class PipelinesVerb
     {
         request = new();
 
-        if (arguments is not ["run" or "pace" or "schedule" or "auto-off" or "show", ..])
+        if (arguments is not ["run" or "cancel" or "pause" or "resume" or "active" or "hosts" or "pace" or "schedule" or "auto-off" or "show", ..])
             return false;
 
         request.Command = arguments[0];
@@ -459,12 +700,12 @@ public static partial class PipelinesVerb
         {
             string name = arguments[index];
 
-            if (name == "--off")
+            if (name is "--off" or "--on")
             {
                 if (!seen.Add(name))
                     return false;
 
-                request.Off = true;
+                request.Off |= name == "--off";
                 continue;
             }
 
@@ -479,6 +720,15 @@ public static partial class PipelinesVerb
             {
                 case "--pipeline" when Guid.TryParseExact(next, "D", out var pipeline):
                     request.Pipeline = pipeline;
+                    break;
+                case "--run" when Guid.TryParseExact(next, "D", out var runId):
+                    request.RunId = runId;
+                    break;
+                case "--cron" when IsCron(next):
+                    request.Cron = next.Trim();
+                    break;
+                case "--tz" when TimeZoneInfo.TryFindSystemTimeZoneById(next, out _):
+                    request.TimeZone = next;
                     break;
                 case "--kind" when TryParseKind(next, out var kind):
                     request.Kind = kind;
@@ -525,9 +775,16 @@ public static partial class PipelinesVerb
         return request.Command switch
         {
             "run" => seen.IsSubsetOf(["--pipeline", "--kind"]) && request.Pipeline is not null,
+            "cancel" => seen.IsSubsetOf(["--run"]) && request.RunId is not null,
+            "pause" or "resume" => seen.IsSubsetOf(["--pipeline"]) && request.Pipeline is not null,
+            "active" or "hosts" => seen.IsSubsetOf(["--tenant"]),
             "pace" => seen.IsSubsetOf(["--source", "--ms", "--tenant"]) && request.Source is not null && request.Ms is not null,
-            "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--off", "--walk", "--batch", "--gap-ms", "--parallel"])
-                && request.Pipeline is not null && request.Kind is not null && request.Every is not null
+            "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
+                && request.Pipeline is not null && request.Kind is not null
+                // One cadence at most: an interval or a cron with its zone; with neither, --off or --on switches the stored row.
+                && !(seen.Contains("--every") && seen.Contains("--cron")) && (!seen.Contains("--tz") || seen.Contains("--cron"))
+                && !(seen.Contains("--off") && seen.Contains("--on"))
+                && (seen.Contains("--every") || seen.Contains("--cron") || seen.Contains("--off") || seen.Contains("--on"))
                 && FlagsFitKind(request.Kind.Value, seen),
             "auto-off" => seen.IsSubsetOf(["--pipeline", "--after"]) && request.Pipeline is not null && request.AfterGiven,
             _ => seen.IsSubsetOf(["--pipeline", "--runs"]) && request.Pipeline is not null,
@@ -571,6 +828,15 @@ public static partial class PipelinesVerb
         return true;
     }
 
+    /// <summary>Reads <c>--cron</c> as the scheduler does: five fields, or six with seconds, that Cronos parses.</summary>
+    private static bool IsCron(string value)
+    {
+        int fields = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+        return fields is 5 or 6
+            && CronExpression.TryParse(value.Trim(), fields == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard, out _);
+    }
+
     private static bool TryParseKind(string value, out WorkKind kind) =>
         SnakeCaseEnum<WorkKind>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
 
@@ -591,6 +857,9 @@ public static partial class PipelinesVerb
     {
         internal string Command { get; set; } = "";
         internal Guid? Pipeline { get; set; }
+        internal Guid? RunId { get; set; }
+        internal string? Cron { get; set; }
+        internal string? TimeZone { get; set; }
         internal WorkKind? Kind { get; set; }
         internal string? Source { get; set; }
         internal string? Tenant { get; set; }

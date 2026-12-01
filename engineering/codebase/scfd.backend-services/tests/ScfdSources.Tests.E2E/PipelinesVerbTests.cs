@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -20,9 +21,10 @@ using WoW.Two.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>pipelines</c> host verb: it queues a run, sets a host's reading pace and one schedule's interval, sets how
-/// many failed runs turn a pipeline's schedules off and reads a pipeline, on the deployed host's own services with no
-/// operator token; its Post Preview Capture and Post FollowUp Capture kinds walk a whole catalog.</summary>
+/// <summary>The <c>pipelines</c> host verb: it queues, lists and cancels runs, pauses and resumes a pipeline, lists the host
+/// lanes' pauses, sets a host's reading pace and one schedule's interval, cron or switch, sets how many failed runs turn a
+/// pipeline's schedules off and reads a pipeline, on the deployed host's own services with no operator token; its Post Preview
+/// Capture and Post FollowUp Capture kinds walk a whole catalog.</summary>
 public sealed class PipelinesVerbTests
 {
     [Fact]
@@ -360,7 +362,7 @@ public sealed class PipelinesVerbTests
 
         run.Exit.Should().Be(1);
         run.Error.Should().Contain("pipelines schedule:")
-            .And.Contain($"pipelines schedule --pipeline {pipelineId:D} --kind capture --every <d> --off");
+            .And.Contain($"pipelines schedule --pipeline {pipelineId:D} --kind capture --off");
         run.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Should().BeEquivalentTo(before);
     }
@@ -745,6 +747,315 @@ public sealed class PipelinesVerbTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Run_says_when_the_targets_worker_is_off_and_prints_worker_enabled(bool workerEnabled)
+    {
+        await using var host = await StartAsync(workerEnabled);
+        var pipelineId = await PipelineAsync(host.Services);
+
+        var run = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+
+        run.Exit.Should().Be(0, run.Error);
+        var line = LastLine(run.Output);
+        line.GetProperty("workerEnabled").GetBoolean().Should().Be(workerEnabled);
+        line.GetProperty("status").GetString().Should().Be("queued", "the run is queued either way");
+        if (workerEnabled)
+            run.Error.Should().NotContain("Scfd:Worker:Enabled");
+        else
+            run.Error.Should().Contain(PipelinesVerb.WorkerOffWarning);
+    }
+
+    [Fact]
+    public async Task Cancel_cancels_a_queued_run_prints_its_previous_status_and_refuses_a_finished_or_unknown_run()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        var queued = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        string runId = LastLine(queued.Output).GetProperty("runId").GetGuid().ToString("D");
+
+        var cancel = await Run(host.Services, "cancel", "--run", runId);
+        var again = await Run(host.Services, "cancel", "--run", runId);
+        var unknown = await Run(host.Services, "cancel", "--run", Guid.NewGuid().ToString("D"));
+
+        cancel.Exit.Should().Be(0, cancel.Error);
+        var line = LastLine(cancel.Output);
+        line.EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "kind", "status", "previousStatus");
+        (line.GetProperty("status").GetString(), line.GetProperty("previousStatus").GetString(), line.GetProperty("pipelineId").GetGuid())
+            .Should().Be(("cancelled", "queued", pipelineId));
+        (await RunsAsync(host.Services, pipelineId)).Single().Status.Should().Be(RunStatus.Cancelled);
+        again.Exit.Should().Be(1);
+        again.Error.Should().Contain("pipelines cancel:").And.Contain("is cancelled").And.Contain("only a queued, running or paused run");
+        again.Output.Should().BeEmpty();
+        unknown.Exit.Should().Be(1);
+        unknown.Error.Should().Contain("pipelines cancel:");
+        (await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"))).Exit.Should().Be(0, "a cancelled run no longer blocks the next");
+    }
+
+    [Fact]
+    public async Task Pause_and_resume_set_the_pipelines_operator_pause_and_an_unknown_pipeline_is_refused()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        string id = pipelineId.ToString("D");
+
+        var pause = await Run(host.Services, "pause", "--pipeline", id);
+
+        pause.Exit.Should().Be(0, pause.Error);
+        var paused = LastLine(pause.Output);
+        (paused.GetProperty("state").GetString(), paused.GetProperty("pauseReason").GetString()).Should().Be(("paused", "operator"));
+        (await ReadAsync(host.Services, pipelineId)).State.Should().Be(PipelineState.Paused);
+
+        var resume = await Run(host.Services, "resume", "--pipeline", id);
+
+        resume.Exit.Should().Be(0, resume.Error);
+        var resumed = LastLine(resume.Output);
+        resumed.GetProperty("state").GetString().Should().Be("active");
+        resumed.GetProperty("pauseReason").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ReadAsync(host.Services, pipelineId)).State.Should().Be(PipelineState.Active);
+
+        var unknown = await Run(host.Services, "pause", "--pipeline", Guid.NewGuid().ToString("D"));
+
+        unknown.Exit.Should().Be(1);
+        unknown.Error.Should().Contain("pipelines pause:");
+        unknown.Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Active_lists_queued_running_and_paused_runs_oldest_first_by_tenant_and_writes_nothing()
+    {
+        await using var host = await StartAsync();
+        await Ocharo(host.Services, "setup", "--group", "afisha", "--tenant", "isolation-check");
+        var pipelineId = await PipelineAsync(host.Services);
+        string id = pipelineId.ToString("D");
+        var capture = LastLine((await Run(host.Services, "run", "--pipeline", id)).Output).GetProperty("runId").GetGuid();
+        var check = LastLine((await Run(host.Services, "run", "--pipeline", id, "--kind", "check")).Output).GetProperty("runId").GetGuid();
+        await SetStatusAsync(host.Services, check.ToString("D"), "running");
+        await SqlAsync(host.Services, "UPDATE scfd.runs SET queued_at=now()-interval '2 hours' WHERE id=@id", ("id", check));
+        var finished = LastLine((await Run(host.Services, "run", "--pipeline", id, "--kind", "refresh")).Output).GetProperty("runId").GetGuid();
+
+        var all = await Run(host.Services, "active");
+        var ocharo = await Run(host.Services, "active", "--tenant", "ocharo");
+        var other = await Run(host.Services, "active", "--tenant", "isolation-check");
+        var missing = await Run(host.Services, "active", "--tenant", "no-such-tenant");
+
+        all.Exit.Should().Be(0, all.Error);
+        var runs = LastLine(all.Output).GetProperty("runs").EnumerateArray().ToArray();
+        runs.Select(run => run.GetProperty("runId").GetGuid()).Should().Equal([check, capture], "oldest first, and the finished refresh is not listed");
+        runs.Should().NotContain(run => run.GetProperty("runId").GetGuid() == finished);
+        runs[0].EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "kind", "status", "trigger",
+            "queuedAtUtc", "startedAtUtc", "age");
+        (runs[0].GetProperty("kind").GetString(), runs[0].GetProperty("status").GetString(), runs[0].GetProperty("trigger").GetString())
+            .Should().Be(("check", "running", "manual"));
+        runs[0].GetProperty("age").GetString().Should().StartWith("2h");
+        LastLine(all.Output).GetProperty("tenant").ValueKind.Should().Be(JsonValueKind.Null);
+        all.Error.Should().Contain("2 active run(s)");
+        LastLine(ocharo.Output).GetProperty("runs").GetArrayLength().Should().Be(2);
+        LastLine(other.Output).GetProperty("runs").GetArrayLength().Should().Be(0, "the other tenant's containers hold no run");
+        missing.Exit.Should().Be(1);
+        missing.Error.Should().Contain("No tenant");
+        (await RunsAsync(host.Services, pipelineId)).Should().HaveCount(3, "active writes nothing");
+    }
+
+    [Fact]
+    public async Task Hosts_lists_each_host_lane_with_its_pause_and_names_a_paused_one()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+
+        var open = await Run(host.Services, "hosts", "--tenant", "ocharo");
+
+        open.Exit.Should().Be(0, open.Error);
+        var lane = LastLine(open.Output).GetProperty("hosts").EnumerateArray()
+            .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
+        lane.EnumerateObject().Select(property => property.Name).Should().Equal("host", "lane", "paused", "pausedUntilUtc",
+            "consecutiveFailures", "lastChallengeKind", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason", "queued", "running");
+        lane.GetProperty("paused").GetBoolean().Should().BeFalse();
+        lane.GetProperty("queued").GetInt32().Should().BeGreaterThan(0, "the queued capture run waits on the lane");
+
+        await SqlAsync(host.Services,
+            "UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='blocked' WHERE host_key='www.afisha.uz'");
+        var paused = await Run(host.Services, "hosts");
+
+        paused.Exit.Should().Be(0, paused.Error);
+        var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
+            .First(item => item.GetProperty("host").GetString() == "www.afisha.uz");
+        (row.GetProperty("paused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeKind").GetString())
+            .Should().Be((true, 3, "blocked"));
+        row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge blocked");
+        (await Run(host.Services, "hosts", "--tenant", "no-such-tenant")).Exit.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Hosts_shows_a_host_pause_with_its_reason_and_a_retry_after_as_paused_while_the_lane_is_open_but_not_on_the_process_lane()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        // A capture run plans no Post Content Processing item, so one queued item is copied into the process lane those items use.
+        (await SqlAsync(host.Services, """
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
+            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),container_id,run_id,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1
+            """)).Should().Be(2);
+        (await SqlAsync(host.Services,
+            "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
+
+        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+
+        paused.Exit.Should().Be(0, paused.Error);
+        var (row, process) = AfishaLanes(paused.Output);
+        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "Challenge"));
+        row.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null, "the lane itself is not paused");
+        (process.GetProperty("paused").GetBoolean(), process.GetProperty("pauseReason").GetString())
+            .Should().Be((false, "Challenge"), "the claim skips the host's pause for Post Content Processing, and the row still shows it");
+        process.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (Challenge), every lane but process");
+        paused.Error.Should().Contain(PausedSummary(paused.Output));
+
+        await SqlAsync(host.Services,
+            "UPDATE scfd.host_state SET paused_until=NULL,pause_reason=NULL,retry_after_until=now()+interval '10 minutes' WHERE host_key='www.afisha.uz'");
+        var waiting = await Run(host.Services, "hosts", "--tenant", "ocharo");
+
+        waiting.Exit.Should().Be(0, waiting.Error);
+        var (retry, processing) = AfishaLanes(waiting.Output);
+        retry.GetProperty("paused").GetBoolean().Should().BeTrue("the claim waits out the host's Retry-After");
+        retry.GetProperty("retryAfterUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        retry.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null);
+        processing.GetProperty("paused").GetBoolean().Should().BeFalse("the claim skips the host's Retry-After for Post Content Processing");
+        processing.GetProperty("retryAfterUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        waiting.Error.Should().Contain("by the host's Retry-After, every lane but process");
+        waiting.Error.Should().Contain(PausedSummary(waiting.Output));
+
+        static (JsonElement Lane, JsonElement Process) AfishaLanes(string output)
+        {
+            var rows = LastLine(output).GetProperty("hosts").EnumerateArray()
+                .Where(item => item.GetProperty("host").GetString() == "www.afisha.uz").ToArray();
+
+            return (rows.First(item => item.GetProperty("lane").GetString() != "process"),
+                rows.Single(item => item.GetProperty("lane").GetString() == "process"));
+        }
+
+        static string PausedSummary(string output)
+        {
+            var rows = LastLine(output).GetProperty("hosts").EnumerateArray().ToArray();
+
+            return $"{rows.Length} host lane(s), {rows.Count(item => item.GetProperty("paused").GetBoolean())} paused";
+        }
+    }
+
+    [Fact]
+    public async Task Schedule_cron_sets_a_cron_row_in_its_zone_and_off_and_on_alone_keep_the_cron()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services, "--schedules");
+        string id = pipelineId.ToString("D");
+        var before = await ReadAsync(host.Services, pipelineId);
+
+        var cron = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--cron", "0 1,7,13,19 * * *", "--tz", "Asia/Tashkent");
+
+        cron.Exit.Should().Be(0, cron.Error);
+        cron.Error.Should().Contain("check of pipeline").And.Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent");
+        var printed = LastLine(cron.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "check");
+        printed.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "mode", "every", "cron", "timeZone", "enabled",
+            "nextDueAtUtc", "stage");
+        (printed.GetProperty("mode").GetString(), printed.GetProperty("cron").GetString(), printed.GetProperty("timeZone").GetString())
+            .Should().Be(("cron", "0 1,7,13,19 * * *", "Asia/Tashkent"));
+        printed.GetProperty("every").ValueKind.Should().Be(JsonValueKind.Null);
+
+        var off = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--off");
+
+        off.Exit.Should().Be(0, off.Error);
+        off.Error.Should().Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent, off");
+        var stored = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
+        (stored.Mode, stored.Cron, stored.TimeZone, stored.Every, stored.Enabled)
+            .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", (TimeSpan?)null, false), "--off alone keeps the cron and its zone");
+
+        var on = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--on");
+
+        on.Exit.Should().Be(0, on.Error);
+        var after = await ReadAsync(host.Services, pipelineId);
+        var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
+        (check.Mode, check.Cron, check.TimeZone, check.Enabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
+        check.NextDueAtUtc.Should().BeNull("a cadence change clears the slot until the scheduler's next tick");
+        after.Schedules.Where(schedule => schedule.Kind != WorkKind.Check).Should()
+            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind != WorkKind.Check), "the other rows stay as stored");
+
+        var tick = DateTimeOffset.UtcNow;
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync();
+        var ticked = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
+
+        ticked.NextDueAtUtc.Should().NotBeNull("the scheduler's tick sets the cleared slot from the cron and its zone");
+        ticked.NextDueAtUtc!.Value.Should().BeOnOrAfter(tick.AddSeconds(-1));
+    }
+
+    [Fact]
+    public async Task Schedule_off_keeps_an_interval_row_and_a_kind_with_no_row_is_refused_without_a_cadence()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services, "--schedules");
+        string id = pipelineId.ToString("D");
+        await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--every", "2h30m");
+
+        var off = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--off");
+        var missing = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "refresh", "--on");
+
+        off.Exit.Should().Be(0, off.Error);
+        off.Error.Should().Contain("runs every 2h30m, off");
+        var check = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
+        (check.Mode, check.Every, check.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
+        missing.Exit.Should().Be(1);
+        missing.Error.Should().Contain("pipelines schedule:").And.Contain("has no refresh schedule").And.Contain("--every or --cron");
+        missing.Output.Should().BeEmpty();
+        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().NotContain(schedule => schedule.Kind == WorkKind.Refresh);
+    }
+
+    [Fact]
+    public async Task Schedule_cron_without_a_zone_keeps_the_rows_stored_zone_and_a_stage_row_takes_a_cron_too()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services, "--schedules");
+        string id = pipelineId.ToString("D");
+        await Run(host.Services, "schedule", "--pipeline", id, "--kind", "capture", "--off");
+        string zone = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).TimeZone;
+
+        var capture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "capture", "--cron", "0 */6 * * *", "--off");
+        var stage = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_preview_capture", "--cron", "30 2 * * *", "--tz", "UTC");
+
+        capture.Exit.Should().Be(0, capture.Error);
+        stage.Exit.Should().Be(0, stage.Error);
+        var after = await ReadAsync(host.Services, pipelineId);
+        var row = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
+        (row.Mode, row.Cron, row.Enabled).Should().Be((ScheduleMode.Cron, "0 */6 * * *", false));
+        row.TimeZone.Should().Be(zone, "a cron with no --tz reads in the row's stored zone");
+        var preview = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
+        (preview.Mode, preview.Cron, preview.TimeZone, preview.Enabled).Should().Be((ScheduleMode.Cron, "30 2 * * *", "UTC", true));
+        preview.Stage.Should().NotBeNull("a stage row keeps its settings");
+    }
+
+    [Theory]
+    [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "every day")]
+    [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 25 * * *")]
+    [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--tz", "Mars/Olympus")]
+    [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--every", "1h")]
+    [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--cron", "0 2 * * *")]
+    public async Task A_cron_that_does_not_parse_a_zone_this_host_lacks_or_a_second_cadence_is_a_usage_error(params string[] arguments)
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+
+        var run = await Run(services, arguments);
+
+        run.Exit.Should().Be(2);
+        run.Error.Should().Contain("Usage: pipelines").And.Contain("--cron");
+        run.Output.Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData("1h", 3600)]
     [InlineData("15m", 900)]
     [InlineData("2h30m", 9000)]
@@ -816,6 +1127,22 @@ public sealed class PipelinesVerbTests
     [InlineData("show --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --runs 21")]
     [InlineData("show --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --runs many")]
     [InlineData("show --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --off")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every 1h --tz UTC")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --off --on")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --on --on")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind post_preview_capture --walk full")]
+    [InlineData("run --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --on")]
+    [InlineData("cancel")]
+    [InlineData("cancel --run not-a-guid")]
+    [InlineData("cancel --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("cancel --run 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture")]
+    [InlineData("pause")]
+    [InlineData("pause --run 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("resume --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture")]
+    [InlineData("active --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("active --tenant")]
+    [InlineData("hosts --runs 3")]
+    [InlineData("unpause-host --host www.afisha.uz")]
     public async Task Usage_is_answered_before_any_service_is_resolved(string commandLine)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
@@ -971,7 +1298,8 @@ public sealed class PipelinesVerbTests
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 
-    private static async Task<WebApplication> StartAsync()
+    /// <summary>Builds and configures the source host without starting it, so no worker runs whatever <paramref name="workerEnabled"/> says.</summary>
+    private static async Task<WebApplication> StartAsync(bool workerEnabled = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -982,7 +1310,7 @@ public sealed class PipelinesVerbTests
         {
             ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_" + new string('p', 32),
-            ["Scfd:Worker:Enabled"] = "false",
+            ["Scfd:Worker:Enabled"] = workerEnabled ? "true" : "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });
