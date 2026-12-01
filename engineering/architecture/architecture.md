@@ -1,6 +1,6 @@
 # SCFD architecture
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-01*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
@@ -73,8 +73,9 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   the API composition root.
 
 - `Scfd.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
-  readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine and gives
-  its reader precedence. No reader makes network calls or executes page scripts.
+  readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine, which
+  reads that adapter's pages with its own reader alone: a page the reader cannot read gets no generic fallback. No
+  reader makes network calls or executes page scripts.
 - `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
 - `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant, its private container,
