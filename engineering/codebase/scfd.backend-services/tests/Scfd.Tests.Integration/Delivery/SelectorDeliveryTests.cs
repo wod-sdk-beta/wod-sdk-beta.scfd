@@ -315,50 +315,20 @@ public sealed class SelectorDeliveryTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
 
+    // The window, rule, ref, changer, channel, unknown and archived refusals run in SelectorDeliveryConformance; taxonomy
+    // existence is the module's alone, so it stays here.
     [Fact]
-    public async Task SetSelector_ShouldRefuseAWindowOverAYear_UnknownTaxonomyKeys_AndForeignRefs()
+    public async Task SetSelector_ShouldRefuseUnknownTaxonomyKeys()
     {
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
-        var foreignSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
-        {
-            ContainerId = foreign.Id, Family = SourceFamily.Site, Handle = "foreign.uz", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
-        })).Id;
-        var now = host.Clock.GetUtcNow();
 
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddMinutes(1) }, AppErrorType.Validation);
         await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
         await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange
         {
             Selector = Sports with { Domains = [new SelectorDomain { Key = "sports", Except = ["sports/no-such-sport"] }] },
         }, AppErrorType.Validation);
         await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = Guid.NewGuid() }] } },
-        }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = foreignSource }] } },
-        }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { PipelineId = Guid.NewGuid() }] } },
-        }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports with { EntityTypes = ["movie"] } }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = new string('x', 201) }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, Guid.NewGuid(), new SelectorChange { Selector = Sports }, AppErrorType.NotFound);
-        var channel = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
-        {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
-        }));
-        await ExpectChangeFailureAsync(host, channel.Id, new SelectorChange { Selector = Sports }, AppErrorType.Validation);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports }, AppErrorType.Conflict);
 
         var stored = PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id));
 

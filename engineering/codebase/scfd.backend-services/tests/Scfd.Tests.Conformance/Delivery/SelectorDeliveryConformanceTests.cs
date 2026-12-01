@@ -54,6 +54,8 @@ public sealed class ClientSelectorDeliveryConformanceTests(PostClientFixture fix
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override TimeProvider Clock => fixture.Clock;
+    // The selector route stamps ChangedBy with the calling key ("operator" or "tenant:{id}"), so a caller's name never arrives.
+    protected override bool KeepsTheGivenChangedBy => false;
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>

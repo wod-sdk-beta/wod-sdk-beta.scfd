@@ -64,6 +64,7 @@ public abstract class PostDeliveryBrokerConformance
         var second = await PollAsync(subscription.Id, page => page.Data.Count == 1, first.Next, 1);
 
         second.Data[0].Revision.Should().Be(2);
+        second.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Changed");
 
         var replay = Value(await Delivery.PullAsync(subscription.Id, limit: 1));
 
@@ -140,6 +141,40 @@ public abstract class PostDeliveryBrokerConformance
         Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, capture, Envelope("Removed"))).Post.State.Should().Be(PostState.Gone);
     }
 
+    /// <summary>A gone post comes back when a capture newer than its gone state arrives: the post is live again with its
+    /// link relisted, and the subscription's log carries each state the link passed through. A capture no newer than the
+    /// gone state keeps the post gone, even with other content.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldRelistAGonePost_WhenANewerCaptureArrives()
+    {
+        var context = await ContextAsync();
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var capture = Capture("relisted");
+        var saved = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, capture, Envelope("Relisted")));
+        var missing = new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
+
+        Value(await Posts.ObserveLinkAsync(context.Container, context.Source, missing)).State.Should().Be(PostState.Suspect);
+        Value(await Posts.ObserveLinkAsync(context.Container, context.Source, missing)).State.Should().Be(PostState.Gone);
+
+        var stale = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, capture with { ContentProjection = "Stale copy" }, Envelope("Stale copy")));
+
+        stale.Changed.Should().BeFalse(); stale.Post.State.Should().Be(PostState.Gone);
+
+        var newer = capture with { CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1) };
+        var relisted = Value(await Posts.SaveCaptureAsync(context.Container, context.Source, null, newer, Envelope("Relisted")));
+
+        relisted.Post.Id.Should().Be(saved.Post.Id); relisted.Changed.Should().BeFalse();
+        relisted.Post.State.Should().Be(PostState.Live);
+        relisted.Post.Links.Should().ContainSingle().Which.State.Should().Be(LinkState.Relisted);
+        Value(await Posts.GetPostAsync(context.Container, saved.Post.Id)).State.Should().Be(PostState.Live);
+
+        var page = await PollAsync(subscription.Id, page => page.Data.Count >= 4);
+
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState, DeliveryEventTypes.LinkState, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Data!.Value.GetProperty("state").GetString()).Should().Equal("live", "suspect", "gone", "live");
+        page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
+    }
+
     /// <summary>A subscription can replay existing live posts when its consumer joins.</summary>
     [Fact]
     public async Task Subscribe_ShouldBackfillLivePosts_WhenConsumerJoins()
@@ -149,6 +184,7 @@ public abstract class PostDeliveryBrokerConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
         var page = await PollAsync(subscription.Id, page => page.Data.Count == 1);
 
+        page.Data.Should().ContainSingle();
         page.Data[0].PostId.Should().Be(saved.Post.Id); page.Data[0].Reason.Should().Be("backfill");
         page.Data[0].Context["catalog"].Should().Be("fixture");
     }

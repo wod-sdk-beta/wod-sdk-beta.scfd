@@ -44,6 +44,9 @@ public abstract class SelectorDeliveryConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
+    /// <summary>Gets whether the implementation keeps the <see cref="SelectorChange.ChangedBy"/> its caller gives. The HTTP
+    /// route names the changer itself from the calling key, so the client's runner turns this off.</summary>
+    protected virtual bool KeepsTheGivenChangedBy => true;
 
     /// <summary>A selector backfills the posts that carry the type and a domain at or under it, and later writes of such
     /// posts arrive as <c>post.new</c> with the verdict, the selector version and the subscription's context.</summary>
@@ -322,6 +325,65 @@ public abstract class SelectorDeliveryConformance
         Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
 
+    /// <summary>A selector change refuses a window reaching back more than <see cref="SelectorRules.MaxWindowDays"/> days or
+    /// starting in the future, a bad rule, a group, source or pipeline outside the subscription's container, and a channel
+    /// subscription; an unknown subscription is not found, and an archived one refuses any change. Nothing is written: the
+    /// selector and its version stay.</summary>
+    [Fact]
+    public async Task SetSelector_ShouldRefuseInvalidChanges()
+    {
+        var context = await ContextAsync();
+        var foreign = await ContextAsync();
+        var foreignGroup = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = foreign.Container, Name = "Foreign" }));
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container, PipelineId = context.Pipeline }));
+        var now = Clock.GetUtcNow();
+
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { EntityTypes = ["movie"] } }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange
+        {
+            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = foreignGroup.Id }] } },
+        }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange
+        {
+            Selector = Sports with { Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = foreign.Source }] } },
+        }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange
+        {
+            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { PipelineId = foreign.Pipeline }] } },
+        }, AppErrorType.Validation);
+        await ChangeRefusedAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports }, AppErrorType.NotFound);
+        await ChangeRefusedAsync(channel.Id, new SelectorChange { Selector = Sports }, AppErrorType.Validation);
+
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
+
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports }, AppErrorType.Conflict);
+
+        var stored = Value(await Delivery.GetSubscriptionAsync(subscription.Id));
+
+        stored.SelectorVersion.Should().Be(1);
+        stored.Selector.Should().BeEquivalentTo(Fashion);
+    }
+
+    /// <summary>A selector change refuses a changer's name over 200 characters and writes nothing, while a name of 200 is
+    /// kept. It asserts nothing where <see cref="KeepsTheGivenChangedBy"/> is off, as xunit v2 has no runtime skip.</summary>
+    [Fact]
+    public async Task SetSelector_ShouldRefuseAnOverlongChangedBy()
+    {
+        if (!KeepsTheGivenChangedBy) return;
+
+        var context = await ContextAsync();
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = new string('x', 201) }, AppErrorType.Validation);
+
+        Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
+        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = new string('x', 200) }))
+            .Subscription.SelectorVersion.Should().Be(2);
+    }
+
     /// <summary>A subscription moves between active and suspended and stops delivering while it is not active; archived
     /// is final, frees the name, and refuses a selector change.</summary>
     [Fact]
@@ -425,6 +487,9 @@ public abstract class SelectorDeliveryConformance
 
     private async Task RefusedAsync(SubscriptionDeclaration declaration, AppErrorType type) =>
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(type, $"a declaration named '{declaration.Name}' is refused");
+
+    private async Task ChangeRefusedAsync(Guid subscriptionId, SelectorChange change, AppErrorType type) =>
+        Error(await Delivery.SetSelectorAsync(subscriptionId, change)).Type.Should().Be(type);
 
     private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()
     {
