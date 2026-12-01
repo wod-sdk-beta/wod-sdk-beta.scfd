@@ -1,20 +1,12 @@
 import type { SourceAttentionKind, SourceSummaryModel } from '../../contracts';
-import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { WorkLabels } from './PipelineActivity';
 import { attentionFact, OverviewWords } from './SourceWords';
-
-/** The three stages a section runs, in the order a day's runs are counted and named. */
-export const SummaryStageKinds: readonly PipelineStageKind[] = [
-  'postPreviewCapture',
-  'postFollowUpCapture',
-  'postContentProcessing',
-];
 
 /** What an attention row is about: a server problem, or the session's worker being off. */
 export type AttentionRowKind = SourceAttentionKind | 'workerOff';
 
 /** The source tabs that own a problem. */
-export type AttentionTab = 'pipelines' | 'activity' | 'settings';
+export type AttentionTab = 'pipelines' | 'runs' | 'settings';
 
 /** One row of the attention list, ready to draw: its glyph's severity, its fact, its time and the tab that owns it. */
 export interface AttentionRow {
@@ -42,7 +34,7 @@ export interface AttentionGroup {
 export function attentionTab(kind: AttentionRowKind): AttentionTab {
   if (kind === 'stageFailed' || kind === 'backlog') return 'pipelines';
   if (kind === 'hostPaused' || kind === 'refusal') return 'settings';
-  return 'activity';
+  return 'runs';
 }
 
 /** The rows about the whole source, whatever section the server names; a row without a section is one too. */
@@ -88,7 +80,7 @@ export function attentionGroups(
   options: { readonly workerOff: boolean; readonly sectionLabel: (pipelineId: string) => string },
 ): AttentionGroup[] {
   const rows: AttentionRow[] = options.workerOff
-    ? [{ key: 'workerOff', kind: 'workerOff', severity: 'warning', fact: OverviewWords.WorkerOff, tab: 'activity' }]
+    ? [{ key: 'workerOff', kind: 'workerOff', severity: 'warning', fact: OverviewWords.WorkerOff, tab: 'runs' }]
     : [];
   for (const [index, row] of (summary?.attention ?? []).entries()) {
     const section = row.pipelineId ? summary?.sections.find((item) => item.pipelineId === row.pipelineId) : undefined;

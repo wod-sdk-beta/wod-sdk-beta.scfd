@@ -1,8 +1,10 @@
 <script lang="ts">
-/** One tile: the value it stands for, its visible words, and whether it alone takes no taps. */
+/** One tile: the value it stands for, its visible words, an optional short code, and whether it alone takes no taps. */
 export interface ToggleTileOption {
   readonly value: string;
   readonly label: string;
+  /** A short code the label stands for, shown in the tile as small muted text after the label. */
+  readonly code?: string;
   readonly isDisabled?: boolean;
 }
 
@@ -24,6 +26,7 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * applies the change and passes the new `modelValue` back. A tile listed in `pendingValues` shows a small spinner at
  * its trailing edge, reads `aria-busy` and takes no taps until it leaves the list; `isDisabled` stops every tile, an option's own `isDisabled` stops that tile. Labels wrap inside their
  * tile and display lowercase, as pill labels do; the option's own `label` is kept as given. Tab, Enter and Space reach and press the tiles; under a coarse pointer each tile's hit area is at least 44px.
+ * An option's `code` shows in its tile, after the label, as small muted text, so every pointer type sees it.
  * The group's accessible name comes from the caller's `aria-label` or `aria-labelledby`.
  *
  * SDK extraction candidate (dev-cycle Cycle 1): built here first, generic, and moved to `@wow-two-beta/fe` once the
@@ -92,6 +95,13 @@ function press(option: ToggleTileOption) {
     >
       <span class="min-w-0 flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">
         {{ option.label.toLowerCase() }}
+      </span>
+      <span
+        v-if="option.code"
+        class="shrink-0 text-xs font-normal text-muted-foreground"
+        v-bind="{ 'data-tile-code': '' }"
+      >
+        {{ option.code }}
       </span>
       <Spinner
         v-if="isPending(option)"

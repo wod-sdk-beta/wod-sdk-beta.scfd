@@ -1,12 +1,19 @@
-import { shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole, PostDetails } from '../src/admin/scfdConsole/ScfdConsole';
-import type { ListingProjection, PostModel } from '../src/contracts';
+import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import type { ListingProjection, PostModel, SourceProcessedPostDetailsModel } from '../src/contracts';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
 
-let session: ScfdConsole;
+/** The session members the post page reads; a new one it reads must be added here. */
+type PostSession = Pick<
+  ScfdConsole,
+  'overviewOf' | 'capabilities' | 'canReadProcessed' | 'readPost' | 'querySourcePosts' | 'readSourceProcessedPost'
+>;
+
+let session: PostSession;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/admin/scfdConsole/ScfdConsole')>()),
   useScfdConsole: () => session,
@@ -43,12 +50,14 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
   session = {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
-    canReadProcessed: shallowRef(true),
+    canReadProcessed: computed(() => true),
     readPost: async () => ResultExtensions.ok(details),
-    querySourcePosts: async () => ResultExtensions.ok({ items: [] }),
+    querySourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
     readSourceProcessedPost: async () =>
-      processed ? ResultExtensions.ok({}) : ResultExtensions.fail({ kind: 'notFound', status: 404 }),
-  } as unknown as ScfdConsole;
+      processed
+        ? ResultExtensions.ok({} as SourceProcessedPostDetailsModel)
+        : ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
+  } satisfies PostSession;
   const wrapper = mount(PostPanel, {
     props: { sourceId: 'olx', postId: 'post-1' },
     global: { stubs: { ConsoleLink: { template: '<a><slot /></a>' } } },

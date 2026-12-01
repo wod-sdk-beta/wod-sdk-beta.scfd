@@ -58,9 +58,8 @@ export interface ActionOptions {
 
 /**
  * The tabs of a source's page, each its own place: Posts shows what the source gave, Processed what the AI made of it.
- * `'activity'` is the Runs tab: its key and route name keep the old word, its label and address say Runs.
  */
-export type SourceTab = 'overview' | 'posts' | 'processed' | 'pipelines' | 'activity' | 'settings';
+export type SourceTab = 'overview' | 'posts' | 'processed' | 'pipelines' | 'runs' | 'settings';
 
 /** The views of one pipeline or stage. */
 export type PipelineTab = 'overview' | 'logs' | 'discoveries';

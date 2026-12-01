@@ -72,7 +72,7 @@ const filter = ref<string>('all');
 const dayRange = computed(() => activityDayRangeOf(props.day));
 /** Drops the day from the address; the tab stays where it is. */
 function clearDay() {
-  session.navigation.value?.go({ kind: 'source', id: props.source.sourceId, tab: 'activity' });
+  session.navigation.value?.go({ kind: 'source', id: props.source.sourceId, tab: 'runs' });
 }
 /** Clears the chip back to All and the day with it. */
 function clearAll() {

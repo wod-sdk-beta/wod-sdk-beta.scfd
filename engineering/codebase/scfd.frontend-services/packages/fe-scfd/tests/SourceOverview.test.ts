@@ -135,9 +135,9 @@ describe('attention', () => {
       ['Post FollowUp Capture backlog · 4 queued'],
     ]);
     expect(groups.flatMap((group) => group.rows.map((row) => row.tab))).toEqual([
-      'activity',
-      'activity',
-      'activity',
+      'runs',
+      'runs',
+      'runs',
       'settings',
       'pipelines',
       'pipelines',

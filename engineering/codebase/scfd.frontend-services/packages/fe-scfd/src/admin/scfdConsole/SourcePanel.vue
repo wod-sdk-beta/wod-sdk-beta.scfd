@@ -10,7 +10,7 @@ import {
   TabsGroupTab,
 } from '@wow-two-beta/fe/presentation/display';
 import { LockedHeadLayout } from '@wow-two-beta/fe/presentation/layout';
-import ConsoleLink from './ConsoleLink.vue';
+import BackLink from './BackLink.vue';
 import SourceRunsTab from './SourceRunsTab.vue';
 import SourceHeader from './SourceHeader.vue';
 import SourceOverviewTab from './SourceOverviewTab.vue';
@@ -74,7 +74,7 @@ const tabs = computed(() => [
   ...(source.value?.family === 'instagram' || session.client.value?.pipelineStages
     ? [{ value: 'pipelines' as const, label: 'Pipelines' }]
     : []),
-  { value: 'activity' as const, label: 'Runs' },
+  { value: 'runs' as const, label: 'Runs' },
   ...(canSet.value ? [{ value: 'settings' as const, label: 'Settings' }] : []),
 ]);
 
@@ -175,7 +175,7 @@ function choose(value: string) {
         <SourcePostsTab v-else-if="props.tab === 'posts'" :source="source" :view="props.view" />
         <SourceProcessedTab v-else-if="props.tab === 'processed'" :source="source" />
         <SourcePipelinesTab v-else-if="props.tab === 'pipelines'" :source="source" />
-        <SourceRunsTab v-else-if="props.tab === 'activity'" :source="source" :day="props.day" />
+        <SourceRunsTab v-else-if="props.tab === 'runs'" :source="source" :day="props.day" />
         <SourceSettingsTab v-else-if="props.tab === 'settings' && canSet" :source="source" />
         <div v-else class="rounded-2xl border border-border bg-card p-2">
           <EmptyState
@@ -201,16 +201,14 @@ function choose(value: string) {
       description="Its entry is turned off on this instance, so it collects nothing. Its posts, runs and settings stay, and Available can turn it back on."
     >
       <template v-if="canOperate" #actions>
-        <ConsoleLink :to="{ kind: 'available' }" class="text-sm text-primary hover:underline">
-          Open Available
-        </ConsoleLink>
+        <BackLink :to="{ kind: 'available' }" label="Available" />
       </template>
     </EmptyState>
   </div>
   <div v-else class="rounded-2xl border border-border bg-card p-2">
     <EmptyState title="Source not found" description="This source is not among the sources you can see.">
       <template #actions>
-        <ConsoleLink :to="{ kind: 'sources' }" class="text-sm text-primary hover:underline">All sources</ConsoleLink>
+        <BackLink :to="{ kind: 'sources' }" label="All sources" />
       </template>
     </EmptyState>
   </div>

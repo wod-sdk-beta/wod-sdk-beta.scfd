@@ -1123,7 +1123,7 @@ describe('source review behavior', () => {
         : base(input, init);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     expect(wrapper.text()).toContain('Could not load runs');
@@ -1167,7 +1167,7 @@ describe('a source', () => {
   it('splits a failed run into its kind as a label and its message as a sentence', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const toggle = wrapper.get('button[aria-controls^="run-detail-"]');
@@ -1191,7 +1191,7 @@ describe('a source', () => {
     ] as RunModel[];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs) }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const table = wrapper.get('table[aria-label="Runs"]');
@@ -1906,7 +1906,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs, pages) }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
     await flushPromises();
@@ -1927,7 +1927,7 @@ describe('runs that need attention', () => {
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs) }) },
       panels: (current) => {
         session = current;
-        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'runs' });
       },
     });
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
@@ -1989,7 +1989,7 @@ describe('runs that need attention', () => {
       options: { client: createScfdClient({ fetch }) },
       panels: (current) => {
         session = current;
-        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'runs' });
       },
     });
     const chips = () =>
@@ -2021,7 +2021,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const chips = wrapper
@@ -2047,7 +2047,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
-      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'activity' }),
+      panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const count = () => wrapper.get('[data-filter-summary-count] > span > span').text();
@@ -2085,7 +2085,7 @@ describe('stopping a source', () => {
       options: { client: createScfdClient({ fetch }) },
       panels: (current) => {
         session = current;
-        return h(SourcePanel, { sourceId: 'source-1', tab: 'activity' });
+        return h(SourcePanel, { sourceId: 'source-1', tab: 'runs' });
       },
     });
     await flushPromises();

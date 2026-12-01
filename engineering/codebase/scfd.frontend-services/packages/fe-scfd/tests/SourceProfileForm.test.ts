@@ -359,7 +359,7 @@ describe('stored source profiles', () => {
     expect(wrapper.find('form[aria-label="Create pipeline"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Another publisher');
     expect(wrapper.text()).not.toContain('Collect now');
-    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
+    expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
     expect(wrapper.text()).toContain('New posts are queued for tagging automatically.');
     const limits = wrapper.get('form[aria-label="Profile limits"]');
     expect(limits.findAll('input[type="number"]')).toHaveLength(1);
@@ -398,7 +398,7 @@ describe('stored source profiles', () => {
     });
     await flushPromises();
 
-    expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
+    expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
     expect(wrapper.text()).toContain('Capture settings are unavailable');
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stages'))).toBe(false);
 
@@ -548,7 +548,7 @@ describe('stored source profiles', () => {
     const cardsAround = (wrapper: ReturnType<typeof mount>) =>
       wrapper
         .findAllComponents(Card)
-        .filter((card) => card.findAll('h3').some((heading) => heading.text() === 'Capture'));
+        .filter((card) => card.findAll('h2, h3').some((heading) => heading.text() === 'Capture'));
 
     const settings = mountProfiles([existing]);
     await flushPromises();

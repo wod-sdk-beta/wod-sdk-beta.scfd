@@ -186,7 +186,7 @@ async function run() {
     <Card padding="xl" class="flex min-w-0 flex-1 flex-col gap-4">
       <header class="grid min-w-0 gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-lg font-semibold">
+          <h2 class="text-lg font-semibold">
             <ConsoleLink
               v-if="showDetailLink"
               :to="{ kind: 'pipeline', id: pipelineId, stage: stage.kind }"
@@ -198,7 +198,7 @@ async function run() {
               <PillIcon name="arrowRight" :size="14" />
             </ConsoleLink>
             <template v-else>{{ name }}</template>
-          </h3>
+          </h2>
           <CollectionPill v-if="latest" :tone="RunTones[latest.status]">
             {{ statusWords(latest.status) }}
           </CollectionPill>

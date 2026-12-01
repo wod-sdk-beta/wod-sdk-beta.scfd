@@ -119,7 +119,7 @@ describe('run page', () => {
     const { wrapper, places } = await showRunPage();
     const back = wrapper.findAll('a').find((link) => link.text() === 'Runs of Rentals');
     expect(back?.exists()).toBe(true);
-    expect(places).toContainEqual({ kind: 'source', id: 'source-1', tab: 'activity' });
+    expect(places).toContainEqual({ kind: 'source', id: 'source-1', tab: 'runs' });
     expect(wrapper.text()).not.toContain('Back to pipelines');
   });
 

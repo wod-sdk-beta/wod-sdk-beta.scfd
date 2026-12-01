@@ -158,7 +158,7 @@ describe('source tab strip', () => {
     const { wrapper } = await mountPanel('overview');
     expect(writes).toEqual([]);
 
-    await wrapper.setProps({ tab: 'activity' });
+    await wrapper.setProps({ tab: 'runs' });
     await flushPromises();
     expect(strip(wrapper).scrollLeft).toBe(325);
 
@@ -188,7 +188,7 @@ describe('source tab strip', () => {
   });
 
   it('stays keyboard reachable: every tab is a button and the open one is selected', async () => {
-    const { wrapper } = await mountPanel('activity');
+    const { wrapper } = await mountPanel('runs');
     const tabs = wrapper.findAll('[role="tab"]');
     expect(tabs.every((tab) => tab.element.tagName === 'BUTTON')).toBe(true);
     expect(tabs.filter((tab) => tab.attributes('aria-selected') === 'true').map((tab) => tab.text())).toEqual(['Runs']);

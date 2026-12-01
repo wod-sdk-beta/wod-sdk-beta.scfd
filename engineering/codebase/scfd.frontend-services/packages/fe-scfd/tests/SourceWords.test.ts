@@ -12,7 +12,6 @@ import {
   lastPostFollowUpCaptureText,
   nextPostFollowUpCaptureWords,
   paceWords,
-  runFoundWords,
   runProblem,
   siteUrlOf,
   timingOf,
@@ -56,15 +55,6 @@ describe('source words', () => {
       sentence: '',
     });
     expect(runProblem(run({}))).toBeUndefined();
-  });
-
-  it('says what a run found and why it stopped', () => {
-    expect(runFoundWords(run({ completionReason: 'page_limit', status: 'partial' }), 5)).toBe(
-      '4 new of 23 found · stopped at the 5-page limit',
-    );
-    expect(runFoundWords(run({ kind: 'refresh', captured: 1, unchanged: 0 }))).toBe('1 post changed');
-    expect(runFoundWords(run({ newPosts: 2 }))).toBe('2 new of 23 found · 2 updated');
-    expect(runFoundWords(run({ status: 'failed', captured: 0, discovered: 0 }))).toBe('nothing collected');
   });
 
   it('reads schedules, paces and revisions in words', () => {

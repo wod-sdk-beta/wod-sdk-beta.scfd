@@ -4,6 +4,7 @@ import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { ModelProcessingMode, SourceOverviewModel } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
+import { inStageOrder } from './PipelineActivity';
 import { useScfdConsole } from './ScfdConsole';
 import { usePipelineStages } from './UsePipelineStages';
 import PipelineStageCard from './PipelineStageCard.vue';
@@ -37,6 +38,8 @@ const pipelineId = computed(() =>
       : (sections.value[0]?.pipelineId ?? ''),
 );
 const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId);
+/** The stage cards in stage order (PPC, PFC, PCP), three across when the tab is wide enough. */
+const orderedStages = computed(() => inStageOrder(stages.value));
 </script>
 
 <template>
@@ -45,7 +48,7 @@ const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId
     <article v-if="isInstagram" class="min-w-0">
       <Card padding="xl" radius="2xl" class="grid min-w-0 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold">Post Content Processing</h3>
+          <h2 class="text-sm font-semibold">Post Content Processing</h2>
           <div v-if="canManage && mode" class="w-44 max-w-full">
             <ChoicePicker
               :model-value="mode"
@@ -70,7 +73,7 @@ const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId
       </Card>
     </article>
   </div>
-  <div v-else class="grid min-w-0 gap-4">
+  <div v-else class="@container grid min-w-0 gap-4">
     <p v-if="!client" class="text-sm text-muted-foreground">Source stages are unavailable for this connection.</p>
     <p v-else-if="!sections.length" class="text-sm text-muted-foreground">
       Add a source section to configure its stages.
@@ -88,13 +91,15 @@ const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId
       <p v-if="error" class="text-sm text-destructive" role="alert">Stages could not be loaded.</p>
       <p v-else-if="loading" class="text-sm text-muted-foreground" role="status">Loading stages…</p>
       <p v-else-if="!stages.length" class="text-sm text-muted-foreground">No stages are configured.</p>
-      <PipelineStageCard
-        v-for="stage in stages"
-        :key="`${pipelineId}:${stage.kind}`"
-        :stage="stage"
-        :pipeline-id="pipelineId"
-        @changed="refresh()"
-      />
+      <section v-else class="grid min-w-0 gap-4 @4xl:grid-cols-3" aria-label="Section pipelines">
+        <PipelineStageCard
+          v-for="stage in orderedStages"
+          :key="`${pipelineId}:${stage.kind}`"
+          :stage="stage"
+          :pipeline-id="pipelineId"
+          @changed="refresh()"
+        />
+      </section>
     </template>
   </div>
 </template>

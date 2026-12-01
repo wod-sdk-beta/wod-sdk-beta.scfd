@@ -66,6 +66,22 @@ describe('ToggleTileGrid', () => {
     expect(wrapper.emitted('toggle')).toEqual([['Fashion', true]]);
   });
 
+  it("shows an option's code in its tile as small muted text, with no tooltip, so a touch screen sees it too", () => {
+    const wrapper = mountGrid({
+      options: [
+        { value: 's1', label: 'Thumbnail', code: 's1' },
+        { value: 's2', label: 'Card' },
+      ],
+      modelValue: [],
+    });
+    const code = tile(wrapper, 's1').get('[data-tile-code]');
+    expect(code.text()).toBe('s1');
+    expect(code.classes()).toEqual(expect.arrayContaining(['text-xs', 'text-muted-foreground']));
+    expect(tile(wrapper, 's1').get('[data-tile-label]').text()).toBe('thumbnail');
+    expect(tile(wrapper, 's2').find('[data-tile-code]').exists()).toBe(false);
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
   it('is reached by the keyboard and gives a coarse pointer a 44px hit area', () => {
     const wrapper = mountGrid();
     const alpha = tile(wrapper, 'a');

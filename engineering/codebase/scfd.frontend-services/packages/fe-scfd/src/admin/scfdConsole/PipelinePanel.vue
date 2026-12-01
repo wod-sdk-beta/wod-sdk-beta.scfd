@@ -10,7 +10,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole, type PipelineTab } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
-import { activeRun, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
+import { activeRun, inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords } from './PipelineSchedule';
 import PipelineDiscoveries from './PipelineDiscoveries.vue';
 import PipelineStageCard from './PipelineStageCard.vue';
@@ -20,9 +20,6 @@ import SourcePipelinesTab from './SourcePipelinesTab.vue';
 import { statusWords } from './SourceWords';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
-
-/** The order a section runs its stages in, which its cards follow. @internal */
-const StageOrder: readonly PipelineStageKind[] = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'];
 
 const props = defineProps<{ pipelineId: string; stage?: PipelineStageKind; runId?: string; tab?: PipelineTab }>();
 const session = useScfdConsole();
@@ -93,9 +90,7 @@ const current = computed(() => activeRun(history.value));
 const selectedId = computed(() => props.runId ?? current.value?.id ?? history.value[0]?.id);
 const selectedRun = computed(() => recent.value.find((run) => run.id === selectedId.value));
 const selectedStage = computed(() => stages.value.find((item) => item.kind === stage.value));
-const orderedStages = computed(() =>
-  [...stages.value].sort((a, b) => StageOrder.indexOf(a.kind) - StageOrder.indexOf(b.kind)),
-);
+const orderedStages = computed(() => inStageOrder(stages.value));
 /** Whether the session's own read of this pipeline's runs answered: until it does, an empty history proves nothing. */
 const runState = computed(() => session.runStateOf(props.pipelineId));
 const retryingRuns = ref(false);

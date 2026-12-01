@@ -64,7 +64,7 @@ function captureProfile(pipeline: PipelineModel) {
     class="grid min-w-0 gap-3"
     v-bind="isFlat ? {} : { padding: 'xl', radius: '2xl' }"
   >
-    <h3 class="text-sm font-semibold">Capture</h3>
+    <component :is="isFlat ? 'h3' : 'h2'" class="text-sm font-semibold">Capture</component>
     <div v-if="!schema" class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-muted-foreground" role="status">
         {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
@@ -88,7 +88,9 @@ function captureProfile(pipeline: PipelineModel) {
       <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">No publisher profiles configured.</p>
       <div v-for="pipeline in pipelines" :key="pipeline.id" class="grid min-w-0 gap-3 border-t border-border pt-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h4 class="min-w-0 wrap-anywhere text-sm font-semibold">{{ pipeline.name || source.name }}</h4>
+          <component :is="isFlat ? 'h4' : 'h3'" class="min-w-0 wrap-anywhere text-sm font-semibold">
+            {{ pipeline.name || source.name }}
+          </component>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <Button
               v-if="session.canWrite('pipelines:run')"

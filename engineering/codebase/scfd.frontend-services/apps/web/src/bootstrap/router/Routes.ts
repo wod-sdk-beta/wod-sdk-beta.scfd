@@ -21,7 +21,7 @@ function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
       (route) => ({
         sourceId: String(route.params['id'] ?? ''),
         tab,
-        ...(tab === 'activity' && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
+        ...(tab === 'runs' && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
       }),
     ),
   };
@@ -105,7 +105,8 @@ export const routes: RouteConfig = [
           (route) => ({ sourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/runs', 'source-activity', 'Runs', 'activity'),
+      sourceTab('sources/:id/runs', 'source-runs', 'Runs', 'runs'),
+      { path: 'sources/:id/activity', redirect: { name: 'source-runs' } },
       sourceTab('sources/:id/pipelines', 'source-pipelines', 'Pipelines', 'pipelines'),
       {
         path: 'sources/:id/pipelines/:runId',
@@ -170,7 +171,7 @@ export const routes: RouteConfig = [
       {
         path: 'settings/media',
         id: 'media',
-        handle: { title: 'Media' },
+        handle: { title: 'Media', description: 'The image sizes made for newly collected post photos.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/MediaPage.vue')),
       },
       ...RemovedPages.map((path) => ({ path, redirect: { name: 'sources' } })),

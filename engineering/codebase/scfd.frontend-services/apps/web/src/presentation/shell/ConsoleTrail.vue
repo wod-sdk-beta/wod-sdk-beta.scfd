@@ -71,5 +71,7 @@ function onClick(event: MouseEvent): void {
       </template>
     </ol>
   </nav>
-  <p v-else class="min-w-0 flex-1 truncate text-sm font-semibold not-phone:hidden">{{ phoneTitle }}</p>
+  <p v-else class="min-w-0 flex-1 truncate text-sm font-semibold not-phone:hidden" :title="phoneTitle">
+    {{ phoneTitle }}
+  </p>
 </template>

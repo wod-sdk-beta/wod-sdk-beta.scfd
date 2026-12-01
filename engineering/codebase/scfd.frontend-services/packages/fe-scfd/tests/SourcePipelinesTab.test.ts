@@ -46,7 +46,7 @@ describe('Post Content Processing on an Instagram source', () => {
     const wrapper = show();
     const card = wrapper
       .findAllComponents(Card)
-      .find((item) => item.findAll('h3').some((heading) => heading.text() === 'Post Content Processing'));
+      .find((item) => item.findAll('h2').some((heading) => heading.text() === 'Post Content Processing'));
     expect(card).toBeDefined();
     expect(card!.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
     expect(card!.classes()).not.toContain('p-4');

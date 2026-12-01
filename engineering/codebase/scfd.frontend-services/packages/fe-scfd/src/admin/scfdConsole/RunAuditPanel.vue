@@ -201,7 +201,7 @@ function movePage(delta: number) {
   <div class="grid min-w-0 gap-5">
     <BackLink
       v-if="!embedded"
-      :to="{ kind: 'source', id: sourceId, tab: 'activity' }"
+      :to="{ kind: 'source', id: sourceId, tab: 'runs' }"
       :label="`Runs of ${session.sourceName(sourceId)}`"
     />
     <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
@@ -212,7 +212,7 @@ function movePage(delta: number) {
       <header class="grid min-w-0 gap-2">
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <component
-            :is="embedded ? 'h3' : 'h1'"
+            :is="embedded ? 'h2' : 'h1'"
             :class="embedded ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight wrap-anywhere'"
           >
             {{ WorkLabels[run.kind] }} run
@@ -358,9 +358,9 @@ function movePage(delta: number) {
         class="grid min-w-0 gap-3"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold">
+          <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">
             {{ canvas ? (planned ? 'Planned steps' : 'Pipeline steps') : 'Attempt operations' }}
-          </h2>
+          </component>
           <div v-if="canvas && attempts.length > 1" class="w-full min-w-0 sm:w-96">
             <ChoicePicker
               v-model="selected"

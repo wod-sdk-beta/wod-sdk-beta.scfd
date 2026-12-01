@@ -166,6 +166,8 @@ describe('stage chips', () => {
     expect(stage.attributes('aria-label')).toBeUndefined();
     expect(stage.attributes('tabindex')).toBe('0');
     expect(rowOf(wrapper, 'busy').text()).toContain('running');
+    // The run in flight shows when it ran, through the facts row every run surface shares.
+    expect(rowOf(wrapper, 'busy').find('[data-run-facts] [data-fact="ran"]').exists()).toBe(true);
     const nextStage = rowOf(wrapper, 'busy').get('[data-next-stage]');
     expect(nextStage.get('[aria-hidden="true"]').text()).toBe('PCP');
     expect(nextStage.get('.sr-only').text()).toBe('Post Content Processing');

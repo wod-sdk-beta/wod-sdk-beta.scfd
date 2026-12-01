@@ -128,7 +128,7 @@ const markLines = computed(() =>
           <dt class="text-muted-foreground">Run</dt>
           <dd class="font-semibold" :title="props.result.runId">
             <ConsoleLink
-              :to="{ kind: 'source', id: props.sourceId, tab: 'activity', run: props.result.runId }"
+              :to="{ kind: 'source', id: props.sourceId, tab: 'runs', run: props.result.runId }"
               class="relative text-primary hover:underline"
               :class="CoarseHitArea.After"
             >

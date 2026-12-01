@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ChevronLeft } from 'lucide-vue-next';
+import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import ConsoleLink from './ConsoleLink.vue';
 import type { ConsolePlace } from './ScfdConsole';
 
@@ -20,17 +22,7 @@ defineProps<{
     :to="to"
     class="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
   >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2.2"
-      aria-hidden="true"
-    >
-      <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
+    <Icon :icon="ChevronLeft" :size="14" />
     {{ label }}
   </ConsoleLink>
 </template>

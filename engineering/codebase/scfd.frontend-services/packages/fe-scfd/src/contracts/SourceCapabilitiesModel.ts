@@ -1,6 +1,11 @@
 import type { WorkKind } from './RegistrationEnums';
 import type { SourcePostFilterDefinition } from './SourcePostQuery';
 
+/**
+ * The id a source's `scopeSchema` carries in its `schema` field, the backend's `SourceScopeSchemas.SchemaId`.
+ */
+export const SourceScopeSchemaId = 'scfd.scope.v1';
+
 /** Safe, runtime-local adapter discovery; readiness never promises remote access. */
 export interface SourceCapabilitiesModel {
   readonly sourceId: string;

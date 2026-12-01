@@ -16,7 +16,7 @@ const SourceTabLabels: Readonly<Record<string, string>> = {
   'source-processed': 'Processed',
   'source-pipelines': 'Pipelines',
   'source-run': 'Run audit',
-  'source-activity': 'Runs',
+  'source-runs': 'Runs',
   'source-settings': 'Settings',
 };
 </script>
@@ -104,8 +104,12 @@ const crumbs = computed<TrailItem[]>(() => {
       ...(detail ? [{ label: detail }] : []),
     ];
   }
+  // The entity's own name once its page has read it (`pageTitle`); 'Entity' while it loads.
   if (routeName.value === 'entity')
-    return [{ label: page.label, href: router.resolve({ name: page.route }).href }, { label: 'Entity' }];
+    return [
+      { label: page.label, href: router.resolve({ name: page.route }).href },
+      { label: session.pageTitle.value ?? 'Entity' },
+    ];
   if (!isSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const group = source ? session.groupOf(source.groupId) : undefined;

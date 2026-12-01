@@ -6,11 +6,12 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
+import RunFacts from './RunFacts.vue';
 import { useScfdConsole } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
 import SourceFilterPills from './SourceFilterPills.vue';
 import { isFailedRun } from './ConsoleFormat';
-import { activeRun, runCounts, runKindWords, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
+import { activeRun, runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 import { sourceFilterSummaryLabels } from './SourceHeadStyles';
 import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWords';
@@ -19,7 +20,7 @@ import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWor
  * Every section of the open workspace, one row each: its name and source, a chip per stage toned by that stage's own
  * latest run, and the Last run cell. A stage's pipeline goes by its initials (`PPC`, `PFC`, `PCP`) in the chips and
  * the cells, its full name in their tooltips and accessible names. The Last run cell holds what shows at every width:
- * the run in flight, the section's state, an auto-off with its reason and its run, and how the run history read
+ * the run in flight with its facts (`RunFacts`: when it ran, how long, what queued it, what it did), the section's state, an auto-off with its reason and its run, and how the run history read
  * (loading, failed with a retry, stale). A section needs attention when a stage's latest run, or its newest run of any
  * kind, needs an operator's eye by the console's one rule (`isFailedRun`), or when its schedules turned off after
  * failed runs.
@@ -32,7 +33,6 @@ const search = ref('');
 const filter = ref<'all' | 'active' | 'attention'>('all');
 const retrying = ref(new Set<string>());
 const canRead = computed(() => session.can('pipelines:read'));
-const workKinds = ['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const;
 
 /** When a run last moved: its end, else its start, else its queueing. @internal */
 const movedAt = (run: RunModel) => run.finishedAtUtc ?? run.startedAtUtc ?? run.queuedAtUtc;
@@ -49,7 +49,7 @@ const pipelines = computed(() => {
       const runs = byPipeline.get(pipeline.id) ?? [];
       const active = activeRun(runs);
       const label = session.pipelineLabel(pipeline);
-      const stages = workKinds.map((kind) => {
+      const stages = StageOrder.map((kind) => {
         const run = runs.find((item) => item.kind === kind);
         const at = run ? movedAt(run) : undefined;
         return {
@@ -257,9 +257,12 @@ async function retry(pipelineId: string) {
                         {{ statusWords(row.active.status) }}
                       </CollectionPill>
                     </div>
-                    <p class="mt-0.5 break-words text-xs text-muted-foreground">
-                      {{ runCounts(row.active) }} · {{ clockOf(row.active.queuedAtUtc) }}
-                    </p>
+                    <RunFacts
+                      class="mt-1"
+                      :run="row.active"
+                      :to="{ kind: 'pipeline', id: row.pipeline.id, run: row.active.id }"
+                      compact
+                    />
                   </div>
                   <div v-if="row.autoOff" class="text-xs" v-bind="{ 'data-auto-off': '' }">
                     <p class="font-medium text-warning-soft-foreground">{{ row.autoOff.words }}</p>

@@ -52,6 +52,7 @@ const places = [
   [`/entities/${FashionWeek}`, 'Tashkent Fashion Week', 'Entities', 'Entity facts', 'Entities'],
   ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
   ['/access', 'Access', 'Access', 'This session', 'Access'],
+  ['/settings/media', 'Media', 'Media', 'Post image sizes', 'Media'],
 ] as const;
 
 describe('console routes', () => {
@@ -70,6 +71,20 @@ describe('console routes', () => {
     await router.push(path);
     expect(router.currentRoute.value.name).toBe('sources');
     expect(router.currentRoute.value.path).toBe('/sources');
+  });
+
+  it('sends the old Activity address of a source to its Runs tab, keeping the day', async () => {
+    const router = createWebRouter(RouterHistoryMode.Memory);
+    await router.push(`${Afisha}/activity?day=2026-11-27`);
+    expect(router.currentRoute.value.name).toBe('source-runs');
+    expect(router.currentRoute.value.path).toBe(`${Afisha}/runs`);
+    expect(router.currentRoute.value.query['day']).toBe('2026-11-27');
+  });
+
+  it("names an entity's crumb after the entity once its page has read it", async () => {
+    const { wrapper } = await renderAt(`/entities/${FashionWeek}`);
+    await vi.waitFor(() => expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Tashkent Fashion Week'));
+    expect(wrapper.get('[data-app-frame-bar]').text()).not.toContain('Entity ');
   });
 
   it('names the operator menu in its own words and shows a source under its group', async () => {

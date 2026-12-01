@@ -6,8 +6,7 @@ import {
   type HeatmapCalendarGridLevel,
 } from '@wow-two-beta/fe/presentation/display';
 import type { PipelineStageKind, SourceDayActivityModel } from '../../contracts';
-import { WorkLabels } from './PipelineActivity';
-import { SummaryStageKinds } from './SourceSummary';
+import { StageOrder, WorkLabels } from './PipelineActivity';
 import { utcDayOf } from './SourceWords';
 
 /**
@@ -89,7 +88,7 @@ export function activityDayRangeOf(
 
 /** The finished stage runs of a day, every kind together. */
 function runsOf(day: SourceDayActivityModel): number {
-  return SummaryStageKinds.reduce((sum, kind) => sum + (day.runs[kind] ?? 0), 0);
+  return StageOrder.reduce((sum, kind) => sum + (day.runs[kind] ?? 0), 0);
 }
 
 /**
@@ -121,7 +120,7 @@ export function activityLevelOf(
 /** A day's figures, one per card line: each stage's runs, then the failed runs, then the new posts; no zero. */
 export function activityFiguresOf(day: SourceDayActivityModel): ActivityFigure[] {
   const figures: ActivityFigure[] = [];
-  for (const kind of SummaryStageKinds) {
+  for (const kind of StageOrder) {
     const count = day.runs[kind] ?? 0;
     if (count > 0) figures.push({ key: kind, count: `${count}`, word: WorkLabels[kind].toLowerCase() });
   }

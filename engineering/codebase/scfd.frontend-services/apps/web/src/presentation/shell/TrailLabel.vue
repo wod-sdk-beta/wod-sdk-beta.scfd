@@ -5,8 +5,9 @@ import { PillIcon } from '@wow-two-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 
 /**
- * A crumb's label: its text, or its glyph first and then its text, never the glyph alone. A glyph crumb carries the
- * item's `title` as its hover text. A plain crumb whose `title` differs from its label — a stage's pipeline by its
+ * A crumb's label: its text, or its glyph first and then its text, never the glyph alone. A long label shortens with an
+ * ellipsis on one line, so the trail never overflows a 320px bar, and its hover text keeps the full words: a glyph
+ * crumb's `title`, else the label itself. A plain crumb whose `title` differs from its label — a stage's pipeline by its
  * initials — shows the title in a tooltip and hands it to screen readers in place of the short label.
  */
 defineOptions({ name: 'TrailLabel' });
@@ -22,7 +23,7 @@ const fullName = computed(() =>
   <span
     v-if="props.item.glyph"
     class="trail-glyph inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle"
-    :title="props.item.title"
+    :title="props.item.title ?? String(props.item.label)"
   >
     <PillIcon :name="props.item.glyph" :size="15" />
     <span class="min-w-0 truncate">{{ props.item.label }}</span>
@@ -33,5 +34,7 @@ const fullName = computed(() =>
       <span class="sr-only">{{ fullName }}</span>
     </span>
   </Tooltip>
-  <template v-else>{{ props.item.label }}</template>
+  <span v-else class="inline-block max-w-full truncate align-bottom" :title="String(props.item.label)">
+    {{ props.item.label }}
+  </span>
 </template>

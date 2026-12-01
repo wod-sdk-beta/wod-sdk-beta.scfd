@@ -15,7 +15,7 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
       return {
         name: !place.tab || place.tab === 'overview' ? 'source' : `source-${place.tab}`,
         params: { id: place.id },
-        ...(place.tab === 'activity' && place.day ? { query: { day: place.day } } : {}),
+        ...(place.tab === 'runs' && place.day ? { query: { day: place.day } } : {}),
       };
     case 'pipeline':
       return {

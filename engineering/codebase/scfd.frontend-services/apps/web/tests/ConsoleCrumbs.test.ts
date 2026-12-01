@@ -248,7 +248,8 @@ describe('console trail on a tablet or desktop', () => {
     const wrapper = await frameAt('/sources/teplo-cafe/posts');
     expect(crumbsOf(wrapper)).toEqual([
       { text: 'Sources', glyph: false },
-      { text: 'Teplo Home Bakery', glyph: true },
+      // A long label shortens with an ellipsis, so every glyph crumb keeps its full words as its hover title.
+      { text: 'Teplo Home Bakery', glyph: true, title: 'Teplo Home Bakery' },
       { text: 'teplo.cafe', glyph: true, title: 'teplo.cafe' },
       { text: 'Posts', glyph: false },
     ]);

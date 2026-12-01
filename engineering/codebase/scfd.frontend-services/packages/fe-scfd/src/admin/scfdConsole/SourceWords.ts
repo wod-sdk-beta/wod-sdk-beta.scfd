@@ -441,25 +441,6 @@ export function runProblem(run: Pick<RunModel, 'fetchOutcome' | 'message' | 'sta
   };
 }
 
-/** What a run found, in words: `4 new of 23 found · stopped at the 5-page limit`. */
-export function runFoundWords(run: RunModel, maxPages?: number) {
-  if (run.status === 'queued') return 'waiting to start';
-  if (run.status === 'running') return 'reading the source';
-  const stop =
-    run.completionReason === 'page_limit'
-      ? `stopped at the ${reasonWords(run.completionReason, maxPages)}`
-      : reasonWords(run.completionReason);
-  if (run.status === 'failed' && !run.captured && !run.discovered) return 'nothing collected';
-  if (run.kind === 'capture') {
-    const added = run.newPosts ?? run.captured;
-    const updated = run.newPosts === undefined ? 0 : Math.max(0, run.captured - added);
-    const found = run.discovered ? `${added} new of ${run.discovered} found` : `${added} new`;
-    return [found, updated ? `${updated} updated` : '', stop].filter(Boolean).join(' · ');
-  }
-  const changed = run.captured ? `${plural(run.captured, 'post')} changed` : 'nothing changed';
-  return [changed, run.unchanged ? `${run.unchanged} unchanged` : '', stop].filter(Boolean).join(' · ');
-}
-
 /** The part of a post a changed field names. @internal */
 const FieldWords: Readonly<Record<string, string>> = {
   title: 'the title',
@@ -547,7 +528,7 @@ export const CategoryWords = {
 export const SeverityWords = { danger: 'Problem', warning: 'Warning' } as const;
 
 /** The link an attention row ends with: the tab that owns the problem. */
-export const AttentionTabWords = { pipelines: 'Pipelines', activity: 'Runs', settings: 'Settings' } as const;
+export const AttentionTabWords = { pipelines: 'Pipelines', runs: 'Runs', settings: 'Settings' } as const;
 
 /** A span in compact units: `5 min`, `2 h 10 min`, `3 d`; whole days drop their hours. @internal */
 function spanWords(minutes: number, withMinutes = true) {

@@ -1,4 +1,5 @@
 import type { RunModel, WorkKind } from '../../contracts';
+import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import type { PillTone } from './SourceWords';
 import { distinctReasonWords, plural } from './SourceWords';
 
@@ -24,6 +25,18 @@ export const WorkInitials: Partial<Record<WorkKind, string>> = {
   postFollowUpCapture: 'PFC',
   postContentProcessing: 'PCP',
 };
+
+/** The three stages in the order a source runs them: PPC, PFC, PCP (`product/glossary.md` § Stages). */
+export const StageOrder: readonly PipelineStageKind[] = [
+  'postPreviewCapture',
+  'postFollowUpCapture',
+  'postContentProcessing',
+];
+
+/** A copy of `stages` sorted in stage order, whatever order the server sent them in. */
+export function inStageOrder<T extends { readonly kind: PipelineStageKind }>(stages: readonly T[]): T[] {
+  return [...stages].sort((a, b) => StageOrder.indexOf(a.kind) - StageOrder.indexOf(b.kind));
+}
 
 /**
  * A run's kind in words: lowercase for a sentence, or a stage's initials when `compact` suits a row, a cell or a chip.

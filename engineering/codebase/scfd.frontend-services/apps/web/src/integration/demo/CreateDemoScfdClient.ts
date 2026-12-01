@@ -13,6 +13,8 @@ import type {
   SourceFamily,
   SourceGroupModel,
   SourceHealthModel,
+  SourceImagePolicy,
+  SourceImagePreset,
   SourceModel,
   SourceOverviewModel,
   SourcePostModel,
@@ -22,7 +24,7 @@ import type {
   SourceSummaryModel,
   SourceSummarySectionModel,
 } from '@wow-two-beta/fe-scfd/contracts';
-import { SourceRunLimits } from '@wow-two-beta/fe-scfd/contracts';
+import { SourceRunLimits, SourceScopeSchemaId } from '@wow-two-beta/fe-scfd/contracts';
 import { demoEntities, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 
 /** One synthetic source: its group, how it is read, the sections its reader lists and its earlier daily posts. */
@@ -1332,6 +1334,11 @@ export function createDemoScfdClient(): ScfdClient {
   let entities: ReturnType<typeof demoEntities> | undefined;
   const entitiesOf = () => (entities ??= demoEntities(afisha.id, sourcePosts(afisha.id), fixed));
 
+  /** Every media size the policy can hold, in the order Media lists them. */
+  const imagePresets: readonly SourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
+  /** The demo's media policy, held in memory as the real API holds it in settings: Media reads and saves it. */
+  let imagePolicy: SourceImagePolicy = { postPresets: ['s1', 's3', 's5'], filesConfigured: true };
+
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
   const transport: typeof globalThis.fetch = async (input, init) => {
@@ -1348,6 +1355,7 @@ export function createDemoScfdClient(): ScfdClient {
     if (method === 'GET') {
       if (resource === 'tenants') return reply(tenants);
       if (resource === 'containers') return reply(containers);
+      if (resource === 'settings' && itemId === 'source-images') return reply(imagePolicy);
       if (resource === 'sources' && itemId === 'catalog') return reply(catalogRows.map(entryOf));
       if (resource === 'sources' && itemId === 'overview')
         return reply(inContainer ? sources.filter((source) => source.turnedOn).map(overviewOf) : []);
@@ -1393,7 +1401,7 @@ export function createDemoScfdClient(): ScfdClient {
                 message: 'This in-memory demo never executes a real collection.',
                 postView: { showPhotos: true, showSourceText: demo.group === 'Afisha' },
                 scopeSchema: {
-                  schema: 'scfd.scope.v1',
+                  schema: SourceScopeSchemaId,
                   type: 'object',
                   sections: demo.sections.map((section) => ({
                     label: section.label,
@@ -1503,6 +1511,11 @@ export function createDemoScfdClient(): ScfdClient {
       };
       groups.push(row);
       return reply(row);
+    }
+    if (method === 'PUT' && resource === 'settings' && itemId === 'source-images') {
+      const asked = Array.isArray(body.postPresets) ? (body.postPresets as unknown[]) : [];
+      imagePolicy = { ...imagePolicy, postPresets: imagePresets.filter((preset) => asked.includes(preset)) };
+      return reply(imagePolicy);
     }
     if (method === 'PUT' && resource === 'sources' && itemId === 'catalog' && path[3]) {
       const key = decodeURIComponent(path[3]);

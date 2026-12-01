@@ -82,7 +82,7 @@ describe('the Overview’s activity grid', () => {
   it('opens the Runs tab on the chosen day', async () => {
     const { wrapper, go } = await mountOverview();
     await wrapper.get('[data-overview-panel="activity"] [data-date="2026-11-27"]').trigger('click');
-    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-27' });
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', day: '2026-11-27' });
   });
 
   /** The day's card, teleported to `<body>`. */
@@ -122,7 +122,7 @@ describe('the Overview’s activity grid', () => {
 
     day.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
     day.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-20' });
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', day: '2026-11-20' });
   });
 
   it('shows a tapped day’s card without opening it, and its Open button opens the day as a click does', async () => {
@@ -144,7 +144,7 @@ describe('the Overview’s activity grid', () => {
     await flushPromises();
     open.click();
     expect(go).toHaveBeenCalledTimes(1);
-    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity', day: '2026-11-27' });
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', day: '2026-11-27' });
   });
 });
 
@@ -197,7 +197,7 @@ describe('the Runs tab on one day', () => {
     });
 
     await tag.get('button').trigger('click');
-    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'activity' });
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs' });
   });
 
   it('reads every day without one, and ignores a malformed day', async () => {

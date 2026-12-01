@@ -28,7 +28,7 @@ export const SourceRoutes = [
   'source-post',
   'source-pipelines',
   'source-run',
-  'source-activity',
+  'source-runs',
   'source-settings',
 ] as const;
 

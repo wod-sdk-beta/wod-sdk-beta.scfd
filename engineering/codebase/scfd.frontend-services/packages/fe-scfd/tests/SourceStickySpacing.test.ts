@@ -179,7 +179,7 @@ describe('the sticky stack spacing', () => {
   it.each(['phone', 'desktop'] as const)(
     'gives a tab with nothing sticky under the tabs 20px that scrolls away with it (%s)',
     async (device) => {
-      for (const tab of ['overview', 'pipelines', 'activity', 'settings'] as const) {
+      for (const tab of ['overview', 'pipelines', 'runs', 'settings'] as const) {
         const page = await mountPanel(tab, device);
         expect(page.bar).toBeUndefined();
         expect(borderToRegion(page, device)).toBe(20);

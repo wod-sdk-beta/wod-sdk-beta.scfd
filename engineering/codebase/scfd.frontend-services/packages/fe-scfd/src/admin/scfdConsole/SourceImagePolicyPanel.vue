@@ -9,7 +9,7 @@ import ToggleTileGrid from './ToggleTileGrid.vue';
 
 /**
  * Configures the sizes the media worker generates for newly collected post photos and posters. Each size is an
- * outlined tile with its plain name; a failed load offers **Retry**.
+ * outlined tile with its plain name and its code (`s1`…`s5`) as small muted text beside it; a failed load offers **Retry**.
  */
 defineOptions({ name: 'SourceImagePolicyPanel' });
 const session = useScfdConsole();
@@ -30,7 +30,7 @@ const attempt = ref(0);
 const status = ref('');
 const saving = ref(false);
 const canEdit = computed(() => session.canOperate.value && session.can('tenants:manage'));
-const options = presets.map(({ name, label }) => ({ value: name, label }));
+const options = presets.map(({ name, label }) => ({ value: name, label, code: name }));
 const isDirty = computed(() =>
   policy.value
     ? presets.some(({ name }) => selection.value.includes(name) !== policy.value?.postPresets.includes(name))

@@ -52,7 +52,7 @@ const failedFill = HeatmapCalendarGridFills.danger[2];
 
 /** Opens the Runs tab on the chosen day. */
 function open(date: ActivityDate | null) {
-  if (date) session.navigation.value?.go({ kind: 'source', id: props.sourceId, tab: 'activity', day: date.toString() });
+  if (date) session.navigation.value?.go({ kind: 'source', id: props.sourceId, tab: 'runs', day: date.toString() });
 }
 </script>
 

@@ -6,6 +6,8 @@ export type { ApiKeyModel, TenantModel } from './TenantModel';
 export type { ContainerModel } from './ContainerModel';
 export type { SourceModel } from './SourceModel';
 export type { SourceCapabilitiesModel } from './SourceCapabilitiesModel';
+export { SourceScopeSchemaId } from './SourceCapabilitiesModel';
+export type { SourceImagePolicy, SourceImagePreset } from './SourceImagePolicy';
 export type {
   SourceFilteredPage,
   SourcePostFacet,
