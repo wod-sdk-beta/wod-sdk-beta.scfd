@@ -51,6 +51,9 @@
   `scfd.host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
   ends. Display-name and group changes with `paused` omitted preserve the source state. The existing
   source-management route and access policy apply; this is not a pipeline bulk-enable operation.
+  `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
+  `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
+  streaks and its `host_state` pause, and returns the old values.
 - Schedules: one row per kind of `capture` · `postPreviewCapture` · `refresh` · `check` · `metrics` (a sweep is three rows);
   `interval` ≥ 5 min, `cron` five or six fields, `adaptive` min and max, IANA zone (default `Asia/Tashkent`), optional
   daily window. `nextDueAtUtc` stays null until the scheduler computes it.

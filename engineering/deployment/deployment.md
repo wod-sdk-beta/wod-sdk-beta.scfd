@@ -358,9 +358,10 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   in the stderr count, and its row still shows the host fields; a capture item in a policy lane that is also named
   `process` counts the host's pause. Stderr names each pause, why and when it lifts. A lane resumes once all three have
   passed, a Post Content Processing lane once its own pause has, or at once after `unpause-host`.
-- `pipelines unpause-host <host> [--lane <lane>]` lifts a host's pause as the operator, under the scheduler lock: it clears
-  `host_lane.paused_until` and `consecutive_failures` on every lane of the host (or on the one `--lane` names) and the
-  host's `host_state` pause, Retry-After and reason; a lane's `lastChallengeKind` stays as the record of the refusal, and
+- `pipelines unpause-host <host> [--lane <lane>]` lifts a host's pause as the operator, taking the host's fetch lock
+  first, then the scheduler lock: it clears `host_lane.paused_until` and `consecutive_failures` on every lane of the host
+  (or on the one `--lane` names) and the host's `host_state` pause, Retry-After and reason; a lane's `lastChallengeKind`
+  stays as the record of the refusal, and
   the next refusal backs off from the first step again. The host is spelled as `pipelines hosts` prints it. The last line
   is `{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}`:
   `before` holds the old values and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
