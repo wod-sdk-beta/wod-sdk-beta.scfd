@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
 
 namespace Scfd.Api.Ocharo;
@@ -32,11 +33,13 @@ namespace Scfd.Api.Ocharo;
 ///     <c>--group</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
 ///     <c>--group &lt;id&gt;</c> turns that publisher on even when it was off
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, container, subscriptions,
-///     with <c>--selector</c> the selector subscription's id and version, queued runs and the skipped entries
+///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>workerEnabled</c> and the skipped
+///     entries; runs queued on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>ocharo status [--group &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
 ///     the tenant and, per channel, each schedule's cadence and next due time and the latest run of its kind, short
 ///     enough for a platform job's last-line readout
-///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, or nothing to read, <c>2</c> usage
+///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, nothing to read, or a store error (the host's
+///     <see cref="VerbGuard"/>), <c>2</c> usage
 /// </remarks>
 public static class OcharoSetupVerb
 {
@@ -120,6 +123,9 @@ public static class OcharoSetupVerb
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --group to turn it on again");
         await error.WriteLineAsync($"tenant {value.TenantId}, container {value.ContainerId}, {value.Sources.Count} subscription(s), {runs.Count} run(s) queued");
+        bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
+        if (runs.Count > 0 && !workerEnabled)
+            await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         var result = new OrderedDictionary<string, object?>
         {
             ["tenantId"] = value.TenantId,
@@ -138,6 +144,7 @@ public static class OcharoSetupVerb
             result["selectorVersion"] = value.SelectorVersion;
         }
         result["runs"] = runs;
+        result["workerEnabled"] = workerEnabled;
         result["skipped"] = value.Skipped;
         await output.WriteLineAsync(JsonSerializer.Serialize(result));
 

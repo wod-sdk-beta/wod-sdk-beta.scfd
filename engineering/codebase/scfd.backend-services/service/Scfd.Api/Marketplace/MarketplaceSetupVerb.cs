@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
 
 namespace Scfd.Api.Marketplace;
@@ -26,11 +27,13 @@ namespace Scfd.Api.Marketplace;
 ///   - every site setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a site the instance
 ///     turned off is skipped, and its key (<c>marketplace.olx-uz</c>) is listed under <c>skipped</c>
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, container, searches (source,
-///     pipeline and subscription each), the consumer key, queued runs and the skipped entries
+///     pipeline and subscription each), the consumer key, queued runs, <c>workerEnabled</c> and the skipped entries; runs queued
+///     on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>marketplace status --profile &lt;key&gt;</c> writes nothing; its last stdout line names each search's cadence,
 ///     next due time, latest run of its kind and how many events its subscription's first pull page holds
 ///     (<c>events 100+</c> past one page), so a deployed host proves delivery with no consumer key
-///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, or nothing to read, <c>2</c> usage
+///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, nothing to read, or a store error (the host's
+///     <see cref="VerbGuard"/>), <c>2</c> usage
 /// </remarks>
 public static class MarketplaceSetupVerb
 {
@@ -107,6 +110,9 @@ public static class MarketplaceSetupVerb
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; turn it on with sources catalog on {entry}");
         await error.WriteLineAsync($"tenant {value.TenantId}, container {value.ContainerId}, "
             + $"{value.Searches.Count} subscription(s), {key}, {runs.Count} run(s) queued");
+        bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
+        if (runs.Count > 0 && !workerEnabled)
+            await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         await output.WriteLineAsync(JsonSerializer.Serialize(new
         {
             profile = value.Profile,
@@ -124,6 +130,7 @@ public static class MarketplaceSetupVerb
             }),
             consumerKey = value.ConsumerKey is { } issued ? new { id = issued.Id, prefix = issued.Prefix, secret = issued.Secret } : null,
             runs,
+            workerEnabled,
             skipped = value.Skipped,
         }));
 
