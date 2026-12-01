@@ -20,10 +20,17 @@ namespace Scfd.Api.Configurations;
 ///     no provider, runner, prompt registry, price book or evals, so every gate that asks for them still finds AI off
 ///   - the module's migration set applies with the host's own either way: at a local boot here, in the <c>migrate</c>
 ///     deploy step on a deployed host, so the log's tables exist wherever the log is read
+///   - a local boot first moves a schema claim held under one of the host's former names to its own
 /// </remarks>
 internal static class SharedAiConfiguration
 {
     internal const string EnabledSetting = "Scfd:Processing:Ai:Enabled";
+
+    /// <summary>Names this host's applications before its current name, the part of the instance it claimed schemas as:
+    /// <c>HarvestSources.Api</c> before the SCFD rename, then <c>SCFD.Api</c> from 2026-11-28 to 2026-11-30.</summary>
+    internal static readonly string[] FormerApplications = ["HarvestSources.Api", "SCFD.Api"];
+
+    private const string CurrentApplication = "Scfd.Api";
 
     internal static void AddRentalTermsAi(this WebApplicationBuilder builder)
     {
@@ -56,8 +63,40 @@ internal static class SharedAiConfiguration
             return;
 
         var runner = app.Services.GetRequiredService<IMigrationSetRegistry>().GetRunner(AiModuleConstants.MigrationSetName);
+        var options = app.Services.GetRequiredService<IOptionsMonitor<MigrationOptions>>().Get(AiModuleConstants.MigrationSetName);
+        await AdoptFormerClaimAsync(runner, options, ct);
         (await runner.ApplyPendingAsync("startup", ct)).ValueOrThrow();
     }
+
+    /// <summary>Moves the <c>ai</c> schema's claim from one of this host's former names to its own name, through the SDK's
+    /// <c>claim</c> verb, so a local database the host first migrated as <c>HarvestSources.Api</c> or <c>SCFD.Api</c>
+    /// keeps one owner.</summary>
+    /// <remarks>
+    ///   - only a marker for the same set and owner kind, held by one of <see cref="FormerApplications"/> in this host's
+    ///     environment, moves; a marker held by any other instance still stops the boot
+    ///   - the SDK's <c>RenamedFrom</c> carries a set's former name, never an instance's, so a deployed database claimed under
+    ///     a former name takes the <c>migrate claim</c> verb once before its <c>migrate</c> step
+    ///   - the SDK's claim verb logs the move itself (Warning 3021), so this adds no log of its own
+    /// </remarks>
+    private static async Task AdoptFormerClaimAsync(IMigrationRunnerService runner, MigrationOptions options,
+        CancellationToken ct)
+    {
+        var marker = (await runner.CheckLevelAsync(ct)).ValueOrThrow().SchemaOwner;
+        if (marker is null || options.SchemaOwner is not { } owner || options.OwnerInstance is not { } instance
+            || marker.SetName != options.SetName || marker.Owner != owner
+            || !FormerInstancesOf(instance).Contains(marker.Instance, StringComparer.Ordinal))
+            return;
+
+        // Bridge until the core SDK's migration options take a former owner instance; then this takeover goes.
+        (await runner.ClaimSchemaAsync(owner, instance, ct)).ValueOrThrow();
+    }
+
+    /// <summary>Gets the instances this host claimed schemas as under its former names: the same environment under each of
+    /// <see cref="FormerApplications"/>, or none when the instance is not this host's derived one.</summary>
+    internal static IReadOnlyList<string> FormerInstancesOf(string instance) =>
+        instance.StartsWith(CurrentApplication + "@", StringComparison.Ordinal)
+            ? [.. FormerApplications.Select(former => former + instance[CurrentApplication.Length..])]
+            : [];
 
     /// <summary>Gets whether the host serves the internal audience, the one that composes the AI module.</summary>
     internal static bool IsInternal(IConfiguration configuration) => configuration["Scfd:Sources:Audience"] is null or "internal";

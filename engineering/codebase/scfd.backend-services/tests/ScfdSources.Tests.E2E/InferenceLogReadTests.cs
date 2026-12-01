@@ -9,14 +9,17 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Ai.Evals;
 using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
+using WoW.Two.Sdk.Beta.Be.Ai.Module;
 using WoW.Two.Sdk.Beta.Be.Ai.Prices;
 using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Providers;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
@@ -141,6 +144,49 @@ public sealed class InferenceLogReadTests
         pass.Attempts.Should().BeEmpty();
     }
 
+    /// <summary>A lane database the host first migrated under a former name: its <c>ai</c> schema's marker names the old
+    /// instance, and a local boot moves the claim to this host's instance, then prices the pass from the log.</summary>
+    [Theory]
+    [InlineData("HarvestSources.Api")]
+    [InlineData("SCFD.Api")]
+    public async Task Local_boot_moves_an_ai_claim_held_under_a_former_host_name_and_prices_the_pass(string formerApplication)
+    {
+        string database = await SourcePostgres.NewDatabaseAsync();
+        var tagged = await TagOnePostWithSharedAiAsync(database);
+        var row = await LogRowAsync(database, tagged.InferenceId);
+        await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
+        string instance = AiOwnerInstance(host.Services);
+        string former = formerApplication + instance[instance.IndexOf('@')..];
+        SharedAiConfiguration.FormerInstancesOf(instance).Should().Contain(former);
+        await ExecuteAsync(database, $"UPDATE ai.migration_schema_owner SET instance = '{former}'");
+
+        await host.ConfigureAsync();
+
+        (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
+        (await ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
+        await using var scope = host.Services.CreateAsyncScope();
+        var page = (await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>()
+            .QuerySourceProcessedAsync(tagged.SourceId, new SourceProcessedQuery())).ValueOrThrow();
+
+        page.Items.Should().ContainSingle().Which.Tags.Answer.CostMicroUsd.Should().Be(row.CostMicroUsd);
+    }
+
+    [Fact]
+    public async Task Local_boot_still_refuses_an_ai_schema_another_instance_claimed()
+    {
+        const string Foreign = "Other.Api@local";
+        string database = await SourcePostgres.NewDatabaseAsync();
+        await using (var first = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build())
+            await first.ConfigureAsync();
+        await ExecuteAsync(database, $"UPDATE ai.migration_schema_owner SET instance = '{Foreign}'");
+
+        await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
+        var boot = () => host.ConfigureAsync();
+
+        await boot.Should().ThrowAsync<Exception>().WithMessage($"*'{Foreign}'*may not migrate or use the schema*");
+        (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(Foreign);
+    }
+
     /// <summary>Tags one post on a host with shared AI on and a scripted model, then stops the host, leaving the answer and
     /// its priced, timed log row in the database.</summary>
     private static async Task<(Guid SourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
@@ -221,6 +267,9 @@ public sealed class InferenceLogReadTests
         (await reader.ReadAsync()).Should().BeTrue("the run logged its call");
         return (reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1));
     }
+
+    private static string AiOwnerInstance(IServiceProvider services) =>
+        services.GetRequiredService<IOptionsMonitor<MigrationOptions>>().Get(AiModuleConstants.MigrationSetName).OwnerInstance!;
 
     private static async Task<T> ScalarAsync<T>(string database, string sql, params (string Name, object Value)[] parameters)
     {
