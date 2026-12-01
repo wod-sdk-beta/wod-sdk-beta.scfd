@@ -399,6 +399,93 @@ describe('the run control', () => {
     expect(control.get('[data-knob-words]').text()).toBe('next scheduled run due · 4 min late');
   });
 
+  it('keeps a scheduled run muted by a clock, with the reading age untinted', () => {
+    const { wrapper } = mountHeader();
+    const control = runControl(wrapper);
+    expect(control.classes()).toContain('text-muted-foreground');
+    const words = control.get('[data-timing]');
+    expect(words.attributes('data-timing')).toBe('scheduled');
+    expect(words.classes()).not.toContain('text-info');
+    expect(words.classes()).not.toContain('text-warning');
+    const icon = control.get('[data-knob-words] svg');
+    expect(icon.classes()).toContain('lucide-clock-icon');
+    expect(icon.classes()).not.toContain('text-warning');
+    expect(reading(wrapper).get('[data-knob-words] > span').classes()).not.toContain('text-warning');
+  });
+
+  it('shows a due run in info by an hourglass, the knob and track unchanged', () => {
+    const { wrapper } = mountHeader({ shown: { nextPostFollowUpCaptureAt: '2026-11-10T11:56:00Z' } });
+    const control = runControl(wrapper);
+    expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
+    const words = control.get('[data-timing]');
+    expect(words.attributes('data-timing')).toBe('due');
+    expect(words.classes()).toContain('text-info');
+    const icon = control.get('[data-knob-words] svg');
+    expect(icon.classes()).toEqual(expect.arrayContaining(['lucide-hourglass-icon', 'text-info']));
+    expect(reading(wrapper).get('[data-knob-words] > span').classes()).not.toContain('text-warning');
+  });
+
+  it('shows a run 15 minutes late or more in warning by an alert clock, and turns the reading age warning too', () => {
+    const lastSuccessfulPostFollowUpCapture = {
+      ...source.lastSuccessfulPostFollowUpCapture!,
+      at: '2026-11-04T09:00:00Z',
+    };
+    const { wrapper } = mountHeader({
+      shown: {
+        nextPostFollowUpCaptureAt: '2026-11-04T12:00:00Z',
+        lastPostFollowUpCapture: lastSuccessfulPostFollowUpCapture,
+        lastSuccessfulPostFollowUpCapture,
+      },
+    });
+    const control = runControl(wrapper);
+    expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
+    expect(control.get('[data-knob-words]').text()).toBe('next scheduled run due · 6 d late');
+    const words = control.get('[data-timing]');
+    expect(words.attributes('data-timing')).toBe('late');
+    expect(words.classes()).toContain('text-warning');
+    const icon = control.get('[data-knob-words] svg');
+    expect(icon.classes()).toEqual(expect.arrayContaining(['lucide-clock-alert-icon', 'text-warning']));
+    expect(control.find('[data-knob-words] svg.lucide-clock-icon').exists()).toBe(false);
+    const age = reading(wrapper).get('[data-knob-words] > span');
+    expect(age.text()).toBe('last successful collection 6 days');
+    expect(age.classes()).toContain('text-warning');
+    expect(age.classes()).not.toContain('text-destructive');
+
+    const failed = mountHeader({
+      shown: {
+        nextPostFollowUpCaptureAt: '2026-11-04T12:00:00Z',
+        lastPostFollowUpCapture: { ...lastSuccessfulPostFollowUpCapture, runId: 'run-2', status: 'failed' },
+        lastSuccessfulPostFollowUpCapture,
+      },
+    });
+    const failedAge = reading(failed.wrapper).get('[data-knob-words] > span');
+    expect(failedAge.classes()).toContain('text-destructive');
+    expect(failedAge.classes()).not.toContain('text-warning');
+  });
+
+  it('keeps the reading words of a live last run untinted while the next run is late, though the loaded run has ended', () => {
+    const lastSuccessfulPostFollowUpCapture = {
+      ...source.lastSuccessfulPostFollowUpCapture!,
+      at: '2026-11-04T09:00:00Z',
+    };
+    const { wrapper } = mountHeader({
+      runs: [run('run-2', 'completed', 'pipeline-1', 'schedule')],
+      shown: {
+        nextPostFollowUpCaptureAt: '2026-11-04T12:00:00Z',
+        lastPostFollowUpCapture: {
+          ...lastSuccessfulPostFollowUpCapture,
+          runId: 'run-2',
+          at: '2026-11-10T11:59:00Z',
+          status: 'running',
+        },
+        lastSuccessfulPostFollowUpCapture,
+      },
+    });
+    const words = reading(wrapper).get('[data-knob-words] > span');
+    expect(words.text().toLowerCase()).toContain('running');
+    expect(words.classes()).not.toContain('text-warning');
+  });
+
   it('reads "run now", with no clock, while nothing is scheduled', () => {
     const { wrapper } = mountHeader({ shown: { nextPostFollowUpCaptureAt: undefined } });
     const control = runControl(wrapper);

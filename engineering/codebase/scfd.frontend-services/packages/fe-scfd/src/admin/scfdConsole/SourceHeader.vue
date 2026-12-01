@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { CircleAlert, Clock, FastForward, Plug, Square } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Plug, Square } from 'lucide-vue-next';
+import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { RunTrigger, SourceHealthModel, SourceOverviewModel } from '../../contracts';
 import { groupLabel } from './GroupLabel';
@@ -22,6 +22,7 @@ import {
   lastPostFollowUpCaptureNote,
   lastPostFollowUpCaptureTone,
   nextPostFollowUpCaptureWords,
+  nextRunTiming,
   outcomeWords,
   plural,
   readMethodOf,
@@ -30,6 +31,7 @@ import {
   TipLineClass,
   webUrlOf,
   whenOf,
+  type NextRunTiming,
   type TipLine,
 } from './SourceWords';
 
@@ -49,7 +51,10 @@ import {
  * until the run ends or is stopped. A change the server refuses keeps the switch where it was and turns it red for 4 seconds, an alert on its knob, announced.
  *
  * The run control runs a collection — one per collected section. Idle, its knob sits at the start with a fast-forward
- * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on. It spins while the collection starts, then moves
+ * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on.
+ * The words and their icon show the timing (`nextRunTiming`): muted by a clock while scheduled, info by an hourglass once
+ * due, warning by an alert clock from 15 minutes late on, when the reading switch's age and the tooltip's time turn
+ * warning too; red stays for failures. It spins while the collection starts, then moves
  * to the end with a stop square by "running" ("queued" while every run waits); a press there stops every run of the
  * source and the knob slides back. A start the server refuses turns the control red, "couldn't start", announced; the
  * next press tries again. A stop the server refuses keeps the knob at the end, red with an alert, "couldn't stop",
@@ -216,8 +221,17 @@ const nextStage = computed(() => {
 const nextAt = computed(() =>
   readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextPostFollowUpCaptureAt) : undefined,
 );
+/** Where the next run stands: scheduled, due, or late from 15 minutes past its time. */
+const timing = computed(() => nextRunTiming(nextAt.value, now.value));
 /** The next run's time has passed; `nextPostFollowUpCaptureWords` then reads `due · 4 min late`, the late minutes ticking. */
-const due = computed(() => !!nextAt.value && Date.parse(nextAt.value) <= now.value.getTime());
+const due = computed(() => timing.value !== 'scheduled');
+/** The idle run control's clock and words colour by the timing; `scheduled` keeps the track's muted text. */
+const TimingLook: Record<NextRunTiming, { icon: IconAdapter; tone?: string }> = {
+  scheduled: { icon: Clock },
+  due: { icon: Hourglass, tone: 'text-info' },
+  late: { icon: ClockAlert, tone: TipLineClass.warning },
+};
+const timingLook = computed(() => TimingLook[timing.value]);
 const scheduled = computed(
   () => readingActive.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),
 );
@@ -234,7 +248,10 @@ const nextHint = computed<TipLine[]>(() => {
   const next = nextAt.value;
   if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
   const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next collection';
-  return [{ text: label }, { text: whenOf(next, now.value) }];
+  return [
+    { text: label },
+    { text: whenOf(next, now.value), ...(timing.value === 'late' ? { tone: 'warning' as const } : {}) },
+  ];
 });
 const fixedPublisher = computed(
   () => sourceProfileSchema(session.capabilities.value[props.source.sourceId]?.configuration.scopeSchema)?.fixedUrl,
@@ -276,6 +293,14 @@ const activeRuns = computed(() => {
   return active;
 });
 const running = computed(() => activeRuns.value.length > 0);
+/**
+ * The reading switch's words colour: red when the latest run failed; else warning while its age shows and the next run
+ * is late, as the source falls behind.
+ */
+const readingTone = computed(() => {
+  if (lastFailed.value) return TipLineClass.danger;
+  return timing.value === 'late' && success.value && !live.value ? TipLineClass.warning : undefined;
+});
 /** A run-now collection is queued or running; a run whose server names no trigger counts as one, to stay safe. */
 const manualRunning = computed(() => activeRuns.value.some(({ trigger }) => (trigger ?? 'manual') === 'manual'));
 const runWords = computed(() =>
@@ -548,11 +573,7 @@ function pressRun() {
               <span v-if="readingState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.ChangeFailed">
                 {{ SourceControlLabels.ChangeFailed }}
               </span>
-              <span
-                v-else-if="readingActive"
-                class="flex min-w-0 items-center gap-1.5"
-                :class="lastFailed && 'text-destructive'"
-              >
+              <span v-else-if="readingActive" class="flex min-w-0 items-center gap-1.5" :class="readingTone">
                 <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />
                 <span class="min-w-0 truncate" :title="lastText">
                   <span v-if="success && !live" class="sr-only">
@@ -612,8 +633,13 @@ function pressRun() {
                 {{ SourceControlLabels.RunNow }}
               </span>
               <template v-else>
-                <Icon :icon="Clock" :size="14" class="shrink-0" />
-                <span class="min-w-0 truncate" :title="nextText">
+                <Icon :icon="timingLook.icon" :size="14" class="shrink-0" :class="timingLook.tone" />
+                <span
+                  class="min-w-0 truncate"
+                  :class="timingLook.tone"
+                  :title="nextText"
+                  v-bind="{ 'data-timing': timing }"
+                >
                   <span class="sr-only">{{ SourceControlLabels.NextScheduledRun }}</span>
                   {{ nextText }}
                 </span>

@@ -189,6 +189,24 @@ export function nextPostFollowUpCaptureWords(value?: string, now = new Date(), c
   return `${prefix}${plural(Math.floor(minutes / 1440), 'day')}`;
 }
 
+/** Where a next run stands against its time: ahead, passed, or passed by `NextRunLateMs` or more. */
+export type NextRunTiming = 'scheduled' | 'due' | 'late';
+
+/** How long past its time a next run waits before it reads `late`: 15 minutes. */
+export const NextRunLateMs = 15 * 60_000;
+
+/**
+ * Where a next run stands: `scheduled` while its time is ahead, or when no time is known; `due` once it has passed;
+ * `late` from 15 minutes past on. The words stay those of `nextPostFollowUpCaptureWords`.
+ */
+export function nextRunTiming(value?: string, now = new Date()): NextRunTiming {
+  const at = instant(value);
+  if (!at) return 'scheduled';
+  const late = now.getTime() - at.getTime();
+  if (late < 0) return 'scheduled';
+  return late < NextRunLateMs ? 'due' : 'late';
+}
+
 const monthShort = new Intl.DateTimeFormat(Locale, { month: 'short', timeZone: 'UTC' });
 
 /** The year, month and day a stated value names, read from its own text so the viewer's time zone never moves it. */

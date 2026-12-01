@@ -11,6 +11,7 @@ import {
   lastPostFollowUpCaptureNote,
   lastPostFollowUpCaptureText,
   nextPostFollowUpCaptureWords,
+  nextRunTiming,
   paceWords,
   runProblem,
   siteUrlOf,
@@ -148,6 +149,20 @@ describe('source words', () => {
     expect(nextPostFollowUpCaptureWords('2026-11-12T11:56:00Z', now, true)).toBe('due · 4 min late');
     expect(nextPostFollowUpCaptureWords('2026-11-12T09:00:00Z', now, true)).toBe('due · 3 h late');
     expect(nextPostFollowUpCaptureWords('2026-11-09T12:00:00Z', now, true)).toBe('due · 3 d late');
+  });
+
+  it('times a next run as scheduled while ahead, due once passed, and late from 15 minutes past', () => {
+    const now = new Date('2026-11-12T12:00:00Z');
+    expect(nextRunTiming('2026-11-12T12:00:01Z', now)).toBe('scheduled');
+    expect(nextRunTiming('2026-11-12T15:00:00Z', now)).toBe('scheduled');
+    expect(nextRunTiming('2026-11-12T12:00:00Z', now)).toBe('due');
+    expect(nextRunTiming('2026-11-12T11:59:59Z', now)).toBe('due');
+    expect(nextRunTiming('2026-11-12T11:46:00Z', now)).toBe('due');
+    expect(nextRunTiming('2026-11-12T11:45:01Z', now)).toBe('due');
+    expect(nextRunTiming('2026-11-12T11:45:00Z', now)).toBe('late');
+    expect(nextRunTiming('2026-11-06T12:00:00Z', now)).toBe('late');
+    expect(nextRunTiming(undefined, now)).toBe('scheduled');
+    expect(nextRunTiming('not a time', now)).toBe('scheduled');
   });
 
   it('counts how long ago something happened, rounding down', () => {
