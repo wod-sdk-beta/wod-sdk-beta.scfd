@@ -19,11 +19,15 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
     IReadOnlyDictionary<string, string> Context, bool Seen, string? State, bool Unmatched);
 
-/// <summary>Represents what a selector needs of the store to judge a post: the group of each source and the pipelines its
-/// section refs name.</summary>
+/// <summary>Represents what a selector needs of the store to judge a post: the group of each source, the pipelines its
+/// section refs name and the sources a tenant may not see.</summary>
 /// <param name="Groups">The source group of each source of the container, null for an ungrouped source.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections);
+/// <param name="Hidden">The container's sources a tenant may not see: a pool's sources that are not pool-shareable, empty when
+/// every one is; null for a tenant's own container. A selector judges and receives a post without their links, and a pool
+/// post without links as its stub (<see cref="PostSourceTrim.ForTenant"/>).</param>
+internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections,
+    IReadOnlySet<Guid>? Hidden);
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
@@ -95,16 +99,26 @@ internal static class SelectorStore
         return candidates;
     }
 
-    /// <summary>Reads the group of each source of the container and the section each referenced pipeline names.</summary>
+    /// <summary>Reads the group of each source of the container, which of them a tenant may not see, and the section each
+    /// referenced pipeline names.</summary>
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId,
         IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var groups = new Dictionary<Guid, Guid?>();
-        await using (var command = PostSql.Command(connection, transaction, "SELECT id,group_id FROM scfd.sources WHERE container_id=@container",
-                         ("container", containerId)))
+        HashSet<Guid>? hidden = null;
+        await using (var command = PostSql.Command(connection, transaction, """
+                         SELECT s.id,s.group_id,c.kind='pool',NOT s.pool_shareable
+                         FROM scfd.containers c LEFT JOIN scfd.sources s ON s.container_id=c.id WHERE c.id=@container
+                         """, ("container", containerId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
+            {
+                if (reader.GetBoolean(2)) hidden ??= [];
+                if (reader.IsDBNull(0)) continue;
+
                 groups[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+                if (hidden is not null && reader.GetBoolean(3)) hidden.Add(reader.GetGuid(0));
+            }
 
         var pipelines = selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)
             .Distinct().ToArray();
@@ -120,7 +134,7 @@ internal static class SelectorStore
                     StoreJson.Read(reader.GetString(2), new PipelineScope()));
         }
 
-        return new SelectorScope(groups, sections);
+        return new SelectorScope(groups, sections, hidden);
     }
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and its links in the post's order, each with

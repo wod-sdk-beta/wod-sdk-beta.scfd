@@ -195,6 +195,9 @@ internal sealed partial class ModuleSourceOverviewBroker(
     /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
     private const int SearchHitColumn = 24;
 
+    /// <summary>The column of <see cref="ReadPosts"/> that holds the source of the duplicate reference link.</summary>
+    private const int ReferenceSourceColumn = 25;
+
     /// <summary>Starts a whole-source scan from the source's links: each post's first link by first seen, then id — the row
     /// the lateral join of <see cref="PostsStart"/> picks — so both starts select the same posts with the same link.</summary>
     private const string SourceLinksStart = """
@@ -279,7 +282,8 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                     WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
-                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
+                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
+                dr.source_id
             {{start}}
             LEFT JOIN scfd.link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
                 AND reading.link_id=fl.id AND reading.container_id=p.container_id
@@ -322,7 +326,8 @@ internal sealed partial class ModuleSourceOverviewBroker(
             ImageUrls = images,
             Language = reader.IsDBNull(13) ? null : reader.GetString(13),
             Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url),
-            Duplicate = ModulePostBroker.ReadDuplicate(reader, 15),
+            Duplicate = ModulePostBroker.ReadDuplicate(reader, 15) is { } duplicate
+                ? duplicate with { ReferenceSourceId = reader.GetGuid(ReferenceSourceColumn) } : null,
             CaptureFlags = reader.GetFieldValue<string[]>(20),
             Venue = reader.IsDBNull(21) ? null : reader.GetString(21),
             City = reader.IsDBNull(22) ? null : reader.GetString(22),

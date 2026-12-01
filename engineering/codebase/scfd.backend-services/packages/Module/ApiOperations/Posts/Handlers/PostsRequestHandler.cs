@@ -33,7 +33,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
         var read = await posts.ListPostsAsync(containerId, limit, ct);
 
         return readable is not null && read is Result<IReadOnlyList<PostModel>>.Success { Value: var listed }
-            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Where(post => Shown(post, readable)).Select(post => PostSourceTrim.Trim(post, readable)).ToArray())
+            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Select(post => PostSourceTrim.ForReader(post, readable)).OfType<PostModel>().ToArray())
             : read.ToAppResult();
     }
 
@@ -50,8 +50,8 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
         if (readable is null || read is not Result<PostModel>.Success { Value: var post })
             return read.ToAppResult();
 
-        return Shown(post, readable)
-            ? AppResult<PostModel>.Ok(PostSourceTrim.Trim(post, readable))
+        return PostSourceTrim.ForReader(post, readable) is { } copy
+            ? AppResult<PostModel>.Ok(copy)
             : AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
     }
 
@@ -98,7 +98,4 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
             ? (true, sources.Where(source => caller.CanRead(container, source)).Select(source => source.Id).ToHashSet())
             : (false, null);
     }
-
-    /// <summary>Tells whether a post has a link from a readable source.</summary>
-    private static bool Shown(PostModel post, HashSet<Guid> readable) => post.Links.Any(link => readable.Contains(link.SourceId));
 }

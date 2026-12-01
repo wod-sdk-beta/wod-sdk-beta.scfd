@@ -14,13 +14,18 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <summary>Appends a post revision to interested subscriptions inside the post writer's transaction.</summary>
 internal static class DeliveryEventWriter
 {
+    /// <summary>Appends a post write to the container's channel subscriptions that follow it, then to its selector subscriptions.</summary>
+    /// <remarks>A channel judges and receives the copy of the post its tenant may see (<see cref="TenantCopyAsync"/>), resolved
+    /// once for every channel of the write; a pool post with links and none left reaches no channel, an unmatch included, and
+    /// a pool post without links, a merge's loser, reaches it as its stub (<see cref="PostSourceTrim.Stub"/>). An event names
+    /// the triggering link and run only when the copy keeps that link (<see cref="TenantTrigger"/>).</remarks>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
-        var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid SourceId, PipelineScope Scope, string? Received)>();
+        var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid SourceId, PipelineScope Scope, string? Received, bool Pool)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
-                             p.source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
-                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
+                             p.source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END,c.kind='pool'
+                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.containers c ON c.id=s.container_id
                          LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
                          LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
@@ -36,21 +41,23 @@ internal static class DeliveryEventWriter
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) subscriptions.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                 reader.GetBoolean(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetBoolean(4), reader.GetGuid(5),
-                StoreJson.Read(reader.GetString(6), new PipelineScope()), reader.IsDBNull(7) ? null : reader.GetString(7)));
-        foreach (var subscription in subscriptions)
-        {
-            bool withinSection = !subscription.Scope.RestrictToPath
-                || post.Links.Any(link => link.SourceId == subscription.SourceId && subscription.Scope.IncludesUrl(link.Url));
-            var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, post.Base) : false;
-            bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
+                StoreJson.Read(reader.GetString(6), new PipelineScope()), reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetBoolean(8)));
+        var tenant = subscriptions.Count == 0 ? null : await TenantCopyAsync(connection, transaction, post, subscriptions[0].Pool, ct);
+        if (tenant is not null && TenantTrigger(post, tenant, type, linkId, runId) is { } trigger)
+            foreach (var subscription in subscriptions)
+            {
+                bool withinSection = !subscription.Scope.RestrictToPath
+                    || tenant.Links.Any(link => link.SourceId == subscription.SourceId && subscription.Scope.IncludesUrl(link.Url));
+                var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, tenant.Base) : false;
+                bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
 
-            if (verdict == true && !stateChanged && !subscription.Unmatched && subscription.Received is { } received
-                && filters.IgnoresTagOnlyChange(subscription.FilterKey) && TagOnlyChange.Is(received, post.Base))
-                continue;
+                if (verdict == true && !stateChanged && !subscription.Unmatched && subscription.Received is { } received
+                    && filters.IgnoresTagOnlyChange(subscription.FilterKey) && TagOnlyChange.Is(received, post.Base))
+                    continue;
 
-            if (Deliverable(type, verdict, subscription.Seen, subscription.Unmatched, stateChanged) is { } delivered)
-                await AppendOneAsync(connection, transaction, subscription.Id, post, delivered, runId, linkId, "ingest", at, ct);
-        }
+                if (Deliverable(type, verdict, subscription.Seen, subscription.Unmatched, stateChanged) is { } delivered)
+                    await AppendOneAsync(connection, transaction, subscription.Id, tenant, delivered, trigger.RunId, trigger.LinkId, "ingest", at, ct);
+            }
         await AppendSelectorsAsync(connection, transaction, post, type, runId, linkId, at, ct);
     }
 
@@ -62,6 +69,7 @@ internal static class DeliveryEventWriter
     ///     <c>post.extracted</c>) and the post passes its section and filter now; an absent or throwing filter, or a failing
     ///     one, sends nothing, so an answer never raises <c>post.unmatched</c>
     ///   - a selector subscription judges the snapshot as it judges any content write (<see cref="AppendSelectorsAsync"/>)
+    ///   - both judge and receive the copy their tenant may see, as <see cref="AppendAsync"/> does
     ///   - the item suffix joins the item hash, so one post revision holds one event per answer: a replay of the same answer
     ///     writes nothing, a re-run by another prompt version or model is a new event
     /// </remarks>
@@ -75,10 +83,10 @@ internal static class DeliveryEventWriter
                 Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [extrasKey] = extras },
             },
         };
-        var holders = new List<(Guid Id, string? FilterKey, Guid SourceId, PipelineScope Scope)>();
+        var holders = new List<(Guid Id, string? FilterKey, Guid SourceId, PipelineScope Scope, bool Pool)>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT s.id,s.filter_key,p.source_id,p.scope::text
-                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
+                         SELECT s.id,s.filter_key,p.source_id,p.scope::text,c.kind='pool'
+                         FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.containers c ON c.id=s.container_id
                          WHERE s.container_id=@container AND s.state='active' AND EXISTS(
                              SELECT 1 FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
                                  AND e.type IN ('post.new','post.changed','post.extracted'))
@@ -86,15 +94,17 @@ internal static class DeliveryEventWriter
                          """, ("container", post.ContainerId), ("post", post.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) holders.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1),
-                reader.GetGuid(2), StoreJson.Read(reader.GetString(3), new PipelineScope())));
-        foreach (var holder in holders)
-        {
-            bool withinSection = !holder.Scope.RestrictToPath
-                || carrying.Links.Any(link => link.SourceId == holder.SourceId && holder.Scope.IncludesUrl(link.Url));
-            if (withinSection && filters.Evaluate(holder.FilterKey, carrying.Base) == true)
-                await AppendOneAsync(connection, transaction, holder.Id, carrying, DeliveryEventTypes.PostExtracted, null, null, "ingest", at, ct,
-                    itemSuffix: itemSuffix);
-        }
+                reader.GetGuid(2), StoreJson.Read(reader.GetString(3), new PipelineScope()), reader.GetBoolean(4)));
+        var tenant = holders.Count == 0 ? null : await TenantCopyAsync(connection, transaction, carrying, holders[0].Pool, ct);
+        if (tenant is not null)
+            foreach (var holder in holders)
+            {
+                bool withinSection = !holder.Scope.RestrictToPath
+                    || tenant.Links.Any(link => link.SourceId == holder.SourceId && holder.Scope.IncludesUrl(link.Url));
+                if (withinSection && filters.Evaluate(holder.FilterKey, tenant.Base) == true)
+                    await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventTypes.PostExtracted, null, null, "ingest", at, ct,
+                        itemSuffix: itemSuffix);
+            }
         await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventTypes.PostExtracted, null, null, at, ct, itemSuffix);
     }
 
@@ -102,8 +112,10 @@ internal static class DeliveryEventWriter
     /// and <see cref="SubscriptionSelectorMatcher.Choose"/> names what its log receives, with the verdict beside it.</summary>
     /// <remarks>A selector subscription follows tags and sources, not one pipeline, so every write of the container reaches
     /// it whatever run caused it. A post the selector cannot judge yet is pending: no event, until the tags' own
-    /// <c>post.changed</c> arrives. A pool post reaches a selector without its links from sources that are not
-    /// pool-shareable, and not at all when it has no other link (<see cref="AppendOneAsync"/>).</remarks>
+    /// <c>post.changed</c> arrives. A selector judges and receives the copy of the post its tenant may see: a pool post
+    /// without its links from sources that are not pool-shareable and the field sources that name them, so no selector
+    /// matches through a hidden link, only its stub when it has no links, and nothing at all when the post has links and
+    /// none left (<see cref="PostSourceTrim.ForTenant"/> over <see cref="SelectorScope.Hidden"/>, resolved once for every selector).</remarks>
     private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId,
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
@@ -113,13 +125,17 @@ internal static class DeliveryEventWriter
             return;
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, post.ContainerId, selectors.Select(selector => selector.Selector), ct);
-        var facts = SelectorStore.Facts(post, scope.Groups);
+
+        if (PostSourceTrim.ForTenant(post, scope.Hidden) is not { } tenant || TenantTrigger(post, tenant, type, linkId, runId) is not { } trigger)
+            return;
+
+        var facts = SelectorStore.Facts(tenant, scope.Groups);
         string state = post.State.ToString().ToLowerInvariant();
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
             if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, selector.Seen, selector.Unmatched, selector.State != state) is { } delivered)
-                await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
+                await AppendOneAsync(connection, transaction, selector.Id, tenant, delivered, trigger.RunId, trigger.LinkId, "ingest", at, ct,
                     SelectorStore.Matched(selector.Version, evaluation), itemSuffix);
         }
     }
@@ -147,25 +163,14 @@ internal static class DeliveryEventWriter
     /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>
     /// <remarks>It writes nothing, an unmatch included, for a post whose every link is a source the instance turned off in its
     /// source catalog: this is the one insert every delivery write reaches, ingest, extraction, backfill, selector change and adopt.
-    /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>, and
-    /// the post without its links from sources that may not serve a tenant and the field sources that named them
-    /// (<see cref="PostSourceTrim.Trim"/>, the rule a tenant's post read applies); a post that has links and none left is
-    /// not written, an unmatch included, so a tenant's selector over the pool never receives a source that is not
-    /// pool-shareable. An item suffix such as <c>:s2</c>, a selector change's version, joins the item hash input so a
-    /// second unmatch or re-match at the same revision stays a distinct item.</remarks>
-    internal static async Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
-        string? matched = null, string? itemSuffix = null)
-    {
-        var payload = post;
-        if (matched is not null && post.Links.Count > 0)
-        {
-            payload = PostSourceTrim.Trim(post, await TenantSourcesAsync(connection, transaction, post, ct));
-
-            if (payload.Links.Count == 0)
-                return 0;
-        }
-
-        return await PostSql.ExecuteAsync(connection, transaction, $"""
+    /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>.
+    /// Every subscriber is a tenant, so the caller passes the copy of the post that tenant may see
+    /// (<see cref="PostSourceTrim.ForTenant"/>, the rule a tenant's post read applies) and writes nothing for a post that has
+    /// links and none left, and the stub for a pool post without links; the payload is written as given. An item suffix such as <c>:s2</c>, a selector change's
+    /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
+    internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
+        string? matched = null, string? itemSuffix = null) =>
+        PostSql.ExecuteAsync(connection, transaction, $"""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
             SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
             WHERE NOT {CatalogGate.PostOff}
@@ -173,22 +178,39 @@ internal static class DeliveryEventWriter
             """, ct, ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
             ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type}{itemSuffix}"))).ToLowerInvariant()),
             ("type", type), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
-            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(payload)), ("matched", matched));
-    }
+            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched));
 
-    /// <summary>Reads which of a post's link sources may serve a tenant: a pool source only when it is pool-shareable, a
-    /// private source its own.</summary>
-    private static async Task<IReadOnlySet<Guid>> TenantSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post,
+    /// <summary>Reads the sources of a container a tenant may not see: a pool's sources that are not pool-shareable, empty when
+    /// every one is; null for a tenant's own container, whose posts a tenant receives whole (<see cref="PostSourceTrim.ForTenant"/>).</summary>
+    internal static async Task<IReadOnlySet<Guid>?> HiddenSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
         CancellationToken ct)
     {
-        var sources = new HashSet<Guid>();
+        HashSet<Guid>? hidden = null;
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT s.id FROM scfd.sources s JOIN scfd.containers c ON c.id=s.container_id
-            WHERE s.id=ANY(@sources) AND (c.kind<>'pool' OR s.pool_shareable)
-            """, ("sources", post.Links.Select(link => link.SourceId).Distinct().ToArray()));
+            SELECT s.id FROM scfd.containers c LEFT JOIN scfd.sources s ON s.container_id=c.id AND NOT s.pool_shareable
+            WHERE c.id=@container AND c.kind='pool'
+            """, ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) sources.Add(reader.GetGuid(0));
+        while (await reader.ReadAsync(ct))
+        {
+            hidden ??= [];
+            if (!reader.IsDBNull(0)) hidden.Add(reader.GetGuid(0));
+        }
 
-        return sources;
+        return hidden;
     }
+
+    /// <summary>Returns the link and run a tenant's event names as the write's trigger: both as given, unless the link is one the
+    /// tenant's copy cut, then neither; null when that cut link's own state change is the write, which no tenant receives.</summary>
+    private static (Guid? LinkId, Guid? RunId)? TenantTrigger(PostModel stored, PostModel tenant, string type, Guid? linkId, Guid? runId) =>
+        linkId is not { } id || ReferenceEquals(stored, tenant) || tenant.Links.Any(link => link.Id == id) ? (linkId, runId)
+        : type == DeliveryEventTypes.LinkState ? null
+        : (null, null);
+
+    /// <summary>Returns the copy of a post a channel's tenant may see (<see cref="PostSourceTrim.ForTenant"/>), or null when
+    /// it has links and none left; a pool post without links, a merge's loser, is only its stub, so its lifecycle event
+    /// still reaches the channel without content a non-shareable source may have supplied.</summary>
+    private static async Task<PostModel?> TenantCopyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, bool pool,
+        CancellationToken ct) =>
+        pool ? PostSourceTrim.ForTenant(post, await HiddenSourcesAsync(connection, transaction, post.ContainerId, ct)) : post;
 }

@@ -81,7 +81,8 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         (await Events(host, into.Id)).Should().Be(2);
     }
 
-    private static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
+    /// <summary>Appends an extraction answer for the post as the extraction lane does, in its own transaction.</summary>
+    internal static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
     {
         var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, postId));
         using var extras = JsonDocument.Parse("""{"price":"50 000"}""");
@@ -112,7 +113,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
     };
 
     /// <summary>Opens the module again over the host's database with the subscription operations broker.</summary>
-    private static OperationsScope Open(PostHost host)
+    internal static OperationsScope Open(PostHost host)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
@@ -121,7 +122,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         return new OperationsScope(provider, provider.CreateAsyncScope());
     }
 
-    private sealed class OperationsScope(ServiceProvider provider, AsyncServiceScope scope) : IAsyncDisposable
+    internal sealed class OperationsScope(ServiceProvider provider, AsyncServiceScope scope) : IAsyncDisposable
     {
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
         internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();

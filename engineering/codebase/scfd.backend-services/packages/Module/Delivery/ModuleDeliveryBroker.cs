@@ -79,11 +79,12 @@ internal sealed class ModuleDeliveryBroker(
                 while (await reader.ReadAsync(cancellationToken))
                     if (scope.IncludesUrl(reader.GetString(1)))
                         posts.Add(reader.GetGuid(0));
+            var hidden = await DeliveryEventWriter.HiddenSourcesAsync(connection, transaction, declaration.ContainerId, cancellationToken);
             foreach (var postId in posts)
             {
                 var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, declaration.ContainerId, postId, cancellationToken))!;
-                if (postFilters.Matches(declaration.FilterKey, post.Base))
-                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventTypes.PostNew, null, null, "backfill", now, cancellationToken);
+                if (PostSourceTrim.ForTenant(post, hidden) is { } tenant && postFilters.Matches(declaration.FilterKey, tenant.Base))
+                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, tenant, DeliveryEventTypes.PostNew, null, null, "backfill", now, cancellationToken);
             }
         }
 
@@ -228,7 +229,8 @@ internal sealed class ModuleDeliveryBroker(
         int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
         foreach (var candidate in candidates)
         {
-            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, candidate.PostId, cancellationToken) is not { } post) continue;
+            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, candidate.PostId, cancellationToken) is not { } stored
+                || PostSourceTrim.ForTenant(stored, scope.Hidden) is not { } post) continue;
 
             considered++;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, schema, context);
@@ -353,7 +355,8 @@ internal sealed class ModuleDeliveryBroker(
                 while (await reader.ReadAsync(cancellationToken)) posts.Add(reader.GetGuid(0));
             foreach (var postId in posts)
             {
-                if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, declaration.ContainerId, postId, cancellationToken) is not { } post) continue;
+                if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, declaration.ContainerId, postId, cancellationToken) is not { } stored
+                    || PostSourceTrim.ForTenant(stored, scope.Hidden) is not { } post) continue;
 
                 considered++;
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, declaration.Schema, declaration.Context);

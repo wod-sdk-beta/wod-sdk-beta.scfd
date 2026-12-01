@@ -115,7 +115,7 @@ the step contract. Every type references the BCL and the kernel only.
 | `IStepBroker.ExecuteAsync(StepItem, IStepContext)` → `StepResult` | `Steps` | the same adapters, one broker per step | Engine |
 | `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | Engine lane (iteration 3) | step brokers |
 | `StepRequirements` (`RenderNeed`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
-| outcomes: `FetchOutcome`, `ItemOutcome`, `LinkSignal` · `LinkObservation`, `RunReason` | `Steps` · `Runs` | vocabulary | adapters, Engine, Posts |
+| outcomes: `FetchOutcome` · `LinkSignal`, `LinkObservation` · `RunReason` | `Fetching` · `Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
 | `IFetchClientFactory` — direct clients, one user agent, a run's cookie jar | `Capabilities.Fetching` | Fetching lane (iteration 2), inline in `Module/Capabilities/` over core `Http/Safety` | Engine |
 | `IFetchTransportFactory` → `IFetchTransportLease` | `Capabilities.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after permission/pause gates |
 | `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeKind`) | `Capabilities.Challenges` | Fetching lane (generic) · adapters (their own) | step brokers |
@@ -209,6 +209,18 @@ the step contract. Every type references the BCL and the kernel only.
 - queueing joins an active run of the same pipeline and work kind; only active, permitted pipelines queue work
 - runs, posts and host queues read inside visible containers; tenant run/pause controls require their own private container
 - subscription creation verifies the tenant and readable container; subscription reads and pulls require its owning tenant
+- every subscriber is a tenant, so delivery judges and carries the tenant's copy of a pool post, as a tenant's post read
+  does: without its links from sources that are not pool-shareable and the field sources that name them. This holds for
+  channel and selector events (ingest, extraction, backfill, a selector change, an adopt) and the preview; a post with
+  links and none left is withheld, an unmatch included, and no selector matches through a hidden link. A pool post
+  without links (a merge's loser, whose links moved to the survivor) is withheld from a tenant's post read, list and by
+  id, and its events (`post.merged` and any later lifecycle event) carry a stub: `id`, `containerId`, `state`,
+  `revision`, `firstSeenAtUtc`, `lastChangedAtUtc` and `mergedInto`, a `base` with only its `schema` and its
+  `extraction` versions, and no field source or link. A kept link's duplicate reference
+  (`PostDuplicateModel.referenceSourceId`) to a hidden link is dropped, and so is a source post's in a tenant's read of a
+  pool source's posts (`api/sources/{id}/posts` and its `query`); an event's `linkId` and `runId` are cleared when the
+  triggering link is hidden, and a hidden link's own `link.state` reaches no tenant. A tenant's own container is never
+  trimmed
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - a hash-identical capture creates no new capture or delivery revision; replayed negative observations count once per run
 - 404/410 evidence follows the source's check policy; challenges and rate limits never establish disappearance
@@ -422,7 +434,8 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 
 ### Preview
 
-`ISubscriptionPreviewBroker.PreviewAsync(request)` judges a selector, saved or not, over one container's live posts that
+`ISubscriptionPreviewBroker.PreviewAsync(request)` judges a selector, saved or not, over the tenant's copy of one
+container's live posts (§ Runs, posts and pull delivery: no link of a pool source that is not pool-shareable) that
 changed since `sinceUtc` (default 30 days, at most 365; at most 5,000 posts, `truncated` past it) and writes nothing.
 Access is as for subscribing: an active tenant, and the pool or the tenant's own container, else `NotFound`.
 

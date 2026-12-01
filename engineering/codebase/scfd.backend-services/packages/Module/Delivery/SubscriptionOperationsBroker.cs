@@ -222,6 +222,9 @@ internal sealed class SubscriptionOperationsBroker(
         int considered = 0, alreadyHeld = 0, unmatched = 0, added = 0, pending = 0;
         foreach (var (postId, held) in candidates)
         {
+            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, postId, cancellationToken) is not { } stored
+                || PostSourceTrim.ForTenant(stored, scope.Hidden) is not { } post) continue;
+
             considered++;
 
             if (held)
@@ -229,7 +232,6 @@ internal sealed class SubscriptionOperationsBroker(
                 alreadyHeld++;
                 continue;
             }
-            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, postId, cancellationToken) is not { } post) continue;
 
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, into.Schema, into.Context);
 

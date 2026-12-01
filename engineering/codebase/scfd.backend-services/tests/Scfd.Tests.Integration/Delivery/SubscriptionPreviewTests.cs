@@ -240,6 +240,35 @@ public sealed class SubscriptionPreviewTests
     }
 
     [Fact]
+    public async Task Preview_ShouldLeaveOutThePoolLinks_ATenantMayNotSee()
+    {
+        await using var host = await PreviewHost.StartAsync();
+        var hidden = await host.SourceAsync("hidden.example", poolShareable: false);
+        await host.SeedAsync(hidden, "atelier", "A closed atelier", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        const string origin = "https://organizer.example/couture-week";
+        var mixed = await host.SeedAsync(hidden, "couture", "Couture week", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), origin: origin);
+        (await host.SeedAsync(host.SourceId, "runway", "Couture week", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), origin: origin))
+            .Should().Be(mixed, "both captures name the same origin, so the pool holds one post with both links");
+
+        var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
+
+        preview.Considered.Should().Be(1, "a post whose only link is hidden is not the tenant's to judge");
+        preview.Matched.Should().Be(1);
+        preview.Samples.Should().ContainSingle().Which.PostId.Should().Be(mixed);
+        preview.Sources.Should().ContainSingle().Which.SourceId.Should().Be(host.SourceId, "no row names the hidden source");
+
+        var throughHidden = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
+        {
+            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = hidden }] },
+        })));
+
+        throughHidden.Matched.Should().Be(0, "no selector matches through a link the tenant may not see");
+        throughHidden.Samples.Should().BeEmpty();
+        throughHidden.Sources.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Preview_ShouldJudgeAtMostFiveThousandPosts_AndSayTruncated()
     {
         await using var host = await PreviewHost.StartAsync();
@@ -332,21 +361,23 @@ public sealed class SubscriptionPreviewTests
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
             new() { TenantId = TenantId, ContainerId = ContainerId, Selector = selector };
 
-        internal async Task<Guid> SourceAsync(string handle) =>
+        internal async Task<Guid> SourceAsync(string handle, bool poolShareable = true) =>
             PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
             {
                 ContainerId = ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-                Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+                Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
             })).Id;
 
-        /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>
-        internal async Task<Guid> SeedAsync(Guid sourceId, string key, string title, PostKind kind, IReadOnlyList<string>? tags = null, string? titleEn = null)
+        /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name
+        /// the same <paramref name="origin"/> resolve to one post.</summary>
+        internal async Task<Guid> SeedAsync(Guid sourceId, string key, string title, PostKind kind, IReadOnlyList<string>? tags = null, string? titleEn = null,
+            string? origin = null)
         {
             var capture = new Capture
             {
                 ExternalKey = key, Url = $"https://seed.example/{key}", RequestUrl = $"https://seed.example/{key}", FinalUrl = $"https://seed.example/{key}",
                 CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
-                HttpStatus = 200, ContentType = "text/html",
+                HttpStatus = 200, ContentType = "text/html", OriginKey = origin,
             };
             var saved = PostHost.Value(await Posts.SaveCaptureAsync(ContainerId, sourceId, null, capture,
                 Envelope(title, capture.ContentProjection, kind, tags ?? [], titleEn)));

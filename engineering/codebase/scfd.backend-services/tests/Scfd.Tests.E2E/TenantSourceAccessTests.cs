@@ -82,6 +82,75 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task TenantKey_ShouldSeeNoDuplicateReference_ToANonShareablePoolSource_InASourcesPosts()
+    {
+        await using var scope = fixture.Host.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
+        var pool = await PoolAsync(registry);
+        var hidden = await SourceAsync(registry, pool.Id, poolShareable: false);
+        var shared = await SourceAsync(registry, pool.Id);
+        var text = $"On March 5 at 16:30 the atelier {Guid.NewGuid():N} hosts a couture masterclass on the colours of the spring fashion week.";
+        await CaptureAsync(posts, hidden, $"urn:tenant-access:{Guid.NewGuid():N}", text);
+        var copy = await CaptureAsync(posts, shared, $"urn:tenant-access:{Guid.NewGuid():N}", text);
+        var tenant = await TenantAsync(registry);
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        using var reader = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "posts:read"));
+
+        Row(await DataAsync(await admin.GetAsync($"/api/sources/{shared.Id}/posts")), copy)
+            .GetProperty("duplicate").GetProperty("referenceSourceId").GetString()
+            .Should().Be(hidden.Id.ToString(), "the shared copy matches the hidden source's reading, and the operator sees it");
+
+        HasDuplicate(Row(await DataAsync(await reader.GetAsync($"/api/sources/{shared.Id}/posts")), copy))
+            .Should().BeFalse("a tenant's list of a shared source's posts drops a duplicate reference to a hidden link");
+        HasDuplicate(Row((await DataAsync(await reader.PostAsJsonAsync($"/api/sources/{shared.Id}/posts/query", new { }))).GetProperty("items"), copy))
+            .Should().BeFalse("a tenant's query of a shared source's posts drops it too");
+    }
+
+    [Fact]
+    public async Task TenantKey_ShouldFindAPoolPostWithoutLinksMissing_ButReadOneInItsOwnContainer()
+    {
+        await using var scope = fixture.Host.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
+        var pool = await PoolAsync(registry);
+        var hidden = await SourceAsync(registry, pool.Id, poolShareable: false);
+        var shared = await SourceAsync(registry, pool.Id);
+        var origin = $"urn:tenant-access:{Guid.NewGuid():N}";
+        var loser = await CaptureAsync(posts, hidden, origin, shape: envelope => envelope with { Author = new PostAuthor { Name = "Closed atelier" } });
+
+        (await CaptureAsync(posts, shared, origin)).Should().Be(loser);
+
+        var survivor = await CaptureAsync(posts, shared, $"urn:tenant-access:{Guid.NewGuid():N}", $"Survivor listing {Guid.NewGuid():N}");
+        var hiddenLink = (await posts.GetPostAsync(pool.Id, loser)).ValueOrThrow().Links.Single(link => link.SourceId == hidden.Id).Id.ToString();
+        (await posts.MergeAsync(pool.Id, survivor, loser)).ValueOrThrow();
+
+        var tenant = await TenantAsync(registry);
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        using var reader = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "posts:read"));
+
+        FieldLinks(await DataAsync(await admin.GetAsync($"/api/posts/{loser}?containerId={pool.Id}")))
+            .Should().Contain(hiddenLink, "the merged loser's stored field sources still name the links that moved to the survivor");
+
+        await ExpectAsync(reader.GetAsync($"/api/posts/{loser}?containerId={pool.Id}"), HttpStatusCode.NotFound);
+        Ids(await DataAsync(await reader.GetAsync($"/api/posts?containerId={pool.Id}&limit=500")), "id")
+            .Should().NotContain(loser.ToString(), "a pool post without links is withheld from a tenant's list too");
+
+        var own = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).ValueOrThrow();
+        var ownSource = await SourceAsync(registry, own.Id, poolShareable: false);
+        var ownText = $"Own atelier listing {Guid.NewGuid():N}";
+        var ownLoser = await CaptureAsync(posts, ownSource, text: ownText);
+        var ownSurvivor = await CaptureAsync(posts, ownSource, text: $"Own survivor listing {Guid.NewGuid():N}");
+        (await posts.MergeAsync(own.Id, ownSurvivor, ownLoser)).ValueOrThrow();
+
+        var ownView = await DataAsync(await reader.GetAsync($"/api/posts/{ownLoser}?containerId={own.Id}"));
+
+        ownView.GetProperty("id").GetGuid().Should().Be(ownLoser, "a post without links in a tenant's own container is still returned");
+        ownView.GetProperty("links").GetArrayLength().Should().Be(0);
+        ownView.GetProperty("base").GetProperty("text").GetString().Should().Be(ownText, "a tenant's own post is never narrowed");
+    }
+
+    [Fact]
     public async Task TenantKey_ShouldBeRefusedAScopeOnAnotherPort_WhileTheOperatorIsNot()
     {
         await using var scope = fixture.Host.Services.CreateAsyncScope();
@@ -132,10 +201,10 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
     private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, SourceModel source) =>
         (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = source.ContainerId, SourceId = source.Id })).ValueOrThrow();
 
-    private static async Task<Guid> CaptureAsync(IPostBroker posts, SourceModel source, string? originKey = null)
+    private static async Task<Guid> CaptureAsync(IPostBroker posts, SourceModel source, string? originKey = null, string text = "Tenant access listing",
+        Func<PostEnvelope, PostEnvelope>? shape = null)
     {
         var url = $"https://{source.Handle}/listing-{Guid.NewGuid():N}";
-        var text = "Tenant access listing";
         var capture = new Capture
         {
             ExternalKey = url, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = DateTimeOffset.UtcNow, HttpStatus = 200,
@@ -146,7 +215,7 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
             Title = text, Text = text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await posts.SaveCaptureAsync(source.ContainerId, source.Id, null, capture, envelope)).ValueOrThrow().Post.Id;
+        return (await posts.SaveCaptureAsync(source.ContainerId, source.Id, null, capture, shape is null ? envelope : shape(envelope))).ValueOrThrow().Post.Id;
     }
 
     private static async Task<string> KeyAsync(HttpClient admin, Guid tenantId, params string[] scopes)
@@ -186,4 +255,15 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
 
     private static string[] Ids(JsonElement array, string property) =>
         [.. array.EnumerateArray().Select(row => row.GetProperty(property).GetString()!)];
+
+    private static JsonElement Row(JsonElement array, Guid postId) =>
+        array.EnumerateArray().Single(row => row.GetProperty("postId").GetGuid() == postId);
+
+    private static bool HasDuplicate(JsonElement row) =>
+        row.TryGetProperty("duplicate", out var duplicate) && duplicate.ValueKind != JsonValueKind.Null;
+
+    private static string[] FieldLinks(JsonElement post) =>
+        post.TryGetProperty("fieldSources", out var fields) && fields.ValueKind == JsonValueKind.Object
+            ? [.. fields.EnumerateObject().Select(field => field.Value.GetString()!)]
+            : [];
 }

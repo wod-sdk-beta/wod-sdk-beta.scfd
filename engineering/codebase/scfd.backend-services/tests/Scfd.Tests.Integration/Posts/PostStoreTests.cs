@@ -115,7 +115,7 @@ public sealed class PostStoreTests
             secondCopy, Envelope("Masterclass", text)));
 
         duplicate.Post.Links.Single().Duplicate.Should().Be(new PostDuplicateModel(original.LinkId,
-            original.Post.Id, primary.Url, "exact", 1f));
+            original.Post.Id, primary.Url, "exact", 1f) { ReferenceSourceId = host.SourceId });
         another.Post.Links.Single().Duplicate.Should().Be(duplicate.Post.Links.Single().Duplicate);
 
         var edit = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,

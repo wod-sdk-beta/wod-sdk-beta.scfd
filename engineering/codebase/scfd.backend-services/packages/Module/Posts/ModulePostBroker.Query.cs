@@ -100,7 +100,7 @@ internal sealed partial class ModulePostBroker
         SELECT l.id,l.source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
             c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
-            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.source_id
         FROM scfd.post_links l
         LEFT JOIN scfd.link_schedule s ON s.container_id=l.container_id AND s.link_id=l.id
         LEFT JOIN scfd.link_readings n ON n.container_id=l.container_id AND n.link_id=l.id
@@ -140,7 +140,7 @@ internal sealed partial class ModulePostBroker
         LastCheckRunKind = reader.IsDBNull(14) ? null : reader.GetString(14),
         CheckCount = reader.GetInt32(15),
         SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
-        Duplicate = ReadDuplicate(reader, 17),
+        Duplicate = ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceSourceId = reader.GetGuid(23) } : null,
     };
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from, else its first link.</summary>

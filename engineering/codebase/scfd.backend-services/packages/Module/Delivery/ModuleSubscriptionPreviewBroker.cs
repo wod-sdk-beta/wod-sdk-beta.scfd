@@ -18,6 +18,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 ///   - reads in one repeatable-read transaction and writes nothing
 ///   - judges the container's live posts that changed since the window's start, newest first, at most
 ///     <see cref="MaxPosts"/>; posts and links are read in two batches, never one post at a time
+///   - every preview is a tenant's, so it judges and names the copy of each post that tenant may see, as delivery does
+///     (<see cref="PostSourceTrim.ForTenant"/>): a pool post without its links from sources that are not pool-shareable, and
+///     a post that has links and none left is not considered, counted or sampled
 ///   - judges each post once with <see cref="SubscriptionSelectorMatcher.Evaluate"/>; a clause's <c>adds</c> read off the
 ///     matched posts' clauses, and its <c>removes</c> judge only the refused posts whose own clauses name that exclusion,
 ///     again with the matcher, against the selector with that exclusion alone removed
@@ -72,9 +75,14 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         var sections = await ReadSectionsAsync(connection, transaction, request.ContainerId, selector, cancellationToken);
         var sources = await ReadSourcesAsync(connection, transaction, request.ContainerId, cancellationToken);
-        var (posts, truncated) = await ReadPostsAsync(connection, transaction, request.ContainerId, since, cancellationToken);
-        var links = await ReadLinksAsync(connection, transaction, request.ContainerId, posts, sources, cancellationToken);
+        var (read, truncated) = await ReadPostsAsync(connection, transaction, request.ContainerId, since, cancellationToken);
+        var (links, hiddenLinks) = await ReadLinksAsync(connection, transaction, request.ContainerId, read, sources, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        var posts = read.Where(post => links.ContainsKey(post.Id) || !hiddenLinks.ContainsKey(post.Id))
+            .Select(post => post.PrimaryLinkId is { } primary && hiddenLinks.GetValueOrDefault(post.Id)?.Contains(primary) == true
+                ? post with { PrimaryLinkId = null } : post)
+            .ToList();
 
         return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, posts, truncated, links, sections, sources));
     }
@@ -284,15 +292,19 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return sections;
     }
 
+    /// <summary>Reads each source of the container with whether a tenant may not see it: a pool source that is not pool-shareable.</summary>
     private static async Task<IReadOnlyDictionary<Guid, SourceRow>> ReadSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid containerId, CancellationToken ct)
     {
         var sources = new Dictionary<Guid, SourceRow>();
-        await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,group_id,display_name FROM scfd.sources WHERE container_id=@container", ("container", containerId));
+        await using var command = PostSql.Command(connection, transaction, """
+            SELECT s.id,s.group_id,s.display_name,c.kind='pool' AND NOT s.pool_shareable
+            FROM scfd.sources s JOIN scfd.containers c ON c.id=s.container_id WHERE s.container_id=@container
+            """, ("container", containerId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+            sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.GetBoolean(3));
 
         return sources;
     }
@@ -329,12 +341,16 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
-    private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid containerId, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources, CancellationToken ct)
+    /// <summary>Reads the live links of the window's posts that a tenant may see, by post, and apart from them the ids of the
+    /// links it may not see, by post.</summary>
+    private static async Task<(IReadOnlyDictionary<Guid, List<SelectorLink>> Links, IReadOnlyDictionary<Guid, HashSet<Guid>> Hidden)> ReadLinksAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources,
+        CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
+        var hidden = new Dictionary<Guid, HashSet<Guid>>();
 
-        if (posts.Count == 0) return links;
+        if (posts.Count == 0) return (links, hidden);
 
         await using var command = PostSql.Command(connection, transaction, """
             SELECT post_id,id,source_id,url FROM scfd.post_links
@@ -346,17 +362,23 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         {
             var postId = reader.GetGuid(0);
             var sourceId = reader.GetGuid(2);
+            if (sources.GetValueOrDefault(sourceId) is { Hidden: true })
+            {
+                if (!hidden.TryGetValue(postId, out var ids)) hidden[postId] = ids = [];
+                ids.Add(reader.GetGuid(1));
+                continue;
+            }
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
             list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.GroupId, reader.GetString(3)));
         }
 
-        return links;
+        return (links, hidden);
     }
 
     private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
     private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 
-    private sealed record SourceRow(Guid? GroupId, string? Name);
+    private sealed record SourceRow(Guid? GroupId, string? Name, bool Hidden);
 
     private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

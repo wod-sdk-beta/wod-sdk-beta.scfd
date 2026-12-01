@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
@@ -58,21 +59,31 @@ internal sealed class SourceOverviewRequestHandler(ISourceOverviewBroker overvie
     public async ValueTask<AppResult<IReadOnlyList<SourcePostModel>>> HandleAsync(ListSourcePostsQuery message, CancellationToken ct)
     {
         var (sourceId, limit, resolvedCaller) = message;
+        var (error, readable) = await SourceScopeAsync(sourceId, resolvedCaller, ct);
 
-        if (await SourceAccessErrorAsync(sourceId, ct, resolvedCaller) is { } error)
+        if (error is not null)
             return AppResult<IReadOnlyList<SourcePostModel>>.Fail(error);
 
-        return (await overview.ListSourcePostsAsync(sourceId, limit, ct)).ToAppResult();
+        var read = await overview.ListSourcePostsAsync(sourceId, limit, ct);
+
+        return readable is not null && read is Result<IReadOnlyList<SourcePostModel>>.Success { Value: var posts }
+            ? AppResult<IReadOnlyList<SourcePostModel>>.Ok(posts.Select(post => PostSourceTrim.Trim(post, readable)).ToArray())
+            : read.ToAppResult();
     }
 
     public async ValueTask<AppResult<SourcePostPage>> HandleAsync(SearchSourcePostsQuery message, CancellationToken ct)
     {
         var (sourceId, query, resolvedCaller) = message;
+        var (error, readable) = await SourceScopeAsync(sourceId, resolvedCaller, ct);
 
-        if (await SourceAccessErrorAsync(sourceId, ct, resolvedCaller) is { } error)
+        if (error is not null)
             return AppResult<SourcePostPage>.Fail(error);
 
-        return (await overview.QuerySourcePostsAsync(sourceId, query, ct)).ToAppResult();
+        var read = await overview.QuerySourcePostsAsync(sourceId, query, ct);
+
+        return readable is not null && read is Result<SourcePostPage>.Success { Value: var page }
+            ? AppResult<SourcePostPage>.Ok(page with { Items = page.Items.Select(post => PostSourceTrim.Trim(post, readable)).ToArray() })
+            : read.ToAppResult();
     }
 
     public async ValueTask<AppResult<SourceProcessedPage>> HandleAsync(ListProcessedSourcePostsQuery message, CancellationToken ct)
@@ -117,15 +128,36 @@ internal sealed class SourceOverviewRequestHandler(ISourceOverviewBroker overvie
         return AppResult<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
     }
 
-    private async Task<AppError?> SourceAccessErrorAsync(Guid sourceId, CancellationToken ct, Caller? resolvedCaller)
+    private async Task<AppError?> SourceAccessErrorAsync(Guid sourceId, CancellationToken ct, Caller? resolvedCaller) =>
+        (await SourceAccessAsync(sourceId, resolvedCaller, ct)).Error;
+
+    /// <summary>Reads whether the caller may read the source and, for a tenant reading a pool source, the pool's sources whose
+    /// links it may see, so a duplicate reference to a link of another pool source stays only when that source is readable;
+    /// a null set means every source.</summary>
+    private async Task<(AppError? Error, HashSet<Guid>? Readable)> SourceScopeAsync(Guid sourceId, Caller? resolvedCaller, CancellationToken ct)
+    {
+        var (error, caller, container) = await SourceAccessAsync(sourceId, resolvedCaller, ct);
+
+        if (caller is null || container is null)
+            return (error, null);
+        if (caller.IsOperator || container.Kind != ContainerKind.Pool)
+            return (null, null);
+
+        return await registry.ListSourcesAsync(container.Id, ct) is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
+            ? (null, sources.Where(source => caller.CanRead(container, source)).Select(source => source.Id).ToHashSet())
+            : (RegistrationErrors.SourceNotFound(sourceId), null);
+    }
+
+    private async Task<(AppError? Error, Caller? Caller, ContainerModel? Container)> SourceAccessAsync(Guid sourceId, Caller? resolvedCaller,
+        CancellationToken ct)
     {
         if (resolvedCaller is not { } caller)
-            return AppErrorFactory.Unauthorized();
+            return (AppErrorFactory.Unauthorized(), null, null);
         if (await registry.GetSourceAsync(sourceId, ct) is not Result<SourceModel>.Success { Value: var source }
             || await registry.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
             || !caller.CanRead(container, source))
-            return RegistrationErrors.SourceNotFound(sourceId);
+            return (RegistrationErrors.SourceNotFound(sourceId), null, null);
 
-        return null;
+        return (null, caller, container);
     }
 }

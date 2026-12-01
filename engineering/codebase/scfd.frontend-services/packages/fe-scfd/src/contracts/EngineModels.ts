@@ -51,6 +51,8 @@ export interface PostDuplicateModel {
   readonly referenceUrl: string;
   readonly match: 'exact' | 'similar';
   readonly similarity: number;
+  /** The source of the reference link, when the read knows it; a tenant's copy drops a reference to a source it may not see. */
+  readonly referenceSourceId?: string;
 }
 
 /** Mirrors one source view of a canonical post. */

@@ -68,6 +68,9 @@ read the stored selector with `selector`, edit it and send it back.
   plus live posts changed since `--since` (default 30 days back, at most 365, at most 10,000 posts). Held posts that no
   longer match arrive as `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed`
   (`resync`), new matches as `post.new` (`backfill`).
+- The window judges the tenant's copy of each post, as § Preview does. A post withheld from the tenant (a pool post
+  whose every link is of a source that is not pool-shareable) is skipped: not re-judged, not in `considered`, and no
+  `post.unmatched`, even when the subscription holds it.
 - stdout: `{ subscriptionId, name, selectorVersion, changed, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.changed_by`.
 - An archived subscription keeps its selector: the change is refused.
@@ -76,7 +79,8 @@ read the stored selector with `selector`, edit it and send it back.
 
 Counts what the saved selector would deliver over the container's live posts that changed since `--since` (default 30
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
-container and tenant.
+container and tenant, and judges the tenant's copy of each post as delivery does: a pool post without its links from
+sources that are not pool-shareable, and a post with none left is not considered.
 
 - stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, truncated, sources, clauses, samples, nearMisses }`.
   `tagged` over `considered` is the coverage; `sources` counts per source of each post's context link, so a post no
@@ -115,9 +119,11 @@ consumer that switches to the selector keeps what it holds and drops what the se
 selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
 adopter.
 
-- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`.
+- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`, except a
+  post withheld from the tenant (a pool post whose every link is of a source that is not pool-shareable): it counts in
+  neither `considered` nor `alreadyHeld` and gets nothing.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
-  judges the current revision: refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
+  judges the tenant's copy of the current revision (§ Preview): refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
   learned from the selector; passes → `post.new` (`backfill`); pending → counted and given nothing until its tags arrive.
 - Item ids carry `:s{version}` (`contract.md` § Event additions). `--dry-run` counts what would be written and rolls back;
   a second run writes nothing (everything it wrote is `alreadyHeld`; pending posts are counted again).
