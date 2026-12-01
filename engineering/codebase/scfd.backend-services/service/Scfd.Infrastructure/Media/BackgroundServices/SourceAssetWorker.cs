@@ -3,16 +3,19 @@ using Scfd.Domain.Media.Models;
 using Scfd.Application.Media.Repositories;
 using Scfd.Infrastructure.Media.Policies;
 using AngleSharp.Html.Parser;
+using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Files.Store;
 using WoW.Two.Sdk.Beta.Be.Files.Uploads;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.BackgroundServices;
 
-/// <summary>Copies eligible source images through SCFD's guarded fetcher and the Files upload API.</summary>
+/// <summary>Copies eligible source images through SCFD's guarded fetcher and the Files upload API, while the host's engine worker
+/// is enabled (<c>Scfd:Worker:Enabled</c>): a host with the worker off reads nothing from source hosts and uploads nothing.</summary>
 internal sealed class SourceAssetWorker(
     ISourceAssetRepository store,
     ISourceImagePolicyRepository imagePolicy,
@@ -20,12 +23,20 @@ internal sealed class SourceAssetWorker(
     IPageFetcher fetcher,
     IFileUploadsBroker uploads,
     TimeProvider clock,
-    ILogger<SourceAssetWorker> logger) : BackgroundService
+    ILogger<SourceAssetWorker> logger,
+    IOptions<ScfdEngineOptions>? engine = null) : BackgroundService
 {
     private static readonly TimeSpan ScanInterval = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // The host composes the worker; null (a test that drives one copy) keeps it on.
+        if (engine is { Value.Enabled: false })
+        {
+            logger.LogInformation("The source media worker is off: Scfd:Worker:Enabled is false on this host");
+            return;
+        }
+
         DateTimeOffset scanAt = DateTimeOffset.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
