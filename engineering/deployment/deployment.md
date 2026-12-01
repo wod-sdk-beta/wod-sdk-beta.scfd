@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-01*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -23,8 +23,9 @@ curl --fail http://127.0.0.1:8397/api/system/status
   applies the migrations. The console answers at `http://127.0.0.1:8397/` and asks for the operator key.
 - To upgrade a local preview, reuse its Compose project and keep the database volume.
 - Two local instances: separate project names (`-p`) and env files, each with its own password, operator key and
-  `SCFD_HTTP_PORT`; start both with `SCFD_WORKER_ENABLED=false` while configuring.
-- Compose leaves CAPTCHA disabled and Instagram unconfigured; the rest comes from `.env`:
+  `SCFD_HTTP_PORT`; start both with `SCFD_WORKER_ENABLED=false` while configuring (the engine and the source media
+  worker then read nothing from source hosts).
+- Compose fixes CAPTCHA off; Instagram stays unconfigured until its three variables are set; the rest comes from `.env`:
 
 | Variable | Default | Sets |
 |---|---|---|
@@ -36,6 +37,8 @@ curl --fail http://127.0.0.1:8397/api/system/status
 | `SCFD_INTEGRATIONS_ENABLED` | `false` | `Scfd:Integrations:Enabled` |
 | `SCFD_OLX_PROXY_PROFILE` · `SCFD_PROXY_PROFILES_JSON` | empty | `Scfd:Integrations:{OlxProxyProfile,ProxyProfilesJson}` |
 | `SCFD_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `Scfd:Integrations:OlxProxy:*`, the inline alternative to a profile |
+| `SCFD_FILES_URL` · `SCFD_FILES_KEY` | empty | `Scfd:Assets:Files:{BaseAddress,ApiKey}` (§ Private source media) |
+| `SCFD_INSTAGRAM_{ACCESS_TOKEN,PROFESSIONAL_ACCOUNT_ID,API_VERSION}` | empty | `Scfd:Instagram:{AccessToken,ProfessionalAccountId,ApiVersion}` ([Instagram test procedure](instagram.md)) |
 
 ## Local lanes
 
@@ -191,6 +194,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - The last stdout line is one JSON object: `tenantId`, `containerId`, `subscriptions` (`groupId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
+  It also carries `workerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
+  on this target; the run waits for a worker.`
 - `--tenant <slug>` gives another tenant its own private container, pipelines and subscriptions;
   `ocharo setup --group afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
@@ -210,7 +215,7 @@ Identity client settings under `Scfd:Assets:Files:Identity`. The client needs `f
 Files tenant used for SCFD. Use a policy allowing raster images and ICO files up to 5 MiB with no orphan expiry.
 
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
-posts. Eligible images are on the source's own host or on the image domains its adapter declares
+posts; the source media worker runs only while `Scfd:Worker:Enabled` is true. Eligible images are on the source's own host or on the image domains its adapter declares
 (`AdapterDescriptor.Media`; OLX declares `olxcdn.com`, first 6 images of a post), a declared domain and its subdomains
 only, with the default port and no credentials in the URL. Requests use SCFD's robots policy and host pacing, and a
 declared domain's images keep the adapter's gap per image host. SCFD serves the stored bytes through the source's
@@ -297,7 +302,8 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   printing it. Picked over an OAuth client: an OAuth client needs a release of the issuer's Identity (Ocharo's on dev)
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
 - The last stdout line is one JSON object: `profile`, `tenantId`, `containerId`, `searches` (`key`, `url`, `sourceId`,
-  `pipelineId`, `subscriptionId`, `importOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued) and `runs`.
+  `pipelineId`, `subscriptionId`, `importOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
+  and `workerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
 - Haven Supply reads one subscription per search, each with its own cursor; a pull page is
   `{ data: { data, next, hasMore } }` and each listing link carries `captureId`, `externalKey`, `capturedAtUtc` and
   `sourceFields` with schema `olx.ad.v1`. A post Haven already received also reaches it as `link.state` (`suspect`,
@@ -322,21 +328,54 @@ operator credential. The search key is `birbir-apartments-rent` or `domtut-apart
 lists the optional listing fields. Set Haven's corresponding subscription variable from the setup output.
 
 Haven's OLX searches on harvest-prod run at a 15 s host pace. That host has no operator route, so the `pipelines` host verb
-does the operator's pace, run and schedule steps through Wheelhouse Run with no operator token. Each form prints one JSON
-object as its last stdout line and exits `0` done, `1` refused or not found, `2` usage; the pipeline ids are the setup
-output's `searches[].pipelineId`.
+does the operator's pace, run, cancel, pause and schedule steps through Wheelhouse Run with no operator token. Each form
+prints one JSON object as its last stdout line and exits `0` done, `1` refused, not found or a store error, `2` usage; the
+pipeline ids are the setup output's `searches[].pipelineId`.
 
 - `pipelines pace --source site/www.olx.uz --tenant haven --ms 15000` sets the least gap between two requests to the source's
   host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone.
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
-  refused while a run of that kind is queued or running. `sweep` is a usage error.
-- `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture --every 2h [--off] [--walk full|new|resume]
-  [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]` sets that kind's interval (`15s`, `15m`, `1h`, `2h30m` or
-  `01:00:00`; at least 5 minutes, and for `Post FollowUp Capture` at least 15 seconds), disabled with `--off`; the other schedules, the name,
-  the scope and the limits stay. A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves
-  it; enabling one while the pipeline has an enabled capture schedule is refused with exit `1`, and the message names the
-  command to run first (`pipelines schedule --pipeline <id> --kind capture --every <d> --off`). Turning a row on that was off
-  clears the pipeline's automatic turn-off and starts its failed-run count again, and the report line says so.
+  refused while a run of that kind is queued or running. `sweep` is a usage error. The last line is
+  `{"pipelineId","runId","kind","status","workerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
+  queued, `workerEnabled` is `false` and stderr adds `Scfd:Worker:Enabled is false on this target; the run waits for a worker.`
+- `pipelines cancel --run <id>` cancels a queued, running or paused run and fences its outstanding work; the last line is
+  `{"runId","pipelineId","kind","status","previousStatus"}`. A finished or unknown run, or one that finishes before the cancel
+  lands, exits `1`.
+- `pipelines pause --pipeline <id>` pauses a pipeline as the operator; `pipelines resume --pipeline <id>` resumes one the operator
+  paused. A pipeline paused for another reason, or a resume while its source is off, exits `1`. The last line is
+  `{"pipelineId","state","pauseReason"}`.
+- `pipelines active [--tenant <slug>]` writes nothing and lists every queued, running and paused run, oldest first:
+  `{"tenant","runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}`, `age` since it was
+  queued; stderr has one line per run.
+- `pipelines hosts [--tenant <slug>]` writes nothing and lists each host lane the containers' work uses, with the lane's pause
+  and its host's:
+  `{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}`.
+  `pausedUntilUtc` is the lane's pause (`host_lane`); `hostPausedUntilUtc` with its `pauseReason`, and `retryAfterUntilUtc`,
+  are the host's (`host_state`), which the engine's claim honours too. `paused` is true while any of the three is in the
+  future, except on the `process` lane, which holds every Post Content Processing item: the engine's claim skips the
+  host's pause and Retry-After for those runs, so there only the lane's own `pausedUntilUtc` counts, in `paused` and in
+  the stderr count, and the row still shows the host fields. Stderr names each pause, why and when it lifts. No verb
+  lifts a pause yet (`unpause-host` is not built); a lane resumes once all three have passed, the `process` lane once its
+  own pause has.
+- `--tenant` narrows `pace`'s `--source`, `active` and `hosts` to one tenant's containers; a `family/handle` that matches
+  sources of several tenants is refused.
+- `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
+  (--every <d> | --cron '<expr>' [--tz <zone>]) [--off|--on] [--walk full|new|resume] [--batch <1-500>] [--gap-ms <0-60000|host>]
+  [--parallel <1-16>]` sets that kind's schedule; the other schedules, the name, the scope and the limits stay, and a pipeline
+  with no row of that kind gets one.
+  - `--every` makes it an interval row (`15s`, `15m`, `1h`, `2h30m` or `01:00:00`; at least 5 minutes, and for Post FollowUp
+    Capture at least 15 seconds). `--cron` makes it a cron row (five fields, or six with seconds) in `--tz`, an IANA zone the
+    host knows, else in the row's stored zone (`Asia/Tashkent` for a new row); `--tz` needs `--cron`. Either one leaves the row
+    on unless `--off` is given.
+  - `--off` or `--on` alone switches the stored row and keeps its mode, cron, zone, interval and window, so an Ocharo cron
+    capture turns off and back on unchanged; a kind with no row then exits `1`.
+  - `--every` with `--cron`, `--off` with `--on`, or a cron or zone that does not parse is a usage error (exit `2`).
+  - The last line is `{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","enabled","nextDueAtUtc","stage"}]}`.
+  - A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves it;
+    enabling one while the pipeline has an enabled capture schedule is refused with exit `1`, and the message names the command
+    to run first (`pipelines schedule --pipeline <id> --kind capture --off`).
+  - Turning a row on that was off clears the pipeline's automatic turn-off and starts its failed-run count again, and the
+    report line says so.
   - The stage flags tune the stage row, and an omitted flag keeps the stored value: `--walk` (Post Preview Capture only) is `full` to read
     the whole catalog on every run, `new` to read from the first page until a page saves nothing new, or `resume` (the
     default) to continue at the cursor; `--batch` (Post FollowUp Capture only) is the items a run takes, 1–500; `--parallel` (Post FollowUp Capture only)
@@ -366,7 +405,7 @@ output's `searches[].pipelineId`.
   hours, so the OLX IP server's per-GB bill reads without the SCFD console.
 
 A capture run restarts at catalog page 1 and re-reads the newest ads, so a source with a large catalog (Joymee on harvest-prod)
-is walked with the Post Preview Capture and Post FollowUp Capture pair instead: discover lists the catalog's pages into the saved discoveries (from its
+is walked with the Post Preview Capture and Post FollowUp Capture pair instead: Post Preview Capture lists the catalog's pages into the saved previews (from its
 cursor, or from the first page with `--walk full` or `--walk new`), and Post FollowUp Capture captures the pending ones in batches (§ Source
 stages). Capture off, the whole catalog listed every 5 minutes, 50 ads collected every 15 seconds, 250 ms apart, 4 at once:
 
@@ -381,7 +420,7 @@ back to back: a slot that finds the pipeline's Post Preview Capture run still ac
 the first slot after the walk ends. `--walk new` reads only the newest pages (it stops at the first page that holds nothing
 new), which costs about a page or two per run when little is new.
 
-`pipelines run --pipeline <id> --kind discover` and `--kind post_follow_up_capture` start either stage at once, before its first due time.
+`pipelines run --pipeline <id> --kind post_preview_capture` and `--kind post_follow_up_capture` start either stage at once, before its first due time.
 
 A pipeline stays as it is while its runs fail: each blocked run is data, so nothing stops a source that refuses us. Only a long
 streak does, and only by itself. When 10 capture, check, refresh, Post Preview Capture or Post FollowUp Capture runs in a row have failed, the pipeline's
@@ -389,10 +428,10 @@ schedules of those five kinds turn off (`enabled` false, no next due time) and t
 the run that reached the count and what it ended on (`pipelines show`'s `autoOff`; the console's Pipelines pages). A run fails
 when it saved nothing and ended `failed`, or `partial` after a failed step: a block, a challenge, a waiting room, a rate limit,
 a login or robots refusal, a network error, a limit reached with every step failing, or a queue-time failure. A run that
-captured anything, `partial` included, a Post Preview Capture run that saved discoveries and any other `completed` run start the count
+captured anything, `partial` included, a Post Preview Capture run that saved previews and any other `completed` run start the count
 again; a `completed` `no_items` run, a cancelled run and a run with nothing saved and no failed step (a page limit) neither
 count nor reset. Post Content Processing schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
-`pipelines schedule … --every <d>`, the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
+`pipelines schedule … --on` (or `--every <d>`), the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,
 and the startup stage seeds, leave a turned-off pipeline as it is.
 
@@ -472,7 +511,7 @@ the declared catalog and run budgets.
 - **Claim pools**: `Scfd:Worker:ParallelSlots` (default 16, 1–64) is how many claims of parallel runs a worker executes at
   once, beside its one slot for every other run; a parallel run never holds more items than its `Parallel`.
 The console's Pipelines tab controls automatic scheduling and manual runs.
-Choose scheduled Capture or scheduled Post Preview Capture and Post FollowUp Capture per section. Check and Process can run with either path.
+Choose scheduled Capture or scheduled Post Preview Capture and Post FollowUp Capture per section. Check and Post Content Processing can run with either path.
 
 Migration `008-pipeline-stages` applies once to the shared schema. It does no source backfill.
 Migration `009-step-operations` stores attempt operations for the run audit; both belong to this release.
@@ -503,9 +542,165 @@ Existing stage settings take precedence over the seed on restart. `Walk` is `Res
 }
 ```
 
-Process uses saved readings. Its `Processor` defaults to `saved-reading@1`, which takes no model. For rental terms,
+Post Content Processing uses saved readings. Its `Processor` defaults to `saved-reading@1`, which takes no model. For rental terms,
 select `rental-terms@1`, set `Model` to a registered route and open the source to models (`marketplace setup
---model-processing auto`, or `modelProcessing` on the source update; `manual` allows Process runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
+--model-processing auto`, or `modelProcessing` on the source update; `manual` allows Post Content Processing runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
 provide `Scfd__Processing__OpenAi__ApiKey` through the environment or secret store. A model processor's results are
 stored under `{processor}:{model}`; a model without a model processor is refused.
 Stages can filter saved captures by title and publication time.
+
+## Operations
+
+Every operator step on a deployed host is a host verb run through Wheelhouse Run as `dotnet Scfd.Api.dll <verb> …`, on the
+target's own settings, with no listener and no operator token. Each of the host's own verbs writes its result as one JSON
+object on the last stdout line and its report on stderr; the built-in `migrate` and `config` write theirs as one
+`migrate-result {json}` or `config-result {json}` line (§ Verb index).
+
+### Verb index
+
+| Verb | Sub-commands | Writes | Guide |
+|---|---|---|---|
+| `pipelines` | `run`, `cancel`, `pause`, `resume`, `pace`, `schedule`, `auto-off` | yes | § Provisioning Haven on a target |
+| `pipelines` | `active`, `hosts`, `show` | no | § Provisioning Haven on a target |
+| `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
+| `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
+| `sources` | `processing --mode`, `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
+| `subscriptions` | `selector --set`, `state`, `adopt` · `list`, `show`, `selector`, `preview`, `diff`, `explain` | yes · no | [subscription-selectors.md](../development/subscription-selectors.md) |
+| `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
+| `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |
+| `extract` | `prompt`, `run`, `backfill` · `report` | yes · no | [extraction.md](../development/extraction.md) |
+| `entities` | `resolve`, `backfill`, `merge`, `split` · `show`, `search`, `posts`, `calendar`, `report` | yes · no | [entities.md](../development/entities.md) |
+| `rental-terms` | `prompt` | yes | [olx-ai.md](../development/olx-ai.md) |
+| `assets` | `report` | no | § Private source media |
+| `migrate` | `apply` · `check`, `plan`, `sets` | yes · no | § Wheelhouse |
+| `config` | `check` | no | § Wheelhouse |
+| `help` (`--help`, `-h`) | none | no | prints the verb list to stdout, exits `0` |
+
+A `--dry-run` on `run`, `resolve`, `rerun` or `adopt` writes nothing. Exit codes are the same for every one of the host's
+own verbs (every verb in the index but the built-in `migrate` and `config`):
+
+| Code | Means |
+|---|---|
+| `0` | done |
+| `1` | refused, not found, nothing to read, or a store error (every own verb but `help`): one stderr line ``<verb>: the store failed (…); check the database connection and run `migrate check`.``, no stack trace |
+| `2` | usage: the verb prints its usage on stderr; an unknown first word prints `Unknown verb '…'; nothing was started.` and the verb list, and builds no host, so nothing serves, no worker starts and the database is never opened |
+
+The built-in `migrate` and `config` keep core's codes and end stdout with a prefixed result line, not a bare JSON object:
+
+| Verb | `0` | `1` | `2` | `3` | Last stdout line |
+|---|---|---|---|---|---|
+| `migrate` | done or current | refused | failed: a script or the connection failed | busy: a migrator lock was not acquired in time | `migrate-result {json}` |
+| `config check` | consistent | refused: an invalid value, an unknown key or stranding | failed: the check could not finish, such as an unreachable database, or a usage error | | `config-result {json}` |
+
+A first argument that starts with `-` or `/` or holds `=` is a host setting, and with no argument the host serves.
+
+### A run stuck queued or running
+
+- Symptom: `pipelines run` refuses with `already has a … run … queued|running`, or a source stops collecting.
+- Read: `pipelines active [--tenant <slug>]` lists every queued, running and paused run with its `age`; `pipelines show
+  --pipeline <id>` gives the pipeline's newest runs. A run queued long ago with no `startedAtUtc` points at the worker (§ The
+  worker not ticking); a running run whose worker died is reclaimed once its lease (`Scfd:Worker:LeaseDuration`, 3 min) expires.
+- Repair: `pipelines cancel --run <id>`; it fences the run's outstanding work.
+- Confirm: `pipelines active` no longer lists the run, and `pipelines run` queues again.
+
+### A host paused after a refusal
+
+- Symptom: runs end `partial` or `failed` on a block, challenge, rate limit or waiting room, and every pipeline on that host waits.
+- Read: `pipelines hosts [--tenant <slug>]` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
+  `lastChallengeKind`, and its host's `hostPausedUntilUtc`, `pauseReason` and `retryAfterUntilUtc`. The lane pause starts at
+  `Scfd:Worker:RefusalBackoff` (15 min) and doubles with each failure in a row, up to 64 times that (16 h).
+- Repair: no verb lifts a pause yet (`unpause-host` is not built). Fix the cause first (a broken proxy, a pace that is too
+  fast: `pipelines pace --source <id|family/handle> --ms <1000-60000>`), then let the lane resume once `pausedUntilUtc`,
+  `hostPausedUntilUtc` and `retryAfterUntilUtc` have passed.
+- Confirm: `pipelines hosts` shows the lane with `paused` false, and the next run's `pipelines show` row has no refusal.
+
+### A pipeline turned off
+
+- Symptom: a pipeline's schedules show `enabled` false with no next due time, or the pipeline's state is `paused`.
+- Read: `pipelines show --pipeline <id>`: `autoOff.off` holds the turn-off's `atUtc`, `runId`, `failures` and `reason`
+  (§ Provisioning Haven on a target); the state and `pauseReason` say who paused it.
+- Repair: fix what the runs ended on, then `pipelines schedule --pipeline <id> --kind <kind> --on` for each row; that clears
+  the turn-off and starts the count again. `pipelines auto-off --pipeline <id> --after 0` keeps a pipeline that is expected to
+  fail from turning off. A pipeline the operator paused takes `pipelines resume --pipeline <id>`.
+- Confirm: `pipelines show` has `autoOff.off` null, the rows enabled with a `nextDueAtUtc`, and the state `active`.
+
+### The spend guard at hard
+
+- Symptom: AI tags and extraction answers stop; `post-tags run` and `extract run` answer that the AI spend limit is reached.
+- Read: `processing budget` prints the state (`off`, `open`, `soft`, `hard`), the spend and the limit; it exits `0` in every
+  state, so read the state, not the code. `readFailed: true` means the guard could not read the log and fails closed.
+- Repair: raise `Scfd:Processing:Budget:LimitUsd` on the target and redeploy, or wait for the next window
+  ([ai-operations.md](../development/ai-operations.md) § Spend guard). Queued rows stay queued and resume by themselves.
+- Confirm: `processing budget` reads `open` or `soft`, and `post-tags report` / `extract report` show new answers.
+
+### Boot refused on migration level
+
+- Symptom: a deployed host exits at boot naming a migration set below the image's level; `/health` never answers.
+- Read: `migrate check` reports each set's level and rollback eligibility; `migrate plan` lists the pending migrations.
+- Repair: `migrate apply` (a Wheelhouse deploy's `migrate` step runs it with the service's settings), then start the host.
+  Deployed boot only verifies; it never applies.
+- Confirm: `migrate check` passes and `/health` and `/api/system/status` answer.
+
+### The worker not ticking
+
+- Symptom: runs stay `queued` with no `startedAtUtc` while `/health` and `/api/system/status` stay green; no heartbeat reports
+  it yet.
+- Read: `/api/system/status`'s `localWorkerEnabled` and the target's `Scfd:Worker:Enabled`; `pipelines active` shows the
+  queue's `age`; the host log carries each tick's error.
+- Repair: set `Scfd:Worker:Enabled` true where it should run, fix the error the log names (a permission or schema error:
+  `migrate check`), and restart the service.
+- Confirm: `pipelines active` shows the oldest run started, and `pipelines show` lists it finished.
+
+### A Haven or operator key rotation
+
+- Haven: `marketplace setup --profile haven --rotate-key` revokes the active `haven-supply` keys and issues one; the secret
+  appears once, in the last stdout line (§ Provisioning Haven on a target). Move it into Haven's target setting without
+  printing it, at a time Haven's target is ready, since the old key stops at once. Confirm with `marketplace status --profile
+  haven` (one active key) and a Haven pull.
+- Operator key `Scfd:Operator:ApiKey` (`hv_` + 32 letters and digits; `deploy.yml` declares none, so a target that has one
+  holds it as an owner key, and locally it is `SCFD_OPERATOR_KEY`): generate a new value, replace the setting, recreate the
+  service, then sign in to the console with the new key.
+- Service clients: rotate the client secret in Identity; SCFD holds only the issuer, audience and grant mapping
+  (§ Shared API access).
+
+### Running two replicas
+
+- The scheduler queues under one database lock (`scfd:scheduler`), so one replica queues each tick; the engine and the tag,
+  extraction, entity and source media workers claim with row locks, so one item runs on one replica, and a replica that dies
+  leaves its claims until the lease expires.
+- Give both replicas the same `DataProtection:KeysPath` (§ Browser sign-in) and the same settings; run `migrate apply` once,
+  before either starts.
+- `Scfd:Worker:ParallelSlots` and the media worker's one copy at a time count per replica. Set `Scfd:Worker:Enabled=false` on
+  a replica that should serve the API only.
+
+## Settings
+
+The worker and fetch keys below are bound from target settings and validated at boot and by `config check`; a value outside its
+range fails both. The other keys are in their sections: service access (§ Shared API access), browser sign-in (§ Browser
+sign-in), `Scfd:Sources:Audience` (§ Source profiles), `Scfd:Assets:Files` (§ Private source media), `Scfd:Integrations` and
+`Scfd:Instagram` (§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
+([ai-operations.md](../development/ai-operations.md) § Spend guard) and the AI keys
+([post-tags.md](../development/post-tags.md), [extraction.md](../development/extraction.md), [olx-ai.md](../development/olx-ai.md),
+and [entities.md](../development/entities.md) for `Scfd:Entities:MatchModel`). `Ai:Module` selects no model: it holds the
+in-process AI module's own settings (`RetriesPerModel` 0–10, `RetryDelay`, `DefaultMaxOutputTokens`, the image limits), an
+unset key keeps the module's default, and its `ConnectionString` is always SCFD's own database, whatever the setting says.
+
+| Key | Default | Range | Means |
+|---|---|---|---|
+| `Scfd:Worker:Enabled` | `true` | | whether this host runs the engine, the AI workers and the source media worker |
+| `Scfd:Worker:LeaseDuration` | `00:03:00` | at least 10 s | a claim's lifetime; a dead worker's claims are reclaimed after it |
+| `Scfd:Worker:PollInterval` | `00:00:02` | positive | the wait between idle queue scans |
+| `Scfd:Worker:MaxItems` · `MaxRequests` · `MaxBytes` · `MaxDuration` | `2000` · `5000` · `100000000` · `01:00:00` | positive | a run's default limits where the pipeline sets none |
+| `Scfd:Worker:RefusalBackoff` | `00:15:00` | positive | the first host pause after a refusal; it doubles per failure in a row, up to 64 times |
+| `Scfd:Worker:ParallelSlots` | `16` | 1–64 | claims of parallel runs a worker executes at once (§ Source stages) |
+| `Scfd:Worker:AutoOffAfter` | `10` | 0–1000 | failed runs in a row that turn a pipeline's schedules off; `0` never |
+| `Scfd:Fetch:UserAgent` | `SCFD/0.1` | names SCFD | the user agent every source request sends |
+| `Scfd:Fetch:MinimumDelay` | `00:00:02` | 2–30 s | the least gap between two requests to one host |
+| `Scfd:Fetch:Timeout` | `00:01:00` | up to 10 min | a fetch's deadline, robots and pacing waits included |
+| `Scfd:Fetch:MaximumResponseBytes` | `5242880` | 1 KiB–100 MiB | the largest decoded response |
+| `Scfd:Fetch:MaximumRedirects` | `5` | 0–10 | same-host redirects followed |
+| `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused |
+| `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first refusal pause; repeats widen it, up to one hour |
+
+`deploy.yml` declares `Scfd:Worker:Enabled` only; set the other keys as owner keys on the target, with `__` for `:` in an
+environment variable (`Scfd__Worker__AutoOffAfter`).
