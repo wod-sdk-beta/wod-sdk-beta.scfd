@@ -54,6 +54,9 @@ calls the adapter's brokers.
   Its run audit records the retry boundary, and cancellation still blocks the queued page
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step
+- `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
+  lock and the host's fetch lock it clears `host_lane.paused_until` and `consecutive_failures` (every lane, or one) and the
+  host's `host_state` pause, Retry-After and reason, keeps `last_challenge_kind`, and returns the old values
 - `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`

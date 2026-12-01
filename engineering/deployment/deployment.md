@@ -351,12 +351,23 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   and its host's:
   `{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}`.
   `pausedUntilUtc` is the lane's pause (`host_lane`); `hostPausedUntilUtc` with its `pauseReason`, and `retryAfterUntilUtc`,
-  are the host's (`host_state`), which the engine's claim honours too. `paused` is true while any of the three is in the
-  future, except on the `process` lane, which holds every Post Content Processing item: the engine's claim skips the
-  host's pause and Retry-After for those runs, so there only the lane's own `pausedUntilUtc` counts, in `paused` and in
-  the stderr count, and the row still shows the host fields. Stderr names each pause, why and when it lifts. No verb
-  lifts a pause yet (`unpause-host` is not built); a lane resumes once all three have passed, the `process` lane once its
-  own pause has.
+  are the host's (`host_state`), which the engine's claim honours too. `paused` is true while the lane's pause is in the
+  future, or the host's pause or Retry-After is and the lane holds work of a run kind they hold: the engine's claim skips
+  the host's two for Post Content Processing runs only, judged by the run's kind, not the lane's name. So a lane whose work
+  is all Post Content Processing (the `process` lane those runs use) counts only its own `pausedUntilUtc`, in `paused` and
+  in the stderr count, and its row still shows the host fields; a capture item in a policy lane that is also named
+  `process` counts the host's pause. Stderr names each pause, why and when it lifts. A lane resumes once all three have
+  passed, a Post Content Processing lane once its own pause has, or at once after `unpause-host`.
+- `pipelines unpause-host <host> [--lane <lane>]` lifts a host's pause as the operator, under the scheduler lock: it clears
+  `host_lane.paused_until` and `consecutive_failures` on every lane of the host (or on the one `--lane` names) and the
+  host's `host_state` pause, Retry-After and reason; a lane's `lastChallengeKind` stays as the record of the refusal, and
+  the next refusal backs off from the first step again. The host is spelled as `pipelines hosts` prints it. The last line
+  is `{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}`:
+  `before` holds the old values and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
+  `<lane>.consecutiveFailures`, `hostPausedUntilUtc`, `retryAfterUntilUtc`, `pauseReason`); stderr has one line per
+  cleared pause and ends `pause lifted on …; the next claim may proceed`. A host with no pause in force exits `0` with
+  `wasPaused` false and `nothing to lift`; a host the engine has planned no work for, or a lane the host lacks, exits `1`.
+  An item a rate limit deferred keeps its own `not_before`, so it waits that out.
 - `--tenant` narrows `pace`'s `--source`, `active` and `hosts` to one tenant's containers; a `family/handle` that matches
   sources of several tenants is refused.
 - `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
@@ -560,7 +571,7 @@ object on the last stdout line and its report on stderr; the built-in `migrate` 
 
 | Verb | Sub-commands | Writes | Guide |
 |---|---|---|---|
-| `pipelines` | `run`, `cancel`, `pause`, `resume`, `pace`, `schedule`, `auto-off` | yes | § Provisioning Haven on a target |
+| `pipelines` | `run`, `cancel`, `pause`, `resume`, `unpause-host`, `pace`, `schedule`, `auto-off` | yes | § Provisioning Haven on a target |
 | `pipelines` | `active`, `hosts`, `show` | no | § Provisioning Haven on a target |
 | `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
 | `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
@@ -609,9 +620,10 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 - Read: `pipelines hosts [--tenant <slug>]` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
   `lastChallengeKind`, and its host's `hostPausedUntilUtc`, `pauseReason` and `retryAfterUntilUtc`. The lane pause starts at
   `Scfd:Worker:RefusalBackoff` (15 min) and doubles with each failure in a row, up to 64 times that (16 h).
-- Repair: no verb lifts a pause yet (`unpause-host` is not built). Fix the cause first (a broken proxy, a pace that is too
-  fast: `pipelines pace --source <id|family/handle> --ms <1000-60000>`), then let the lane resume once `pausedUntilUtc`,
-  `hostPausedUntilUtc` and `retryAfterUntilUtc` have passed.
+- Repair: fix the cause first (a broken proxy, a pace that is too fast: `pipelines pace --source <id|family/handle> --ms
+  <1000-60000>`), then either let the lane resume once `pausedUntilUtc`, `hostPausedUntilUtc` and `retryAfterUntilUtc` have
+  passed, or, after a false refusal, lift it now with `pipelines unpause-host <host> [--lane <lane>]`, which prints the
+  values it cleared.
 - Confirm: `pipelines hosts` shows the lane with `paused` false, and the next run's `pipelines show` row has no refusal.
 
 ### A pipeline turned off

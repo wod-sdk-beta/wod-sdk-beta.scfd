@@ -18,14 +18,16 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Meta;
+using Xunit.Abstractions;
 
 namespace ScfdSources.Tests.E2E;
 
 /// <summary>The <c>pipelines</c> host verb: it queues, lists and cancels runs, pauses and resumes a pipeline, lists the host
 /// lanes' pauses, sets a host's reading pace and one schedule's interval, cron or switch, sets how many failed runs turn a
 /// pipeline's schedules off and reads a pipeline, on the deployed host's own services with no operator token; its Post Preview
-/// Capture and Post FollowUp Capture kinds walk a whole catalog.</summary>
-public sealed class PipelinesVerbTests
+/// Capture and Post FollowUp Capture kinds walk a whole catalog; <c>unpause-host</c> lifts a host's pause.</summary>
+/// <param name="log">The test's output, which carries the verb's lines of the <c>unpause-host</c> cases.</param>
+public sealed class PipelinesVerbTests(ITestOutputHelper log)
 {
     [Fact]
     public async Task Run_queues_a_capture_run_by_default_and_prints_the_run_line()
@@ -894,13 +896,17 @@ public sealed class PipelinesVerbTests
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
-        // A capture run plans no Post Content Processing item, so one queued item is copied into the process lane those items use.
+        // A capture run plans no Post Content Processing item, so the capture run is copied as a Post Content Processing run and
+        // one queued item is copied into the process lane those items use, under the copied run: the claim judges the run's kind.
         (await SqlAsync(host.Services, """
+            INSERT INTO scfd.runs
+            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
+            FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1);
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
             INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
-            SELECT gen_random_uuid(),container_id,run_id,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            SELECT gen_random_uuid(),container_id,@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
             FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1
-            """)).Should().Be(2);
+            """, ("processing", Guid.NewGuid()))).Should().Be(3);
         (await SqlAsync(host.Services,
             "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
 
@@ -946,6 +952,178 @@ public sealed class PipelinesVerbTests
 
             return $"{rows.Length} host lane(s), {rows.Count(item => item.GetProperty("paused").GetBoolean())} paused";
         }
+    }
+
+    [Fact]
+    public async Task Hosts_counts_a_capture_item_in_a_policy_lane_named_process_as_held_by_the_host_pause_as_the_claim_does()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        // A source policy may name a capture step's lane "process"; its items stay the capture run's, which the host's pause holds.
+        (await SqlAsync(host.Services, """
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
+            UPDATE scfd.work_item SET lane='process' WHERE host_key='www.afisha.uz'
+            """)).Should().BeGreaterThan(1);
+        (await SqlAsync(host.Services,
+            "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
+
+        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        log.WriteLine($"hosts (capture items in a lane named process, host paused): exit {paused.Exit}\n{paused.Error}{paused.Output}");
+
+        paused.Exit.Should().Be(0, paused.Error);
+        var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray().Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
+        (row.GetProperty("lane").GetString(), row.GetProperty("paused").GetBoolean()).Should().Be(("process", true),
+            "the claim holds a capture run's items whatever their lane is named");
+        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (Challenge)").And.NotContain("every lane but");
+    }
+
+    [Fact]
+    public async Task Hosts_does_not_count_finished_capture_items_as_held_when_the_lane_only_has_queued_post_content_processing_left()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        // The capture items finish in the lane named process, and one queued Post Content Processing item joins them there: the
+        // claim judges only claimable items, so the finished capture items hold nothing and the host's pause holds no item left.
+        (await SqlAsync(host.Services, """
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
+            UPDATE scfd.work_item SET lane='process',state='done',finished_at=now(),lease_owner=NULL,lease_until=NULL WHERE host_key='www.afisha.uz';
+            INSERT INTO scfd.runs
+            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
+            FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' LIMIT 1);
+            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),container_id,@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='done' LIMIT 1
+            """, ("processing", Guid.NewGuid()))).Should().BeGreaterThan(2);
+        (await SqlAsync(host.Services,
+            "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
+
+        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        log.WriteLine($"hosts (finished capture items and queued processing in lane process, host paused): exit {paused.Exit}\n{paused.Error}{paused.Output}");
+
+        paused.Exit.Should().Be(0, paused.Error);
+        var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
+            .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz" && item.GetProperty("lane").GetString() == "process");
+        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "Challenge"),
+            "the claim takes the queued Post Content Processing item past the host's pause, and finished items are never claimed");
+        paused.Error.Should().NotContain("by the host's pause (Challenge)");
+    }
+
+    [Fact]
+    public async Task Unpause_host_lifts_every_lane_and_the_host_prints_the_old_values_and_hosts_shows_it_open()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        await SqlAsync(host.Services, """
+            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='blocked' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge',retry_after_until=now()+interval '10 minutes'
+            WHERE host_key='www.afisha.uz'
+            """);
+
+        var lifted = await Run(host.Services, "unpause-host", "www.afisha.uz");
+        log.WriteLine($"unpause-host www.afisha.uz (paused): exit {lifted.Exit}\n{lifted.Error}{lifted.Output}");
+
+        lifted.Exit.Should().Be(0, lifted.Error);
+        var line = LastLine(lifted.Output);
+        line.EnumerateObject().Select(property => property.Name).Should().Equal("host", "lane", "wasPaused", "before", "cleared");
+        (line.GetProperty("host").GetString(), line.GetProperty("lane").ValueKind, line.GetProperty("wasPaused").GetBoolean())
+            .Should().Be(("www.afisha.uz", JsonValueKind.Null, true));
+        var before = line.GetProperty("before");
+        var lane = before.GetProperty("lanes").EnumerateArray().First();
+        var name = lane.GetProperty("lane").GetString();
+        lane.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
+        (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeKind").GetString()).Should().Be((3, "blocked"));
+        (before.GetProperty("hostPausedUntilUtc").ValueKind, before.GetProperty("retryAfterUntilUtc").ValueKind, before.GetProperty("pauseReason").GetString())
+            .Should().Be((JsonValueKind.String, JsonValueKind.String, "Challenge"));
+        line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
+            .Contain([$"{name}.pausedUntilUtc", $"{name}.consecutiveFailures", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason"]);
+        lifted.Error.Should().Contain($"www.afisha.uz/{name}: cleared the lane's pause until")
+            .And.Contain("and 3 failure(s) in a row (last challenge blocked, kept)")
+            .And.Contain("www.afisha.uz: cleared the host's pause until")
+            .And.Contain("www.afisha.uz: cleared the host's Retry-After until")
+            .And.Contain("www.afisha.uz: pause lifted on every lane and the host; the next claim may proceed");
+        (await ScalarAsync<long>(host.Services, """
+            SELECT count(*) FROM scfd.host_lane WHERE host_key='www.afisha.uz' AND (paused_until IS NOT NULL OR consecutive_failures<>0)
+            """)).Should().Be(0);
+
+        var open = await Run(host.Services, "hosts", "--tenant", "ocharo");
+
+        open.Exit.Should().Be(0, open.Error);
+        LastLine(open.Output).GetProperty("hosts").EnumerateArray().Where(item => item.GetProperty("host").GetString() == "www.afisha.uz")
+            .Should().NotBeEmpty().And.OnlyContain(item => !item.GetProperty("paused").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Unpause_host_of_a_host_the_engine_never_planned_work_for_is_refused()
+    {
+        await using var host = await StartAsync();
+        await PipelineAsync(host.Services);
+
+        var unknown = await Run(host.Services, "unpause-host", "no-such.example");
+        log.WriteLine($"unpause-host no-such.example: exit {unknown.Exit}\n{unknown.Error}{unknown.Output}");
+
+        unknown.Exit.Should().Be(1);
+        unknown.Output.Should().BeEmpty();
+        unknown.Error.Should().Contain("pipelines unpause-host: No host 'no-such.example': the engine has planned no work for it.");
+    }
+
+    [Fact]
+    public async Task Unpause_host_with_nothing_paused_says_so_and_exits_0()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+
+        var idle = await Run(host.Services, "unpause-host", "www.afisha.uz");
+        log.WriteLine($"unpause-host www.afisha.uz (nothing paused): exit {idle.Exit}\n{idle.Error}{idle.Output}");
+
+        idle.Exit.Should().Be(0, idle.Error);
+        var line = LastLine(idle.Output);
+        line.GetProperty("wasPaused").GetBoolean().Should().BeFalse();
+        line.GetProperty("cleared").GetArrayLength().Should().Be(0);
+        line.GetProperty("before").GetProperty("lanes").GetArrayLength().Should().BeGreaterThan(0);
+        idle.Error.Should().Contain("www.afisha.uz: nothing paused on every lane or the host; nothing to lift");
+    }
+
+    [Fact]
+    public async Task Unpause_host_with_a_lane_clears_that_lane_and_the_host_keeps_the_other_lanes_pause_and_refuses_an_unknown_lane()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        var lane = await ScalarAsync<string>(host.Services, "SELECT min(lane) FROM scfd.work_item WHERE host_key='www.afisha.uz'");
+        await SqlAsync(host.Services, """
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
+            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),container_id,run_id,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1;
+            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=2 WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'
+            """);
+
+        var one = await Run(host.Services, "unpause-host", "www.afisha.uz", "--lane", lane!);
+        log.WriteLine($"unpause-host www.afisha.uz --lane {lane}: exit {one.Exit}\n{one.Error}{one.Output}");
+
+        one.Exit.Should().Be(0, one.Error);
+        var line = LastLine(one.Output);
+        (line.GetProperty("lane").GetString(), line.GetProperty("wasPaused").GetBoolean()).Should().Be((lane, true));
+        line.GetProperty("before").GetProperty("lanes").EnumerateArray().Select(item => item.GetProperty("lane").GetString()).Should().Equal(lane);
+        line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
+            .Equal($"{lane}.pausedUntilUtc", $"{lane}.consecutiveFailures", "hostPausedUntilUtc", "pauseReason");
+        one.Error.Should().Contain($"www.afisha.uz: pause lifted on lane {lane} and the host");
+        var rows = LastLine((await Run(host.Services, "hosts", "--tenant", "ocharo")).Output).GetProperty("hosts").EnumerateArray()
+            .Where(item => item.GetProperty("host").GetString() == "www.afisha.uz").ToDictionary(item => item.GetProperty("lane").GetString()!);
+        rows[lane!].GetProperty("paused").GetBoolean().Should().BeFalse();
+        (rows["process"].GetProperty("paused").GetBoolean(), rows["process"].GetProperty("consecutiveFailures").GetInt32())
+            .Should().Be((true, 2), "the lane the verb did not name keeps its pause");
+
+        var missing = await Run(host.Services, "unpause-host", "www.afisha.uz", "--lane", "no-such-lane");
+        log.WriteLine($"unpause-host www.afisha.uz --lane no-such-lane: exit {missing.Exit}\n{missing.Error}{missing.Output}");
+
+        missing.Exit.Should().Be(1);
+        missing.Error.Should().Contain("pipelines unpause-host: Host 'www.afisha.uz' has no lane 'no-such-lane'.");
     }
 
     [Fact]
@@ -1143,6 +1321,12 @@ public sealed class PipelinesVerbTests
     [InlineData("active --tenant")]
     [InlineData("hosts --runs 3")]
     [InlineData("unpause-host --host www.afisha.uz")]
+    [InlineData("unpause-host")]
+    [InlineData("unpause-host --lane capture")]
+    [InlineData("unpause-host www.afisha.uz --lane")]
+    [InlineData("unpause-host www.afisha.uz --tenant ocharo")]
+    [InlineData("unpause-host www.afisha.uz www.olx.uz")]
+    [InlineData("unpause-host www.afisha.uz --lane a --lane b")]
     public async Task Usage_is_answered_before_any_service_is_resolved(string commandLine)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();

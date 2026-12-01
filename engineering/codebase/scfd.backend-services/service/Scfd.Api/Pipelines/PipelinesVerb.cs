@@ -22,7 +22,8 @@ namespace Scfd.Api.Pipelines;
 
 /// <summary>Answers <c>pipelines</c>: sets a host's reading pace, queues, lists and cancels runs, pauses and resumes a pipeline,
 /// sets one schedule's cadence or switch, sets how many failed runs in a row turn a pipeline's collecting schedules off, and reads
-/// a pipeline's state and the host lanes' pauses from the deployed host, so a platform job does each with no operator token — the
+/// a pipeline's state and the host lanes' pauses, and lifts a host's pause, from the deployed host, so a platform job does each with
+/// no operator token — the
 /// verb forms of <c>PUT api/sources/{id}/reading</c>, <c>POST api/runs</c>, <c>POST api/runs/{id}/cancel</c>,
 /// <c>POST api/pipelines/{id}/pause</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>,
 /// <c>GET api/pipelines/{id}</c> and <c>GET api/hosts</c>.</summary>
@@ -43,9 +44,16 @@ namespace Scfd.Api.Pipelines;
 ///   - <c>pipelines hosts [--tenant &lt;slug&gt;]</c> writes nothing and lists each host lane the containers' work items use, with the
 ///     lane's pause and its host's pause and Retry-After (read from <c>host_state</c> in one read-only query):
 ///     <c>{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}</c>;
-///     <c>paused</c> is true while any of the three is in the future, except on the <c>process</c> lane, where only the lane's own
-///     pause counts: the engine's claim skips the host's pause and Retry-After for Post Content Processing, whose items all sit
-///     in that lane, so its row still prints the host fields but is not counted paused by them; stderr names each pause and why
+///     <c>paused</c> is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds
+///     work of a run kind the host's two hold: the engine's claim skips them for Post Content Processing runs only, judged by the
+///     run's kind, not the lane's name, so a lane whose work is all Post Content Processing prints the host fields but is not
+///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; stderr names each pause and why
+///   - <c>pipelines unpause-host &lt;host&gt; [--lane &lt;lane&gt;]</c> lifts a host's pause as the operator, under the scheduler
+///     lock (<see cref="ScfdEngine.UnpauseHostAsync"/>): it clears the lanes' pause and failures in a row (every lane, or the one
+///     <c>--lane</c> names) and the host's pause, Retry-After and reason; the last line is
+///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}</c>,
+///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
+///     engine has planned no work for, or a lane it lacks, is refused
 ///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt; [--tenant &lt;slug&gt;]</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
 ///     <c>sources processing</c> names it, and the last line is <c>{"sourceId","host","minDelayMs"}</c>
@@ -110,6 +118,7 @@ public static partial class PipelinesVerb
                pipelines pause|resume --pipeline <id>
                pipelines active [--tenant <slug>]
                pipelines hosts [--tenant <slug>]
+               pipelines unpause-host <host> [--lane <lane>]
                pipelines pace --source <id|family/handle> --ms <1000-60000> [--tenant <slug>]
                pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>
                    (--every <15s|15m|1h|2h30m|01:00:00> | --cron '<expr>' [--tz <zone>]) [--off|--on]
@@ -163,6 +172,7 @@ public static partial class PipelinesVerb
                 "pause" or "resume" => await PauseAsync(runs, request, error, ct),
                 "active" => await ActiveAsync(registry, scope.ServiceProvider, request, error, ct),
                 "hosts" => await HostsAsync(registry, runs, scope.ServiceProvider, request, error, ct),
+                "unpause-host" => await UnpauseHostAsync(scope.ServiceProvider.GetRequiredService<ScfdEngine>(), request, error, ct),
                 "pace" => await PaceAsync(registry, runs, request, error, ct),
                 "schedule" => await ScheduleAsync(registry, stages, request, error, ct),
                 "auto-off" => await AutoOffAsync(autoOff, request, error, ct),
@@ -277,38 +287,60 @@ public static partial class PipelinesVerb
         SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
         """;
 
-    /// <summary>Holds the lane of every Post Content Processing work item (the engine's <c>ProcessingStore.Step</c>): the claim skips
-    /// the host's pause and Retry-After for those runs, so only the lane's own pause holds it.</summary>
-    private const string ProcessLane = "process";
+    /// <summary>Tells, per host lane of the containers' work items, whether any item the claim could take belongs to a run whose kind
+    /// the host's pause and Retry-After hold: every kind but Post Content Processing, the claim's own test of <c>runs.kind</c>. Only
+    /// claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no lane.</summary>
+    private const string HostHeldLanesSql = """
+        SELECT w.host_key,w.lane,bool_or(r.kind<>'post_content_processing')
+        FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
+        WHERE w.host_key = ANY(@hosts) AND w.container_id = ANY(@containers)
+          AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
+        GROUP BY w.host_key,w.lane
+        """;
 
     /// <summary>Lists the host lanes the containers' work items use, merged across containers, with each lane's pause and its host's
-    /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two on every lane but
-    /// <see cref="ProcessLane"/>.</summary>
+    /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two for every run kind
+    /// but Post Content Processing, so a lane counts them only when it holds work of another kind (<see cref="HostHeldLanesSql"/>).</summary>
     private static async Task<object> HostsAsync(IRegistrationBroker registry, IRunBroker runs, IServiceProvider services, Request request,
         TextWriter error, CancellationToken ct)
     {
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         var lanes = new Dictionary<(string Host, string Lane), HostHealthModel>();
-        foreach (var container in await ReadContainersAsync(registry, request.Tenant, ct))
+        var containers = await ReadContainersAsync(registry, request.Tenant, ct);
+        foreach (var container in containers)
             foreach (var lane in Value(await runs.HostsAsync(container.Id, ct)))
                 lanes[(lane.HostKey, lane.Lane)] = lanes.TryGetValue((lane.HostKey, lane.Lane), out var seen)
                     ? seen with { Queued = seen.Queued + lane.Queued, Running = seen.Running + lane.Running }
                     : lane;
 
         var states = new Dictionary<string, (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)>(StringComparer.Ordinal);
+        var heldByHost = new Dictionary<(string Host, string Lane), bool>();
         if (lanes.Count > 0)
         {
             var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+            string[] hostKeys = [.. lanes.Keys.Select(key => key.Host).Distinct(StringComparer.Ordinal)];
             await using var connection = await dataSource.OpenConnectionAsync(ct);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
             await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
                 await readOnly.ExecuteNonQueryAsync(ct);
-            await using var command = new NpgsqlCommand(HostStateSql, connection, transaction);
-            command.Parameters.AddWithValue("hosts", lanes.Keys.Select(key => key.Host).Distinct(StringComparer.Ordinal).ToArray());
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                states[reader.GetString(0)] = (reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
-                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+            await using (var command = new NpgsqlCommand(HostStateSql, connection, transaction))
+            {
+                command.Parameters.AddWithValue("hosts", hostKeys);
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                    states[reader.GetString(0)] = (reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
+                        reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+            }
+
+            await using (var command = new NpgsqlCommand(HostHeldLanesSql, connection, transaction))
+            {
+                command.Parameters.AddWithValue("hosts", hostKeys);
+                command.Parameters.AddWithValue("containers", containers.Select(container => container.Id).ToArray());
+                command.Parameters.AddWithValue("now", now);
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                    heldByHost[(reader.GetString(0), reader.GetString(1))] = reader.GetBoolean(2);
+            }
         }
 
         var hosts = lanes.Values.OrderBy(lane => lane.HostKey, StringComparer.Ordinal).ThenBy(lane => lane.Lane, StringComparer.Ordinal)
@@ -321,7 +353,7 @@ public static partial class PipelinesVerb
                     host = lane.HostKey,
                     lane = lane.Lane,
                     paused = lane.PausedUntilUtc > now
-                        || (lane.Lane != ProcessLane && (state.PausedUntil > now || state.RetryAfterUntil > now)),
+                        || (Held(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
                     lastChallengeKind = lane.LastChallengeKind,
@@ -338,12 +370,14 @@ public static partial class PipelinesVerb
                     + $"{lane.consecutiveFailures} failure(s) in a row" + (lane.lastChallengeKind is { Length: > 0 } challenge ? $", last challenge {challenge}" : ""));
         foreach (var group in hosts.GroupBy(lane => lane.host))
         {
-            // The host's pause and Retry-After hold every lane but the process lane, so a host with only that lane prints neither.
-            if (group.All(lane => lane.lane == ProcessLane))
+            // The host's pause and Retry-After hold no lane whose work is all Post Content Processing, so a host with only such
+            // lanes prints neither, and a host with some names them.
+            string[] exempt = [.. group.Where(lane => !Held(lane.host, lane.lane)).Select(lane => lane.lane)];
+            if (exempt.Length == group.Count())
                 continue;
 
             var host = group.First();
-            string held = group.Any(lane => lane.lane == ProcessLane) ? $", every lane but {ProcessLane}" : "";
+            string held = exempt.Length > 0 ? $", every lane but {string.Join(", ", exempt)}" : "";
             if (host.hostPausedUntilUtc is { } until && until > now)
                 await error.WriteLineAsync($"{host.host} paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's pause"
                     + (host.pauseReason is { Length: > 0 } reason ? $" ({reason})" : "") + held);
@@ -354,6 +388,80 @@ public static partial class PipelinesVerb
             + (request.Tenant is null ? "" : $" for tenant {request.Tenant}"));
 
         return new { tenant = request.Tenant, hosts };
+
+        // A lane the read found no item for is held, as the claim holds any kind but Post Content Processing.
+        bool Held(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
+    }
+
+    /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>, prints the values it held and names what it
+    /// cleared; a host with no pause in force says so and still exits 0.</summary>
+    private static async Task<object> UnpauseHostAsync(ScfdEngine engine, Request request, TextWriter error, CancellationToken ct)
+    {
+        var before = Value(await engine.UnpauseHostAsync(request.Host!, request.Lane, ct));
+        var now = before.AtUtc;
+        string scope = before.Lane is null ? "every lane" : $"lane {before.Lane}";
+        var cleared = new List<string>();
+        foreach (var lane in before.Lanes)
+        {
+            var parts = new List<string>();
+            if (lane.PausedUntilUtc is { } until)
+            {
+                cleared.Add($"{lane.Lane}.pausedUntilUtc");
+                parts.Add($"the lane's pause until {Utc(until)}{(until > now ? "" : " (already over)")}");
+            }
+            if (lane.ConsecutiveFailures != 0)
+            {
+                cleared.Add($"{lane.Lane}.consecutiveFailures");
+                parts.Add($"{lane.ConsecutiveFailures} failure(s) in a row");
+            }
+            if (parts.Count > 0)
+                await error.WriteLineAsync($"{before.HostKey}/{lane.Lane}: cleared {string.Join(" and ", parts)}"
+                    + (lane.LastChallengeKind is { Length: > 0 } challenge ? $" (last challenge {challenge}, kept)" : ""));
+        }
+
+        if (before.HostPausedUntilUtc is { } paused)
+        {
+            cleared.Add("hostPausedUntilUtc");
+            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause until {Utc(paused)}{(paused > now ? "" : " (already over)")}");
+        }
+        if (before.RetryAfterUntilUtc is { } retry)
+        {
+            cleared.Add("retryAfterUntilUtc");
+            await error.WriteLineAsync($"{before.HostKey}: cleared the host's Retry-After until {Utc(retry)}{(retry > now ? "" : " (already over)")}");
+        }
+        if (before.PauseReason is { } reason)
+        {
+            cleared.Add("pauseReason");
+            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause reason ({reason})");
+        }
+
+        await error.WriteLineAsync(before.WasPaused
+            ? $"{before.HostKey}: pause lifted on {scope} and the host; the next claim may proceed"
+            : $"{before.HostKey}: nothing paused on {scope} or the host; nothing to lift"
+              + (cleared.Count > 0 ? $" (cleared {cleared.Count} stale value(s))" : ""));
+
+        return new
+        {
+            host = before.HostKey,
+            lane = before.Lane,
+            wasPaused = before.WasPaused,
+            before = new
+            {
+                lanes = before.Lanes.Select(lane => new
+                {
+                    lane = lane.Lane,
+                    pausedUntilUtc = lane.PausedUntilUtc,
+                    consecutiveFailures = lane.ConsecutiveFailures,
+                    lastChallengeKind = lane.LastChallengeKind,
+                }).ToArray(),
+                hostPausedUntilUtc = before.HostPausedUntilUtc,
+                retryAfterUntilUtc = before.RetryAfterUntilUtc,
+                pauseReason = before.PauseReason,
+            },
+            cleared,
+        };
+
+        static string Utc(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture);
     }
 
     private static async Task<object> PaceAsync(IRegistrationBroker registry, IRunBroker runs, Request request, TextWriter error,
@@ -691,12 +799,24 @@ public static partial class PipelinesVerb
     {
         request = new();
 
-        if (arguments is not ["run" or "cancel" or "pause" or "resume" or "active" or "hosts" or "pace" or "schedule" or "auto-off" or "show", ..])
+        if (arguments is not ["run" or "cancel" or "pause" or "resume" or "active" or "hosts" or "unpause-host" or "pace" or "schedule"
+            or "auto-off" or "show", ..])
             return false;
 
         request.Command = arguments[0];
+        var first = 1;
+        // unpause-host names its host first, as a bare word.
+        if (request.Command == "unpause-host")
+        {
+            if (arguments.Count < 2 || arguments[1].StartsWith('-') || string.IsNullOrWhiteSpace(arguments[1]))
+                return false;
+
+            request.Host = arguments[1].Trim();
+            first = 2;
+        }
+
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var index = 1; index < arguments.Count; index++)
+        for (var index = first; index < arguments.Count; index++)
         {
             string name = arguments[index];
 
@@ -739,6 +859,9 @@ public static partial class PipelinesVerb
                 case "--tenant":
                     request.Tenant = next;
                     break;
+                case "--lane":
+                    request.Lane = next.Trim();
+                    break;
                 case "--ms" when int.TryParse(next, NumberStyles.None, CultureInfo.InvariantCulture, out var ms):
                     request.Ms = ms;
                     break;
@@ -778,6 +901,7 @@ public static partial class PipelinesVerb
             "cancel" => seen.IsSubsetOf(["--run"]) && request.RunId is not null,
             "pause" or "resume" => seen.IsSubsetOf(["--pipeline"]) && request.Pipeline is not null,
             "active" or "hosts" => seen.IsSubsetOf(["--tenant"]),
+            "unpause-host" => seen.IsSubsetOf(["--lane"]) && request.Host is not null,
             "pace" => seen.IsSubsetOf(["--source", "--ms", "--tenant"]) && request.Source is not null && request.Ms is not null,
             "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
                 && request.Pipeline is not null && request.Kind is not null
@@ -863,6 +987,8 @@ public static partial class PipelinesVerb
         internal WorkKind? Kind { get; set; }
         internal string? Source { get; set; }
         internal string? Tenant { get; set; }
+        internal string? Host { get; set; }
+        internal string? Lane { get; set; }
         internal int? Ms { get; set; }
         internal TimeSpan? Every { get; set; }
         internal bool Off { get; set; }

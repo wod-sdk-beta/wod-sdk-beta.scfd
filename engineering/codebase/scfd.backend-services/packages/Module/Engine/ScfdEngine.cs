@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
@@ -894,6 +895,82 @@ public sealed class ScfdEngine(
             UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_kind=NULL,updated_at=@now
             WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_kind IS NOT NULL)
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
+    }
+
+    /// <summary>Lifts one host's pause as the operator, the one write that lowers what <see cref="BackoffAsync"/> raises: it clears
+    /// <c>host_lane.paused_until</c> and <c>consecutive_failures</c> on every lane of the host, or on the one <paramref name="lane"/>
+    /// names, and the host's <c>host_state</c> pause (<c>paused_until</c>, <c>retry_after_until</c>, <c>pause_reason</c>), and
+    /// returns the values they held.</summary>
+    /// <remarks>It takes the host's fetch lock, then the scheduler lock, so a fetch on the host in flight cannot save its stale
+    /// pause back over the cleared one, and a long fetch (a pacing delay under the lease) delays only this call, never the
+    /// scheduler's ticks. A lane's <c>last_challenge_kind</c> stays as the record of the refusal, and the
+    /// host's own failure count stays; the next refusal on a cleared lane backs off from the first step. A host with no pause
+    /// still has any stale value cleared, and the result tells the two apart (<see cref="HostUnpause.WasPaused"/>).</remarks>
+    /// <param name="hostKey">The host, as <c>pipelines hosts</c> prints it.</param>
+    /// <param name="lane">The one lane to clear, or null for every lane of the host.</param>
+    /// <param name="ct">The token that cancels the call.</param>
+    /// <returns>The values before the write, or NotFound for a host the engine has planned no work for, or a lane the host lacks.</returns>
+    public async Task<Result<HostUnpause>> UnpauseHostAsync(string hostKey, string? lane = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
+
+        DateTimeOffset now = clock.GetUtcNow();
+        await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
+        // The host's fetch lock (PostgresHostFetchStore's key) comes first, so the wait for a fetch in flight holds no scheduler
+        // lock; the scheduler's gate second. No code holding the fetch lease takes the scheduler lock, so this order cannot
+        // deadlock, and the scheduler is held only for the short reads and writes below.
+        await EngineSql.ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(239017, hashtext(@host))", ct, ("host", hostKey));
+        await EngineSql.ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", ct);
+
+        (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)? host = null;
+        await using (NpgsqlCommand read = EngineSql.Command(connection, transaction,
+            "SELECT paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key=@host FOR UPDATE", ("host", hostKey)))
+        await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
+        {
+            if (await reader.ReadAsync(ct))
+                host = (reader.IsDBNull(0) ? null : reader.GetFieldValue<DateTimeOffset>(0),
+                    reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+        }
+
+        var lanes = new List<HostLaneUnpause>();
+        await using (NpgsqlCommand read = EngineSql.Command(connection, transaction,
+            """
+            SELECT lane,paused_until,consecutive_failures,last_challenge_kind FROM scfd.host_lane
+            WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) ORDER BY lane FOR UPDATE
+            """, ("host", hostKey), ("lane", lane)))
+        await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+                lanes.Add(new(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt32(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+
+        if (host is null && lanes.Count == 0 && (lane is null || !await HasLanesAsync(connection, transaction, hostKey, ct)))
+            return Result<HostUnpause>.Fail(AppErrorFactory.NotFound($"No host '{hostKey}': the engine has planned no work for it."));
+        if (lane is not null && lanes.Count == 0)
+            return Result<HostUnpause>.Fail(AppErrorFactory.NotFound($"Host '{hostKey}' has no lane '{lane}'."));
+
+        await EngineSql.ExecuteAsync(connection, transaction,
+            """
+            UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0,updated_at=@now
+            WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) AND (paused_until IS NOT NULL OR consecutive_failures<>0);
+            UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=NULL,pause_reason=NULL,updated_at=@now
+            WHERE host_key=@host AND (paused_until IS NOT NULL OR retry_after_until IS NOT NULL OR pause_reason IS NOT NULL)
+            """, ct, ("host", hostKey), ("lane", lane), ("now", now));
+        await transaction.CommitAsync(ct);
+        logger.LogWarning("The operator lifted host {HostKey}'s pause on {Lanes}", hostKey, lane is null ? "every lane" : $"lane {lane}");
+
+        return Result<HostUnpause>.Ok(new HostUnpause(hostKey, lane, now, lanes, host?.PausedUntil, host?.RetryAfterUntil, host?.Reason));
+    }
+
+    private static async Task<bool> HasLanesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey,
+        CancellationToken ct)
+    {
+        await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
+            "SELECT EXISTS(SELECT 1 FROM scfd.host_lane WHERE host_key=@host)", ("host", hostKey));
+
+        return await command.ExecuteScalarAsync(ct) is true;
     }
 
     private static bool IsRefusal(FetchOutcome outcome)
