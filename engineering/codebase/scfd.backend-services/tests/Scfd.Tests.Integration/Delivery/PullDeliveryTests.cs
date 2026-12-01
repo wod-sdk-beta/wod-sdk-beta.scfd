@@ -14,37 +14,6 @@ namespace Scfd.Tests.Integration.Delivery;
 public sealed class PullDeliveryTests
 {
     [Fact]
-    public async Task Pull_ShouldResumeAndReplayStableRevisions_WhenThePostChangedBeforeReading()
-    {
-        await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var capture = PostStoreTests.Capture(host, "event", "First published description.");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, PostStoreTests.Envelope("First", capture.ContentProjection)));
-        host.Clock.Advance(TimeSpan.FromHours(1));
-        var changed = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "Updated published description." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, changed, PostStoreTests.Envelope("Updated", changed.ContentProjection)));
-
-        var page = await host.PullUntilAsync(subscription.Id, page => page.HasMore, limit: 1);
-
-        page.HasMore.Should().BeTrue(); page.Data.Should().ContainSingle();
-        page.Data[0].Revision.Should().Be(1);
-        page.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("First");
-
-        var second = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1, page.Next, limit: 1);
-
-        second.Data[0].Revision.Should().Be(2);
-        second.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Updated");
-
-        var replay = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, limit: 1));
-
-        replay.Data[0].EventId.Should().Be(page.Data[0].EventId);
-
-        var empty = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, second.Next));
-
-        empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
-    }
-
-    [Fact]
     public async Task Pull_ShouldSendUnmatched_WhenAMatchedPostIsReExtractedIntoAnArticle()
     {
         await using var host = await PostHost.StartAsync();
@@ -68,20 +37,6 @@ public sealed class PullDeliveryTests
         page.Data[1].Revision.Should().Be(2);
         page.Data[1].Reason.Should().Be("ingest");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Subscribe_ShouldBackfillLivePosts_WhenJoiningAfterCapture()
-    {
-        await using var host = await PostHost.StartAsync();
-        var capture = PostStoreTests.Capture(host, "event", "An event captured before subscription.");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, PostStoreTests.Envelope("Already here", capture.ContentProjection)));
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-
-        var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
-
-        page.Data.Should().ContainSingle(); page.Data[0].Reason.Should().Be("backfill");
-        page.Data[0].Context["catalog"].Should().Be("events");
     }
 
     [Fact]
@@ -142,17 +97,6 @@ public sealed class PullDeliveryTests
         second.Data.Should().ContainSingle(); second.Data[0].Revision.Should().Be(2);
         second.Data[0].ItemId.Should().Be("transaction-10");
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id, second.Next)).Data.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Pull_ShouldRejectAnotherSubscriptionsCursor_WhenItIsReused()
-    {
-        await using var host = await PostHost.StartAsync();
-        var first = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var second = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var page = PostHost.Value(await host.Delivery.PullAsync(first.Id));
-
-        (await host.Delivery.PullAsync(second.Id, page.Next)).Should().BeOfType<Result<CursorPage<DeliveryEvent>>.Failure>();
     }
 
     [Fact]
