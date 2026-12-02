@@ -6,7 +6,6 @@ using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
@@ -19,7 +18,7 @@ namespace Scfd.Tests.Integration.Subjects;
 
 /// <summary>The subject reads (step D) over PostgreSQL on subjects resolution made from scripted extraction rows: an
 /// event's years and every source's posts per year, the calendar with its predicted run, the change feed every change
-/// appends to and its replaying cursor, and isolation between containers.</summary>
+/// appends to and its replaying cursor.</summary>
 public sealed class SubjectReadTests
 {
     private const string Tfw = "Tashkent Fashion Week";
@@ -35,7 +34,7 @@ public sealed class SubjectReadTests
         var (third, _) = await host.EventAsync("tfw-2026", Event(Tfw, "Tashkent Fashion Week 2026", [Run("2026-10-19", "2026-10-24")]));
         var subjectId = created.SubjectId!.Value;
 
-        var hit = (await host.Reads().SearchAsync(host.ContainerId, "Неделя моды Ташкент", SubjectTypes.Event, "style-fashion")).ValueOrThrow()
+        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", SubjectTypes.Event, "style-fashion")).ValueOrThrow()
             .Should().ContainSingle().Which;
 
         hit.Id.Should().Be(subjectId);
@@ -44,16 +43,16 @@ public sealed class SubjectReadTests
             .Should().Equal((2025, 1L, false, 1L), (2026, 1L, false, 2L), (2027, 0L, true, 0L));
         (hit.Posts, hit.Sources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
 
-        var year = (await host.Reads().ListPostsAsync(host.ContainerId, subjectId, 2026)).ValueOrThrow();
+        var year = (await host.Reads().ListPostsAsync(subjectId, 2026)).ValueOrThrow();
 
         year.Data.Select(post => post.PostId).Should().BeEquivalentTo([second, third]);
         year.Data.Select(post => post.Source).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
         year.Data.Should().OnlyContain(post => post.Year == 2026 && post.Role == SubjectRoles.Announcement && post.OccurrenceId != null);
         year.Data.Select(post => post.Link).Should().BeEquivalentTo(["https://moda.uz/nedelya", "https://mstar.uz/tfw-2026"]);
         year.Data.Select(post => post.Title).Should().BeEquivalentTo(["nedelya", "tfw-2026"], "titles only, never the text");
-        (await host.Reads().ListPostsAsync(host.ContainerId, subjectId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
+        (await host.Reads().ListPostsAsync(subjectId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
 
-        var timeline = (await host.Reads().GetAsync(host.ContainerId, subjectId)).ValueOrThrow();
+        var timeline = (await host.Reads().GetAsync(subjectId)).ValueOrThrow();
 
         timeline.Years.Select(item => (item.Year, item.Posts, item.Occurrences.Count)).Should().Equal((2025, 1L, 1), (2026, 2L, 1), (2027, 0L, 1));
         timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { Predicted = true, Certainty = "estimated", Starts = new DateOnly(2027, 10, 19) });
@@ -68,8 +67,8 @@ public sealed class SubjectReadTests
         await host.EventAsync("tfw-2026", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]));
         await host.EventAsync("fair", Event("Samarkand Craft Fair", null, [Run("2026-05-10", "2026-05-12")], city: "Samarkand"));
 
-        var year = (await host.Reads().CalendarAsync(host.ContainerId, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).ValueOrThrow();
-        var next = (await host.Reads().CalendarAsync(host.ContainerId, new DateOnly(2027, 6, 1), new DateOnly(2028, 5, 31))).ValueOrThrow();
+        var year = (await host.Reads().CalendarAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).ValueOrThrow();
+        var next = (await host.Reads().CalendarAsync(new DateOnly(2027, 6, 1), new DateOnly(2028, 5, 31))).ValueOrThrow();
 
         year.Select(entry => (entry.Name, entry.Occurrence.Starts, entry.Occurrence.Predicted, entry.Posts))
             .Should().Equal(("Samarkand Craft Fair", new DateOnly(2026, 5, 10), false, 1L), (Tfw, new DateOnly(2026, 10, 19), false, 1L));
@@ -96,7 +95,7 @@ public sealed class SubjectReadTests
             SubjectEventTypes.OccurrenceAdded, SubjectEventTypes.OccurrencePredicted, SubjectEventTypes.SubjectChanged,
             SubjectEventTypes.OccurrenceConfirmed, SubjectEventTypes.OccurrencePredicted,
             SubjectEventTypes.OccurrenceChanged);
-        all.Data.Should().OnlyContain(change => change.SubjectId == subjectId && change.ContainerId == host.ContainerId);
+        all.Data.Should().OnlyContain(change => change.SubjectId == subjectId);
         all.Data.Skip(8).Select(change => change.Type).Should().BeSubsetOf(
             [SubjectEventTypes.OccurrencePredicted, SubjectEventTypes.OccurrenceRemoved, SubjectEventTypes.SubjectChanged], "the postponement moves the prediction");
         all.Data[2].PostId.Should().Be(second);
@@ -115,19 +114,19 @@ public sealed class SubjectReadTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE payload::text LIKE '%evidence%' OR payload::text LIKE '%Kirish%'"))
             .Should().Be(0, "events carry no post text");
 
-        var pages = new List<CursorPage<SubjectEvent>> { (await host.Reads().PullEventsAsync(host.ContainerId, limit: 3)).ValueOrThrow() };
+        var pages = new List<CursorPage<SubjectEvent>> { (await host.Reads().PullEventsAsync(limit: 3)).ValueOrThrow() };
         while (pages[^1].HasMore)
-            pages.Add((await host.Reads().PullEventsAsync(host.ContainerId, pages[^1].Next, 3)).ValueOrThrow());
+            pages.Add((await host.Reads().PullEventsAsync(pages[^1].Next, 3)).ValueOrThrow());
         pages.SelectMany(page => page.Data).Select(change => change.EventId).Should().Equal(all.Data.Select(change => change.EventId));
 
-        var replay = (await host.Reads().PullEventsAsync(host.ContainerId, pages[0].Next, 3)).ValueOrThrow();
+        var replay = (await host.Reads().PullEventsAsync(pages[0].Next, 3)).ValueOrThrow();
 
         replay.Data.Select(change => change.EventId).Should().Equal(pages[1].Data.Select(change => change.EventId));
 
-        var end = (await host.Reads().PullEventsAsync(host.ContainerId, pages[^1].Next)).ValueOrThrow();
+        var end = (await host.Reads().PullEventsAsync(pages[^1].Next)).ValueOrThrow();
 
         (end.Data.Count, end.Next, end.HasMore).Should().Be((0, pages[^1].Next, false));
-        (await host.Reads().PullEventsAsync(host.ContainerId, "AAAA")).Should().BeOfType<Result<CursorPage<SubjectEvent>>.Failure>()
+        (await host.Reads().PullEventsAsync("AAAA")).Should().BeOfType<Result<CursorPage<SubjectEvent>>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -176,77 +175,22 @@ public sealed class SubjectReadTests
         listings.Select(change => (change.Type, change.SubjectId, change.Status)).Should().Equal(
             (SubjectEventTypes.SubjectCreated, listing, "active"), (SubjectEventTypes.SubjectChanged, listing, "sold"));
         listings[1].Changes.Should().Equal("status");
-        (await host.Reads().PullEventsAsync(host.ContainerId, domain: "real-estate")).ValueOrThrow().Data.Should().HaveCount(2);
-        (await host.Reads().PullEventsAsync(host.ContainerId, domain: "style-fashion/womens-fashion")).ValueOrThrow().Data
+        (await host.Reads().PullEventsAsync(domain: "real-estate")).ValueOrThrow().Data.Should().HaveCount(2);
+        (await host.Reads().PullEventsAsync(domain: "style-fashion/womens-fashion")).ValueOrThrow().Data
             .Should().OnlyContain(change => change.SubjectType == SubjectTypes.Event);
     }
 
-    [Fact]
-    public async Task Reads_ShouldKeepEachContainersSubjects_AndFeedToItself()
-    {
-        await using var host = await StartAsync();
-        var (_, pooled) = await host.EventAsync("tfw-pool", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]));
-        var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "own", Name = "Own" }));
-        var own = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).Id;
-        var ownSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
-        {
-            ContainerId = own, Family = SourceFamily.Site, Handle = "own.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
-        })).Id;
-        var ownPost = await PrivatePostAsync(host, own, ownSource, "tfw-own");
-        await host.ExtractAsync(ownPost, "extract-event", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]), "style-fashion");
-        var mine = (await host.Subjects().ResolveAsync(ownPost)).ValueOrThrow().Outcomes.Single();
-
-        mine.Outcome.Should().Be("created", "a subject of another container is no candidate");
-        Guid pool = host.ContainerId, poolSubject = pooled.SubjectId!.Value, ownSubject = mine.SubjectId!.Value;
-
-        (await host.Reads().SearchAsync(pool, Tfw)).ValueOrThrow().Select(hit => hit.Id).Should().Equal(poolSubject);
-        (await host.Reads().SearchAsync(own, Tfw)).ValueOrThrow().Select(hit => hit.Id).Should().Equal(ownSubject);
-        (await host.Reads().GetAsync(pool, ownSubject)).Should().BeOfType<Result<SubjectTimelineModel>.Failure>()
-            .Which.Error.Type.Should().Be(AppErrorType.NotFound);
-        (await host.Reads().ListPostsAsync(own, poolSubject)).Should().BeOfType<Result<CursorPage<SubjectPostModel>>.Failure>()
-            .Which.Error.Type.Should().Be(AppErrorType.NotFound);
-        (await host.Reads().CalendarAsync(own, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).ValueOrThrow()
-            .Select(entry => entry.SubjectId).Should().Equal(ownSubject);
-        (await PollAsync(host, page => page.Data.Count >= 2, container: own)).Data.Should().OnlyContain(change => change.SubjectId == ownSubject);
-        (await PollAsync(host, page => page.Data.Count >= 2)).Data.Should().OnlyContain(change => change.SubjectId == poolSubject);
-
-        var ownCursor = (await host.Reads().PullEventsAsync(own)).ValueOrThrow().Next;
-
-        (await host.Reads().PullEventsAsync(pool, ownCursor)).Should().BeOfType<Result<CursorPage<SubjectEvent>>.Failure>()
-            .Which.Error.Type.Should().Be(AppErrorType.Validation);
-        (await host.Reads().SearchAsync(Guid.NewGuid(), Tfw)).Should().BeOfType<Result<IReadOnlyList<SubjectSummaryModel>>.Failure>()
-            .Which.Error.Type.Should().Be(AppErrorType.NotFound);
-    }
-
-    private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, string? subjectType = null,
-        Guid? container = null)
+    private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, string? subjectType = null)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = (await host.Reads().PullEventsAsync(container ?? host.ContainerId, limit: 500, subjectType: subjectType)).ValueOrThrow();
+            var page = (await host.Reads().PullEventsAsync(limit: 500, subjectType: subjectType)).ValueOrThrow();
 
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(10))
                 return page;
 
             await Task.Delay(50);
         }
-    }
-
-    private static async Task<Guid> PrivatePostAsync(TagsHost host, Guid container, Guid source, string key)
-    {
-        string url = $"https://own.example/{key}";
-        var capture = new Capture
-        {
-            ExternalKey = key, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(key),
-            ContentProjection = key, HttpStatus = 200, ContentType = "text/html",
-        };
-        var envelope = new PostEnvelope
-        {
-            Kind = PostKind.Event, Title = key, Text = key, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        };
-
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(container, source, null, capture, envelope)).Post.Id;
     }
 }

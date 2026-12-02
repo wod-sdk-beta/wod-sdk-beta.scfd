@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -24,7 +23,7 @@ namespace Scfd.Tests.E2E;
 public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
 {
     [Fact]
-    public async Task Processing_ShouldRequirePostReadScopeAndTheOwningContainer()
+    public async Task Processing_ShouldRequirePostReadScope()
     {
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var own = await LaneAsync(scope.ServiceProvider);
@@ -39,12 +38,11 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         using var reader = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "posts:read"));
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
 
-        var ownPath = Path(own.ContainerId, ownCapture.Post.Id);
-        var foreignPath = Path(other.ContainerId, otherCapture.Post.Id);
+        var ownPath = Path(ownCapture.Post.Id);
+        var foreignPath = Path(otherCapture.Post.Id);
         await ExpectAsync(anonymous, ownPath, HttpStatusCode.Unauthorized);
         await ExpectAsync(narrow, ownPath, HttpStatusCode.Forbidden);
-        await ExpectAsync(reader, foreignPath, HttpStatusCode.NotFound);
-        await ExpectAsync(reader, Path(own.ContainerId, otherCapture.Post.Id), HttpStatusCode.NotFound);
+        await ExpectAsync(reader, foreignPath, HttpStatusCode.OK);
 
         var result = (await ResultsAsync(reader, ownPath)).Single();
 
@@ -54,44 +52,12 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Processing_ShouldHideResultEvidenceFromNonShareablePoolSources()
-    {
-        await using var scope = fixture.Host.Services.CreateAsyncScope();
-        var readerLane = await LaneAsync(scope.ServiceProvider);
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var containers = (await registry.ListContainersAsync(null)).ValueOrThrow();
-        var pool = containers.SingleOrDefault(container => container.Kind == ContainerKind.Pool)
-            ?? (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).ValueOrThrow();
-        var shared = await SourceLaneAsync(registry, readerLane.TenantId, pool.Id, poolShareable: true);
-        var restricted = await SourceLaneAsync(registry, readerLane.TenantId, pool.Id, poolShareable: false);
-        var origin = $"urn:listing:{Guid.NewGuid():N}";
-        var at = DateTimeOffset.UtcNow;
-        var sharedCapture = await CaptureAsync(scope.ServiceProvider, shared, at, "Shared evidence source", origin);
-        var restrictedCapture = await CaptureAsync(scope.ServiceProvider, restricted, at, "Restricted evidence source", origin);
-
-        restrictedCapture.Post.Id.Should().Be(sharedCapture.Post.Id);
-
-        await SeedResultAsync(shared, sharedCapture, at, at.AddSeconds(1), "shared evidence");
-        await SeedResultAsync(restricted, restrictedCapture, at, at.AddSeconds(2), "restricted evidence");
-        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        using var reader = fixture.CreateClient(await KeyAsync(admin, readerLane.TenantId, "posts:read"));
-        var path = Path(pool.Id, sharedCapture.Post.Id);
-
-        var permitted = (await ResultsAsync(reader, path)).Single();
-
-        permitted.GetProperty("sourceId").GetGuid().Should().Be(shared.SourceId);
-        permitted.GetProperty("output").GetProperty("evidence").GetString().Should().Be("shared evidence");
-        (await ResultsAsync(admin, path)).Select(result => result.GetProperty("sourceId").GetGuid())
-            .Should().Equal(restricted.SourceId, shared.SourceId);
-    }
-
-    [Fact]
     public async Task Processing_ShouldFilterTheSourceBeforeLimitingMergedPostResults()
     {
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var first = await LaneAsync(scope.ServiceProvider);
-        var second = await SourceLaneAsync(registry, first.TenantId, first.ContainerId, poolShareable: true);
+        var second = await SourceLaneAsync(registry, first.TenantId, poolShareable: true);
         var origin = $"urn:listing:{Guid.NewGuid():N}";
         var at = DateTimeOffset.UtcNow;
         var firstCapture = await CaptureAsync(scope.ServiceProvider, first, at, "First source", origin);
@@ -102,7 +68,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var firstRun = await SeedResultAsync(first, firstCapture, at, at.AddSeconds(1), "first evidence");
         var secondRun = await SeedResultAsync(second, secondCapture, at, at.AddSeconds(2), "second evidence");
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var path = Path(first.ContainerId, firstCapture.Post.Id) + "&limit=1";
+        var path = Path(firstCapture.Post.Id) + "&limit=1";
 
         (await ResultsAsync(admin, path)).Single().GetProperty("runId").GetGuid().Should().Be(secondRun);
         (await ResultsAsync(admin, path + $"&sourceId={first.SourceId}")).Single()
@@ -125,7 +91,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var currentRun = await SeedResultAsync(lane, current, at.AddMinutes(1), at.AddMinutes(2), "current evidence");
         var pendingRun = await SeedResultAsync(lane, current, at.AddMinutes(3), null, null, "rental-terms@next");
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var path = Path(lane.ContainerId, current.Post.Id);
+        var path = Path(current.Post.Id);
 
         var results = await ResultsAsync(admin, path);
 
@@ -153,7 +119,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var capture = await CaptureAsync(scope.ServiceProvider, lane, at, "Listing to purge");
         await SeedResultAsync(lane, capture, at, at.AddSeconds(1), "retained evidence");
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var path = Path(lane.ContainerId, capture.Post.Id);
+        var path = Path(capture.Post.Id);
         (await ResultsAsync(admin, path)).Should().ContainSingle();
 
         // Set the tombstone while leaving a stale result in place to exercise the read boundary.
@@ -171,22 +137,20 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = "processing-" + Guid.NewGuid().ToString("N")[..12];
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Processing fixture" })).ValueOrThrow();
-        var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).ValueOrThrow();
-
-        return await SourceLaneAsync(registry, tenant.Id, container.Id, poolShareable: true);
+        return await SourceLaneAsync(registry, tenant.Id, poolShareable: true);
     }
 
-    private static async Task<Lane> SourceLaneAsync(IRegistrationBroker registry, Guid tenantId, Guid containerId, bool poolShareable)
+    private static async Task<Lane> SourceLaneAsync(IRegistrationBroker registry, Guid tenantId, bool poolShareable)
     {
         var host = $"processing-{Guid.NewGuid():N}.example";
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = containerId, Family = SourceFamily.Site, Handle = host, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = host, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
         })).ValueOrThrow();
-        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = containerId, SourceId = source.Id })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
 
-        return new(tenantId, containerId, source.Id, pipeline.Id, host);
+        return new(tenantId, source.Id, pipeline.Id, host);
     }
 
     private static async Task<CaptureSaveResult> CaptureAsync(IServiceProvider services, Lane lane, DateTimeOffset at, string text,
@@ -204,7 +168,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         };
         var posts = services.GetRequiredService<IPostBroker>();
 
-        return (await posts.SaveCaptureAsync(lane.ContainerId, lane.SourceId, null, capture, envelope)).ValueOrThrow();
+        return (await posts.SaveCaptureAsync(lane.SourceId, null, capture, envelope)).ValueOrThrow();
     }
 
     private async Task<Guid> SeedResultAsync(Lane lane, CaptureSaveResult capture, DateTimeOffset queuedAt,
@@ -213,16 +177,15 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         await using var connection = await OpenDatabaseAsync();
         await using var seed = new NpgsqlCommand("""
             WITH run AS (
-                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
-                VALUES(@run,@container,@pipeline,'post_content_processing','manual',@queued,@queued,@status)
+                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+                VALUES(@run,@pipeline,'post_content_processing','manual',@queued,@queued,@status)
                 RETURNING id
             )
-            INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at,processed_at,result)
-            SELECT @capture,@processor,@container,@link,id,@queued,@processed,@output FROM run
+            INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at,processed_at,result)
+            SELECT @capture,@processor,@link,id,@queued,@processed,@output FROM run
             """, connection);
         var runId = Guid.NewGuid();
         seed.Parameters.AddWithValue("run", runId);
-        seed.Parameters.AddWithValue("container", lane.ContainerId);
         seed.Parameters.AddWithValue("pipeline", lane.PipelineId);
         seed.Parameters.AddWithValue("capture", capture.CaptureId!.Value);
         seed.Parameters.AddWithValue("link", capture.LinkId);
@@ -246,7 +209,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         return connection;
     }
 
-    private static string Path(Guid containerId, Guid postId) => $"/api/posts/{postId}/processing?containerId={containerId}";
+    private static string Path(Guid postId) => $"/api/posts/{postId}/processing?";
 
     private static async Task<string> KeyAsync(HttpClient admin, Guid tenantId, string scope)
     {
@@ -279,5 +242,5 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed record Lane(Guid TenantId, Guid ContainerId, Guid SourceId, Guid PipelineId, string Host);
+    private sealed record Lane(Guid TenantId, Guid SourceId, Guid PipelineId, string Host);
 }

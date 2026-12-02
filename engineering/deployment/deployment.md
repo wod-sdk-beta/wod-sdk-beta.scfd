@@ -82,8 +82,7 @@ consumer. Clients request a token with that URI as `resource` and send it as `Au
 
 Replace the sample tenant ID with an active SCFD tenant; for Ocharo's subscriptions it is the `tenantId` that
 `ocharo setup` prints. The operator gets only the administration scopes it uses. Each registry scope `{noun}:{verb}`
-is registered in Identity as `harvest.{noun}-{verb}`: `harvest.tenants-manage`, `harvest.containers-manage`,
-`harvest.sources-manage`, `harvest.pipelines-read`, `harvest.pipelines-run`, `harvest.pipelines-manage`,
+is registered in Identity as `harvest.{noun}-{verb}`: `harvest.tenants-manage`, `harvest.sources-manage`, `harvest.pipelines-read`, `harvest.pipelines-run`, `harvest.pipelines-manage`,
 `harvest.subscriptions-manage`, `harvest.events-read`, `harvest.links-submit`, `harvest.entries-write` and
 `harvest.posts-read`. The grant mapping keeps the registry names. SCFD intersects the token's scopes with the grant's
 and applies tenant ownership at each endpoint. Consumer credentials belong in each consumer's backend vault. SCFD
@@ -146,7 +145,7 @@ database, API audience and operator credentials.
   `subscriptions:manage` and `events:read`; `filterKey: "tag:<tag>"` filters a subscription. Confirm bounded
   runs before enabling a pool's schedules.
 - Sourcing is for internal use only, and every item credits its source by the external link (events-integration #50).
-  Afisha stays in Ocharo's private container with pool sharing off, and a `public` target denies `afisha.uz` and
+  A `public` target denies `afisha.uz` and
   `www.afisha.uz` in its host policy.
 
 ## Provisioning Ocharo on a target
@@ -154,7 +153,7 @@ database, API audience and operator credentials.
 `dotnet Scfd.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
-- It creates or reuses tenant `ocharo`, the private container `ocharo-events`, one pipeline per reader channel of each
+- It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
   selected publisher and one `wow2.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
   `catalog=ocharo-fashion`). Repeating the verb keeps every existing row.
 - Afisha's adapter registers Russian Fashion, Exhibitions and Concerts when the source is created. Host
@@ -173,17 +172,17 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   (`ai-operations.md` § Setting the mode from the host).
 - `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wow2.event.v1`, context
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
-  topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the container
+  topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the instance
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
   `sources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
-  to the container's source group of that name and adds `sourceGroup` and `sourceName` to that ref's context, where
+  to the source group of that name and adds `sourceGroup` and `sourceName` to that ref's context, where
   the payload `context` carries them. Name the publishers Ocharo should see
   (`ocharo setup --group afisha --group anons --group caex --group uzexpocentre --selector`; CAEx's calendar is a
   selected channel the default setup lacks, and Hunarmand stays out while it is paused, so leave its group out); a
-  container with no registry publisher refuses with `No registry publisher is provisioned in the Ocharo container; run
+  instance with no registry publisher refuses with `No registry publisher is provisioned in the Ocharo instance; run
   setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
-  needs its group first, and a missing one refuses with `Group {id} is not provisioned in the Ocharo container; run
+  needs its group first, and a missing one refuses with `Group {id} is not provisioned in the Ocharo instance; run
   setup with --group {id}.`. Repeating the verb keeps the subscription as it is, a client's edits included;
   `--selector-reset` (only with `--selector`) puts the file's selector back as a selector change by `ocharo setup`, and
   a file equal to the stored selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being
@@ -191,12 +190,12 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - `--run` queues one bounded capture run per pipeline for the running worker. `--refresh` queues one refresh run per
   pipeline: the worker re-reads every known post, so a changed reader emits `post.changed` for each post whose
   projection changed.
-- The last stdout line is one JSON object: `tenantId`, `containerId`, `subscriptions` (`groupId`, `channelId`,
+- The last stdout line is one JSON object: `tenantId`, `subscriptions` (`groupId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
   It also carries `workerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
   on this target; the run waits for a worker.`
-- `--tenant <slug>` gives another tenant its own private container, pipelines and subscriptions;
+- `--tenant <slug>` gives another tenant its own subscriptions;
   `ocharo setup --group afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
 
@@ -260,7 +259,7 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
-- It creates or reuses tenant `haven`, the private container `haven-listings`, sources by marketplace and intake mode, and
+- It creates or reuses tenant `haven`, sources by marketplace and intake mode, and
   one pipeline per saved search. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
   Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
   rental category and setup registers the public site source with open permission. BirBir and Domtut also accept
@@ -301,7 +300,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   one. The secret appears once, in the last stdout line, never on stderr; move it into Haven's target setting without
   printing it. Picked over an OAuth client: an OAuth client needs a release of the issuer's Identity (Ocharo's on dev)
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
-- The last stdout line is one JSON object: `profile`, `tenantId`, `containerId`, `searches` (`key`, `url`, `sourceId`,
+- The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `sourceId`,
   `pipelineId`, `subscriptionId`, `importOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
   and `workerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
 - Haven Supply reads one subscription per search, each with its own cursor; a pull page is
@@ -332,7 +331,7 @@ does the operator's pace, run, cancel, pause and schedule steps through Wheelhou
 prints one JSON object as its last stdout line and exits `0` done, `1` refused, not found or a store error, `2` usage; the
 pipeline ids are the setup output's `searches[].pipelineId`.
 
-- `pipelines pace --source site/www.olx.uz --tenant haven --ms 15000` sets the least gap between two requests to the source's
+- `pipelines pace --source site/www.olx.uz --ms 15000` sets the least gap between two requests to the source's
   host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone.
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
   refused while a run of that kind is queued or running. `sweep` is a usage error. The last line is
@@ -344,10 +343,10 @@ pipeline ids are the setup output's `searches[].pipelineId`.
 - `pipelines pause --pipeline <id>` pauses a pipeline as the operator; `pipelines resume --pipeline <id>` resumes one the operator
   paused. A pipeline paused for another reason, or a resume while its source is off, exits `1`. The last line is
   `{"pipelineId","state","pauseReason"}`.
-- `pipelines active [--tenant <slug>]` writes nothing and lists every queued, running and paused run, oldest first:
+- `pipelines active` writes nothing and lists every queued, running and paused run, oldest first:
   `{"tenant","runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}`, `age` since it was
   queued; stderr has one line per run.
-- `pipelines hosts [--tenant <slug>]` writes nothing and lists each host lane the containers' work uses, with the lane's pause
+- `pipelines hosts` writes nothing and lists each host lane the work uses, with the lane's pause
   and its host's:
   `{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}`.
   `pausedUntilUtc` is the lane's pause (`host_lane`); `hostPausedUntilUtc` with its `pauseReason`, and `retryAfterUntilUtc`,
@@ -369,8 +368,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   cleared pause and ends `pause lifted on …; the next claim may proceed`. A host with no pause in force exits `0` with
   `wasPaused` false and `nothing to lift`; a host the engine has planned no work for, or a lane the host lacks, exits `1`.
   An item a rate limit deferred keeps its own `not_before`, so it waits that out.
-- `--tenant` narrows `pace`'s `--source`, `active` and `hosts` to one tenant's containers; a `family/handle` that matches
-  sources of several tenants is refused.
+- The `pipelines` verbs read the one shared pool and take no `--tenant`; `pace --source` names a source by id or `family/handle`.
 - `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
   (--every <d> | --cron '<expr>' [--tz <zone>]) [--off|--on] [--walk full|new|resume] [--batch <1-500>] [--gap-ms <0-60000|host>]
   [--parallel <1-16>]` sets that kind's schedule; the other schedules, the name, the scope and the limits stay, and a pipeline
@@ -532,7 +530,7 @@ Deployed hosts verify the migration level at boot. Development hosts apply pendi
 Roll out historical data backfills separately in indexed batches for the sources that need them.
 
 An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
-`appsettings.Target.json`. Select a section by `PipelineId` or by its container external reference,
+`appsettings.Target.json`. Select a section by `PipelineId` or by its source family and URL,
 source handle, and section URL. Supply `Family` when a handle has both a site and an import source.
 Existing stage settings take precedence over the seed on restart. `Walk` is `Resume`, `Full` or `New`.
 
@@ -540,7 +538,6 @@ Existing stage settings take precedence over the seed on restart. `Walk` is `Res
 {
   "Scfd": {
     "PipelineStages": [{
-      "Container": "haven-listings",
       "Source": "birbir.uz",
       "Family": "Site",
       "SectionUrl": "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry",
@@ -609,7 +606,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 ### A run stuck queued or running
 
 - Symptom: `pipelines run` refuses with `already has a … run … queued|running`, or a source stops collecting.
-- Read: `pipelines active [--tenant <slug>]` lists every queued, running and paused run with its `age`; `pipelines show
+- Read: `pipelines active` lists every queued, running and paused run with its `age`; `pipelines show
   --pipeline <id>` gives the pipeline's newest runs. A run queued long ago with no `startedAtUtc` points at the worker (§ The
   worker not ticking); a running run whose worker died is reclaimed once its lease (`Scfd:Worker:LeaseDuration`, 3 min) expires.
 - Repair: `pipelines cancel --run <id>`; it fences the run's outstanding work.
@@ -618,7 +615,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 ### A host paused after a refusal
 
 - Symptom: runs end `partial` or `failed` on a block, challenge, rate limit or waiting room, and every pipeline on that host waits.
-- Read: `pipelines hosts [--tenant <slug>]` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
+- Read: `pipelines hosts` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
   `lastChallengeKind`, and its host's `hostPausedUntilUtc`, `pauseReason` and `retryAfterUntilUtc`. The lane pause starts at
   `Scfd:Worker:RefusalBackoff` (15 min) and doubles with each failure in a row, up to 64 times that (16 h).
 - Repair: fix the cause first (a broken proxy, a pace that is too fast: `pipelines pace --source <id|family/handle> --ms

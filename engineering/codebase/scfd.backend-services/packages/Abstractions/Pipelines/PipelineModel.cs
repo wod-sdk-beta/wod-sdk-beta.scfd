@@ -6,8 +6,6 @@ public sealed record PipelineModel
     /// <summary>Gets the pipeline's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the container the pipeline collects into.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the source the pipeline collects.</summary>
     public required Guid SourceId { get; init; }

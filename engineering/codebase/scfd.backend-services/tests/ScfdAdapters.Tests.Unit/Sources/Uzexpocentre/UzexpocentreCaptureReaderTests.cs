@@ -217,7 +217,7 @@ public sealed class UzexpocentreCaptureReaderTests
         // Every row's URL is the calendar, so a refresh, link or check plan would re-read the whole calendar once per row.
         AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new SourceModel
         {
-            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
+            Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
             Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
             ConsentBasis = ConsentBasis.None, Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),

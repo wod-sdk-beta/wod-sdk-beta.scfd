@@ -1,6 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -10,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
-/// <summary>Applies a marketplace profile: the consumer's tenant, its private container, sources by marketplace and intake mode,
+/// <summary>Applies a marketplace profile: the consumer's tenant, sources by marketplace and intake mode,
 /// one pipeline and one listing subscription per saved search, and the consumer's key. Existing rows and operator settings
 /// are kept.</summary>
 public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDeliveryBroker delivery, ISourceCatalogRecords? records = null)
@@ -83,24 +82,15 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new() { Slug = profile.TenantSlug, Name = profile.TenantName, PlatformCredentialsAllowed = false }, cancellationToken));
-            ContainerModel container = Value(await registry.ListContainersAsync(tenant.Id, cancellationToken))
-                .SingleOrDefault(item => item.ExternalRef == profile.ContainerRef)
-                ?? Value(await registry.RegisterContainerAsync(new()
-                {
-                    Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = profile.ContainerRef, EmbeddingsEnabled = false,
-                }, cancellationToken));
-
-            if (container.Kind != ContainerKind.Private || container.TenantId != tenant.Id || container.EmbeddingsEnabled)
-                return Conflict($"The existing {profile.ContainerRef} container is not private, the tenant's own and non-embedded.");
 
             var sources = new Dictionary<MarketplaceSite, SourceModel>();
-            var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken)).ToList();
+            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<MarketplaceSearchRegistration>();
             foreach (MarketplaceSearch search in selected)
             {
                 if (!sources.TryGetValue(search.Site, out var source))
-                    sources[search.Site] = source = await EnsureSourceAsync(container.Id, search.Site, modelProcessing, opensOnly, cancellationToken);
+                    sources[search.Site] = source = await EnsureSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
                 bool canCapture = !search.Site.ImportOnly && source.State == SourceState.Active
                     && source.Permission is SourcePermission.Open or SourcePermission.Granted;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
@@ -118,7 +108,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 {
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
-                        ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
+                        SourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
                         Ai = AiMode.Off, Pinned = false, Schedules = schedules, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
@@ -135,7 +125,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 {
                     subscription = Value(await delivery.SubscribeAsync(new()
                     {
-                        TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
+                        TenantId = tenant.Id, PipelineId = pipeline.Id,
                         FilterKey = MarketplaceListingFilter.FilterKey, Schema = PostEnvelopeConstants.Schema,
                         Context = new Dictionary<string, string> { ["catalog"] = profile.Catalog, ["search"] = search.Key },
                         Backfill = BackfillMode.Live,
@@ -153,18 +143,18 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
             MarketplaceConsumerKey? key = await EnsureKeyAsync(tenant.Id, profile.Consumer, keys, cancellationToken);
 
-            return Result<MarketplaceSetup>.Ok(new(profile.Key, tenant.Id, container.Id, rows, key) { Skipped = skipped });
+            return Result<MarketplaceSetup>.Ok(new(profile.Key, tenant.Id, rows, key) { Skipped = skipped });
         }
         catch (ProvisioningFailure failure) { return Result<MarketplaceSetup>.Fail(failure.Error); }
         finally { SetupGate.Release(); }
     }
 
     /// <summary>Reads what setup owns for a profile, writing nothing.</summary>
-    /// <remarks>A tenant or container setup has not created answers <c>NotFound</c>; a search without a pipeline reads as a
+    /// <remarks>A tenant setup has not created answers <c>NotFound</c>; a search without a pipeline reads as a
     /// row with no pipeline.</remarks>
     /// <param name="profile">The profile to read.</param>
     /// <param name="cancellationToken">The token that cancels the read.</param>
-    /// <returns>The tenant, container and one row per search.</returns>
+    /// <returns>The tenant and one row per search.</returns>
     public async Task<Result<MarketplaceStatus>> ReadAsync(MarketplaceProfile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -172,15 +162,13 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         try
         {
             TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == profile.TenantSlug);
-            ContainerModel? container = tenant is null ? null
-                : Value(await registry.ListContainersAsync(tenant.Id, cancellationToken)).SingleOrDefault(item => item.ExternalRef == profile.ContainerRef);
 
-            if (tenant is null || container is null)
+            if (tenant is null)
                 return Result<MarketplaceStatus>.Fail(AppErrorFactory.NotFound(
-                    $"Tenant {profile.TenantSlug} has no {profile.ContainerRef} container yet; run marketplace setup first."));
+                    $"Tenant {profile.TenantSlug} does not exist yet; run marketplace setup first."));
 
-            var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken));
-            var sources = Value(await registry.ListSourcesAsync(container.Id, cancellationToken));
+            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
+            var sources = Value(await registry.ListSourcesAsync(cancellationToken));
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
             var rows = profile.Searches.Select(search =>
             {
@@ -193,17 +181,17 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
             int active = Value(await registry.ListApiKeysAsync(tenant.Id, cancellationToken))
                 .Count(item => item.Name == profile.Consumer && item.State == ApiKeyState.Active);
 
-            return Result<MarketplaceStatus>.Ok(new(profile.Key, tenant.Id, container.Id, rows, active));
+            return Result<MarketplaceStatus>.Ok(new(profile.Key, tenant.Id, rows, active));
         }
         catch (ProvisioningFailure failure) { return Result<MarketplaceStatus>.Fail(failure.Error); }
     }
 
-    /// <summary>Creates or reuses the container's source for a marketplace site, named and grouped for the console; an
+    /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console; an
     /// operator's name or group is kept, and a collected source takes the requested model-processing mode.</summary>
-    private async Task<SourceModel> EnsureSourceAsync(Guid containerId, MarketplaceSite site, ModelProcessingMode? modelProcessing,
+    private async Task<SourceModel> EnsureSourceAsync(MarketplaceSite site, ModelProcessingMode? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
-        var sources = Value(await registry.ListSourcesAsync(containerId, cancellationToken));
+        var sources = Value(await registry.ListSourcesAsync(cancellationToken));
         var family = Family(site);
         var source = sources.SingleOrDefault(item => item.Family == family && item.Handle == site.Handle);
 
@@ -211,7 +199,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
         source ??= Value(await registry.RegisterSourceAsync(new()
             {
-                ContainerId = containerId, Family = family, Handle = site.Handle, ExternalRef = site.Key,
+                Family = family, Handle = site.Handle, ExternalRef = site.Key,
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window,
                 Posture = site.ImportOnly ? SourcePosture.ConsentedIntake : SourcePosture.OwnFetch,
                 Permission = site.ImportOnly ? SourcePermission.Restricted : SourcePermission.Open,
@@ -235,9 +223,9 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         Guid? groupId = null;
         if (source.GroupId is null)
         {
-            var groups = Value(await registry.ListSourceGroupsAsync(containerId, cancellationToken));
+            var groups = Value(await registry.ListSourceGroupsAsync(cancellationToken));
             groupId = (groups.FirstOrDefault(item => string.Equals(item.Name, site.Group, StringComparison.OrdinalIgnoreCase))
-                ?? Value(await registry.DeclareSourceGroupAsync(new() { ContainerId = containerId, Name = site.Group }, cancellationToken))).Id;
+                ?? Value(await registry.DeclareSourceGroupAsync(new() { Name = site.Group }, cancellationToken))).Id;
         }
 
         return Value(await registry.UpdateSourceAsync(source.Id, new()

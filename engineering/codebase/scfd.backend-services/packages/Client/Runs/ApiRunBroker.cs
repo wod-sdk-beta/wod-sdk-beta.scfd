@@ -61,8 +61,8 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { Paused = paused }, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, $"api/hosts?containerId={containerId}", null, cancellationToken);
+    public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, $"api/hosts", null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SourceHealthModel>> SetReadingPaceAsync(Guid sourceId, int minDelayMs, CancellationToken cancellationToken = default) =>

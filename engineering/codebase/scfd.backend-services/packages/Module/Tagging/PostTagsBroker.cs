@@ -131,7 +131,7 @@ internal sealed class PostTagsBroker(
                     continue;
                 }
                 // A post whose source sections imply its tags gets them in code, not from a model, unless an operator named it.
-                if (!claim.Explicit && await posts.ApplyImpliedTagsAsync(claim.ContainerId, claim.PostId, cancellationToken))
+                if (!claim.Explicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
                 {
                     await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
@@ -169,7 +169,7 @@ internal sealed class PostTagsBroker(
 
         var retry = call.Status == "done" ? (DateTimeOffset?)null
             : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
-        var write = await posts.WriteTagsAsync(new PostTagsRecord(post.ContainerId, post.Id, hash, post.Revision, call.Status, call.Reason,
+        var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, runId, explicitRow), ct);
 

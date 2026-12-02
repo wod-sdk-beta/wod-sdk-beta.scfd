@@ -18,13 +18,13 @@ namespace Scfd.Api.Sources;
 ///     off; each writes one JSON line to stdout: <c>{"entries":[…]}</c> for the list, <c>{"entry":{…}}</c> for a switch
 ///   - a switch is recorded as changed by <c>operator-key</c>; an unknown key or a set-up that fails exits <c>1</c> with the reason
 ///     on stderr, and the record stays as it was
-///   - <c>sources processing (--source &lt;id|family/handle&gt;... | --group &lt;name&gt;...) --mode off|manual|auto [--tenant &lt;slug&gt;]</c>
+///   - <c>sources processing (--source &lt;id|family/handle&gt;... | --group &lt;name&gt;...) --mode off|manual|auto</c>
 ///     sets the mode of every source named; a source is an id or <c>family/handle</c> (<c>site/afisha.uz</c>), a group is
 ///     a source group's name without regard to case, and a source named by both is set once
-///   - <c>sources processing --list [--source …]... [--group …]... [--tenant &lt;slug&gt;]</c> writes nothing; with no
+///   - <c>sources processing --list [--source …]... [--group …]...</c> writes nothing; with no
 ///     <c>--source</c> or <c>--group</c> it lists every source
-///   - <c>--tenant</c> narrows every selector and the listing to one tenant's containers; a <c>family/handle</c> that
-///     matches sources of several tenants is refused, and nothing is changed until every selector has resolved
+///   - the sources are one shared pool, so the verb takes no tenant; a <c>family/handle</c> that matches several sources is refused,
+///     and nothing is changed until every selector has resolved
 ///   - stdout carries one line per source: <c>&lt;id&gt; &lt;family/handle&gt; &lt;old&gt; -&gt; &lt;new&gt;</c> when setting
 ///     (an unchanged source reads <c>auto -&gt; auto</c> and is not written), <c>&lt;id&gt; &lt;family/handle&gt; &lt;mode&gt;</c>
 ///     when listing; stderr carries the refusals and a count
@@ -36,8 +36,8 @@ public static class SourcesVerb
     public const string Name = "sources";
 
     private const string Usage = """
-        Usage: sources processing (--source <id|family/handle>... | --group <name>...) --mode <off|manual|auto> [--tenant <slug>]
-               sources processing --list [--source <id|family/handle>...] [--group <name>...] [--tenant <slug>]
+        Usage: sources processing (--source <id|family/handle>... | --group <name>...) --mode <off|manual|auto>
+               sources processing --list [--source <id|family/handle>...] [--group <name>...]
                sources catalog [--state <new|on|off>]
                sources catalog (on|off) <key>
         """;
@@ -77,7 +77,7 @@ public static class SourcesVerb
 
         try
         {
-            var all = await ReadAsync(registry, request.Tenant, ct);
+            var all = await ReadAsync(registry, ct);
             var selected = Select(all, request);
 
             if (selected.Count == 0)
@@ -195,23 +195,11 @@ public static class SourcesVerb
     private static string Label(SourceModel source) =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
 
-    private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, string? tenantSlug, CancellationToken ct)
+    private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, CancellationToken ct)
     {
-        Guid? tenantId = null;
-        if (tenantSlug is not null)
-        {
-            var tenant = Value(await registry.ListTenantsAsync(ct)).SingleOrDefault(item => item.Slug == tenantSlug)
-                ?? throw new Refusal($"No tenant '{tenantSlug}'.");
-            tenantId = tenant.Id;
-        }
-
-        var entries = new List<Entry>();
-        foreach (var container in Value(await registry.ListContainersAsync(tenantId, ct)))
-        {
-            var groups = Value(await registry.ListSourceGroupsAsync(container.Id, ct)).ToDictionary(group => group.Id, group => group.Name);
-            foreach (var source in Value(await registry.ListSourcesAsync(container.Id, ct)))
-                entries.Add(new(source, Label(source), source.GroupId is { } id && groups.TryGetValue(id, out var name) ? name : null));
-        }
+        var groups = Value(await registry.ListSourceGroupsAsync(ct)).ToDictionary(group => group.Id, group => group.Name);
+        var entries = Value(await registry.ListSourcesAsync(ct))
+            .Select(source => new Entry(source, Label(source), source.GroupId is { } id && groups.TryGetValue(id, out var name) ? name : null));
 
         return entries.OrderBy(entry => entry.Label, StringComparer.Ordinal).ThenBy(entry => entry.Source.Id).ToList();
     }
@@ -232,7 +220,7 @@ public static class SourcesVerb
                 throw new Refusal($"No source matches '{token}'.");
             if (matches.Count > 1)
                 throw new Refusal($"'{token}' matches {matches.Count} sources ({string.Join(", ", matches.Select(entry => entry.Source.Id.ToString("D")))}); "
-                    + "name one by its id or add --tenant.");
+                    + "name one by its id.");
 
             chosen.Add(matches[0].Source.Id);
         }
@@ -273,10 +261,6 @@ public static class SourcesVerb
                     request.Groups.Add(next);
                     index++;
                     break;
-                case "--tenant" when next is not null && request.Tenant is null:
-                    request.Tenant = next;
-                    index++;
-                    break;
                 case "--mode" when next is not null && request.Mode is null && TryParseMode(next, out var mode):
                     request.Mode = mode;
                     index++;
@@ -303,7 +287,6 @@ public static class SourcesVerb
         internal bool List { get; set; }
         internal List<string> Sources { get; } = [];
         internal List<string> Groups { get; } = [];
-        internal string? Tenant { get; set; }
         internal ModelProcessingMode? Mode { get; set; }
     }
 

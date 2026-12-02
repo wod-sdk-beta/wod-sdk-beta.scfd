@@ -6,8 +6,6 @@ public sealed record SubscriptionPreviewRequest
     /// <summary>Gets the tenant that previews; the container is the pool or the tenant's own.</summary>
     public required Guid TenantId { get; init; }
 
-    /// <summary>Gets the container whose posts are judged.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the selector to judge, saved or not.</summary>
     public required SubscriptionSelector Selector { get; init; }

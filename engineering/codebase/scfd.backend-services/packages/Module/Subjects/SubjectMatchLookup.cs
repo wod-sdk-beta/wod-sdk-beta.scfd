@@ -35,8 +35,8 @@ internal static class SubjectMatchLookup
             answer = saved;
             var date = extract.Occurrences?.FirstOrDefault(o => o.Certainty == DateCertainty.Stated);
             string? text = await PostSql.ScalarAsync(connection, null,
-                "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE container_id=@container AND id=@post",
-                ct, ("limit", EvidenceLimit * 2), ("container", post.ContainerId), ("post", postId)) as string;
+                "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
+                ct, ("limit", EvidenceLimit * 2), ("post", postId)) as string;
             evidence = new(
                 Clip(extract.Name?.En), Clip(extract.Name?.Original), Clip(extract.Organizer), Clip(extract.Place?.Venue),
                 Clip(extract.Place?.City), SubjectResolver.Wire(extract.Format), Clip(extract.EditionLabel),
@@ -122,26 +122,25 @@ internal static class SubjectMatchLookup
                 ORDER BY exact_dates DESC,same_venue DESC,
                   abs(o.starts-COALESCE(CAST(@start AS date),current_date)),o.id LIMIT 1
               ) o ON true
-              WHERE e.container_id=@container AND e.subject_type='event' AND e.merged_into IS NULL
+              WHERE e.subject_type='event' AND e.merged_into IS NULL
                 AND NOT EXISTS (
                   SELECT 1 FROM scfd.subject_relations b
-                  JOIN scfd.subject_keep_apart k ON k.container_id=b.container_id
-                    AND k.left_subject_id=LEAST(b.subject_id,e.id) AND k.right_subject_id=GREATEST(b.subject_id,e.id)
-                  WHERE b.container_id=e.container_id AND b.post_id=@post AND b.use_case='extract-event')
+                  JOIN scfd.subject_keep_apart k ON k.left_subject_id=LEAST(b.subject_id,e.id) AND k.right_subject_id=GREATEST(b.subject_id,e.id)
+                  WHERE b.post_id=@post AND b.use_case='extract-event')
             )
             SELECT q.id,q.name,q.aliases,q.facts->>'organizer',q.facts->'place'->>'venue',
               q.facts->'place'->>'city',q.facts->>'format',q.starts::text,q.ends::text,
               q.updated_at,q.name_score,(
                 SELECT left(p.base->>'text',@limitText) FROM scfd.subject_relations b JOIN scfd.posts p
-                  ON p.container_id=b.container_id AND p.id=b.post_id
-                WHERE b.container_id=q.container_id AND b.subject_id=q.id AND b.post_id<>@post
+                  ON p.id=b.post_id
+                WHERE b.subject_id=q.id AND b.post_id<>@post
                   AND p.merged_into IS NULL AND p.purged_at IS NULL
                 ORDER BY (b.role='announcement') DESC,b.created_at DESC,b.post_id LIMIT 1)
             FROM ranked q WHERE q.name_score>=.45 OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
             ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
                 COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,
                 q.name_score DESC,q.last_seen_at DESC,q.id LIMIT @limit
-            """, ("container", post.ContainerId), ("post", post.PostId), ("keys", keys), ("start", start), ("end", end),
+            """, ("post", post.PostId), ("keys", keys), ("start", start), ("end", end),
             ("venue", evidence.Venue), ("organizer", evidence.Organizer), ("registration", evidence.RegistrationUrl),
             ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
         var results = new List<EventMatchRow>();

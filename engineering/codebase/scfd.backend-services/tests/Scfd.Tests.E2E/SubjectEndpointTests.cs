@@ -9,18 +9,17 @@ using Npgsql;
 namespace Scfd.Tests.E2E;
 
 /// <summary>The subject routes through the real API: <c>posts:read</c> gates them, a tenant reads the pool and its own
-/// containers only, and each route answers its page shape.</summary>
+/// subjects only, and each route answers its page shape.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 {
-    private const string Container = "00000000-0000-0000-0000-000000000001";
 
     [Theory]
-    [InlineData("/api/subjects?containerId=" + Container + "&q=fashion")]
-    [InlineData("/api/subjects/00000000-0000-0000-0000-000000000002?containerId=" + Container)]
-    [InlineData("/api/subjects/00000000-0000-0000-0000-000000000002/posts?containerId=" + Container)]
-    [InlineData("/api/subjects/calendar?containerId=" + Container + "&from=2026-01-01&to=2026-12-31")]
-    [InlineData("/api/subjects/events?containerId=" + Container)]
+    [InlineData("/api/subjects?q=fashion")]
+    [InlineData("/api/subjects/00000000-0000-0000-0000-000000000002")]
+    [InlineData("/api/subjects/00000000-0000-0000-0000-000000000002/posts")]
+    [InlineData("/api/subjects/calendar?from=2026-01-01&to=2026-12-31")]
+    [InlineData("/api/subjects/events")]
     public async Task SubjectRoutes_ShouldRequireAKey_AndPostsRead(string path)
     {
         using var anonymous = fixture.CreateClient();
@@ -33,7 +32,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task SubjectRoutes_ShouldServeOwnAndPoolSubjects_AndHideAnotherTenants()
+    public async Task SubjectRoutes_ShouldServeEverySubject_ToAKeyWithTheReadScope()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await LaneAsync(operatorClient, await TenantAsync(operatorClient));
@@ -42,18 +41,18 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var foreignSubject = await SeedAsync(operatorClient, foreign, "Visa Fashion Week Tashkent");
         using var reader = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "posts:read"));
 
-        var hits = await ReadAsync(reader.GetAsync($"/api/subjects?containerId={own.ContainerId}&q=Visa%20Fashion%20Week&type=event"));
+        var hits = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&type=event"));
 
-        hits.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Equal(ownSubject.Id);
+        hits.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
         hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("predicted").GetBoolean()))
             .Should().Equal((2025, false), (2026, true));
 
-        var timeline = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}?containerId={own.ContainerId}"));
+        var timeline = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}"));
 
         timeline.GetProperty("name").GetString().Should().Be("Visa Fashion Week Tashkent");
         timeline.GetProperty("years")[0].GetProperty("occurrences")[0].GetProperty("place").GetProperty("city").GetString().Should().Be("Tashkent");
 
-        var posts = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}/posts?containerId={own.ContainerId}&year=2025&limit=1"));
+        var posts = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}/posts?year=2025&limit=1"));
 
         posts.GetProperty("hasMore").GetBoolean().Should().BeFalse();
         var post = posts.GetProperty("data").EnumerateArray().Should().ContainSingle().Which;
@@ -61,31 +60,34 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
             .Should().Be((ownSubject.PostId, "Visa Fashion Week opens", own.Host));
         post.TryGetProperty("text", out _).Should().BeFalse("a subject's posts carry titles, never text");
 
-        var calendar = await ReadAsync(reader.GetAsync($"/api/subjects/calendar?containerId={own.ContainerId}&from=2026-01-01&to=2026-12-31"));
+        var calendar = await ReadAsync(reader.GetAsync($"/api/subjects/calendar?from=2026-01-01&to=2026-12-31"));
 
-        calendar.EnumerateArray().Should().ContainSingle().Which.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
+        calendar.EnumerateArray().Should().ContainSingle(entry => entry.GetProperty("subjectId").GetGuid() == ownSubject.Id).Which.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
 
-        var events = await PollAsync(reader, $"/api/subjects/events?containerId={own.ContainerId}&limit=1");
+        var events = await PollAsync(reader, $"/api/subjects/events?limit=1");
 
-        events.GetProperty("data")[0].GetProperty("type").GetString().Should().Be("subject.created");
-        events.GetProperty("hasMore").GetBoolean().Should().BeTrue();
-        var next = events.GetProperty("next").GetString()!;
-        var rest = await ReadAsync(reader.GetAsync($"/api/subjects/events?containerId={own.ContainerId}&cursor={Uri.EscapeDataString(next)}"));
+        events.GetProperty("data").GetArrayLength().Should().Be(1);
+        events.GetProperty("hasMore").GetBoolean().Should().BeTrue("the seeded subjects hold more than one change");
 
-        rest.GetProperty("data").EnumerateArray().Select(change => change.GetProperty("type").GetString()).Should().Equal("occurrence.added");
+        // The feed is the pool's: read it to its end and keep this subject's changes.
+        var changes = new List<string>();
+        var page = await PollAsync(reader, $"/api/subjects/events?limit=100");
+        while (true)
+        {
+            changes.AddRange(page.GetProperty("data").EnumerateArray().Where(change => change.GetProperty("subjectId").GetGuid() == ownSubject.Id)
+                .Select(change => change.GetProperty("type").GetString()!));
 
-        foreach (var path in new[]
-                 {
-                     $"/api/subjects?containerId={foreign.ContainerId}&q=Visa", $"/api/subjects/{foreignSubject.Id}?containerId={foreign.ContainerId}",
-                     $"/api/subjects/{foreignSubject.Id}/posts?containerId={foreign.ContainerId}",
-                     $"/api/subjects/calendar?containerId={foreign.ContainerId}&from=2026-01-01&to=2026-12-31",
-                     $"/api/subjects/events?containerId={foreign.ContainerId}", $"/api/subjects/{foreignSubject.Id}?containerId={own.ContainerId}",
-                 })
-            await ExpectAsync(reader.GetAsync(path), HttpStatusCode.NotFound);
-        await ExpectAsync(operatorClient.GetAsync($"/api/subjects/{foreignSubject.Id}?containerId={foreign.ContainerId}"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/subjects/calendar?containerId={own.ContainerId}&from=2026-01-01"), HttpStatusCode.BadRequest);
-        await ExpectAsync(reader.GetAsync($"/api/subjects/events?containerId={own.ContainerId}&cursor=AAAA"), HttpStatusCode.BadRequest);
-        await ExpectAsync(reader.GetAsync($"/api/subjects?containerId={own.ContainerId}&type=news"), HttpStatusCode.BadRequest);
+            if (!page.GetProperty("hasMore").GetBoolean())
+                break;
+
+            page = await ReadAsync(reader.GetAsync($"/api/subjects/events?limit=100&cursor={Uri.EscapeDataString(page.GetProperty("next").GetString()!)}"));
+        }
+
+        changes.Should().Equal("subject.created", "occurrence.added");
+
+        await ExpectAsync(reader.GetAsync($"/api/subjects/calendar?from=2026-01-01"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/subjects/events?cursor=AAAA"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/subjects?type=news"), HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -96,8 +98,8 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var subject = await SeedAsync(operatorClient, pool, "Pool Craft Fair " + Guid.NewGuid().ToString("N")[..6]);
         using var reader = fixture.CreateClient(await KeyAsync(operatorClient, await TenantAsync(operatorClient), "posts:read"));
 
-        await ExpectAsync(reader.GetAsync($"/api/subjects/{subject.Id}?containerId={pool.ContainerId}"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/subjects/events?containerId={pool.ContainerId}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/subjects/{subject.Id}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/subjects/events"), HttpStatusCode.OK);
     }
 
     /// <summary>Writes one event with a held 2025 run and a predicted 2026 run, a bound post and its two creation events,
@@ -110,21 +112,20 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            INSERT INTO scfd.subjects(id,container_id,subject_type,name,name_key,primary_domain,cadence,first_seen_at,last_seen_at,created_at,updated_at)
-            VALUES(@subject,@container,'event',@name,lower(@name),'style-fashion','annual',now(),now(),now(),now());
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,primary_domain,cadence,first_seen_at,last_seen_at,created_at,updated_at)
+            VALUES(@subject,'event',@name,lower(@name),'style-fashion','annual',now(),now(),now(),now());
             INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,predicted,status,place,created_at,updated_at)
             VALUES(@held,@subject,'2025','2025-10-20','2025-10-25','day','stated',false,'held','{"city":"Tashkent"}',now(),now()),
                   (@predicted,@subject,'2026','2026-10-19','2026-10-24','day','estimated',true,'scheduled',NULL,now(),now());
-            INSERT INTO scfd.subject_relations(post_id,subject_id,container_id,content_hash,use_case,occurrence_id,role,confidence,created_at,updated_at)
-            VALUES(@post,@subject,@container,sha256('seed'),'extract-event',@held,'announcement',1,now(),now());
-            INSERT INTO scfd.subject_events(event_id,container_id,subject_id,subject_type,domain,type,occurrence_id,occurred_at,payload)
-            VALUES(gen_random_uuid(),@container,@subject,'event','style-fashion','subject.created',NULL,now(),
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,confidence,created_at,updated_at)
+            VALUES(@post,@subject,sha256('seed'),'extract-event',@held,'announcement',1,now(),now());
+            INSERT INTO scfd.subject_events(event_id,subject_id,subject_type,domain,type,occurrence_id,occurred_at,payload)
+            VALUES(gen_random_uuid(),@subject,'event','style-fashion','subject.created',NULL,now(),
                        jsonb_build_object('name',@name,'status','active','cadence','annual')),
-                  (gen_random_uuid(),@container,@subject,'event','style-fashion','occurrence.added',@held,now(),
+                  (gen_random_uuid(),@subject,'event','style-fashion','occurrence.added',@held,now(),
                        jsonb_build_object('name',@name,'status','active','cadence','annual'));
             """, connection);
         command.Parameters.AddWithValue("subject", subject);
-        command.Parameters.AddWithValue("container", Guid.Parse(lane.ContainerId));
         command.Parameters.AddWithValue("name", name);
         command.Parameters.AddWithValue("held", held);
         command.Parameters.AddWithValue("predicted", predicted);
@@ -139,37 +140,24 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
     private static async Task<Lane> LaneAsync(HttpClient client, string tenantId)
     {
-        var container = await DataAsync(PostAsync(client, "/api/containers", new { kind = "private", tenantId }));
 
-        return await SourceAsync(client, tenantId, container.GetProperty("id").GetString()!);
+        return await SourceAsync(client, tenantId);
     }
 
     private static async Task<Lane> PoolLaneAsync(HttpClient client)
     {
-        using var response = await PostAsync(client, "/api/containers", new { kind = "pool" });
-        string container;
-        if (response.IsSuccessStatusCode)
-            container = (await DataOfAsync(response)).GetProperty("id").GetString()!;
-        else
-        {
-            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-            var listed = await DataAsync(client.GetAsync("/api/containers"));
-            container = listed.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
-        }
-
-        return await SourceAsync(client, string.Empty, container);
+        return await SourceAsync(client, string.Empty);
     }
 
-    private static async Task<Lane> SourceAsync(HttpClient client, string tenantId, string containerId)
+    private static async Task<Lane> SourceAsync(HttpClient client, string tenantId)
     {
         var host = "subjects-" + Unique() + ".example";
         var source = await DataAsync(PostAsync(client, "/api/sources", new
         {
-            containerId, family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
         }));
 
-        return new Lane(tenantId, containerId, source.GetProperty("id").GetString()!, host);
+        return new Lane(tenantId, source.GetProperty("id").GetString()!, host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes) =>
@@ -181,7 +169,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var url = "https://" + lane.Host + "/" + Unique();
         var result = await DataAsync(PostAsync(client, "/api/posts/captures", new
         {
-            containerId = lane.ContainerId, sourceId = lane.SourceId,
+            sourceId = lane.SourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
@@ -250,5 +238,5 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
-    private sealed record Lane(string TenantId, string ContainerId, string SourceId, string Host);
+    private sealed record Lane(string TenantId, string SourceId, string Host);
 }

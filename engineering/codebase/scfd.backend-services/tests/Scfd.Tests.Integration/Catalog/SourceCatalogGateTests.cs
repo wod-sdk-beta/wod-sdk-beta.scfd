@@ -98,11 +98,11 @@ public sealed class SourceCatalogGateTests
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var source = await SourceOfAsync(scope, registration.PipelineId);
 
-        EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "one"), EnvelopeOf("One"))).Created.Should().BeTrue();
+        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One"))).Created.Should().BeTrue();
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
-        var refused = await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "two"), EnvelopeOf("Two"));
+        var refused = await posts.SaveCaptureAsync(source, null, CaptureOf(host, "two"), EnvelopeOf("Two"));
 
         refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Subject.Error.Message.Should().StartWith(SourceCatalogConstants.TurnedOffReason);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
@@ -110,7 +110,7 @@ public sealed class SourceCatalogGateTests
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
 
-        EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "two"), EnvelopeOf("Two"))).Created.Should().BeTrue();
+        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "two"), EnvelopeOf("Two"))).Created.Should().BeTrue();
     }
 
     [Fact]
@@ -123,21 +123,21 @@ public sealed class SourceCatalogGateTests
         var overview = scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
         var source = await SourceOfAsync(scope, registration.PipelineId);
 
-        EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().ContainSingle(item => item.SourceId == source && item.CatalogKey == null);
+        EngineHost.Data(await overview.ListOverviewAsync()).Should().ContainSingle(item => item.SourceId == source && item.CatalogKey == null);
         EngineHost.Data(await registry.GetSourceAsync(source)).Should().Match<SourceModel>(model => model.TurnedOn && model.CatalogKey == null);
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
-        EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().BeEmpty("the Sources page lists turned-on sources only");
+        EngineHost.Data(await overview.ListOverviewAsync()).Should().BeEmpty("the Sources page lists turned-on sources only");
         EngineHost.Data(await registry.GetSourceAsync(source)).Should().Match<SourceModel>(model => !model.TurnedOn && model.CatalogKey == CatalogSql.Key);
-        EngineHost.Data(await registry.ListSourcesAsync(registration.ContainerId)).Should().ContainSingle(model => model.Id == source && !model.TurnedOn);
+        EngineHost.Data(await registry.ListSourcesAsync()).Should().ContainSingle(model => model.Id == source && !model.TurnedOn);
 
-        var sections = EngineHost.Data(await registry.ListPipelinesAsync(registration.ContainerId));
+        var sections = EngineHost.Data(await registry.ListPipelinesAsync());
 
         sections.Should().HaveCount(1, "the pipelines stay");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        var back = EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Should().ContainSingle().Subject;
+        var back = EngineHost.Data(await overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         back.CatalogKey.Should().Be(CatalogSql.Key);
     }
@@ -155,7 +155,7 @@ public sealed class SourceCatalogGateTests
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { ModelProcessing = ModelProcessingMode.Manual }));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true));
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
-        EngineHost.Data(await posts.SaveCaptureAsync(registration.ContainerId, source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
+        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));

@@ -72,16 +72,15 @@ public sealed class EventContractPagesTests
         // The subscription every page comes from: the event schema under Ocharo's filter and catalog, as `ocharo setup`
         // provisions it, live from now on. Every post below passes the filter unless a case says otherwise.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
-        string containerId = await CreateAsync(client, "/api/containers", new { kind = "private", tenantId });
         string sourceId = await CreateAsync(client, "/api/sources", new
         {
-            containerId, family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
         });
-        string pipelineId = await CreateAsync(client, "/api/pipelines", new { containerId, sourceId });
+        string pipelineId = await CreateAsync(client, "/api/pipelines", new { sourceId });
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
-            tenantId, containerId, pipelineId, backfill = "none", schema = Schema, filterKey = OcharoFashionFilter.FilterKey,
+            tenantId, pipelineId, backfill = "none", schema = Schema, filterKey = OcharoFashionFilter.FilterKey,
             context = new Dictionary<string, string> { ["catalog"] = Catalog },
         });
         var subscription = await GetAsync(client, $"/api/subscriptions/{subscriptionId}");
@@ -91,7 +90,6 @@ public sealed class EventContractPagesTests
         Data(subscription).GetProperty("context").GetProperty("catalog").GetString().Should().Be(Catalog);
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(subscription)));
 
-        var container = Guid.Parse(containerId);
         var source = Guid.Parse(sourceId);
         await using var scope = host.Services.CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -101,7 +99,7 @@ public sealed class EventContractPagesTests
         async Task<PostModel> SaveAsync(Capture capture, Func<PostEnvelope, PostEnvelope>? shape = null)
         {
             var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
-            var saved = (await posts.SaveCaptureAsync(container, source, null, capture, shape?.Invoke(envelope) ?? envelope)).ValueOrThrow();
+            var saved = (await posts.SaveCaptureAsync(source, null, capture, shape?.Invoke(envelope) ?? envelope)).ValueOrThrow();
 
             return saved.Post;
         }
@@ -171,19 +169,19 @@ public sealed class EventContractPagesTests
         // post.relisted, pipeline.run and pipeline.health have no producer yet, so no page can carry them.
         var mirror = await SaveAsync(Mirror(Tick()));
         Tick();
-        (await posts.ObserveLinkAsync(container, source, new LinkObservation
+        (await posts.ObserveLinkAsync(source, new LinkObservation
         {
             ExternalKey = EventUrl(RichSlug), Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410,
         })).ValueOrThrow().State.Should().Be(PostState.Gone);
         Tick();
-        (await posts.ObserveLinkAsync(container, source, new LinkObservation
+        (await posts.ObserveLinkAsync(source, new LinkObservation
         {
             ExternalKey = EventUrl(RichSlug), Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200,
         })).ValueOrThrow().State.Should().Be(PostState.Live);
         Tick();
-        var merge = (await posts.MergeAsync(container, rich.Id, mirror.Id)).ValueOrThrow();
+        var merge = (await posts.MergeAsync(rich.Id, mirror.Id)).ValueOrThrow();
         Tick();
-        (await posts.UnmergeAsync(container, merge.Id)).ValueOrThrow().Undone.Should().BeTrue();
+        (await posts.UnmergeAsync(merge.Id)).ValueOrThrow().Undone.Should().BeTrue();
 
         var (lifecycleBytes, lifecyclePage) = await PullAsync(Next(emptyPage), 7);
 
@@ -230,7 +228,7 @@ public sealed class EventContractPagesTests
         files.Add(new("07-afisha-place.json", ["place:before-city-fix", "place:after-city-fix"], normalizer.Normalize(placeBytes)));
 
         // 08: post.purged is reserved and no step emits it, so the row goes in with the writer's columns and rule.
-        var current = (await posts.GetPostAsync(container, rich.Id)).ValueOrThrow();
+        var current = (await posts.GetPostAsync(rich.Id)).ValueOrThrow();
         await PurgeAsync(database, Guid.Parse(subscriptionId), rich.Id, current.Revision + 1, Tick());
         var (purgedBytes, purgedPage) = await PullAsync(Next(placePage), 1);
         var purged = Events(purgedPage).Single();

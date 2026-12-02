@@ -3,20 +3,19 @@ using System.Text;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Encodes the opaque cursors of the subject reads: the change feed's <c>(transaction, row id)</c> position, bound
-/// to its container as the subscription pull binds its cursor to its subscription, and a subject's posts' position in
+/// <summary>Encodes the opaque cursors of the subject reads: the change feed's <c>(transaction, row id)</c> position and a subject's posts' position in
 /// their newest-first order, bound to the subject.</summary>
 internal static class SubjectCursors
 {
     private const int MaxLength = 512;
 
     /// <summary>Encodes a change feed position.</summary>
-    internal static string Feed(Guid containerId, ulong transactionId, long rowId) =>
+    internal static string Feed(ulong transactionId, long rowId) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes(
-            $"{containerId:N}:{transactionId.ToString(CultureInfo.InvariantCulture)}:{rowId.ToString(CultureInfo.InvariantCulture)}"));
+            $"{transactionId.ToString(CultureInfo.InvariantCulture)}:{rowId.ToString(CultureInfo.InvariantCulture)}"));
 
-    /// <summary>Decodes a change feed position; an empty cursor is the start. False when malformed or of another container.</summary>
-    internal static bool TryFeed(Guid containerId, string? cursor, out ulong transactionId, out long rowId)
+    /// <summary>Decodes a change feed position; an empty cursor is the start. False when malformed.</summary>
+    internal static bool TryFeed(string? cursor, out ulong transactionId, out long rowId)
     {
         transactionId = 0;
         rowId = 0;
@@ -27,9 +26,9 @@ internal static class SubjectCursors
             return false;
 
         var parts = text.Split(':');
-        return parts.Length == 3 && Guid.TryParseExact(parts[0], "N", out var owner) && owner == containerId
-            && ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out transactionId)
-            && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out rowId);
+        return parts.Length == 2
+            && ulong.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out transactionId)
+            && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out rowId);
     }
 
     /// <summary>Encodes the position after a post of a subject's newest-first list.</summary>

@@ -70,7 +70,7 @@ public sealed class ProcessingAdmissionTests
         };
         var declared = await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = pipeline.ContainerId, SourceId = source.Id, Schedules = [schedule],
+            SourceId = source.Id, Schedules = [schedule],
         });
 
         declared.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Message.Should().Be("The pinned prompt is unavailable.");
@@ -126,7 +126,7 @@ public sealed class ProcessingAdmissionTests
         processor.Calls.Should().BeEmpty();
 
         var results = (await services.GetRequiredService<IPostProcessingBroker>()
-            .ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow();
+            .ListAsync(capture.Post.Id)).ValueOrThrow();
 
         results.Should().ContainSingle().Which.Output.Should().BeNull();
     }
@@ -210,7 +210,7 @@ public sealed class ProcessingAdmissionTests
         processor.Calls.Should().HaveCount(2);
 
         var results = (await services.GetRequiredService<IPostProcessingBroker>()
-            .ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow();
+            .ListAsync(capture.Post.Id)).ValueOrThrow();
 
         results.Should().HaveCount(2).And.OnlyContain(result => result.CaptureId == captureId && result.IsCurrent);
         results.Select(result => result.Output!.Value.GetProperty("promptVersion").GetInt32()).Should().Equal(2, 1);
@@ -237,7 +237,7 @@ public sealed class ProcessingAdmissionTests
         (await engine.QueueDueAsync()).Should().Be(1);
         (await host.DrainAsync()).Should().Be(1);
 
-        var failed = (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow().Single();
+        var failed = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single();
 
         failed.RequiresReview.Should().BeTrue();
         failed.Output.Should().BeNull();
@@ -246,7 +246,7 @@ public sealed class ProcessingAdmissionTests
         (await engine.QueueDueAsync()).Should().Be(0, "the capture waits for review, so a later slot for the same pin finds nothing due");
         (await host.DrainAsync()).Should().Be(0);
         processor.Calls.Should().Equal((captureId, (int?)1));
-        (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow().Single().RequiresReview.Should().BeTrue();
+        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single().RequiresReview.Should().BeTrue();
 
         await SetPromptAsync(services, pipeline, source, processor.Key, 2, every);
         host.Clock.Advance(every);
@@ -254,7 +254,7 @@ public sealed class ProcessingAdmissionTests
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((captureId, (int?)1), (captureId, (int?)2));
 
-        var history = (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow();
+        var history = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow();
 
         history.Select(item => item.RequiresReview).Should().Equal(false, true);
         history[0].Output!.Value.GetProperty("promptVersion").GetInt32().Should().Be(2);
@@ -276,31 +276,28 @@ public sealed class ProcessingAdmissionTests
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
         (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
         (await host.DrainAsync()).Should().Be(1);
-        var unlocked = JsonSerializer.Serialize((await broker.ListAsync(pipeline.ContainerId, capture.Post.Id)).ValueOrThrow());
+        var unlocked = JsonSerializer.Serialize((await broker.ListAsync(capture.Post.Id)).ValueOrThrow());
 
-        // Another session holds the container's lock, as a capture, tags, extraction, merge or delivery write does.
+        // Another session holds the posts lock, as a capture, tags, extraction, merge or delivery write does.
         await using var writer = new Npgsql.NpgsqlConnection(host.ConnectionString);
         await writer.OpenAsync();
         await using var write = await writer.BeginTransactionAsync();
-        await using (var hold = new Npgsql.NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(CAST(@container AS text),0))", writer, write))
+        await using (var hold = new Npgsql.NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('posts',0))", writer, write))
         {
-            hold.Parameters.AddWithValue("container", pipeline.ContainerId);
             await hold.ExecuteNonQueryAsync();
         }
 
-        var locked = await broker.ListAsync(pipeline.ContainerId, capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        var locked = await broker.ListAsync(capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10));
 
         JsonSerializer.Serialize(locked.ValueOrThrow()).Should().Be(unlocked, "the read takes no lock, so a held write lock neither delays nor changes it");
         JsonSerializer.Deserialize<JsonElement>(unlocked).GetArrayLength().Should().Be(1);
-        (await broker.ListAsync(pipeline.ContainerId, Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(10)))
-            .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
-        (await broker.ListAsync(Guid.NewGuid(), capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10)))
+        (await broker.ListAsync(Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(10)))
             .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
         await write.RollbackAsync();
 
         await host.ExecuteAsync("UPDATE scfd.posts SET purged_at=@now WHERE id=@post", ("now", host.Clock.GetUtcNow()), ("post", capture.Post.Id));
 
-        (await broker.ListAsync(pipeline.ContainerId, capture.Post.Id))
+        (await broker.ListAsync(capture.Post.Id))
             .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -373,7 +370,7 @@ public sealed class ProcessingAdmissionTests
         };
 
         return (await services.GetRequiredService<IPostBroker>()
-            .SaveCaptureAsync(pipeline.ContainerId, source.Id, null, capture, envelope)).ValueOrThrow();
+            .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
     }
 
     private sealed class RecordingProcessor(int? rejectedPromptVersion = null, Func<CancellationToken, Task>? beforeAnswer = null,

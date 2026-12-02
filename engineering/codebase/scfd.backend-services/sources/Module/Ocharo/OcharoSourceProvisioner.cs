@@ -1,6 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -27,14 +26,14 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     /// subscription, <c>ocharo-events</c> (<see cref="OcharoSelector"/>).</summary>
     /// <remarks>Repeat calls reuse identities. Call setup through one operator host at a time; the registry rejects conflicting creates.
     /// <paramref name="tenantSlug"/> names the owning tenant, <c>ocharo</c> by default; another slug gives that tenant its own
-    /// private container and subscriptions, such as an isolation probe.
+    /// subscriptions over the same shared pool, such as an isolation probe.
     /// <paramref name="modelProcessing"/> sets the mode of every selected source: a new source registers with it and an existing one
     /// is updated. Without it a new source registers <see cref="ModelProcessingMode.Off"/> and an existing source keeps the mode it
     /// has, so a source an operator switched to <c>manual</c> or <c>auto</c> never makes a later setup refuse.
-    /// <paramref name="selector"/> binds the shipped selector file to the container's source groups and creates the tenant's
+    /// <paramref name="selector"/> binds the shipped selector file to the instance's source groups and creates the tenant's
     /// <c>ocharo-events</c> subscription over it, live from now on; one that already exists, whatever its state short of
     /// archived, is kept as it is so a client's edits survive. A file that lists its publishers needs every one to have a
-    /// source group in the container, so a selected setup that skips one refuses before the subscription is touched; a file
+    /// source group, so a selected setup that skips one refuses before the subscription is touched; a file
     /// that follows the registry binds every provisioned publisher and refuses only when there is none.
     /// <paramref name="selectorReset"/> puts the file's selector back on an existing subscription as a selector change by
     /// <c>ocharo setup</c>; a file equal to the stored selector changes nothing, so the version stays.
@@ -91,18 +90,9 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     Slug = tenantSlug, Name = tenantSlug == DefaultTenantSlug ? "Ocharo events" : "Ocharo events · " + tenantSlug,
                     PlatformCredentialsAllowed = false,
                 }, cancellationToken));
-            var containers = Value(await registry.ListContainersAsync(tenant.Id, cancellationToken));
-            ContainerModel container = containers.SingleOrDefault(item => item.ExternalRef == "ocharo-events")
-                ?? Value(await registry.RegisterContainerAsync(new()
-                {
-                    Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = "ocharo-events", EmbeddingsEnabled = false,
-                }, cancellationToken));
 
-            if (container.Kind != ContainerKind.Private || container.TenantId != tenant.Id || container.EmbeddingsEnabled)
-                return Conflict("The existing Ocharo container does not have the registry's private, non-embedded posture.");
-
-            var sources = Value(await registry.ListSourcesAsync(container.Id, cancellationToken)).ToList();
-            var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken)).ToList();
+            var sources = Value(await registry.ListSourcesAsync(cancellationToken)).ToList();
+            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             List<SourceGroupModel>? groups = null;
             var rows = new List<OcharoSourceRegistration>();
@@ -122,7 +112,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 {
                     source = Value(await registry.RegisterSourceAsync(new()
                     {
-                        ContainerId = container.Id, Family = profile.Family, Handle = handle, ExternalRef = instagram || telegram ? null : profile.Key,
+                        Family = profile.Family, Handle = handle, ExternalRef = instagram || telegram ? null : profile.Key,
                         Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window,
                         Posture = instagram ? SourcePosture.Official : SourcePosture.OwnFetch,
                         ModelProcessing = modelProcessing ?? ModelProcessingMode.Off, PoolShareable = false,
@@ -131,7 +121,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     }, cancellationToken));
                     sources.Add(source);
                     // The registry may have declared the adapter's passive sections with the source.
-                    pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken)).ToList();
+                    pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
                 }
 
                 if (source.PoolShareable || source.RobotsPolicy != RobotsPolicy.Obey)
@@ -146,13 +136,13 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 bool namesSource = source.GroupId is null || source.Name is null;
                 if (namesSource || group.ShortName is not null)
                 {
-                    groups ??= Value(await registry.ListSourceGroupsAsync(container.Id, cancellationToken)).ToList();
+                    groups ??= Value(await registry.ListSourceGroupsAsync(cancellationToken)).ToList();
                     // The group is matched by its name, never its short name; a declaration only fills a missing short name.
                     SourceGroupModel? publisher = groups.FirstOrDefault(item => string.Equals(item.Name, group.Name, StringComparison.OrdinalIgnoreCase));
                     if (publisher is null || publisher.ShortName is null && group.ShortName is not null)
                     {
                         SourceGroupModel declared = Value(await registry.DeclareSourceGroupAsync(
-                            new() { ContainerId = container.Id, Name = group.Name, ShortName = group.ShortName }, cancellationToken));
+                            new() { Name = group.Name, ShortName = group.ShortName }, cancellationToken));
                         if (publisher is not null)
                             groups.Remove(publisher);
                         groups.Add(publisher = declared);
@@ -198,7 +188,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 {
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
-                        ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = seed },
+                        SourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
                             : telegram ? " · @" + handle[SourceConstants.TelegramHandlePrefix.Length..] : "") + " · Ocharo",
                         Ai = AiMode.Off, Pinned = false, Schedules = schedules,
@@ -226,7 +216,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                         context["eventFamily"] = family;
                     subscription = Value(await delivery.SubscribeAsync(new()
                     {
-                        TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
+                        TenantId = tenant.Id, PipelineId = pipeline.Id,
                         FilterKey = OcharoFashionFilter.FilterKey, Schema = PostEnvelopeConstants.EventSchema,
                         Context = context, Backfill = BackfillMode.Live,
                     }, cancellationToken));
@@ -241,10 +231,10 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 foreach (var entry in rows.GroupBy(row => row.GroupId, StringComparer.Ordinal))
                     await records.RecordSetUpAsync(OcharoSourceCatalog.EntryKey(entry.Key), [.. entry.Select(row => row.SourceId).Distinct()],
                         overrideOff: selection is not null, cancellationToken);
-            SubscriptionModel? selected = selector ? await EnsureSelectorAsync(tenant, container, subscriptions, selectorReset,
+            SubscriptionModel? selected = selector ? await EnsureSelectorAsync(tenant, subscriptions, selectorReset,
                 instagramHourly.HasValue ? selection : null, cancellationToken) : null;
 
-            return Result<OcharoSetup>.Ok(new(tenant.Id, container.Id, rows)
+            return Result<OcharoSetup>.Ok(new(tenant.Id, rows)
             {
                 SelectorSubscriptionId = selected?.Id, SelectorVersion = selected?.SelectorVersion, Skipped = skipped,
             });
@@ -278,13 +268,13 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         return retained;
     }
 
-    /// <summary>Binds the shipped selector to the container's source groups, then creates the tenant's selector subscription
+    /// <summary>Binds the shipped selector to the instance's source groups, then creates the tenant's selector subscription
     /// or, on a reset, puts the file's selector on the one that exists.</summary>
-    private async Task<SubscriptionModel> EnsureSelectorAsync(TenantModel tenant, ContainerModel container,
+    private async Task<SubscriptionModel> EnsureSelectorAsync(TenantModel tenant,
         IReadOnlyList<SubscriptionModel> subscriptions, bool reset, IReadOnlySet<string>? extendGroups, CancellationToken cancellationToken)
     {
         OcharoSelector file = OcharoSelector.Current;
-        var groups = Value(await registry.ListSourceGroupsAsync(container.Id, cancellationToken));
+        var groups = Value(await registry.ListSourceGroupsAsync(cancellationToken));
         SubscriptionSelector resolved = Value(file.Resolve(groups));
         SubscriptionModel? existing = subscriptions.FirstOrDefault(item => item.Kind == SubscriptionKind.Selector
             && item.Name == file.Name && item.State != SubscriptionState.Archived);
@@ -292,7 +282,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         if (existing is null)
             return Value(await delivery.SubscribeAsync(new()
             {
-                TenantId = tenant.Id, ContainerId = container.Id, Name = file.Name, Selector = resolved, Schema = file.Schema,
+                TenantId = tenant.Id, Name = file.Name, Selector = resolved, Schema = file.Schema,
                 Context = file.Context, Backfill = BackfillMode.Live,
             }, cancellationToken));
         if (reset)
@@ -314,9 +304,9 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
             new() { Selector = updated, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
     }
 
-    /// <summary>Reads what setup owns on this target, writing nothing: the tenant, its container and each selected channel's
+    /// <summary>Reads what setup owns on this target, writing nothing: the tenant and each selected channel's
     /// pipeline with its schedules.</summary>
-    /// <remarks>A tenant or container setup has not created answers <c>NotFound</c>; a channel without a pipeline reads
+    /// <remarks>A tenant setup has not created answers <c>NotFound</c>; a channel without a pipeline reads
     /// as a row with no pipeline. With no groups selected it lists every default channel and every other channel a
     /// selected setup provisioned, such as CAEx's calendar.</remarks>
     public async Task<Result<OcharoStatus>> ReadAsync(IReadOnlyList<string>? groupIds = null, string tenantSlug = DefaultTenantSlug,
@@ -332,14 +322,12 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         try
         {
             TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
-            ContainerModel? container = tenant is null ? null
-                : Value(await registry.ListContainersAsync(tenant.Id, cancellationToken)).SingleOrDefault(item => item.ExternalRef == "ocharo-events");
 
-            if (tenant is null || container is null)
-                return Result<OcharoStatus>.Fail(AppErrorFactory.NotFound($"Tenant {tenantSlug} has no Ocharo container yet; run ocharo setup first."));
+            if (tenant is null)
+                return Result<OcharoStatus>.Fail(AppErrorFactory.NotFound($"Tenant {tenantSlug} does not exist yet; run ocharo setup first."));
 
-            var sources = Value(await registry.ListSourcesAsync(container.Id, cancellationToken));
-            var pipelines = Value(await registry.ListPipelinesAsync(container.Id, cancellationToken));
+            var sources = Value(await registry.ListSourcesAsync(cancellationToken));
+            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
             var routes = catalog.Routes(includeInstagram: true,
                 selection ?? catalog.Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal));
             var channels = routes
@@ -355,7 +343,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 .Where(row => selection is not null || row.Setup == "default" || row.Status.Pipeline is not null)
                 .Select(row => row.Status)
                 .ToList();
-            return Result<OcharoStatus>.Ok(new(tenant.Id, container.Id, channels));
+            return Result<OcharoStatus>.Ok(new(tenant.Id, channels));
         }
         catch (ProvisioningFailure failure) { return Result<OcharoStatus>.Fail(failure.Error); }
     }

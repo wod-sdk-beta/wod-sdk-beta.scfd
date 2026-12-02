@@ -67,7 +67,7 @@ public sealed partial class OlxCategoryTreeTests
 
     private static SourceModel Source() => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
+        Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
         Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
         Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         ConsentBasis = default, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),

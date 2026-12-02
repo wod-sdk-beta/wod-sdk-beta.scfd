@@ -37,10 +37,10 @@ public sealed class SourceQueryPagingTests
         var untagged = await SaveAsync(host, source, "i-untagged", "2026-11-02");
         var failed = await SaveAsync(host, source, "j-failed", "2026-11-02");
         var foreign = await SaveAsync(host, other, "k-foreign", "2026-11-02", handle: "other.example");
-        SourceHost.Value(await host.Posts.MergeAsync(host.ContainerId, g, h));
+        SourceHost.Value(await host.Posts.MergeAsync(g, h));
         for (var check = 0; check < 2; check++)
         {
-            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, new LinkObservation
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(source, new LinkObservation
             {
                 ExternalKey = "e-gone", Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404,
             }));
@@ -167,7 +167,7 @@ public sealed class SourceQueryPagingTests
     private static async Task<Guid> RegisterAsync(SourceHost host, string handle) =>
         SourceHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = host.ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).Id;
 
@@ -180,7 +180,7 @@ public sealed class SourceQueryPagingTests
         {
             PostedAt = posted is null ? null : new PostTimestamp { Value = posted, Precision = DatePrecision.Day },
         };
-        return SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(handle, name, name),
+        return SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(handle, name, name),
             shape is null ? envelope : shape(envelope))).Post.Id;
     }
 
@@ -188,9 +188,9 @@ public sealed class SourceQueryPagingTests
     private static Task<int> TagAsync(SourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
         bool current = true, string domains = "[]") =>
         host.ExecuteAsync($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,subject_type,domains,timeframe,
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe,
                 status,error,created_at)
-            SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.container_id,p.revision,
+            SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.revision,
                 1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,
                 @status,CASE WHEN @status='done' THEN NULL ELSE 'rateLimited' END,@at
             FROM scfd.posts p WHERE p.id=@post

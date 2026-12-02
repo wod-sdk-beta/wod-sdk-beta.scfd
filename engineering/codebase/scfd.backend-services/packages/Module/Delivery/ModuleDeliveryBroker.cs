@@ -41,26 +41,22 @@ internal sealed class ModuleDeliveryBroker(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, declaration.ContainerId, cancellationToken);
+        await PostSql.LockAsync(connection, transaction, cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", declaration.TenantId)) is null)
             return Missing<SubscriptionModel>("Active tenant not found.");
-        // A pool pipeline serves a tenant only when its source is pool-shareable; another is as absent as a foreign one.
-        if (await PostSql.ScalarAsync(connection, transaction, """
-                SELECT p.scope::text FROM scfd.containers c JOIN scfd.pipelines p ON p.container_id=c.id JOIN scfd.sources s ON s.id=p.source_id
-                WHERE c.id=@container AND p.id=@pipeline AND (c.kind='pool' OR c.tenant_id=@tenant) AND (c.kind<>'pool' OR s.pool_shareable)
-                """, cancellationToken, ("container", declaration.ContainerId), ("pipeline", declaration.PipelineId), ("tenant", declaration.TenantId)) is not string scopeJson)
-            return Missing<SubscriptionModel>("Pipeline not found in a container accessible to the tenant.");
+        if (await PostSql.ScalarAsync(connection, transaction, "SELECT scope::text FROM scfd.pipelines WHERE id=@pipeline",
+                cancellationToken, ("pipeline", declaration.PipelineId)) is not string scopeJson)
+            return Missing<SubscriptionModel>("Pipeline not found.");
 
         var now = time.GetUtcNow();
         now = now.AddTicks(-(now.Ticks % 10));
         var id = Guid.CreateVersion7(now);
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subscriptions(id,tenant_id,container_id,pipeline_id,kind,mode,context,schema,filter_key,backfill,backfill_since,created_at)
-            VALUES(@id,@tenant,@container,@pipeline,'channel','pull',CAST(@context AS jsonb),@schema,@filter,@backfill,@since,@now)
-            """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("container", declaration.ContainerId),
-            ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
+            INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,kind,mode,context,schema,filter_key,backfill,backfill_since,created_at)
+            VALUES(@id,@tenant,@pipeline,'channel','pull',CAST(@context AS jsonb),@schema,@filter,@backfill,@since,@now)
+            """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
             ("filter", declaration.FilterKey),
             ("backfill", declaration.Backfill.ToString().ToLowerInvariant()), ("since", declaration.BackfillSinceUtc?.ToUniversalTime()), ("now", now));
 
@@ -71,20 +67,19 @@ internal sealed class ModuleDeliveryBroker(
             await using (var command = PostSql.Command(connection, transaction, """
                              SELECT DISTINCT p.id,l.url FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                              JOIN scfd.pipelines q ON q.source_id=l.source_id
-                             WHERE q.id=@pipeline AND p.container_id=@container AND p.merged_into IS NULL AND p.state='live'
+                             WHERE q.id=@pipeline AND p.merged_into IS NULL AND p.state='live'
                                AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
                              ORDER BY p.id
-                             """, ("pipeline", declaration.PipelineId), ("container", declaration.ContainerId), ("since", declaration.BackfillSinceUtc?.ToUniversalTime())))
+                             """, ("pipeline", declaration.PipelineId), ("since", declaration.BackfillSinceUtc?.ToUniversalTime())))
             await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
                 while (await reader.ReadAsync(cancellationToken))
                     if (scope.IncludesUrl(reader.GetString(1)))
                         posts.Add(reader.GetGuid(0));
-            var hidden = await DeliveryEventWriter.HiddenSourcesAsync(connection, transaction, declaration.ContainerId, cancellationToken);
             foreach (var postId in posts)
             {
-                var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, declaration.ContainerId, postId, cancellationToken))!;
-                if (PostSourceTrim.ForTenant(post, hidden) is { } tenant && postFilters.Matches(declaration.FilterKey, tenant.Base))
-                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, tenant, DeliveryEventTypes.PostNew, null, null, "backfill", now, cancellationToken);
+                var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken))!;
+                if (postFilters.Matches(declaration.FilterKey, post.Base))
+                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventTypes.PostNew, null, null, "backfill", now, cancellationToken);
             }
         }
 
@@ -176,10 +171,7 @@ internal sealed class ModuleDeliveryBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, transaction, "SELECT container_id FROM scfd.subscriptions WHERE id=@id", cancellationToken, ("id", subscriptionId)) is not Guid containerId)
-            return Missing<SelectorChangeModel>("Subscription not found.");
-
-        await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
+        await PostSql.LockAsync(connection, transaction, cancellationToken);
         string kind, state;
         string? schema;
         IReadOnlyDictionary<string, string> context;
@@ -200,7 +192,7 @@ internal sealed class ModuleDeliveryBroker(
 
         var selector = SelectorRules.Normalize(change.Selector);
 
-        if (await SelectorStore.ValidateAsync(connection, transaction, containerId, selector, cancellationToken) is { } problem)
+        if (await SelectorStore.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SelectorChangeModel>(problem);
 
         var now = Now();
@@ -216,7 +208,7 @@ internal sealed class ModuleDeliveryBroker(
                 cancellationToken, ("id", subscriptionId), ("selector", json)) is true)
             return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!, Changed = false });
 
-        var candidates = await SelectorStore.ReadWindowAsync(connection, transaction, containerId, subscriptionId, window, SelectorRules.MaxWindowPosts + 1, cancellationToken);
+        var candidates = await SelectorStore.ReadWindowAsync(connection, transaction, subscriptionId, window, SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
         if (candidates.Count > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorChangeModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
@@ -224,13 +216,12 @@ internal sealed class ModuleDeliveryBroker(
         var next = version + 1;
         await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
             cancellationToken, ("id", subscriptionId), ("selector", json), ("version", next));
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, containerId, [selector], cancellationToken);
+        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         string suffix = $":s{next}";
         int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
         foreach (var candidate in candidates)
         {
-            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, containerId, candidate.PostId, cancellationToken) is not { } stored
-                || PostSourceTrim.ForTenant(stored, scope.Hidden) is not { } post) continue;
+            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
 
             considered++;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, schema, context);
@@ -269,10 +260,7 @@ internal sealed class ModuleDeliveryBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, transaction, "SELECT container_id FROM scfd.subscriptions WHERE id=@id", cancellationToken, ("id", subscriptionId)) is not Guid containerId)
-            return Missing<SubscriptionModel>("Subscription not found.");
-
-        await PostSql.LockAsync(connection, transaction, containerId, cancellationToken);
+        await PostSql.LockAsync(connection, transaction, cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction, "SELECT state FROM scfd.subscriptions WHERE id=@id", cancellationToken, ("id", subscriptionId)) is not string current)
             return Missing<SubscriptionModel>("Subscription not found.");
@@ -306,18 +294,15 @@ internal sealed class ModuleDeliveryBroker(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, declaration.ContainerId, cancellationToken);
+        await PostSql.LockAsync(connection, transaction, cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", declaration.TenantId)) is null)
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await PostSql.ScalarAsync(connection, transaction, "SELECT 1 FROM scfd.containers WHERE id=@container AND (kind='pool' OR tenant_id=@tenant)",
-                cancellationToken, ("container", declaration.ContainerId), ("tenant", declaration.TenantId)) is null)
-            return Missing<SubscriptionModel>("Container not found or not accessible to the tenant.");
         if (await PostSql.ScalarAsync(connection, transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND state<>'archived'",
                 cancellationToken, ("tenant", declaration.TenantId), ("name", declaration.Name)) is not null)
             return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
-        if (await SelectorStore.ValidateAsync(connection, transaction, declaration.ContainerId, selector, cancellationToken) is { } problem)
+        if (await SelectorStore.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SubscriptionModel>(problem);
 
         var now = Now();
@@ -328,10 +313,9 @@ internal sealed class ModuleDeliveryBroker(
         try
         {
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.subscriptions(id,tenant_id,container_id,pipeline_id,kind,mode,context,schema,backfill,backfill_since,name,selector,selector_version,created_at)
-                VALUES(@id,@tenant,@container,NULL,'selector','pull',CAST(@context AS jsonb),@schema,@backfill,@since,@name,CAST(@selector AS jsonb),1,@now)
-                """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("container", declaration.ContainerId),
-                ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
+                INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,kind,mode,context,schema,backfill,backfill_since,name,selector,selector_version,created_at)
+                VALUES(@id,@tenant,NULL,'selector','pull',CAST(@context AS jsonb),@schema,@backfill,@since,@name,CAST(@selector AS jsonb),1,@now)
+                """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
                 ("backfill", declaration.Backfill.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", json), ("now", now));
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
@@ -343,20 +327,19 @@ internal sealed class ModuleDeliveryBroker(
 
         if (declaration.Backfill != BackfillMode.None)
         {
-            var scope = await SelectorStore.ReadScopeAsync(connection, transaction, declaration.ContainerId, [selector], cancellationToken);
+            var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
             var posts = new List<Guid>();
             await using (var command = PostSql.Command(connection, transaction, """
                              SELECT p.id FROM scfd.posts p
-                             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
+                             WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
                                AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
                              ORDER BY p.first_seen_at,p.id
-                             """, ("container", declaration.ContainerId), ("since", since)))
+                             """, ("since", since)))
             await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
                 while (await reader.ReadAsync(cancellationToken)) posts.Add(reader.GetGuid(0));
             foreach (var postId in posts)
             {
-                if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, declaration.ContainerId, postId, cancellationToken) is not { } stored
-                    || PostSourceTrim.ForTenant(stored, scope.Hidden) is not { } post) continue;
+                if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
 
                 considered++;
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, declaration.Schema, declaration.Context);

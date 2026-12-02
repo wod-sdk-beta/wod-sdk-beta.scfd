@@ -381,7 +381,7 @@ public sealed class GenericStepBrokerTests
 
     private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), ContainerId = Guid.NewGuid(),
+        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
         SourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
         Payload = JsonSerializer.SerializeToElement(new { externalKey }),
     };
@@ -409,7 +409,7 @@ public sealed class GenericStepBrokerTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public SourceModel Source { get; } = new()
         {
-            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "example.com",
+            Id = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "example.com",
             Coverage = default, Completeness = default, Posture = default, Permission = default,
             AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,

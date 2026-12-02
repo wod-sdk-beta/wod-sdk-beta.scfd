@@ -73,7 +73,7 @@ internal sealed class SourceSectionRegistration(ScfdDbContext db, IEnumerable<IS
 
             db.Pipelines.Add(new PipelineRow
             {
-                Id = Guid.CreateVersion7(now), ContainerId = source.ContainerId, SourceId = source.Id,
+                Id = Guid.CreateVersion7(now), SourceId = source.Id,
                 Name = $"{section.Label} ({section.Locale})", ScopeKey = key!, Scope = StoreJson.Write(scope),
                 State = PipelineRules.InitialState(source.Permission), StateSince = now, Pinned = false, AiMode = AiMode.Off,
                 Limits = StoreJson.Write(new PipelineLimits

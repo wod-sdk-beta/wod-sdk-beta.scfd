@@ -311,7 +311,7 @@ public sealed class SelectorRulesTests
         var selector = new SubscriptionSelector { SubjectTypes = ["event"], ExcludeTimeframes = ["past"] };
         var declaration = new SubscriptionDeclaration
         {
-            TenantId = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",
+            TenantId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",
         };
         var match = new SubscriptionMatch { SelectorVersion = 2, Verdict = SelectorVerdict.NoMatch, Clauses = ["exclude-timeframe:past"] };
         var change = new SelectorChange { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), ChangedBy = "operator" };

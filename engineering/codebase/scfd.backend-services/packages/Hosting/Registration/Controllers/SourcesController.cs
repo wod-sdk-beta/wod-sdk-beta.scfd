@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -69,15 +68,14 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
     }
 
     /// <summary>Lists the source groups of a container the caller may see.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("groups")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceGroupModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListGroups([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> ListGroups(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSourceGroupsQuery(containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListSourceGroupsQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SourceGroupModel>>.Ok(success.Data)),
@@ -117,15 +115,14 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
     }
 
     /// <summary>Lists a container's sources.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.AnyCaller)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> List(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSourcesQuery(containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListSourcesQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SourceModel>>.Ok(success.Data)),

@@ -5,5 +5,5 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
-internal sealed record GetAllSearchSourcesQuery(Guid ContainerId, Caller? Caller)
+internal sealed record GetAllSearchSourcesQuery(Caller? Caller)
     : IQuery<AppResult<PostSearchSources>>;

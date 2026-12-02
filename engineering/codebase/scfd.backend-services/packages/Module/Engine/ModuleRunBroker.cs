@@ -245,19 +245,16 @@ internal sealed class ModuleRunBroker(
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }
 
-    public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default)
     {
-        if (await registry.GetContainerAsync(containerId, cancellationToken) is not Result<WoW.Two.Sdk.Beta.Be.Scfd.Containers.ContainerModel>.Success)
-            return Result<IReadOnlyList<HostHealthModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlCommand command = EngineSql.Command(connection, null,
             """
             SELECT l.host_key,l.lane,l.paused_until,l.consecutive_failures,l.last_challenge_kind,
               count(*) FILTER(WHERE w.state='queued')::int,count(*) FILTER(WHERE w.state='running')::int
             FROM scfd.host_lane l JOIN scfd.work_item w ON w.host_key=l.host_key AND w.lane=l.lane
-            WHERE w.container_id=@container GROUP BY l.host_key,l.lane ORDER BY l.host_key,l.lane
-            """, ("container", containerId));
+             GROUP BY l.host_key,l.lane ORDER BY l.host_key,l.lane
+            """);
         var hosts = new List<HostHealthModel>();
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))

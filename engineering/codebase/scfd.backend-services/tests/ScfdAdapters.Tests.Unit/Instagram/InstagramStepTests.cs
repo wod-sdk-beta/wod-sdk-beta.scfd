@@ -246,7 +246,7 @@ public sealed class InstagramStepTests
 
     private static StepItem Item(string target) => new()
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), ContainerId = Guid.NewGuid(),
+        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
         SourceId = Guid.NewGuid(), StepKey = "enumerate", HostKey = "www.instagram.com", Lane = "direct", Target = target,
     };
     private sealed class FixtureClient : IInstagramMediaBroker
@@ -283,7 +283,7 @@ public sealed class InstagramStepTests
         public string SourceHandle { get; init; } = "teplofest";
         public SourceModel Source => new()
         {
-            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = SourceHandle,
+            Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = SourceHandle,
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             Permission = SourcePermission.Open, AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
             ConsentBasis = ConsentBasis.None, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),

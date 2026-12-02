@@ -1,6 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -58,7 +57,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             bool empty = kind is WorkKind.Check or WorkKind.Refresh;
             var run = new RunModel
             {
-                Id = Guid.CreateVersion7(now), ContainerId = pipeline.ContainerId, PipelineId = pipelineId, Kind = kind,
+                Id = Guid.CreateVersion7(now), PipelineId = pipelineId, Kind = kind,
                 Trigger = RunTrigger.Manual,
                 Status =!available ? RunStatus.Failed : empty ? RunStatus.Completed : RunStatus.Queued, QueuedAtUtc = now,
                 FinishedAtUtc = !available || empty ? now : null,
@@ -115,7 +114,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         if (RunErrors.IsRangeInvalid(query))
             return Result<SourceRunPage>.Fail(RunErrors.RangeInvalid());
 
-        Guid[] pipelines = await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
+        Guid[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? [.. all.Where(pipeline => pipeline.SourceId == sourceId).Select(pipeline => pipeline.Id).Order()]
             : [];
         RunModel[] history;
@@ -193,15 +192,13 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (await registry.GetContainerAsync(containerId, cancellationToken) is not Result<ContainerModel>.Success)
-            return Result<IReadOnlyList<HostHealthModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
         lock (gate)
             return Result<IReadOnlyList<HostHealthModel>>.Ok(runs.Values
-                .Where(run => run.ContainerId == containerId && hosts.ContainsKey(run.Id)).GroupBy(run => hosts[run.Id])
+                .Where(run => hosts.ContainsKey(run.Id)).GroupBy(run => hosts[run.Id])
                 .OrderBy(group => group.Key, StringComparer.Ordinal).Select(group => new HostHealthModel
                 {
                     HostKey = group.Key, Lane = StepConstants.DefaultLane,
@@ -236,7 +233,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     /// refused runs show.</summary>
     internal async Task<SourceHealthModel> HealthAsync(SourceModel source, CancellationToken cancellationToken)
     {
-        var pipelines = await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
+        var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? all.Where(pipeline => pipeline.SourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()
             : [];
 

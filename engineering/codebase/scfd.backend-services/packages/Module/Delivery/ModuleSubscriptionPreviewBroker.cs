@@ -13,14 +13,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Counts what a selector would deliver over one container's live posts, before it is saved.</summary>
+/// <summary>Counts what a selector would deliver over the pool's live posts, before it is saved.</summary>
 /// <remarks>
 ///   - reads in one repeatable-read transaction and writes nothing
-///   - judges the container's live posts that changed since the window's start, newest first, at most
+///   - judges the pool's live posts that changed since the window's start, newest first, at most
 ///     <see cref="MaxPosts"/>; posts and links are read in two batches, never one post at a time
-///   - every preview is a tenant's, so it judges and names the copy of each post that tenant may see, as delivery does
-///     (<see cref="PostSourceTrim.ForTenant"/>): a pool post without its links from sources that are not pool-shareable, and
-///     a post that has links and none left is not considered, counted or sampled
+///   - every preview reads the whole pool, as delivery does; the saved selector alone decides what a post counts as
 ///   - judges each post once with <see cref="SubscriptionSelectorMatcher.Evaluate"/>; a clause's <c>adds</c> read off the
 ///     matched posts' clauses, and its <c>removes</c> judge only the refused posts whose own clauses name that exclusion,
 ///     again with the matcher, against the selector with that exclusion alone removed
@@ -66,25 +64,16 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", request.TenantId)) is null)
             return Missing("Active tenant not found.");
-        if (await PostSql.ScalarAsync(connection, transaction, """
-                SELECT 1 FROM scfd.containers WHERE id=@container AND (kind='pool' OR tenant_id=@tenant)
-                """, cancellationToken, ("container", request.ContainerId), ("tenant", request.TenantId)) is null)
-            return Missing("Container not found for the tenant.");
-        if (await ValidateStoreAsync(connection, transaction, request.ContainerId, selector, cancellationToken) is { } refusal)
+        if (await ValidateStoreAsync(connection, transaction, selector, cancellationToken) is { } refusal)
             return Invalid(refusal);
 
-        var sections = await ReadSectionsAsync(connection, transaction, request.ContainerId, selector, cancellationToken);
-        var sources = await ReadSourcesAsync(connection, transaction, request.ContainerId, cancellationToken);
-        var (read, truncated) = await ReadPostsAsync(connection, transaction, request.ContainerId, since, cancellationToken);
-        var (links, hiddenLinks) = await ReadLinksAsync(connection, transaction, request.ContainerId, read, sources, cancellationToken);
+        var sections = await ReadSectionsAsync(connection, transaction, selector, cancellationToken);
+        var sources = await ReadSourcesAsync(connection, transaction, cancellationToken);
+        var (read, truncated) = await ReadPostsAsync(connection, transaction, since, cancellationToken);
+        var links = await ReadLinksAsync(connection, transaction, read, sources, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var posts = read.Where(post => links.ContainsKey(post.Id) || !hiddenLinks.ContainsKey(post.Id))
-            .Select(post => post.PrimaryLinkId is { } primary && hiddenLinks.GetValueOrDefault(post.Id)?.Contains(primary) == true
-                ? post with { PrimaryLinkId = null } : post)
-            .ToList();
-
-        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, posts, truncated, links, sections, sources));
+        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, [.. read], truncated, links, sections, sources));
     }
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
@@ -230,8 +219,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     /// <summary>Refuses what the selector alone cannot: a domain, exception or excluded-domain key that is not an active
     /// taxonomy node, and a source ref outside the container. Repeats the subscribe path's check in this file.</summary>
-    private static async Task<string?> ValidateStoreAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        SubscriptionSelector selector, CancellationToken ct)
+    private static async Task<string?> ValidateStoreAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         string[] keys = [.. selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
             .Concat(selector.ExcludeDomains).Distinct(StringComparer.Ordinal)];
@@ -259,7 +247,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
             var present = new HashSet<Guid>();
             await using var command = PostSql.Command(connection, transaction,
-                $"SELECT id FROM {table} WHERE container_id=@container AND id = ANY(@ids)", ("container", containerId), ("ids", ids));
+                $"SELECT id FROM {table} WHERE id = ANY(@ids)", ("ids", ids));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) present.Add(reader.GetGuid(0));
 
@@ -274,7 +262,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         [.. refs.Select(pick).Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
 
     private static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid containerId, SubscriptionSelector selector, CancellationToken ct)
+        NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         var ids = Ids(selector.Sources.Include.Concat(selector.Sources.Exclude), reference => reference.PipelineId);
         var sections = new Dictionary<Guid, SelectorSection>();
@@ -282,8 +270,8 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (ids.Length == 0) return sections;
 
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE container_id=@container AND id = ANY(@ids)",
-            ("container", containerId), ("ids", ids));
+            "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
+            ("ids", ids));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             sections[reader.GetGuid(0)] = new SelectorSection(reader.GetGuid(0), reader.GetGuid(1),
@@ -292,34 +280,32 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return sections;
     }
 
-    /// <summary>Reads each source of the container with whether a tenant may not see it: a pool source that is not pool-shareable.</summary>
+    /// <summary>Reads each source's group and display name.</summary>
     private static async Task<IReadOnlyDictionary<Guid, SourceRow>> ReadSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid containerId, CancellationToken ct)
+        CancellationToken ct)
     {
         var sources = new Dictionary<Guid, SourceRow>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT s.id,s.group_id,s.display_name,c.kind='pool' AND NOT s.pool_shareable
-            FROM scfd.sources s JOIN scfd.containers c ON c.id=s.container_id WHERE s.container_id=@container
-            """, ("container", containerId));
+            SELECT id,group_id,display_name FROM scfd.sources
+            """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetBoolean(3));
+            sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
 
         return sources;
     }
 
     /// <summary>Reads the window's live posts, newest first, one more than the cap so a longer window is noticed.</summary>
     private static async Task<(IReadOnlyList<PostRow> Posts, bool Truncated)> ReadPostsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid containerId, DateTimeOffset since, CancellationToken ct)
+        NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
     {
         var posts = new List<PostRow>();
         await using var command = PostSql.Command(connection, transaction, """
             SELECT id,revision,base::text,field_prov::text,last_changed_at
             FROM scfd.posts
-            WHERE container_id=@container AND merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_changed_at >= @since
+            WHERE merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_changed_at >= @since
             ORDER BY last_changed_at DESC,id DESC LIMIT @limit
-            """, ("container", containerId), ("since", since), ("limit", MaxPosts + 1));
+            """, ("since", since), ("limit", MaxPosts + 1));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -341,44 +327,36 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
-    /// <summary>Reads the live links of the window's posts that a tenant may see, by post, and apart from them the ids of the
-    /// links it may not see, by post.</summary>
-    private static async Task<(IReadOnlyDictionary<Guid, List<SelectorLink>> Links, IReadOnlyDictionary<Guid, HashSet<Guid>> Hidden)> ReadLinksAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources,
+    /// <summary>Reads the live links of the window's posts, by post.</summary>
+    private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources,
         CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
-        var hidden = new Dictionary<Guid, HashSet<Guid>>();
 
-        if (posts.Count == 0) return (links, hidden);
+        if (posts.Count == 0) return links;
 
         await using var command = PostSql.Command(connection, transaction, """
             SELECT post_id,id,source_id,url FROM scfd.post_links
-            WHERE container_id=@container AND post_id = ANY(@ids) AND retired_at IS NULL
+            WHERE post_id = ANY(@ids) AND retired_at IS NULL
             ORDER BY post_id,first_seen_at,id
-            """, ("container", containerId), ("ids", posts.Select(post => post.Id).ToArray()));
+            """, ("ids", posts.Select(post => post.Id).ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
             var postId = reader.GetGuid(0);
             var sourceId = reader.GetGuid(2);
-            if (sources.GetValueOrDefault(sourceId) is { Hidden: true })
-            {
-                if (!hidden.TryGetValue(postId, out var ids)) hidden[postId] = ids = [];
-                ids.Add(reader.GetGuid(1));
-                continue;
-            }
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
             list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.GroupId, reader.GetString(3)));
         }
 
-        return (links, hidden);
+        return links;
     }
 
     private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
     private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 
-    private sealed record SourceRow(Guid? GroupId, string? Name, bool Hidden);
+    private sealed record SourceRow(Guid? GroupId, string? Name);
 
     private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

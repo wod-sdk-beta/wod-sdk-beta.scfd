@@ -6,8 +6,6 @@ public sealed record SubjectSummaryModel
     /// <summary>Gets the subject's id.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the container it belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
     public required string SubjectType { get; init; }

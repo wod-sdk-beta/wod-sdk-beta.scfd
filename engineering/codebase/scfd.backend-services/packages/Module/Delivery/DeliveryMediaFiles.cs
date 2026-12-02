@@ -37,7 +37,7 @@ internal static class DeliveryMediaFiles
         await using var command = PostSql.Command(connection, null, """
             SELECT DISTINCT ON (l.post_id,a.origin_url) l.post_id,a.origin_url,a.file_id
             FROM scfd.subscriptions s
-            JOIN scfd.post_links l ON l.container_id=s.container_id AND l.post_id=ANY(@posts)
+            JOIN scfd.post_links l ON l.post_id=ANY(@posts)
             JOIN scfd.source_assets a ON a.source_id=l.source_id AND a.kind='image' AND a.origin_url=ANY(@urls) AND a.file_id IS NOT NULL
             WHERE s.id=@subscription
             ORDER BY l.post_id,a.origin_url,a.file_id

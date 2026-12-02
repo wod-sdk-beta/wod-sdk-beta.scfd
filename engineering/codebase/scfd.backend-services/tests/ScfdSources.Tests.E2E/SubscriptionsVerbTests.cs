@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -454,12 +453,11 @@ public sealed class SubscriptionsVerbTests
         private readonly Guid pipelineId;
         private Guid? channelId;
 
-        private World(WebApplication host, string connectionString, TenantModel tenant, ContainerModel container, Guid groupId, Guid sourceId, Guid secondSourceId, Guid pipelineId)
+        private World(WebApplication host, string connectionString, TenantModel tenant, Guid groupId, Guid sourceId, Guid secondSourceId, Guid pipelineId)
         {
             Host = host;
             ConnectionString = connectionString;
             Tenant = tenant;
-            Container = container;
             GroupId = groupId;
             this.sourceId = sourceId;
             this.secondSourceId = secondSourceId;
@@ -469,7 +467,6 @@ public sealed class SubscriptionsVerbTests
         internal WebApplication Host { get; }
         internal string ConnectionString { get; }
         internal TenantModel Tenant { get; }
-        internal ContainerModel Container { get; }
         internal Guid GroupId { get; }
         internal Guid ChannelId => channelId ?? throw new InvalidOperationException("No channel subscription was made.");
 
@@ -497,21 +494,20 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).ValueOrThrow();
-            var group = (await registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Afisha" })).ValueOrThrow();
+            var group = (await registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" })).ValueOrThrow();
 
             async Task<SourceModel> SourceAsync(string handle) => (await registry.RegisterSourceAsync(new SourceRegistration
             {
-                ContainerId = container.Id, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
                 Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
             })).ValueOrThrow();
 
             var source = await SourceAsync("afisha.example");
             (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = group.Id })).ValueOrThrow();
             var second = await SourceAsync("second.example");
-            var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = container.Id, SourceId = source.Id })).ValueOrThrow();
+            var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
 
-            return new World(host, database, tenant, container, group.Id, source.Id, second.Id, pipeline.Id);
+            return new World(host, database, tenant, group.Id, source.Id, second.Id, pipeline.Id);
         }
 
         /// <summary>Ocharo's selector in miniature, over the Afisha group with the context its events carry.</summary>
@@ -536,7 +532,7 @@ public sealed class SubscriptionsVerbTests
 
             return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
-                TenantId = Tenant.Id, ContainerId = Container.Id, Name = "ocharo-events", Selector = OcharoLike(), Schema = PostEnvelopeConstants.EventSchema,
+                TenantId = Tenant.Id, Name = "ocharo-events", Selector = OcharoLike(), Schema = PostEnvelopeConstants.EventSchema,
                 Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, Backfill = backfill,
             })).ValueOrThrow();
         }
@@ -547,7 +543,7 @@ public sealed class SubscriptionsVerbTests
             await using var scope = Host.Services.CreateAsyncScope();
             var channel = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
-                TenantId = Tenant.Id, ContainerId = Container.Id, PipelineId = pipelineId, FilterKey = FilterKey, Schema = PostEnvelopeConstants.EventSchema,
+                TenantId = Tenant.Id, PipelineId = pipelineId, FilterKey = FilterKey, Schema = PostEnvelopeConstants.EventSchema,
             })).ValueOrThrow();
             channelId = channel.Id;
             return channel;
@@ -559,11 +555,10 @@ public sealed class SubscriptionsVerbTests
             await using var scope = Host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var other = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" })).ValueOrThrow();
-            var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id })).ValueOrThrow();
 
             return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
-                TenantId = other.Id, ContainerId = container.Id, Name = "ocharo-events",
+                TenantId = other.Id, Name = "ocharo-events",
                 Selector = new SubscriptionSelector { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] },
             })).ValueOrThrow();
         }
@@ -596,7 +591,7 @@ public sealed class SubscriptionsVerbTests
                 Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
             };
 
-            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(Container.Id, from ?? sourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
+            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? sourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
 
         internal Task<long> EventCountAsync(Guid subscriptionId) =>

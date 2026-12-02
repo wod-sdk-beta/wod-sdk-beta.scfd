@@ -26,7 +26,7 @@ internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProces
 }
 
 /// <summary>Represents one claimed queue row; a re-run's row carries its run and whether an operator named the post.</summary>
-internal sealed record PostTagsClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool Explicit = false);
+internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool Explicit = false);
 
 /// <summary>Holds the pass's SQL over <c>scfd.post_work</c>, <c>scfd.post_tags</c> and <c>scfd.taxonomy_nodes</c>.</summary>
 internal static class PostTagsStore
@@ -81,17 +81,16 @@ internal static class PostTagsStore
     internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, ListingFieldMaps maps, Guid postId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        Guid containerId;
         bool current;
         ModelProcessingMode mode;
         string? section, sectionUrl;
         Guid? sourceId;
         await using (var command = PostSql.Command(connection, null, $"""
-                         SELECT p.container_id,p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.source_id
+                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.source_id
                          FROM scfd.posts p
                          LEFT JOIN LATERAL (
                              SELECT pl.name,pl.scope->>'url' AS url,l.source_id FROM scfd.post_links l
-                             JOIN scfd.captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
+                             JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                              JOIN scfd.runs r ON r.id=c.run_id
                              JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
                              WHERE l.post_id=p.id AND l.id::text=COALESCE(p.field_prov->>'text',p.field_prov->>'title')
@@ -104,14 +103,13 @@ internal static class PostTagsStore
             if (!await reader.ReadAsync(ct))
                 return null;
 
-            containerId = reader.GetGuid(0);
-            current = reader.GetBoolean(1);
-            mode = ParseMode(reader.GetString(2));
-            section = reader.IsDBNull(3) ? null : reader.GetString(3);
-            sectionUrl = reader.IsDBNull(4) ? null : reader.GetString(4);
-            sourceId = reader.IsDBNull(5) ? null : reader.GetGuid(5);
+            current = reader.GetBoolean(0);
+            mode = ParseMode(reader.GetString(1));
+            section = reader.IsDBNull(2) ? null : reader.GetString(2);
+            sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
+            sourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
         }
-        var post = await ModulePostBroker.ReadPostAsync(maps, connection, null, containerId, postId, ct);
+        var post = await ModulePostBroker.ReadPostAsync(maps, connection, null, postId, ct);
 
         return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, sourceId);
     }
@@ -141,12 +139,12 @@ internal static class PostTagsStore
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.container_id,w.content_hash,w.attempts,w.run_id,w.explicit
+            RETURNING w.post_id,w.content_hash,w.attempts,w.run_id,w.explicit
             """, ("owner", owner), ("until", now + lease), ("kind", PostTagsConstants.WorkKind), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3),
-                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.GetBoolean(5)));
+            claims.Add(new(reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetInt32(2),
+                reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.GetBoolean(4)));
 
         return claims;
     }
@@ -170,8 +168,8 @@ internal static class PostTagsStore
         string hash = PostTagsContent.SqlHash("p.base");
 
         return await PostSql.ExecuteAsync(connection, null, $"""
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT p.id,@kind,p.container_id,{hash},@now,@now FROM scfd.posts p
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+            SELECT p.id,@kind,{hash},@now,@now FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')

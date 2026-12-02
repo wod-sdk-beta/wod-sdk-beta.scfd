@@ -64,7 +64,7 @@ public sealed class SourceSummaryRulesTests
 
     private static PipelineModel Pipeline() => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), SourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
+        Id = Guid.NewGuid(), SourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
         Scope = new PipelineScope(), State = PipelineState.Active, Pinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
     };

@@ -105,11 +105,11 @@ public sealed class RealEstateSearchController(ISender sender, CallerResolver ca
     [HttpPost(RealEstateSearchRoutes.Index)]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     [ProducesResponseType<ApiResponse<PostSearchIndexed>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> IndexListings([FromQuery] Guid containerId, [FromQuery] int limit = 32,
+    public async Task<IActionResult> IndexListings([FromQuery] int limit = 32,
         CancellationToken ct = default)
     {
         var caller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new IndexSearchPostsCommand(containerId, limit, caller, ListingsOnly: true), ct);
+        var result = await sender.SendAsync(new IndexSearchPostsCommand(limit, caller, ListingsOnly: true), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchIndexed>.Ok(success.Data)),

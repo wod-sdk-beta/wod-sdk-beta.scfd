@@ -270,23 +270,23 @@ public sealed class EngineIsolationTests
 
     private sealed class RefusingPostBroker(IPostBroker inner) : IPostBroker
     {
-        public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid containerId, Guid sourceId, Guid? runId, Capture capture,
+        public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid sourceId, Guid? runId, Capture capture,
             PostEnvelope envelope, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<CaptureSaveResult>.Fail(AppErrorFactory.Validation(StoreMessage)));
 
-        public Task<Result<PostModel>> ObserveLinkAsync(Guid containerId, Guid sourceId, LinkObservation observation, Guid? runId = null,
-            CancellationToken cancellationToken = default) => inner.ObserveLinkAsync(containerId, sourceId, observation, runId, cancellationToken);
+        public Task<Result<PostModel>> ObserveLinkAsync(Guid sourceId, LinkObservation observation, Guid? runId = null,
+            CancellationToken cancellationToken = default) => inner.ObserveLinkAsync(sourceId, observation, runId, cancellationToken);
 
-        public Task<Result<PostModel>> GetPostAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default) =>
-            inner.GetPostAsync(containerId, postId, cancellationToken);
+        public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
+            inner.GetPostAsync(postId, cancellationToken);
 
-        public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(Guid containerId, int limit = 100,
-            CancellationToken cancellationToken = default) => inner.ListPostsAsync(containerId, limit, cancellationToken);
+        public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100,
+            CancellationToken cancellationToken = default) => inner.ListPostsAsync(limit, cancellationToken);
 
-        public Task<Result<PostMergeModel>> MergeAsync(Guid containerId, Guid survivorId, Guid loserId,
-            CancellationToken cancellationToken = default) => inner.MergeAsync(containerId, survivorId, loserId, cancellationToken);
+        public Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId,
+            CancellationToken cancellationToken = default) => inner.MergeAsync(survivorId, loserId, cancellationToken);
 
-        public Task<Result<PostMergeModel>> UnmergeAsync(Guid containerId, Guid mergeId, CancellationToken cancellationToken = default) =>
-            inner.UnmergeAsync(containerId, mergeId, cancellationToken);
+        public Task<Result<PostMergeModel>> UnmergeAsync(Guid mergeId, CancellationToken cancellationToken = default) =>
+            inner.UnmergeAsync(mergeId, cancellationToken);
     }
 }

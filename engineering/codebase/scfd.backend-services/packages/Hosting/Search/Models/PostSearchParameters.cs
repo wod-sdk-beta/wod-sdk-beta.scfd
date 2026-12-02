@@ -12,8 +12,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
 /// <summary>Binds the search query string, including repeated source and group IDs.</summary>
 public class PostSearchParameters
 {
-    /// <inheritdoc cref="PostSearchQuery.ContainerId"/>
-    public Guid ContainerId { get; set; }
 
     /// <inheritdoc cref="PostSearchQuery.SearchText"/>
     public string? SearchText { get; set; }
@@ -75,7 +73,7 @@ internal static class PostSearchParametersExtensions
         {
             return new PostSearchReadSavedPageQuery
             {
-                ContainerId = parameters.ContainerId,
+                
                 SearchId = searchId,
                 PageToken = pageToken,
                 PageSize = parameters.PageSize,
@@ -90,7 +88,7 @@ internal static class PostSearchParametersExtensions
 
         return new PostSearchStartQuery
         {
-            ContainerId = parameters.ContainerId,
+            
             SearchText = parameters.SearchText ?? string.Empty,
             Mode = parameters.Mode ?? PostSearchMode.Text,
             SourceFilter = sourceFilter,

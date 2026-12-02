@@ -9,8 +9,6 @@ public sealed record SubjectTimelineModel
     /// <summary>Gets the subject asked for when it was merged into this one.</summary>
     public Guid? RequestedId { get; init; }
 
-    /// <summary>Gets the container it belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
     public required string SubjectType { get; init; }

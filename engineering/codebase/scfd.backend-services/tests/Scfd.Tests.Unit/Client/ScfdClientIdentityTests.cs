@@ -82,7 +82,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
     public void ToIdentityScope_ShouldNameEveryScopeUnderTheHarvestResource()
     {
         ScfdScopeConstants.All.Select(ScfdScopeConstants.ToIdentityScope).Should().Equal(
-            "harvest.tenants-manage", "harvest.containers-manage", "harvest.sources-manage", "harvest.pipelines-read",
+            "harvest.tenants-manage", "harvest.sources-manage", "harvest.pipelines-read",
             "harvest.pipelines-run", "harvest.pipelines-manage", "harvest.subscriptions-manage", "harvest.events-read",
             "harvest.links-submit", "harvest.entries-write", "harvest.posts-read");
     }

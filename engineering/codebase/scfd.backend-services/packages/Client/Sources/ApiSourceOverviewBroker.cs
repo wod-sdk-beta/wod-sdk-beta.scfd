@@ -10,9 +10,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Sources;
 internal sealed class ApiSourceOverviewBroker(HttpClient http) : ISourceOverviewBroker
 {
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(Guid containerId, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<SourceOverviewModel>>(http, HttpMethod.Get,
-            $"{SourceRouteConstants.Overview}?{RegistrationRouteConstants.ContainerIdParameter}={containerId}", null, cancellationToken);
+            $"{SourceRouteConstants.Overview}", null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default) =>
@@ -44,8 +44,8 @@ internal sealed class ApiSourceOverviewBroker(HttpClient http) : ISourceOverview
             $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.Processed}/{postId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostRevisionModel>>(http, HttpMethod.Get,
-            $"{PostRouteConstants.Posts}/{postId}/{SourceRouteConstants.Revisions}?{RegistrationRouteConstants.ContainerIdParameter}={containerId}",
+            $"{PostRouteConstants.Posts}/{postId}/{SourceRouteConstants.Revisions}",
             null, cancellationToken);
 }

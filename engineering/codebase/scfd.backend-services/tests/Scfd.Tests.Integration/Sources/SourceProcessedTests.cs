@@ -56,7 +56,7 @@ public sealed class SourceProcessedTests
             .Should().Be("failed");
 
         await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
-        PostHost.Value(await host.Posts.MergeAsync(host.ContainerId, saved.Post.Id, duplicate.Post.Id));
+        PostHost.Value(await host.Posts.MergeAsync(saved.Post.Id, duplicate.Post.Id));
 
         var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
         var page = PostHost.Value(await overview.QuerySourceProcessedAsync(host.SourceId, new SourceProcessedQuery()));
@@ -64,7 +64,7 @@ public sealed class SourceProcessedTests
         page.Items.Should().ContainSingle().Which.Should().Match<SourceProcessedPostModel>(post => post.PostId == saved.Post.Id
             && post.Kind == PostKind.Event && post.State == PostState.Live && post.Language == "en" && post.PipelineId == null);
 
-        var source = PostHost.Value(await overview.ListOverviewAsync(host.ContainerId)).Single(row => row.SourceId == host.SourceId);
+        var source = PostHost.Value(await overview.ListOverviewAsync()).Single(row => row.SourceId == host.SourceId);
 
         source.ProcessedCount.Should().Be(page.Total).And.Be(1);
         source.PostCount.Should().Be(3);

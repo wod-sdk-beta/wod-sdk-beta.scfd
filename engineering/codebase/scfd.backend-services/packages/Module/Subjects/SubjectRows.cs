@@ -8,7 +8,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// link that supplies its title and its author's key on that link's source.</summary>
 internal sealed record SubjectPost(
     Guid PostId,
-    Guid ContainerId,
     byte[] ContentHash,
     bool Current,
     DateTimeOffset FirstSeenAt,
@@ -30,7 +29,6 @@ internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[]
 internal sealed class SubjectRow
 {
     internal required Guid Id { get; init; }
-    internal required Guid ContainerId { get; init; }
     internal required string SubjectType { get; init; }
     internal required string Name { get; set; }
     internal required string NameKey { get; set; }

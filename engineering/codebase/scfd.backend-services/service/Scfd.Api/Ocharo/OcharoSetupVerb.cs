@@ -21,7 +21,7 @@ namespace Scfd.Api.Ocharo;
 ///     existing ones are updated; without it new sources register <c>off</c> and existing ones keep their mode
 ///   - <c>--selector</c> also provisions the tenant's <c>ocharo-events</c> selector subscription from the shipped selector
 ///     file: created when missing, kept as it is when it exists, so a client's edits survive; every publisher the file lists
-///     must already have a source group in the container, else the verb refuses and names the <c>--group</c> to add;
+///     must already have a source group, else the verb refuses and names the <c>--group</c> to add;
 ///     that refusal applies to the explicit selector form only: with <c>followRegistry</c> setup binds every provisioned
 ///     registry publisher and skips the rest.
 ///     <c>--selector-reset</c>, only with <c>--selector</c>, puts the file's selector back on the existing subscription as a
@@ -32,7 +32,7 @@ namespace Scfd.Api.Ocharo;
 ///   - every publisher setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a setup with no
 ///     <c>--group</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
 ///     <c>--group &lt;id&gt;</c> turns that publisher on even when it was off
-///   - stderr carries the report; the last stdout line is one JSON object with the tenant, container, subscriptions,
+///   - stderr carries the report; the last stdout line is one JSON object with the tenant, subscriptions,
 ///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>workerEnabled</c> and the skipped
 ///     entries; runs queued on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>ocharo status [--group &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
@@ -122,14 +122,13 @@ public static class OcharoSetupVerb
             await error.WriteLineAsync($"selector {OcharoSelector.Current.Name}: subscription {selectorId}, version {value.SelectorVersion}");
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --group to turn it on again");
-        await error.WriteLineAsync($"tenant {value.TenantId}, container {value.ContainerId}, {value.Sources.Count} subscription(s), {runs.Count} run(s) queued");
+        await error.WriteLineAsync($"tenant {value.TenantId}, {value.Sources.Count} subscription(s), {runs.Count} run(s) queued");
         bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
         if (runs.Count > 0 && !workerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         var result = new OrderedDictionary<string, object?>
         {
             ["tenantId"] = value.TenantId,
-            ["containerId"] = value.ContainerId,
             ["subscriptions"] = value.Sources.Select(source => new
             {
                 groupId = source.GroupId,

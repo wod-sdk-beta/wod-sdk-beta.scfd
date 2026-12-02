@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -136,10 +135,10 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <summary>Reads host lanes without exposing another container's queue.</summary>
     [HttpGet("/api/hosts")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> Hosts([FromQuery] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> Hosts([FromQuery] CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunHostsQuery(containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListRunHostsQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<HostHealthModel>>.Ok(success.Data)),

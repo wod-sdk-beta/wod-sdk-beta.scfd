@@ -11,13 +11,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Reads;
 internal sealed class ApiScfdReadBroker(HttpClient http) : IScfdReadBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> GetAllSources(Guid containerId, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostSearchSources>(http, HttpMethod.Get,
-            $"{PostSearchRouteConstants.Sources}?{RegistrationRouteConstants.ContainerIdParameter}={containerId:D}",
+            $"{PostSearchRouteConstants.Sources}",
             null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PostModel>> GetPostById(Guid containerId, Guid postId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(containerId, postId), null, cancellationToken);
+    public Task<Result<PostModel>> GetPostById(Guid postId, CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(postId), null, cancellationToken);
 
 }

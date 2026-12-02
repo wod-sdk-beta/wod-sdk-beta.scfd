@@ -138,7 +138,7 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         PostSearchModel? model) => new()
     {
         UseCase = useCase,
-        Scope = $"container:{query.ContainerId:D}",
+        Scope = "scfd",
         Version = model?.PromptVersion,
         Models = model is null ? null : [$"{model.Provider}/{model.Model}"],
         Variables = new Dictionary<string, string?>

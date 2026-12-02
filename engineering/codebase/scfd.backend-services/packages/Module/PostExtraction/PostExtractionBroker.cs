@@ -62,19 +62,10 @@ internal sealed class PostExtractionBroker(
     }
 
     /// <inheritdoc />
-    /// <remarks>Each post is matched against the pairs wanted in its own container or in every one.</remarks>
     public Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default) =>
-        BackfillCoreAsync(request, null, cancellationToken);
+        BackfillCoreAsync(request, cancellationToken);
 
-    /// <summary>Backfills one container only: a selector change queues the posts of the container its subscription follows.</summary>
-    /// <param name="containerId">The container whose posts may be queued.</param>
-    /// <param name="request">Which posts.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The number of extractions queued or re-armed.</returns>
-    internal Task<Result<int>> BackfillContainerAsync(Guid containerId, PostExtractionBackfillRequest request, CancellationToken cancellationToken) =>
-        BackfillCoreAsync(request, containerId, cancellationToken);
-
-    private async Task<Result<int>> BackfillCoreAsync(PostExtractionBackfillRequest request, Guid? containerId, CancellationToken cancellationToken)
+    private async Task<Result<int>> BackfillCoreAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Limit is < 1 or > MaxBackfill)
@@ -84,7 +75,7 @@ internal sealed class PostExtractionBroker(
 
         var wanted = await gate.WantedAsync(cancellationToken);
 
-        return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, containerId, request.SinceUtc?.ToUniversalTime(),
+        return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(),
             request.Limit, time.GetUtcNow(), cancellationToken));
     }
 
@@ -156,7 +147,7 @@ internal sealed class PostExtractionBroker(
                 // Any other row needs a pair wanted in the post's own container or in every one.
                 if (subject is not { Current: true } || !subject.Allows(claim.Explicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
-                        ? PostExtractionDemand.Match(wanted, subject.Post.ContainerId, tags.SubjectType, tags.Domains)
+                        ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)
                 {
                     await PostExtractionStore.DropAsync(dataSource, claim, cancellationToken);
@@ -195,7 +186,7 @@ internal sealed class PostExtractionBroker(
 
         var retry = call.Status == "done" ? (DateTimeOffset?)null
             : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
-        var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.ContainerId, post.Id, hash, useCase, post.Revision,
+        var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
             model.CostMicroUsd),
             queueSubjects: services.GetService<SubjectGate>()?.Enabled == true, ct);

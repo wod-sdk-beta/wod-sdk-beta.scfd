@@ -23,7 +23,7 @@ public sealed class StoreBootTests
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
             "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
             "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict",
-            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects");
+            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -39,7 +39,7 @@ public sealed class StoreBootTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'scfd\\_migration\\_history%'"))
             .Should().Be(0, "public keeps only the migrator's history");
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'scfd' AND tablename NOT LIKE 'captures\\_%'"))
-            .Should().Be(55, "every SCFD table sits in the scfd schema beside a consumer's own");
+            .Should().Be(54, "every SCFD table sits in the scfd schema beside a consumer's own");
     }
 
     [Fact]
@@ -75,11 +75,10 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH tenant AS (INSERT INTO scfd.containers (id, kind, created_at) VALUES (gen_random_uuid(), 'pool', now()) RETURNING id),
-                 source AS (INSERT INTO scfd.sources (id, container_id, family, handle, coverage, completeness, posture, state_since, created_at)
-                            SELECT gen_random_uuid(), id, 'site', 'mstar.uz', 'whole', 'complete', 'own_fetch', now(), now() FROM tenant RETURNING id, container_id),
-                 capture AS (INSERT INTO scfd.captures (id, container_id, source_id, captured_at, request_url, final_url, posture, raw_hash, content_hash, retention_class)
-                             SELECT gen_random_uuid(), container_id, id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1', 'own_fetch',
+            WITH source AS (INSERT INTO scfd.sources (id, family, handle, coverage, completeness, posture, state_since, created_at)
+                            VALUES (gen_random_uuid(), 'site', 'mstar.uz', 'whole', 'complete', 'own_fetch', now(), now()) RETURNING id),
+                 capture AS (INSERT INTO scfd.captures (id, source_id, captured_at, request_url, final_url, posture, raw_hash, content_hash, retention_class)
+                             SELECT gen_random_uuid(), id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1', 'own_fetch',
                                     sha256('raw'), sha256('content'), 'standard' FROM source RETURNING tableoid)
             SELECT tableoid::regclass::text FROM capture
             """);

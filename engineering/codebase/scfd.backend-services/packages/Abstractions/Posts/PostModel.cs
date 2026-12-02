@@ -7,8 +7,6 @@ public sealed record PostModel
 {
     /// <summary>Gets the post identifier.</summary>
     public required Guid Id { get; init; }
-    /// <summary>Gets the container that owns the post.</summary>
-    public required Guid ContainerId { get; init; }
     /// <summary>Gets the rolled-up existence state.</summary>
     public required PostState State { get; init; }
     /// <summary>Gets the monotonic post revision.</summary>

@@ -410,7 +410,7 @@ public sealed class ScfdEngine(
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
             $"""
-            SELECT w.id,w.run_id,w.pipeline_id,w.container_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
+            SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
               (SELECT count(*)::int FROM scfd.step_attempts ga
                WHERE ga.work_item_id=w.id AND ga.outcome='rate_limited' AND ga.http_status IS NULL)
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
@@ -444,24 +444,24 @@ public sealed class ScfdEngine(
             itemId = reader.GetGuid(0);
             runId = reader.GetGuid(1);
             pipelineId = reader.GetGuid(2);
-            int attempts = reader.GetInt32(9);
+            int attempts = reader.GetInt32(8);
             // A gated rate-limit resume made no request and is unlimited, so it does not count toward the ceiling.
-            int counted = attempts - reader.GetInt32(12);
+            int counted = attempts - reader.GetInt32(11);
 
             if (counted >= MaxAttemptsPerItem)
                 unrunnable = $"The item was claimed {counted} times without finishing; it is not claimed again.";
-            else if ((failure = Read(reader.GetString(11), out FrozenRun? frozen)) is not null
+            else if ((failure = Read(reader.GetString(10), out FrozenRun? frozen)) is not null
                      || frozen is not { Pipeline: not null, Source: not null })
                 unrunnable = Unreadable("The run's frozen settings", failure);
-            else if ((failure = Read(reader.GetString(10), out ResolvedPlan? plan)) is not null || plan is null)
+            else if ((failure = Read(reader.GetString(9), out ResolvedPlan? plan)) is not null || plan is null)
                 unrunnable = Unreadable("The item's step plan", failure);
             else
             {
                 var item = new StepItem
                 {
-                    WorkItemId = itemId, RunId = runId, PipelineId = pipelineId, ContainerId = reader.GetGuid(3),
-                    SourceId = frozen.Source.Id, StepKey = reader.GetString(4), Lane = reader.GetString(5), HostKey = reader.GetString(6),
-                    Target = reader.GetString(7), Payload = reader.IsDBNull(8) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(8)),
+                    WorkItemId = itemId, RunId = runId, PipelineId = pipelineId, 
+                    SourceId = frozen.Source.Id, StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
+                    Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
                     Attempt = attempts,
                 };
                 claim = new WorkClaim(item, frozen, plan, Guid.NewGuid().ToString("N"));
@@ -598,7 +598,7 @@ public sealed class ScfdEngine(
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
             {
-                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.ContainerId, claim.Item.SourceId,
+                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.SourceId,
                     claim.Item.RunId, capture, envelope, ct);
 
                 if (saved is Result<CaptureSaveResult>.Failure failure)
@@ -628,7 +628,7 @@ public sealed class ScfdEngine(
                 if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.PostFollowUpCapture))
                     continue;
 
-                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContainerId, claim.Item.SourceId,
+                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.SourceId,
                     observation, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)
@@ -752,12 +752,11 @@ public sealed class ScfdEngine(
 
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
-                INSERT INTO scfd.usage(id,at,container_id,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
-                SELECT @id,@now,c.id,@run,@item,@pipeline,c.tenant_id,@host,@lane,@meter,@units,'estimate'
-                FROM scfd.containers c WHERE c.id=@container
+                INSERT INTO scfd.usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
+                VALUES (@id,@now,@run,@item,@pipeline,NULL,@host,@lane,@meter,@units,'estimate')
                 """, ct, ("id", Guid.CreateVersion7(now)), ("now", now), ("run", claim.Item.RunId),
                 ("item", claim.Item.WorkItemId), ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey),
-                ("lane", claim.Item.Lane), ("meter", meter), ("units", units), ("container", claim.Item.ContainerId));
+                ("lane", claim.Item.Lane), ("meter", meter), ("units", units));
         }
 
         await using (NpgsqlCommand pending = EngineSql.Command(connection, transaction,

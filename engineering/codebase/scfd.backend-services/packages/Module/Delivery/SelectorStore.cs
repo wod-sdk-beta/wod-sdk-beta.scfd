@@ -19,15 +19,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
     IReadOnlyDictionary<string, string> Context, bool Seen, string? State, bool Unmatched);
 
-/// <summary>Represents what a selector needs of the store to judge a post: the group of each source, the pipelines its
-/// section refs name and the sources a tenant may not see.</summary>
+/// <summary>Represents what a selector needs of the store to judge a post: the group of each source and the pipelines its
+/// section refs name.</summary>
 /// <param name="Groups">The source group of each source of the container, null for an ungrouped source.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-/// <param name="Hidden">The container's sources a tenant may not see: a pool's sources that are not pool-shareable, empty when
-/// every one is; null for a tenant's own container. A selector judges and receives a post without their links, and a pool
-/// post without links as its stub (<see cref="PostSourceTrim.ForTenant"/>).</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections,
-    IReadOnlySet<Guid>? Hidden);
+internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
@@ -49,7 +45,7 @@ internal static class SelectorStore
     /// <summary>Reads the container's active selector subscriptions with, for one post, the same <c>previous</c> and
     /// <c>revision</c> laterals <see cref="DeliveryEventWriter.AppendAsync"/> reads for a channel.</summary>
     internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid containerId, Guid postId, CancellationToken ct)
+        Guid postId, CancellationToken ct)
     {
         var selectors = new List<SelectorSubscription>();
         await using var command = PostSql.Command(connection, transaction, """
@@ -61,9 +57,9 @@ internal static class SelectorStore
             LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                 WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
-            WHERE s.container_id=@container AND s.kind='selector' AND s.state='active'
+            WHERE s.kind='selector' AND s.state='active'
             ORDER BY s.created_at,s.id
-            """, ("container", containerId), ("post", postId));
+            """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             selectors.Add(new SelectorSubscription(reader.GetGuid(0), reader.GetInt32(1), ReadSelector(reader.GetString(2)),
@@ -77,7 +73,7 @@ internal static class SelectorStore
     /// <paramref name="since"/>, and every post the subscription's log holds an event of, merged and purged posts aside.
     /// At most <paramref name="limit"/> rows, so a caller sees that it was exceeded by asking for one more.</summary>
     internal static async Task<IReadOnlyList<SelectorCandidate>> ReadWindowAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid containerId, Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
+        Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
     {
         var candidates = new List<SelectorCandidate>();
         await using var command = PostSql.Command(connection, transaction, """
@@ -88,10 +84,10 @@ internal static class SelectorStore
             LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                 WHERE e.subscription_id=@subscription AND e.post_id=p.id AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
-            WHERE p.container_id=@container AND p.merged_into IS NULL AND p.purged_at IS NULL
+            WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (previous.id IS NOT NULL OR (p.state='live' AND p.last_changed_at>=@since))
             ORDER BY p.first_seen_at,p.id LIMIT @limit
-            """, ("container", containerId), ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
+            """, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add(new SelectorCandidate(reader.GetGuid(0), reader.GetBoolean(1), reader.GetBoolean(2)));
@@ -101,24 +97,13 @@ internal static class SelectorStore
 
     /// <summary>Reads the group of each source of the container, which of them a tenant may not see, and the section each
     /// referenced pipeline names.</summary>
-    internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId,
-        IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
+    internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var groups = new Dictionary<Guid, Guid?>();
-        HashSet<Guid>? hidden = null;
-        await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT s.id,s.group_id,c.kind='pool',NOT s.pool_shareable
-                         FROM scfd.containers c LEFT JOIN scfd.sources s ON s.container_id=c.id WHERE c.id=@container
-                         """, ("container", containerId)))
+        await using (var command = PostSql.Command(connection, transaction, "SELECT id,group_id FROM scfd.sources"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-            {
-                if (reader.GetBoolean(2)) hidden ??= [];
-                if (reader.IsDBNull(0)) continue;
-
                 groups[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
-                if (hidden is not null && reader.GetBoolean(3)) hidden.Add(reader.GetGuid(0));
-            }
 
         var pipelines = selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)
             .Distinct().ToArray();
@@ -126,15 +111,15 @@ internal static class SelectorStore
         if (pipelines.Length > 0)
         {
             await using var command = PostSql.Command(connection, transaction,
-                "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE container_id=@container AND id=ANY(@ids)",
-                ("container", containerId), ("ids", pipelines));
+                "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
+                ("ids", pipelines));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 sections[reader.GetGuid(0)] = new SelectorSection(reader.GetGuid(0), reader.GetGuid(1),
                     StoreJson.Read(reader.GetString(2), new PipelineScope()));
         }
 
-        return new SelectorScope(groups, sections, hidden);
+        return new SelectorScope(groups, sections);
     }
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and its links in the post's order, each with
@@ -154,8 +139,7 @@ internal static class SelectorStore
     /// <summary>Returns the problem in a normalized selector, or null when it is valid: the limits and forms of
     /// <see cref="SelectorRules.Validate"/>, then every domain key an active taxonomy node, and every source ref a group,
     /// source or pipeline of the container.</summary>
-    internal static async Task<string?> ValidateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId,
-        SubscriptionSelector selector, CancellationToken ct)
+    internal static async Task<string?> ValidateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         if (SelectorRules.Validate(selector) is { } problem)
             return problem;
@@ -189,14 +173,14 @@ internal static class SelectorStore
                 continue;
 
             var found = new HashSet<Guid>();
-            await using var command = PostSql.Command(connection, transaction, $"SELECT id FROM {table} WHERE container_id=@container AND id=ANY(@ids)",
-                ("container", containerId), ("ids", wanted));
+            await using var command = PostSql.Command(connection, transaction, $"SELECT id FROM {table} WHERE id=ANY(@ids)",
+                ("ids", wanted));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 found.Add(reader.GetGuid(0));
             foreach (var id in wanted)
                 if (!found.Contains(id))
-                    return $"{label} {id} is not in the subscription's container.";
+                    return $"{label} {id} does not exist.";
         }
 
         return null;

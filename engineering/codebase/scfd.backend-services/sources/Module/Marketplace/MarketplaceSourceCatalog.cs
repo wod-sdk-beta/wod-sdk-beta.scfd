@@ -1,6 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -63,9 +62,7 @@ public sealed class MarketplaceSourceCatalog(IRegistrationBroker registry, Marke
         {
             if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<TenantModel>>.Success { Value: var tenants }
                 || tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) is not { } tenant
-                || await registry.ListContainersAsync(tenant.Id, cancellationToken) is not Result<IReadOnlyList<ContainerModel>>.Success { Value: var containers }
-                || containers.SingleOrDefault(item => item.ExternalRef == profile.ContainerRef) is not { } container
-                || await registry.ListSourcesAsync(container.Id, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
+                || await registry.ListSourcesAsync(cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
                 continue;
 
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())

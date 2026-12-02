@@ -211,7 +211,7 @@ public sealed class SectionImpliedTagsTests
 
         host.Caller.Requests.Should().BeEmpty("the section already says what the post is");
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
         post.Revision.Should().Be(2, "tags an existing post gains are a revision, as any tag write is");
@@ -235,7 +235,7 @@ public sealed class SectionImpliedTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(2, "a model's tags are a revision");
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(2, "a model's tags are a revision");
         Events(await PullAsync(host, plain, 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
         Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal("post.new");
 
@@ -254,12 +254,12 @@ public sealed class SectionImpliedTagsTests
         var pipeline = await olx.PipelineAsync(ApartmentsUrl);
         var listings = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "haven-listings",
+            TenantId = host.TenantId, Name = "haven-listings",
             Selector = new SubscriptionSelector { SubjectTypes = ["listing"] },
         }));
         var events = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "events-only",
+            TenantId = host.TenantId, Name = "events-only",
             Selector = new SubscriptionSelector { SubjectTypes = ["event"] },
         }));
 
@@ -341,7 +341,7 @@ public sealed class SectionImpliedTagsTests
         events[1].Data!.Value.GetProperty("base").GetProperty("tags").GetArrayLength().Should().Be(3);
         Events(await PullAsync(host, late)).Should().BeEmpty("a subscription that never held the post gets no answer for it");
 
-        var stored = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var stored = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         stored.Revision.Should().Be(1);
         stored.Base.Extras.Keys.Should().NotContain("listingAi", "the answer rides the event; the stored post never holds it");
@@ -392,7 +392,7 @@ public sealed class SectionImpliedTagsTests
 
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be("failed");
         Events(await PullAsync(host, subscription, 1)).Select(item => item.Type).Should().Equal("post.new");
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
     }
 
     private static async Task<TagsHost> StartAsync(bool enabled = true, PostExtractionWant[]? wanted = null)
@@ -422,7 +422,7 @@ public sealed class SectionImpliedTagsTests
     {
         var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = host.ContainerId, Family = SourceFamily.Site, Handle = "olx.uz", Coverage = SourceCoverage.Filtered,
+            Family = SourceFamily.Site, Handle = "olx.uz", Coverage = SourceCoverage.Filtered,
             Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
             ModelProcessing = mode,
         }));
@@ -433,7 +433,7 @@ public sealed class SectionImpliedTagsTests
     private static async Task<Guid> SubscribeAsync(TagsHost host, Guid pipeline, BackfillMode backfill = BackfillMode.Live, string? filterKey = null) =>
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = pipeline, Backfill = backfill, FilterKey = filterKey,
+            TenantId = host.TenantId, PipelineId = pipeline, Backfill = backfill, FilterKey = filterKey,
         })).Id;
 
     /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the
@@ -462,7 +462,7 @@ public sealed class SectionImpliedTagsTests
         internal async Task<Guid> PipelineAsync(string searchUrl) =>
             (await Host.Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                ContainerId = Host.ContainerId, SourceId = SourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
+                SourceId = SourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
             })).ValueOrThrow().Id;
 
         internal async Task<CaptureSaveResult> SaveAsync(Guid pipeline, string key, string title, string text)
@@ -470,8 +470,8 @@ public sealed class SectionImpliedTagsTests
             var run = Guid.CreateVersion7(Host.Clock.GetUtcNow());
             await Host.ScalarAsync<long>("""
                 WITH run AS (
-                    INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
-                    SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
+                    INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                    SELECT @run,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
                 SELECT count(*) FROM run
                 """, ("run", run), ("now", Host.Clock.GetUtcNow()), ("pipeline", pipeline));
             string url = $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html";
@@ -486,7 +486,7 @@ public sealed class SectionImpliedTagsTests
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             };
 
-            return (await Host.Posts.SaveCaptureAsync(Host.ContainerId, SourceId, run, capture, envelope)).ValueOrThrow();
+            return (await Host.Posts.SaveCaptureAsync(SourceId, run, capture, envelope)).ValueOrThrow();
         }
     }
 

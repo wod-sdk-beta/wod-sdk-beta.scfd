@@ -34,24 +34,19 @@ internal static class SubjectReadStore
 
     private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision,o.certainty,o.predicted,o.status,o.place::text";
 
-    /// <summary>Whether the container exists.</summary>
-    internal static async Task<bool> ContainerExistsAsync(NpgsqlConnection connection, Guid containerId, CancellationToken ct) =>
-        await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM scfd.containers WHERE id=@container", ct, ("container", containerId)) is not null;
-
-    /// <summary>Reads a subject of the container, following merges to the one that stays; null when the container holds
-    /// no such subject.</summary>
-    internal static async Task<SubjectRow?> ResolveAsync(NpgsqlConnection connection, Guid containerId, Guid subjectId, CancellationToken ct)
+    /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
+    internal static async Task<SubjectRow?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
     {
         var subject = await SubjectStore.ReadSubjectAsync(connection, null, subjectId, ct);
         for (int hop = 0; subject?.MergedInto is { } into && hop < 10; hop++)
             subject = await SubjectStore.ReadSubjectAsync(connection, null, into, ct);
 
-        return subject is { MergedInto: null } && subject.ContainerId == containerId ? subject : null;
+        return subject is { MergedInto: null } ? subject : null;
     }
 
     /// <summary>Finds the container's open subjects by name and alias similarity, best first; without text, the newest
     /// the filters keep.</summary>
-    internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, Guid containerId, IReadOnlyList<string> keys, string? text,
+    internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
         string? subjectType, string? domain, int limit, CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
@@ -64,11 +59,11 @@ internal static class SubjectReadStore
                         similarity(lower(e.name),lower(CAST(@text AS text))),
                         COALESCE((SELECT max(similarity(lower(a),lower(CAST(@text AS text)))) FROM unnest(e.aliases) a),0)) END AS score
                 FROM scfd.subjects e
-                WHERE e.container_id=@container AND e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+                WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
                   AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}) h
             WHERE h.score IS NULL OR h.score>=0.35
             ORDER BY h.score DESC NULLS LAST,h.last_seen_at DESC,h.id LIMIT @limit
-            """, ("keys", keys.ToArray()), ("text", text), ("container", containerId), ("type", subjectType), ("domain", domain), ("limit", limit));
+            """, ("keys", keys.ToArray()), ("text", text), ("type", subjectType), ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             hits.Add(new SubjectHit(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<string[]>(3),
@@ -170,7 +165,7 @@ internal static class SubjectReadStore
     }
 
     /// <summary>Reads the occurrences of the container's open subjects that overlap a window, earliest first.</summary>
-    internal static async Task<List<SubjectCalendarEntryModel>> CalendarAsync(NpgsqlConnection connection, Guid containerId, DateOnly from, DateOnly to,
+    internal static async Task<List<SubjectCalendarEntryModel>> CalendarAsync(NpgsqlConnection connection, DateOnly from, DateOnly to,
         string? subjectType, string? domain, CancellationToken ct)
     {
         var entries = new List<SubjectCalendarEntryModel>();
@@ -178,7 +173,7 @@ internal static class SubjectReadStore
             SELECT {OccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence,
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.occurrence_id=o.id)
             FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
-            WHERE e.container_id=@container AND e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+            WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
               AND o.starts<=@to
               AND COALESCE(o.ends,CASE o.precision
@@ -186,7 +181,7 @@ internal static class SubjectReadStore
                   WHEN 'month' THEN CAST(date_trunc('month',CAST(o.starts AS timestamp)) + interval '1 month' - interval '1 day' AS date)
                   ELSE o.starts END)>=@from
             ORDER BY o.starts,e.name,o.id
-            """, ("container", containerId), ("type", subjectType), ("domain", domain), ("from", from), ("to", to));
+            """, ("type", subjectType), ("domain", domain), ("from", from), ("to", to));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             entries.Add(new SubjectCalendarEntryModel
@@ -200,19 +195,18 @@ internal static class SubjectReadStore
 
     /// <summary>Reads a container's committed change events below the snapshot horizon after a position, in log order.</summary>
     /// <returns>Up to <paramref name="limit"/> events with each one's position.</returns>
-    internal static async Task<List<(ulong TransactionId, long RowId, SubjectEvent Event)>> EventsAsync(NpgsqlConnection connection, Guid containerId,
-        ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
+    internal static async Task<List<(ulong TransactionId, long RowId, SubjectEvent Event)>> EventsAsync(NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
     {
         var events = new List<(ulong, long, SubjectEvent)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT e.tx::text,e.id,e.event_id,e.type,e.occurred_at,e.subject_id,e.subject_type,e.domain,e.occurrence_id,e.post_id,e.payload::text
             FROM scfd.subject_events e
-            WHERE e.container_id=@container AND e.tx < pg_snapshot_xmin(pg_current_snapshot())
+            WHERE e.tx < pg_snapshot_xmin(pg_current_snapshot())
               AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
               AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.domain")}
             ORDER BY e.tx,e.id LIMIT @limit
-            """, ("container", containerId), ("tx", afterTransaction.ToString(CultureInfo.InvariantCulture)), ("row", afterRow), ("type", subjectType),
+            """, ("tx", afterTransaction.ToString(CultureInfo.InvariantCulture)), ("row", afterRow), ("type", subjectType),
             ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -220,7 +214,7 @@ internal static class SubjectReadStore
             var payload = JsonSerializer.Deserialize<EventPayload>(reader.GetString(10), SubjectJson.Options) ?? new EventPayload();
             events.Add((ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), new SubjectEvent
             {
-                EventId = reader.GetGuid(2), Type = reader.GetString(3), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), ContainerId = containerId,
+                EventId = reader.GetGuid(2), Type = reader.GetString(3), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), 
                 SubjectId = reader.GetGuid(5), SubjectType = reader.GetString(6), PrimaryDomain = Text(reader, 7),
                 OccurrenceId = reader.IsDBNull(8) ? null : reader.GetGuid(8), PostId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 Name = payload.Name ?? "", Status = payload.Status ?? "active", Cadence = payload.Cadence ?? "unknown", Occurrence = payload.Occurrence,

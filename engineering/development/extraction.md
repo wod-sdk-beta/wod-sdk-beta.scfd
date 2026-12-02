@@ -24,11 +24,9 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 
 - Ocharo's pair: `event` + `style-fashion`. Haven's: `listing` + `real-estate`.
 - A post qualifies when its done tags have the pair's subject type and any taxonomy node at or under the key, and the
-  pair applies to the post's container.
-- Each active selector subscription adds its (subject type × domain) pairs beside these, wanted only in the container its
-  subscription follows: its required subject types, or both when it names none, crossed with its domain includes
-  (`subscription-selectors.md` § What the selector needs); the setting names no container, so its pairs apply in every
-  container and keep serving pairs no selector names, such as Haven's.
+  pair applies to every post.
+- Each active selector subscription adds its (subject type × domain) pairs beside these, wanted for every post of the pool: its required subject types, or both when it names none, crossed with its domain includes
+  (`subscription-selectors.md` § What the selector needs); the setting names no source, so its pairs apply to every post and keep serving pairs no selector names, such as Haven's.
 - **Model processing** is a mode per source (`ai-operations.md`): automatic extraction needs every source supplying the
   title and text to be `auto`; `run --post`, a re-run naming posts or listing sources and the extraction that follows them serve `manual`
   too; `off` sends nothing. The worker reads the mode again when it claims a row.
@@ -51,7 +49,7 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 - On a content change: a new title or text queues tagging first; once its tags are done, extraction queues for the new
   content. The tag-only revision keeps its content hash and queues nothing.
 - On a new wanted pair: `extract backfill` queues stored posts whose current tags match a pair wanted in their
-  container; a created or changed selector backfills the container its subscription follows, and no other.
+  pool; a created or changed selector backfills the pool.
 - On a re-run (`ai-operations.md`): a re-run of `extract-event` or `extract-listing` queues over the done answer; a
   re-run of `post-tags` queues extraction when the tags extraction reads changed and the demand wants the pair, or when
   the run asked for the tagged type's use case. The done answer for the same content is replaced in place.

@@ -13,7 +13,7 @@ internal sealed class ModulePostProcessingBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database) : IPostProcessingBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid containerId, Guid postId, int limit = 50,
+    public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
         Guid? sourceId = null, CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 100)
@@ -26,8 +26,8 @@ internal sealed class ModulePostProcessingBroker(
         await PostSql.ExecuteAsync(connection, transaction, "SET TRANSACTION READ ONLY", cancellationToken);
 
         if (await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM scfd.posts WHERE container_id=@container AND id=@post AND purged_at IS NULL",
-                cancellationToken, ("container", containerId), ("post", postId)) is null)
+                "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
+                cancellationToken, ("post", postId)) is null)
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
         await using var command = PostSql.Command(connection, transaction, """
@@ -35,14 +35,14 @@ internal sealed class ModulePostProcessingBroker(
                    COALESCE(reading.capture_id=result.capture_id,false),result.processed_at,run.status,result.result::text,
                    result.result IS NULL AND result.next_ready_at='infinity'::timestamptz
             FROM scfd.processing_results result
-            JOIN scfd.post_links link ON link.container_id=result.container_id AND link.id=result.link_id
-            JOIN scfd.runs run ON run.container_id=result.container_id AND run.id=result.run_id
-            LEFT JOIN scfd.link_readings reading ON reading.container_id=link.container_id AND reading.link_id=link.id
-            WHERE link.container_id=@container AND link.post_id=@post AND link.retired_at IS NULL
+            JOIN scfd.post_links link ON link.id=result.link_id
+            JOIN scfd.runs run ON run.id=result.run_id
+            LEFT JOIN scfd.link_readings reading ON reading.link_id=link.id
+            WHERE link.post_id=@post AND link.retired_at IS NULL
               AND (@source::uuid IS NULL OR link.source_id=@source)
             ORDER BY COALESCE(result.processed_at,run.queued_at) DESC,result.capture_id,result.processor
             LIMIT @limit
-            """, ("container", containerId), ("post", postId), ("limit", limit), ("source", sourceId));
+            """, ("post", postId), ("limit", limit), ("source", sourceId));
         var results = new List<PostProcessingModel>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {

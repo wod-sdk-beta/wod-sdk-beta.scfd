@@ -31,7 +31,7 @@ internal static class PostSql
         return await command.ExecuteScalarAsync(ct);
     }
 
-    /// <summary>Serializes all post membership and subscription changes in a container.</summary>
-    internal static Task<object?> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, CancellationToken ct) =>
-        ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended(CAST(@container AS text),0))", ct, ("container", containerId));
+    /// <summary>Serializes all post membership and subscription changes in the pool.</summary>
+    internal static Task<object?> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+        ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('posts',0))", ct);
 }

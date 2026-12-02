@@ -1,6 +1,6 @@
 # Subscription selectors
 
-A selector subscription follows Layer 1 tags and sources over one container instead of one pipeline: subject types, taxonomy
+A selector subscription follows Layer 1 tags and sources over the pool instead of one pipeline: subject types, taxonomy
 domains, topics, timeframes and source groups, as data a client edits. The `subscriptions` host verb lists, changes,
 previews, diffs, explains and adopts them from the deployed host, so the shadow period and the consumer's cutover run
 through Wheelhouse Run with no operator token.
@@ -15,14 +15,14 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
 `real-estate` node), so a post is **pending**, delivered nowhere, until those tags exist:
 
 - `Scfd__Processing__Ai__Enabled` and `Scfd__Processing__Tags__Enabled` are on (`post-tags.md` § Host settings).
-- The sources it follows are Model processing `auto` (`ai-operations.md`): `sources processing --list --tenant <slug>`
+- The sources it follows are Model processing `auto` (`ai-operations.md`): `sources processing --list`
   shows the mode, `ocharo setup … --model-processing auto` sets it. Ocharo's selector follows every registry publisher
-  the container provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
+  the instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
 - Extraction demand: each active selector adds an (subject type × domain include) pair beside
-  `Scfd__Processing__Extraction__Wanted__N__*`, wanted only in the container the selector follows, so no new setting
+  `Scfd__Processing__Extraction__Wanted__N__*`, wanted for every post of the pool, so no new setting
   is needed and no other tenant's posts are extracted for it, nor the pool's unless it follows the pool. A change
-  queues the extractions for its new pairs in that container (`extraction.md`).
+  queues the extractions for its new pairs (`extraction.md`).
 
 ## Running the verb
 
@@ -50,7 +50,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 | `show --subscription <id\|name>` | the subscription as the broker reads it, selector included: `{ tenant, subscription }` |
 | `selector --subscription … [--set '<selector json>'] [--since <yyyy-mm-dd>] [--by <who>]` | without `--set` prints the stored selector and version; with it, changes the selector on the same cursor -> § Changing a selector |
 | `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused |
-| `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over its container's live posts and writes nothing -> § Preview |
+| `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over the pool's live posts and writes nothing -> § Preview |
 | `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` | compares the selector with a registered filter and writes nothing -> § Diff |
 | `explain --subscription … --post <id>` | judges one post's current revision: verdict, clauses, merged context, and what the log holds of it |
 | `adopt --into <id\|name> --from <id>[,<id>…] [--dry-run]` | writes the posts older subscriptions hold into the selector's log -> § Adopt |
@@ -61,7 +61,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 subscription; a property the selector does not have is refused, so a typo cannot pass for a change. The usual way is to
 read the stored selector with `selector`, edit it and send it back.
 
-- The module normalizes and validates it: limits, taxonomy keys the active taxonomy holds, refs inside the container.
+- The module normalizes and validates it: limits, taxonomy keys the active taxonomy holds, refs that exist.
   A selector that parses and fails these is refused (exit 1), nothing written.
 - A selector equal to the stored one keeps the version and writes nothing: `changed` is `false`.
 - Otherwise the version rises and one window re-judges on the same cursor: every post the subscription has an event of,
@@ -77,10 +77,9 @@ read the stored selector with `selector`, edit it and send it back.
 
 ### Preview
 
-Counts what the saved selector would deliver over the container's live posts that changed since `--since` (default 30
+Counts what the saved selector would deliver over the pool's live posts that changed since `--since` (default 30
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
-container and tenant, and judges the tenant's copy of each post as delivery does: a pool post without its links from
-sources that are not pool-shareable, and a post with none left is not considered.
+tenant and judges each post as delivery does.
 
 - stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, truncated, sources, clauses, samples, nearMisses }`.
   `tagged` over `considered` is the coverage; `sources` counts per source of each post's context link, so a post no
@@ -94,7 +93,7 @@ sources that are not pool-shareable, and a post with none left is not considered
 
 ### Diff
 
-Judges every post of the selector's container that changed since `--since` (default 7 days back, at most 365, at most
+Judges every post of the pool that changed since `--since` (default 7 days back, at most 365, at most
 10,000 posts) with the selector as it stands and with the named filter. `--against` takes any registered filter key
 (`ocharo-fashion-v1`) or a tag filter key (`tag:concert`); an unregistered key is refused. Nothing is written.
 
@@ -114,7 +113,7 @@ Judges every post of the selector's container that changed since `--since` (defa
 
 ### Adopt
 
-Carries the posts the older subscriptions of the same tenant and container delivered into the selector's log, so a
+Carries the posts the older subscriptions of the same tenant delivered into the selector's log, so a
 consumer that switches to the selector keeps what it holds and drops what the selector refuses. `--into` is an active
 selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
 adopter.
@@ -134,9 +133,9 @@ adopter.
 Ocharo's selector is `ocharo setup … --selector` (`deployment.md` § Provisioning Ocharo on a target); `--selector-reset`
 puts the shipped file back after a client's edit. The file, `ocharo-selector.json` (format `ocharo-selector@1`), sets
 `followRegistry: true` (optional, false by default): setup binds the source group of every registry publisher the
-container provisions, in registry rank order, each with `sourceGroup` and `sourceName` in its context. Its `sources[]`
+instance provisions, in registry rank order, each with `sourceGroup` and `sourceName` in its context. Its `sources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
-is not provisioned is skipped; a container with no registry publisher refuses, and `sources` may be empty only with the
+is not provisioned is skipped; an instance with no registry publisher refuses, and `sources` may be empty only with the
 flag. Without it the file lists the publishers it binds and refuses one whose group is missing. A consumer's cutover to
 a selector subscription runs in this order:
 

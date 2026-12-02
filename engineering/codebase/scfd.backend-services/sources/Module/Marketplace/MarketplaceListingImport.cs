@@ -114,7 +114,7 @@ public sealed class MarketplaceListingImporter(
             Extraction = new() { NormVersion = "marketplace-import@1", RulesVersion = "marketplace-import@1" },
         };
 
-        return await posts.SaveCaptureAsync(registration.ContainerId, pipeline.SourceId, null, capture,
+        return await posts.SaveCaptureAsync(pipeline.SourceId, null, capture,
             ListingSchemaMapper.WithProjection(envelope, listingMaps, canonical), cancellationToken);
     }
 

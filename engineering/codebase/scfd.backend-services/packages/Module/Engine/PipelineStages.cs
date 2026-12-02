@@ -52,20 +52,19 @@ public sealed class PipelineStages(
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its instance configuration identity.</summary>
-    public async Task<Guid?> FindSectionAsync(string? container, string? source, SourceFamily? family, string? sectionUrl,
+    public async Task<Guid?> FindSectionAsync(string? source, SourceFamily? family, string? sectionUrl,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(container) || string.IsNullOrWhiteSpace(source))
+        if (string.IsNullOrWhiteSpace(source))
             return null;
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
             SELECT p.id FROM scfd.pipelines p JOIN scfd.sources s ON s.id=p.source_id
-            JOIN scfd.containers c ON c.id=p.container_id
-            WHERE c.external_ref=@container AND s.handle=@source AND (@family::text IS NULL OR s.family=@family)
+            WHERE s.handle=@source AND (@family::text IS NULL OR s.family=@family)
               AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
-            """, ("container", container), ("source", source), ("url", sectionUrl),
+            """, ("source", source), ("url", sectionUrl),
             ("family", family is { } value ? SnakeCaseEnum<SourceFamily>.ToText(value) : null));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -232,9 +231,9 @@ public sealed class PipelineStages(
         bool tracksLiveness = !seedOnly && schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await EngineSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.schedules(id,container_id,pipeline_id,kind,mode,every_interval,max_interval,cron,
+            INSERT INTO scfd.schedules(id,pipeline_id,kind,mode,every_interval,max_interval,cron,
                 time_zone,window_start,window_end,enabled,created_at,stage_options)
-            VALUES(@id,@container,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
+            VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
             ON CONFLICT(pipeline_id,kind) DO UPDATE SET
                 mode=excluded.mode,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
@@ -252,7 +251,7 @@ public sealed class PipelineStages(
                     coalesce(excluded.stage_options->>'disabled',scfd.schedules.stage_options->>'disabled','false'))
                     THEN NULL ELSE scfd.schedules.next_due_at END
             WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
-            """, ct, ("id", Guid.CreateVersion7(now)), ("container", pipeline.ContainerId), ("pipeline", pipeline.Id),
+            """, ct, ("id", Guid.CreateVersion7(now)), ("pipeline", pipeline.Id),
             ("kind", kind), ("mode", SnakeCaseEnum<ScheduleMode>.ToText(schedule.Mode)),
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
             ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.Enabled), ("now", now),

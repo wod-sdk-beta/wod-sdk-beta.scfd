@@ -26,7 +26,7 @@ namespace Scfd.Api.Marketplace;
 ///     revokes its active keys and issues one. The secret goes only into the last stdout line, once; stderr never carries it
 ///   - every site setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a site the instance
 ///     turned off is skipped, and its key (<c>marketplace.olx-uz</c>) is listed under <c>skipped</c>
-///   - stderr carries the report; the last stdout line is one JSON object with the tenant, container, searches (source,
+///   - stderr carries the report; the last stdout line is one JSON object with the tenant, searches (source,
 ///     pipeline and subscription each), the consumer key, queued runs, <c>workerEnabled</c> and the skipped entries; runs queued
 ///     on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>marketplace status --profile &lt;key&gt;</c> writes nothing; its last stdout line names each search's cadence,
@@ -108,7 +108,7 @@ public static class MarketplaceSetupVerb
             : "no consumer key";
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; turn it on with sources catalog on {entry}");
-        await error.WriteLineAsync($"tenant {value.TenantId}, container {value.ContainerId}, "
+        await error.WriteLineAsync($"tenant {value.TenantId}, "
             + $"{value.Searches.Count} subscription(s), {key}, {runs.Count} run(s) queued");
         bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
         if (runs.Count > 0 && !workerEnabled)
@@ -117,7 +117,6 @@ public static class MarketplaceSetupVerb
         {
             profile = value.Profile,
             tenantId = value.TenantId,
-            containerId = value.ContainerId,
             searches = value.Searches.Select(search => new
             {
                 key = search.Key,
@@ -180,7 +179,7 @@ public static class MarketplaceSetupVerb
             await error.WriteLineAsync($"{line} (pipeline {pipeline.Id}, subscription {search.SubscriptionId})");
         }
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-        IReadOnlyList<HostHealthModel> health = await runs.HostsAsync(status.ContainerId, ct) is Result<IReadOnlyList<HostHealthModel>>.Success { Value: var known }
+        IReadOnlyList<HostHealthModel> health = await runs.HostsAsync(ct) is Result<IReadOnlyList<HostHealthModel>>.Success { Value: var known }
             ? known : [];
         var hosts = health.Select(host => $"{host.HostKey}/{host.Lane}"
             + (host.PausedUntilUtc > now ? " paused until " + Time(host.PausedUntilUtc) : " open")

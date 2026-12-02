@@ -6,7 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -73,7 +72,7 @@ public sealed class SourceAddressRoutingTests
         });
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state")).Should().Be(1);
 
-        var overview = Data(await fixture.Overview.ListOverviewAsync(fixture.ContainerId));
+        var overview = Data(await fixture.Overview.ListOverviewAsync());
 
         overview.Should().HaveCount(2).And.OnlyContain(row => row.Health.HostKey == "www.instagram.com" && row.Health.MinDelayMs == 5000);
         overview.Select(row => row.Handle).Should().BeEquivalentTo(new[] { "teplofest", "teplostore_2022" });
@@ -123,7 +122,7 @@ public sealed class SourceAddressRoutingTests
         var festival = await fixture.RegisterAsync("teplofest");
         var store = await fixture.RegisterAsync("teplostore_2022");
 
-        var pipelines = Data(await fixture.Registry.ListPipelinesAsync(fixture.ContainerId));
+        var pipelines = Data(await fixture.Registry.ListPipelinesAsync());
 
         pipelines.Should().HaveCount(2);
         pipelines.Select(row => row.Scope.Url).Should().BeEquivalentTo(new[]
@@ -134,11 +133,10 @@ public sealed class SourceAddressRoutingTests
     }
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,
-        PublisherAdapter adapter, Guid containerId) : IAsyncDisposable
+        PublisherAdapter adapter) : IAsyncDisposable
     {
         internal PublisherAdapter Adapter { get; } = adapter;
         internal FakeTimeProvider Clock { get; } = clock;
-        internal Guid ContainerId { get; } = containerId;
         internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         internal IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
         internal ISourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
@@ -159,26 +157,24 @@ public sealed class SourceAddressRoutingTests
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("source-address-fixture");
             var scope = provider.CreateAsyncScope();
-            var container = Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>()
-                .RegisterContainerAsync(new() { Kind = ContainerKind.Pool }));
 
-            return new(provider, scope, database, clock, adapter, container.Id);
+            return new(provider, scope, database, clock, adapter);
         }
 
         internal async Task<PipelineModel> RegisterAsync(string handle, bool restrict = false, string? url = null)
         {
             var source = Data(await Registry.RegisterSourceAsync(new()
             {
-                ContainerId = ContainerId, Family = SourceFamily.Instagram, Handle = handle,
+                Family = SourceFamily.Instagram, Handle = handle,
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             }));
 
             if (Adapter.Passive)
-                return Data(await Registry.ListPipelinesAsync(ContainerId)).Single(row => row.SourceId == source.Id);
+                return Data(await Registry.ListPipelinesAsync()).Single(row => row.SourceId == source.Id);
 
             return Data(await Registry.DeclarePipelineAsync(new()
             {
-                ContainerId = ContainerId, SourceId = source.Id, Name = handle,
+                SourceId = source.Id, Name = handle,
                 Scope = new() { Url = url ?? $"https://www.instagram.com/{handle}/", RestrictToPath = restrict },
                 Limits = new() { MaxPages = 4 },
             }));

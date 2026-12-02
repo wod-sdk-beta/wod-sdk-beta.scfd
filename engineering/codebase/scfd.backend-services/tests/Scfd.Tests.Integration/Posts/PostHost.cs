@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -23,7 +22,6 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    internal Guid ContainerId { get; private set; }
     internal Guid TenantId { get; private set; }
     internal Guid SourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
@@ -39,11 +37,10 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new PostHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.ContainerId = Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
         host.SourceId = await host.SourceAsync("mstar.uz");
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = host.ContainerId, SourceId = host.SourceId,
+            SourceId = host.SourceId,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
 
@@ -53,7 +50,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> SourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
         })).Id;
 

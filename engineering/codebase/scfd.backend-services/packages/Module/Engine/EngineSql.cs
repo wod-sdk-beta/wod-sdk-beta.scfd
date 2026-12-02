@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Keeps parameterized commands and run projections consistent across queue operations.</summary>
 internal static class EngineSql
 {
-    internal const string RunColumns = "id, container_id, pipeline_id, kind, status, queued_at, started_at, "
+    internal const string RunColumns = "id, pipeline_id, kind, status, queued_at, started_at, "
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts, "
         + "trigger";
 
@@ -47,19 +47,19 @@ internal static class EngineSql
     {
         return new RunModel
         {
-            Id = reader.GetGuid(0), ContainerId = reader.GetGuid(1), PipelineId = reader.GetGuid(2),
-            Kind = SnakeCaseEnum<WorkKind>.Parse(reader.GetString(3)),
-            Status = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(4)),
-            QueuedAtUtc = reader.GetFieldValue<DateTimeOffset>(5),
-            StartedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
-            FinishedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
-            Discovered = reader.GetInt32(8), Captured = reader.GetInt32(9), Unchanged = reader.GetInt32(10),
-            Failed = reader.GetInt32(11), Pages = reader.GetInt32(12), Requests = reader.GetInt32(13), Bytes = reader.GetInt64(14),
-            FetchOutcome = reader.IsDBNull(15) ? null : SnakeCaseEnum<FetchOutcome>.Parse(reader.GetString(15)),
-            CompletionReason = reader.IsDBNull(16) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(16)),
-            Message = reader.IsDBNull(17) ? null : reader.GetString(17),
-            NewPosts = reader.IsDBNull(18) ? null : reader.GetInt32(18),
-            Trigger = SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(19)),
+            Id = reader.GetGuid(0), PipelineId = reader.GetGuid(1),
+            Kind = SnakeCaseEnum<WorkKind>.Parse(reader.GetString(2)),
+            Status = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(3)),
+            QueuedAtUtc = reader.GetFieldValue<DateTimeOffset>(4),
+            StartedAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
+            FinishedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
+            Discovered = reader.GetInt32(7), Captured = reader.GetInt32(8), Unchanged = reader.GetInt32(9),
+            Failed = reader.GetInt32(10), Pages = reader.GetInt32(11), Requests = reader.GetInt32(12), Bytes = reader.GetInt64(13),
+            FetchOutcome = reader.IsDBNull(14) ? null : SnakeCaseEnum<FetchOutcome>.Parse(reader.GetString(14)),
+            CompletionReason = reader.IsDBNull(15) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(15)),
+            Message = reader.IsDBNull(16) ? null : reader.GetString(16),
+            NewPosts = reader.IsDBNull(17) ? null : reader.GetInt32(17),
+            Trigger = SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(18)),
         };
     }
 }

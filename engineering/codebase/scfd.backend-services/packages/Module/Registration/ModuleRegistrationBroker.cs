@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
@@ -177,74 +176,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContainerModel>> RegisterContainerAsync(ContainerRegistration registration, CancellationToken cancellationToken = default)
-    {
-        if (RegistrationRules.ValidateContainerOwner(registration) is { } ownerError)
-            return Result<ContainerModel>.Fail(ownerError);
-
-        var (externalRef, refError) = RegistrationRules.NormalizeOptional(registration.ExternalRef, "external reference");
-
-        if (refError is not null)
-            return Result<ContainerModel>.Fail(refError);
-
-        var (residency, residencyError) = RegistrationRules.NormalizeOptional(registration.Residency, "residency");
-
-        if (residencyError is not null)
-            return Result<ContainerModel>.Fail(residencyError);
-
-        if (registration.TenantId is { } tenantId && !await db.Tenants.AnyAsync(row => row.Id == tenantId, cancellationToken))
-            return Result<ContainerModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
-        if (registration.Kind == ContainerKind.Pool && await db.Containers.AnyAsync(row => row.Kind == ContainerKind.Pool, cancellationToken))
-            return Result<ContainerModel>.Fail(RegistrationErrors.PoolExists());
-        if (externalRef is not null && await db.Containers.AnyAsync(
-                row => row.TenantId == registration.TenantId && row.ExternalRef == externalRef, cancellationToken))
-            return Result<ContainerModel>.Fail(RegistrationErrors.ContainerRefTaken(externalRef));
-
-        var now = Now();
-        var row = new ContainerRow
-        {
-            Id = Guid.CreateVersion7(now),
-            Kind = registration.Kind,
-            TenantId = registration.TenantId,
-            ExternalRef = externalRef,
-            Residency = residency,
-            EmbeddingsEnabled = registration.EmbeddingsEnabled,
-            State = ContainerState.Active,
-            CreatedAt = now,
-        };
-        db.Containers.Add(row);
-
-        return await SaveAsync(row.ToModel, () => registration.Kind == ContainerKind.Pool
-            ? RegistrationErrors.PoolExists()
-            : RegistrationErrors.ContainerRefTaken(externalRef ?? string.Empty), cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task<Result<ContainerModel>> GetContainerAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        await db.Containers.AsNoTracking().SingleOrDefaultAsync(row => row.Id == containerId, cancellationToken) is { } row
-            ? Result<ContainerModel>.Ok(row.ToModel())
-            : Result<ContainerModel>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
-    /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContainerModel>>> ListContainersAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
-    {
-        if (tenantId is { } id && !await db.Tenants.AnyAsync(row => row.Id == id, cancellationToken))
-            return Result<IReadOnlyList<ContainerModel>>.Fail(RegistrationErrors.TenantNotFound(id));
-
-        var query = db.Containers.AsNoTracking();
-        if (tenantId is not null)
-            query = query.Where(row => row.TenantId == tenantId);
-        var rows = await query.OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
-
-        return Result<IReadOnlyList<ContainerModel>>.Ok([.. rows.Select(row => row.ToModel())]);
-    }
-
-    /// <inheritdoc />
     public async Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default)
     {
-        if (!await db.Containers.AnyAsync(row => row.Id == registration.ContainerId, cancellationToken))
-            return Result<SourceModel>.Fail(RegistrationErrors.ContainerNotFound(registration.ContainerId));
-
         var (handle, handleError) = RegistrationRules.NormalizeHandle(registration.Family, registration.Handle);
 
         if (handleError is not null)
@@ -257,7 +190,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (RegistrationRules.ValidateSource(registration) is { } sourceError)
             return Result<SourceModel>.Fail(sourceError);
         if (await db.Sources.AnyAsync(
-                row => row.ContainerId == registration.ContainerId && row.Family == registration.Family && row.Handle == handle,
+                row => row.Family == registration.Family && row.Handle == handle,
                 cancellationToken))
             return Result<SourceModel>.Fail(RegistrationErrors.SourceExists(handle!));
 
@@ -272,7 +205,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var row = new SourceRow
         {
             Id = Guid.CreateVersion7(now),
-            ContainerId = registration.ContainerId,
+            
             Family = registration.Family,
             Handle = handle!,
             ExternalRef = externalRef,
@@ -320,13 +253,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.TurnedOn, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default)
     {
-        if (!await db.Containers.AnyAsync(row => row.Id == containerId, cancellationToken))
-            return Result<IReadOnlyList<SourceModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
         var keys = await CheckPolicyKeysAsync(cancellationToken);
-        var rows = await db.Sources.AsNoTracking().Where(row => row.ContainerId == containerId).ToListAsync(cancellationToken);
+        var rows = await db.Sources.AsNoTracking().ToListAsync(cancellationToken);
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<SourceModel>>.Ok([.. rows
@@ -380,8 +310,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
             if (group is null)
                 return Result<SourceModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
-            if (group.ContainerId != row.ContainerId)
-                return Result<SourceModel>.Fail(RegistrationErrors.Invalid("A source joins a group of its own container."));
 
             row.GroupId = groupId;
         }
@@ -426,17 +354,14 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (shortNameError is not null)
             return Result<SourceGroupModel>.Fail(shortNameError);
-        if (!await db.Containers.AnyAsync(row => row.Id == declaration.ContainerId, cancellationToken))
-            return Result<SourceGroupModel>.Fail(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
-
-        if (await FindGroupAsync(declaration.ContainerId, name!, cancellationToken) is { } existing)
+        if (await FindGroupAsync(name!, cancellationToken) is { } existing)
             return Result<SourceGroupModel>.Ok((await FillShortNameAsync(existing, shortName, cancellationToken)).ToModel());
 
         var now = Now();
         var group = new SourceGroupRow
         {
             Id = Guid.CreateVersion7(now),
-            ContainerId = declaration.ContainerId,
+            
             Name = name!,
             Description = description,
             ShortName = shortName,
@@ -454,7 +379,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         {
             // A concurrent declaration of the same name won the insert; answer with its group.
             db.ChangeTracker.Clear();
-            var raced = (await FindGroupAsync(declaration.ContainerId, name!, cancellationToken))!;
+            var raced = (await FindGroupAsync(name!, cancellationToken))!;
 
             return Result<SourceGroupModel>.Ok((await FillShortNameAsync(raced, shortName, cancellationToken)).ToModel());
         }
@@ -480,12 +405,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default)
     {
-        if (!await db.Containers.AnyAsync(row => row.Id == containerId, cancellationToken))
-            return Result<IReadOnlyList<SourceGroupModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
-        var rows = await db.SourceGroups.AsNoTracking().Where(row => row.ContainerId == containerId).ToListAsync(cancellationToken);
+        var rows = await db.SourceGroups.AsNoTracking().ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<SourceGroupModel>>.Ok([.. rows
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
@@ -495,14 +417,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        if (!await db.Containers.AnyAsync(row => row.Id == declaration.ContainerId, cancellationToken))
-            return Result<PipelineModel>.Fail(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
-
         var source = await db.Sources.AsNoTracking().SingleOrDefaultAsync(row => row.Id == declaration.SourceId, cancellationToken);
 
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.SourceNotFound(declaration.SourceId));
-        if (PipelineRules.ValidateSource(declaration, source.ContainerId, source.Permission, source.Coverage) is { } sourceError)
+        if (PipelineRules.ValidateSource(declaration, source.Permission, source.Coverage) is { } sourceError)
             return Result<PipelineModel>.Fail(sourceError);
         if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
@@ -517,7 +436,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
-                row => row.ContainerId == declaration.ContainerId && row.SourceId == declaration.SourceId && row.ScopeKey == scopeKey,
+                row => row.SourceId == declaration.SourceId && row.ScopeKey == scopeKey,
                 cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
@@ -525,7 +444,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var pipeline = new PipelineRow
         {
             Id = Guid.CreateVersion7(now),
-            ContainerId = declaration.ContainerId,
+            
             SourceId = declaration.SourceId,
             ScopeKey = scopeKey!,
             Scope = StoreJson.Write(declaration.Scope ?? new PipelineScope()),
@@ -541,7 +460,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var schedules = declaration.Schedules.Select(schedule => new ScheduleRow
         {
             Id = Guid.CreateVersion7(now),
-            ContainerId = declaration.ContainerId,
+            
             PipelineId = pipeline.Id,
             Kind = schedule.Kind,
             Mode = schedule.Mode,
@@ -586,11 +505,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             .Select(row => row.Kind).ToHashSet();
         var declaration = new PipelineDeclaration
         {
-            ContainerId = pipeline.ContainerId, SourceId = pipeline.SourceId,
+            SourceId = pipeline.SourceId,
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
-        if ((PipelineRules.ValidateSource(declaration, source.ContainerId, source.Permission, source.Coverage)
+        if ((PipelineRules.ValidateSource(declaration, source.Permission, source.Coverage)
             ?? RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
                 disabledStages)) is { } error)
             return Result<PipelineModel>.Fail(error);
@@ -610,7 +529,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (await ValidateSourcePipelineAsync(source, update.Scope, limits, cancellationToken)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
-        if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId && row.ContainerId == pipeline.ContainerId
+        if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
                 && row.SourceId == pipeline.SourceId && row.ScopeKey == scopeKey, cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
@@ -631,7 +550,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             {
                 row = new ScheduleRow
                 {
-                    Id = Guid.CreateVersion7(Now()), ContainerId = pipeline.ContainerId, PipelineId = pipelineId,
+                    Id = Guid.CreateVersion7(Now()), PipelineId = pipelineId,
                     Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, Enabled = spec.Enabled, CreatedAt = Now(),
                 };
                 schedules.Add(row);
@@ -699,13 +618,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default)
     {
-        if (!await db.Containers.AnyAsync(row => row.Id == containerId, cancellationToken))
-            return Result<IReadOnlyList<PipelineModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
         var rows = await db.Pipelines.AsNoTracking()
-            .Where(row => row.ContainerId == containerId)
             .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
         var ids = rows.Select(row => row.Id).ToList();
@@ -722,9 +637,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
     /// <summary>Finds a container's group by name, whatever its case, with the unique index's own <c>lower</c>.</summary>
-    private Task<SourceGroupRow?> FindGroupAsync(Guid containerId, string name, CancellationToken cancellationToken) =>
+    private Task<SourceGroupRow?> FindGroupAsync(string name, CancellationToken cancellationToken) =>
         RelationalQueryableExtensions.FromSql(db.SourceGroups,
-                $"SELECT * FROM scfd.source_groups WHERE container_id = {containerId} AND lower(name) = lower({name})")
+                $"SELECT * FROM scfd.source_groups WHERE lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Stores a declared short name on a group that has none, never replacing one, and returns the group as stored.</summary>

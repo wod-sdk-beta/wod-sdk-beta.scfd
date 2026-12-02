@@ -50,9 +50,7 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
     {
         if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
             || tenants.SingleOrDefault(item => item.Slug == OcharoSourceProvisioner.DefaultTenantSlug) is not { } tenant
-            || await registry.ListContainersAsync(tenant.Id, cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Scfd.Containers.ContainerModel>>.Success { Value: var containers }
-            || containers.SingleOrDefault(item => item.ExternalRef == "ocharo-events") is not { } container
-            || await registry.ListSourcesAsync(container.Id, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
+            || await registry.ListSourcesAsync(cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
             return [];
 
         var links = new List<CatalogSourceLink>();

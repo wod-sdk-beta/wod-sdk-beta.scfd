@@ -28,7 +28,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         await using var host = await PostHost.StartAsync();
         var channel = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host)));
         var selector = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events")));
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
 
         (await host.PullUntilAsync(channel.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle();
@@ -58,9 +58,9 @@ public sealed class SourceCatalogExtractedAndAdoptTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var old = PostHost.Value(await scope.Delivery.SubscribeAsync(Channel(host)));
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "run", "A marathon."), Tagged("A marathon", "A marathon.", SportsTags)));
         var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { Backfill = BackfillMode.None }));
 
@@ -84,7 +84,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
     /// <summary>Appends an extraction answer for the post as the extraction lane does, in its own transaction.</summary>
     internal static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
     {
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, postId));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(postId));
         using var extras = JsonDocument.Parse("""{"price":"50 000"}""");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
@@ -99,12 +99,12 @@ public sealed class SourceCatalogExtractedAndAdoptTests
 
     private static SubscriptionDeclaration Channel(PostHost host) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = BackfillMode.None,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = BackfillMode.None,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, Name = name, Selector = Fashion,
+        TenantId = host.TenantId, Name = name, Selector = Fashion,
     };
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with

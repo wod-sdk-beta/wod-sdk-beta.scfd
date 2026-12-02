@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Cronos;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -80,14 +79,6 @@ internal static partial class RegistrationRules
             ? RegistrationErrors.Invalid("An API key must expire in the future.")
             : null;
     }
-
-    /// <summary>Validates who owns a container: the pool has no tenant, a private container has one.</summary>
-    public static AppError? ValidateContainerOwner(ContainerRegistration registration) => registration.Kind switch
-    {
-        ContainerKind.Pool when registration.TenantId is not null => RegistrationErrors.Invalid("The pool belongs to no tenant."),
-        ContainerKind.Private when registration.TenantId is null => RegistrationErrors.Invalid("A private container needs its tenant."),
-        _ => null,
-    };
 
     /// <summary>Normalizes a source handle by family: a host for web families, <c>tg:{username}</c> for Telegram, a
     /// lowercased handle otherwise.</summary>

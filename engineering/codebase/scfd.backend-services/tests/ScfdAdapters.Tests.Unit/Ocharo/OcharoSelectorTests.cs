@@ -18,7 +18,7 @@ public sealed class OcharoSelectorTests
     private static readonly IReadOnlyDictionary<string, SourceGroupModel> Groups = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
         .Select((id, index) => (Id: id, Group: new SourceGroupModel
         {
-            Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), ContainerId = Container,
+            Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), 
             Name = OcharoSourceRegistry.Current.Groups.Single(group => group.Id == id).Name,
         }))
         .ToDictionary(row => row.Id, row => row.Group);
@@ -94,7 +94,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedGroup_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a group the registry does not know.
-        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), ContainerId = Container, Name = "Not a publisher" };
+        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -141,7 +141,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), ContainerId = Container, Name = "Not a publisher" };
+        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
 
         foreach (IReadOnlyList<SourceGroupModel> container in new IReadOnlyList<SourceGroupModel>[] { [], [stranger] })
         {
@@ -349,7 +349,7 @@ public sealed class OcharoSelectorTests
     private static SourceGroupModel GroupOf(string id)
     {
         var publisher = OcharoSourceRegistry.Current.Groups.Single(group => group.Id == id);
-        return new SourceGroupModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), ContainerId = Container, Name = publisher.Name };
+        return new SourceGroupModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Name = publisher.Name };
     }
 
     private static SelectorPostFacts Post(string group, PostKind kind, IReadOnlyList<PostTag> tags)

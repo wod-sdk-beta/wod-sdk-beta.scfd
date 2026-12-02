@@ -5,12 +5,10 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 /// <summary>One provisioned marketplace intake.</summary>
 /// <param name="Profile">The applied profile's key.</param>
 /// <param name="TenantId">The consumer's tenant.</param>
-/// <param name="ContainerId">The tenant's private listing container.</param>
 /// <param name="Searches">One pipeline and one pull subscription per saved search, in profile order.</param>
 /// <param name="ConsumerKey">The consumer's newest active key, or null when it has none; its secret only when this call
 /// issued it.</param>
-public sealed record MarketplaceSetup(string Profile, Guid TenantId, Guid ContainerId,
-    IReadOnlyList<MarketplaceSearchRegistration> Searches, MarketplaceConsumerKey? ConsumerKey)
+public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyList<MarketplaceSearchRegistration> Searches, MarketplaceConsumerKey? ConsumerKey)
 {
     /// <summary>Gets the keys (<c>marketplace.{siteKey}</c>) of the catalog entries a whole-profile setup left alone because the instance
     /// turned them off; empty when none was skipped.</summary>
@@ -50,10 +48,9 @@ public enum MarketplaceKeyAction
 /// <summary>What setup owns on a target, read without writing.</summary>
 /// <param name="Profile">The profile's key.</param>
 /// <param name="TenantId">The consumer's tenant.</param>
-/// <param name="ContainerId">The tenant's private listing container.</param>
 /// <param name="Searches">One row per saved search, in profile order.</param>
 /// <param name="ActiveKeys">How many active keys the consumer holds.</param>
-public sealed record MarketplaceStatus(string Profile, Guid TenantId, Guid ContainerId, IReadOnlyList<MarketplaceSearchStatus> Searches,
+public sealed record MarketplaceStatus(string Profile, Guid TenantId, IReadOnlyList<MarketplaceSearchStatus> Searches,
     int ActiveKeys);
 
 /// <summary>One saved search with its pipeline and subscription, or none when setup has not created them.</summary>

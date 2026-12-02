@@ -1,7 +1,6 @@
 using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -53,24 +52,18 @@ internal sealed class SourceMediaRules(IServiceScopeFactory scopes, IEnumerable<
         using var scope = scopes.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
-        if (await registry.ListContainersAsync(null, ct) is not Result<IReadOnlyList<ContainerModel>>.Success { Value: var containers })
-            throw new InvalidOperationException("The source media rules could not list the containers.");
+        if (await registry.ListSourcesAsync(ct) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
+            throw new InvalidOperationException("The source media rules could not list the sources.");
 
         var resolved = new Dictionary<Guid, SourceMediaRule>();
-        foreach (var container in containers)
+        foreach (var source in sources.Where(Copyable))
         {
-            if (await registry.ListSourcesAsync(container.Id, ct) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources })
-                throw new InvalidOperationException($"The source media rules could not list container {container.Id}'s sources.");
+            if (adapters.LastOrDefault(candidate => candidate.Serves(source))?.Describe(source).Media is not { } media)
+                continue;
 
-            foreach (var source in sources.Where(Copyable))
-            {
-                if (adapters.LastOrDefault(candidate => candidate.Serves(source))?.Describe(source).Media is not { } media)
-                    continue;
-
-                string[] domains = [.. media.Domains.Select(Domain).OfType<string>().Distinct()];
-                if (domains.Length > 0)
-                    resolved[source.Id] = new(source.Id, domains, Math.Clamp(media.Limit, 0, SourceConstants.MaxPostImages), media.MinDelay);
-            }
+            string[] domains = [.. media.Domains.Select(Domain).OfType<string>().Distinct()];
+            if (domains.Length > 0)
+                resolved[source.Id] = new(source.Id, domains, Math.Clamp(media.Limit, 0, SourceConstants.MaxPostImages), media.MinDelay);
         }
 
         return resolved;

@@ -1,20 +1,14 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 
-internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker registry)
+internal sealed class PostsRequestHandler(IPostBroker posts)
     : IQueryHandler<ListPostsQuery, AppResult<IReadOnlyList<PostModel>>>,
         IQueryHandler<GetPostByIdQuery, AppResult<PostModel>>,
         ICommandHandler<SavePostCaptureCommand, AppResult<CaptureSaveResult>>,
@@ -24,42 +18,29 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
 {
     public async ValueTask<AppResult<IReadOnlyList<PostModel>>> HandleAsync(ListPostsQuery message, CancellationToken ct)
     {
-        var (containerId, limit, resolvedCaller) = message;
-        var (visible, readable) = await ScopeAsync(containerId, resolvedCaller, ct);
+        var (limit, resolvedCaller) = message;
 
-        if (!visible)
-            return AppResult<IReadOnlyList<PostModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+        if (resolvedCaller is null)
+            return AppResult<IReadOnlyList<PostModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        var read = await posts.ListPostsAsync(containerId, limit, ct);
-
-        return readable is not null && read is Result<IReadOnlyList<PostModel>>.Success { Value: var listed }
-            ? AppResult<IReadOnlyList<PostModel>>.Ok(listed.Select(post => PostSourceTrim.ForReader(post, readable)).OfType<PostModel>().ToArray())
-            : read.ToAppResult();
+        return (await posts.ListPostsAsync(limit, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<PostModel>> HandleAsync(GetPostByIdQuery message, CancellationToken ct)
     {
-        var (postId, containerId, resolvedCaller) = message;
-        var (visible, readable) = await ScopeAsync(containerId, resolvedCaller, ct);
+        var (postId, resolvedCaller) = message;
 
-        if (!visible)
-            return AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
+        if (resolvedCaller is null)
+            return AppResult<PostModel>.Fail(AppErrorFactory.Unauthorized());
 
-        var read = await posts.GetPostAsync(containerId, postId, ct);
-
-        if (readable is null || read is not Result<PostModel>.Success { Value: var post })
-            return read.ToAppResult();
-
-        return PostSourceTrim.ForReader(post, readable) is { } copy
-            ? AppResult<PostModel>.Ok(copy)
-            : AppResult<PostModel>.Fail(AppErrorFactory.NotFound("The post was not found."));
+        return (await posts.GetPostAsync(postId, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<CaptureSaveResult>> HandleAsync(SavePostCaptureCommand message, CancellationToken ct)
     {
         var request = message.Request;
 
-        return (await posts.SaveCaptureAsync(request.ContainerId, request.SourceId, request.RunId,
+        return (await posts.SaveCaptureAsync(request.SourceId, request.RunId,
             request.Capture, request.Envelope, ct)).ToAppResult();
     }
 
@@ -67,35 +48,19 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IRegistrationBroker
     {
         var request = message.Request;
 
-        return (await posts.ObserveLinkAsync(request.ContainerId, request.SourceId, request.Observation,
+        return (await posts.ObserveLinkAsync(request.SourceId, request.Observation,
             request.RunId, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<PostMergeModel>> HandleAsync(MergePostsCommand message, CancellationToken ct)
     {
-        return (await posts.MergeAsync(message.ContainerId, message.SurvivorId, message.LoserId, ct)).ToAppResult();
+        return (await posts.MergeAsync(message.SurvivorId, message.LoserId, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<PostMergeModel>> HandleAsync(UnmergePostsCommand message, CancellationToken ct)
     {
-        var (mergeId, containerId) = message;
+        var mergeId = message.MergeId;
 
-        return (await posts.UnmergeAsync(containerId, mergeId, ct)).ToAppResult();
-    }
-
-    /// <summary>Reads whether the caller may see the container and, for a tenant reading the pool, the sources whose links it
-    /// may see; null means every source.</summary>
-    private async Task<(bool Visible, HashSet<Guid>? Readable)> ScopeAsync(Guid containerId, Caller? resolvedCaller, CancellationToken ct)
-    {
-        if (resolvedCaller is not { } caller
-            || await registry.GetContainerAsync(containerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container))
-            return (false, null);
-        if (caller.IsOperator || container.Kind != ContainerKind.Pool)
-            return (true, null);
-
-        return await registry.ListSourcesAsync(containerId, ct) is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
-            ? (true, sources.Where(source => caller.CanRead(container, source)).Select(source => source.Id).ToHashSet())
-            : (false, null);
+        return (await posts.UnmergeAsync(mergeId, ct)).ToAppResult();
     }
 }

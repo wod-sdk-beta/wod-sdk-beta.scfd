@@ -44,7 +44,7 @@ internal static class SubjectsHost
         };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, sourceId ?? host.SourceId, null, capture, envelope)).Post.Id;
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(sourceId ?? host.SourceId, null, capture, envelope)).Post.Id;
     }
 
     /// <summary>Stores a done tags answer and a done extraction answer for the post's current content, as steps A and B do.</summary>
@@ -53,11 +53,11 @@ internal static class SubjectsHost
         string role = JsonDocument.Parse(answer).RootElement.GetProperty("relation").GetProperty("role").GetString()!;
         string hash = PostTagsContent.SqlHash("p.base");
         await host.ExecuteAsync($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,subject_type,domains,timeframe,status,created_at)
-            SELECT p.id,{hash},p.container_id,p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',now() FROM scfd.posts p WHERE p.id=@post
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe,status,created_at)
+            SELECT p.id,{hash},p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',now() FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT DO NOTHING;
-            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
-            SELECT p.id,{hash},@useCase,p.container_id,p.revision,@role,CAST(@answer AS jsonb),'done',now(),now() FROM scfd.posts p WHERE p.id=@post
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)
+            SELECT p.id,{hash},@useCase,p.revision,@role,CAST(@answer AS jsonb),'done',now(),now() FROM scfd.posts p WHERE p.id=@post
             """, ("type", useCase == "extract-event" ? "event" : "listing"),
             ("domains", JsonSerializer.Serialize(new[] { new { node = domain, primary = true } })), ("post", postId), ("useCase", useCase),
             ("role", role), ("answer", answer));

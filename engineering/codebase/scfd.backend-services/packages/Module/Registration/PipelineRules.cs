@@ -8,12 +8,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Holds the rules that tie a pipeline to its source.</summary>
 internal static class PipelineRules
 {
-    /// <summary>Validates that the source can carry the pipeline: same container, not denied, and a scope for a filtered
-    /// source.</summary>
-    public static AppError? ValidateSource(PipelineDeclaration declaration, Guid sourceContainerId, SourcePermission permission, SourceCoverage coverage)
+    /// <summary>Validates that the source can carry the pipeline: not denied, and a scope for a filtered source.</summary>
+    public static AppError? ValidateSource(PipelineDeclaration declaration, SourcePermission permission, SourceCoverage coverage)
     {
-        if (sourceContainerId != declaration.ContainerId)
-            return RegistrationErrors.Invalid("A pipeline collects a source of its own container.");
         if (permission == SourcePermission.Denied)
             return RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.");
 

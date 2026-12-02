@@ -5,9 +5,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 /// <summary>What setup owns on a target, read without writing: the tenant, its container and each registry channel's
 /// pipeline.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>
-/// <param name="ContainerId">The tenant's private event-candidate container.</param>
 /// <param name="Channels">One row per selected registry channel, in registry order.</param>
-public sealed record OcharoStatus(Guid TenantId, Guid ContainerId, IReadOnlyList<OcharoChannelStatus> Channels);
+public sealed record OcharoStatus(Guid TenantId, IReadOnlyList<OcharoChannelStatus> Channels);
 
 /// <summary>One registry channel and its pipeline, or none when setup has not created it.</summary>
 /// <param name="GroupId">The publisher in the registry.</param>

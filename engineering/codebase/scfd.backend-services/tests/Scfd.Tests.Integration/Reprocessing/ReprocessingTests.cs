@@ -11,7 +11,6 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
@@ -60,8 +59,8 @@ public sealed class ReprocessingTests
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
 
         await host.ExecuteAsync("""
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,explicit)
-            SELECT id,'post-tags',container_id,sha256('x'::bytea),@now,@now,true FROM scfd.posts WHERE id=@post
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,explicit)
+            SELECT id,'post-tags',sha256('x'::bytea),@now,@now,true FROM scfd.posts WHERE id=@post
             """, ("post", queued.Post.Id), ("now", host.Clock.GetUtcNow()));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -211,7 +210,7 @@ public sealed class ReprocessingTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await Subjects(host).ProcessDueAsync()).Should().Be(1);
 
-        var before = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var before = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         before.Base.EventKind.Should().Be("runway");
 
@@ -231,7 +230,7 @@ public sealed class ReprocessingTests
         (await host.ScalarAsync<string>("SELECT prompt_version || '|' || (domains->0->>'node') FROM scfd.post_tags WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("2|style-fashion/womens-fashion", "the done answer for the same content is replaced");
 
-        var retagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var retagged = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         retagged.Revision.Should().BeGreaterThan(before.Revision);
         retagged.Base.Tags.Select(tag => tag.Tag).Should().Contain("domain:style-fashion/womens-fashion");
@@ -243,7 +242,7 @@ public sealed class ReprocessingTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT answer->>'format' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.EventKind.Should().Be("festival");
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.EventKind.Should().Be("festival");
         (await WorkAsync(host, saved.Post.Id, SubjectConstants.WorkKind)).Should().Be(1);
         (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(SubjectConstants.WorkKind);
 
@@ -257,43 +256,31 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldQueueASelectorPairOnlyInItsContainer_AndAConfiguredPairEverywhere()
+    public async Task Rerun_ShouldQueueAWantedPair_ForEveryPostWhoseTagsMatch()
     {
         var demand = new SwitchableDemand();
         await using var host = await StartAsync(demand);
-        var tenantContainer = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration
-        {
-            Kind = ContainerKind.Private, TenantId = host.TenantId,
-        })).Id;
         var tenantSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = tenantContainer, Family = SourceFamily.Site, Handle = "other.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = "other.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture
         {
             ExternalKey = "b", Url = "https://other.example/b", RequestUrl = "https://other.example/b", FinalUrl = "https://other.example/b",
-            CapturedAtUtc = host.Clock.GetUtcNow(), Body = System.Text.Encoding.UTF8.GetBytes($"{Title}\n{Text}"),
-            ContentProjection = $"{Title}\n{Text}", HttpStatus = 200, ContentType = "text/html",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = System.Text.Encoding.UTF8.GetBytes($"{Title} two\n{Text} two"),
+            ContentProjection = $"{Title} two\n{Text} two", HttpStatus = 200, ContentType = "text/html",
         };
-        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantContainer, tenantSource, null, capture, PostStoreTests.Envelope(Title, Text)));
+        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantSource, null, capture, PostStoreTests.Envelope($"{Title} two", $"{Text} two")));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
-
-        demand.Wanted = [PostExtractionTests.Want("event", "style-fashion") with { ContainerId = tenantContainer }];
-        var selector = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
-            .ValueOrThrow();
-
-        selector.Queued.Should().Be(1, "tenant A's selector pair applies only in A's container");
-        (await RunRowsAsync(host, selector.RunId!.Value, tenants.Post.Id)).Should().Be(1);
-        (await RunRowsAsync(host, selector.RunId!.Value, pooled.Post.Id)).Should().Be(0);
 
         demand.Wanted = [PostExtractionTests.Want("event", "style-fashion")];
         var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { AllSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
             .ValueOrThrow();
 
-        configured.Queued.Should().Be(2, "a configured pair names no container and applies in every one");
+        configured.Queued.Should().Be(2, "a wanted pair applies to every source");
         (await RunRowsAsync(host, configured.RunId!.Value, pooled.Post.Id)).Should().Be(1);
         (await RunRowsAsync(host, configured.RunId!.Value, tenants.Post.Id)).Should().Be(1);
     }
@@ -333,7 +320,7 @@ public sealed class ReprocessingTests
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();
         var sent = host.Caller.Requests.Last().User;
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
         var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "scfd:post:");
 
         var resolved = await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}@{post.Revision}");

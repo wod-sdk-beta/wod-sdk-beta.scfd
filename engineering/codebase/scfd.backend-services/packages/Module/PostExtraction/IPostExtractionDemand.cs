@@ -31,9 +31,6 @@ public sealed record PostExtractionWant
     /// <summary>Gets or sets the taxonomy key the post's domain must equal or sit under, such as <c>style-fashion</c>.</summary>
     public string Domain { get; set; } = "";
 
-    /// <summary>Gets the container whose posts the pair applies to: the one a selector subscription follows. Null applies
-    /// it in every container; the configured list (<c>Scfd:Processing:Extraction:Wanted</c>) is always read that way.</summary>
-    public Guid? ContainerId { get; init; }
 }
 
 /// <summary>Matches a post's tags against the wanted pairs.</summary>
@@ -44,28 +41,16 @@ internal static partial class PostExtractionDemand
         PostExtractionConstants.UseCaseFor(want.SubjectType?.Trim().ToLowerInvariant()) is not null
         && want.Domain is not null && TaxonomyKey().IsMatch(want.Domain.Trim().ToLowerInvariant());
 
-    /// <summary>Reads configured pairs as applying in every container: the configured list names no container.</summary>
-    internal static IEnumerable<PostExtractionWant> Everywhere(IEnumerable<PostExtractionWant> configured) =>
-        configured.Select(want => want.ContainerId is null ? want : want with { ContainerId = null });
-
-    /// <summary>Normalizes the pairs: lowercase, trimmed, valid and distinct; a pair wanted in one container is dropped
-    /// when the same pair is wanted in every container.</summary>
+    /// <summary>Normalizes the pairs: lowercase, trimmed, valid and distinct.</summary>
     internal static IReadOnlyList<PostExtractionWant> Normalize(IEnumerable<PostExtractionWant> wanted)
     {
-        var normalized = wanted.Where(IsValid)
+        return [.. wanted.Where(IsValid)
             .Select(want => new PostExtractionWant
             {
-                SubjectType = want.SubjectType.Trim().ToLowerInvariant(), Domain = want.Domain.Trim().ToLowerInvariant(), ContainerId = want.ContainerId,
+                SubjectType = want.SubjectType.Trim().ToLowerInvariant(), Domain = want.Domain.Trim().ToLowerInvariant(),
             })
-            .Distinct()
-            .ToArray();
-        var everywhere = normalized.Where(want => want.ContainerId is null).Select(want => (want.SubjectType, want.Domain)).ToHashSet();
-
-        return [.. normalized.Where(want => want.ContainerId is null || !everywhere.Contains((want.SubjectType, want.Domain)))];
+            .Distinct()];
     }
-
-    /// <summary>Whether a pair applies to a container's posts: it names no container, or that one.</summary>
-    internal static bool AppliesTo(PostExtractionWant want, Guid containerId) => want.ContainerId is not { } own || own == containerId;
 
     /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it: <c>style-fashion/womens-fashion</c>
     /// is under <c>style-fashion</c>; <c>style-fashion-x</c> is not.</summary>
@@ -75,26 +60,24 @@ internal static partial class PostExtractionDemand
     /// <summary>Returns the use case a post's tags qualify for, or null: its subject type must be wanted, in its container
     /// or in every one, with a domain that one of its nodes equals or sits under.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
-    /// <param name="containerId">The post's container.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
-    internal static string? Match(IReadOnlyList<PostExtractionWant> wanted, Guid containerId, string? subjectType, IEnumerable<PostTagsDomain> domains) =>
-        MatchPair(wanted, containerId, subjectType, domains) is not null ? PostExtractionConstants.UseCaseFor(subjectType) : null;
+    internal static string? Match(IReadOnlyList<PostExtractionWant> wanted, string? subjectType, IEnumerable<PostTagsDomain> domains) =>
+        MatchPair(wanted, subjectType, domains) is not null ? PostExtractionConstants.UseCaseFor(subjectType) : null;
 
     /// <summary>Returns the first wanted pair a post's tags match, or null: a pair that applies to its container, its
     /// subject type, and a domain one of its nodes equals or sits under.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
-    /// <param name="containerId">The post's container.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
-    internal static PostExtractionWant? MatchPair(IReadOnlyList<PostExtractionWant> wanted, Guid containerId, string? subjectType,
+    internal static PostExtractionWant? MatchPair(IReadOnlyList<PostExtractionWant> wanted, string? subjectType,
         IEnumerable<PostTagsDomain> domains)
     {
         if (PostExtractionConstants.UseCaseFor(subjectType) is null)
             return null;
 
         var nodes = domains.Select(domain => domain.Node).ToArray();
-        return wanted.FirstOrDefault(want => AppliesTo(want, containerId) && want.SubjectType == subjectType
+        return wanted.FirstOrDefault(want => want.SubjectType == subjectType
             && nodes.Any(node => AtOrUnder(node, want.Domain)));
     }
 
@@ -102,13 +85,13 @@ internal static partial class PostExtractionDemand
     private static partial Regex TaxonomyKey();
 }
 
-/// <summary>Reads demand from <see cref="PostExtractionOptions.Wanted"/> alone, each pair in every container; a host that
-/// composes the subscription selectors replaces it with one that adds each active selector's pairs for its own container
-/// and keeps this list for pairs no selector names.</summary>
+/// <summary>Reads demand from <see cref="PostExtractionOptions.Wanted"/> alone, each pair for every post; a host that
+/// composes the subscription selectors replaces it with one that adds each active selector's pairs and keeps this list for
+/// pairs no selector names.</summary>
 internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtractionOptions> options) : IPostExtractionDemand
 {
     public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult(PostExtractionDemand.Normalize(PostExtractionDemand.Everywhere(options.CurrentValue.Wanted)));
+        ValueTask.FromResult(PostExtractionDemand.Normalize(options.CurrentValue.Wanted));
 }
 
 /// <summary>Answers whether this host extracts at all: it composes the shared AI runner and a demand source.</summary>

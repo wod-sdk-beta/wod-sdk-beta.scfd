@@ -21,7 +21,6 @@ public static class MarketplaceProfiles
         Key = "haven",
         TenantSlug = "haven",
         TenantName = "Haven listings",
-        ContainerRef = "haven-listings",
         Consumer = "haven-supply",
         Catalog = "haven-rent-res",
         Searches =
@@ -57,7 +56,6 @@ public static class MarketplaceProfiles
         Key = "listings",
         TenantSlug = "listings",
         TenantName = "Listing sample",
-        ContainerRef = "listings-sample",
         Consumer = "listings-schema",
         Catalog = "listings-sample",
         Limits = new()

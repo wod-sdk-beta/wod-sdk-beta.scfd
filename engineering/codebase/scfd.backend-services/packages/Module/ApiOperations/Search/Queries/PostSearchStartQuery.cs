@@ -10,8 +10,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 /// <summary>Represents a query to start a ranked post search with an explicit mode and page size.</summary>
 internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>>
 {
-    /// <summary>Gets the container to search.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the text to search for.</summary>
     public required string SearchText { get; init; }

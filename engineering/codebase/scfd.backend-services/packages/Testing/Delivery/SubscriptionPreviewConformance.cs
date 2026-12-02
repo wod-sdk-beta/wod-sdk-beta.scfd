@@ -3,7 +3,6 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -16,7 +15,7 @@ using Xunit;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
 /// <summary>Specifies the selector preview shared by the in-process module, HTTP form and consumer fakes: what a selector
-/// would match over a window of a container's posts, counted per verdict, source and clause, before a subscription holds it.</summary>
+/// would match over a window of the pool's posts, counted per verdict, source and clause, before a subscription holds it.</summary>
 public abstract class SubscriptionPreviewConformance
 {
     private const string Beauty = "style-fashion/beauty";
@@ -28,7 +27,7 @@ public abstract class SubscriptionPreviewConformance
         Topics = ["fashion-show"],
     };
 
-    /// <summary>Gets the registry that creates each case's isolated tenant and container.</summary>
+    /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
     /// <summary>Gets the post implementation under test.</summary>
     protected abstract IPostBroker Posts { get; }
@@ -44,7 +43,7 @@ public abstract class SubscriptionPreviewConformance
     {
         var context = await ContextAsync();
         var otherSource = await SourceAsync(context, "other");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = context.Container, Name = "Publisher A" }));
+        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher A" }));
         Value(await Registry.UpdateSourceAsync(context.Source, new SourceUpdate { Name = "Source A", GroupId = group.Id }));
         var fashion = await SaveAsync(context, context.Source, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
         await SaveAsync(context, context.Source, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
@@ -94,18 +93,14 @@ public abstract class SubscriptionPreviewConformance
         groupOnly.Sources.Should().ContainSingle().Which.SourceId.Should().Be(context.Source);
     }
 
-    /// <summary>A preview refuses another tenant's container, a window over a year or in the future, a sample count out of
+    /// <summary>A preview refuses an unknown tenant, a window over a year or in the future, a sample count out of
     /// range and a malformed selector, and answers an empty window with zeros.</summary>
     [Fact]
-    public async Task Preview_ShouldRefuseForeignContainersAndBadWindows()
+    public async Task Preview_ShouldRefuseUnknownTenantsAndBadWindows()
     {
         var context = await ContextAsync();
-        var other = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other-" + context.Unique, Name = "Other" }));
-        var foreign = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
         var now = Clock.GetUtcNow();
 
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { ContainerId = foreign.Id })).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { ContainerId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { TenantId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays).AddMinutes(-10) })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) })).Type.Should().Be(AppErrorType.Validation);
@@ -117,32 +112,33 @@ public abstract class SubscriptionPreviewConformance
             Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = Guid.NewGuid() }] },
         }))).Type.Should().Be(AppErrorType.Validation);
 
-        var empty = Value(await Preview.PreviewAsync(Request(context, Fashion)));
+        var empty = Value(await Preview.PreviewAsync(Request(context, Fashion with
+        {
+            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = context.Source }] },
+        })));
 
-        (empty.Considered, empty.Tagged, empty.Matched, empty.NoMatch, empty.Pending).Should().Be((0, 0, 0, 0, 0));
-        empty.Sources.Should().BeEmpty();
+        // The window holds every case's posts in the one pool, so only what the case's own, empty source could match is asserted.
+        (empty.Matched, empty.Pending).Should().Be((0, 0));
         empty.Samples.Should().BeEmpty();
-        empty.NearMisses.Should().BeEmpty();
     }
 
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
-        var container = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         }));
 
-        return new Context(unique, tenant.Id, container.Id, source.Id);
+        return new Context(unique, tenant.Id, source.Id);
     }
 
     private async Task<Guid> SourceAsync(Context context, string name) =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = context.Container, Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).Id;
 
@@ -155,7 +151,7 @@ public abstract class SubscriptionPreviewConformance
             CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
             ContentType = "text/html", HttpStatus = 200,
         };
-        var saved = Value(await Posts.SaveCaptureAsync(context.Container, source, null, capture, new PostEnvelope
+        var saved = Value(await Posts.SaveCaptureAsync(source, null, capture, new PostEnvelope
         {
             Kind = PostKind.Event, Title = title, Text = capture.ContentProjection,
             Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
@@ -168,9 +164,9 @@ public abstract class SubscriptionPreviewConformance
     }
 
     private static SubscriptionPreviewRequest Request(Context context, SubscriptionSelector selector) =>
-        new() { TenantId = context.Tenant, ContainerId = context.Container, Selector = selector };
+        new() { TenantId = context.Tenant, Selector = selector };
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid Container, Guid Source);
+    private sealed record Context(string Unique, Guid Tenant, Guid Source);
 }

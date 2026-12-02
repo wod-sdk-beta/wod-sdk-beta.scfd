@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -13,25 +14,22 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed partial class PostSearchService(PostSearchStore store, PostSearchAi ai, IServiceProvider services,
-    TimeProvider time, ILogger<PostSearchService> logger, IRegistrationBroker registry) : IPostSearchService
+    TimeProvider time, ILogger<PostSearchService> logger, IRegistrationBroker registry, IOptions<ScfdModuleOptions> options) : IPostSearchService
 {
     private static readonly string InvalidPagination = FormattableString.Invariant(
-        $"Search requires a container, a nonnegative page token and a page size from {PaginationConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
+        $"Search requires a nonnegative page token and a page size from {PaginationConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RankingReuseWindow = TimeSpan.FromMinutes(1);
 
     /// <inheritdoc />
     public async Task<Result<PostSearchResult>> StartSearchAsync(
-        PostSearchStartQuery query, Guid? tenantId, bool embeddingsEnabled, CancellationToken cancellationToken)
+        PostSearchStartQuery query, Guid? tenantId, CancellationToken cancellationToken)
     {
         if (Validate(query) is { } error)
             return Result<PostSearchResult>.Fail(error);
 
-        bool sharedOnly = tenantId.HasValue;
-
         var criteria = new PostSearchCriteria
         {
-            ContainerId = query.ContainerId,
             SearchText = query.SearchText.Trim().Normalize(),
             Mode = query.Mode,
             IncludeSourceIds = query.SourceFilter.IncludeSourceIds.Distinct().Order().ToArray(),
@@ -60,15 +58,15 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         }
 
         int pageSize = query.Pagination.PageSize;
-        var embeddingIdentity = embeddingsEnabled && embeddings is not null ? CacheModel(embeddings) : null;
+        var embeddingIdentity = options.Value.EmbeddingsEnabled && embeddings is not null ? CacheModel(embeddings) : null;
         byte[]? requestHash = aiConfiguration is { Prompts.Count: 0 }
             ? null : PostSearchRequestHash.Create(criteria, tenantId, pageSize, embeddingIdentity, aiConfiguration);
         PostSearchResult? page = null;
 
         if (requestHash is not null && await store.FindReusableSnapshotAsync(
-                requestHash, query.ContainerId, tenantId, time.GetUtcNow(), cancellationToken) is { } saved)
+                requestHash, tenantId, time.GetUtcNow(), cancellationToken) is { } saved)
         {
-            var cachedPage = await PageAsync(saved, sharedOnly, query.Pagination, cancellationToken);
+            var cachedPage = await PageAsync(saved, query.Pagination, cancellationToken);
 
             if (cachedPage.Hits.Count == Math.Min(pageSize, saved.LastPosition))
                 page = cachedPage;
@@ -76,7 +74,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
         if (page is null)
         {
-            var ranking = await RankAsync(criteria, query.Mode, sharedOnly, pageSize, embeddings, cancellationToken);
+            var ranking = await RankAsync(criteria, query.Mode, pageSize, embeddings, cancellationToken);
 
             if (ranking is Result<SearchRanking>.Failure { Error: var failure })
                 return Result<PostSearchResult>.Fail(failure);
@@ -92,7 +90,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             DateTimeOffset? reusableUntil = reusableHash is not null ? now + RankingReuseWindow : null;
             await store.SaveSnapshotAsync(snapshot, tenantId, ranked.Matches, reusableHash, reusableUntil, now, cancellationToken);
 
-            page = await PageAsync(snapshot, sharedOnly, query.Pagination, cancellationToken);
+            page = await PageAsync(snapshot, query.Pagination, cancellationToken);
         }
 
         if (!query.IncludeAnswer)
@@ -109,34 +107,34 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
     public async Task<Result<PostSearchResult>> ReadSavedPageAsync(
         PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken)
     {
-        if (!IsValidPage(query.ContainerId, query.PageSize, query.PageToken))
+        if (!IsValidPage(query.PageSize, query.PageToken))
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(InvalidPagination));
 
         if (query.SearchId == Guid.Empty || query.HasInitialSearchInputs)
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(
-                "Read a saved search with its container, search ID, page token and optional page size."));
+                "Read a saved search with its search ID, page token and optional page size."));
 
-        var saved = await store.ReadSnapshotAsync(query.SearchId, query.ContainerId, tenantId, time.GetUtcNow(), cancellationToken);
+        var saved = await store.ReadSnapshotAsync(query.SearchId, tenantId, time.GetUtcNow(), cancellationToken);
 
         if (saved is null || saved.Criteria.RealEstate?.Type != query.ListingType)
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation("The search ID is invalid or expired for this scope."));
 
         var pagination = IndexedPaginationModel.Resolve(query, saved.PageSize);
-        var page = await PageAsync(saved, tenantId.HasValue, pagination, cancellationToken);
+        var page = await PageAsync(saved, pagination, cancellationToken);
 
         return Result<PostSearchResult>.Ok(page);
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSearchIndexed>> IndexAsync(Guid containerId, int limit, bool listingsOnly, CancellationToken cancellationToken)
+    public async Task<Result<PostSearchIndexed>> IndexAsync(int limit, bool listingsOnly, CancellationToken cancellationToken)
     {
-        if (containerId == Guid.Empty || limit is < 1 or > 64)
-            return Result<PostSearchIndexed>.Fail(AppErrorFactory.Validation("An index batch requires a container and a limit from 1 to 64."));
+        if (limit is < 1 or > 64)
+            return Result<PostSearchIndexed>.Fail(AppErrorFactory.Validation("An index batch requires a limit from 1 to 64."));
         if (services.GetService<IPostSearchEmbeddings>() is not { } provider)
             return Result<PostSearchIndexed>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider is not configured."));
 
         var model = CacheModel(provider);
-        var pending = await store.PendingEmbeddingsAsync(containerId, model, limit, listingsOnly, cancellationToken);
+        var pending = await store.PendingEmbeddingsAsync(model, limit, listingsOnly, cancellationToken);
 
         if (pending.Count == 0)
             return Result<PostSearchIndexed>.Ok(new(0, 0));
@@ -148,19 +146,19 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
         int indexed = 0;
         for (int i = 0; i < pending.Count; i++)
-            indexed += await store.SaveEmbeddingAsync(containerId, model, pending[i], vectors[i], listingsOnly, cancellationToken);
+            indexed += await store.SaveEmbeddingAsync(model, pending[i], vectors[i], listingsOnly, cancellationToken);
 
         return Result<PostSearchIndexed>.Ok(new(pending.Count, indexed));
     }
 
-    private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, bool sharedOnly, int pageSize,
+    private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, int pageSize,
         IPostSearchEmbeddings? embeddings, CancellationToken ct)
     {
-        bool allowManual = PostSearchStore.AllowsManual(query, sharedOnly);
+        bool allowManual = PostSearchStore.AllowsManual(query);
 
         if (mode == PostSearchMode.Text)
         {
-            var matches = await store.SearchKeywordsAsync(query, sharedOnly, modelOnly: false, allowManual, limit: null, ct);
+            var matches = await store.SearchKeywordsAsync(query, modelOnly: false, allowManual, limit: null, ct);
 
             var algorithm = query.SearchText.Length == 0 ? "listingBrowse" : "weightedFullText";
 
@@ -168,14 +166,14 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         }
 
         if (mode == PostSearchMode.Vector)
-            return (await ReadVectorsAsync(query, sharedOnly, allowManual, limit: null, embeddings, ct)).Match(
+            return (await ReadVectorsAsync(query, allowManual, limit: null, embeddings, ct)).Match(
                 vector => Result<SearchRanking>.Ok(new(vector.Matches, new(PostSearchMode.Vector, "cosineSimilarity",
                     [PostSearchMode.Vector], vector.Model is null ? [] : [vector.Model]))),
                 Result<SearchRanking>.Fail);
 
         int candidateLimit = Math.Max(64, 2 * pageSize);
-        var textTask = store.SearchKeywordsAsync(query, sharedOnly, modelOnly: true, allowManual, candidateLimit + 1, ct);
-        var vectorTask = ReadVectorsAsync(query, sharedOnly, allowManual, candidateLimit + 1, embeddings, ct);
+        var textTask = store.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
+        var vectorTask = ReadVectorsAsync(query, allowManual, candidateLimit + 1, embeddings, ct);
         await Task.WhenAll(textTask, vectorTask);
         var text = await textTask;
         var semantic = await vectorTask is Result<VectorRanking>.Success { Value: var vectors } ? vectors : new([], null);
@@ -194,7 +192,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         bool limited = candidates.Length > candidateLimit || text.Count > candidateLimit || semantic.Matches.Count > candidateLimit;
         var selected = candidates.Take(candidateLimit).ToArray();
 
-        var evidence = await store.ReadCandidatesAsync(query, sharedOnly, selected, ct);
+        var evidence = await store.ReadCandidatesAsync(query, selected, ct);
         var scored = await ai.RankAsync(query, selected, evidence, ct);
 
         if (scored is null)
@@ -206,7 +204,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             limited, scored.Prompt));
     }
 
-    private async Task<Result<VectorRanking>> ReadVectorsAsync(PostSearchCriteria query, bool sharedOnly, bool allowManual, int? limit,
+    private async Task<Result<VectorRanking>> ReadVectorsAsync(PostSearchCriteria query, bool allowManual, int? limit,
         IPostSearchEmbeddings? provider, CancellationToken ct)
     {
         if (provider is null)
@@ -214,17 +212,17 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
         var model = CacheModel(provider);
 
-        if (!await store.HasEmbeddingsAsync(query, sharedOnly, allowManual, model, ct))
+        if (!await store.HasEmbeddingsAsync(query, allowManual, model, ct))
             return Result<VectorRanking>.Ok(new([], null));
         if (await GenerateAsync(provider, [query.SearchText], ct) is not [var vector])
             return Result<VectorRanking>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider could not encode the query."));
 
-        var matches = await store.SearchVectorsAsync(query, sharedOnly, allowManual, limit, model, vector, ct);
+        var matches = await store.SearchVectorsAsync(query, allowManual, limit, model, vector, ct);
 
         return Result<VectorRanking>.Ok(new(matches, new("embedding", provider.Provider, provider.Model)));
     }
 
-    private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, bool sharedOnly, IndexedPaginationModel pagination,
+    private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, IndexedPaginationModel pagination,
         CancellationToken ct)
     {
         long after = (long)pagination.PageIndex * pagination.PageSize;
@@ -233,7 +231,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         // Each page owns a fixed range of saved ranks, even when some posts no longer qualify.
         PostSearchHit[] hits = after >= snapshot.LastPosition
             ? []
-            : (await store.ReadPageAsync(snapshot, sharedOnly, (int)after, (int)Math.Min(through, snapshot.LastPosition), ct))
+            : (await store.ReadPageAsync(snapshot, (int)after, (int)Math.Min(through, snapshot.LastPosition), ct))
                 .Select(item => item.Hit).OfType<PostSearchHit>().ToArray();
         bool more = through < snapshot.LastPosition;
 
@@ -285,13 +283,13 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
     private static string CacheModel(IPostSearchEmbeddings provider) => $"post-search:v1:{provider.CacheIdentity}";
 
-    private static bool IsValidPage(Guid containerId, int? pageSize, int pageIndex) =>
-        containerId != Guid.Empty && pageIndex >= PaginationConstants.FirstPageIndex
+    private static bool IsValidPage(int? pageSize, int pageIndex) =>
+        pageIndex >= PaginationConstants.FirstPageIndex
         && pageSize is not (< PaginationConstants.MinPageSize or > PaginationConstants.MaxPageSize);
 
     private static AppError? Validate(PostSearchStartQuery query)
     {
-        if (!IsValidPage(query.ContainerId, query.Pagination.PageSize, query.Pagination.PageIndex))
+        if (!IsValidPage(query.Pagination.PageSize, query.Pagination.PageIndex))
             return AppErrorFactory.Validation(InvalidPagination);
 
         if (query.SourceFilter is not { } sourceFilter)

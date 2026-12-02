@@ -96,7 +96,7 @@ public sealed partial class SourceAssetsTests
         var other = await fixture.SourceAsync("instagram", "otherpublisher", "official");
         using var foreign = await fixture.ReaderAsync(other.Tenant, "posts:read");
 
-        (await foreign.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await foreign.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.OK, "one shared pool");
         (await fixture.Client.GetAsync(images[0].Replace(lane.Source, other.Source, StringComparison.Ordinal))).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await fixture.QueueAssetsAsync();
@@ -205,8 +205,8 @@ public sealed partial class SourceAssetsTests
 
         await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
-        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) WHERE container_id=@container",
-            ("fresh", SecondImage), ("container", Guid.Parse(instagram.Container)));
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) ",
+            ("fresh", SecondImage));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
@@ -274,11 +274,11 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(off, CdnImage);
         var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/sources", new
         {
-            containerId = off.Container, family = "instagram", handle = "onpublisher", posture = "official", coverage = "filtered", completeness = "window",
+            family = "instagram", handle = "onpublisher", posture = "official", coverage = "filtered", completeness = "window",
         }));
         await fixture.ExecuteAsync("""
-            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
-            SELECT gen_random_uuid(),container_id,@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
+            INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
             FROM scfd.post_links WHERE source_id=@off
             """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.Source)));
         await fixture.TurnOffAsync(off);
@@ -362,9 +362,8 @@ public sealed partial class SourceAssetsTests
         // A recapture that moves an image past the limit stops its claim; moving it back restores it.
         string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { kind = "image", url }));
 
-        const string Reorder = "UPDATE scfd.posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE container_id=@container AND jsonb_array_length(base->'media')=4";
-        var container = ("container", (object)Guid.Parse(lane.Container));
-        await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])), container);
+        const string Reorder = "UPDATE scfd.posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE jsonb_array_length(base->'media')=4";
+        await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])));
         using var worker = fixture.Worker();
         var first = (await fixture.ClaimAssetAsync())!;
 
@@ -375,7 +374,7 @@ public sealed partial class SourceAssetsTests
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync(Reorder, ("media", Media(original)), container);
+        await fixture.ExecuteAsync(Reorder, ("media", Media(original)));
         while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
 
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
@@ -454,7 +453,8 @@ public sealed partial class SourceAssetsTests
         var declared = new SourceMediaHosts { Domains = [".CDN.Example", "localhost", "not a host.example"], Limit = 3, MinDelay = TimeSpan.FromSeconds(5) };
         await using var fixture = await Fixture.CreateAsync(
             new MediaAdapter("shadowed.example.test", declared), new MediaAdapter("shadowed.example.test", null),
-            new MediaAdapter("shop.example.test", null), new MediaAdapter("shop.example.test", declared));
+            new MediaAdapter("shop.example.test", null), new MediaAdapter("shop.example.test", declared),
+            new MediaAdapter("late.example.test", declared));
         var shadowed = await fixture.SourceAsync("site", "shadowed.example.test", "ownFetch");
         var shop = await fixture.SourceAsync("site", "shop.example.test", "ownFetch");
         var clock = new ManualClock(DateTimeOffset.UtcNow);
@@ -467,7 +467,7 @@ public sealed partial class SourceAssetsTests
         (await rules.FindAsync(Guid.Parse(shadowed.Source), default)).Should().BeNull();
 
         // The answer is cached for one scan interval, then resolved again.
-        var late = await fixture.SourceAsync("site", "shop.example.test", "ownFetch");
+        var late = await fixture.SourceAsync("site", "late.example.test", "ownFetch");
         clock.Advance(TimeSpan.FromSeconds(59));
         (await rules.ListAsync(default)).Should().HaveCount(1);
         clock.Advance(TimeSpan.FromSeconds(2));
@@ -492,7 +492,7 @@ public sealed partial class SourceAssetsTests
         }
     }
 
-    private sealed record Lane(string Tenant, string Container, string Source);
+    private sealed record Lane(string Tenant, string Source);
 
     private sealed class Fixture(WebApplication host, string database, FixtureFetcher fetcher, FixtureFiles files) : IAsyncDisposable
     {
@@ -553,11 +553,9 @@ public sealed partial class SourceAssetsTests
         {
             var tenant = await DataAsync(await Client.PostAsJsonAsync("/api/tenants", new { slug = "assets-" + Guid.NewGuid().ToString("N"), name = "Assets" }));
             string tenantId = tenant.GetProperty("id").GetString()!;
-            var container = await DataAsync(await Client.PostAsJsonAsync("/api/containers", new { kind = "private", tenantId }));
-            string containerId = container.GetProperty("id").GetString()!;
-            var source = await DataAsync(await Client.PostAsJsonAsync("/api/sources", new { containerId, family, handle, posture, coverage = "filtered", completeness = "window" }));
+            var source = await DataAsync(await Client.PostAsJsonAsync("/api/sources", new { family, handle, posture, coverage = "filtered", completeness = "window" }));
 
-            return new Lane(tenantId, containerId, source.GetProperty("id").GetString()!);
+            return new Lane(tenantId, source.GetProperty("id").GetString()!);
         }
 
         public async Task CaptureAsync(Lane lane, params string[] images)
@@ -565,7 +563,7 @@ public sealed partial class SourceAssetsTests
             string url = "https://www.instagram.com/p/" + Guid.NewGuid().ToString("N") + "/";
             await DataAsync(await Client.PostAsJsonAsync("/api/posts/captures", new
             {
-                containerId = lane.Container, sourceId = lane.Source,
+                sourceId = lane.Source,
                 capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                     body = Convert.ToBase64String(Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
                 envelope = new { schema = "wow2.post.v1", kind = "other", title = url, text = url,

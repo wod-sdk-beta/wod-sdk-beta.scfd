@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -69,11 +68,11 @@ public sealed class SubjectsVerbTests
             [$"{SubjectConstants.SectionName}:CandidateFloor"] = "0.6",
         });
         await host.ConfigureAsync();
-        var (container, first, second) = await SourcesAsync(host.Services);
-        var p1 = await PostAsync(host.Services, container, first, "fashion.example", "tfw-2025", PrivateText);
-        var p2 = await PostAsync(host.Services, container, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
-        var p3 = await PostAsync(host.Services, container, first, "fashion.example", "ufw", "O'zbekiston moda haftaligi 2024");
-        var p4 = await PostAsync(host.Services, container, first, "fashion.example", "sfw", "Samarqand moda haftaligi");
+        var (first, second) = await SourcesAsync(host.Services);
+        var p1 = await PostAsync(host.Services, first, "fashion.example", "tfw-2025", PrivateText);
+        var p2 = await PostAsync(host.Services, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
+        var p3 = await PostAsync(host.Services, first, "fashion.example", "ufw", "O'zbekiston moda haftaligi 2024");
+        var p4 = await PostAsync(host.Services, first, "fashion.example", "sfw", "Samarqand moda haftaligi");
         await ExtractAsync(database, p1, Event("Tashkent Fashion Week", "Toshkent moda haftaligi", "2025-10-20", "Tashkent"));
         await ExtractAsync(database, p2, Event("Tashkent Fashion Week", "Неделя моды в Ташкенте", "2026-10-19", "Ташкент"));
         await ExtractAsync(database, p3, Event("Uzbekistan Fashion Week", "O'zbekiston moda haftaligi", "2024-10-21", "Tashkent"));
@@ -173,14 +172,9 @@ public sealed class SubjectsVerbTests
             [$"{SubjectConstants.SectionName}:Enabled"] = "true",
         });
         await host.ConfigureAsync();
-        var noPool = await RunAsync(host.Services, ["calendar", "--from", "2027-01-01", "--to", "2027-12-31"]);
-
-        noPool.Exit.Should().Be(1);
-        noPool.Error.Should().Contain("--container");
-
-        var (container, first, second) = await SourcesAsync(host.Services);
-        var p1 = await PostAsync(host.Services, container, first, "fashion.example", "tfw-2025", PrivateText);
-        var p2 = await PostAsync(host.Services, container, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
+        var (first, second) = await SourcesAsync(host.Services);
+        var p1 = await PostAsync(host.Services, first, "fashion.example", "tfw-2025", PrivateText);
+        var p2 = await PostAsync(host.Services, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
         await ExtractAsync(database, p1, Event("Tashkent Fashion Week", "Toshkent moda haftaligi", "2025-10-20", "Tashkent"));
         await ExtractAsync(database, p2, Event("Tashkent Fashion Week", "Неделя моды в Ташкенте", "2026-10-19", "Ташкент"));
         var subject = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()])).GetProperty("subjectId").GetGuid();
@@ -214,7 +208,7 @@ public sealed class SubjectsVerbTests
             entry.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
         }
 
-        var held = await RunAsync(host.Services, ["calendar", "--from", "2025-01-01", "--to", "2025-12-31", "--container", container.ToString(),
+        var held = await RunAsync(host.Services, ["calendar", "--from", "2025-01-01", "--to", "2025-12-31", 
             "--domain", "style-fashion", "--type", "event"]);
 
         held.Exit.Should().Be(0, held.Error);
@@ -230,7 +224,6 @@ public sealed class SubjectsVerbTests
         (await RunAsync(host.Services, ["posts", "--id", subject.ToString(), "--role", "rumour"])).Exit.Should().Be(1);
         (await RunAsync(host.Services, ["calendar", "--from", "2025-01-01"])).Exit.Should().Be(2);
         (await RunAsync(host.Services, ["calendar", "--from", "2026-01-01", "--to", "2025-01-01"])).Exit.Should().Be(1);
-        (await RunAsync(host.Services, ["calendar", "--from", "2025-01-01", "--to", "2025-02-01", "--container", "pool"])).Exit.Should().Be(2);
     }
 
     [Fact]
@@ -278,23 +271,22 @@ public sealed class SubjectsVerbTests
         flags = Array.Empty<object>(),
     });
 
-    private static async Task<(Guid Container, Guid First, Guid Second)> SourcesAsync(IServiceProvider services)
+    private static async Task<(Guid First, Guid Second)> SourcesAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).ValueOrThrow();
         var sources = new List<Guid>();
         foreach (var handle in new[] { "fashion.example", "moda.example" })
             sources.Add((await registry.RegisterSourceAsync(new SourceRegistration
             {
-                ContainerId = container.Id, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
                 Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
             })).ValueOrThrow().Id);
 
-        return (container.Id, sources[0], sources[1]);
+        return (sources[0], sources[1]);
     }
 
-    private static async Task<Guid> PostAsync(IServiceProvider services, Guid container, Guid source, string domain, string key, string text)
+    private static async Task<Guid> PostAsync(IServiceProvider services, Guid source, string domain, string key, string text)
     {
         await using var scope = services.CreateAsyncScope();
         var capture = new Capture
@@ -309,7 +301,7 @@ public sealed class SubjectsVerbTests
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(container, source, null, capture, envelope))
+        return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(source, null, capture, envelope))
             .ValueOrThrow().Post.Id;
     }
 
@@ -318,11 +310,11 @@ public sealed class SubjectsVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,subject_type,domains,timeframe,status,created_at)
-            SELECT p.id,{Hash},p.container_id,p.revision,'event',CAST(@domains AS jsonb),'upcoming','done',now()
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe,status,created_at)
+            SELECT p.id,{Hash},p.revision,'event',CAST(@domains AS jsonb),'upcoming','done',now()
             FROM scfd.posts p WHERE p.id=@post;
-            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,role,answer,status,created_at,updated_at)
-            SELECT p.id,{Hash},'extract-event',p.container_id,p.revision,'announcement',CAST(@answer AS jsonb),'done',now(),now()
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)
+            SELECT p.id,{Hash},'extract-event',p.revision,'announcement',CAST(@answer AS jsonb),'done',now(),now()
             FROM scfd.posts p WHERE p.id=@post
             """, connection);
         command.Parameters.AddWithValue("post", postId);

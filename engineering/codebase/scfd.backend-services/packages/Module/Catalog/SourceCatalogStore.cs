@@ -44,7 +44,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
         var stamped = new Dictionary<string, List<CatalogSourceRef>>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = PostSql.Command(connection, null, """
-            SELECT s.catalog_key,s.id,s.container_id,COALESCE(s.display_name,s.handle)
+            SELECT s.catalog_key,s.id,COALESCE(s.display_name,s.handle)
             FROM scfd.sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -52,7 +52,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
         {
             if (!stamped.TryGetValue(reader.GetString(0), out var list))
                 stamped[reader.GetString(0)] = list = [];
-            list.Add(new CatalogSourceRef { SourceId = reader.GetGuid(1), ContainerId = reader.GetGuid(2), Name = reader.GetString(3) });
+            list.Add(new CatalogSourceRef { SourceId = reader.GetGuid(1), Name = reader.GetString(2) });
         }
 
         return stamped.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<CatalogSourceRef>)pair.Value, StringComparer.Ordinal);

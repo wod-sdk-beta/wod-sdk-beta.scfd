@@ -1,7 +1,6 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -62,18 +61,15 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
         if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
             return Missing("Active tenant not found.");
-        if (await registry.GetContainerAsync(request.ContainerId, cancellationToken) is not Result<ContainerModel>.Success { Value: var container }
-            || (container.Kind != ContainerKind.Pool && container.TenantId != request.TenantId))
-            return Missing("Container not found for the tenant.");
-        if (await FakeDeliveryBroker.RefsProblemAsync(registry, request.ContainerId, selector, cancellationToken) is { } refusal) return Invalid(refusal);
+        if (await FakeDeliveryBroker.RefsProblemAsync(registry, selector, cancellationToken) is { } refusal) return Invalid(refusal);
 
-        var sources = await registry.ListSourcesAsync(request.ContainerId, cancellationToken) is Result<IReadOnlyList<SourceModel>>.Success { Value: var listed }
+        var sources = await registry.ListSourcesAsync(cancellationToken) is Result<IReadOnlyList<SourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id) : [];
-        var scope = FakeDeliveryBroker.ReadScope(registry, request.ContainerId, [selector]);
+        var scope = FakeDeliveryBroker.ReadScope(registry, [selector]);
         List<PostModel> window;
 
         lock (posts.Gate)
-            window = [.. posts.Snapshot(request.ContainerId).Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastChangedAtUtc >= since)
+            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastChangedAtUtc >= since)
                 .OrderByDescending(post => post.LastChangedAtUtc).ThenByDescending(post => post.Id).Take(MaxPosts + 1)];
 
         bool truncated = window.Count > MaxPosts;

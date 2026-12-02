@@ -33,7 +33,7 @@ public sealed class SourceAssetStore([FromKeyedServices(ScfdModuleConstants.Serv
                 SELECT source_id,min(max_images) AS max_images FROM rules GROUP BY source_id
             ), urls AS (
                 SELECT DISTINCT l.source_id,m.value->>'url' AS url
-                FROM scfd.posts p JOIN scfd.post_links l ON l.container_id=p.container_id AND l.post_id=p.id
+                FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                 JOIN scfd.sources s ON s.id=l.source_id
                 LEFT JOIN limits lim ON lim.source_id=s.id
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
@@ -79,7 +79,7 @@ public sealed class SourceAssetStore([FromKeyedServices(ScfdModuleConstants.Serv
                     AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch')
                         OR (s.family='instagram' AND s.posture='official' AND a.kind='image'))
                     AND (a.kind='favicon' OR EXISTS (
-                        SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.container_id=p.container_id AND l.post_id=p.id
+                        SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                         WHERE l.source_id=a.source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
@@ -88,7 +88,7 @@ public sealed class SourceAssetStore([FromKeyedServices(ScfdModuleConstants.Serv
                             -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
                             AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.sources gs ON gs.id=gl.source_id
-                                WHERE gl.container_id=p.container_id AND gl.post_id=p.id AND gl.retired_at IS NULL
+                                WHERE gl.post_id=p.id AND gl.retired_at IS NULL
                                     AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.turned_on))))
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())

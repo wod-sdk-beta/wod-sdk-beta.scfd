@@ -18,7 +18,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.Bff;
@@ -33,9 +32,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private readonly string _operator = Guid.NewGuid().ToString("D");
     private WebApplication _host = null!;
     private Guid _tenant;
-    private Guid _container;
     private Guid _foreignTenant;
-    private Guid _foreignContainer;
 
     public async Task InitializeAsync()
     {
@@ -79,8 +76,6 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         _tenant = (await registry.RegisterTenantAsync(new() { Slug = "own", Name = "Own" })).ValueOrThrow().Id;
         _foreignTenant = (await registry.RegisterTenantAsync(new() { Slug = "other", Name = "Other" })).ValueOrThrow().Id;
-        _container = (await registry.RegisterContainerAsync(new() { Kind = ContainerKind.Private, TenantId = _tenant })).ValueOrThrow().Id;
-        _foreignContainer = (await registry.RegisterContainerAsync(new() { Kind = ContainerKind.Private, TenantId = _foreignTenant })).ValueOrThrow().Id;
         var bindings = _host.Services.GetRequiredService<IOptions<ScfdConsoleOptions>>().Value.OrganizationTenants;
         bindings.Should().Contain(organizationKey, configuredTenant);
         bindings[organizationKey] = _tenant;
@@ -107,34 +102,30 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task BoundSession_ShouldReadOnlyItsOwnTenantAndContainers()
+    public async Task BoundSession_ShouldReadOnlyItsOwnTenant()
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read", "events:read");
         var tenants = await DataAsync(await client.GetAsync("/api/tenants"));
 
         tenants.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Equal(_tenant);
 
-        var containers = await DataAsync(await client.GetAsync("/api/containers"));
-
-        containers.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Contain(_container).And.NotContain(_foreignContainer);
         (await client.GetAsync($"/api/tenants/{_foreignTenant}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.GetAsync($"/api/pipelines?containerId={_foreignContainer}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync($"/api/pipelines")).StatusCode.Should().Be(HttpStatusCode.OK, "pipelines belong to the one shared pool");
         (await client.GetAsync("/api/subscriptions")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync($"/api/subscriptions?tenantId={_foreignTenant}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
-    public async Task SessionWrites_ShouldRequireCsrf_AndRefuseAnotherTenantsContainer()
+    public async Task SessionWrites_ShouldRequireCsrf()
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
-        using var withoutCsrf = await PostAsync(client, "/api/sources", Source(_container));
+        using var withoutCsrf = await PostAsync(client, "/api/sources", Source());
 
         withoutCsrf.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source(_container))).StatusCode.Should().Be(HttpStatusCode.Created);
-        (await PostAsync(client, "/api/sources", Source(_foreignContainer))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await PostAsync(client, "/api/sources", Source())).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
@@ -143,17 +134,17 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source(_container, "\"robotsPolicy\":\"ignore\"")))
+        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"ignore\"")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/sources", Source(_container, "\"capabilityPolicy\":{\"monthUsd\":5}")))
+        (await PostAsync(client, "/api/sources", Source("\"capabilityPolicy\":{\"monthUsd\":5}")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/sources", Source(_container, "\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\",\"poolShareable\":false")))
+        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\",\"poolShareable\":false")))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         using var operatorClient = await SessionAsync(Guid.NewGuid(), [], _operator);
         operatorClient.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(operatorClient));
 
-        (await PostAsync(operatorClient, "/api/sources", Source(_container, "\"robotsPolicy\":\"ignore\"")))
+        (await PostAsync(operatorClient, "/api/sources", Source("\"robotsPolicy\":\"ignore\"")))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -163,7 +154,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read");
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source(_container))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PostAsync(client, "/api/sources", Source())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -174,9 +165,6 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
 
         (await PostAsync(client, "/api/tenants", """{"slug":"unauthorized","name":"Unauthorized"}""")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await client.GetAsync($"/api/tenants/{_tenant}/api-keys")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/containers", """{"kind":"pool"}""")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        var foreign = JsonSerializer.Serialize(new { kind = "private", tenantId = _foreignTenant });
-        (await PostAsync(client, "/api/containers", foreign)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PostAsync(client, "/api/posts/captures", "{}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PostAsync(client, "/api/post-merges", "{}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -186,7 +174,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(Guid.NewGuid(), "pipelines:read", "sources:manage");
 
-        (await client.GetAsync("/api/containers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.GetAsync("/api/pipelines")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
 
@@ -198,7 +186,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     {
         using var client = await SessionAsync(_organization, "pipelines:read");
         client.DefaultRequestHeaders.Add("X-Api-Key", "hv_invalid");
-        (await client.GetAsync("/api/containers")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/pipelines")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -210,16 +198,13 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ExplicitPlatformOperator_ShouldManageTenantsAndSeeTheirContainers()
+    public async Task ExplicitPlatformOperator_ShouldManageTenants()
     {
         using var client = await SessionAsync(Guid.NewGuid(), [], _operator);
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
 
         access.GetProperty("isOperator").GetBoolean().Should().BeTrue();
 
-        var containers = await DataAsync(await client.GetAsync("/api/containers"));
-
-        containers.EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).Should().Contain(_container).And.Contain(_foreignContainer);
 
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
@@ -260,13 +245,13 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private static async Task<string> CsrfAsync(HttpClient client) =>
         (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("csrfToken").GetString()!;
 
-    private static string Source(Guid container) => $$"""
-        {"containerId":"{{container}}","family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
+    private static string Source() => $$"""
+        {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
          "coverage":"single","completeness":"none","posture":"ownFetch"}
         """;
 
-    private static string Source(Guid container, string fields) => $$"""
-        {"containerId":"{{container}}","family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
+    private static string Source(string fields) => $$"""
+        {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
          "coverage":"single","completeness":"none","posture":"ownFetch",{{fields}}}
         """;
 

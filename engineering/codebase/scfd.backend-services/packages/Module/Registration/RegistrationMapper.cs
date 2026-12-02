@@ -1,6 +1,5 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -36,23 +35,12 @@ internal static class RegistrationMapper
         RevokedAtUtc = row.RevokedAt,
     };
 
-    public static ContainerModel ToModel(this ContainerRow row) => new()
-    {
-        Id = row.Id,
-        Kind = row.Kind,
-        TenantId = row.TenantId,
-        ExternalRef = row.ExternalRef,
-        Residency = row.Residency,
-        EmbeddingsEnabled = row.EmbeddingsEnabled,
-        State = row.State,
-        CreatedAtUtc = row.CreatedAt,
-    };
 
     /// <summary>Maps a source row; <paramref name="turnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
     public static SourceModel ToModel(this SourceRow row, string? checkPolicy, bool turnedOn = true) => new()
     {
         Id = row.Id,
-        ContainerId = row.ContainerId,
+        
         Family = row.Family,
         Handle = row.Handle,
         Name = row.DisplayName,
@@ -80,7 +68,7 @@ internal static class RegistrationMapper
     public static SourceGroupModel ToModel(this SourceGroupRow row) => new()
     {
         Id = row.Id,
-        ContainerId = row.ContainerId,
+        
         Name = row.Name,
         Description = row.Description,
         ShortName = row.ShortName,
@@ -89,7 +77,7 @@ internal static class RegistrationMapper
     public static PipelineModel ToModel(this PipelineRow row, IEnumerable<ScheduleRow> schedules) => new()
     {
         Id = row.Id,
-        ContainerId = row.ContainerId,
+        
         SourceId = row.SourceId,
         ScopeKey = row.ScopeKey,
         Scope = StoreJson.Read(row.Scope, new PipelineScope()),

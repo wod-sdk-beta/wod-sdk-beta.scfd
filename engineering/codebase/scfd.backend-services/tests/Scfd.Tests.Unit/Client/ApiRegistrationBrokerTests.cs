@@ -42,19 +42,6 @@ public sealed class ApiRegistrationBrokerTests
     }
 
     [Fact]
-    public async Task ListContainers_ShouldSendTheKeyAndTheTenantFilter_WhenATenantIsGiven()
-    {
-        var tenantId = Guid.NewGuid();
-        var (broker, handler) = Broker(new StubHandler(HttpStatusCode.OK, """{"data":[]}"""));
-
-        var result = await broker.ListContainersAsync(tenantId);
-
-        result.IsSuccess.Should().BeTrue();
-        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be($"/api/containers?tenantId={tenantId}");
-        handler.LastRequest.Headers.GetValues("X-Api-Key").Should().Equal(Key);
-    }
-
-    [Fact]
     public async Task RevokeApiKey_ShouldSendDelete_WhenAKeyIsRevoked()
     {
         var (tenantId, keyId) = (Guid.NewGuid(), Guid.NewGuid());

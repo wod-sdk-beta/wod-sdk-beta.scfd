@@ -65,7 +65,7 @@ public sealed class AiApiAccessTests
         using var api = host.GetTestClient();
 
         Authorize(api, key, "haven", "harvest.posts-read ai.read ai.run ai.prompts-manage ai.evals-manage");
-        await ExpectAsync(api, "/api/containers", HttpStatusCode.OK, "the tenant token is a live SCFD caller");
+        await ExpectAsync(api, "/api/sources", HttpStatusCode.OK, "the tenant token is a live SCFD caller");
         await ExpectAsync(api, "/api/ai/usecases", HttpStatusCode.Forbidden, "a tenant never reaches the AI API, whatever ai.* scope it lists");
         await ExpectAsync(api, "/api/ai/inferences", HttpStatusCode.Forbidden, "the inference log holds every tenant's post text");
 

@@ -1,6 +1,5 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -55,15 +54,14 @@ public sealed class PipelinePageSizeTests
     {
         var registry = new FakeRegistrationBroker();
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
-        var container = Value(await registry.RegisterContainerAsync(new() { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await registry.RegisterSourceAsync(new()
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = "example.test",
+            Family = SourceFamily.Site, Handle = "example.test",
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
         }));
         var declaration = new PipelineDeclaration
         {
-            ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = "https://example.test/catalog" },
+            SourceId = source.Id, Scope = new() { Url = "https://example.test/catalog" },
             Limits = new() { PageSize = 25, MaxPages = 3 },
         };
         (await registry.DeclarePipelineAsync(declaration with { Limits = new() { PageSize = 1001 } }))

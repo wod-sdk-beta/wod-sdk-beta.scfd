@@ -1,7 +1,6 @@
 using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
@@ -35,18 +34,16 @@ public abstract class ScfdReadBrokerConformance
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var container = (await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }))
+        var group = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Arts publisher" }))
             .ValueOrThrow();
-        var group = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Arts publisher" }))
+        var hiddenGroup = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Hidden publisher" }))
             .ValueOrThrow();
-        var hiddenGroup = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Hidden publisher" }))
-            .ValueOrThrow();
-        var source = await RegisterSourceAsync(container.Id, "public", SourcePermission.Open);
-        var hiddenSource = await RegisterSourceAsync(container.Id, "denied", SourcePermission.Denied);
+        var source = await RegisterSourceAsync("public", SourcePermission.Open);
+        var hiddenSource = await RegisterSourceAsync("denied", SourcePermission.Denied);
         (await Registry.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = group.Id, Name = "Arts channel" })).ValueOrThrow();
         (await Registry.UpdateSourceAsync(hiddenSource.Id, new SourceUpdate { GroupId = hiddenGroup.Id })).ValueOrThrow();
 
-        var directory = (await Broker.GetAllSources(container.Id)).ValueOrThrow();
+        var directory = (await Broker.GetAllSources()).ValueOrThrow();
         var selected = directory.Sources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
         selected.GroupId.Should().Be(group.Id);
@@ -54,17 +51,17 @@ public abstract class ScfdReadBrokerConformance
         directory.Groups.Should().ContainSingle().Which.Should().Be(new PostSearchSourceGroup(group.Id, group.Name));
 
         var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.GetUtcNow());
-        var post = (await Broker.GetPostById(container.Id, firstPost)).ValueOrThrow();
+        var post = (await Broker.GetPostById(firstPost)).ValueOrThrow();
 
         post.Id.Should().Be(firstPost);
         post.Base.Title.Should().Be("Gallery opening");
         post.Links.Should().ContainSingle().Which.SourceId.Should().Be(selected.Id);
     }
 
-    private async Task<SourceModel> RegisterSourceAsync(Guid containerId, string name, SourcePermission permission) =>
+    private async Task<SourceModel> RegisterSourceAsync(string name, SourcePermission permission) =>
         (await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = containerId, Family = SourceFamily.Site, Handle = $"{name}.example", Permission = permission,
+            Family = SourceFamily.Site, Handle = $"{name}.example", Permission = permission,
             Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
 
@@ -85,6 +82,6 @@ public abstract class ScfdReadBrokerConformance
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await Posts.SaveCaptureAsync(source.ContainerId, source.Id, null, capture, post)).ValueOrThrow().Post.Id;
+        return (await Posts.SaveCaptureAsync(source.Id, null, capture, post)).ValueOrThrow().Post.Id;
     }
 }

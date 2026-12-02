@@ -135,13 +135,13 @@ public sealed class ListingExtractionTests
         var olx = await host.SourceAsync("olx.uz");
         var pipeline = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = host.ContainerId, SourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
+            SourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
         })).ValueOrThrow();
         var run = Guid.CreateVersion7(host.Clock.GetUtcNow());
         await host.ScalarAsync<long>("""
             WITH run AS (
-                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
-                SELECT @run,container_id,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
+                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                SELECT @run,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
             SELECT count(*) FROM run
             """, ("run", run), ("now", host.Clock.GetUtcNow()), ("pipeline", pipeline.Id));
         var url = "https://www.olx.uz/d/obyavlenie/synthetic-ad-IDabcd.html";
@@ -169,7 +169,7 @@ public sealed class ListingExtractionTests
             },
         };
 
-        return (await host.Posts.SaveCaptureAsync(host.ContainerId, olx, run, capture, envelope)).ValueOrThrow();
+        return (await host.Posts.SaveCaptureAsync(olx, run, capture, envelope)).ValueOrThrow();
     }
 
     private static string Answer() => JsonSerializer.Serialize(new

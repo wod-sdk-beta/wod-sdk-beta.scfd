@@ -9,7 +9,6 @@ internal sealed class PipelineRow
 
     public required Guid Id { get; set; }
 
-    public required Guid ContainerId { get; set; }
 
     public required Guid SourceId { get; set; }
 

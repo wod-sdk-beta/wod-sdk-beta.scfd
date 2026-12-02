@@ -651,7 +651,7 @@ public sealed class ScfdEngineTests
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
-        var post = EngineHost.Data(await posts.ListPostsAsync(registration.ContainerId)).Single();
+        var post = EngineHost.Data(await posts.ListPostsAsync()).Single();
 
         post.State.Should().Be(PostState.Live);
         host.Fetcher.Set("https://mstar.uz/events/1", string.Empty, status: 404);
@@ -660,13 +660,13 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
 
         (await host.DrainAsync()).Should().Be(1);
-        EngineHost.Data(await posts.GetPostAsync(registration.ContainerId, post.Id)).State.Should().Be(PostState.Suspect);
+        EngineHost.Data(await posts.GetPostAsync(post.Id)).State.Should().Be(PostState.Suspect);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
         await host.DrainAsync();
 
-        EngineHost.Data(await posts.GetPostAsync(registration.ContainerId, post.Id)).State.Should().Be(PostState.Gone);
+        EngineHost.Data(await posts.GetPostAsync(post.Id)).State.Should().Be(PostState.Gone);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.link_events WHERE to_state IN ('suspect','gone')")).Should().Be(2);
     }
 

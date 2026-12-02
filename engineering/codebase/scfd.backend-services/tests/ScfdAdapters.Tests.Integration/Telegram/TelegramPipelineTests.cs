@@ -4,7 +4,6 @@ using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -51,7 +50,7 @@ public sealed class TelegramPipelineTests
         run.Pages.Should().Be(3);
         run.CompletionReason.Should().Be(RunReason.PageLimit, "older posts exist beyond the third page");
 
-        var posts = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100));
+        var posts = Value(await fixture.Posts.ListPostsAsync(100));
 
         posts.Should().HaveCount(9);
         posts.SelectMany(post => post.Links).Select(link => link.Url).Should().BeEquivalentTo(
@@ -72,7 +71,7 @@ public sealed class TelegramPipelineTests
         run.Status.Should().Be(RunStatus.Completed);
         fixture.Fetcher.Requests.Should().ContainSingle();
         (run.Captured, run.Unchanged, run.Pages).Should().Be((0, 0, 1));
-        Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100)).Should().BeEmpty();
+        Value(await fixture.Posts.ListPostsAsync(100)).Should().BeEmpty();
     }
 
     [Fact]
@@ -82,7 +81,7 @@ public sealed class TelegramPipelineTests
         fixture.Fetcher.Pages[Newest] = Page([1, 2, 3]);
         fixture.Fetcher.Pages[Newest + "?before=1"] = Page([]);
         await fixture.RunAsync();
-        var first = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100));
+        var first = Value(await fixture.Posts.ListPostsAsync(100));
 
         first.Should().OnlyContain(post => post.Revision == 1);
 
@@ -92,7 +91,7 @@ public sealed class TelegramPipelineTests
 
         (second.NewPosts, second.Captured, second.Unchanged).Should().Be((0, 1, 2), "counters make no revision, the edit makes one");
 
-        var posts = Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100)).ToDictionary(post => post.Links.Single().Url);
+        var posts = Value(await fixture.Posts.ListPostsAsync(100)).ToDictionary(post => post.Links.Single().Url);
 
         posts["https://t.me/demo_channel/1"].Revision.Should().Be(1);
         posts["https://t.me/demo_channel/3"].Revision.Should().Be(1);
@@ -112,7 +111,7 @@ public sealed class TelegramPipelineTests
         run.Captured.Should().Be(0);
         run.FetchOutcome.Should().Be(FetchOutcome.Challenge);
         run.Status.Should().NotBe(RunStatus.Completed);
-        Value(await fixture.Posts.ListPostsAsync(fixture.ContainerId, 100)).Should().BeEmpty();
+        Value(await fixture.Posts.ListPostsAsync(100)).Should().BeEmpty();
     }
 
     private static string Page(long[] ids, int views = 10, long edited = 0)
@@ -141,10 +140,9 @@ public sealed class TelegramPipelineTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, PreviewFetcher fetcher, Guid containerId, Guid pipelineId) : IAsyncDisposable
+    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, PreviewFetcher fetcher, Guid pipelineId) : IAsyncDisposable
     {
         internal PreviewFetcher Fetcher { get; } = fetcher;
-        internal Guid ContainerId { get; } = containerId;
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
 
         internal static async Task<Fixture> StartAsync()
@@ -162,14 +160,10 @@ public sealed class TelegramPipelineTests
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", PlatformCredentialsAllowed = false }));
-            var container = Value(await registry.RegisterContainerAsync(new()
-            {
-                Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = "telegram-fixture", EmbeddingsEnabled = false,
-            }));
+            Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", PlatformCredentialsAllowed = false }));
             var source = Value(await registry.RegisterSourceAsync(new()
             {
-                ContainerId = container.Id, Family = SourceFamily.Telegram, Handle = "demo_channel",
+                Family = SourceFamily.Telegram, Handle = "demo_channel",
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
                 ModelProcessing = ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",
@@ -179,11 +173,11 @@ public sealed class TelegramPipelineTests
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
-                ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
+                SourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
             }));
 
-            return new(provider, scope, fetcher, container.Id, pipeline.Id);
+            return new(provider, scope, fetcher, pipeline.Id);
         }
 
         internal async Task<RunModel> RunAsync()
@@ -203,7 +197,7 @@ public sealed class TelegramPipelineTests
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
 
-            return [.. Value(await runs.HostsAsync(ContainerId)).Select(host => host.HostKey).Distinct()];
+            return [.. Value(await runs.HostsAsync()).Select(host => host.HostKey).Distinct()];
         }
 
         public async ValueTask DisposeAsync()

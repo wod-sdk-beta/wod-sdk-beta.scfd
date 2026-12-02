@@ -10,8 +10,6 @@ public sealed record SubjectSeed
     /// <summary>Gets the subject's id.</summary>
     public Guid Id { get; init; } = Guid.NewGuid();
 
-    /// <summary>Gets the container it belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
     public string SubjectType { get; init; } = SubjectTypes.Event;

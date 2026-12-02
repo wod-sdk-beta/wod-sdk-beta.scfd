@@ -61,7 +61,7 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
 
 ## How a post binds
 
-- **Events**: candidates share the container and a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and
+- **Events**: candidates share a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and
   English forms collapse; years and ordinals drop) or an alias, by pg_trgm similarity. A known different city or tier-1
   domain rules a candidate out in the deterministic scorer. The same city and an overlapping edition each add 0.1.
   Model-assisted lookup can also find candidates by venue or organizer with dates, or a specific registration link.
@@ -88,11 +88,10 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
 
 ## Reads and the change feed
 
-A product reads subjects over `api/subjects` under `posts:read`, inside the containers it may see (the pool and its own
-tenant's), or in process through `ISubjectsBroker` (`AddScfdSubjectReads()`, which `AddScfdSubjects()` and Hosting
+A product reads subjects over `api/subjects` under `posts:read`, across the one shared pool, or in process through `ISubjectsBroker` (`AddScfdSubjectReads()`, which `AddScfdSubjects()` and Hosting
 add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`: the models in `./contracts`,
 `createSubjectsClient` in `./kit` (also `createScfdClient().subjects`), and the console's Subjects page
-(`SubjectsPanel`, `SubjectPanel` in `./admin`), which the operator's session reaches under the same `posts:read`. Every route takes `containerId`; a subject of another container is 404.
+(`SubjectsPanel`, `SubjectPanel` in `./admin`), which the operator's session reaches under the same `posts:read`.
 
 | Route | Returns |
 |---|---|
@@ -100,7 +99,7 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 | `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year; a merged id reads as the subject it went into |
 | `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, changes, occurrence, year, title, link, source, posted date, first seen, bound at |
 | `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked, each with its event |
-| `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the container's change feed |
+| `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
 
 - A post's year is its occurrence's start year, else the year it says it was posted, else the year SCFD first saw it;
   a year with posts but no occurrence still lists. Only surviving posts count: not merged into another, not purged.
@@ -110,9 +109,9 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
   `occurrence.confirmed` (a predicted run turned real), `occurrence.predicted` (naming the prediction it replaces) and
   `occurrence.removed` (a prediction withdrawn). Events carry the subject's name, status, cadence and the occurrence's
   state; never post text.
-- The feed cursor is opaque and bound to its container: `(transaction, row id)` read below PostgreSQL's snapshot horizon,
+- The feed cursor is opaque: `(transaction, row id)` read below PostgreSQL's snapshot horizon,
   as the subscription pull reads its log; an older cursor replays the same events, an empty page returns the cursor it
-  was given, a cursor of another container is 400. The feed keeps every row (no retention yet).
+  was given. The feed keeps every row (no retention yet).
 - Subscription delivery does not read the feed; the selector (S09) routes subject events per subscription later.
 
 ## Verbs
@@ -138,9 +137,9 @@ dotnet Scfd.Api.dll subjects report
 - `show` prints the subject, its occurrences by year (history included) and each relation's post id, role, source and,
   for a listing, its offer; a merged id reads as the subject it was merged into.
 - `search` matches name and alias similarity and returns each subject with the years it ran and its predicted next start.
-- `merge` refuses a merged subject, another container or type, and a kept-apart pair; `split` refuses a merged subject.
-- `posts` prints one page of the subject's posts as its route does, in the subject's own container; pass `--cursor` with
-  the printed `next` for the following page. `calendar` reads the pool unless `--container` names another.
+- `merge` refuses a merged subject, another type, and a kept-apart pair; `split` refuses a merged subject.
+- `posts` prints one page of the subject's posts as its route does; pass `--cursor` with
+  the printed `next` for the following page. `calendar` reads the pool.
 - Exit codes: 0 done, 1 refused, 2 invalid arguments.
 
 ## Rollout
@@ -153,7 +152,7 @@ dotnet Scfd.Api.dll subjects report
 ## Not yet
 
 - Per-subscription routing of subject events, and a subscription choosing posts, subjects or both, wait for the selector
-  (S09); the change feed is read per container.
+  (S09); the change feed is the pool's.
 - The change feed keeps every row; it has no retention policy yet.
 - One relation per extraction answer: a digest post binds the one subject its answer names until extraction returns a
   list.

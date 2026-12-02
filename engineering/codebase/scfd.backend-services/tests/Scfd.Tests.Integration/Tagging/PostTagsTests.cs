@@ -27,7 +27,7 @@ public sealed class PostTagsTests
         await using var host = await TagsHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, FilterKey = "tag:domain:style-fashion",
+            TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = "tag:domain:style-fashion",
         }));
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
 
@@ -37,7 +37,7 @@ public sealed class PostTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Revision.Should().Be(2);
         post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.SmallModel && tag.Version == "post-tags@1");
@@ -135,7 +135,7 @@ public sealed class PostTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
@@ -151,7 +151,7 @@ public sealed class PostTagsTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be("done");
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, post.Id)).Revision.Should().Be(2);
+        PostHost.Value(await host.Posts.GetPostAsync(post.Id)).Revision.Should().Be(2);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class PostTagsTests
             SELECT string_agg(f->>'field' || ':' || COALESCE(f->>'proposed',''), ',' ORDER BY f->>'field')
             FROM scfd.post_tags t, jsonb_array_elements(t.flags) f WHERE t.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("domains:style-fashion/textiles,topics:текстиль");
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.Tags.Select(tag => tag.Tag)
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.Tags.Select(tag => tag.Tag)
             .Should().Equal("type:event", "domain:business-and-finance", "topic:textile", "timeframe:upcoming");
 
         var report = (await host.Tags.ReportAsync()).ValueOrThrow();
@@ -210,7 +210,7 @@ public sealed class PostTagsTests
         dry.Stored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("subjectType").GetString().Should().Be("event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
-        PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
 
         var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
 

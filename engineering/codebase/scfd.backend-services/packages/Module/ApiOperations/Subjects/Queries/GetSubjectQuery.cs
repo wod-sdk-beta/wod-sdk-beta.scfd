@@ -7,5 +7,4 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
 internal sealed record GetSubjectQuery(
     Guid SubjectId,
-    Guid ContainerId,
     Caller? Caller) : IQuery<AppResult<SubjectTimelineModel>>;

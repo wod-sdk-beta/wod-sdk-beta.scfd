@@ -18,7 +18,7 @@ public sealed class InstagramClientTests
     {
         var source = new SourceModel
         {
-            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = "instagram.com",
+            Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = "instagram.com",
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             Permission = SourcePermission.Open, AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
             ConsentBasis = ConsentBasis.None, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),

@@ -43,7 +43,7 @@ public sealed class SourceCatalogBrokerTests
         var afisha = list[0];
         afisha.ChangedAtUtc.Should().BeNull("a source set up without a record has none to show");
         afisha.Sources.Should().ContainSingle().Which.Should().Match<CatalogSourceRef>(item => item.SourceId == stamped
-            && item.ContainerId == registration.ContainerId && item.Name == "mstar.uz");
+            && item.Name == "mstar.uz");
         list[1].Should().Match<CatalogSourceModel>(entry => entry.ChangedBy == "test" && entry.ChangedAtUtc != null && entry.Sources.Count == 0);
         list[2].Should().Match<CatalogSourceModel>(entry => entry.ChangedAtUtc == null && entry.ChangedBy == null && entry.Sources.Count == 0);
     }

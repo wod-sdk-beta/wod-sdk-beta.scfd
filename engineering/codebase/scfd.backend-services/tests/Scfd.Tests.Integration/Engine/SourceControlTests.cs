@@ -27,7 +27,7 @@ public sealed class SourceControlTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var other = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = pipeline.ContainerId, SourceId = pipeline.SourceId,
+            SourceId = pipeline.SourceId,
             Scope = new() { Url = "https://mstar.uz/other" },
             Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(2) }],
         }));
@@ -58,12 +58,12 @@ public sealed class SourceControlTests
         var registry = host.Registry;
         var source = EngineHost.Data(await registry.RegisterSourceAsync(new()
         {
-            ContainerId = host.ContainerId, Family = SourceFamily.Site, Handle = "stage.example.test",
+            Family = SourceFamily.Site, Handle = "stage.example.test",
             Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).Id;
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = host.ContainerId, SourceId = source,
+            SourceId = source,
             Schedules =
             [
                 new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(3), Stage = new() },
@@ -75,7 +75,7 @@ public sealed class SourceControlTests
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@now + every_interval WHERE pipeline_id=@pipeline",
             ("now", now), ("pipeline", pipeline.Id));
         var overview = host.Overview;
-        var before = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
+        var before = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         before.State.Should().Be(SourceCollectionState.Healthy);
         before.NextPostFollowUpCaptureAt.Should().Be(now.AddHours(1));
@@ -83,13 +83,13 @@ public sealed class SourceControlTests
             && section.NextWorkKind == WorkKind.PostFollowUpCapture && section.Collecting);
 
         var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
-        var after = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
+        var after = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostPreviewCapture);
         after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
-        var paused = EngineHost.Data(await overview.ListOverviewAsync(host.ContainerId)).Single();
+        var paused = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         paused.State.Should().Be(SourceCollectionState.Idle);
         paused.NextPostFollowUpCaptureAt.Should().BeNull();

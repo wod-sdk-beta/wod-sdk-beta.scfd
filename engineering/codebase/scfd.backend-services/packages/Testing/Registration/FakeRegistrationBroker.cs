@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -29,7 +28,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
-    private readonly List<ContainerModel> containers = [];
     private readonly List<SourceModel> sources = [];
     private readonly List<SourceGroupModel> groups = [];
     private readonly List<PipelineModel> pipelines = [];
@@ -159,72 +157,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<ContainerModel>> RegisterContainerAsync(ContainerRegistration registration, CancellationToken cancellationToken = default)
-    {
-        if ((registration.Kind == ContainerKind.Pool) != (registration.TenantId is null))
-            return Fail<ContainerModel>(RegistrationErrors.Invalid("The pool has no tenant; a private container has one."));
-
-        var externalRef = Optional(registration.ExternalRef);
-
-        if (externalRef is { Length: > RegistrationConstants.MaxExternalRefLength })
-            return Fail<ContainerModel>(RegistrationErrors.Invalid("The external reference is too long."));
-
-        lock (gate)
-        {
-            if (registration.TenantId is { } tenantId && tenants.All(tenant => tenant.Id != tenantId))
-                return Fail<ContainerModel>(RegistrationErrors.TenantNotFound(tenantId));
-            if (registration.Kind == ContainerKind.Pool && containers.Any(container => container.Kind == ContainerKind.Pool))
-                return Fail<ContainerModel>(RegistrationErrors.PoolExists());
-            if (externalRef is not null && containers.Any(container => container.TenantId == registration.TenantId && container.ExternalRef == externalRef))
-                return Fail<ContainerModel>(RegistrationErrors.ContainerRefTaken(externalRef));
-
-            var now = Clock.GetUtcNow();
-            var container = new ContainerModel
-            {
-                Id = Guid.CreateVersion7(now),
-                Kind = registration.Kind,
-                TenantId = registration.TenantId,
-                ExternalRef = externalRef,
-                Residency = Optional(registration.Residency),
-                EmbeddingsEnabled = registration.EmbeddingsEnabled,
-                State = ContainerState.Active,
-                CreatedAtUtc = now,
-            };
-            containers.Add(container);
-            return Ok(container);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<Result<ContainerModel>> GetContainerAsync(Guid containerId, CancellationToken cancellationToken = default)
-    {
-        lock (gate)
-            return containers.FirstOrDefault(container => container.Id == containerId) is { } container
-                ? Ok(container)
-                : Fail<ContainerModel>(RegistrationErrors.ContainerNotFound(containerId));
-    }
-
-    /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContainerModel>>> ListContainersAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
-    {
-        lock (gate)
-        {
-            if (tenantId is { } id && tenants.All(tenant => tenant.Id != id))
-                return Fail<IReadOnlyList<ContainerModel>>(RegistrationErrors.TenantNotFound(id));
-
-            return Ok<IReadOnlyList<ContainerModel>>([.. containers.Where(container => tenantId is null || container.TenantId == tenantId)]);
-        }
-    }
-
-    /// <inheritdoc />
     public Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default)
     {
-        lock (gate)
-        {
-            if (containers.All(container => container.Id != registration.ContainerId))
-                return Fail<SourceModel>(RegistrationErrors.ContainerNotFound(registration.ContainerId));
-        }
-
         if (Handle(registration.Family, registration.Handle) is not { } handle)
             return Fail<SourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
         if (registration.Authority is < 0 or > 100
@@ -236,14 +170,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            if (sources.Any(source => source.ContainerId == registration.ContainerId && source.Family == registration.Family && source.Handle == handle))
+            if (sources.Any(source => source.Family == registration.Family && source.Handle == handle))
                 return Fail<SourceModel>(RegistrationErrors.SourceExists(handle));
 
             var now = Clock.GetUtcNow();
             var source = new SourceModel
             {
                 Id = Guid.CreateVersion7(now),
-                ContainerId = registration.ContainerId,
+                
                 Family = registration.Family,
                 Handle = handle,
                 ExternalRef = Optional(registration.ExternalRef),
@@ -278,15 +212,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            if (containers.All(container => container.Id != containerId))
-                return Fail<IReadOnlyList<SourceModel>>(RegistrationErrors.ContainerNotFound(containerId));
-
             return Ok<IReadOnlyList<SourceModel>>([.. sources
-                .Where(source => source.ContainerId == containerId)
                 .OrderBy(source => source.Family).ThenBy(source => source.Handle, StringComparer.Ordinal)]);
         }
     }
@@ -324,9 +254,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             {
                 if (groups.FirstOrDefault(group => group.Id == groupId) is not { } group)
                     return Fail<SourceModel>(RegistrationErrors.SourceGroupNotFound(groupId));
-                if (group.ContainerId != source.ContainerId)
-                    return Fail<SourceModel>(RegistrationErrors.Invalid("A source joins a group of its own container."));
-
                 source = source with { GroupId = groupId };
             }
             else if (update.ClearGroup)
@@ -363,11 +290,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            if (containers.All(container => container.Id != declaration.ContainerId))
-                return Fail<SourceGroupModel>(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
-
-            var index = groups.FindIndex(group => group.ContainerId == declaration.ContainerId
-                && string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase));
+            var index = groups.FindIndex(group => string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase));
 
             if (index >= 0)
             {
@@ -381,7 +304,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var group = new SourceGroupModel
             {
                 Id = Guid.CreateVersion7(Clock.GetUtcNow()),
-                ContainerId = declaration.ContainerId,
+                
                 Name = name,
                 Description = description,
                 ShortName = shortName,
@@ -412,15 +335,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            if (containers.All(container => container.Id != containerId))
-                return Fail<IReadOnlyList<SourceGroupModel>>(RegistrationErrors.ContainerNotFound(containerId));
-
             return Ok<IReadOnlyList<SourceGroupModel>>([.. groups
-                .Where(group => group.ContainerId == containerId)
                 .OrderBy(group => group.Name, StringComparer.OrdinalIgnoreCase).ThenBy(group => group.Id)]);
         }
     }
@@ -432,9 +351,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            if (containers.All(container => container.Id != declaration.ContainerId))
-                return Fail<PipelineModel>(RegistrationErrors.ContainerNotFound(declaration.ContainerId));
-
             source = sources.FirstOrDefault(candidate => candidate.Id == declaration.SourceId);
         }
 
@@ -443,7 +359,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         var scopeKey = ScopeKey(declaration.Scope);
 
-        if (source.ContainerId != declaration.ContainerId || source.Permission == SourcePermission.Denied || scopeKey is null
+        if (source.Permission == SourcePermission.Denied || scopeKey is null
             || (source.Coverage == SourceCoverage.Filtered && scopeKey == PipelineConstants.WholeScopeKey)
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
             || !IsValid(declaration.Schedules) || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
@@ -451,14 +367,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            if (pipelines.Any(pipeline => pipeline.ContainerId == declaration.ContainerId && pipeline.SourceId == declaration.SourceId && pipeline.ScopeKey == scopeKey))
+            if (pipelines.Any(pipeline => pipeline.SourceId == declaration.SourceId && pipeline.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var now = Clock.GetUtcNow();
             var pipeline = new PipelineModel
             {
                 Id = Guid.CreateVersion7(now),
-                ContainerId = declaration.ContainerId,
+                
                 SourceId = declaration.SourceId,
                 ScopeKey = scopeKey,
                 Scope = declaration.Scope ?? new PipelineScope(),
@@ -523,7 +439,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
-            if (pipelines.Any(candidate => candidate.Id != pipelineId && candidate.ContainerId == pipeline.ContainerId
+            if (pipelines.Any(candidate => candidate.Id != pipelineId
                     && candidate.SourceId == pipeline.SourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
@@ -558,14 +474,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            if (containers.All(container => container.Id != containerId))
-                return Fail<IReadOnlyList<PipelineModel>>(RegistrationErrors.ContainerNotFound(containerId));
-
-            return Ok<IReadOnlyList<PipelineModel>>([.. pipelines.Where(pipeline => pipeline.ContainerId == containerId)]);
+            return Ok<IReadOnlyList<PipelineModel>>([.. pipelines]);
         }
     }
 

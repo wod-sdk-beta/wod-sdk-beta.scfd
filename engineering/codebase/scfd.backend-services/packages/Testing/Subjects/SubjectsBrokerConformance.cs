@@ -2,7 +2,6 @@ using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
@@ -17,18 +16,19 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
 /// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake: an event searched
 /// with its years, its occurrences by year, a year's posts across sources page by page, the calendar with the predicted
-/// run, and the change feed's opaque, replaying cursor — each inside one container.</summary>
-/// <remarks>Each case makes its own tenant and private container, saves posts through <see cref="Posts"/>, and seeds two
+/// run, and the change feed's opaque, replaying cursor — each over the instance's one shared pool.</summary>
+/// <remarks>Each case makes its own sources, saves posts through <see cref="Posts"/>, and seeds two
 /// subjects through <see cref="SeedAsync"/>: Visa Fashion Week (2023 and 2024 held, 2025 scheduled, 2026 predicted;
 /// five posts from two sources, one of 2022 about no occurrence) and Samarkand Craft Fair (2025, one post).</remarks>
 public abstract class SubjectsBrokerConformance
 {
-    private const string Visa = "Visa Fashion Week Tashkent";
-    private const string Fair = "Samarkand Craft Fair";
+    private readonly string run = Guid.NewGuid().ToString("N")[..8];
+    private string Visa => $"Visa Fashion Week Tashkent {run}";
+    private string Fair => $"Samarkand Craft Fair {run}";
     private const string FashionDomain = "style-fashion/womens-fashion";
     private const string CraftDomain = "hobbies-interests/arts-and-crafts";
 
-    /// <summary>Gets the registry that creates each case's tenant, container and sources.</summary>
+    /// <summary>Gets the registry that creates each case's sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
 
     /// <summary>Gets the post store each case saves its posts through.</summary>
@@ -50,11 +50,10 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var hits = Value(await Subjects.SearchAsync(context.Container, "Visa Fashion Week"));
+        var hits = Value(await Subjects.SearchAsync("Visa Fashion Week")).Where(found => found.Id == context.Visa).ToList();
 
         var hit = hits.Should().ContainSingle().Which;
         hit.Id.Should().Be(context.Visa);
-        hit.ContainerId.Should().Be(context.Container);
         hit.SubjectType.Should().Be(SubjectTypes.Event);
         hit.Name.Should().Be(Visa);
         hit.PrimaryDomain.Should().Be(FashionDomain);
@@ -65,12 +64,12 @@ public abstract class SubjectsBrokerConformance
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
         (hit.Occurrences, hit.Posts, hit.Sources).Should().Be((3L, 5L, 2L));
 
-        Value(await Subjects.SearchAsync(context.Container, "visa fashion week", domain: "style-fashion")).Select(found => found.Id)
+        Value(await Subjects.SearchAsync("visa fashion week", domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
-        Value(await Subjects.SearchAsync(context.Container, "Visa Fashion Week", domain: "hobbies-interests")).Should().BeEmpty();
-        Value(await Subjects.SearchAsync(context.Container, "Visa Fashion Week", SubjectTypes.Listing)).Should().BeEmpty();
+        Value(await Subjects.SearchAsync("Visa Fashion Week", domain: "hobbies-interests")).Should().BeEmpty();
+        Value(await Subjects.SearchAsync("Visa Fashion Week", SubjectTypes.Listing)).Should().BeEmpty();
 
-        var listed = Value(await Subjects.SearchAsync(context.Container, null, domain: "hobbies-interests")).Should().ContainSingle().Which;
+        var listed = Value(await Subjects.SearchAsync(null, domain: "hobbies-interests")).Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
 
         listed.Id.Should().Be(context.Fair);
         listed.Score.Should().BeNull();
@@ -83,7 +82,7 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var timeline = Value(await Subjects.GetAsync(context.Container, context.Visa));
+        var timeline = Value(await Subjects.GetAsync(context.Visa));
 
         timeline.Id.Should().Be(context.Visa);
         timeline.RequestedId.Should().BeNull();
@@ -100,8 +99,7 @@ public abstract class SubjectsBrokerConformance
         var predicted = timeline.Years[4].Occurrences.Should().ContainSingle().Which;
         (predicted.Predicted, predicted.Certainty, predicted.Status, predicted.Starts).Should().Be((true, "estimated", "scheduled", new DateOnly(2026, 10, 19)));
 
-        Error(await Subjects.GetAsync(context.Container, Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Subjects.GetAsync(await ContainerAsync(), context.Visa)).Type.Should().Be(AppErrorType.NotFound, "another container holds no such subject");
+        Error(await Subjects.GetAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>A year's posts come from every source, newest posted first, page by page; a role keeps its posts only.</summary>
@@ -110,40 +108,39 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var first = Value(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 2024, limit: 1));
-        var second = Value(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 2024, limit: 1, cursor: first.Next));
+        var first = Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1));
+        var second = Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1, cursor: first.Next));
 
         first.HasMore.Should().BeTrue();
         second.HasMore.Should().BeFalse();
         var report = first.Data.Should().ContainSingle().Which;
         var announcement = second.Data.Should().ContainSingle().Which;
         (report.PostId, report.Role, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
-            .Should().Be((context.ReportB, SubjectRoles.Report, 2024, "Visa Fashion Week 2024: the shows", "2024-10-20", context.Occurrences[2024]));
-        (announcement.PostId, announcement.Role, announcement.Title).Should().Be((context.AnnounceA, SubjectRoles.Announcement, "Visa Fashion Week 2024 opens"));
+            .Should().Be((context.ReportB, SubjectRoles.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
+        (announcement.PostId, announcement.Role, announcement.Title).Should().Be((context.AnnounceA, SubjectRoles.Announcement, $"Visa Fashion Week 2024 opens {run}"));
         new[] { report.Source, announcement.Source }.Should().BeEquivalentTo(context.SourceB.Handle, context.SourceA.Handle);
         new[] { report.SourceId, announcement.SourceId }.Should().BeEquivalentTo([context.SourceB.Id, context.SourceA.Id]);
         report.Link.Should().Be($"https://{context.SourceB.Handle}/shows-2024");
-        Value(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
+        Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
 
-        var all = Value(await Subjects.ListPostsAsync(context.Container, context.Visa));
+        var all = Value(await Subjects.ListPostsAsync(context.Visa));
 
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
 
-        var mentions = Value(await Subjects.ListPostsAsync(context.Container, context.Visa, role: "Mention")).Data;
+        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: "Mention")).Data;
 
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
-        Value(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 2022)).Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
-        Value(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 2030)).Data.Should().BeEmpty();
+        Value(await Subjects.ListPostsAsync(context.Visa, year: 2022)).Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
+        Value(await Subjects.ListPostsAsync(context.Visa, year: 2030)).Data.Should().BeEmpty();
 
-        var fairCursor = Value(await Subjects.ListPostsAsync(context.Container, context.Fair, limit: 1)).Next;
+        var fairCursor = Value(await Subjects.ListPostsAsync(context.Fair, limit: 1)).Next;
 
-        Error(await Subjects.ListPostsAsync(context.Container, context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Container, context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Container, context.Visa, role: "rumour")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Container, context.Visa, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(await ContainerAsync(), context.Visa)).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.ListPostsAsync(context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.ListPostsAsync(context.Visa, role: "rumour")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.ListPostsAsync(context.Visa, limit: 0)).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>The calendar lists a window's occurrences earliest first, the predicted run among them.</summary>
@@ -152,24 +149,24 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var next = Value(await Subjects.CalendarAsync(context.Container, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)));
-        var year = Value(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31)));
+        var next = Value(await Subjects.CalendarAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).Where(entry => entry.SubjectId == context.Visa).ToList();
+        var year = Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31))).Where(entry => entry.SubjectId == context.Fair || entry.SubjectId == context.Visa).ToList();
 
         var predicted = next.Should().ContainSingle().Which;
         (predicted.SubjectId, predicted.Name, predicted.Cadence, predicted.Occurrence.Predicted, predicted.Occurrence.Starts, predicted.Posts)
             .Should().Be((context.Visa, Visa, "annual", true, new DateOnly(2026, 10, 19), 0L));
         year.Select(entry => (entry.SubjectId, entry.Occurrence.Starts, entry.Posts))
             .Should().Equal((context.Fair, new DateOnly(2025, 5, 10), 1L), (context.Visa, new DateOnly(2025, 10, 20), 1L));
-        Value(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), domain: "style-fashion"))
-            .Select(entry => entry.SubjectId).Should().Equal(context.Visa);
-        Value(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 10, 23), new DateOnly(2025, 11, 30)))
-            .Select(entry => entry.Occurrence.Id).Should().Equal([context.Occurrences[2025]], "a window that starts mid-run still holds it");
-        Value(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectTypes.Listing))
+        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), domain: "style-fashion"))
+            .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.SubjectId).Should().Equal(context.Visa);
+        Value(await Subjects.CalendarAsync(new DateOnly(2025, 10, 23), new DateOnly(2025, 11, 30)))
+            .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.Occurrence.Id).Should().Equal([context.Occurrences[2025]], "a window that starts mid-run still holds it");
+        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectTypes.Listing))
             .Should().BeEmpty();
 
-        Error(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 2, 1), new DateOnly(2025, 1, 1))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 1, 1), new DateOnly(2026, 2, 1))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.CalendarAsync(context.Container, new DateOnly(2025, 1, 1), new DateOnly(2025, 2, 1), subjectType: "news"))
+        Error(await Subjects.CalendarAsync(new DateOnly(2025, 2, 1), new DateOnly(2025, 1, 1))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2026, 2, 1))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 2, 1), subjectType: "news"))
             .Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -177,16 +174,16 @@ public abstract class SubjectsBrokerConformance
     [Fact]
     public async Task PullEvents_ShouldPageAndReplay_WithAnOpaqueCursor()
     {
+        var start = await FeedHeadAsync();
         var context = await ContextAsync();
 
-        var all = await PollEventsAsync(context.Container, page => page.Data.Count >= 7);
+        var all = await PollEventsAsync(start, page => page.Data.Count >= 7);
 
         all.Data.Select(change => (change.Type, change.SubjectId)).Should().Equal(
             (SubjectEventTypes.SubjectCreated, context.Visa), (SubjectEventTypes.OccurrenceAdded, context.Visa), (SubjectEventTypes.OccurrenceAdded, context.Visa),
             (SubjectEventTypes.OccurrenceAdded, context.Visa), (SubjectEventTypes.OccurrencePredicted, context.Visa),
             (SubjectEventTypes.SubjectCreated, context.Fair), (SubjectEventTypes.OccurrenceAdded, context.Fair));
         all.HasMore.Should().BeFalse();
-        all.Data.Should().OnlyContain(change => change.ContainerId == context.Container);
         all.Data.Select(change => change.EventId).Should().OnlyHaveUniqueItems();
         var created = all.Data[0];
         (created.Name, created.SubjectType, created.PrimaryDomain, created.Cadence, created.Status).Should().Be((Visa, SubjectTypes.Event, FashionDomain, "annual", "active"));
@@ -194,11 +191,11 @@ public abstract class SubjectsBrokerConformance
         all.Data[4].Occurrence!.Predicted.Should().BeTrue();
         all.Data[1].Occurrence!.Place!.City.Should().Be("Tashkent");
 
-        var first = Value(await Subjects.PullEventsAsync(context.Container, limit: 3));
-        var second = Value(await Subjects.PullEventsAsync(context.Container, first.Next, 3));
-        var third = Value(await Subjects.PullEventsAsync(context.Container, second.Next, 3));
-        var end = Value(await Subjects.PullEventsAsync(context.Container, third.Next, 3));
-        var replay = Value(await Subjects.PullEventsAsync(context.Container, first.Next, 3));
+        var first = Value(await Subjects.PullEventsAsync(start, 3));
+        var second = Value(await Subjects.PullEventsAsync(first.Next, 3));
+        var third = Value(await Subjects.PullEventsAsync(second.Next, 3));
+        var end = Value(await Subjects.PullEventsAsync(third.Next, 3));
+        var replay = Value(await Subjects.PullEventsAsync(first.Next, 3));
 
         (first.HasMore, second.HasMore, third.HasMore, end.HasMore).Should().Be((true, true, false, false));
         first.Data.Concat(second.Data).Concat(third.Data).Select(change => change.EventId).Should().Equal(all.Data.Select(change => change.EventId));
@@ -206,49 +203,43 @@ public abstract class SubjectsBrokerConformance
         end.Next.Should().Be(third.Next, "nothing new arrived");
         replay.Data.Select(change => change.EventId).Should().Equal(second.Data.Select(change => change.EventId));
 
-        Value(await Subjects.PullEventsAsync(context.Container, subjectType: SubjectTypes.Listing)).Data.Should().BeEmpty();
-        Value(await Subjects.PullEventsAsync(context.Container, domain: "hobbies-interests")).Data.Select(change => change.SubjectId)
+        Value(await Subjects.PullEventsAsync(start, subjectType: SubjectTypes.Listing)).Data.Should().BeEmpty();
+        Value(await Subjects.PullEventsAsync(start, domain: "hobbies-interests")).Data.Select(change => change.SubjectId)
             .Should().Equal(context.Fair, context.Fair);
-        Error(await Subjects.PullEventsAsync(context.Container, "not-a-cursor")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.PullEventsAsync(await ContainerAsync(), first.Next)).Type.Should().Be(AppErrorType.Validation, "a cursor belongs to its container");
-        Error(await Subjects.PullEventsAsync(context.Container, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.PullEventsAsync(context.Container, limit: SubjectRouteConstants.MaxEventsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.PullEventsAsync("not-a-cursor")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.PullEventsAsync(limit: 0)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.PullEventsAsync(limit: SubjectRouteConstants.MaxEventsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>Reads of an unknown container and malformed searches are refused.</summary>
+    /// <summary>Malformed searches are refused.</summary>
     [Fact]
-    public async Task Reads_ShouldRefuseAnUnknownContainer_AndMalformedFilters()
+    public async Task Reads_ShouldRefuseMalformedFilters()
     {
-        var context = await ContextAsync();
-        var unknown = Guid.NewGuid();
+        _ = await ContextAsync();
 
-        Error(await Subjects.SearchAsync(unknown, "Visa")).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Subjects.CalendarAsync(unknown, new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 2))).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Subjects.PullEventsAsync(unknown)).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Subjects.SearchAsync(context.Container, "Visa", limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync(context.Container, "Visa", "news")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync(context.Container, "Visa", domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync(context.Container, new string('v', SubjectQueryRules.MaxQueryLength + 1))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", limit: 0)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", "news")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1))).Type.Should().Be(AppErrorType.Validation);
     }
 
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N")[..12];
-        var container = await ContainerAsync();
-        var sourceA = await SourceAsync(container, $"a-{unique}.example");
-        var sourceB = await SourceAsync(container, $"b-{unique}.example");
-        var announceA = await PostAsync(container, sourceA, "opens-2024", "Visa Fashion Week 2024 opens", "2024-10-10");
-        var reportB = await PostAsync(container, sourceB, "shows-2024", "Visa Fashion Week 2024: the shows", "2024-10-20");
-        var returnA = await PostAsync(container, sourceA, "returns-2025", "Visa Fashion Week returns", "2025-09-01");
-        var historyB = await PostAsync(container, sourceB, "history", "How Tashkent's fashion week began", "2023-10");
-        var teaserA = await PostAsync(container, sourceA, "teaser", "A fashion week for Tashkent?", "2022-05-01");
-        var fairA = await PostAsync(container, sourceA, "fair-2025", "Samarkand craft fair in May", "2025-04-01");
+        var sourceA = await SourceAsync($"a-{unique}.example");
+        var sourceB = await SourceAsync($"b-{unique}.example");
+        var announceA = await PostAsync(sourceA, "opens-2024", "Visa Fashion Week 2024 opens", "2024-10-10");
+        var reportB = await PostAsync(sourceB, "shows-2024", "Visa Fashion Week 2024: the shows", "2024-10-20");
+        var returnA = await PostAsync(sourceA, "returns-2025", "Visa Fashion Week returns", "2025-09-01");
+        var historyB = await PostAsync(sourceB, "history", "How Tashkent's fashion week began", "2023-10");
+        var teaserA = await PostAsync(sourceA, "teaser", "A fashion week for Tashkent?", "2022-05-01");
+        var fairA = await PostAsync(sourceA, "fair-2025", "Samarkand craft fair in May", "2025-04-01");
         var now = Clock.GetUtcNow();
         var occurrences = new Dictionary<int, Guid> { [2023] = Guid.NewGuid(), [2024] = Guid.NewGuid(), [2025] = Guid.NewGuid(), [2026] = Guid.NewGuid() };
         var place = new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" };
         var visa = new SubjectSeed
         {
-            ContainerId = container, Name = Visa, Aliases = ["Toshkent moda haftaligi"], PrimaryDomain = FashionDomain, Cadence = "annual", SeenAtUtc = now,
+            Name = Visa, Aliases = ["Toshkent moda haftaligi"], PrimaryDomain = FashionDomain, Cadence = "annual", SeenAtUtc = now,
             Occurrences =
             [
                 Occurrence(occurrences[2023], new DateOnly(2023, 10, 16), "held", place),
@@ -268,32 +259,26 @@ public abstract class SubjectsBrokerConformance
         var fairOccurrence = Guid.NewGuid();
         var fair = new SubjectSeed
         {
-            ContainerId = container, Name = Fair, PrimaryDomain = CraftDomain, SeenAtUtc = now.AddMinutes(-1),
+            Name = Fair, PrimaryDomain = CraftDomain, SeenAtUtc = now.AddMinutes(-1),
             Occurrences = [Occurrence(fairOccurrence, new DateOnly(2025, 5, 10), "scheduled", null) with { Ends = new DateOnly(2025, 5, 12) }],
             Relations = [Relation(fairA, fairOccurrence, SubjectRoles.Announcement, now)],
         };
         await SeedAsync(visa);
         await SeedAsync(fair);
 
-        return new Context(container, sourceA, sourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
+        return new Context(sourceA, sourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
     }
 
-    private async Task<Guid> ContainerAsync()
-    {
-        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "subjects-" + Guid.NewGuid().ToString("N"), Name = "Subjects conformance" }));
-
-        return Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).Id;
-    }
-
-    private async Task<SourceModel> SourceAsync(Guid container, string handle) =>
+    private async Task<SourceModel> SourceAsync(string handle) =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         }));
 
-    private async Task<Guid> PostAsync(Guid container, SourceModel source, string key, string title, string? postedAt)
+    private async Task<Guid> PostAsync(SourceModel source, string key, string title, string? postedAt)
     {
+        title = $"{title} {run}";
         string url = $"https://{source.Handle}/{key}";
         var capture = new Capture
         {
@@ -309,15 +294,28 @@ public abstract class SubjectsBrokerConformance
             },
         };
 
-        return Value(await Posts.SaveCaptureAsync(container, source.Id, null, capture, envelope)).Post.Id;
+        return Value(await Posts.SaveCaptureAsync(source.Id, null, capture, envelope)).Post.Id;
     }
 
-    private async Task<CursorPage<SubjectEvent>> PollEventsAsync(Guid container, Func<CursorPage<SubjectEvent>, bool> ready)
+    /// <summary>Reads the change feed to its end, so a case that reads from the returned cursor sees only its own changes.</summary>
+    private async Task<string?> FeedHeadAsync()
+    {
+        string? cursor = null;
+        while (true)
+        {
+            var page = Value(await Subjects.PullEventsAsync(cursor, SubjectRouteConstants.MaxEventsLimit));
+            cursor = page.Next ?? cursor;
+
+            if (!page.HasMore) return cursor;
+        }
+    }
+
+    private async Task<CursorPage<SubjectEvent>> PollEventsAsync(string? start, Func<CursorPage<SubjectEvent>, bool> ready)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = Value(await Subjects.PullEventsAsync(container));
+            var page = Value(await Subjects.PullEventsAsync(start));
 
             if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5))
                 return page;
@@ -341,6 +339,6 @@ public abstract class SubjectsBrokerConformance
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
 
-    private sealed record Context(Guid Container, SourceModel SourceA, SourceModel SourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
+    private sealed record Context(SourceModel SourceA, SourceModel SourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
         Guid AnnounceA, Guid ReportB, Guid ReturnA, Guid HistoryB, Guid TeaserA);
 }

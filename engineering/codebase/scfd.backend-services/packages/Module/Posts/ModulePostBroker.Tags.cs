@@ -7,7 +7,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Represents one post-tags answer to store: a done answer carries its validated tags.</summary>
 internal sealed record PostTagsRecord(
-    Guid ContainerId,
     Guid PostId,
     byte[] ContentHash,
     int Revision,
@@ -41,8 +40,8 @@ internal sealed partial class ModulePostBroker
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.LockAsync(connection, transaction, record.ContainerId, ct);
-        var post = await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct);
+        await PostSql.LockAsync(connection, transaction, ct);
+        var post = await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct);
 
         if (post is null)
         {
@@ -57,9 +56,9 @@ internal sealed partial class ModulePostBroker
         string? before = done && record.RunId is not null
             ? await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,prompt_hash,inference_id,model,
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,prompt_hash,inference_id,model,
                 subject_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
-            VALUES(@post,@hash,@container,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
+            VALUES(@post,@hash,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
                 @about,@timeframe,@items,@language,@confidence,@titleEn,CAST(@flags AS jsonb),@status,@error,@now)
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=EXCLUDED.prompt_version,
                 prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,model=EXCLUDED.model,subject_type=EXCLUDED.subject_type,
@@ -67,7 +66,7 @@ internal sealed partial class ModulePostBroker
                 language=EXCLUDED.language,confidence=EXCLUDED.confidence,title_en=EXCLUDED.title_en,flags=EXCLUDED.flags,
                 status=EXCLUDED.status,error=EXCLUDED.error,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
-            """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("container", record.ContainerId), ("revision", record.Revision),
+            """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("revision", record.Revision),
             ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
             ("subject", done ? tags!.SubjectType : null), ("domains", PostTagsStore.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
             ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
@@ -76,9 +75,9 @@ internal sealed partial class ModulePostBroker
 
         int? revised = null;
         bool current = post.MergedInto is null && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash);
-        if (done && current && await ResolveAsync(connection, transaction, record.ContainerId, record.PostId, now, true, ct, onlyIfChanged: true))
+        if (done && current && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
-            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct))!;
+            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, "post.changed", null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
@@ -86,7 +85,7 @@ internal sealed partial class ModulePostBroker
             await QueueRerunExtractionAsync(connection, transaction, record, runId,
                 before != await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct), now, ct);
         else if (done && current)
-            await QueueExtractionAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.Explicit);
+            await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.Explicit);
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
@@ -152,8 +151,7 @@ internal sealed partial class ModulePostBroker
     ///   - the row records the revision the write gives the post (<c>bump</c> more than its stored one); the result is the
     ///     stored tags to overlay, or null when the post is not section-implied
     /// </remarks>
-    private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
+    private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
         int bump, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved)
@@ -164,19 +162,19 @@ internal sealed partial class ModulePostBroker
 
         var links = new[] { "title", "text" }.Where(provenance.ContainsKey).Select(field => provenance[field]).Distinct().ToArray();
 
-        if (await implied.ResolveAsync(connection, transaction, containerId, links, ct) is not { } tags)
+        if (await implied.ResolveAsync(connection, transaction, links, ct) is not { } tags)
             return null;
 
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
-            SELECT p.id,@hash,p.container_id,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
-            FROM scfd.posts p WHERE p.container_id=@container AND p.id=@post
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
+            SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
+            FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=NULL,prompt_hash=EXCLUDED.prompt_hash,
                 inference_id=NULL,model=NULL,subject_type=EXCLUDED.subject_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
                 timeframe=EXCLUDED.timeframe,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
                 error=NULL,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done'
-            """, ct, ("post", postId), ("hash", contentHash), ("container", containerId), ("bump", bump),
+            """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", tags.SubjectType),
             ("domains", PostTagsStore.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
 
@@ -187,19 +185,19 @@ internal sealed partial class ModulePostBroker
     /// claimed its queued <c>post-tags</c> row (<c>post-tags backfill</c>, or a re-run no operator named a post or source for):
     /// the post resolves again, and a changed <c>base</c> raises its revision with <c>post.changed</c>, as any tag write does.</summary>
     /// <returns>Whether the post's current title and text now have tags a rule wrote, so no model need tag them.</returns>
-    internal async Task<bool> ApplyImpliedTagsAsync(Guid containerId, Guid postId, CancellationToken ct)
+    internal async Task<bool> ApplyImpliedTagsAsync(Guid postId, CancellationToken ct)
     {
         if (!tagging.Enabled)
             return false;
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.LockAsync(connection, transaction, containerId, ct);
-        var post = await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct);
+        await PostSql.LockAsync(connection, transaction, ct);
+        var post = await ReadPostAsync(listingMaps, connection, transaction, postId, ct);
         var links = post is null ? [] : new[] { "title", "text" }.Where(post.FieldSources.ContainsKey).Select(field => post.FieldSources[field]).Distinct().ToArray();
 
         if (post is not { MergedInto: null } || !PostTagsContent.HasContent(post.Base)
-            || await implied.ResolveAsync(connection, transaction, containerId, links, ct) is null)
+            || await implied.ResolveAsync(connection, transaction, links, ct) is null)
         {
             await transaction.CommitAsync(ct);
 
@@ -207,10 +205,10 @@ internal sealed partial class ModulePostBroker
         }
 
         var now = Now();
-        if (await ResolveAsync(connection, transaction, containerId, postId, now, true, ct, onlyIfChanged: true))
+        if (await ResolveAsync(connection, transaction, postId, now, true, ct, onlyIfChanged: true))
             await DeliveryEventWriter.AppendAsync(connection, transaction,
-                (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
-        var current = (await ReadPostAsync(listingMaps, connection, transaction, containerId, postId, ct))!;
+                (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
+        var current = (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
         bool ruleTagged = await PostSql.ScalarAsync(connection, transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", PostTagsContent.Hash(current.Base)), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
@@ -221,21 +219,21 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on and every source
     /// supplying them processes automatically; a waiting row takes the newer content and starts its attempts over.</summary>
-    private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
+    private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.Enabled || !PostTagsContent.HasContent(resolved))
             return;
 
         await PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now FROM scfd.posts p
-            WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+            SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
+            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
               AND {PostTagsStore.AutoSql}
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
-            """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId));
+            """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));
     }
 }

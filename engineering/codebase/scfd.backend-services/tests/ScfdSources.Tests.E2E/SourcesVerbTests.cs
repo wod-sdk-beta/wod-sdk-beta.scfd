@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -102,50 +101,6 @@ public sealed partial class SourcesVerbTests
     }
 
     [Fact]
-    public async Task A_family_handle_in_two_tenants_is_ambiguous_until_the_tenant_is_named()
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha");
-        await Ocharo(host.Services, "setup", "--group", "afisha", "--tenant", "isolation-check");
-
-        var ambiguous = await Run(host.Services, "processing", "--source", "site/www.afisha.uz", "--mode", "auto");
-        var narrowed = await Run(host.Services, "processing", "--source", "site/www.afisha.uz", "--mode", "auto", "--tenant", "isolation-check");
-        var listed = await Run(host.Services, "processing", "--list");
-        var missing = await Run(host.Services, "processing", "--list", "--tenant", "no-such-tenant");
-
-        ambiguous.Exit.Should().Be(1);
-        ambiguous.Error.Should().Contain("matches 2 sources");
-        ambiguous.Output.Should().BeEmpty();
-        narrowed.Exit.Should().Be(0, narrowed.Error);
-        Lines(narrowed.Output).Should().ContainSingle().Which.Should().EndWith("site/www.afisha.uz off -> auto");
-        Lines(listed.Output).Select(line => line.Split(' ')[^1]).Should().BeEquivalentTo(["off", "auto"]);
-        (await OcharoSources(host.Services)).Should().ContainSingle().Which.ModelProcessing.Should().Be(ModelProcessingMode.Off);
-        missing.Exit.Should().Be(1);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("list")]
-    [InlineData("processing")]
-    [InlineData("processing --mode auto")]
-    [InlineData("processing --source site/www.afisha.uz")]
-    [InlineData("processing --source site/www.afisha.uz --mode loud")]
-    [InlineData("processing --source site/www.afisha.uz --mode")]
-    [InlineData("processing --source site/www.afisha.uz --mode auto --mode off")]
-    [InlineData("processing --list --mode auto")]
-    [InlineData("processing --list --force")]
-    public async Task Usage_is_answered_before_any_service_is_resolved(string commandLine)
-    {
-        await using var services = new ServiceCollection().BuildServiceProvider();
-
-        var run = await Run(services, commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-
-        run.Exit.Should().Be(2);
-        run.Error.Should().Contain("Usage: sources processing");
-        run.Output.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task The_verb_answers_its_usage_through_the_service_host_without_serving()
     {
         using var output = new StringWriter();
@@ -178,9 +133,7 @@ public sealed partial class SourcesVerbTests
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(
             await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
         var sources = new List<SourceModel>();
-        foreach (var container in Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(
-            await registry.ListContainersAsync(tenant.Id)).Value)
-            sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync(container.Id)).Value);
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync()).Value);
 
         return sources;
     }

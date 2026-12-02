@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -173,81 +172,16 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.GetApiKeyAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    // ── Containers ──────────────────────────────────────────────────────────────────────────────────────────────────
-
-    /// <summary>A private container belongs to its tenant and lists under it only.</summary>
-    [Fact]
-    public async Task RegisterContainer_ShouldKeepThePrivateContainerUnderItsTenant_WhenTheTenantExists()
-    {
-        var tenant = await TenantAsync();
-        var other = await TenantAsync();
-
-        var container = Value(await Broker.RegisterContainerAsync(new ContainerRegistration
-        {
-            Kind = ContainerKind.Private,
-            TenantId = tenant.Id,
-            ExternalRef = " events-fashion ",
-        }));
-        await PrivateContainerAsync(other);
-
-        container.Should().Match<ContainerModel>(model => model.Kind == ContainerKind.Private && model.TenantId == tenant.Id
-            && model.ExternalRef == "events-fashion" && model.State == ContainerState.Active && !model.EmbeddingsEnabled);
-        Value(await Broker.GetContainerAsync(container.Id)).Should().BeEquivalentTo(container);
-        Value(await Broker.ListContainersAsync(tenant.Id)).Should().ContainSingle().Which.Id.Should().Be(container.Id);
-        Value(await Broker.ListContainersAsync()).Select(model => model.Id).Should().Contain(container.Id);
-    }
-
-    /// <summary>The pool belongs to no tenant; a private container has one.</summary>
-    [Fact]
-    public async Task RegisterContainer_ShouldFailValidation_WhenTheOwnerDoesNotFitTheKind()
-    {
-        var tenant = await TenantAsync();
-
-        Error(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool, TenantId = tenant.Id }))
-            .Type.Should().Be(AppErrorType.Validation);
-    }
-
-    /// <summary>A container for an unknown tenant is not found.</summary>
-    [Fact]
-    public async Task RegisterContainer_ShouldReturnNotFound_WhenTheTenantIsUnknown()
-    {
-        Error(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = Guid.NewGuid() }))
-            .Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.GetContainerAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
-    }
-
-    /// <summary>The instance holds one pool.</summary>
-    [Fact]
-    public async Task RegisterContainer_ShouldConflict_WhenThePoolExists()
-    {
-        await PoolAsync();
-
-        Error(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Type.Should().Be(AppErrorType.Conflict);
-    }
-
-    /// <summary>A tenant names each container once.</summary>
-    [Fact]
-    public async Task RegisterContainer_ShouldConflict_WhenTheTenantUsesTheExternalReference()
-    {
-        var tenant = await TenantAsync();
-        await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = "catalog" });
-
-        Error(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id, ExternalRef = "catalog" }))
-            .Type.Should().Be(AppErrorType.Conflict);
-    }
-
     // ── Sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>A web source keeps its host as handle and ships with the permissive posture switches.</summary>
     [Fact]
     public async Task RegisterSource_ShouldReduceAUrlToItsHostAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
 
         var source = Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id,
+            
             Family = SourceFamily.Structured,
             Handle = " https://WWW.Mstar.UZ/events?page=2 ",
             Coverage = SourceCoverage.Whole,
@@ -255,42 +189,36 @@ public abstract class RegistrationBrokerConformance
             Posture = SourcePosture.OwnFetch,
         }));
 
-        source.Should().Match<SourceModel>(model => model.Handle == "www.mstar.uz" && model.ContainerId == container.Id
+        source.Should().Match<SourceModel>(model => model.Handle == "www.mstar.uz"
             && model.Permission == SourcePermission.Open && model.AiAllowed && model.PoolShareable
             && model.RobotsPolicy == RobotsPolicy.Obey && model.ConsentBasis == ConsentBasis.None && model.Authority == SourceConstants.DefaultAuthority
             && model.RetentionClass == SourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.State == SourceState.Active);
         Value(await Broker.GetSourceAsync(source.Id)).Should().BeEquivalentTo(source);
-        Value(await Broker.ListSourcesAsync(container.Id)).Should().ContainSingle().Which.Id.Should().Be(source.Id);
+        Value(await Broker.ListSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
 
     /// <summary>A Telegram handle normalizes to <c>tg:{username}</c>, so two spellings of one channel conflict.</summary>
     [Fact]
     public async Task RegisterSource_ShouldConflict_WhenAnotherSpellingOfTheHandleExists()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
 
-        var first = Value(await Broker.RegisterSourceAsync(Source(container.Id, SourceFamily.Telegram, "@AfishaUz")));
-        var second = await Broker.RegisterSourceAsync(Source(container.Id, SourceFamily.Telegram, "https://t.me/s/afishauz"));
+        var first = Value(await Broker.RegisterSourceAsync(Source(SourceFamily.Telegram, "@AfishaUz")));
+        var second = await Broker.RegisterSourceAsync(Source(SourceFamily.Telegram, "https://t.me/s/afishauz"));
 
         first.Handle.Should().Be("tg:afishauz");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
     }
 
-    /// <summary>A source in an unknown container is not found.</summary>
+    /// <summary>An unknown source is not found.</summary>
     [Fact]
-    public async Task RegisterSource_ShouldReturnNotFound_WhenTheContainerIsUnknown()
-    {
-        Error(await Broker.RegisterSourceAsync(Source(Guid.NewGuid(), SourceFamily.Page, "example.com"))).Type.Should().Be(AppErrorType.NotFound);
+    public async Task GetSource_ShouldReturnNotFound_WhenTheSourceIsUnknown() =>
         Error(await Broker.GetSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.ListSourcesAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
-    }
 
     /// <summary>A malformed handle, authority, retention class, check policy or capability policy fails validation.</summary>
     [Fact]
     public async Task RegisterSource_ShouldFailValidation_WhenAFieldIsMalformed()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
-        var valid = Source(container.Id, SourceFamily.Page, "example.com");
+        var valid = Source(SourceFamily.Page, "example.com");
 
         SourceRegistration[] malformed =
         [
@@ -312,7 +240,6 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task RegisterSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
         var policy = new CapabilityPolicy
         {
             Defaults = new StepCapabilityPolicy { MaxUsdPerMonth = 10m },
@@ -323,7 +250,7 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
 
-        var source = Value(await Broker.RegisterSourceAsync(Source(container.Id, SourceFamily.Listing, "olx.uz") with
+        var source = Value(await Broker.RegisterSourceAsync(Source(SourceFamily.Listing, "olx.uz") with
         {
             Coverage = SourceCoverage.Filtered,
             Completeness = SourceCompleteness.Window,
@@ -349,10 +276,10 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldStoreTheWholeSitePipelineWithItsSchedulesAndSteps_WhenTheSourceIsOpen()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
         var declaration = new PipelineDeclaration
         {
-            ContainerId = container.Id,
+            
             SourceId = source.Id,
             Name = " mstar sweep ",
             Schedules =
@@ -387,22 +314,22 @@ public abstract class RegistrationBrokerConformance
         pipeline.Steps.Should().BeEquivalentTo(declaration.Steps);
         pipeline.Limits.Should().BeEquivalentTo(declaration.Limits);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
-        Value(await Broker.ListPipelinesAsync(container.Id)).Should().ContainSingle().Which.Id.Should().Be(pipeline.Id);
+        Value(await Broker.ListPipelinesAsync()).Should().ContainSingle(item => item.Id == pipeline.Id);
     }
 
     /// <summary>The scope key is canonical, so the same filter in another order is the same pipeline.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldConflict_WhenTheSameScopeIsDeclaredInAnotherOrder()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Filtered);
+        var source = await SourceAsync(SourceCoverage.Filtered);
         var scope = new PipelineScope
         {
             Url = "https://OLX.uz/nedvizhimost/kvartiry/arenda?search[district]=1&currency=UZS#top",
             Parameters = new Dictionary<string, string> { ["region"] = "tashkent", ["category"] = "rent" },
         };
 
-        var first = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Scope = scope }));
-        var second = await Broker.DeclarePipelineAsync(Pipeline(container, source) with
+        var first = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = scope }));
+        var second = await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Scope = new PipelineScope
             {
@@ -414,7 +341,7 @@ public abstract class RegistrationBrokerConformance
         first.ScopeKey.Should().NotBe(PipelineConstants.WholeScopeKey).And.StartWith("url=https%3A%2F%2Folx.uz%2F");
         first.ScopeKey.Should().EndWith("&category=rent&region=tashkent");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Scope = new PipelineScope { Parameters = new Dictionary<string, string> { ["region"] = "samarkand" } },
         })).ScopeKey.Should().Be("region=samarkand");
@@ -424,45 +351,38 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldWaitForApproval_WhenTheSourceIsRestricted()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole, SourcePermission.Restricted);
+        var source = await SourceAsync(SourceCoverage.Whole, SourcePermission.Restricted);
 
-        Value(await Broker.DeclarePipelineAsync(Pipeline(container, source))).State.Should().Be(PipelineState.PendingApproval);
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).State.Should().Be(PipelineState.PendingApproval);
     }
 
-    /// <summary>A denied source, a filtered source without a scope, or a source of another container fails validation.</summary>
+    /// <summary>A denied source or a filtered source without a scope fails validation.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldFailValidation_WhenTheSourceCannotCarryThePipeline()
     {
-        var (deniedContainer, denied) = await SourceAsync(SourceCoverage.Whole, SourcePermission.Denied);
-        var (filteredContainer, filtered) = await SourceAsync(SourceCoverage.Filtered);
-        var elsewhere = await PrivateContainerAsync(await TenantAsync());
+        var denied = await SourceAsync(SourceCoverage.Whole, SourcePermission.Denied);
+        var filtered = await SourceAsync(SourceCoverage.Filtered);
 
-        Error(await Broker.DeclarePipelineAsync(Pipeline(deniedContainer, denied))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclarePipelineAsync(Pipeline(filteredContainer, filtered))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclarePipelineAsync(Pipeline(elsewhere, filtered) with
-        {
-            Scope = new PipelineScope { Parameters = new Dictionary<string, string> { ["q"] = "x" } },
-        })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Broker.DeclarePipelineAsync(Pipeline(denied))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Broker.DeclarePipelineAsync(Pipeline(filtered))).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>An unknown container or source is not found.</summary>
+    /// <summary>An unknown source or pipeline is not found.</summary>
     [Fact]
-    public async Task DeclarePipeline_ShouldReturnNotFound_WhenTheContainerOrSourceIsUnknown()
+    public async Task DeclarePipeline_ShouldReturnNotFound_WhenTheSourceIsUnknown()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
 
-        Error(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { ContainerId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { SourceId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { SourceId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.GetPipelineAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.ListPipelinesAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>Malformed schedules, step overrides or limits fail validation.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldFailValidation_WhenSchedulesStepsOrLimitsAreMalformed()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var valid = Pipeline(container, source);
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var valid = Pipeline(source);
 
         ScheduleDeclaration Every(TimeSpan every) => new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = every };
 
@@ -491,7 +411,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
 
         ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
         {
@@ -505,7 +425,7 @@ public abstract class RegistrationBrokerConformance
             Stage = new() { BatchSize = 1, Walk = DiscoveryWalk.New, GapMs = 100 },
         };
 
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] }));
+        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] }));
 
         var postFollowUpCapture = declared.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture);
         postFollowUpCapture.Every.Should().Be(TimeSpan.FromSeconds(15));
@@ -516,7 +436,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
-        var elsewhere = Pipeline(container, source) with { Scope = new() { Url = $"https://{source.Handle}/other" } };
+        var elsewhere = Pipeline(source) with { Scope = new() { Url = $"https://{source.Handle}/other" } };
         Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(14))] })).Type
             .Should().Be(AppErrorType.Validation);
         Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [postPreviewCapture with { Every = TimeSpan.FromSeconds(15) }] })).Type
@@ -542,8 +462,8 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldKeepIdentityAndDisableOmittedKinds()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Pinned = true,
             Schedules =
@@ -578,9 +498,9 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectDuplicateScopesAndLeaveOriginalUnchanged()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source)));
-        Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with { Scope = new() { Url = $"https://{source.Handle}/search?a=1&b=2" } }));
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Handle}/search?a=1&b=2" } }));
 
         Error(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
@@ -593,8 +513,8 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectInvalidCadenceAndUnknownIdentifiers()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source)));
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         var update = new PipelineUpdate
         {
             Scope = new() { Url = $"https://{source.Handle}/filtered" },
@@ -609,8 +529,8 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldSetMaxPagesAndKeepOtherLimits_WhenLimitsAreStated()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(container, source) with
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
         }));
@@ -630,25 +550,21 @@ public abstract class RegistrationBrokerConformance
 
     // ── Source groups and names ─────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A group's name is unique in its container whatever its case, so declaring it again returns it.</summary>
+    /// <summary>A group's name is unique whatever its case, so declaring it again returns it.</summary>
     [Fact]
     public async Task DeclareSourceGroup_ShouldReturnTheSameGroup_WhenTheNameRepeatsInAnyCase()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
-        var other = await PrivateContainerAsync(await TenantAsync());
-
+        var unique = Unique();
         var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = " Afisha ", Description = " Tashkent's listings ",
+            Name = $" Afisha {unique} ", Description = " Tashkent's listings ",
         }));
-        var again = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "AFISHA" }));
-        var elsewhere = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = other.Id, Name = "Afisha" }));
+        var again = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = $"AFISHA {unique}".ToUpperInvariant() }));
 
-        group.Should().Match<SourceGroupModel>(value => value.ContainerId == container.Id && value.Name == "Afisha"
+        group.Should().Match<SourceGroupModel>(value => value.Name == $"Afisha {unique}"
             && value.Description == "Tashkent's listings");
         again.Should().BeEquivalentTo(group);
-        elsewhere.Id.Should().NotBe(group.Id);
-        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
+        Value(await Broker.ListSourceGroupsAsync()).Should().ContainSingle(item => item.Id == group.Id).Which.Should().BeEquivalentTo(group);
     }
 
     /// <summary>A declaration sets the short name when it creates the group, fills it while the stored one is null and never
@@ -656,40 +572,38 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclareSourceGroup_ShouldSetTheShortNameOnCreationAndFillItOnlyWhileNull()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
-
+        var unique = Unique();
         var created = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "Afisha Uzbekistan", ShortName = " Afisha Uzb ",
+            Name = $"Afisha Uzbekistan {unique}", ShortName = " Afisha Uzb ",
         }));
         var replay = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "AFISHA UZBEKISTAN", ShortName = "Something else",
+            Name = $"AFISHA UZBEKISTAN {unique}".ToUpperInvariant(), ShortName = "Something else",
         }));
-        var omitted = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "afisha uzbekistan" }));
-        var bare = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Uzexpocentre", ShortName = "  " }));
+        var omitted = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = $"afisha uzbekistan {unique}" }));
+        var bare = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = $"Uzexpocentre {unique}", ShortName = "  " }));
         var filled = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "uzexpocentre", ShortName = "Uzexpo",
+            Name = $"uzexpocentre {unique}", ShortName = "Uzexpo",
         }));
 
-        created.Should().Match<SourceGroupModel>(value => value.Name == "Afisha Uzbekistan" && value.ShortName == "Afisha Uzb");
+        created.Should().Match<SourceGroupModel>(value => value.Name == $"Afisha Uzbekistan {unique}" && value.ShortName == "Afisha Uzb");
         replay.Should().BeEquivalentTo(created);
         omitted.Should().BeEquivalentTo(created);
         bare.ShortName.Should().BeNull();
-        filled.Should().Match<SourceGroupModel>(value => value.Id == bare.Id && value.Name == "Uzexpocentre" && value.ShortName == "Uzexpo");
-        Value(await Broker.ListSourceGroupsAsync(container.Id)).Select(group => (group.Name, group.ShortName))
-            .Should().Equal(("Afisha Uzbekistan", "Afisha Uzb"), ("Uzexpocentre", "Uzexpo"));
+        filled.Should().Match<SourceGroupModel>(value => value.Id == bare.Id && value.Name == $"Uzexpocentre {unique}" && value.ShortName == "Uzexpo");
+        Value(await Broker.ListSourceGroupsAsync()).Where(group => group.Name.EndsWith(unique, StringComparison.Ordinal)).Select(group => (group.Name, group.ShortName))
+            .Should().Equal(($"Afisha Uzbekistan {unique}", "Afisha Uzb"), ($"Uzexpocentre {unique}", "Uzexpo"));
     }
 
     /// <summary>The operator sets, trims and clears a group's short name; its name and every other field stay.</summary>
     [Fact]
     public async Task UpdateSourceGroup_ShouldSetTrimAndClearTheShortName_AndKeepTheName()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
         var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "ANONS Uzbekistan", Description = "Directory",
+            Name = "ANONS Uzbekistan " + Unique(), Description = "Directory",
         }));
 
         group.ShortName.Should().BeNull();
@@ -697,24 +611,23 @@ public abstract class RegistrationBrokerConformance
         var named = Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "  ANONS Uzb " }));
 
         named.Should().BeEquivalentTo(group with { ShortName = "ANONS Uzb" });
-        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(named);
+        Value(await Broker.ListSourceGroupsAsync()).Should().ContainSingle(item => item.Id == group.Id).Which.Should().BeEquivalentTo(named);
         Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = new string('s', SourceConstants.MaxGroupShortNameLength) }))
             .ShortName.Should().HaveLength(SourceConstants.MaxGroupShortNameLength);
 
         Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "   " })).Should().BeEquivalentTo(group);
         Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = "ANONS Uzb" })).ShortName.Should().Be("ANONS Uzb");
         Value(await Broker.UpdateSourceGroupAsync(group.Id, new SourceGroupUpdate { ShortName = null })).Should().BeEquivalentTo(group);
-        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
+        Value(await Broker.ListSourceGroupsAsync()).Should().ContainSingle(item => item.Id == group.Id).Which.Should().BeEquivalentTo(group);
     }
 
     /// <summary>An unknown group or a short name over the limit is refused, and the stored short name stays.</summary>
     [Fact]
     public async Task UpdateSourceGroup_ShouldFail_WhenTheGroupIsUnknownOrTheShortNameTooLong()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
         var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "CAEx Uzbekistan", ShortName = "CAEx Uzb",
+            Name = "CAEx Uzbekistan " + Unique(), ShortName = "CAEx Uzb",
         }));
 
         Error(await Broker.UpdateSourceGroupAsync(Guid.NewGuid(), new SourceGroupUpdate { ShortName = "Lost" })).Type.Should().Be(AppErrorType.NotFound);
@@ -722,26 +635,22 @@ public abstract class RegistrationBrokerConformance
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "Long short name", ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1),
+            Name = "Long short name", ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.ListSourceGroupsAsync(container.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(group);
+        Value(await Broker.ListSourceGroupsAsync()).Should().ContainSingle(item => item.Id == group.Id).Which.Should().BeEquivalentTo(group);
     }
 
-    /// <summary>A blank name, a long description or an unknown container is refused.</summary>
+    /// <summary>A blank name or a long description is refused.</summary>
     [Fact]
-    public async Task DeclareSourceGroup_ShouldFail_WhenTheGroupIsMalformedOrItsContainerUnknown()
+    public async Task DeclareSourceGroup_ShouldFail_WhenTheGroupIsMalformed()
     {
-        var container = await PrivateContainerAsync(await TenantAsync());
 
-        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "  " }))
+        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "  " }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
         {
-            ContainerId = container.Id, Name = "Long", Description = new string('d', SourceConstants.MaxGroupDescriptionLength + 1),
+            Name = "Long", Description = new string('d', SourceConstants.MaxGroupDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = Guid.NewGuid(), Name = "Lost" }))
-            .Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.ListSourceGroupsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>A source takes a display name and a group, keeps them when the update omits them, and loses them when
@@ -749,8 +658,8 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldSetKeepAndClearTheNameAndGroup()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Publisher" }));
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher " + Unique() }));
 
         var named = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = " Afisha.uz ", GroupId = group.Id }));
 
@@ -765,14 +674,14 @@ public abstract class RegistrationBrokerConformance
         ungrouped.GroupId.Should().BeNull();
         ungrouped.Name.Should().Be("Afisha.uz");
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "" })).Name.Should().BeNull();
-        Value(await Broker.ListSourcesAsync(container.Id)).Single().Should().Match<SourceModel>(value => value.Name == null && value.GroupId == null);
+        Value(await Broker.ListSourcesAsync()).Single(item => item.Id == source.Id).Should().Match<SourceModel>(value => value.Name == null && value.GroupId == null);
     }
 
     /// <summary>The operator switches model access on and off; an update that omits it keeps the stored switch.</summary>
     [Fact]
     public async Task UpdateSource_ShouldSwitchModelAccess_AndKeepItWhenOmitted()
     {
-        var (_, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
 
         var closed = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { AiAllowed = false }));
 
@@ -791,7 +700,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldSetTheModelProcessingMode_AndMapTheOlderSwitch()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
 
         source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a source registers with automatic processing by default");
 
@@ -810,30 +719,25 @@ public abstract class RegistrationBrokerConformance
 
         var registered = Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = "manual.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = "manual.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         }));
 
         registered.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
         Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = "closed.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = "closed.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, AiAllowed = false,
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
-    /// <summary>A group of another container, an unknown group or source, or a group set and cleared at once is refused.</summary>
+    /// <summary>An unknown group or source, or a group set and cleared at once, is refused.</summary>
     [Fact]
     public async Task UpdateSource_ShouldFail_WhenTheGroupOrSourceCannotTakeIt()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
-        var foreign = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
-        {
-            ContainerId = (await PrivateContainerAsync(await TenantAsync())).Id, Name = "Foreign",
-        }));
-        var own = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = container.Id, Name = "Own" }));
+        var source = await SourceAsync(SourceCoverage.Whole);
+        var own = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Own" }));
 
-        Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = foreign.Id })).Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = own.Id, ClearGroup = true })).Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = new string('n', RegistrationConstants.MaxNameLength + 1) }))
@@ -846,10 +750,10 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldPreservePipelineChoices_WhenPausingAndResuming()
     {
-        var (container, source) = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync(SourceCoverage.Whole);
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = container.Id, SourceId = source.Id,
+            SourceId = source.Id,
             Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
@@ -878,27 +782,12 @@ public abstract class RegistrationBrokerConformance
     protected async Task<TenantModel> TenantAsync() =>
         Value(await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" }));
 
-    /// <summary>Registers a private container for a tenant.</summary>
-    /// <param name="tenant">The owner.</param>
-    protected async Task<ContainerModel> PrivateContainerAsync(TenantModel tenant) =>
-        Value(await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
-
-    /// <summary>Returns the instance's pool, registering it when it is missing.</summary>
-    protected async Task<ContainerModel> PoolAsync()
-    {
-        if (await Broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool }) is Result<ContainerModel>.Success { Value: var pool })
-            return pool;
-
-        return Value(await Broker.ListContainersAsync()).Single(container => container.Kind == ContainerKind.Pool);
-    }
-
     /// <summary>Builds a minimal source registration.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="family">The family.</param>
     /// <param name="handle">The handle.</param>
-    protected static SourceRegistration Source(Guid containerId, SourceFamily family, string handle) => new()
+    protected static SourceRegistration Source(SourceFamily family, string handle) => new()
     {
-        ContainerId = containerId,
+        
         Family = family,
         Handle = handle,
         Coverage = SourceCoverage.Whole,
@@ -906,26 +795,20 @@ public abstract class RegistrationBrokerConformance
         Posture = SourcePosture.OwnFetch,
     };
 
-    /// <summary>Registers a fresh web source in a fresh private container.</summary>
+    /// <summary>Registers a fresh web source.</summary>
     /// <param name="coverage">The source's coverage.</param>
     /// <param name="permission">The source's permission.</param>
-    protected async Task<(ContainerModel Container, SourceModel Source)> SourceAsync(SourceCoverage coverage, SourcePermission permission = SourcePermission.Open)
-    {
-        var container = await PrivateContainerAsync(await TenantAsync());
-        var source = Value(await Broker.RegisterSourceAsync(Source(container.Id, SourceFamily.Site, $"site-{Unique()}.example") with
+    protected async Task<SourceModel> SourceAsync(SourceCoverage coverage, SourcePermission permission = SourcePermission.Open) =>
+        Value(await Broker.RegisterSourceAsync(Source(SourceFamily.Site, $"site-{Unique()}.example") with
         {
             Coverage = coverage,
             Permission = permission,
         }));
 
-        return (container, source);
-    }
-
     /// <summary>Builds a minimal pipeline declaration over a source.</summary>
-    /// <param name="container">The container.</param>
     /// <param name="source">The source.</param>
-    protected static PipelineDeclaration Pipeline(ContainerModel container, SourceModel source) =>
-        new() { ContainerId = container.Id, SourceId = source.Id };
+    protected static PipelineDeclaration Pipeline(SourceModel source) =>
+        new() { SourceId = source.Id };
 
     /// <summary>Returns the success value, failing the test with the broker's own error otherwise.</summary>
     /// <typeparam name="T">The value's type.</typeparam>

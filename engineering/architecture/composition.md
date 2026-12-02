@@ -34,7 +34,7 @@ user sign-in and any views they build on the API. [Deployment settings](../deplo
 ## Adapter discovery
 
 `GET /api/sources/{sourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
-a declarative scope schema. It follows run planning's last-matching adapter selection. Source/container visibility
+a declarative scope schema. It follows run planning's last-matching adapter selection. Source visibility
 is authorized before metadata is resolved; another tenant's source returns 404. No source/provider request is made.
 
 Adapters optionally implement `ISourceConfigurationProvider`. Without one, the runtime supplies generic URL/query

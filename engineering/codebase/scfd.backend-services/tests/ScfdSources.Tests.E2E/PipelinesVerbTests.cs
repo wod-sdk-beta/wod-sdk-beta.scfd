@@ -10,7 +10,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -198,35 +197,15 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Pace_of_an_unknown_source_or_tenant_is_refused()
+    public async Task Pace_of_an_unknown_source_is_refused()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--group", "afisha");
 
         var source = await Run(host.Services, "pace", "--source", "site/nowhere.example", "--ms", "5000");
-        var tenant = await Run(host.Services, "pace", "--source", "site/www.afisha.uz", "--ms", "5000", "--tenant", "no-such-tenant");
 
         source.Exit.Should().Be(1);
         source.Error.Should().Contain("No source matches");
-        tenant.Exit.Should().Be(1);
-        tenant.Error.Should().Contain("No tenant");
-    }
-
-    [Fact]
-    public async Task A_family_handle_in_two_tenants_is_ambiguous_until_the_tenant_is_named()
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha");
-        await Ocharo(host.Services, "setup", "--group", "afisha", "--tenant", "isolation-check");
-
-        var ambiguous = await Run(host.Services, "pace", "--source", "site/www.afisha.uz", "--ms", "20000");
-        var narrowed = await Run(host.Services, "pace", "--source", "site/www.afisha.uz", "--ms", "20000", "--tenant", "isolation-check");
-
-        ambiguous.Exit.Should().Be(1);
-        ambiguous.Error.Should().Contain("matches 2 sources");
-        ambiguous.Output.Should().BeEmpty();
-        narrowed.Exit.Should().Be(0, narrowed.Error);
-        LastLine(narrowed.Output).GetProperty("minDelayMs").GetInt32().Should().Be(20000);
     }
 
     [Fact]
@@ -545,8 +524,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=3,bytes=2500000000 WHERE pipeline_id=@id AND kind='refresh'", ("id", pipelineId));
         await SqlAsync(host.Services,
             """
-            INSERT INTO scfd.runs (id,container_id,pipeline_id,kind,trigger,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
-            SELECT gen_random_uuid(),container_id,pipeline_id,'check','manual',now()-interval '30 hours','completed',100,999999,
+            INSERT INTO scfd.runs (id,pipeline_id,kind,trigger,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
+            SELECT gen_random_uuid(),pipeline_id,'check','manual',now()-interval '30 hours','completed',100,999999,
                 now()-interval '30 hours',now()-interval '30 hours',now()-interval '29 hours'
             FROM scfd.runs WHERE pipeline_id=@id AND kind='capture'
             """, ("id", pipelineId));
@@ -824,7 +803,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Active_lists_queued_running_and_paused_runs_oldest_first_by_tenant_and_writes_nothing()
+    public async Task Active_lists_queued_running_and_paused_runs_oldest_first_and_writes_nothing()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--group", "afisha", "--tenant", "isolation-check");
@@ -837,9 +816,6 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var finished = LastLine((await Run(host.Services, "run", "--pipeline", id, "--kind", "refresh")).Output).GetProperty("runId").GetGuid();
 
         var all = await Run(host.Services, "active");
-        var ocharo = await Run(host.Services, "active", "--tenant", "ocharo");
-        var other = await Run(host.Services, "active", "--tenant", "isolation-check");
-        var missing = await Run(host.Services, "active", "--tenant", "no-such-tenant");
 
         all.Exit.Should().Be(0, all.Error);
         var runs = LastLine(all.Output).GetProperty("runs").EnumerateArray().ToArray();
@@ -850,12 +826,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (runs[0].GetProperty("kind").GetString(), runs[0].GetProperty("status").GetString(), runs[0].GetProperty("trigger").GetString())
             .Should().Be(("check", "running", "manual"));
         runs[0].GetProperty("age").GetString().Should().StartWith("2h");
-        LastLine(all.Output).GetProperty("tenant").ValueKind.Should().Be(JsonValueKind.Null);
         all.Error.Should().Contain("2 active run(s)");
-        LastLine(ocharo.Output).GetProperty("runs").GetArrayLength().Should().Be(2);
-        LastLine(other.Output).GetProperty("runs").GetArrayLength().Should().Be(0, "the other tenant's containers hold no run");
-        missing.Exit.Should().Be(1);
-        missing.Error.Should().Contain("No tenant");
         (await RunsAsync(host.Services, pipelineId)).Should().HaveCount(3, "active writes nothing");
     }
 
@@ -866,7 +837,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
 
-        var open = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var open = await Run(host.Services, "hosts");
 
         open.Exit.Should().Be(0, open.Error);
         var lane = LastLine(open.Output).GetProperty("hosts").EnumerateArray()
@@ -887,7 +858,6 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             .Should().Be((true, 3, "blocked"));
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge blocked");
-        (await Run(host.Services, "hosts", "--tenant", "no-such-tenant")).Exit.Should().Be(1);
     }
 
     [Fact]
@@ -903,14 +873,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
             FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1);
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
-            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
-            SELECT gen_random_uuid(),container_id,@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
             FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1
             """, ("processing", Guid.NewGuid()))).Should().Be(3);
         (await SqlAsync(host.Services,
             "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
 
-        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var paused = await Run(host.Services, "hosts");
 
         paused.Exit.Should().Be(0, paused.Error);
         var (row, process) = AfishaLanes(paused.Output);
@@ -925,7 +895,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         await SqlAsync(host.Services,
             "UPDATE scfd.host_state SET paused_until=NULL,pause_reason=NULL,retry_after_until=now()+interval '10 minutes' WHERE host_key='www.afisha.uz'");
-        var waiting = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var waiting = await Run(host.Services, "hosts");
 
         waiting.Exit.Should().Be(0, waiting.Error);
         var (retry, processing) = AfishaLanes(waiting.Output);
@@ -968,7 +938,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (await SqlAsync(host.Services,
             "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
 
-        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var paused = await Run(host.Services, "hosts");
         log.WriteLine($"hosts (capture items in a lane named process, host paused): exit {paused.Exit}\n{paused.Error}{paused.Output}");
 
         paused.Exit.Should().Be(0, paused.Error);
@@ -992,14 +962,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             INSERT INTO scfd.runs
             SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
             FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' LIMIT 1);
-            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
-            SELECT gen_random_uuid(),container_id,@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
             FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='done' LIMIT 1
             """, ("processing", Guid.NewGuid()))).Should().BeGreaterThan(2);
         (await SqlAsync(host.Services,
             "UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'")).Should().Be(1);
 
-        var paused = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var paused = await Run(host.Services, "hosts");
         log.WriteLine($"hosts (finished capture items and queued processing in lane process, host paused): exit {paused.Exit}\n{paused.Error}{paused.Output}");
 
         paused.Exit.Should().Be(0, paused.Error);
@@ -1049,7 +1019,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             SELECT count(*) FROM scfd.host_lane WHERE host_key='www.afisha.uz' AND (paused_until IS NOT NULL OR consecutive_failures<>0)
             """)).Should().Be(0);
 
-        var open = await Run(host.Services, "hosts", "--tenant", "ocharo");
+        var open = await Run(host.Services, "hosts");
 
         open.Exit.Should().Be(0, open.Error);
         LastLine(open.Output).GetProperty("hosts").EnumerateArray().Where(item => item.GetProperty("host").GetString() == "www.afisha.uz")
@@ -1097,8 +1067,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var lane = await ScalarAsync<string>(host.Services, "SELECT min(lane) FROM scfd.work_item WHERE host_key='www.afisha.uz'");
         await SqlAsync(host.Services, """
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
-            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
-            SELECT gen_random_uuid(),container_id,run_id,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),run_id,pipeline_id,host_key,'process','process',target,now(),now(),now()
             FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1;
             UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=2 WHERE host_key='www.afisha.uz';
             UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge' WHERE host_key='www.afisha.uz'
@@ -1114,7 +1084,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
             .Equal($"{lane}.pausedUntilUtc", $"{lane}.consecutiveFailures", "hostPausedUntilUtc", "pauseReason");
         one.Error.Should().Contain($"www.afisha.uz: pause lifted on lane {lane} and the host");
-        var rows = LastLine((await Run(host.Services, "hosts", "--tenant", "ocharo")).Output).GetProperty("hosts").EnumerateArray()
+        var rows = LastLine((await Run(host.Services, "hosts")).Output).GetProperty("hosts").EnumerateArray()
             .Where(item => item.GetProperty("host").GetString() == "www.afisha.uz").ToDictionary(item => item.GetProperty("lane").GetString()!);
         rows[lane!].GetProperty("paused").GetBoolean().Should().BeFalse();
         (rows["process"].GetProperty("paused").GetBoolean(), rows["process"].GetProperty("consecutiveFailures").GetInt32())
@@ -1319,7 +1289,6 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("pause --run 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
     [InlineData("resume --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture")]
     [InlineData("active --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
-    [InlineData("active --tenant")]
     [InlineData("hosts --runs 3")]
     [InlineData("unpause-host --host www.afisha.uz")]
     [InlineData("unpause-host")]
@@ -1455,7 +1424,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     private static async Task<int> PaceAsync(IServiceProvider services, SourceModel source)
     {
         using var scope = services.CreateScope();
-        var overview = Value(await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>().ListOverviewAsync(source.ContainerId));
+        var overview = Value(await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>().ListOverviewAsync());
 
         return overview.Single(item => item.SourceId == source.Id).Health.MinDelayMs;
     }
@@ -1466,8 +1435,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.ListTenantsAsync()).Single(item => item.Slug == "ocharo");
         var sources = new List<SourceModel>();
-        foreach (var container in Value(await registry.ListContainersAsync(tenant.Id)))
-            sources.AddRange(Value(await registry.ListSourcesAsync(container.Id)));
+                    sources.AddRange(Value(await registry.ListSourcesAsync()));
 
         return sources;
     }

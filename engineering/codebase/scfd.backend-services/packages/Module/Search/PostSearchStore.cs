@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
@@ -19,7 +20,7 @@ internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 internal sealed record SearchEmbeddingInput(Guid PostId, byte[] ContentHash, string Text);
 
 internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    ListingFieldMaps listingMaps)
+    ListingFieldMaps listingMaps, IOptions<ScfdModuleOptions> options)
 {
     private const string EvidenceFields = "'title','text','tags','location','dates','kind','postedAt'";
 
@@ -27,7 +28,6 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         l.retired_at IS NULL AND l.state IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
         AND s.state <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.SourceOff}
-        AND (NOT @shared OR c.kind <> 'pool' OR s.pool_shareable)
         AND (NOT @modelOnly OR s.model_processing = 'auto' OR (@allowManual AND s.model_processing = 'manual'))
         AND (cardinality(@includeSources) = 0 OR s.id = ANY(@includeSources))
         AND (cardinality(@includeGroups) = 0 OR s.group_id = ANY(@includeGroups))
@@ -62,20 +62,19 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
 
     private static string EvidenceSql(bool savedLinks, bool content) => $"""
         FROM scfd.posts p
-        JOIN scfd.containers c ON c.id = p.container_id
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
         JOIN LATERAL (
             SELECT l.id, l.source_id, l.url
             FROM scfd.post_links l
-            JOIN scfd.sources s ON s.id = l.source_id AND s.container_id = l.container_id
-            WHERE l.post_id = p.id AND l.container_id = p.container_id AND ({LinkAllowed})
+            JOIN scfd.sources s ON s.id = l.source_id
+            WHERE l.post_id = p.id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
                      (l.role = 'primary') DESC, l.id
             LIMIT 1
         ) link ON true
         {(content ? PostContent : "")}
-        LEFT JOIN scfd.post_tags t ON t.container_id = p.container_id AND t.post_id = p.id
+        LEFT JOIN scfd.post_tags t ON t.post_id = p.id
           AND t.content_hash = {(content ? "content.hash" : PostTagsContent.SqlHash("p.base"))} AND t.status = 'done'
         """;
 
@@ -87,22 +86,21 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private static readonly string EligibleWithoutContent = EligibleSql(content: false);
 
     private static string EligibleSql(bool content) => $"""
-        p.container_id = @container AND c.state = 'active'
-        AND p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
+        p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
         AND (NOT @modelOnly OR {PostTagsStore.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND NOT EXISTS(
                   SELECT 1 FROM scfd.post_links l
-                  JOIN scfd.sources s ON s.id = l.source_id AND s.container_id = l.container_id
-                  WHERE l.container_id = p.container_id AND l.post_id = p.id
+                  JOIN scfd.sources s ON s.id = l.source_id
+                  WHERE l.post_id = p.id
                     AND l.id::text = f.value AND ({LinkAllowed})
               )
         )
         AND (@kind IS NULL OR p.kind = @kind OR EXISTS(
             SELECT 1 FROM scfd.post_tags kind_tag
-            WHERE kind_tag.container_id = p.container_id AND kind_tag.post_id = p.id
+            WHERE kind_tag.post_id = p.id
               AND kind_tag.status = 'done' AND kind_tag.subject_type = @kind))
         AND (@kind IS NULL OR p.kind = @kind OR t.subject_type = @kind)
         AND (@tag IS NULL OR {(content ? "content.tagged" : "p.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag))")})
@@ -116,13 +114,13 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
              WHEN t.subject_type IN ('event', 'listing') THEN t.subject_type ELSE p.kind END,
         p.base::text, t.about, p.published_at,
         ARRAY(SELECT DISTINCT l.url FROM jsonb_each_text(p.field_prov) f
-            JOIN scfd.post_links l ON l.container_id = p.container_id AND l.post_id = p.id AND l.id::text = f.value
+            JOIN scfd.post_links l ON l.post_id = p.id AND l.id::text = f.value
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND l.url <> link.url ORDER BY l.url),
         saved.position, saved.closeness
         """;
     private const string Duplicates = """
-        LEFT JOIN scfd.post_duplicates d ON d.container_id = p.container_id AND d.link_id = link.id
+        LEFT JOIN scfd.post_duplicates d ON d.link_id = link.id
         """;
 
     private static string MatchFields(PostSearchSort sort) => $"""
@@ -156,7 +154,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         ), documents AS MATERIALIZED (
             SELECT p.id, scfd.search_terms(p.base) AS terms
             FROM scfd.posts p CROSS JOIN queries q
-            WHERE p.container_id = @container AND p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
+            WHERE p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND scfd.search_terms(p.base) @@ q.any_term
         ), ranked AS (
             SELECT {MatchFields(sort)},
@@ -194,44 +192,44 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
             SELECT {MatchFields(sort)}, least(rank.similarity, 1.0) AS closeness
             {Evidence(realEstate)}
             {Duplicates}
-            JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
+            JOIN scfd.post_embeddings e ON e.post_id = p.id
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
             CROSS JOIN LATERAL (
                 SELECT sum(part.component::double precision * part.query_component) AS similarity
                 FROM unnest(e.embedding, @embedding) AS part(component, query_component)
             ) rank
-            WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")} AND c.embeddings_enabled AND e.model = @model
+            WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")} AND @embeddings AND e.model = @model
               AND cardinality(e.embedding) = cardinality(@embedding) AND e.content_hash = {ContentHash}
               AND rank.similarity >= 0.35
         )
         {RankedMatches(sort)}
         """;
 
-    internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(PostSearchCriteria query, bool sharedOnly,
+    internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(PostSearchCriteria query,
         bool modelOnly, bool allowManual, int? limit, CancellationToken ct)
     {
         var sort = PostSearchDates.SortBy(query);
         var sql = query.SearchText.Length == 0 && query.RealEstate is not null
             ? BrowseListingsSql(sort) : KeywordSql(sort, query.RealEstate is not null);
-        await using var command = CreateCommand(sql, query, sharedOnly, modelOnly, allowManual, limit);
+        await using var command = CreateCommand(sql, query, modelOnly, allowManual, limit);
         command.Parameters.AddWithValue("query", query.SearchText);
 
         return await ReadMatchesAsync(command, ct);
     }
 
-    internal async Task<IReadOnlyList<SearchMatch>> SearchVectorsAsync(PostSearchCriteria query, bool sharedOnly,
+    internal async Task<IReadOnlyList<SearchMatch>> SearchVectorsAsync(PostSearchCriteria query,
         bool allowManual, int? limit, string model, float[] embedding, CancellationToken ct)
     {
         await using var command = CreateCommand(SemanticSql(PostSearchDates.SortBy(query), query.RealEstate is not null),
-            query, sharedOnly, true, allowManual, limit);
+            query, true, allowManual, limit);
         command.Parameters.AddWithValue("model", model);
         command.Parameters.AddWithValue("embedding", embedding);
 
         return await ReadMatchesAsync(command, ct);
     }
 
-    internal async Task<bool> HasEmbeddingsAsync(PostSearchCriteria query, bool sharedOnly, bool allowManual, string model,
+    internal async Task<bool> HasEmbeddingsAsync(PostSearchCriteria query, bool allowManual, string model,
         CancellationToken ct)
     {
         var sort = PostSearchDates.SortBy(query);
@@ -239,28 +237,27 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         await using var command = CreateCommand($"""
             SELECT EXISTS(SELECT 1
                 {Evidence(realEstate)}
-                JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
+                JOIN scfd.post_embeddings e ON e.post_id = p.id
                 {(realEstate ? RealEstateJoin : "")}
                 {DateJoin(sort)}
                 WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
-                  AND c.embeddings_enabled AND e.model = @model AND e.content_hash = {ContentHash})
-            """, query, sharedOnly, modelOnly: true, allowManual, limit: 1);
+                  AND @embeddings AND e.model = @model AND e.content_hash = {ContentHash})
+            """, query, modelOnly: true, allowManual, limit: 1);
         command.Parameters.AddWithValue("model", model);
 
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    internal async Task<IReadOnlyList<SearchEmbeddingInput>> PendingEmbeddingsAsync(Guid container, string model,
-        int limit, bool listingsOnly, CancellationToken ct)
+    internal async Task<IReadOnlyList<SearchEmbeddingInput>> PendingEmbeddingsAsync(string model, int limit, bool listingsOnly, CancellationToken ct)
     {
         await using var command = CreateIndexCommand($"""
             SELECT p.id, {ContentHash}, {SearchText}
             {WithEvidence}
-            LEFT JOIN scfd.post_embeddings e ON e.container_id = p.container_id AND e.post_id = p.id
-            WHERE {EligibleWithoutContent} AND c.embeddings_enabled AND btrim({SearchText}, E' \n\t') <> ''
+            LEFT JOIN scfd.post_embeddings e ON e.post_id = p.id
+            WHERE {EligibleWithoutContent} AND @embeddings AND btrim({SearchText}, E' \n\t') <> ''
               AND (e.post_id IS NULL OR e.model <> @model OR e.content_hash <> {ContentHash})
             ORDER BY p.id LIMIT @limit
-            """, container, model, limit, listingsOnly);
+            """, model, limit, listingsOnly);
         await using var reader = await command.ExecuteReaderAsync(ct);
         var pending = new List<SearchEmbeddingInput>();
         while (await reader.ReadAsync(ct))
@@ -269,17 +266,17 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         return pending;
     }
 
-    internal async Task<int> SaveEmbeddingAsync(Guid container, string model, SearchEmbeddingInput input, float[] vector,
+    internal async Task<int> SaveEmbeddingAsync(string model, SearchEmbeddingInput input, float[] vector,
         bool listingsOnly, CancellationToken ct)
     {
         await using var command = CreateIndexCommand($"""
-            INSERT INTO scfd.post_embeddings (container_id, post_id, model, content_hash, embedding)
-            SELECT p.container_id, p.id, @model, @hash, @vector
+            INSERT INTO scfd.post_embeddings ( post_id, model, content_hash, embedding)
+            SELECT  p.id, @model, @hash, @vector
             {WithEvidence}
-            WHERE p.id = @post AND {EligibleWithoutContent} AND c.embeddings_enabled AND {ContentHash} = @hash
-            ON CONFLICT (container_id, post_id) DO UPDATE SET
+            WHERE p.id = @post AND {EligibleWithoutContent} AND @embeddings AND {ContentHash} = @hash
+            ON CONFLICT (post_id) DO UPDATE SET
                 model = excluded.model, content_hash = excluded.content_hash, embedding = excluded.embedding
-            """, container, model, 1, listingsOnly);
+            """, model, 1, listingsOnly);
         command.Parameters.AddWithValue("post", input.PostId);
         command.Parameters.AddWithValue("hash", input.ContentHash);
         command.Parameters.AddWithValue("vector", vector);
@@ -355,19 +352,18 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         }
     }
 
-    private NpgsqlCommand CreateIndexCommand(string sql, Guid container, string model, int limit, bool listingsOnly)
+    private NpgsqlCommand CreateIndexCommand(string sql, string model, int limit, bool listingsOnly)
     {
-        var command = CreateCommand(sql, new PostSearchCriteria { ContainerId = container, Kind = listingsOnly ? "listing" : null },
-            sharedOnly: false, modelOnly: true, allowManual: true, limit);
+        var command = CreateCommand(sql, new PostSearchCriteria { Kind = listingsOnly ? "listing" : null },
+            modelOnly: true, allowManual: true, limit);
         command.Parameters.AddWithValue("model", model);
         return command;
     }
 
-    private NpgsqlCommand CreateCommand(string sql, PostSearchCriteria query, bool sharedOnly, bool modelOnly, bool allowManual, int? limit)
+    private NpgsqlCommand CreateCommand(string sql, PostSearchCriteria query, bool modelOnly, bool allowManual, int? limit)
     {
         var command = dataSource.CreateCommand(sql);
-        command.Parameters.AddWithValue("container", query.ContainerId);
-        command.Parameters.AddWithValue("shared", sharedOnly);
+        command.Parameters.AddWithValue("embeddings", options.Value.EmbeddingsEnabled);
         command.Parameters.AddWithValue("modelOnly", modelOnly);
         command.Parameters.AddWithValue("allowManual", allowManual);
         command.Parameters.AddWithValue("includeSources", query.IncludeSourceIds.ToArray());

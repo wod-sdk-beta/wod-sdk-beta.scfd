@@ -6,8 +6,6 @@ public sealed record SourceModel
     /// <summary>Gets the source's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the container the source belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the kind of origin the source is.</summary>
     public required SourceFamily Family { get; init; }

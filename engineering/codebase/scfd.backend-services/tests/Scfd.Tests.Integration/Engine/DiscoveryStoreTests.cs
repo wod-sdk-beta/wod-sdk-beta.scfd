@@ -165,7 +165,7 @@ public sealed class DiscoveryStoreTests
         var wholeSource = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var section = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = wholeSource.ContainerId,
+            
             SourceId = wholeSource.SourceId,
             Scope = new() { Url = Catalog },
         }));

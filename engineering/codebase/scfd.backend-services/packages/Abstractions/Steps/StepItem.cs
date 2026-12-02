@@ -14,8 +14,6 @@ public sealed record StepItem
     /// <summary>Gets the pipeline the run belongs to.</summary>
     public required Guid PipelineId { get; init; }
 
-    /// <summary>Gets the container the run collects into.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the source the run reads.</summary>
     public required Guid SourceId { get; init; }

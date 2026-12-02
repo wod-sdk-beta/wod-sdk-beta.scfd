@@ -29,7 +29,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     {
         ArgumentNullException.ThrowIfNull(query);
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourceProcessedPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source)) as ISourceConfigurationProvider;
@@ -54,7 +54,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await WithoutJitAsync(connection, transaction, cancellationToken);
         await using (var scan = PostSql.Command(connection, transaction, ProcessedScanSql,
-            ("source", source.Id), ("container", source.ContainerId), ("search", search)))
+            ("source", source.Id), ("search", search)))
         await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
                 selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(12));
@@ -115,7 +115,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         SourceModel source, Guid[] ids, CancellationToken cancellationToken)
     {
         await using var command = PostSql.Command(connection, transaction, ProcessedSql,
-            ("source", source.Id), ("container", source.ContainerId), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
+            ("source", source.Id), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/sources/{source.Id:D}/{SourceRouteConstants.Assets}/"));
         var rows = new List<ProcessedRow>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -133,7 +133,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.state,
             p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
             CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
+                WHERE g.post_id=p.id AND g.source_id=@source) END,
             t.subject_type,
             (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
                 OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
@@ -148,12 +148,12 @@ internal sealed partial class ModuleSourceOverviewBroker
         ) t ON true
         LEFT JOIN LATERAL (
             SELECT r.pipeline_id FROM scfd.post_links l
-            JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
+            JOIN scfd.captures c ON c.link_id=l.id
             LEFT JOIN scfd.runs r ON r.id=c.run_id
-            WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+            WHERE l.post_id=p.id AND l.source_id=@source
             ORDER BY c.captured_at,c.id LIMIT 1
         ) fc ON true
-        WHERE p.container_id=@container AND p.merged_into IS NULL
+        WHERE p.merged_into IS NULL
             {SourceLinksFilter}
         """;
 
@@ -205,20 +205,20 @@ internal sealed partial class ModuleSourceOverviewBroker
                  LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                  WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
                 CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END AS gone_at
+                    WHERE g.post_id=p.id AND g.source_id=@source) END AS gone_at
             FROM scfd.posts p
             JOIN LATERAL (
-                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.post_id=p.id AND l.source_id=@source
                 ORDER BY l.first_seen_at,l.id LIMIT 1
             ) fl ON true
             LEFT JOIN LATERAL (
                 SELECT r.pipeline_id FROM scfd.post_links l
-                JOIN scfd.captures c ON c.container_id=l.container_id AND c.link_id=l.id
+                JOIN scfd.captures c ON c.link_id=l.id
                 LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.container_id=p.container_id AND l.post_id=p.id AND l.source_id=@source
+                WHERE l.post_id=p.id AND l.source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
-            WHERE p.container_id=@container AND p.merged_into IS NULL AND p.id=ANY(@ids)
+            WHERE p.merged_into IS NULL AND p.id=ANY(@ids)
         ), processed AS (
             SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
                 (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',

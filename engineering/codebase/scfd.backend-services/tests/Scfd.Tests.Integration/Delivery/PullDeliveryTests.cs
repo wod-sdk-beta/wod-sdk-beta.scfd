@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
@@ -19,15 +18,15 @@ public sealed class PullDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = "tag:fashion" }));
         var capture = PostStoreTests.Capture(host, "fair", "Fashion fair for garment makers.");
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture,
             PostStoreTests.Envelope("Fashion fair", capture.ContentProjection) with { SourceTags = ["fashion"] }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var article = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, article,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, article,
             PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Kind = PostKind.News }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var corrected = article with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A corrected report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, corrected,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, corrected,
             PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Kind = PostKind.News }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
@@ -100,17 +99,6 @@ public sealed class PullDeliveryTests
     }
 
     [Fact]
-    public async Task Subscribe_ShouldRejectAnotherTenantsPrivateContainer_WhenTenantDiffers()
-    {
-        await using var host = await PostHost.StartAsync();
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var container = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
-
-        (await host.Delivery.SubscribeAsync(Declaration(host) with { ContainerId = container.Id }))
-            .Should().BeOfType<Result<SubscriptionModel>.Failure>();
-    }
-
-    [Fact]
     public async Task Pull_ShouldProjectEventSchema_WhenSubscriberRequestsEvents()
     {
         await using var host = await PostHost.StartAsync();
@@ -127,7 +115,7 @@ public sealed class PullDeliveryTests
                 }),
             },
         };
-        var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+        var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -156,7 +144,7 @@ public sealed class PullDeliveryTests
             Kind = PostKind.Event, Text = null,
             Dates = [new() { Role = DateRole.Start, Value = "2026-11-17", Precision = DatePrecision.Day }],
         };
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -186,7 +174,7 @@ public sealed class PullDeliveryTests
         {
             Kind = PostKind.Event, Text = null, Media = [copied, waiting, video],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
         var file = Guid.NewGuid();
         await InsertAssetAsync(host, host.SourceId, "image", copied.Url, file);
         await InsertAssetAsync(host, host.SourceId, "image", waiting.Url, null);
@@ -212,7 +200,7 @@ public sealed class PullDeliveryTests
         {
             Kind = PostKind.Event, Text = null, Media = [poster],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
         var other = await host.SourceAsync("other.example");
         await InsertAssetAsync(host, other, "image", poster.Url, Guid.NewGuid());
 
@@ -239,7 +227,7 @@ public sealed class PullDeliveryTests
 
     private static SubscriptionDeclaration Declaration(PostHost host) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
+        TenantId = host.TenantId, PipelineId = host.PipelineId,
         Context = new Dictionary<string, string> { ["catalog"] = "events" },
     };
 

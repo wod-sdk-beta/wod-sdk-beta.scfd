@@ -99,12 +99,10 @@ internal static class ReprocessingStore
             {
                 parameters.Add(("types", wanted.Select(want => want.SubjectType).ToArray()));
                 parameters.Add(("domains", wanted.Select(want => want.Domain).ToArray()));
-                parameters.Add(("containers", wanted.Select(want => want.ContainerId).ToArray()));
                 demand = """
-                    AND EXISTS(SELECT 1 FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
-                        AS w(subject_type,domain,container_id),
+                    AND EXISTS(SELECT 1 FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]))
+                        AS w(subject_type,domain),
                         jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
-                        AND (w.container_id IS NULL OR w.container_id=p.container_id)
                         AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                     """;
             }
@@ -112,7 +110,7 @@ internal static class ReprocessingStore
 
         await using var command = PostSql.Command(connection, transaction, $"""
             WITH scope AS (
-                SELECT p.id,p.container_id,{hash} AS hash,{PostTagsStore.ModeSql} AS mode FROM scfd.posts p {join}
+                SELECT p.id,{hash} AS hash,{PostTagsStore.ModeSql} AS mode FROM scfd.posts p {join}
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
@@ -122,8 +120,8 @@ internal static class ReprocessingStore
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
             queued AS (
-                INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
-                SELECT id,@kind,container_id,hash,@now,@now,@run,@explicit FROM eligible
+                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,explicit)
+                SELECT id,@kind,hash,@now,@now,@run,@explicit FROM eligible
                 ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                     not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,explicit=EXCLUDED.explicit
                 WHERE scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now

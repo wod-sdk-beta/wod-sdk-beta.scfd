@@ -58,7 +58,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   same way for the (subject type, domain) pairs its demand gate wants and stores evidence-checked answers beside the
   post, never in it. The subject layer (`Subjects/`) reads those answers with no model call and binds each post, with a
   role, to one event (editions, cadence, a predicted next run) or one listing (offers across authors and sites).
-  Every subject change appends to the container's subject change feed (`scfd.subject_events`) in the same transaction;
+  Every subject change appends to the subject change feed (`scfd.subject_events`) in the same transaction;
   `ISubjectsBroker` reads subjects, their years, posts and calendar and pages that feed on the pull cursor's rules,
   beside the post feed and apart from subscription delivery. Captures and
   conditional-response replay bodies stay in PostgreSQL while Files integration is unbound.
@@ -78,7 +78,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   reader makes network calls or executes page scripts.
 - `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
-- `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant, its private container,
+- `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,
   pipelines and filtered subscriptions. Setup calls serialize within one process, so multiple replicas need one
   setup-owning host. Store conflicts stay visible and a partial setup can be retried.
 - `IDeliveryPostFilter` is a host seam. `OcharoFashionFilter` requires an event plus multilingual subject or

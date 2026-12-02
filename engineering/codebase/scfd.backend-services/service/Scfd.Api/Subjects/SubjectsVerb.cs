@@ -5,7 +5,6 @@ using Scfd.Api.Configurations;
 using Microsoft.EntityFrameworkCore;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -24,9 +23,8 @@ namespace Scfd.Api.Subjects;
 ///   - <c>posts --id &lt;id&gt; [--year N] [--role R] [--limit N] [--cursor C]</c> prints one page of the subject's posts
 ///     from every source, newest posted first, as <c>GET api/subjects/{id}/posts</c> does: role, source, link, posted date
 ///     and title
-///   - <c>calendar --from &lt;date&gt; --to &lt;date&gt; [--container &lt;id&gt;] [--domain &lt;key&gt;] [--type event|listing]</c>
-///     prints the occurrences overlapping the window, predicted ones marked, as <c>GET api/subjects/calendar</c> does; the
-///     pool container unless one is named
+///   - <c>calendar --from &lt;date&gt; --to &lt;date&gt; [--domain &lt;key&gt;] [--type event|listing]</c>
+///     prints the occurrences overlapping the window, predicted ones marked, as <c>GET api/subjects/calendar</c> does
 ///   - <c>report</c> prints counts by type, cadence and status and the open unsure flags
 ///   - every sub-command prints one JSON line, except <c>show</c>, <c>search</c>, <c>posts</c> and <c>calendar</c>, which
 ///     print one JSON document; none prints post text beyond titles
@@ -44,7 +42,7 @@ public static class SubjectsVerb
                subjects merge --from <id> --into <id>
                subjects split --a <id> --b <id>
                subjects posts --id <id> [--year <n>] [--role <role>] [--limit <n>] [--cursor <cursor>]
-               subjects calendar --from <yyyy-MM-dd> --to <yyyy-MM-dd> [--container <id>] [--domain <key>] [--type <event|listing>]
+               subjects calendar --from <yyyy-MM-dd> --to <yyyy-MM-dd> [--domain <key>] [--type <event|listing>]
                subjects report
         """;
 
@@ -177,32 +175,18 @@ public static class SubjectsVerb
 
         var reads = services.GetRequiredService<ISubjectsBroker>();
 
-        return await WriteAsync(await reads.ListPostsAsync(detail.Subject.ContainerId, id, year, options.GetValueOrDefault("role"), limit,
+        return await WriteAsync(await reads.ListPostsAsync(id, year, options.GetValueOrDefault("role"), limit,
             options.GetValueOrDefault("cursor"), ct), output, error, Document);
     }
 
     private static async Task<int> CalendarAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "from", "to", "container", "domain", "type") || !TryDay(options, "from", out var from)
-            || !TryDay(options, "to", out var to) || options.ContainsKey("container") && !TryId(options, "container", out _))
+        if (!VerbArguments.Only(options, "from", "to", "domain", "type") || !TryDay(options, "from", out var from)
+            || !TryDay(options, "to", out var to))
             return await UsageAsync(error);
 
-        Guid container;
-        if (options.ContainsKey("container"))
-            TryId(options, "container", out container);
-        else if (await services.GetRequiredService<IRegistrationBroker>().ListContainersAsync(null, ct)
-                     is Result<IReadOnlyList<ContainerModel>>.Success { Value: var containers }
-                 && containers.FirstOrDefault(candidate => candidate.Kind == ContainerKind.Pool) is { } pool)
-            container = pool.Id;
-        else
-        {
-            await error.WriteLineAsync("No pool container exists; name one with --container.");
-
-            return 1;
-        }
-
-        return await WriteAsync(await services.GetRequiredService<ISubjectsBroker>().CalendarAsync(container, from, to,
+        return await WriteAsync(await services.GetRequiredService<ISubjectsBroker>().CalendarAsync(from, to,
             options.GetValueOrDefault("domain"), options.GetValueOrDefault("type"), ct), output, error, Document);
     }
 

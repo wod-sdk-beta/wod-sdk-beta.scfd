@@ -47,8 +47,7 @@ internal sealed partial class PostSearchStore
     // The answer joins on the hash PostContent computed. The facts the post states outrank it; the rest come from one
     // detoasted copy of the answer, each computed once per row behind its OFFSET 0.
     private const string RealEstateJoin = """
-        LEFT JOIN scfd.post_extractions estate_answer ON estate_answer.container_id = p.container_id
-            AND estate_answer.post_id = p.id AND estate_answer.content_hash = content.hash
+        LEFT JOIN scfd.post_extractions estate_answer ON estate_answer.post_id = p.id AND estate_answer.content_hash = content.hash
             AND estate_answer.use_case = 'extract-listing' AND estate_answer.status = 'done'
         CROSS JOIN LATERAL (
             SELECT listing_kind.kind,

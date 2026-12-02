@@ -81,7 +81,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "posts:read"));
 
         await ExpectAsync(client.GetAsync($"/api/sources/{own.SourceId}/summary"), HttpStatusCode.OK);
-        await ExpectAsync(client.GetAsync($"/api/sources/{other.SourceId}/summary"), HttpStatusCode.NotFound);
+        await ExpectAsync(client.GetAsync($"/api/sources/{other.SourceId}/summary"), HttpStatusCode.OK);
         await ExpectAsync(narrow.GetAsync($"/api/sources/{own.SourceId}/summary"), HttpStatusCode.Forbidden);
     }
 
@@ -89,21 +89,19 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
     {
         var tenant = await DataAsync(await client.PostAsync("/api/tenants", Json(new { slug = "summary-" + Unique(), name = "Summary" })));
         var tenantId = tenant.GetProperty("id").GetString()!;
-        var container = await DataAsync(await client.PostAsync("/api/containers", Json(new { kind = "private", tenantId })));
-        var containerId = container.GetProperty("id").GetString()!;
         var host = "www." + Unique() + ".example";
         var source = await DataAsync(await client.PostAsync("/api/sources", Json(new
         {
-            containerId, family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
         })));
         var sourceId = source.GetProperty("id").GetString()!;
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
         {
-            containerId, sourceId, name = "Whole site",
+            sourceId, name = "Whole site",
             schedules = new object[] { new { kind = "postFollowUpCapture", mode = "interval", every = "PT1H", stage = new { batchSize = 50 } } },
         })));
 
-        return new Lane(tenantId, containerId, sourceId, pipeline.GetProperty("id").GetString()!, host);
+        return new Lane(tenantId, sourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
@@ -118,7 +116,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         var url = $"https://{lane.Host}/{Unique()}";
         await DataAsync(await client.PostAsync("/api/posts/captures", Json(new
         {
-            containerId = lane.ContainerId, sourceId = lane.SourceId,
+            sourceId = lane.SourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
@@ -157,5 +155,5 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
-    private sealed record Lane(string TenantId, string ContainerId, string SourceId, string PipelineId, string Host);
+    private sealed record Lane(string TenantId, string SourceId, string PipelineId, string Host);
 }

@@ -67,26 +67,21 @@ def main():
     tenant = next((row for row in request("/api/tenants") if row["slug"] == args.tenant), None)
     if tenant is None:
         tenant = request("/api/tenants", {"slug": args.tenant, "name": "OLX verification"})
-    container = next((row for row in request("/api/containers?tenantId=" + tenant["id"])
-                      if row.get("externalRef") == "olx-verification"), None)
-    if container is None:
-        container = request("/api/containers", {"kind": "private", "tenantId": tenant["id"],
-                                                "externalRef": "olx-verification", "embeddingsEnabled": False})
-    source = next((row for row in request("/api/sources?containerId=" + container["id"])
+    source = next((row for row in request("/api/sources")
                    if row["handle"] == source_url.hostname and row["family"] == "site"), None)
     if source is None:
         source = request("/api/sources", {
-            "containerId": container["id"], "family": "site", "handle": source_url.hostname,
+            "family": "site", "handle": source_url.hostname,
             "coverage": "filtered", "completeness": "window", "posture": "ownFetch", "permission": "open",
             "aiAllowed": False, "poolShareable": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
         })
     if source["aiAllowed"] or source["poolShareable"] or source["robotsPolicy"] != "obey":
-        raise RuntimeError("Existing source settings differ from the isolated verification setup.")
-    pipeline = next((row for row in request("/api/pipelines?containerId=" + container["id"])
+        raise RuntimeError("Existing source settings differ from the verification setup.")
+    pipeline = next((row for row in request("/api/pipelines")
                      if row["sourceId"] == source["id"] and row["scope"].get("url") == target), None)
     if pipeline is None:
         pipeline = request("/api/pipelines", {
-            "containerId": container["id"], "sourceId": source["id"], "name": "OLX · Tashkent · verification",
+            "sourceId": source["id"], "name": "OLX · Tashkent · verification",
             "scope": {"url": target, "parameters": {}}, "schedules": [], "ai": "off",
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
@@ -94,11 +89,11 @@ def main():
     if any(schedule["enabled"] for schedule in pipeline["schedules"]) or pipeline["ai"] != "off":
         raise RuntimeError("Verification requires manual schedules and AI off.")
     if pipeline["limits"].get("maxItems") != 2 or pipeline["limits"].get("maxPages") != 3:
-        raise RuntimeError("Existing pipeline limits differ; choose a new verification tenant.")
+        raise RuntimeError("Existing pipeline limits differ; verify another URL.")
     subscription = next((row for row in request("/api/subscriptions?tenantId=" + tenant["id"])
                          if row["pipelineId"] == pipeline["id"] and row.get("filterKey") is None), None)
     if subscription is None:
-        subscription = request("/api/subscriptions", {"tenantId": tenant["id"], "containerId": container["id"],
+        subscription = request("/api/subscriptions", {"tenantId": tenant["id"],
                                                        "pipelineId": pipeline["id"], "schema": "wow2.post.v1",
                                                        "context": {"verification": "olx"}})
     run = request("/api/runs", {"pipelineId": pipeline["id"], "kind": "capture"})
@@ -106,10 +101,10 @@ def main():
     while run["status"] in {"queued", "running"} and time.monotonic() < deadline:
         time.sleep(0.5)
         run = request("/api/runs/" + run["id"])
-    posts = request("/api/posts?containerId=" + container["id"] + "&limit=100")
+    posts = request("/api/posts?limit=100")
     current = [post for post in posts if any(link.get("lastCheckRunId") == run["id"] for link in post["links"])]
     events = request("/api/subscriptions/" + subscription["id"] + "/events")
-    evidence = {"sourceUrl": target, "tenantId": tenant["id"], "containerId": container["id"],
+    evidence = {"sourceUrl": target, "tenantId": tenant["id"],
                 "sourceId": source["id"], "pipelineId": pipeline["id"], "subscriptionId": subscription["id"],
                 "run": run, "posts": current, "delivery": events, "fullCoverage": False}
     args.output.parent.mkdir(parents=True, exist_ok=True)

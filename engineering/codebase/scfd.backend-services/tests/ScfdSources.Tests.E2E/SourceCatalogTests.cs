@@ -74,8 +74,7 @@ public sealed class SourceCatalogTests
         afisha.GetProperty("state").GetString().Should().Be("on");
         var sources = afisha.GetProperty("sources").EnumerateArray().ToArray();
         sources.Should().HaveCount(2, "Afisha has a website and Instagram source");
-        string containerId = sources.Select(source => source.GetProperty("containerId").GetString()).Distinct().Single()!;
-        var overview = await DataAsync(await client.GetAsync($"/api/sources/overview?containerId={containerId}"));
+        var overview = await DataAsync(await client.GetAsync($"/api/sources/overview"));
 
         overview.EnumerateArray().Where(item => item.GetProperty("catalogKey").GetString() == "ocharo.afisha")
             .Select(item => item.GetProperty("sourceId").GetString())
@@ -85,7 +84,7 @@ public sealed class SourceCatalogTests
 
         (await DataAsync(disable)).GetProperty("state").GetString().Should().Be("off");
 
-        (await DataAsync(await client.GetAsync($"/api/sources/overview?containerId={containerId}"))).GetArrayLength().Should().Be(0, "the Sources page lists turned-on sources only");
+        (await DataAsync(await client.GetAsync($"/api/sources/overview"))).GetArrayLength().Should().Be(0, "the Sources page lists turned-on sources only");
         foreach (var source in sources)
         {
             string sourceId = source.GetProperty("sourceId").GetString()!;

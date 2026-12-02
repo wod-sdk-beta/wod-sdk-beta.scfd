@@ -41,8 +41,8 @@ public sealed class MarketplaceSourceGroupRuleTests
             var registry = new FakeRegistrationBroker();
             var setup = Value(await Provisioner(registry).EnsureAsync(profile));
 
-            var sources = Value(await registry.ListSourcesAsync(setup.ContainerId));
-            var groups = Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).ToDictionary(group => group.Id);
+            var sources = Value(await registry.ListSourcesAsync());
+            var groups = Value(await registry.ListSourceGroupsAsync()).ToDictionary(group => group.Id);
 
             sources.Where(source => source.GroupId is not { } id || !groups.ContainsKey(id)).Select(Describe)
                 .Should().BeEmpty($"every source the {profile.Key} profile sets up must be in a group; these are not");
@@ -61,8 +61,8 @@ public sealed class MarketplaceSourceGroupRuleTests
         var registry = new FakeRegistrationBroker();
         var provisioner = Provisioner(registry);
         var setup = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-        var olx = Value(await registry.ListSourcesAsync(setup.ContainerId)).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
-        var brand = Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Single(group => group.Name == MarketplaceSite.Olx.Group);
+        var olx = Value(await registry.ListSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
+        var brand = Value(await registry.ListSourceGroupsAsync()).Single(group => group.Name == MarketplaceSite.Olx.Group);
 
         Value(await registry.UpdateSourceAsync(olx.Id, new() { ClearGroup = true }));
 
@@ -72,7 +72,7 @@ public sealed class MarketplaceSourceGroupRuleTests
 
         Value(await registry.GetSourceAsync(olx.Id)).GroupId.Should().Be(brand.Id, "setup fills a null group");
 
-        var operatorGroup = Value(await registry.DeclareSourceGroupAsync(new() { ContainerId = setup.ContainerId, Name = "Operator's own group" }));
+        var operatorGroup = Value(await registry.DeclareSourceGroupAsync(new() { Name = "Operator's own group" }));
         Value(await registry.UpdateSourceAsync(olx.Id, new() { GroupId = operatorGroup.Id }));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 

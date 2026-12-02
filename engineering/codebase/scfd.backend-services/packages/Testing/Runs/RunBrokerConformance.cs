@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -283,7 +282,6 @@ public abstract class RunBrokerConformance
         joined.Status.Should().Be(RunStatus.Queued);
         joined.Kind.Should().Be(WorkKind.Capture);
         joined.Trigger.Should().Be(RunTrigger.Manual, "a started run was asked for by hand");
-        joined.ContainerId.Should().Be(context.Container);
         joined.Requests.Should().Be(0);
         Value(await Runs.GetAsync(first.Id)).Id.Should().Be(first.Id);
         Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle().Which.Id.Should().Be(first.Id);
@@ -339,24 +337,23 @@ public abstract class RunBrokerConformance
         Error(await Runs.ListAsync(first.Pipeline, limit: 201)).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>Host health counts only the requested container's queue.</summary>
+    /// <summary>Host health counts each host's queue, and a cancelled run leaves it.</summary>
     [Fact]
-    public async Task Hosts_ShouldKeepEachContainersQueuePrivate()
+    public async Task Hosts_ShouldCountEachHostsQueue()
     {
         var first = await ContextAsync();
         var second = await ContextAsync();
         var run = Value(await Runs.StartAsync(first.Pipeline));
 
-        Value(await Runs.HostsAsync(second.Container)).Should().BeEmpty();
+        Value(await Runs.HostsAsync()).Where(host => host.HostKey == second.Host).Should().BeEmpty();
 
-        var hosts = Value(await Runs.HostsAsync(first.Container));
+        var hosts = Value(await Runs.HostsAsync());
 
-        hosts.Should().ContainSingle().Which.HostKey.Should().Be(first.Host);
-        hosts[0].Queued.Should().Be(1);
+        hosts.Single(host => host.HostKey == first.Host).Queued.Should().Be(1);
 
         Value(await Runs.CancelAsync(run.Id));
 
-        Value(await Runs.HostsAsync(first.Container)).Sum(host => host.Queued).Should().Be(0);
+        Value(await Runs.HostsAsync()).Where(host => host.HostKey == first.Host).Sum(host => host.Queued).Should().Be(0);
     }
 
     /// <summary>Unknown run identifiers are failures rather than empty or invented runs.</summary>
@@ -379,13 +376,6 @@ public abstract class RunBrokerConformance
     public async Task SetPaused_ShouldReportAMissingPipeline()
     {
         Error(await Runs.SetPausedAsync(Guid.NewGuid(), true)).Type.Should().Be(AppErrorType.NotFound);
-    }
-
-    /// <summary>An unknown container is a missing resource rather than an empty host report.</summary>
-    [Fact]
-    public async Task Hosts_ShouldReportAMissingContainer()
-    {
-        Error(await Runs.HostsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>Undefined work kinds are rejected before queueing work.</summary>
@@ -419,16 +409,15 @@ public abstract class RunBrokerConformance
     {
         string unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "runs-" + unique, Name = "Run conformance" }));
-        var container = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         string host = unique + ".example";
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Handle = host, Family = SourceFamily.Site,
+            Handle = host, Family = SourceFamily.Site,
             Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = container.Id, SourceId = source.Id }));
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id }));
 
-        return new Context(container.Id, pipeline.Id, host, source.Id);
+        return new Context(pipeline.Id, host, source.Id);
     }
 
     /// <summary>Registers a source with several pipelines, each over a section of its own.</summary>
@@ -439,11 +428,11 @@ public abstract class RunBrokerConformance
         for (int index = 1; index < pipelines; index++)
             sections.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                ContainerId = context.Container, SourceId = context.Source,
+                SourceId = context.Source,
                 Scope = new PipelineScope { Url = $"https://{context.Host}/section-{index}" },
             })).Id);
 
-        return new SourceContext(context.Container, context.Source, sections);
+        return new SourceContext(context.Source, sections);
     }
 
     /// <summary>Builds a run as a worker would have left it, queued at <paramref name="queuedAt"/>.</summary>
@@ -454,7 +443,7 @@ public abstract class RunBrokerConformance
 
         return new RunModel
         {
-            Id = Guid.NewGuid(), ContainerId = context.Container, PipelineId = pipeline, Kind = kind, Trigger = RunTrigger.Schedule,
+            Id = Guid.NewGuid(), PipelineId = pipeline, Kind = kind, Trigger = RunTrigger.Schedule,
             Status = status, QueuedAtUtc = queuedAt, StartedAtUtc = status == RunStatus.Queued ? null : queuedAt.AddSeconds(1),
             FinishedAtUtc = finished ? queuedAt.AddSeconds(30) : null, CompletionReason = reason,
         };
@@ -464,6 +453,6 @@ public abstract class RunBrokerConformance
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
-    private sealed record Context(Guid Container, Guid Pipeline, string Host, Guid Source);
-    private sealed record SourceContext(Guid Container, Guid Source, IReadOnlyList<Guid> Pipelines);
+    private sealed record Context(Guid Pipeline, string Host, Guid Source);
+    private sealed record SourceContext(Guid Source, IReadOnlyList<Guid> Pipelines);
 }

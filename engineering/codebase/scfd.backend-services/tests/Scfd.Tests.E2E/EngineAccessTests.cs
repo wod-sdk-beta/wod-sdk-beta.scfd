@@ -19,8 +19,8 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     [Theory]
     [InlineData("GET", "/api/runs?pipelineId=00000000-0000-0000-0000-000000000001")]
     [InlineData("POST", "/api/runs")]
-    [InlineData("GET", "/api/posts?containerId=00000000-0000-0000-0000-000000000001")]
-    [InlineData("GET", "/api/hosts?containerId=00000000-0000-0000-0000-000000000001")]
+    [InlineData("GET", "/api/posts")]
+    [InlineData("GET", "/api/hosts")]
     [InlineData("POST", "/api/subscriptions")]
     [InlineData("GET", "/api/subscriptions/00000000-0000-0000-0000-000000000001/events")]
     public async Task EngineRoutes_ShouldRequireAnAuthenticatedApiKey(string method, string path)
@@ -30,16 +30,13 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Runs_ShouldAllowOwnControlsAndHideForeignRunsAndHostQueues()
+    public async Task Runs_ShouldAllowOwnControls_AndShowTheSharedPoolsRunsAndHosts()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await LaneAsync(operatorClient);
         var other = await LaneAsync(operatorClient);
-        var pooled = await PoolLaneAsync(operatorClient);
         using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, TenantScopes));
         var edit = new { name = "Saved search", scope = new { url = $"https://{own.Host}/search?q=fashion" }, schedules = Array.Empty<object>() };
-        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{other.PipelineId}", edit), HttpStatusCode.NotFound);
-        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{pooled.PipelineId}", edit), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", edit), HttpStatusCode.OK);
         var ownRun = await DataAsync(await PostAsync(client, "/api/runs", new { pipelineId = own.PipelineId }));
         var otherRun = await DataAsync(await PostAsync(operatorClient, "/api/runs", new { pipelineId = other.PipelineId }));
@@ -48,17 +45,12 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         await ExpectAsync(client.GetAsync($"/api/runs/{ownRunId}"), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.OK);
-        var hosts = await DataAsync(await client.GetAsync($"/api/hosts?containerId={own.ContainerId}"));
+        var hosts = await DataAsync(await client.GetAsync($"/api/hosts"));
 
-        hosts.EnumerateArray().Select(host => host.GetProperty("hostKey").GetString()).Should().Contain(own.Host).And.NotContain(other.Host);
+        hosts.EnumerateArray().Select(host => host.GetProperty("hostKey").GetString()).Should().Contain(own.Host);
 
-        await ExpectAsync(client.GetAsync($"/api/runs/{otherRunId}"), HttpStatusCode.NotFound);
-        await ExpectAsync(client.GetAsync($"/api/runs?pipelineId={other.PipelineId}"), HttpStatusCode.NotFound);
-        await ExpectAsync(PostAsync(client, "/api/runs", new { pipelineId = other.PipelineId }), HttpStatusCode.NotFound);
-        await ExpectAsync(PostAsync(client, $"/api/runs/{otherRunId}/cancel", new { }), HttpStatusCode.NotFound);
-        await ExpectAsync(PostAsync(client, $"/api/pipelines/{other.PipelineId}/pause", new { paused = true }), HttpStatusCode.NotFound);
-        await ExpectAsync(PostAsync(client, $"/api/pipelines/{pooled.PipelineId}/pause", new { paused = true }), HttpStatusCode.NotFound);
-        await ExpectAsync(client.GetAsync($"/api/hosts?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
+        // One shared pool: a run another lane started is the same pool's run, so a reader sees it too.
+        await ExpectAsync(client.GetAsync($"/api/runs/{otherRunId}"), HttpStatusCode.OK);
         var foreignAfter = await DataAsync(await operatorClient.GetAsync($"/api/runs/{otherRunId}"));
 
         foreignAfter.GetProperty("status").GetString().Should().Be("queued");
@@ -199,7 +191,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task RunAudit_ShouldHideAnExistingRunFromAnotherTenant()
+    public async Task RunAudit_ShouldServeAnExistingRunToAnyReaderOfThePool()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var caller = await LaneAsync(operatorClient);
@@ -209,11 +201,11 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var audit = $"/api/runs/{run.GetProperty("id").GetGuid()}/audit";
 
         await ExpectAsync(operatorClient.GetAsync(audit), HttpStatusCode.OK);
-        await ExpectAsync(tenantClient.GetAsync(audit), HttpStatusCode.NotFound);
+        await ExpectAsync(tenantClient.GetAsync(audit), HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Posts_ShouldRequireTheOwningContainerAndKeepIngestionOperatorOnly()
+    public async Task Posts_ShouldBeReadableByATenantKey_AndKeepIngestionOperatorOnly()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await LaneAsync(operatorClient);
@@ -222,14 +214,12 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var otherPost = await CaptureAsync(operatorClient, other, "Other fixture");
         using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, TenantScopes));
 
-        var posts = await DataAsync(await client.GetAsync($"/api/posts?containerId={own.ContainerId}"));
+        var posts = await DataAsync(await client.GetAsync($"/api/posts"));
 
-        posts.EnumerateArray().Select(post => post.GetProperty("id").GetString()).Should().Equal(ownPost);
+        posts.EnumerateArray().Select(post => post.GetProperty("id").GetString()).Should().Contain([ownPost, otherPost]);
 
-        await ExpectAsync(client.GetAsync($"/api/posts/{ownPost}?containerId={own.ContainerId}"), HttpStatusCode.OK);
-        await ExpectAsync(client.GetAsync($"/api/posts?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
-        await ExpectAsync(client.GetAsync($"/api/posts/{otherPost}?containerId={other.ContainerId}"), HttpStatusCode.NotFound);
-        await ExpectAsync(client.GetAsync($"/api/posts/{otherPost}?containerId={own.ContainerId}"), HttpStatusCode.NotFound);
+        await ExpectAsync(client.GetAsync($"/api/posts/{ownPost}"), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/posts/{otherPost}"), HttpStatusCode.OK);
         await ExpectAsync(PostAsync(client, "/api/posts/captures", new { }), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(client, "/api/posts/observations", new { }), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(client, "/api/post-merges", new { }), HttpStatusCode.Forbidden);
@@ -248,10 +238,6 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var foreignId = otherSubscription.GetProperty("id").GetString();
 
         await ExpectAsync(PostAsync(client, "/api/subscriptions", Subscription(other)), HttpStatusCode.NotFound);
-        await ExpectAsync(PostAsync(client, "/api/subscriptions", new
-        {
-            tenantId = own.TenantId, containerId = other.ContainerId, pipelineId = other.PipelineId, backfill = "none",
-        }), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/subscriptions/{foreignId}"), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/subscriptions/{foreignId}/events"), HttpStatusCode.NotFound);
         await ExpectAsync(client.GetAsync($"/api/subscriptions?tenantId={other.TenantId}"), HttpStatusCode.NotFound);
@@ -267,17 +253,17 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Keys_ShouldRequireEachEngineRouteScopeEvenInsideTheirOwnContainer()
+    public async Task Keys_ShouldRequireEachEngineRouteScope()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await LaneAsync(operatorClient);
         using var reader = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "posts:read"));
 
-        await ExpectAsync(reader.GetAsync($"/api/posts?containerId={own.ContainerId}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/posts"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/runs", new { pipelineId = own.PipelineId }), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, $"/api/pipelines/{own.PipelineId}/pause", new { paused = true }), HttpStatusCode.Forbidden);
-        await ExpectAsync(reader.GetAsync($"/api/hosts?containerId={own.ContainerId}"), HttpStatusCode.Forbidden);
+        await ExpectAsync(reader.GetAsync($"/api/hosts"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/subscriptions", Subscription(own)), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync("/api/subscriptions"), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync($"/api/subscriptions/{Guid.NewGuid()}/events"), HttpStatusCode.Forbidden);
@@ -287,38 +273,21 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     {
         var tenant = await DataAsync(await PostAsync(client, "/api/tenants", new { slug = "access-" + Unique(), name = "Fixture tenant" }));
         var tenantId = tenant.GetProperty("id").GetString()!;
-        var container = await DataAsync(await PostAsync(client, "/api/containers", new { kind = "private", tenantId }));
 
-        return await PipelineAsync(client, tenantId, container.GetProperty("id").GetString()!);
+        return await PipelineAsync(client, tenantId);
     }
 
-    private static async Task<Lane> PoolLaneAsync(HttpClient client)
-    {
-        using var response = await PostAsync(client, "/api/containers", new { kind = "pool" });
-        string container;
-        if (response.IsSuccessStatusCode) container = (await DataWithoutDisposalAsync(response)).GetProperty("id").GetString()!;
-        else
-        {
-            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-            var listed = await DataAsync(await client.GetAsync("/api/containers"));
-            container = listed.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
-        }
-
-        return await PipelineAsync(client, string.Empty, container);
-    }
-
-    private static async Task<Lane> PipelineAsync(HttpClient client, string tenantId, string containerId)
+    private static async Task<Lane> PipelineAsync(HttpClient client, string tenantId)
     {
         var host = "access-" + Unique() + ".example";
         var source = await DataAsync(await PostAsync(client, "/api/sources", new
         {
-            containerId, family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
         }));
         var sourceId = source.GetProperty("id").GetString()!;
-        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { containerId, sourceId }));
+        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { sourceId }));
 
-        return new(tenantId, containerId, sourceId, pipeline.GetProperty("id").GetString()!, host);
+        return new(tenantId, sourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
@@ -333,7 +302,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var url = "https://" + lane.Host + "/event";
         var result = await DataAsync(await PostAsync(client, "/api/posts/captures", new
         {
-            containerId = lane.ContainerId, sourceId = lane.SourceId,
+            sourceId = lane.SourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
@@ -350,7 +319,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     private static object Subscription(Lane lane) => new
-    { tenantId = lane.TenantId, containerId = lane.ContainerId, pipelineId = lane.PipelineId, backfill = "none" };
+    { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfill = "none" };
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
@@ -377,5 +346,5 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-    private sealed record Lane(string TenantId, string ContainerId, string SourceId, string PipelineId, string Host);
+    private sealed record Lane(string TenantId, string SourceId, string PipelineId, string Host);
 }

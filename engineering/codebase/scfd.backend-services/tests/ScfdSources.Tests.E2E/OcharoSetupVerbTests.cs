@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -112,7 +111,7 @@ public sealed class OcharoSetupVerbTests
             .Should().Be(ModelProcessingMode.Manual);
 
         var sourceRows = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(
-            await registry.ListSourcesAsync(pipeline.ContainerId)).Value;
+            await registry.ListSourcesAsync()).Value;
 
         sourceRows.Where(source => source.Family != SourceFamily.Instagram)
             .Should().OnlyContain(source => source.ModelProcessing == ModelProcessingMode.Off);
@@ -237,7 +236,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_gives_another_tenant_its_own_container_and_subscriptions()
+    public async Task Setup_gives_another_tenant_its_own_subscriptions()
     {
         await using var host = await StartAsync();
 
@@ -248,7 +247,6 @@ public sealed class OcharoSetupVerbTests
         var owner = JsonDocument.Parse(ocharo.Output.TrimEnd().Split('\n')[^1]).RootElement;
         var other = JsonDocument.Parse(probe.Output.TrimEnd().Split('\n')[^1]).RootElement;
         other.GetProperty("tenantId").GetGuid().Should().NotBe(owner.GetProperty("tenantId").GetGuid());
-        other.GetProperty("containerId").GetGuid().Should().NotBe(owner.GetProperty("containerId").GetGuid());
         other.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid())
             .Should().NotIntersectWith(owner.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid()));
         (await Run(host.Services, ["setup", "--tenant", "Not A Slug"])).Exit.Should().Be(1);
@@ -442,8 +440,7 @@ public sealed class OcharoSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var container = Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(await registry.ListContainersAsync(tenant.Id)).Value.Single();
-        var groups = Assert.IsType<Result<IReadOnlyList<SourceGroupModel>>.Success>(await registry.ListSourceGroupsAsync(container.Id)).Value;
+        var groups = Assert.IsType<Result<IReadOnlyList<SourceGroupModel>>.Success>(await registry.ListSourceGroupsAsync()).Value;
 
         return [.. ids.Select(id => groups.Single(group => group.Id == id).Name)];
     }
@@ -459,9 +456,7 @@ public sealed class OcharoSetupVerbTests
     {
         var tenants = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value;
         var sources = new List<SourceModel>();
-        foreach (var container in Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(
-            await registry.ListContainersAsync(tenants.Single(item => item.Slug == "ocharo").Id)).Value)
-            sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync(container.Id)).Value);
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync()).Value);
 
         return sources;
     }

@@ -14,7 +14,6 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Providers;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -182,10 +181,9 @@ public sealed class ProcessingRoutesTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).ValueOrThrow();
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = "fashion.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = "fashion.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
@@ -201,7 +199,7 @@ public sealed class ProcessingRoutesTests
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
-            .SaveCaptureAsync(container.Id, source.Id, null, capture, envelope)).ValueOrThrow();
+            .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
         (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { ModelProcessing = ModelProcessingMode.Auto })).ValueOrThrow();
 
         return saved.Post.Id;

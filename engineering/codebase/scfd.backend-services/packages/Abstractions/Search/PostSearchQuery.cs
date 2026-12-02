@@ -6,8 +6,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 /// <summary>Searches current posts inside one container.</summary>
 public sealed record PostSearchQuery : IIndexedPagination
 {
-    /// <summary>Gets the container to search.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the search terms or question for a new search.</summary>
     public string? SearchText { get; init; }

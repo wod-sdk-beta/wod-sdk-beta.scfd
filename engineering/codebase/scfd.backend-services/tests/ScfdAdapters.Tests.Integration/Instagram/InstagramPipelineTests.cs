@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -126,7 +125,7 @@ public sealed class InstagramPipelineTests
         after.Should().OnlyContain(post => post.State == PostState.Live && post.Links.All(link => link.State == LinkState.Live));
         after.Select(post => (post.Id, post.Revision)).Should().BeEquivalentTo(before.Select(post => (post.Id, post.Revision)));
 
-        var health = Value(await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync(fixture.ContainerId));
+        var health = Value(await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync());
 
         health.Should().ContainSingle().Which.PausedUntilUtc.Should().BeAfter(refused.FinishedAtUtc!.Value);
         await using var connection = new NpgsqlConnection(fixture.Database);
@@ -441,14 +440,13 @@ public sealed class InstagramPipelineTests
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,
-        ProviderHandler http, CapturedLogs logs, Guid containerId, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
+        ProviderHandler http, CapturedLogs logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
     {
         public IServiceProvider Services => scope.ServiceProvider;
         public string Database => database;
         public FakeTimeProvider Clock => clock;
         public ProviderHandler Http => http;
         public IEnumerable<string> LogMessages => logs.Messages;
-        public Guid ContainerId => containerId;
         public Guid PipelineId => pipelineId;
         public Guid SubscriptionId => subscriptionId;
         public AsyncServiceScope OpenWorker() => provider.CreateAsyncScope();
@@ -478,19 +476,18 @@ public sealed class InstagramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
-            var container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
             var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
             {
-                ContainerId = container.Id, Family = SourceFamily.Instagram, Handle = "www.instagram.com",
+                Family = SourceFamily.Instagram, Handle = "www.instagram.com",
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
                 AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
             }));
 
-            Value(await registry.ListPipelinesAsync(container.Id)).Should().BeEmpty();
+            Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
-                ContainerId = container.Id, SourceId = source.Id, Name = "Generic publisher",
+                SourceId = source.Id, Name = "Generic publisher",
                 Scope = new() { Url = "https://www.instagram.com/genericpublisher/" },
                 Limits = new() { PageSize = 1, MaxPages = 4 },
             }));
@@ -499,11 +496,11 @@ public sealed class InstagramPipelineTests
 
             var subscription = Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
             {
-                TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
+                TenantId = tenant.Id, PipelineId = pipeline.Id,
             }));
 
             http.Calls.Should().BeEmpty();
-            return new(provider, scope, database, clock, http, logs, container.Id, pipeline.Id, subscription.Id);
+            return new(provider, scope, database, clock, http, logs, pipeline.Id, subscription.Id);
         }
 
         public async Task<RunModel> CaptureAsync()
@@ -532,14 +529,14 @@ public sealed class InstagramPipelineTests
             var registry = Services.GetRequiredService<IRegistrationBroker>();
             var source = Value(await registry.RegisterSourceAsync(new()
             {
-                ContainerId = containerId, Family = SourceFamily.Instagram, Handle = username,
+                Family = SourceFamily.Instagram, Handle = username,
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
                 AiAllowed = false, CheckPolicy = "none",
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()
             {
-                ContainerId = containerId, SourceId = source.Id, Name = username,
+                SourceId = source.Id, Name = username,
                 Scope = new() { Url = $"https://www.instagram.com/{username}/" }, Limits = new() { MaxItems = 1 },
             })).Id;
         }
@@ -558,7 +555,7 @@ public sealed class InstagramPipelineTests
         }
 
         public async Task<IReadOnlyList<PostModel>> PostsAsync() =>
-            Value(await Services.GetRequiredService<IPostBroker>().ListPostsAsync(containerId));
+            Value(await Services.GetRequiredService<IPostBroker>().ListPostsAsync());
 
         public async Task AssertSanitizedAsync()
         {
@@ -566,14 +563,13 @@ public sealed class InstagramPipelineTests
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand("""
                 SELECT concat_ws(' ',request_url,final_url,warnings::text,convert_from(body_inline,'UTF8'))
-                FROM scfd.captures WHERE container_id=@container
+                FROM scfd.captures
                 UNION ALL
                 SELECT concat_ws(' ',a.message,a.operations::text)
-                FROM scfd.step_attempts a JOIN scfd.runs r ON r.id=a.run_id WHERE r.container_id=@container
+                FROM scfd.step_attempts a JOIN scfd.runs r ON r.id=a.run_id
                 UNION ALL
-                SELECT coalesce(message,'') FROM scfd.runs WHERE container_id=@container
+                SELECT coalesce(message,'') FROM scfd.runs
                 """, connection);
-            command.Parameters.AddWithValue("container", containerId);
             await using var reader = await command.ExecuteReaderAsync();
             var persisted = new StringBuilder(JsonSerializer.Serialize(await PostsAsync()));
             while (await reader.ReadAsync())

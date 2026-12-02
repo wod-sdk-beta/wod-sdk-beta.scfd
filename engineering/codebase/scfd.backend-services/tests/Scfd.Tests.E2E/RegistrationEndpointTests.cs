@@ -58,10 +58,9 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var tenant = await TenantAsync(client);
-        var container = await ContainerAsync(client, tenant);
 
         using var response = await PostAsync(client, "/api/sources", $$"""
-            {"containerId":"{{container}}","family":"structured","handle":"https://Voyage.uz/events","coverage":"whole",
+            {"family":"structured","handle":"https://Voyage.uz/events","coverage":"whole",
              "completeness":"complete","posture":"ownFetch","robotsPolicy":"ignore",
              "capabilityPolicy": { "steps": { "detail": { "lane": "detail", "maxUsdPerMonth": 3 } } } }
             """);
@@ -92,40 +91,47 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task TenantKey_ShouldDeclareAndReadOnlyInItsOwnContainers_WhenOtherTenantsAndThePoolExist()
+    public async Task TenantKey_ShouldReadPipelinesButNotDeclareThem_EvenWithPipelinesManage()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(operatorClient);
-        var other = await TenantAsync(operatorClient);
-        var ownContainer = await ContainerAsync(operatorClient, own);
-        var otherContainer = await ContainerAsync(operatorClient, other);
-        var pool = await PoolAsync(operatorClient);
-        var ownSource = await SourceAsync(operatorClient, ownContainer);
-        var otherSource = await SourceAsync(operatorClient, otherContainer);
-        var poolSource = await SourceAsync(operatorClient, pool);
-        using var client = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:manage", "pipelines:read"));
+        var source = await SourceAsync(operatorClient);
+        using var manager = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:manage", "pipelines:read"));
+        using var readOnly = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:read"));
 
-        using var declared = await PostAsync(client, "/api/pipelines", Pipeline(ownContainer, ownSource));
-        using var foreign = await PostAsync(client, "/api/pipelines", Pipeline(otherContainer, otherSource));
-        using var pooled = await PostAsync(client, "/api/pipelines", Pipeline(pool, poolSource));
-        using var foreignList = await client.GetAsync($"/api/pipelines?containerId={otherContainer}");
-        using var containers = await client.GetAsync("/api/containers");
+        using var declared = await PostAsync(operatorClient, "/api/pipelines", Pipeline(source));
+        using var managerRefused = await PostAsync(manager, "/api/pipelines", Pipeline(source));
+        using var readOnlyRefused = await PostAsync(readOnly, "/api/pipelines", Pipeline(source));
 
         declared.StatusCode.Should().Be(HttpStatusCode.Created);
+        managerRefused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        readOnlyRefused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var pipeline = await DataAsync(declared);
+        var id = pipeline.GetProperty("id").GetString();
 
         pipeline.GetProperty("state").GetString().Should().Be("active");
         pipeline.GetProperty("schedules")[0].GetProperty("every").GetString().Should().Be("PT1H");
-        foreign.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        pooled.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        foreignList.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await DataAsync(containers)).EnumerateArray().Select(container => container.GetProperty("id").GetString())
-            .Should().Contain([ownContainer, pool]).And.NotContain(otherContainer);
 
-        using var read = await client.GetAsync($"/api/pipelines/{pipeline.GetProperty("id").GetString()}");
+        using var read = await manager.GetAsync($"/api/pipelines/{id}");
+        using var list = await manager.GetAsync("/api/pipelines");
 
         read.StatusCode.Should().Be(HttpStatusCode.OK);
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PipelineDeclaration_ShouldBeForbidden_ForATenantKeyHoldingEveryScope()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var tenant = await TenantAsync(operatorClient);
+        var source = await SourceAsync(operatorClient);
+        using var everything = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read",
+            "pipelines:run", "posts:read", "subscriptions:manage"));
+
+        using var declared = await PostAsync(everything, "/api/pipelines", Pipeline(source));
+
+        declared.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -138,11 +144,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var secret = key.GetProperty("secret").GetString()!;
         var keyId = key.GetProperty("key").GetProperty("id").GetString();
         using var client = fixture.CreateClient(secret);
-        var container = await ContainerAsync(operatorClient, tenant);
 
-        using var before = await client.GetAsync($"/api/pipelines?containerId={container}");
+        using var before = await client.GetAsync($"/api/pipelines");
         using var revoke = await operatorClient.DeleteAsync($"/api/tenants/{tenant}/api-keys/{keyId}");
-        using var after = await client.GetAsync($"/api/pipelines?containerId={container}");
+        using var after = await client.GetAsync($"/api/pipelines");
 
         before.StatusCode.Should().Be(HttpStatusCode.OK);
         revoke.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -153,20 +158,16 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
     [Fact]
-    public async Task Capabilities_ShouldUseTheInstalledAdapter_AndHideForeignSources()
+    public async Task Capabilities_ShouldUseTheInstalledAdapter()
     {
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(admin);
         var other = await TenantAsync(admin);
-        var ownContainer = await ContainerAsync(admin, own);
-        var otherContainer = await ContainerAsync(admin, other);
-        var source = await SourceAsync(admin, ownContainer);
-        var foreign = await SourceAsync(admin, otherContainer);
-        using var reader = fixture.CreateClient(await KeyAsync(admin, own, "pipelines:read"));
+        var source = await SourceAsync(admin);
+                using var reader = fixture.CreateClient(await KeyAsync(admin, own, "pipelines:read"));
         using var anonymous = fixture.CreateClient();
 
         (await anonymous.GetAsync($"/api/sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await reader.GetAsync($"/api/sources/{foreign}/capabilities")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         using var response = await reader.GetAsync($"/api/sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
@@ -184,9 +185,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         // The host registers a reader for every source family it ships (Instagram included, disabled); no reader covers YouTube.
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var container = await ContainerAsync(admin, await TenantAsync(admin));
         using var registered = await PostAsync(admin, "/api/sources", $$"""
-            {"containerId":"{{container}}","family":"youtube","handle":"youtube.com","coverage":"filtered",
+            {"family":"youtube","handle":"youtube.com","coverage":"filtered",
              "completeness":"window","posture":"official"}
             """);
         var source = (await DataAsync(registered)).GetProperty("id").GetString();
@@ -197,8 +197,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("unavailable");
     }
 
-    private static string Pipeline(string container, string source) => $$"""
-        {"containerId":"{{container}}","sourceId":"{{source}}",
+    private static string Pipeline(string source) => $$"""
+        {"sourceId":"{{source}}",
          "schedules":[{"kind":"postPreviewCapture","mode":"interval","every":"PT1H"}]}
         """;
 
@@ -220,30 +220,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
-    private static async Task<string> ContainerAsync(HttpClient client, string tenant)
-    {
-        using var response = await PostAsync(client, "/api/containers", $$"""{"kind":"private","tenantId":"{{tenant}}"}""");
-
-        return (await DataAsync(response)).GetProperty("id").GetString()!;
-    }
-
-    private static async Task<string> PoolAsync(HttpClient client)
-    {
-        using var created = await PostAsync(client, "/api/containers", """{"kind":"pool"}""");
-
-        if (created.IsSuccessStatusCode)
-            return (await DataAsync(created)).GetProperty("id").GetString()!;
-
-        using var listed = await client.GetAsync("/api/containers");
-
-        return (await DataAsync(listed)).EnumerateArray()
-            .Single(container => container.GetProperty("kind").GetString() == "pool").GetProperty("id").GetString()!;
-    }
-
-    private static async Task<string> SourceAsync(HttpClient client, string container)
+    private static async Task<string> SourceAsync(HttpClient client)
     {
         using var response = await PostAsync(client, "/api/sources", $$"""
-            {"containerId":"{{container}}","family":"site","handle":"site-{{Unique()}}.example","coverage":"whole",
+            {"family":"site","handle":"site-{{Unique()}}.example","coverage":"whole",
              "completeness":"complete","posture":"ownFetch"}
             """);
 

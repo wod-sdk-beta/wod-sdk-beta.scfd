@@ -123,7 +123,7 @@ internal sealed class SubjectBroker(
             return Result<SubjectMergeModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
         if (from.SubjectType != into.SubjectType)
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("Only subjects of one type merge."));
-        if (await SubjectStore.KeptApartAsync(connection, transaction, from.ContainerId, from.Id, into.Id, cancellationToken))
+        if (await SubjectStore.KeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Conflict("The subjects are kept apart."));
 
         var now = time.GetUtcNow();
@@ -172,14 +172,14 @@ internal sealed class SubjectBroker(
             """, cancellationToken, ("from", from.Id), ("into", into.Id));
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
-            INSERT INTO scfd.subject_keep_apart(container_id,left_subject_id,right_subject_id,created_at)
-            SELECT @container,LEAST(@into,other),GREATEST(@into,other),@now FROM (
+            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
+            SELECT LEAST(@into,other),GREATEST(@into,other),@now FROM (
                 SELECT CASE WHEN left_subject_id=@from THEN right_subject_id ELSE left_subject_id END AS other FROM scfd.subject_keep_apart
-                WHERE container_id=@container AND (left_subject_id=@from OR right_subject_id=@from)) pairs
+                WHERE (left_subject_id=@from OR right_subject_id=@from)) pairs
             WHERE other<>@into ON CONFLICT DO NOTHING;
-            DELETE FROM scfd.subject_keep_apart WHERE container_id=@container AND (left_subject_id=@from OR right_subject_id=@from);
-            UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE container_id=@container AND merged_into=@from
-            """, cancellationToken, ("from", from.Id), ("into", into.Id), ("container", from.ContainerId), ("now", now));
+            DELETE FROM scfd.subject_keep_apart WHERE (left_subject_id=@from OR right_subject_id=@from);
+            UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
+            """, cancellationToken, ("from", from.Id), ("into", into.Id), ("now", now));
 
         into.AddAlias(from.Name);
         foreach (var alias in from.Aliases)
@@ -219,9 +219,9 @@ internal sealed class SubjectBroker(
 
         var now = time.GetUtcNow();
         int created = await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subject_keep_apart(container_id,left_subject_id,right_subject_id,created_at)
-            VALUES(@container,LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
-            """, cancellationToken, ("container", left.ContainerId), ("left", leftId), ("right", rightId), ("now", now));
+            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
+            VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
+            """, cancellationToken, ("left", leftId), ("right", rightId), ("now", now));
         var low = (Guid)(await PostSql.ScalarAsync(connection, transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
             cancellationToken, ("left", leftId), ("right", rightId)))!;
         if (created > 0)
@@ -301,7 +301,7 @@ internal sealed class SubjectBroker(
             if (await SubjectStore.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } found)
                 continue;
 
-            await SubjectStore.LockAsync(connection, transaction, found.ContainerId, ct);
+            await SubjectStore.LockAsync(connection, transaction, ct);
             if (await SubjectStore.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } subject)
                 continue;
 
@@ -336,7 +336,7 @@ internal sealed class SubjectBroker(
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
 
-        await SubjectStore.LockAsync(connection, transaction, post.ContainerId, ct);
+        await SubjectStore.LockAsync(connection, transaction, ct);
         var answers = await SubjectStore.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
 
         if (answers.Count == 0)
@@ -361,10 +361,8 @@ internal sealed class SubjectBroker(
 
         if (left is null || right is null)
             return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.NotFound("Both subjects must exist."));
-        if (left.ContainerId != right.ContainerId)
-            return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.Validation("Both subjects must belong to one container."));
 
-        await SubjectStore.LockAsync(connection, transaction, left.ContainerId, ct);
+        await SubjectStore.LockAsync(connection, transaction, ct);
         left = (await SubjectStore.ReadSubjectAsync(connection, transaction, leftId, ct))!;
         right = (await SubjectStore.ReadSubjectAsync(connection, transaction, rightId, ct))!;
 
@@ -400,7 +398,7 @@ internal sealed class SubjectBroker(
 
     private static SubjectModel Model(SubjectRow subject) => new()
     {
-        Id = subject.Id, ContainerId = subject.ContainerId, SubjectType = subject.SubjectType, Name = subject.Name, NameKey = subject.NameKey,
+        Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, NameKey = subject.NameKey,
         Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Facts = Element(subject.Facts)!.Value, Status = subject.Status,
         Cadence = subject.Cadence, CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt,
         LastSeenAtUtc = subject.LastSeenAt, MergedInto = subject.MergedInto,

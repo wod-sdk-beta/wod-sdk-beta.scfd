@@ -35,7 +35,7 @@ public sealed class PostExtractionTests
         await using var host = await StartAsync(Want("event", "style-fashion"));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "fashion-events",
+            TenantId = host.TenantId, Name = "fashion-events",
             Schema = PostEnvelopeConstants.EventSchema,
             Selector = new SubscriptionSelector { SubjectTypes = ["event"], Topics = ["textile"] },
         }));
@@ -50,7 +50,7 @@ public sealed class PostExtractionTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Base.Kind.Should().Be(PostKind.Event);
         (await host.ScalarAsync<long>("""
@@ -109,7 +109,7 @@ public sealed class PostExtractionTests
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0);
         (await Extraction(host).ProcessDueAsync()).Should().Be(0);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Revision.Should().Be(3, "the tags raised one revision; the answer's kind and estimated dates the next");
         post.Base.EventKind.Should().Be("runway");

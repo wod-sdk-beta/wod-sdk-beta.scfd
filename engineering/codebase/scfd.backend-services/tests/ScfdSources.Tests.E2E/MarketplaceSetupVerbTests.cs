@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -37,7 +36,7 @@ public sealed class MarketplaceSetupVerbTests
         result.GetProperty("consumerKey").ValueKind.Should().Be(JsonValueKind.Null, "setup issues no key unless asked");
         again.Exit.Should().Be(0, again.Error);
         var repeated = Last(again.Output);
-        foreach (string id in new[] { "tenantId", "containerId" })
+        foreach (string id in new[] { "tenantId" })
             repeated.GetProperty(id).GetGuid().Should().Be(result.GetProperty(id).GetGuid());
         searches.Take(3).Select(item => item.GetProperty("sourceId").GetGuid()).Distinct().Should().ContainSingle("OLX searches share one source");
         searches.Select(item => item.GetProperty("sourceId").GetGuid()).Distinct().Should().HaveCount(5);
@@ -189,8 +188,7 @@ public sealed class MarketplaceSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
-        var container = Assert.IsType<Result<IReadOnlyList<ContainerModel>>.Success>(await registry.ListContainersAsync(tenant.Id)).Value.Single();
-        var sources = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync(container.Id)).Value;
+        var sources = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync()).Value;
 
         return ([.. sources.Where(source => source.Family != SourceFamily.Manual).Select(source => source.ModelProcessing)],
             [.. sources.Where(source => source.Family == SourceFamily.Manual).Select(source => source.ModelProcessing)]);

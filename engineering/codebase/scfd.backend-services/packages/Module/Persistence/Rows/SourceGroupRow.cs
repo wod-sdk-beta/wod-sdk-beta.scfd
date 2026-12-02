@@ -7,7 +7,6 @@ internal sealed class SourceGroupRow
 
     public required Guid Id { get; set; }
 
-    public required Guid ContainerId { get; set; }
 
     public required string Name { get; set; }
 

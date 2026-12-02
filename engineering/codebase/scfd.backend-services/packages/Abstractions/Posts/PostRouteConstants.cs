@@ -10,7 +10,7 @@ public static class PostRouteConstants
     /// <summary>Holds the merge collection route.</summary>
     public const string Merges = "api/post-merges";
 
-    /// <summary>Builds the read route for a post in its container.</summary>
-    public static string ById(Guid containerId, Guid postId) =>
-        $"{Posts}/{postId:D}?{RegistrationRouteConstants.ContainerIdParameter}={containerId:D}";
+    /// <summary>Builds the read route for a post.</summary>
+    public static string ById(Guid postId) =>
+        $"{Posts}/{postId:D}";
 }

@@ -37,9 +37,9 @@ public sealed class PipelineStageBacklogTests
 
         var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>().GetSummaryAsync(source.Id));
 
-        summary.Sections.Single().Stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
+        summary.Sections.Single(section => section.PipelineId == registration.PipelineId).Stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
             .Match<SourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        summary.Attention.Should().ContainSingle(item => item.Kind == SourceAttentionKind.Backlog).Which.Count.Should().Be(5);
+        summary.Attention.Should().ContainSingle(item => item.Kind == SourceAttentionKind.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
     private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool Parked)[] rows)
@@ -47,13 +47,13 @@ public sealed class PipelineStageBacklogTests
         foreach (var (state, parked) in rows)
             await host.ExecuteAsync("""
                 WITH saved AS (
-                    INSERT INTO scfd.discoveries(id,container_id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
-                    VALUES (gen_random_uuid(),@container,@source,@key,'https://mstar.uz/events/'||@key,now(),now(),@state,
+                    INSERT INTO scfd.discoveries(id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                    VALUES (gen_random_uuid(),@source,@key,'https://mstar.uz/events/'||@key,now(),now(),@state,
                         CASE WHEN @parked THEN 'infinity'::timestamptz ELSE now() END)
                     RETURNING id)
-                INSERT INTO scfd.discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
-                SELECT @container,@pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
-                """, ("container", pipeline.ContainerId), ("source", pipeline.SourceId), ("pipeline", pipeline.Id),
+                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
+                SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
+                """, ("source", pipeline.SourceId), ("pipeline", pipeline.Id),
                 ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", parked));
     }
 }

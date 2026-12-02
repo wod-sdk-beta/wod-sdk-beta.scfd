@@ -19,10 +19,10 @@ public sealed class AvailableSourcesController(ISender sender, CallerResolver ca
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllSources([FromQuery] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> GetAllSources([FromQuery] CancellationToken ct)
     {
         var caller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new GetAllSearchSourcesQuery(containerId, caller), ct);
+        var result = await sender.SendAsync(new GetAllSearchSourcesQuery(caller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchSources>.Ok(success.Data)),

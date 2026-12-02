@@ -5,4 +5,4 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
-internal sealed record ListSourcesQuery(Guid ContainerId, Caller? Caller) : IQuery<AppResult<IReadOnlyList<SourceModel>>>;
+internal sealed record ListSourcesQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<SourceModel>>>;

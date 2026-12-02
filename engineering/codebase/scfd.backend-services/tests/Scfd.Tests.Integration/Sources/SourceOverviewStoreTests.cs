@@ -23,34 +23,34 @@ public sealed class SourceOverviewStoreTests
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
-        var group = SourceHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = host.ContainerId, Name = "Afisha" }));
+        var group = SourceHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
         SourceHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { Name = "Afisha.uz", GroupId = group.Id }));
         var fashion = await FashionAsync(host, source);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var theatre = SourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = host.ContainerId, SourceId = source, Name = "Afisha · Theatre", Scope = new PipelineScope { Url = $"https://{Handle}/ru/theatre" },
+            SourceId = source, Name = "Afisha · Theatre", Scope = new PipelineScope { Url = $"https://{Handle}/ru/theatre" },
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromDays(1) }],
         }));
 
         // Day one: a capture run that stopped at its page limit captures two posts.
         var capture = await RunAsync(host, fashion.Id, "capture", "partial", "page_limit", 4, 23, DayOne, DayOne.AddMinutes(5));
         host.Clock.Advance(TimeSpan.FromMinutes(3));
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, capture, host.Capture(Handle, "concert", "A concert"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, capture, host.Capture(Handle, "concert", "A concert"),
             SourceHost.Envelope("Concert", "A concert")));
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, capture, host.Capture(Handle, "expo", "An expo"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, capture, host.Capture(Handle, "expo", "An expo"),
             SourceHost.Envelope("Expo", "An expo")));
 
         // Day two: a post with no run, a check run refused by a challenge, a subscriber, the operator's pace and a paused lane.
         host.Clock.Advance(new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero) - host.Clock.GetUtcNow());
         var now = host.Clock.GetUtcNow();
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "lecture", "A lecture"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "lecture", "A lecture"),
             SourceHost.Envelope("Lecture", "A lecture")));
         var check = await RunAsync(host, theatre.Id, "check", "partial", "source_outcome", 0, 0, now.AddMinutes(-50), now.AddMinutes(-49),
             "challenge", "captcha wall");
         SourceHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = fashion.Id, Backfill = BackfillMode.None,
+            TenantId = host.TenantId, PipelineId = fashion.Id, Backfill = BackfillMode.None,
         }));
         var due = now.AddHours(2);
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline", ("due", due), ("pipeline", fashion.Id));
@@ -61,7 +61,7 @@ public sealed class SourceOverviewStoreTests
             VALUES(@host,'default',3,'captcha',@until)
             """, ("host", Handle), ("until", now.AddMinutes(30)));
 
-        var overview = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
+        var overview = SourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         overview.Should().Match<SourceOverviewModel>(value => value.SourceId == source && value.Name == "Afisha.uz" && value.Family == SourceFamily.Site
             && value.Handle == Handle && value.GroupId == group.Id && value.State == SourceCollectionState.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
@@ -101,16 +101,16 @@ public sealed class SourceOverviewStoreTests
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.Healthy);
+        SourceHost.Value(await host.Overview.ListOverviewAsync())[0].State.Should().Be(SourceCollectionState.Healthy);
 
         await RunAsync(host, theatre.Id, "check", "queued", null, 0, 0, now, null);
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.Collecting);
+        SourceHost.Value(await host.Overview.ListOverviewAsync())[0].State.Should().Be(SourceCollectionState.Collecting);
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=@until WHERE host_key=@host",
             ("until", now.AddMinutes(30)), ("host", Handle));
 
-        SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId))[0].State.Should().Be(SourceCollectionState.NeedsAttention);
+        SourceHost.Value(await host.Overview.ListOverviewAsync())[0].State.Should().Be(SourceCollectionState.NeedsAttention);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class SourceOverviewStoreTests
         var cancelled = await RunAsync(host, fashion.Id, "capture", "cancelled", "cancelled", 0, 0, DayOne.AddHours(2),
             DayOne.AddHours(2).AddMinutes(1));
 
-        var overview = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
+        var overview = SourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
@@ -144,14 +144,14 @@ public sealed class SourceOverviewStoreTests
         await RunAsync(host, fashion.Id, "post_preview_capture", "completed", "exhausted", 0, 40, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
         await RunAsync(host, fashion.Id, "post_content_processing", "completed", "exhausted", 0, 0, DayOne.AddHours(2), DayOne.AddHours(2).AddMinutes(1));
 
-        var paged = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Should().ContainSingle().Subject;
+        var paged = SourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         paged.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == capture && last.Kind == WorkKind.Capture);
         paged.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(paged.LastPostFollowUpCapture, "pagination and processing capture no post details");
 
         var postFollowUpCapture = await RunAsync(host, fashion.Id, "post_follow_up_capture", "completed", "no_items", 0, 0, DayOne.AddHours(3),
             DayOne.AddHours(3).AddMinutes(1));
-        var collected = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
+        var collected = SourceHost.Value(await host.Overview.ListOverviewAsync()).Single();
 
         collected.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
@@ -162,7 +162,7 @@ public sealed class SourceOverviewStoreTests
         collected.State.Should().Be(SourceCollectionState.Healthy);
 
         await RunAsync(host, fashion.Id, "post_preview_capture", "failed", "source_outcome", 0, 0, DayOne.AddHours(4), DayOne.AddHours(4).AddMinutes(1));
-        var failed = SourceHost.Value(await host.Overview.ListOverviewAsync(host.ContainerId)).Single();
+        var failed = SourceHost.Value(await host.Overview.ListOverviewAsync()).Single();
 
         failed.LastPostFollowUpCapture.Should().BeEquivalentTo(collected.LastPostFollowUpCapture);
         failed.State.Should().Be(SourceCollectionState.NeedsAttention, "the state still weighs the newest collection or processing run");
@@ -175,9 +175,9 @@ public sealed class SourceOverviewStoreTests
         var source = await RegisterAsync(host);
         var images = Enumerable.Range(1, SourceConstants.MaxPostImages + 4)
             .Select(index => new PostMedia { Kind = MediaKind.Image, Url = $"https://{Handle}/photo-{index}.jpg" }).ToArray();
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "listing", "A listing"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "listing", "A listing"),
             SourceHost.Envelope("Listing", "A listing") with { Kind = PostKind.Listing, Media = images }));
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "event", "An event"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "event", "An event"),
             SourceHost.Envelope("Event", "An event") with { Media = images }));
 
         var posts = SourceHost.Value(await host.Overview.ListSourcePostsAsync(source));
@@ -194,7 +194,7 @@ public sealed class SourceOverviewStoreTests
         var capture = host.Capture(Handle, "listing", "A listing");
         var image = new PostMedia { Kind = MediaKind.Image, Url = $"https://{Handle}/photo.jpg" };
         var listing = SourceHost.Envelope("Listing", "A listing") with { Kind = PostKind.Listing, Media = [image] };
-        var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, capture, listing));
+        var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, listing));
         var query = new SourcePostQuery { PostId = created.Post.Id, Limit = 1 };
         await host.ExecuteAsync("""
             INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,outcome)
@@ -207,7 +207,7 @@ public sealed class SourceOverviewStoreTests
             Media = [],
             Flags = ["source_warning:photos_not_extracted", "source_warning:phone_reveal_required"],
         };
-        var unchanged = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+        var unchanged = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null,
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, warnings));
         var flagged = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, query)).Items.Single();
 
@@ -220,7 +220,7 @@ public sealed class SourceOverviewStoreTests
         });
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null,
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, listing));
         var reviewed = SourceHost.Value(await host.Overview.QuerySourcePostsAsync(source, query)).Items.Single();
 
@@ -235,7 +235,7 @@ public sealed class SourceOverviewStoreTests
         var source = await RegisterAsync(host);
         var fashion = await FashionAsync(host, source);
         var run = await RunAsync(host, fashion.Id, "capture", "completed", "exhausted", 1, 1, DayOne, DayOne.AddMinutes(1));
-        var concert = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, run, host.Capture(Handle, "concert", "A concert"),
+        var concert = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, run, host.Capture(Handle, "concert", "A concert"),
             SourceHost.Envelope("Concert", "A concert") with
             {
                 Dates = [new PostDate { Role = DateRole.End, Value = "2026-11-21", Precision = DatePrecision.Day },
@@ -252,10 +252,10 @@ public sealed class SourceOverviewStoreTests
                     new PostMedia { Kind = MediaKind.Image, Url = $"https://{Handle}/poster.jpg", FileRef = "files://stored/poster" }],
             }));
         host.Clock.Advance(TimeSpan.FromDays(1));
-        var lecture = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "lecture", "A lecture"),
+        var lecture = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "lecture", "A lecture"),
             SourceHost.Envelope("Lecture", "A lecture")));
         var elsewhere = await RegisterAsync(host, "voyage.uz");
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, elsewhere, null, host.Capture("voyage.uz", "trip", "A trip"),
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(elsewhere, null, host.Capture("voyage.uz", "trip", "A trip"),
             SourceHost.Envelope("Trip", "A trip")));
 
         var posts = SourceHost.Value(await host.Overview.ListSourcePostsAsync(source));
@@ -300,7 +300,7 @@ public sealed class SourceOverviewStoreTests
                     Precision = start.Length == 7 ? DatePrecision.Month : DatePrecision.Day });
             if (end is not null && !inlineRange)
                 dates.Add(new() { Role = DateRole.End, Value = end, Precision = DatePrecision.Day });
-            SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(handle, name, name),
+            SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(handle, name, name),
                 SourceHost.Envelope(name, name) with
                 {
                     PostedAt = new() { Value = posted, Precision = DatePrecision.Day },
@@ -314,9 +314,9 @@ public sealed class SourceOverviewStoreTests
             {
                 ExternalKey = host.Capture(handle, name, name).ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404,
             };
-            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, missing));
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(source, missing));
             host.Clock.Advance(TimeSpan.FromHours(6));
-            SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, missing));
+            SourceHost.Value(await host.Posts.ObserveLinkAsync(source, missing));
             host.Clock.Advance(TimeSpan.FromMinutes(1));
         }
 
@@ -362,7 +362,7 @@ public sealed class SourceOverviewStoreTests
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
         var capture = host.Capture(Handle, "concert", "A concert");
-        var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, capture, SourceHost.Envelope("Concert", "A concert")));
+        var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, SourceHost.Envelope("Concert", "A concert")));
         var post = created.Post.Id;
 
         (await Revisions(host, post)).Should().ContainSingle().Which.Should().BeEquivalentTo(new PostRevisionModel
@@ -371,7 +371,7 @@ public sealed class SourceOverviewStoreTests
         });
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null,
+        SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null,
             capture with { ContentProjection = "A concert, moved", CapturedAtUtc = host.Clock.GetUtcNow() },
             SourceHost.Envelope("Concert moved", "A concert") with
             {
@@ -384,16 +384,16 @@ public sealed class SourceOverviewStoreTests
         changed[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 2, At = DayOne.AddHours(1), Changed = ["dates", "title"] });
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        SourceHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, source, new LinkObservation
+        SourceHost.Value(await host.Posts.ObserveLinkAsync(source, new LinkObservation
         {
             ExternalKey = "concert", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410,
         })).State.Should().Be(PostState.Gone);
         (await Revisions(host, post))[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 3, At = DayOne.AddHours(2), Changed = [] },
             "a state change raises the revision with no base field changed");
 
-        var other = SourceHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, source, null, host.Capture(Handle, "other", "Another"),
+        var other = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "other", "Another"),
             SourceHost.Envelope("Other", "Another"))).Post.Id;
-        SourceHost.Value(await host.Posts.MergeAsync(host.ContainerId, other, post));
+        SourceHost.Value(await host.Posts.MergeAsync(other, post));
 
         (await Revisions(host, post)).Select(revision => revision.Revision).Should().Equal(4, 3, 2, 1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_revisions WHERE post_id=@post", ("post", post))).Should().Be(4);
@@ -404,19 +404,19 @@ public sealed class SourceOverviewStoreTests
     }
 
     private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(SourceHost host, Guid post) =>
-        SourceHost.Value(await host.Overview.ListPostRevisionsAsync(host.ContainerId, post));
+        SourceHost.Value(await host.Overview.ListPostRevisionsAsync(post));
 
     private static async Task<Guid> RegisterAsync(SourceHost host, string handle = Handle) =>
         SourceHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = host.ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).Id;
 
     private static async Task<PipelineModel> FashionAsync(SourceHost host, Guid source) =>
         SourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = host.ContainerId, SourceId = source, Name = "Afisha · Ocharo", Scope = new PipelineScope { Url = $"https://{Handle}/ru/fashion" },
+            SourceId = source, Name = "Afisha · Ocharo", Scope = new PipelineScope { Url = $"https://{Handle}/ru/fashion" },
             Limits = new PipelineLimits { MaxPages = 5 },
             Schedules =
             [
@@ -431,9 +431,9 @@ public sealed class SourceOverviewStoreTests
     {
         var id = Guid.CreateVersion7(queuedAt);
         await host.ExecuteAsync("""
-            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,status,completion_reason,captured,discovered,
+            INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,status,completion_reason,captured,discovered,
                 fetch_outcome,message,queued_at,started_at,finished_at)
-            SELECT @id,container_id,id,@kind,'manual',@queued,@status,NULLIF(@reason,''),@captured,@discovered,NULLIF(@outcome,''),NULLIF(@message,''),
+            SELECT @id,id,@kind,'manual',@queued,@status,NULLIF(@reason,''),@captured,@discovered,NULLIF(@outcome,''),NULLIF(@message,''),
                 @queued,@queued,CASE WHEN @finished THEN @finishedAt END
             FROM scfd.pipelines WHERE id=@pipeline
             """, ("id", id), ("kind", kind), ("queued", queuedAt), ("status", status), ("reason", reason ?? ""), ("captured", captured),

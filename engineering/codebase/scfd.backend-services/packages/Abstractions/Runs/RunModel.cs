@@ -8,8 +8,6 @@ public sealed record RunModel
 {
     /// <summary>Gets the run identifier.</summary>
     public required Guid Id { get; init; }
-    /// <summary>Gets the container the run writes.</summary>
-    public required Guid ContainerId { get; init; }
     /// <summary>Gets the pipeline the run executes.</summary>
     public required Guid PipelineId { get; init; }
     /// <summary>Gets the requested work.</summary>

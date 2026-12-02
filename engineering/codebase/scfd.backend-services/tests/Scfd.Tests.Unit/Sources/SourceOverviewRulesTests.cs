@@ -214,7 +214,7 @@ public sealed class SourceOverviewRulesTests
 
     private static PipelineModel Pipeline(PipelineState state, params ScheduleModel[] schedules) => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), SourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
+        Id = Guid.NewGuid(), SourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
         Scope = new PipelineScope(), State = state, Pinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
     };

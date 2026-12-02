@@ -11,7 +11,6 @@ using WoW.Two.Sdk.Beta.Be.Ai.Providers;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -44,7 +43,6 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     internal IPostTagsBroker Tags => scope.ServiceProvider.GetRequiredService<IPostTagsBroker>();
     internal IServiceProvider Scoped => scope.ServiceProvider;
-    internal Guid ContainerId { get; private set; }
     internal Guid TenantId { get; private set; }
     internal Guid SourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
@@ -83,11 +81,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
 
         var host = new TagsHost(provider, provider.CreateAsyncScope(), connectionString, clock, caller);
         host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.ContainerId = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
         host.SourceId = await host.SourceAsync("mstar.uz");
         host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = host.ContainerId, SourceId = host.SourceId,
+            SourceId = host.SourceId,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
         if (ai && register)
@@ -99,7 +96,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> SourceAsync(string handle) =>
         PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
@@ -128,7 +125,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             HttpStatus = 200, ContentType = "text/html",
         };
 
-        return PostHost.Value(await Posts.SaveCaptureAsync(ContainerId, sourceId ?? SourceId, null, capture,
+        return PostHost.Value(await Posts.SaveCaptureAsync(sourceId ?? SourceId, null, capture,
             envelope ?? PostStoreTests.Envelope(title, text)));
     }
 

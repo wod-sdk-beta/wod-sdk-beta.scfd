@@ -5,7 +5,6 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -16,138 +15,45 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>A tenant key against the pool's non-shareable sources on every route family, and against scope ports.</summary>
+/// <summary>A tenant key against the one pool's sources on every route family, and against scope ports.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
 {
     [Fact]
-    public async Task TenantKey_ShouldFindANonShareablePoolSourceMissing_OnEveryRoute()
+    public async Task TenantKey_ShouldReadEverySourceOfThePool_WhenItHoldsTheScope_AndBeRefusedWithoutIt()
     {
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
-        var pool = await PoolAsync(registry);
-        var hidden = await SourceAsync(registry, pool.Id, poolShareable: false);
-        var shared = await SourceAsync(registry, pool.Id);
-        var hiddenPipeline = await PipelineAsync(registry, hidden);
-        var sharedPipeline = await PipelineAsync(registry, shared);
-        var hiddenOnly = await CaptureAsync(posts, hidden);
-        var origin = $"urn:tenant-access:{Guid.NewGuid():N}";
-        var merged = await CaptureAsync(posts, shared, origin);
-
-        (await CaptureAsync(posts, hidden, origin)).Should().Be(merged);
-
+        var first = await SourceAsync(registry, poolShareable: false);
+        var second = await SourceAsync(registry);
+        var firstPipeline = await PipelineAsync(registry, first);
+        var secondPipeline = await PipelineAsync(registry, second);
+        var firstPost = await CaptureAsync(posts, first);
         var tenant = await TenantAsync(registry);
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var reader = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "pipelines:read", "posts:read"));
+        using var blind = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "pipelines:read"));
 
-        await ExpectAsync(reader.GetAsync($"/api/sources/{hidden.Id}"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{hidden.Id}/capabilities"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{hidden.Id}/summary"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{hidden.Id}/posts"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.PostAsJsonAsync($"/api/sources/{hidden.Id}/posts/query", new { }), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{hidden.Id}/runs"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/pipelines/{hiddenPipeline.Id}"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/pipelines/{hiddenPipeline.Id}/stages"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={hiddenPipeline.Id}"), HttpStatusCode.NotFound);
-        await ExpectAsync(reader.GetAsync($"/api/posts/{hiddenOnly}?containerId={pool.Id}"), HttpStatusCode.NotFound);
+        foreach (var source in new[] { first, second })
+        {
+            await ExpectAsync(reader.GetAsync($"/api/sources/{source.Id}"), HttpStatusCode.OK);
+            await ExpectAsync(reader.GetAsync($"/api/sources/{source.Id}/capabilities"), HttpStatusCode.OK);
+            await ExpectAsync(reader.GetAsync($"/api/sources/{source.Id}/posts"), HttpStatusCode.OK);
+            await ExpectAsync(reader.PostAsJsonAsync($"/api/sources/{source.Id}/posts/query", new { }), HttpStatusCode.OK);
+            await ExpectAsync(reader.GetAsync($"/api/sources/{source.Id}/runs"), HttpStatusCode.OK);
+        }
 
-        await ExpectAsync(reader.GetAsync($"/api/sources/{shared.Id}"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{shared.Id}/capabilities"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{shared.Id}/posts"), HttpStatusCode.OK);
-        await ExpectAsync(reader.PostAsJsonAsync($"/api/sources/{shared.Id}/posts/query", new { }), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{shared.Id}/runs"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/pipelines/{sharedPipeline.Id}"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={sharedPipeline.Id}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/pipelines/{firstPipeline.Id}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={secondPipeline.Id}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/posts/{firstPost}"), HttpStatusCode.OK);
 
-        Ids(await DataAsync(await reader.GetAsync($"/api/sources?containerId={pool.Id}")), "id")
-            .Should().Contain(shared.Id.ToString()).And.NotContain(hidden.Id.ToString());
-        Ids(await DataAsync(await reader.GetAsync($"/api/sources/overview?containerId={pool.Id}")), "sourceId")
-            .Should().Contain(shared.Id.ToString()).And.NotContain(hidden.Id.ToString());
-        Ids(await DataAsync(await reader.GetAsync($"/api/pipelines?containerId={pool.Id}")), "id")
-            .Should().Contain(sharedPipeline.Id.ToString()).And.NotContain(hiddenPipeline.Id.ToString());
-        Ids(await DataAsync(await reader.GetAsync($"/api/posts?containerId={pool.Id}&limit=500")), "id")
-            .Should().NotContain(hiddenOnly.ToString());
+        Ids(await DataAsync(await reader.GetAsync("/api/sources")), "id").Should().Contain([first.Id.ToString(), second.Id.ToString()]);
+        Ids(await DataAsync(await reader.GetAsync("/api/pipelines")), "id").Should().Contain([firstPipeline.Id.ToString(), secondPipeline.Id.ToString()]);
 
-        var tenantView = await DataAsync(await reader.GetAsync($"/api/posts/{merged}?containerId={pool.Id}"));
-        var operatorView = await DataAsync(await admin.GetAsync($"/api/posts/{merged}?containerId={pool.Id}"));
-
-        Ids(tenantView.GetProperty("links"), "sourceId").Should().Equal(shared.Id.ToString());
-        Ids(operatorView.GetProperty("links"), "sourceId").Should().BeEquivalentTo(shared.Id.ToString(), hidden.Id.ToString());
-
-        await ExpectAsync(admin.GetAsync($"/api/sources/{hidden.Id}"), HttpStatusCode.OK);
-        await ExpectAsync(admin.GetAsync($"/api/sources/{hidden.Id}/posts"), HttpStatusCode.OK);
-        await ExpectAsync(admin.GetAsync($"/api/pipelines/{hiddenPipeline.Id}"), HttpStatusCode.OK);
-        await ExpectAsync(admin.GetAsync($"/api/posts/{hiddenOnly}?containerId={pool.Id}"), HttpStatusCode.OK);
-    }
-
-    [Fact]
-    public async Task TenantKey_ShouldSeeNoDuplicateReference_ToANonShareablePoolSource_InASourcesPosts()
-    {
-        await using var scope = fixture.Host.Services.CreateAsyncScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
-        var pool = await PoolAsync(registry);
-        var hidden = await SourceAsync(registry, pool.Id, poolShareable: false);
-        var shared = await SourceAsync(registry, pool.Id);
-        var text = $"On March 5 at 16:30 the atelier {Guid.NewGuid():N} hosts a couture masterclass on the colours of the spring fashion week.";
-        await CaptureAsync(posts, hidden, $"urn:tenant-access:{Guid.NewGuid():N}", text);
-        var copy = await CaptureAsync(posts, shared, $"urn:tenant-access:{Guid.NewGuid():N}", text);
-        var tenant = await TenantAsync(registry);
-        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        using var reader = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "posts:read"));
-
-        Row(await DataAsync(await admin.GetAsync($"/api/sources/{shared.Id}/posts")), copy)
-            .GetProperty("duplicate").GetProperty("referenceSourceId").GetString()
-            .Should().Be(hidden.Id.ToString(), "the shared copy matches the hidden source's reading, and the operator sees it");
-
-        HasDuplicate(Row(await DataAsync(await reader.GetAsync($"/api/sources/{shared.Id}/posts")), copy))
-            .Should().BeFalse("a tenant's list of a shared source's posts drops a duplicate reference to a hidden link");
-        HasDuplicate(Row((await DataAsync(await reader.PostAsJsonAsync($"/api/sources/{shared.Id}/posts/query", new { }))).GetProperty("items"), copy))
-            .Should().BeFalse("a tenant's query of a shared source's posts drops it too");
-    }
-
-    [Fact]
-    public async Task TenantKey_ShouldFindAPoolPostWithoutLinksMissing_ButReadOneInItsOwnContainer()
-    {
-        await using var scope = fixture.Host.Services.CreateAsyncScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
-        var pool = await PoolAsync(registry);
-        var hidden = await SourceAsync(registry, pool.Id, poolShareable: false);
-        var shared = await SourceAsync(registry, pool.Id);
-        var origin = $"urn:tenant-access:{Guid.NewGuid():N}";
-        var loser = await CaptureAsync(posts, hidden, origin, shape: envelope => envelope with { Author = new PostAuthor { Name = "Closed atelier" } });
-
-        (await CaptureAsync(posts, shared, origin)).Should().Be(loser);
-
-        var survivor = await CaptureAsync(posts, shared, $"urn:tenant-access:{Guid.NewGuid():N}", $"Survivor listing {Guid.NewGuid():N}");
-        var hiddenLink = (await posts.GetPostAsync(pool.Id, loser)).ValueOrThrow().Links.Single(link => link.SourceId == hidden.Id).Id.ToString();
-        (await posts.MergeAsync(pool.Id, survivor, loser)).ValueOrThrow();
-
-        var tenant = await TenantAsync(registry);
-        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        using var reader = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "posts:read"));
-
-        FieldLinks(await DataAsync(await admin.GetAsync($"/api/posts/{loser}?containerId={pool.Id}")))
-            .Should().Contain(hiddenLink, "the merged loser's stored field sources still name the links that moved to the survivor");
-
-        await ExpectAsync(reader.GetAsync($"/api/posts/{loser}?containerId={pool.Id}"), HttpStatusCode.NotFound);
-        Ids(await DataAsync(await reader.GetAsync($"/api/posts?containerId={pool.Id}&limit=500")), "id")
-            .Should().NotContain(loser.ToString(), "a pool post without links is withheld from a tenant's list too");
-
-        var own = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id })).ValueOrThrow();
-        var ownSource = await SourceAsync(registry, own.Id, poolShareable: false);
-        var ownText = $"Own atelier listing {Guid.NewGuid():N}";
-        var ownLoser = await CaptureAsync(posts, ownSource, text: ownText);
-        var ownSurvivor = await CaptureAsync(posts, ownSource, text: $"Own survivor listing {Guid.NewGuid():N}");
-        (await posts.MergeAsync(own.Id, ownSurvivor, ownLoser)).ValueOrThrow();
-
-        var ownView = await DataAsync(await reader.GetAsync($"/api/posts/{ownLoser}?containerId={own.Id}"));
-
-        ownView.GetProperty("id").GetGuid().Should().Be(ownLoser, "a post without links in a tenant's own container is still returned");
-        ownView.GetProperty("links").GetArrayLength().Should().Be(0);
-        ownView.GetProperty("base").GetProperty("text").GetString().Should().Be(ownText, "a tenant's own post is never narrowed");
+        await ExpectAsync(blind.GetAsync($"/api/posts/{firstPost}"), HttpStatusCode.Forbidden);
+        await ExpectAsync(blind.GetAsync($"/api/sources/{first.Id}/posts"), HttpStatusCode.Forbidden);
+        await ExpectAsync(blind.GetAsync($"/api/pipelines/{firstPipeline.Id}"), HttpStatusCode.OK);
     }
 
     [Fact]
@@ -156,22 +62,23 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = await TenantAsync(registry);
-        var container = (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }))
-            .ValueOrThrow();
-        var source = await SourceAsync(registry, container.Id);
+        var source = await SourceAsync(registry);
         var host = source.Handle;
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var manager = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "pipelines:read", "pipelines:manage"));
 
-        object Declaration(string url) => new { containerId = container.Id, sourceId = source.Id, scope = new { url } };
+        object Declaration(string url) => new { sourceId = source.Id, scope = new { url } };
         object Update(string url) => new { scope = new { url }, schedules = Array.Empty<object>() };
 
-        await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}:8443/events")), HttpStatusCode.Forbidden);
-        await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"http://{host}:443/events")), HttpStatusCode.Forbidden);
+        // Declaring a pipeline is the operator's; a tenant key with pipelines:manage keeps updating one, but not onto another port.
+        await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")), HttpStatusCode.Forbidden);
 
-        var tenantPipeline = await CreatedAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")));
+        var tenantPipeline = await CreatedAsync(admin.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")));
 
+        await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}/events")), HttpStatusCode.OK);
         await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}:8443/events")),
+            HttpStatusCode.Forbidden);
+        await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"http://{host}:443/events")),
             HttpStatusCode.Forbidden);
 
         var operatorPipeline = await CreatedAsync(admin.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}:8443/archive")));
@@ -180,26 +87,22 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
             HttpStatusCode.OK);
     }
 
-    private static async Task<ContainerModel> PoolAsync(IRegistrationBroker registry) =>
-        (await registry.ListContainersAsync(null)).ValueOrThrow().SingleOrDefault(container => container.Kind == ContainerKind.Pool)
-        ?? (await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).ValueOrThrow();
-
     private static async Task<TenantModel> TenantAsync(IRegistrationBroker registry) =>
         (await registry.RegisterTenantAsync(new TenantRegistration
         {
             Slug = "tenant-access-" + Guid.NewGuid().ToString("N")[..12], Name = "Tenant access fixture",
         })).ValueOrThrow();
 
-    private static async Task<SourceModel> SourceAsync(IRegistrationBroker registry, Guid containerId, bool poolShareable = true) =>
+    private static async Task<SourceModel> SourceAsync(IRegistrationBroker registry, bool poolShareable = true) =>
         (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = containerId, Family = SourceFamily.Site, Handle = $"tenant-access-{Guid.NewGuid():N}.example",
+            Family = SourceFamily.Site, Handle = $"tenant-access-{Guid.NewGuid():N}.example",
             Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
             PoolShareable = poolShareable,
         })).ValueOrThrow();
 
     private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, SourceModel source) =>
-        (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContainerId = source.ContainerId, SourceId = source.Id })).ValueOrThrow();
+        (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
 
     private static async Task<Guid> CaptureAsync(IPostBroker posts, SourceModel source, string? originKey = null, string text = "Tenant access listing",
         Func<PostEnvelope, PostEnvelope>? shape = null)
@@ -215,7 +118,7 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
             Title = text, Text = text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await posts.SaveCaptureAsync(source.ContainerId, source.Id, null, capture, shape is null ? envelope : shape(envelope))).ValueOrThrow().Post.Id;
+        return (await posts.SaveCaptureAsync(source.Id, null, capture, shape is null ? envelope : shape(envelope))).ValueOrThrow().Post.Id;
     }
 
     private static async Task<string> KeyAsync(HttpClient admin, Guid tenantId, params string[] scopes)

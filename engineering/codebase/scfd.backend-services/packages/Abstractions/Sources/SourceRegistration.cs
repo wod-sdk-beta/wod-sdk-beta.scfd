@@ -4,8 +4,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <remarks>The posture switches ship permissive; a ban or a takedown later changes one value, never the schema.</remarks>
 public sealed record SourceRegistration
 {
-    /// <summary>Gets the container the source belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the kind of origin the source is.</summary>
     public required SourceFamily Family { get; init; }

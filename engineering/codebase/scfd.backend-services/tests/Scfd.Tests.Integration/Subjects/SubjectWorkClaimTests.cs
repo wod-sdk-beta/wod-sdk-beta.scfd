@@ -133,7 +133,7 @@ public sealed class SubjectWorkClaimTests
     {
         await using var connection = await Data(host).OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        int queued = await SubjectStore.QueueAsync(connection, transaction, host.ContainerId, postId, hash, now, CancellationToken.None, runId);
+        int queued = await SubjectStore.QueueAsync(connection, transaction, postId, hash, now, CancellationToken.None, runId);
         await transaction.CommitAsync();
         return queued;
     }

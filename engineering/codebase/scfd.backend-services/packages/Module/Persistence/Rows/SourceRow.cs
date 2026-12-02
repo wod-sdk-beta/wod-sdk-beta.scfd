@@ -9,7 +9,6 @@ internal sealed class SourceRow
 
     public required Guid Id { get; set; }
 
-    public required Guid ContainerId { get; set; }
 
     public required SourceFamily Family { get; set; }
 

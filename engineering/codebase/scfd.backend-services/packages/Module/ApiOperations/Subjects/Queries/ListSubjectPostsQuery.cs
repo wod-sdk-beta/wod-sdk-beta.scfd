@@ -8,7 +8,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
 internal sealed record ListSubjectPostsQuery(
     Guid SubjectId,
-    Guid ContainerId,
     int? Year,
     string? Role,
     int Limit,

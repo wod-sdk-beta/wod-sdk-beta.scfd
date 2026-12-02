@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -42,14 +41,13 @@ public sealed class RentalTermsProcessingTests
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
-        var container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = "rentals.example",
+            Family = SourceFamily.Site, Handle = "rentals.example",
             Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete,
             Posture = SourcePosture.OwnFetch, AiAllowed = true,
         }));
-        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(container.Id, source.Id, null)));
+        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.PostContentProcessing);
@@ -61,7 +59,7 @@ public sealed class RentalTermsProcessingTests
         });
         process.Options.Processor.Should().Be(Processor);
 
-        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, container.Id, source.Id, "https://rentals.example/listing/one");
+        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, source.Id, "https://rentals.example/listing/one");
 
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
@@ -81,8 +79,8 @@ public sealed class RentalTermsProcessingTests
         var imports = setup.Searches.Single(search => search.Key == "domtut-apartments-rent");
         Value(await registry.GetSourceAsync(apartments.SourceId)).AiAllowed.Should().BeFalse("collected sources start closed to models");
         const string listing = "https://www.olx.uz/d/obyavlenie/fixture-flat-ID00001.html";
-        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(setup.ContainerId, apartments.SourceId, listing)));
-        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, setup.ContainerId, apartments.SourceId, listing);
+        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(apartments.SourceId, listing)));
+        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.SourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var blocked = await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing);
@@ -102,9 +100,9 @@ public sealed class RentalTermsProcessingTests
         await ExpectTermsAsync(host.Connection, capture);
     }
 
-    private static PipelineDeclaration ProcessPipeline(Guid containerId, Guid sourceId, string? url) => new()
+    private static PipelineDeclaration ProcessPipeline(Guid sourceId, string? url) => new()
     {
-        ContainerId = containerId, SourceId = sourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
+        SourceId = sourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
         Schedules = [new()
         {
             Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
@@ -112,10 +110,10 @@ public sealed class RentalTermsProcessingTests
         }],
     };
 
-    private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid containerId, Guid sourceId, string url)
+    private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid sourceId, string url)
     {
         var posts = services.GetRequiredService<IPostBroker>();
-        var saved = Value(await posts.SaveCaptureAsync(containerId, sourceId, null, new Capture
+        var saved = Value(await posts.SaveCaptureAsync(sourceId, null, new Capture
         {
             ExternalKey = "one", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
             Body = "listing fixture"u8.ToArray(), ContentProjection = "listing fixture",

@@ -91,7 +91,7 @@ public sealed class ScfdWebBrokerFallbackTests
 
     private static StepItem Item() => new()
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), ContainerId = Guid.NewGuid(),
+        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
         SourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
         Payload = JsonSerializer.SerializeToElement(new { externalKey = "named-1" }),
     };
@@ -144,7 +144,7 @@ public sealed class ScfdWebBrokerFallbackTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "detail", Lane = "default", HostKey = "named.example", Requirements = new() };
         public SourceModel Source { get; } = new()
         {
-            Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "named.example",
+            Id = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "named.example",
             Coverage = default, Completeness = default, Posture = default, Permission = default,
             AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,

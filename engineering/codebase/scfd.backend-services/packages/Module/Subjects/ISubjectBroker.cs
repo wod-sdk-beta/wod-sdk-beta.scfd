@@ -135,8 +135,6 @@ public sealed record SubjectModel
     /// <summary>Gets the subject's id.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the container it belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets its type: <c>event</c> or <c>listing</c>.</summary>
     public required string SubjectType { get; init; }
@@ -270,8 +268,6 @@ public sealed record SubjectSearchHitModel
     /// <summary>Gets the subject's id.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets its container.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets its type.</summary>
     public required string SubjectType { get; init; }

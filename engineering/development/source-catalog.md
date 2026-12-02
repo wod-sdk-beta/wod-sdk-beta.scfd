@@ -68,7 +68,7 @@ Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint re
 - `scfd.sources.catalog_key text null`, indexed
 - the rollback drops both
 
-The record belongs to the instance, not to a tenant or container: Haven's instance and Ocharo's `harvest-dev` each keep
+The record belongs to the instance, not to a tenant: Haven's instance and Ocharo's `harvest-dev` each keep
 their own in their own database, and both list every registered entry.
 
 ## What an off source never does
@@ -97,7 +97,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 ## Defaults
 
 - Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by family and
-  handle in its container, and writes `on` (`changed_by` `existing`) for each stamped key with no record. An existing
+  handle, and writes `on` (`changed_by` `existing`) for each stamped key with no record. An existing
   record never changes, and a rerun changes nothing.
 - On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites therefore stay on.
 - A fresh instance starts with every entry `new`.
@@ -113,7 +113,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 | Route | Policy | Does |
 |---|---|---|
-| `GET api/sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, container, name) |
+| `GET api/sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
 | `PUT api/sources/catalog/{key}` `{ "turnedOn": true }` | `ManageSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
 | `PUT api/sources/catalog/{key}` `{ "turnedOn": false }` | `ManageSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
 | `GET api/sources/overview` | as before | leaves off sources out |
@@ -127,7 +127,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 - A `new` entry turned on is set up through its catalog's provisioner with schedules off and model processing `off`,
   the defaults `ocharo setup` and `marketplace setup` use without `--schedules`.
-- An Ocharo group lands in its tenant's `ocharo-events` container (tenant `ocharo`); a marketplace site lands in each
+- An Ocharo group lands in the pool (tenant `ocharo` follows it); a marketplace site lands in each
   profile that lists it, with that profile's searches on the site as pipelines.
 - The source then reads Manual on Sources until its schedules are switched on in its Settings, or a setup with
   `--schedules` runs.
@@ -143,7 +143,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Console
 
-- Collect › Sources lists the turned-on sources of the chosen container; the sidebar count counts only them.
+- Collect › Sources lists the turned-on sources of the pool; the sidebar count counts only them.
 - Collect › Available, for operators only, lists every `new` and `off` entry with search and the Cards/Rows switch:
   name, catalog (Events or Listings), hosts and channels; an off entry adds `Turned off {date}` and links to its
   sources. Each card has **Turn on**; its count sits in the sidebar.

@@ -21,18 +21,6 @@ public static class RegistrationErrors
     /// <param name="keyId">The identifier no key has.</param>
     public static AppError ApiKeyNotFound(Guid keyId) => AppErrorFactory.NotFound($"No API key has the id {keyId}.");
 
-    /// <summary>Creates the error for an unknown container.</summary>
-    /// <param name="containerId">The identifier no container has.</param>
-    public static AppError ContainerNotFound(Guid containerId) => AppErrorFactory.NotFound($"No container has the id {containerId}.");
-
-    /// <summary>Creates the error for a second pool.</summary>
-    public static AppError PoolExists() => AppErrorFactory.Conflict("The instance already has its pool container.");
-
-    /// <summary>Creates the error for an external reference the tenant already uses.</summary>
-    /// <param name="externalRef">The taken reference.</param>
-    public static AppError ContainerRefTaken(string externalRef) =>
-        AppErrorFactory.Conflict($"The tenant already has a container named '{externalRef}'.");
-
     /// <summary>Creates the error for an unknown source.</summary>
     /// <param name="sourceId">The identifier no source has.</param>
     public static AppError SourceNotFound(Guid sourceId) => AppErrorFactory.NotFound($"No source has the id {sourceId}.");
@@ -40,7 +28,7 @@ public static class RegistrationErrors
     /// <summary>Creates the error for a handle another source of the family holds in the container.</summary>
     /// <param name="handle">The taken handle.</param>
     public static AppError SourceExists(string handle) =>
-        AppErrorFactory.Conflict($"The container already has a source with the handle '{handle}' in this family.");
+        AppErrorFactory.Conflict($"The pool already has a source with the handle '{handle}' in this family.");
 
     /// <summary>Creates the error for an unknown source group.</summary>
     /// <param name="groupId">The identifier no group has.</param>

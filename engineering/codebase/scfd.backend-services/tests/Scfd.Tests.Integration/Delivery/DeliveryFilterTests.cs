@@ -26,18 +26,18 @@ public sealed class DeliveryFilterTests
         var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host) with { Backfill = BackfillMode.None }));
         var unfiltered = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null }));
         var concert = PostStoreTests.Capture(host, "concert", "A concert with live music.");
-        var excluded = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, concert,
+        var excluded = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, concert,
             PostStoreTests.Envelope("Evening concert", concert.ContentProjection)));
         var fashion = PostStoreTests.Capture(host, "fashion", "A fashion exhibition for designers and clothing sellers.");
-        var included = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, fashion,
+        var included = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, fashion,
             PostStoreTests.Envelope("Fashion exhibition", fashion.ContentProjection)));
-        var repeated = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, fashion,
+        var repeated = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, fashion,
             PostStoreTests.Envelope("Fashion exhibition", fashion.ContentProjection)));
 
         repeated.Changed.Should().BeFalse();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = fashion with { ContentProjection = "Fashion exhibition with an updated programme.", CapturedAtUtc = host.Clock.GetUtcNow() };
-        PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, changed,
+        PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, changed,
             PostStoreTests.Envelope("Fashion exhibition updated", changed.ContentProjection)));
 
         var first = await host.PullUntilAsync(subscription.Id, page => page.HasMore, limit: 1);
@@ -76,7 +76,7 @@ public sealed class DeliveryFilterTests
         foreach (var title in new[] { "Concert", "Fashion market" })
         {
             var capture = PostStoreTests.Capture(host, title.Replace(' ', '-'), title);
-            PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, PostStoreTests.Envelope(title, title)));
+            PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, PostStoreTests.Envelope(title, title)));
         }
         await using var filtered = Open(host, new TitleFilter());
         var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host)));
@@ -112,15 +112,15 @@ public sealed class DeliveryFilterTests
     {
         await using var host = await PostHost.StartAsync();
         var prior = PostStoreTests.Capture(host, "concert-before", "Concert before subscribing.");
-        var matched = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, prior,
+        var matched = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, prior,
             PostStoreTests.Envelope("Concert before subscribing", prior.ContentProjection) with { SourceTags = ["Concert"] }));
         var unrelated = PostStoreTests.Capture(host, "unrelated", "Unrelated article.");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, unrelated,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, unrelated,
             PostStoreTests.Envelope("Unrelated article", unrelated.ContentProjection) with { SourceTags = ["concerts"] }));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = "tag:concert" }));
 
         var current = PostStoreTests.Capture(host, "concert-after", "Concert after subscribing.");
-        var live = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, current,
+        var live = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, current,
             PostStoreTests.Envelope("Concert after subscribing", current.ContentProjection) with { SourceTags = ["concert"] }));
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -138,21 +138,21 @@ public sealed class DeliveryFilterTests
         await using (var filtered = Open(host, new TitleFilter()))
         {
             subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host)));
-            saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, original,
+            saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, original,
                 PostStoreTests.Envelope("Fashion market", original.ContentProjection)));
         }
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         var unseen = PostStoreTests.Capture(host, "unseen", "A new fashion event after restart.");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, unseen,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, unseen,
             PostStoreTests.Envelope("Fashion show", unseen.ContentProjection)));
         var changed = original with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A changed fashion event after restart." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, changed,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, changed,
             PostStoreTests.Envelope("Fashion market updated", changed.ContentProjection)));
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
+        PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId,
             new LinkObservation { ExternalKey = original.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         host.Clock.Advance(TimeSpan.FromHours(1));
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
             changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, PostStoreTests.Envelope("Fashion market updated", changed.ContentProjection)));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 3);
@@ -172,18 +172,18 @@ public sealed class DeliveryFilterTests
         await using var filtered = Open(host, new TitleFilter());
         var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host)));
         var capture = PostStoreTests.Capture(host, "known", "Fashion market originally announced here.");
-        var original = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture,
+        var original = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, capture,
             PostStoreTests.Envelope("Fashion market", capture.ContentProjection)));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "This is now a concert announcement." };
-        PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, changed,
+        PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, changed,
             PostStoreTests.Envelope("Concert", changed.ContentProjection)));
-        PostHost.Value(await filtered.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
+        PostHost.Value(await filtered.Posts.ObserveLinkAsync(host.SourceId,
             new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         var survivorCapture = PostStoreTests.Capture(host, "survivor", "Another concert announcement.");
-        var survivor = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, survivorCapture,
+        var survivor = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, survivorCapture,
             PostStoreTests.Envelope("Another concert", survivorCapture.ContentProjection)));
-        PostHost.Value(await filtered.Posts.MergeAsync(host.ContainerId, survivor.Post.Id, original.Post.Id));
+        PostHost.Value(await filtered.Posts.MergeAsync(survivor.Post.Id, original.Post.Id));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 4);
 
@@ -202,7 +202,7 @@ public sealed class DeliveryFilterTests
         var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host)));
         var capture = PostStoreTests.Capture(host, "failure", "Raw evidence survives a faulty delivery extension.");
 
-        var saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture,
+        var saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.SourceId, null, capture,
             PostStoreTests.Envelope("Fashion market", capture.ContentProjection)));
 
         saved.Changed.Should().BeTrue();
@@ -213,7 +213,7 @@ public sealed class DeliveryFilterTests
 
     private static SubscriptionDeclaration Declaration(PostHost host) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, FilterKey = FilterKey,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = FilterKey,
         Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
     };
 

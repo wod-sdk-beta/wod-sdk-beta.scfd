@@ -1,12 +1,11 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-/// <summary>Integrates SCFD's registry — tenants, their API keys, containers, sources and pipelines — in process or
+/// <summary>Integrates SCFD's registry — tenants, their API keys, sources and pipelines — in process or
 /// over the running service.</summary>
 /// <remarks>
 /// Every form implements this one contract, and <c>RegistrationBrokerConformance</c> runs against each. Failures are
@@ -59,26 +58,6 @@ public interface IRegistrationBroker
     /// <returns>The revoked key; <c>NotFound</c> when the tenant holds no key with the identifier.</returns>
     Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default);
 
-    /// <summary>Registers the pool or a tenant's private container.</summary>
-    /// <param name="registration">The container to register.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The container; <c>Validation</c> for a pool with a tenant or a private container without one,
-    /// <c>NotFound</c> for an unknown tenant, <c>Conflict</c> for a second pool or a taken external reference.</returns>
-    Task<Result<ContainerModel>> RegisterContainerAsync(ContainerRegistration registration, CancellationToken cancellationToken = default);
-
-    /// <summary>Reads a container.</summary>
-    /// <param name="containerId">The container's identifier.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The container; <c>NotFound</c> when no container has the identifier.</returns>
-    Task<Result<ContainerModel>> GetContainerAsync(Guid containerId, CancellationToken cancellationToken = default);
-
-    /// <summary>Lists containers, oldest first: one tenant's private containers, or every container when no tenant is
-    /// given.</summary>
-    /// <param name="tenantId">The tenant whose private containers to list; every container when null.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The containers; <c>NotFound</c> for an unknown tenant.</returns>
-    Task<Result<IReadOnlyList<ContainerModel>>> ListContainersAsync(Guid? tenantId = null, CancellationToken cancellationToken = default);
-
     /// <summary>Registers a source in a container under a handle no other source of its family holds there.</summary>
     /// <param name="registration">The source to register.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
@@ -94,10 +73,9 @@ public interface IRegistrationBroker
     Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's sources, by family and handle.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(Guid containerId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Sets a source's display name, group, master pause and model access.</summary>
     /// <param name="sourceId">The source to change.</param>
@@ -124,10 +102,9 @@ public interface IRegistrationBroker
     Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's source groups, by name.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The groups; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(Guid containerId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline over a source of the same container; it starts <see cref="PipelineState.Active"/>
     /// when the source's permission is open or granted, else <see cref="PipelineState.PendingApproval"/>.</summary>
@@ -154,8 +131,7 @@ public interface IRegistrationBroker
     Task<Result<PipelineModel>> GetPipelineAsync(Guid pipelineId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's pipelines, oldest first.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The pipelines; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(Guid containerId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default);
 }

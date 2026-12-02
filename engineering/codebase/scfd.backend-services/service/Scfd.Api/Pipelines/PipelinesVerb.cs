@@ -9,7 +9,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -39,12 +38,12 @@ namespace Scfd.Api.Pipelines;
 ///   - <c>pipelines pause|resume --pipeline &lt;id&gt;</c> pauses a pipeline as the operator, or resumes one the operator paused;
 ///     a pipeline paused for another reason, or a resume of a pipeline whose source is off, is refused; the last line is
 ///     <c>{"pipelineId","state","pauseReason"}</c>
-///   - <c>pipelines active [--tenant &lt;slug&gt;]</c> writes nothing and lists every queued, running and paused run, oldest first,
-///     in one read-only query: <c>{"tenant","runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}</c>,
+///   - <c>pipelines active</c> writes nothing and lists every queued, running and paused run, oldest first,
+///     in one read-only query: <c>{"runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}</c>,
 ///     <c>age</c> since it was queued
-///   - <c>pipelines hosts [--tenant &lt;slug&gt;]</c> writes nothing and lists each host lane the containers' work items use, with the
+///   - <c>pipelines hosts</c> writes nothing and lists each host lane the work items use, with the
 ///     lane's pause and its host's pause and Retry-After (read from <c>host_state</c> in one read-only query):
-///     <c>{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}</c>;
+///     <c>{"hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}</c>;
 ///     <c>paused</c> is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds
 ///     work of a run kind the host's two hold: the engine's claim skips them for Post Content Processing runs only, judged by the
 ///     run's kind, not the lane's name, so a lane whose work is all Post Content Processing prints the host fields but is not
@@ -57,7 +56,7 @@ namespace Scfd.Api.Pipelines;
 ///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}</c>,
 ///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
 ///     engine has planned no work for, or a lane it lacks, is refused
-///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt; [--tenant &lt;slug&gt;]</c> sets the least gap
+///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
 ///     <c>sources processing</c> names it, and the last line is <c>{"sourceId","host","minDelayMs"}</c>
 ///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
@@ -99,8 +98,7 @@ namespace Scfd.Api.Pipelines;
 ///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
 ///     <c>{"since","runs","requests","bytes","byKind":[{"kind","runs","requests","bytes"}]}</c> over the pipeline's runs that
 ///     started (or, never started, were queued) since the UTC cutoff <c>since</c>, read in one read-only query
-///   - <c>--tenant</c> narrows <c>--source</c>, <c>active</c> and <c>hosts</c> to one tenant's containers; a <c>family/handle</c> that
-///     matches sources of several tenants is refused
+///   - the sources are one shared pool, so no verb takes a tenant; a <c>family/handle</c> that matches several sources is refused
 ///   - exit codes: <c>0</c> done, <c>1</c> refused, not found or a store error (the host's <see cref="VerbGuard"/>), <c>2</c> usage
 /// </remarks>
 public static partial class PipelinesVerb
@@ -119,10 +117,10 @@ public static partial class PipelinesVerb
         Usage: pipelines run --pipeline <id> [--kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>]
                pipelines cancel --run <id>
                pipelines pause|resume --pipeline <id>
-               pipelines active [--tenant <slug>]
-               pipelines hosts [--tenant <slug>]
+               pipelines active
+               pipelines hosts
                pipelines unpause-host <host> [--lane <lane>]
-               pipelines pace --source <id|family/handle> --ms <1000-60000> [--tenant <slug>]
+               pipelines pace --source <id|family/handle> --ms <1000-60000>
                pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>
                    (--every <15s|15m|1h|2h30m|01:00:00> | --cron '<expr>' [--tz <zone>]) [--off|--on]
                    [--walk <full|new|resume>] [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]
@@ -173,8 +171,8 @@ public static partial class PipelinesVerb
                 "run" => await QueueAsync(runs, request, WorkerEnabled(scope.ServiceProvider), error, ct),
                 "cancel" => await CancelAsync(runs, request, error, ct),
                 "pause" or "resume" => await PauseAsync(runs, request, error, ct),
-                "active" => await ActiveAsync(registry, scope.ServiceProvider, request, error, ct),
-                "hosts" => await HostsAsync(registry, runs, scope.ServiceProvider, request, error, ct),
+                "active" => await ActiveAsync(scope.ServiceProvider, error, ct),
+                "hosts" => await HostsAsync(runs, scope.ServiceProvider, error, ct),
                 "unpause-host" => await UnpauseHostAsync(scope.ServiceProvider.GetRequiredService<ScfdEngine>(), request, error, ct),
                 "pace" => await PaceAsync(registry, runs, request, error, ct),
                 "schedule" => await ScheduleAsync(registry, stages, request, error, ct),
@@ -242,15 +240,13 @@ public static partial class PipelinesVerb
 
     private const string ActiveSql = """
         SELECT id,pipeline_id,kind,status,trigger,queued_at,started_at
-        FROM scfd.runs WHERE status IN ('queued','running','paused') AND (@all OR container_id = ANY(@containers))
+        FROM scfd.runs WHERE status IN ('queued','running','paused') 
         ORDER BY queued_at,id
         """;
 
     /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
-    private static async Task<object> ActiveAsync(IRegistrationBroker registry, IServiceProvider services, Request request, TextWriter error,
-        CancellationToken ct)
+    private static async Task<object> ActiveAsync(IServiceProvider services, TextWriter error, CancellationToken ct)
     {
-        Guid[] containers = request.Tenant is null ? [] : [.. (await ReadContainersAsync(registry, request.Tenant, ct)).Select(container => container.Id)];
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         var rows = new List<(Guid Run, Guid Pipeline, string Kind, string Status, string Trigger, DateTimeOffset Queued, DateTimeOffset? Started)>();
@@ -260,8 +256,6 @@ public static partial class PipelinesVerb
             await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
                 await readOnly.ExecuteNonQueryAsync(ct);
             await using var command = new NpgsqlCommand(ActiveSql, connection, transaction);
-            command.Parameters.AddWithValue("all", request.Tenant is null);
-            command.Parameters.AddWithValue("containers", containers);
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
@@ -281,40 +275,35 @@ public static partial class PipelinesVerb
         }).ToArray();
         foreach (var run in runs)
             await error.WriteLineAsync($"{run.kind} run {run.runId:D} of pipeline {run.pipelineId:D} {run.status} ({run.trigger}), queued {run.age} ago");
-        await error.WriteLineAsync($"{runs.Length} active run(s)" + (request.Tenant is null ? "" : $" for tenant {request.Tenant}"));
+        await error.WriteLineAsync($"{runs.Length} active run(s)");
 
-        return new { tenant = request.Tenant, runs };
+        return new { runs };
     }
 
     private const string HostStateSql = """
         SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
         """;
 
-    /// <summary>Tells, per host lane of the containers' work items, whether any item the claim could take belongs to a run whose kind
+    /// <summary>Tells, per host lane of the work items, whether any item the claim could take belongs to a run whose kind
     /// the host's pause and Retry-After hold: every kind but Post Content Processing, the claim's own test of <c>runs.kind</c>. Only
     /// claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no lane.</summary>
     private const string HostHeldLanesSql = """
         SELECT w.host_key,w.lane,bool_or(r.kind<>'post_content_processing')
         FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-        WHERE w.host_key = ANY(@hosts) AND w.container_id = ANY(@containers)
+        WHERE w.host_key = ANY(@hosts)
           AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
         GROUP BY w.host_key,w.lane
         """;
 
-    /// <summary>Lists the host lanes the containers' work items use, merged across containers, with each lane's pause and its host's
+    /// <summary>Lists the host lanes the work items use, with each lane's pause and its host's
     /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two for every run kind
     /// but Post Content Processing, so a lane counts them only when it holds work of another kind (<see cref="HostHeldLanesSql"/>).</summary>
-    private static async Task<object> HostsAsync(IRegistrationBroker registry, IRunBroker runs, IServiceProvider services, Request request,
-        TextWriter error, CancellationToken ct)
+    private static async Task<object> HostsAsync(IRunBroker runs, IServiceProvider services, TextWriter error, CancellationToken ct)
     {
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         var lanes = new Dictionary<(string Host, string Lane), HostHealthModel>();
-        var containers = await ReadContainersAsync(registry, request.Tenant, ct);
-        foreach (var container in containers)
-            foreach (var lane in Value(await runs.HostsAsync(container.Id, ct)))
-                lanes[(lane.HostKey, lane.Lane)] = lanes.TryGetValue((lane.HostKey, lane.Lane), out var seen)
-                    ? seen with { Queued = seen.Queued + lane.Queued, Running = seen.Running + lane.Running }
-                    : lane;
+        foreach (var lane in Value(await runs.HostsAsync(ct)))
+            lanes[(lane.HostKey, lane.Lane)] = lane;
 
         var states = new Dictionary<string, (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)>(StringComparer.Ordinal);
         var heldByHost = new Dictionary<(string Host, string Lane), bool>();
@@ -338,7 +327,6 @@ public static partial class PipelinesVerb
             await using (var command = new NpgsqlCommand(HostHeldLanesSql, connection, transaction))
             {
                 command.Parameters.AddWithValue("hosts", hostKeys);
-                command.Parameters.AddWithValue("containers", containers.Select(container => container.Id).ToArray());
                 command.Parameters.AddWithValue("now", now);
                 await using var reader = await command.ExecuteReaderAsync(ct);
                 while (await reader.ReadAsync(ct))
@@ -387,10 +375,9 @@ public static partial class PipelinesVerb
             if (host.retryAfterUntilUtc is { } retry && retry > now)
                 await error.WriteLineAsync($"{host.host} paused until {retry.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's Retry-After{held}");
         }
-        await error.WriteLineAsync($"{hosts.Length} host lane(s), {hosts.Count(lane => lane.paused)} paused"
-            + (request.Tenant is null ? "" : $" for tenant {request.Tenant}"));
+        await error.WriteLineAsync($"{hosts.Length} host lane(s), {hosts.Count(lane => lane.paused)} paused");
 
-        return new { tenant = request.Tenant, hosts };
+        return new { hosts };
 
         // A lane the read found no item for is held, as the claim holds any kind but Post Content Processing.
         bool Held(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
@@ -471,7 +458,7 @@ public static partial class PipelinesVerb
     private static async Task<object> PaceAsync(IRegistrationBroker registry, IRunBroker runs, Request request, TextWriter error,
         CancellationToken ct)
     {
-        var source = Resolve(await ReadSourcesAsync(registry, request.Tenant, ct), request.Source!);
+        var source = Resolve(await ReadSourcesAsync(registry, ct), request.Source!);
         var health = Value(await runs.SetReadingPaceAsync(source.Source.Id, request.Ms!.Value, ct));
         await error.WriteLineAsync($"{source.Label}: host {health.HostKey} reads at least {health.MinDelayMs} ms apart, for every source on that host");
 
@@ -769,30 +756,8 @@ public static partial class PipelinesVerb
     private static string Label(SourceModel source) =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
 
-    private static async Task<List<Entry>> ReadSourcesAsync(IRegistrationBroker registry, string? tenantSlug, CancellationToken ct)
-    {
-        var entries = new List<Entry>();
-        foreach (var container in await ReadContainersAsync(registry, tenantSlug, ct))
-            foreach (var source in Value(await registry.ListSourcesAsync(container.Id, ct)))
-                entries.Add(new(source, Label(source)));
-
-        return entries;
-    }
-
-    /// <summary>Reads the containers of the tenant <paramref name="tenantSlug"/> names, or of every tenant when it is null; an unknown
-    /// tenant is refused.</summary>
-    private static async Task<IReadOnlyList<ContainerModel>> ReadContainersAsync(IRegistrationBroker registry, string? tenantSlug, CancellationToken ct)
-    {
-        Guid? tenantId = null;
-        if (tenantSlug is not null)
-        {
-            var tenant = Value(await registry.ListTenantsAsync(ct)).SingleOrDefault(item => item.Slug == tenantSlug)
-                ?? throw new Refusal($"No tenant '{tenantSlug}'.");
-            tenantId = tenant.Id;
-        }
-
-        return Value(await registry.ListContainersAsync(tenantId, ct));
-    }
+    private static async Task<List<Entry>> ReadSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
+        [.. Value(await registry.ListSourcesAsync(ct)).Select(source => new Entry(source, Label(source)))];
 
     private static Entry Resolve(List<Entry> all, string token)
     {
@@ -804,7 +769,7 @@ public static partial class PipelinesVerb
             [] => throw new Refusal($"No source matches '{token}'."),
             [var only] => only,
             _ => throw new Refusal($"'{token}' matches {matches.Count} sources ({string.Join(", ", matches.OrderBy(entry => entry.Source.Id).Select(entry => entry.Source.Id.ToString("D")))}); "
-                + "name one by its id or add --tenant."),
+                + "name one by its id."),
         };
     }
 
@@ -869,9 +834,6 @@ public static partial class PipelinesVerb
                 case "--source":
                     request.Source = next;
                     break;
-                case "--tenant":
-                    request.Tenant = next;
-                    break;
                 case "--lane":
                     request.Lane = next.Trim();
                     break;
@@ -913,9 +875,9 @@ public static partial class PipelinesVerb
             "run" => seen.IsSubsetOf(["--pipeline", "--kind"]) && request.Pipeline is not null,
             "cancel" => seen.IsSubsetOf(["--run"]) && request.RunId is not null,
             "pause" or "resume" => seen.IsSubsetOf(["--pipeline"]) && request.Pipeline is not null,
-            "active" or "hosts" => seen.IsSubsetOf(["--tenant"]),
+            "active" or "hosts" => seen.Count == 0,
             "unpause-host" => seen.IsSubsetOf(["--lane"]) && request.Host is not null,
-            "pace" => seen.IsSubsetOf(["--source", "--ms", "--tenant"]) && request.Source is not null && request.Ms is not null,
+            "pace" => seen.IsSubsetOf(["--source", "--ms"]) && request.Source is not null && request.Ms is not null,
             "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
                 && request.Pipeline is not null && request.Kind is not null
                 // One cadence at most: an interval or a cron with its zone; with neither, --off or --on switches the stored row.
@@ -999,7 +961,6 @@ public static partial class PipelinesVerb
         internal string? TimeZone { get; set; }
         internal WorkKind? Kind { get; set; }
         internal string? Source { get; set; }
-        internal string? Tenant { get; set; }
         internal string? Host { get; set; }
         internal string? Lane { get; set; }
         internal int? Ms { get; set; }

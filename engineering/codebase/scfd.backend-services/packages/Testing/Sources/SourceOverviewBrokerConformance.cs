@@ -2,7 +2,6 @@ using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -21,7 +20,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 /// <remarks>No worker runs: a started run stays queued until a case cancels it, and captures are saved directly.</remarks>
 public abstract class SourceOverviewBrokerConformance
 {
-    /// <summary>Gets the registry that creates each case's isolated tenant and container.</summary>
+    /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
     /// <summary>Gets the run implementation; no worker may execute queued work.</summary>
     protected abstract IRunBroker Runs { get; }
@@ -92,11 +91,11 @@ public abstract class SourceOverviewBrokerConformance
     public async Task ListOverview_ShouldListEverySourceOnce_WhenNothingCollects()
     {
         var context = await ContextAsync();
-        var second = await SourceAsync(context.Container, "b-" + Unique() + ".example");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = context.Container, Name = "Publisher" }));
+        var second = await SourceAsync("b-" + Unique() + ".example");
+        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher " + Unique() }));
         Value(await Registry.UpdateSourceAsync(second.Id, new SourceUpdate { Name = " A Second ", GroupId = group.Id }));
 
-        var overviews = Value(await Overview.ListOverviewAsync(context.Container));
+        var overviews = Own(await Overview.ListOverviewAsync());
 
         overviews.Select(overview => overview.SourceId).Should().Equal(second.Id, context.Source.Id);
         overviews[0].Should().Match<SourceOverviewModel>(overview => overview.Name == "A Second" && overview.GroupId == group.Id
@@ -113,7 +112,6 @@ public abstract class SourceOverviewBrokerConformance
         first.Health.Should().Match<SourceHealthModel>(health => health.HostKey == context.Source.Handle
             && health.MinDelayMs == SourceConstants.DefaultReadingDelayMs && health.PausedUntil == null && health.PauseReason == null
             && health.ConsecutiveFailures == 0 && health.LastRefusal == null);
-        Error(await Overview.ListOverviewAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>A section with an enabled capture schedule collects; a queued run makes the source collecting, and a
@@ -124,7 +122,7 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
 
-        var healthy = Single(await Overview.ListOverviewAsync(context.Container));
+        var healthy = Single(await Overview.ListOverviewAsync());
 
         healthy.State.Should().Be(SourceCollectionState.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
@@ -134,7 +132,7 @@ public abstract class SourceOverviewBrokerConformance
             && value.LastRun == null && value.Posts == 0 && value.Subscribers == 0);
 
         var run = Value(await Runs.StartAsync(pipeline.Id));
-        var collecting = Single(await Overview.ListOverviewAsync(context.Container));
+        var collecting = Single(await Overview.ListOverviewAsync());
 
         collecting.State.Should().Be(SourceCollectionState.Collecting);
         collecting.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.PipelineId == pipeline.Id
@@ -144,7 +142,7 @@ public abstract class SourceOverviewBrokerConformance
             && last.Trigger == RunTrigger.Manual);
 
         Value(await Runs.CancelAsync(run.Id));
-        var cancelled = Single(await Overview.ListOverviewAsync(context.Container));
+        var cancelled = Single(await Overview.ListOverviewAsync());
 
         cancelled.State.Should().Be(SourceCollectionState.Healthy);
         cancelled.LastPostFollowUpCapture!.Status.Should().Be(RunStatus.Cancelled);
@@ -152,7 +150,7 @@ public abstract class SourceOverviewBrokerConformance
         cancelled.LastSuccessfulPostFollowUpCapture.Should().BeNull();
 
         Value(await Runs.SetPausedAsync(pipeline.Id, true));
-        var paused = Single(await Overview.ListOverviewAsync(context.Container));
+        var paused = Single(await Overview.ListOverviewAsync());
 
         paused.State.Should().Be(SourceCollectionState.Idle);
         paused.Sections[0].Should().Match<SourceSectionModel>(value => value.Paused && !value.Collecting && value.NextDueAt == null);
@@ -171,13 +169,13 @@ public abstract class SourceOverviewBrokerConformance
         if (!await FinishRunAsync(completed, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2)))
             return;
 
-        var done = Single(await Overview.ListOverviewAsync(context.Container));
+        var done = Single(await Overview.ListOverviewAsync());
 
         done.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(done.LastPostFollowUpCapture);
         done.LastSuccessfulPostFollowUpCapture!.RunId.Should().Be(completed.Id);
 
         var cancelled = await CancelledRunAsync(context, pipeline);
-        var after = Single(await Overview.ListOverviewAsync(context.Container));
+        var after = Single(await Overview.ListOverviewAsync());
 
         after.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == cancelled.Id && last.Status == RunStatus.Cancelled);
         after.LastSuccessfulPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == completed.Id && last.Status == RunStatus.Completed);
@@ -201,7 +199,7 @@ public abstract class SourceOverviewBrokerConformance
         await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
         await FinishRunAsync(process, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
-        var overview = Single(await Overview.ListOverviewAsync(context.Container));
+        var overview = Single(await Overview.ListOverviewAsync());
 
         overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == capture.Id && last.Kind == WorkKind.Capture
             && last.Status == RunStatus.Completed);
@@ -224,7 +222,7 @@ public abstract class SourceOverviewBrokerConformance
         var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
         await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
-        var overview = Single(await Overview.ListOverviewAsync(context.Container));
+        var overview = Single(await Overview.ListOverviewAsync());
 
         overview.LastSuccessfulPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == postFollowUpCapture.Id && last.Kind == WorkKind.PostFollowUpCapture
             && last.Status == RunStatus.Completed && last.NewPosts == 0);
@@ -244,7 +242,7 @@ public abstract class SourceOverviewBrokerConformance
         if (!await PauseHostAsync(context.Source, until))
             return;
 
-        var overview = Single(await Overview.ListOverviewAsync(context.Container));
+        var overview = Single(await Overview.ListOverviewAsync());
 
         overview.Health.PausedUntil.Should().Be(until);
         overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.Status == RunStatus.Queued);
@@ -266,7 +264,7 @@ public abstract class SourceOverviewBrokerConformance
             return;
 
         await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
-        var failed = Single(await Overview.ListOverviewAsync(context.Container));
+        var failed = Single(await Overview.ListOverviewAsync());
 
         failed.State.Should().Be(SourceCollectionState.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
         Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().Contain(item => item.Kind == SourceAttentionKind.StageFailed
@@ -275,7 +273,7 @@ public abstract class SourceOverviewBrokerConformance
         await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
         await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
 
-        Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
+        Single(await Overview.ListOverviewAsync()).State.Should()
             .Be(SourceCollectionState.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
     }
 
@@ -290,11 +288,11 @@ public abstract class SourceOverviewBrokerConformance
         if (!await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddMinutes(-30)))
             return;
 
-        Single(await Overview.ListOverviewAsync(context.Container)).State.Should().Be(SourceCollectionState.Healthy);
+        Single(await Overview.ListOverviewAsync()).State.Should().Be(SourceCollectionState.Healthy);
 
         await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2));
 
-        Single(await Overview.ListOverviewAsync(context.Container)).State.Should()
+        Single(await Overview.ListOverviewAsync()).State.Should()
             .Be(SourceCollectionState.Healthy, "a late schedule shows in the header, not as attention");
         Value(await Overview.GetSummaryAsync(context.Source.Id)).Attention.Should().BeEmpty();
     }
@@ -306,14 +304,14 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
         var run = await CancelledRunAsync(context, pipeline);
-        Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, run.Id, Capture(context, "one"), Envelope("One")));
-        Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "two"), Envelope("Two")));
+        Value(await Posts.SaveCaptureAsync(context.Source.Id, run.Id, Capture(context, "one"), Envelope("One")));
+        Value(await Posts.SaveCaptureAsync(context.Source.Id, null, Capture(context, "two"), Envelope("Two")));
         Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = context.Tenant, ContainerId = context.Container, PipelineId = pipeline.Id, Backfill = BackfillMode.None,
+            TenantId = context.Tenant, PipelineId = pipeline.Id, Backfill = BackfillMode.None,
         }));
 
-        var overview = Single(await Overview.ListOverviewAsync(context.Container));
+        var overview = Single(await Overview.ListOverviewAsync());
 
         overview.NewPostsDaily[^1].Should().Be(2);
         overview.NewPostsDaily.Sum().Should().Be(2);
@@ -329,7 +327,7 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
         var run = await CancelledRunAsync(context, pipeline);
-        var withRun = Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, run.Id, Capture(context, "concert"), Envelope("Concert") with
+        var withRun = Value(await Posts.SaveCaptureAsync(context.Source.Id, run.Id, Capture(context, "concert"), Envelope("Concert") with
         {
             Dates = [new PostDate { Role = DateRole.Start, Value = "2026-11-20T19:00", Precision = DatePrecision.Minute },
                 new PostDate { Role = DateRole.End, Value = "2026-11-22", Precision = DatePrecision.Day }],
@@ -341,7 +339,7 @@ public abstract class SourceOverviewBrokerConformance
                 new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.Source.Handle}/second.jpg" },
             ],
         }));
-        var untitled = Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "untitled"),
+        var untitled = Value(await Posts.SaveCaptureAsync(context.Source.Id, null, Capture(context, "untitled"),
             Envelope("ignored") with { Title = null, Kind = null }));
 
         var posts = Value(await Overview.ListSourcePostsAsync(context.Source.Id));
@@ -373,12 +371,12 @@ public abstract class SourceOverviewBrokerConformance
     public async Task QuerySourcePosts_ShouldSearchAndCountBeforePaging()
     {
         var context = await ContextAsync();
-        var oldest = Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null,
+        var oldest = Value(await Posts.SaveCaptureAsync(context.Source.Id, null,
             Capture(context, "oldest"), Envelope("Концерт Гайбуллы")));
         for (int index = 0; index < 31; index++)
         {
             var title = $"Программа {index:D2}";
-            Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null,
+            Value(await Posts.SaveCaptureAsync(context.Source.Id, null,
                 Capture(context, $"programme-{index}"), Envelope(title) with { Kind = PostKind.Other }));
         }
 
@@ -552,7 +550,7 @@ public abstract class SourceOverviewBrokerConformance
             .And.Contain(option => option.Value == "none" && option.Count == 1)
             .And.Contain(option => option.Value == "unsure" && option.Count == 0);
         Ids(await Overview.QuerySourceProcessedAsync(context.Source.Id, new() { Search = "FASHION" })).Should().Equal(runway);
-        Single(await Overview.ListOverviewAsync(context.Container)).ProcessedCount.Should().Be(all.Total);
+        Single(await Overview.ListOverviewAsync()).ProcessedCount.Should().Be(all.Total);
     }
 
     /// <summary>A source's processed count is the total of its unfiltered processed list: its non-merged posts with a
@@ -561,17 +559,17 @@ public abstract class SourceOverviewBrokerConformance
     public async Task ListOverview_ShouldCountProcessedPostsPerSource_ByTheProcessedListsRule()
     {
         var context = await ContextAsync();
-        var other = await SourceAsync(context.Container, "c-" + Unique() + ".example");
+        var other = await SourceAsync("c-" + Unique() + ".example");
         var at = Clock.GetUtcNow();
         var tagged = await SavePostAsync(context, "tagged", "Tagged exhibition");
         var failed = await SavePostAsync(context, "failed", "Tags failed");
         await SavePostAsync(context, "untagged", "Not tagged yet");
-        var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
+        var foreign = Value(await Posts.SaveCaptureAsync(other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rateLimited", SubjectType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
-        var overviews = Value(await Overview.ListOverviewAsync(context.Container));
+        var overviews = Own(await Overview.ListOverviewAsync());
 
         var own = overviews.Single(overview => overview.SourceId == context.Source.Id);
         own.PostCount.Should().Be(3);
@@ -580,9 +578,9 @@ public abstract class SourceOverviewBrokerConformance
         Error(await Overview.GetSourceProcessedPostAsync(context.Source.Id, failed)).Type.Should().Be(AppErrorType.NotFound);
         foreach (var overview in overviews)
             overview.ProcessedCount.Should().Be(Value(await Overview.QuerySourceProcessedAsync(overview.SourceId, new())).Total);
-        var none = await SourceAsync(context.Container, "d-" + Unique() + ".example");
+        var none = await SourceAsync("d-" + Unique() + ".example");
 
-        Value(await Overview.ListOverviewAsync(context.Container)).Single(overview => overview.SourceId == none.Id).ProcessedCount.Should().Be(0);
+        Value(await Overview.ListOverviewAsync()).Single(overview => overview.SourceId == none.Id).ProcessedCount.Should().Be(0);
     }
 
     /// <summary>A cursor continues the same source and filters below the first page; the rules refuse a bad filter,
@@ -630,13 +628,13 @@ public abstract class SourceOverviewBrokerConformance
     public async Task GetSourceProcessedPost_ShouldReturnThePostWithItsQuotesAndPasses_AndRefuseWhatTheListDoesNotShow()
     {
         var context = await ContextAsync();
-        var other = await SourceAsync(context.Container, "e-" + Unique() + ".example");
+        var other = await SourceAsync("e-" + Unique() + ".example");
         var at = Clock.GetUtcNow();
         var runway = await SavePostAsync(context, "details-runway", "Tashkent Fashion Week");
         var flat = await SavePostAsync(context, "details-flat", "2 xonali kvartira ijaraga");
         var essay = await SavePostAsync(context, "details-essay", "Notes on autumn fabrics");
         var untagged = await SavePostAsync(context, "details-untagged", "Not tagged yet");
-        var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "details-foreign"), Envelope("Foreign exhibition"))).Post.Id;
+        var foreign = Value(await Posts.SaveCaptureAsync(other.Id, null, Capture(context, "details-foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
             PostId = runway, Domains = ["style-fashion/womens-fashion", "style-fashion"], Topics = ["fashion-week", "runway"], AnsweredAtUtc = at,
@@ -724,20 +722,19 @@ public abstract class SourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture(context, "revised");
-        var created = Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, capture, Envelope("Original") with { Text = "Same text" }));
+        var created = Value(await Posts.SaveCaptureAsync(context.Source.Id, null, capture, Envelope("Original") with { Text = "Same text" }));
 
-        Value(await Overview.ListPostRevisionsAsync(context.Container, created.Post.Id)).Should().ContainSingle()
+        Value(await Overview.ListPostRevisionsAsync(created.Post.Id)).Should().ContainSingle()
             .Which.Should().Match<PostRevisionModel>(revision => revision.Revision == 1 && revision.Changed.SequenceEqual(new[] { PostRevisionConstants.Created }));
 
-        Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null,
+        Value(await Posts.SaveCaptureAsync(context.Source.Id, null,
             capture with { ContentProjection = "changed", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) },
             Envelope("Changed") with { Text = "Same text" }));
-        var revisions = Value(await Overview.ListPostRevisionsAsync(context.Container, created.Post.Id));
+        var revisions = Value(await Overview.ListPostRevisionsAsync(created.Post.Id));
 
         revisions.Select(revision => revision.Revision).Should().Equal(2, 1);
         revisions[0].Changed.Should().Contain("title").And.NotContain("text").And.NotContain("extraction").And.NotContain(PostRevisionConstants.Created);
-        Error(await Overview.ListPostRevisionsAsync(Guid.NewGuid(), created.Post.Id)).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Overview.ListPostRevisionsAsync(context.Container, Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Overview.ListPostRevisionsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>Stage schedules and the source master pause produce the same overview in every form.</summary>
@@ -747,10 +744,10 @@ public abstract class SourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = context.Container, SourceId = context.Source.Id,
+            SourceId = context.Source.Id,
             Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
-        var enabled = Single(await Overview.ListOverviewAsync(context.Container));
+        var enabled = Single(await Overview.ListOverviewAsync());
 
         enabled.SourceState.Should().Be(SourceState.Active);
         enabled.Permission.Should().Be(context.Source.Permission);
@@ -758,13 +755,13 @@ public abstract class SourceOverviewBrokerConformance
         enabled.Sections.Single().Should().Match<SourceSectionModel>(section => section.Collecting && section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture);
 
         var run = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
-        var after = Single(await Overview.ListOverviewAsync(context.Container));
+        var after = Single(await Overview.ListOverviewAsync());
 
         after.Sections.Single().LastRun.Should().Match<SourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
         Value(await Registry.UpdateSourceAsync(context.Source.Id, new SourceUpdate { Paused = true }));
-        var paused = Single(await Overview.ListOverviewAsync(context.Container));
+        var paused = Single(await Overview.ListOverviewAsync());
 
         paused.SourceState.Should().Be(SourceState.Paused);
         paused.State.Should().Be(SourceCollectionState.Idle);
@@ -773,7 +770,7 @@ public abstract class SourceOverviewBrokerConformance
 
         Value(await Registry.UpdateSourceAsync(context.Source.Id, new SourceUpdate { Paused = false }));
 
-        Single(await Overview.ListOverviewAsync(context.Container)).Sections.Single().Collecting.Should().BeTrue();
+        Single(await Overview.ListOverviewAsync()).Sections.Single().Collecting.Should().BeTrue();
     }
 
     /// <summary>A healthy source's summary lists each section with an available stage — a whole-site section all three, a
@@ -786,7 +783,7 @@ public abstract class SourceOverviewBrokerConformance
         var listing = await PipelineAsync(context);
         Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = context.Tenant, ContainerId = context.Container, PipelineId = staged.Id, Backfill = BackfillMode.None,
+            TenantId = context.Tenant, PipelineId = staged.Id, Backfill = BackfillMode.None,
         }));
 
         var summary = Value(await Overview.GetSummaryAsync(context.Source.Id));
@@ -795,7 +792,7 @@ public abstract class SourceOverviewBrokerConformance
         summary.Attention.Should().BeEmpty();
         summary.Days.Should().BeEmpty();
         summary.Sections.Select(section => section.PipelineId).Should()
-            .Equal(Single(await Overview.ListOverviewAsync(context.Container)).Sections.Select(section => section.PipelineId), "the overview's section order");
+            .Equal(Single(await Overview.ListOverviewAsync()).Sections.Select(section => section.PipelineId), "the overview's section order");
         var whole = summary.Sections.Single(section => section.PipelineId == staged.Id);
         whole.Should().Match<SourceSummarySectionModel>(section => section.Name == "Whole site" && section.Url == null && section.Subscribers == 1);
         whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.PostPreviewCapture, SourceStageMode.OnDemand),
@@ -985,8 +982,8 @@ public abstract class SourceOverviewBrokerConformance
 
         await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Completed,
             noon.AddDays(-SourceSummaryRules.Days));
-        Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "one"), Envelope("One")));
-        Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, null, Capture(context, "two"), Envelope("Two")));
+        Value(await Posts.SaveCaptureAsync(context.Source.Id, null, Capture(context, "one"), Envelope("One")));
+        Value(await Posts.SaveCaptureAsync(context.Source.Id, null, Capture(context, "two"), Envelope("Two")));
 
         var days = Value(await Overview.GetSummaryAsync(context.Source.Id)).Days;
 
@@ -999,27 +996,36 @@ public abstract class SourceOverviewBrokerConformance
 
     private async Task<PipelineModel> StagedPipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {
-        ContainerId = context.Container, SourceId = context.Source.Id, Name = "Whole site",
+        SourceId = context.Source.Id, Name = "Whole site",
         Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
     }));
 
     private async Task<Context> ContextAsync()
     {
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "sources-" + Unique(), Name = "Sources conformance" }));
-        var container = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
 
-        return new Context(tenant.Id, container.Id, await SourceAsync(container.Id, "a-" + Unique() + ".example"));
+        return new Context(tenant.Id, await SourceAsync("a-" + Unique() + ".example"));
     }
 
-    private async Task<SourceModel> SourceAsync(Guid container, string handle) => Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    private readonly List<Guid> ownSources = [];
+
+    private async Task<SourceModel> SourceAsync(string handle)
     {
-        ContainerId = container, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-        Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
-    }));
+        var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
+        {
+            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+        }));
+        ownSources.Add(source.Id);
+        return source;
+    }
+
+    /// <summary>The overviews of this case's own sources: the shared pool holds the other cases' sources too.</summary>
+    private List<SourceOverviewModel> Own(Result<IReadOnlyList<SourceOverviewModel>> result) => Value(result).Where(overview => ownSources.Contains(overview.SourceId)).ToList();
 
     private async Task<PipelineModel> PipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {
-        ContainerId = context.Container, SourceId = context.Source.Id, Name = "Afisha · Events",
+        SourceId = context.Source.Id, Name = "Afisha · Events",
         Scope = new PipelineScope { Url = $"https://{context.Source.Handle}/ru/fashion" },
         Limits = new PipelineLimits { MaxPages = 5 },
         Schedules =
@@ -1055,7 +1061,7 @@ public abstract class SourceOverviewBrokerConformance
     {
         var envelope = Envelope(title);
 
-        return Value(await Posts.SaveCaptureAsync(context.Container, context.Source.Id, runId, Capture(context, key), shape?.Invoke(envelope) ?? envelope)).Post.Id;
+        return Value(await Posts.SaveCaptureAsync(context.Source.Id, runId, Capture(context, key), shape?.Invoke(envelope) ?? envelope)).Post.Id;
     }
 
     private static IEnumerable<Guid> Ids(Result<SourceProcessedPage> result) => Value(result).Items.Select(post => post.PostId);
@@ -1064,7 +1070,7 @@ public abstract class SourceOverviewBrokerConformance
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
-    private static SourceOverviewModel Single(Result<IReadOnlyList<SourceOverviewModel>> result) => Value(result).Should().ContainSingle().Subject;
+    private SourceOverviewModel Single(Result<IReadOnlyList<SourceOverviewModel>> result) => Own(result).Should().ContainSingle().Subject;
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
@@ -1072,5 +1078,5 @@ public abstract class SourceOverviewBrokerConformance
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
 
-    private sealed record Context(Guid Tenant, Guid Container, SourceModel Source);
+    private sealed record Context(Guid Tenant, SourceModel Source);
 }

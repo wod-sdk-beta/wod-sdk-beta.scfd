@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -50,23 +49,22 @@ public sealed class OlxPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant })).Id;
         Guid source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container, Family = SourceFamily.Site, Handle = "www.olx.uz", Coverage = SourceCoverage.Filtered,
+            Family = SourceFamily.Site, Handle = "www.olx.uz", Coverage = SourceCoverage.Filtered,
             Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch, AiAllowed = false, PoolShareable = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = container, SourceId = source, Name = "OLX fixture",
+            SourceId = source, Name = "OLX fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=desk&search%5Bfilter_float_price%3Ato%5D=10000000" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
         })).Id;
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         Guid subscription = Value(await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = tenant, ContainerId = container, PipelineId = pipeline,
+            TenantId = tenant, PipelineId = pipeline,
         })).Id;
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -79,7 +77,7 @@ public sealed class OlxPipelineTests
         Uri.UnescapeDataString(fetcher.Calls.Single(uri => uri.Query.Contains("page=2", StringComparison.Ordinal)).Query)
             .Should().Contain("q=desk").And.Contain("search[filter_float_price:to]=10000000");
 
-        IReadOnlyList<PostModel> captured = Value(await posts.ListPostsAsync(container));
+        IReadOnlyList<PostModel> captured = Value(await posts.ListPostsAsync());
 
         captured.Should().HaveCount(2);
         captured.Should().OnlyContain(post => post.Base.Kind == PostKind.Listing);
@@ -96,27 +94,27 @@ public sealed class OlxPipelineTests
         await Drain(engine, clock);
 
         Value(await runs.GetAsync(unknown)).Failed.Should().Be(2);
-        Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().CheckCount == 1);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().CheckCount == 1);
 
         fetcher.State = "inactive";
         Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkKind.Check)).Id;
         await Drain(engine, clock);
 
         Value(await runs.GetAsync(firstMissing)).Status.Should().Be(RunStatus.Completed);
-        Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Suspect);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Suspect);
 
         clock.Advance(TimeSpan.FromHours(7));
         Value(await runs.StartAsync(pipeline, WorkKind.Check));
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Gone);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Gone);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "active";
         Value(await runs.StartAsync(pipeline, WorkKind.Check));
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync(container)).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().State == LinkState.Relisted);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().State == LinkState.Relisted);
     }
 
     private static async Task Drain(ScfdEngine engine, FakeTimeProvider clock)

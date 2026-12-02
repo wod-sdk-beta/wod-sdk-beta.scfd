@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -176,7 +175,7 @@ public sealed class RegistrationRulesTests
     {
         var declaration = new PipelineDeclaration
         {
-            ContainerId = Guid.NewGuid(), SourceId = Guid.NewGuid(),
+            SourceId = Guid.NewGuid(),
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Cron, Cron = "0 0 31 4 *", TimeZone = "UTC" }],
         };
 
@@ -438,13 +437,6 @@ public sealed class RegistrationRulesTests
     public void ValidateApiKeyIssue_ShouldAcceptEveryTenantScope_WhenNoOperatorScopeIsAsked()
     {
         RegistrationRules.ValidateApiKeyIssue(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }, Now).Should().BeNull();
-    }
-
-    [Fact]
-    public void ValidateContainerOwner_ShouldFail_WhenThePoolNamesATenant()
-    {
-        RegistrationRules.ValidateContainerOwner(new ContainerRegistration { Kind = ContainerKind.Pool, TenantId = Guid.NewGuid() })
-            .Should().NotBeNull();
     }
 
     [Theory]

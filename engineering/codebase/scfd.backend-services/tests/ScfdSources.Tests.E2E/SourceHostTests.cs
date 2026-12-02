@@ -42,11 +42,9 @@ public sealed class SourceHostTests
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await client.GetAsync("/api/ocharo/sources/presets")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        string container = (await Data(await client.PostAsJsonAsync("/api/containers", new { kind = "pool" })))
-            .GetProperty("id").GetString()!;
         var registration = new
         {
-            containerId = container, family = "site", handle = "www.afisha.uz", coverage = "filtered",
+            family = "site", handle = "www.afisha.uz", coverage = "filtered",
             completeness = "window", posture = "ownFetch", checkPolicy = "web-direct", robotsPolicy = "obey",
         };
         string afisha = (await Data(await client.PostAsJsonAsync("/api/sources", registration))).GetProperty("id").GetString()!;
@@ -68,7 +66,7 @@ public sealed class SourceHostTests
             new { name = "Reader", scopes = new[] { "subscriptions:manage", "events:read" } }));
         using HttpClient reader = host.GetTestClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
-        (await reader.GetAsync($"/api/sources?containerId={container}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await reader.GetAsync($"/api/sources")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await reader.PostAsJsonAsync("/api/sources", registration)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -102,14 +100,12 @@ public sealed class SourceHostTests
 
         setup.GetProperty("sources").GetArrayLength().Should().Be(61);
         string tenant = setup.GetProperty("tenantId").GetString()!;
-        string container = setup.GetProperty("containerId").GetString()!;
         JsonElement repeated = await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = false }));
 
-        repeated.GetProperty("containerId").GetString().Should().Be(container);
         var firstSubscriptions = setup.GetProperty("sources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).ToArray();
         repeated.GetProperty("sources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).Should().Equal(firstSubscriptions);
 
-        JsonElement sources = await Data(await client.GetAsync("/api/sources?containerId=" + container));
+        JsonElement sources = await Data(await client.GetAsync("/api/sources"));
 
         sources.GetArrayLength().Should().Be(60);
         string afisha = sources.EnumerateArray().Single(item => item.GetProperty("handle").GetString()!.Contains("afisha")).GetProperty("id").GetString()!;
@@ -129,7 +125,7 @@ public sealed class SourceHostTests
             .BeEquivalentTo(expectedInstagram.Select(channel => channel.Seed ?? channel.Url));
         instagramRoutes.Select(item => item.GetProperty("sourceId").GetString()).Distinct().Should().HaveCount(expectedInstagram.Length);
         var instagramPipelineIds = instagramRoutes.Select(item => item.GetProperty("pipelineId").GetString()).ToHashSet();
-        JsonElement pipelines = await Data(await client.GetAsync("/api/pipelines?containerId=" + container));
+        JsonElement pipelines = await Data(await client.GetAsync("/api/pipelines"));
         var instagram = pipelines.EnumerateArray().Where(item => instagramPipelineIds.Contains(item.GetProperty("id").GetString())).ToArray();
         instagram.Should().HaveCount(expectedInstagram.Length);
         string instagramSource = instagram[0].GetProperty("sourceId").GetString()!;
@@ -144,7 +140,7 @@ public sealed class SourceHostTests
         using HttpClient reader = host.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
         (await reader.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await reader.GetAsync("/api/sources?containerId=" + container)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await reader.GetAsync("/api/sources")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await reader.GetAsync($"/api/sources/{afisha}/capabilities")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

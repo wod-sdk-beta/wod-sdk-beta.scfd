@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents one claimed queue row; its lease owner and the queue time it was claimed at fence its settle.</summary>
-internal sealed record SubjectClaim(Guid PostId, Guid ContainerId, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt);
+internal sealed record SubjectClaim(Guid PostId, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt);
 
 /// <summary>Holds the subject layer's SQL over <c>scfd.subjects</c>, <c>scfd.subject_occurrences</c>,
 /// <c>scfd.subject_relations</c>, <c>scfd.subject_keep_apart</c>, <c>scfd.subject_flags</c> and the
@@ -17,7 +17,7 @@ internal sealed record SubjectClaim(Guid PostId, Guid ContainerId, byte[] Conten
 internal static class SubjectStore
 {
     private const string SubjectColumns = """
-        e.id,e.container_id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence,
+        e.id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence,
         e.cadence_confidence,e.first_seen_at,e.last_seen_at,e.merged_into
         """;
 
@@ -25,15 +25,15 @@ internal static class SubjectStore
         "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.predicted,o.status,o.place::text,o.history::text";
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
-    internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, CancellationToken ct) =>
-        PostSql.ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('subjects:' || CAST(@container AS text),0))",
-            ct, ("container", containerId));
+    internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+        PostSql.ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('subjects',0))",
+            ct);
 
     /// <summary>Reads a post as resolution needs it, or null when it does not exist.</summary>
     internal static async Task<SubjectPost?> ReadPostAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction, $"""
-            SELECT p.container_id,p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
+            SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
                 p.last_changed_at,p.base->'postedAt'->>'value',l.source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
                     NULLIF(btrim(p.base->'author'->>'name'),''))
@@ -49,12 +49,12 @@ internal static class SubjectStore
         if (!await reader.ReadAsync(ct))
             return null;
 
-        Guid? source = reader.IsDBNull(6) ? null : reader.GetGuid(6);
-        string? author = reader.IsDBNull(10) ? null : reader.GetString(10);
-        return new SubjectPost(postId, reader.GetGuid(0), reader.GetFieldValue<byte[]>(2), reader.GetBoolean(1),
-            reader.GetFieldValue<DateTimeOffset>(3), reader.GetFieldValue<DateTimeOffset>(4), PostedOn(reader.IsDBNull(5) ? null : reader.GetString(5)),
-            source, reader.IsDBNull(7) ? null : reader.GetString(7), reader.IsDBNull(8) ? null : reader.GetString(8),
-            reader.IsDBNull(9) ? null : reader.GetString(9), source is { } id && author is not null ? AuthorKey(id, author) : null);
+        Guid? source = reader.IsDBNull(5) ? null : reader.GetGuid(5);
+        string? author = reader.IsDBNull(9) ? null : reader.GetString(9);
+        return new SubjectPost(postId, reader.GetFieldValue<byte[]>(1), reader.GetBoolean(0),
+            reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3), PostedOn(reader.IsDBNull(4) ? null : reader.GetString(4)),
+            source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
+            reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? AuthorKey(id, author) : null);
     }
 
     /// <summary>Hashes an author's url, handle or name on one source, so offers compare authors without keeping them.</summary>
@@ -94,8 +94,7 @@ internal static class SubjectStore
     }
 
     /// <summary>Reads the subjects kept apart from any of <paramref name="subjectIds"/>.</summary>
-    internal static async Task<HashSet<Guid>> ReadKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> ReadKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
     {
         var apart = new HashSet<Guid>();
 
@@ -104,8 +103,8 @@ internal static class SubjectStore
 
         await using var command = PostSql.Command(connection, transaction, """
             SELECT CASE WHEN left_subject_id=ANY(@ids) THEN right_subject_id ELSE left_subject_id END FROM scfd.subject_keep_apart
-            WHERE container_id=@container AND (left_subject_id=ANY(@ids) OR right_subject_id=ANY(@ids))
-            """, ("container", containerId), ("ids", subjectIds.ToArray()));
+            WHERE (left_subject_id=ANY(@ids) OR right_subject_id=ANY(@ids))
+            """, ("ids", subjectIds.ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             apart.Add(reader.GetGuid(0));
@@ -114,17 +113,17 @@ internal static class SubjectStore
     }
 
     /// <summary>Whether two subjects are kept apart.</summary>
-    internal static async Task<bool> KeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid left,
+    internal static async Task<bool> KeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left,
         Guid right, CancellationToken ct) =>
         await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM scfd.subject_keep_apart WHERE container_id=@container AND left_subject_id=LEAST(@left,@right)
+            SELECT 1 FROM scfd.subject_keep_apart WHERE left_subject_id=LEAST(@left,@right)
               AND right_subject_id=GREATEST(@left,@right)
-            """, ct, ("container", containerId), ("left", left), ("right", right)) is not null;
+            """, ct, ("left", left), ("right", right)) is not null;
 
     /// <summary>Reads open event subjects of a container whose name or an alias is similar to one of the keys, with the
     /// best trigram similarity, at least <paramref name="floor"/>, best first.</summary>
     internal static async Task<List<(SubjectRow Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid containerId, IReadOnlyList<string> keys, double floor, CancellationToken ct)
+        NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
     {
         var candidates = new List<(SubjectRow, double)>();
         await using var command = PostSql.Command(connection, transaction, $"""
@@ -133,12 +132,12 @@ internal static class SubjectStore
                     (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
                     COALESCE((SELECT max(similarity(a,k)) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0)) AS score
                 FROM scfd.subjects e
-                WHERE e.container_id=@container AND e.subject_type='event' AND e.merged_into IS NULL) c
+                WHERE e.subject_type='event' AND e.merged_into IS NULL) c
             WHERE c.score>=@floor ORDER BY c.score DESC,c.last_seen_at DESC LIMIT 20
-            """, ("keys", keys.ToArray()), ("container", containerId), ("floor", (float)Math.Max(0, floor - 0.2)));
+            """, ("keys", keys.ToArray()), ("floor", (float)Math.Max(0, floor - 0.2)));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            candidates.Add((ReadSubject(reader), reader.GetFloat(15)));
+            candidates.Add((ReadSubject(reader), reader.GetFloat(14)));
 
         return candidates;
     }
@@ -146,16 +145,16 @@ internal static class SubjectStore
     /// <summary>Reads open listing subjects of a container that could offer the same thing: the same offer type and
     /// city where both are known, most recently seen first.</summary>
     internal static async Task<List<SubjectRow>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid containerId, string? offerType, string? cityKey, CancellationToken ct)
+        string? offerType, string? cityKey, CancellationToken ct)
     {
         var candidates = new List<SubjectRow>();
         await using var command = PostSql.Command(connection, transaction, $"""
             SELECT {SubjectColumns} FROM scfd.subjects e
-            WHERE e.container_id=@container AND e.subject_type='listing' AND e.merged_into IS NULL
+            WHERE e.subject_type='listing' AND e.merged_into IS NULL
               AND (CAST(@offer AS text) IS NULL OR e.facts->>'offerType' IS NULL OR e.facts->>'offerType'=@offer)
               AND (CAST(@city AS text) IS NULL OR e.facts->'location'->>'cityKey' IS NULL OR e.facts->'location'->>'cityKey'=@city)
             ORDER BY e.last_seen_at DESC,e.id LIMIT 500
-            """, ("container", containerId), ("offer", offerType), ("city", cityKey));
+            """, ("offer", offerType), ("city", cityKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add(ReadSubject(reader));
@@ -164,18 +163,17 @@ internal static class SubjectStore
     }
 
     /// <summary>Reads the open listing an ad's source and external key already offer on, or null.</summary>
-    internal static async Task<Guid?> ReadListingByLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        Guid? sourceId, string? externalKey, Guid postId, CancellationToken ct)
+    internal static async Task<Guid?> ReadListingByLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid? sourceId, string? externalKey, Guid postId, CancellationToken ct)
     {
         if (sourceId is null || externalKey is null)
             return null;
 
         return await PostSql.ScalarAsync(connection, transaction, """
             SELECT r.subject_id FROM scfd.subject_relations r JOIN scfd.subjects e ON e.id=r.subject_id
-            WHERE r.container_id=@container AND r.offer->>'sourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
+            WHERE r.offer->>'sourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
               AND e.merged_into IS NULL
             ORDER BY r.created_at LIMIT 1
-            """, ct, ("container", containerId), ("source", sourceId.Value.ToString("D")), ("key", externalKey), ("post", postId)) as Guid?;
+            """, ct, ("source", sourceId.Value.ToString("D")), ("key", externalKey), ("post", postId)) as Guid?;
     }
 
     /// <summary>Reads which of <paramref name="subjectIds"/> hold an offer from <paramref name="authorKey"/>.</summary>
@@ -247,15 +245,15 @@ internal static class SubjectStore
     internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectRow subject, DateTimeOffset now,
         CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subjects(id,container_id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
                 cadence_confidence,first_seen_at,last_seen_at,merged_into,created_at,updated_at)
-            VALUES(@id,@container,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
+            VALUES(@id,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
                 @merged,@now,@now)
             ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,name_key=EXCLUDED.name_key,aliases=EXCLUDED.aliases,
                 alias_keys=EXCLUDED.alias_keys,primary_domain=EXCLUDED.primary_domain,facts=EXCLUDED.facts,status=EXCLUDED.status,
                 cadence=EXCLUDED.cadence,cadence_confidence=EXCLUDED.cadence_confidence,first_seen_at=EXCLUDED.first_seen_at,
                 last_seen_at=EXCLUDED.last_seen_at,merged_into=EXCLUDED.merged_into,updated_at=EXCLUDED.updated_at
-            """, ct, ("id", subject.Id), ("container", subject.ContainerId), ("type", subject.SubjectType), ("name", subject.Name),
+            """, ct, ("id", subject.Id), ("type", subject.SubjectType), ("name", subject.Name),
             ("key", subject.NameKey), ("aliases", subject.Aliases.ToArray()), ("aliasKeys", subject.AliasKeys.ToArray()),
             ("domain", subject.PrimaryDomain), ("facts", subject.Facts.ToJsonString()), ("status", subject.Status), ("cadence", subject.Cadence),
             ("confidence", subject.CadenceConfidence), ("first", subject.FirstSeenAt), ("last", subject.LastSeenAt), ("merged", subject.MergedInto),
@@ -287,15 +285,15 @@ internal static class SubjectStore
         Guid? occurrenceId, string role, IReadOnlyList<string> changes, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subject_relations(post_id,subject_id,container_id,content_hash,use_case,occurrence_id,role,changes,offer,confidence,
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,changes,offer,confidence,
                 created_at,updated_at)
-            VALUES(@post,@subject,@container,@hash,@useCase,@occurrence,@role,@changes,CAST(@offer AS jsonb),@confidence,@now,@now)
+            VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@changes,CAST(@offer AS jsonb),@confidence,@now,@now)
             ON CONFLICT (post_id,subject_id) DO UPDATE SET content_hash=EXCLUDED.content_hash,use_case=EXCLUDED.use_case,
                 occurrence_id=EXCLUDED.occurrence_id,role=EXCLUDED.role,changes=EXCLUDED.changes,offer=EXCLUDED.offer,
                 confidence=EXCLUDED.confidence,updated_at=EXCLUDED.updated_at;
             DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase AND subject_id<>@subject;
             UPDATE scfd.subject_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
-            """, ct, ("post", post.PostId), ("subject", subjectId), ("container", post.ContainerId), ("hash", post.ContentHash), ("useCase", useCase),
+            """, ct, ("post", post.PostId), ("subject", subjectId), ("hash", post.ContentHash), ("useCase", useCase),
             ("occurrence", occurrenceId), ("role", role), ("changes", changes.ToArray()), ("offer", offer?.ToJsonString()),
             ("confidence", confidence), ("now", now));
     }
@@ -304,12 +302,11 @@ internal static class SubjectStore
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,
         string reason, Guid? candidateId, decimal? confidence, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subject_flags(post_id,content_hash,use_case,field,container_id,reason,candidate_id,confidence,created_at)
-            VALUES(@post,@hash,@useCase,@field,@container,@reason,@candidate,@confidence,@now)
+            INSERT INTO scfd.subject_flags(post_id,content_hash,use_case,field,reason,candidate_id,confidence,created_at)
+            VALUES(@post,@hash,@useCase,@field,@reason,@candidate,@confidence,@now)
             ON CONFLICT (post_id,content_hash,use_case,field) DO UPDATE SET reason=EXCLUDED.reason,candidate_id=EXCLUDED.candidate_id,
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
-            """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("container", post.ContainerId),
-            ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
+            """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
 
     /// <summary>Queues a post's resolution for its content inside the extraction's transaction; a waiting row takes newer
     /// content and starts its attempts over.</summary>
@@ -319,17 +316,17 @@ internal static class SubjectStore
     ///   - a row a worker holds keeps its lease; the re-queue moves <c>queued_at</c> past the claimed one, so the worker's
     ///     settle leaves the row for the next claim
     /// </remarks>
-    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
+    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
-            WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
+            SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
+            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL
-            """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId),
+            """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId));
 
     /// <summary>Claims up to <paramref name="batch"/> due resolutions under a lease, counting the attempt.</summary>
@@ -344,12 +341,12 @@ internal static class SubjectStore
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.container_id,w.content_hash,w.attempts,w.queued_at
+            RETURNING w.post_id,w.content_hash,w.attempts,w.queued_at
             """, ("owner", owner), ("until", now + lease), ("kind", SubjectConstants.WorkKind), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
-                reader.GetFieldValue<DateTimeOffset>(4)));
+            claims.Add(new(reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetInt32(2), owner,
+                reader.GetFieldValue<DateTimeOffset>(3)));
 
         return claims;
     }
@@ -380,16 +377,16 @@ internal static class SubjectStore
 
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH due AS (
-                SELECT p.id,p.container_id,{hash} AS content_hash,max(x.updated_at) AS answered FROM scfd.posts p
+                SELECT p.id,{hash} AS content_hash,max(x.updated_at) AS answered FROM scfd.posts p
                 JOIN scfd.post_extractions x ON x.post_id=p.id AND x.content_hash={hash} AND x.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (CAST(@since AS timestamptz) IS NULL OR x.updated_at>=@since)
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_relations r WHERE r.post_id=p.id AND r.content_hash=x.content_hash AND r.use_case=x.use_case)
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_flags f WHERE f.post_id=p.id AND f.content_hash=x.content_hash AND f.use_case=x.use_case)
-                GROUP BY p.id,p.container_id,{hash}
+                GROUP BY p.id,{hash}
                 ORDER BY answered DESC,p.id LIMIT @limit)
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT id,@kind,container_id,content_hash,@now,@now FROM due
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+            SELECT id,@kind,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
@@ -427,7 +424,7 @@ internal static class SubjectStore
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null, """
             SELECT * FROM (
-                SELECT e.id,e.container_id,e.subject_type,e.name,e.primary_domain,e.cadence,e.status,GREATEST(
+                SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence,e.status,GREATEST(
                     COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
                     COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
                     similarity(lower(e.name),lower(@text)),
@@ -445,10 +442,10 @@ internal static class SubjectStore
         while (await reader.ReadAsync(ct))
             hits.Add(new SubjectSearchHitModel
             {
-                Id = reader.GetGuid(0), ContainerId = reader.GetGuid(1), SubjectType = reader.GetString(2), Name = reader.GetString(3),
-                PrimaryDomain = reader.IsDBNull(4) ? null : reader.GetString(4), Cadence = reader.GetString(5), Status = reader.GetString(6),
-                Score = Math.Round((decimal)reader.GetFloat(7), 3), Years = reader.IsDBNull(8) ? [] : reader.GetFieldValue<int[]>(8),
-                Predicted = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateOnly>(9), Posts = reader.GetInt64(10),
+                Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
+                PrimaryDomain = reader.IsDBNull(3) ? null : reader.GetString(3), Cadence = reader.GetString(4), Status = reader.GetString(5),
+                Score = Math.Round((decimal)reader.GetFloat(6), 3), Years = reader.IsDBNull(7) ? [] : reader.GetFieldValue<int[]>(7),
+                Predicted = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateOnly>(8), Posts = reader.GetInt64(9),
             });
 
         return hits;
@@ -496,12 +493,12 @@ internal static class SubjectStore
 
     private static SubjectRow ReadSubject(NpgsqlDataReader reader) => new()
     {
-        Id = reader.GetGuid(0), ContainerId = reader.GetGuid(1), SubjectType = reader.GetString(2), Name = reader.GetString(3),
-        NameKey = reader.GetString(4), Aliases = [.. reader.GetFieldValue<string[]>(5)], AliasKeys = [.. reader.GetFieldValue<string[]>(6)],
-        PrimaryDomain = reader.IsDBNull(7) ? null : reader.GetString(7), Facts = SubjectJson.Object(reader.GetString(8)),
-        Status = reader.GetString(9), Cadence = reader.GetString(10), CadenceConfidence = reader.GetDecimal(11),
-        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(12), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(13),
-        MergedInto = reader.IsDBNull(14) ? null : reader.GetGuid(14),
+        Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
+        NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
+        PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader.GetString(7)),
+        Status = reader.GetString(8), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
+        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
+        MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13),
     };
 
     private static DateOnly? PostedOn(string? value)

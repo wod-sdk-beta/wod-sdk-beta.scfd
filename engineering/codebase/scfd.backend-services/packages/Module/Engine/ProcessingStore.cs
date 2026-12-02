@@ -29,7 +29,7 @@ internal static class ProcessingStore
         JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
         LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
         LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
-        WHERE link.container_id=@container AND link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
+        WHERE link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
           AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
             SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
             WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))
@@ -53,7 +53,7 @@ internal static class ProcessingStore
     private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, SourceModel source, PipelineStageOptions stage,
         DateTimeOffset now) =>
     [
-        ("processor", CaptureProcessors.ResultKey(stage)), ("container", pipeline.ContainerId), ("source", source.Id),
+        ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
         ("whole", pipeline.ScopeKey == "*"), ("pipeline", pipeline.Id), ("url", pipeline.Scope.Url),
         ("title", string.IsNullOrWhiteSpace(stage.TitleContains) ? null : stage.TitleContains.Trim()),
         ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now),
@@ -86,11 +86,10 @@ internal static class ProcessingStore
                 continue;
 
             await EngineSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.processing_results(capture_id,processor,container_id,link_id,run_id,next_ready_at)
-                VALUES(@capture,@processor,@container,@link,@run,@now)
+                INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at)
+                VALUES(@capture,@processor,@link,@run,@now)
                 ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE scfd.processing_results.result IS NULL
-                """, ct, ("capture", input.Capture), ("processor", processor), ("container", frozen.Pipeline.ContainerId),
-                ("link", input.Link), ("run", run), ("now", now));
+                """, ct, ("capture", input.Capture), ("processor", processor), ("link", input.Link), ("run", run), ("now", now));
         }
     }
 
@@ -126,7 +125,7 @@ internal static class ProcessingStore
         var envelope = await trace.RunAsync("deserialize-capture", () =>
             Task.FromResult(JsonSerializer.Deserialize<PostEnvelope>(saved.Fields, JsonOptionsConstants.Default) ?? throw new JsonException()),
             _ => new(Input: 1, Output: 1));
-        var input = new CaptureProcessInput(item.ContainerId, source, saved.PostId, link, capture,
+        var input = new CaptureProcessInput(source, saved.PostId, link, capture,
             envelope.Title, envelope.Text, envelope.Language, envelope.Extras, frozen.Stage?.Model, trace, frozen.Stage?.PromptVersion);
 
         return processor.OperationKeys.Count > 0
@@ -149,12 +148,12 @@ internal static class ProcessingStore
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
             SELECT link.post_id,reading.fields::text FROM scfd.link_readings reading
-            JOIN scfd.post_links link ON link.container_id=reading.container_id AND link.id=reading.link_id
-            JOIN scfd.posts post ON post.container_id=link.container_id AND post.id=link.post_id AND post.purged_at IS NULL
+            JOIN scfd.post_links link ON link.id=reading.link_id
+            JOIN scfd.posts post ON post.id=link.post_id AND post.purged_at IS NULL
             JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.link_id=reading.link_id
-            WHERE reading.container_id=@container AND reading.link_id=@link AND reading.capture_id=@capture
+            WHERE reading.link_id=@link AND reading.capture_id=@capture
               AND link.retired_at IS NULL AND result.processor=@processor AND result.run_id=@run AND result.result IS NULL
-            """, ("container", item.ContainerId), ("link", link), ("capture", capture),
+            """, ("link", link), ("capture", capture),
             ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -179,11 +178,10 @@ internal static class ProcessingStore
             SELECT result.result::text FROM scfd.captures capture
             JOIN scfd.processing_results result ON result.capture_id=capture.id AND result.processor=@processor
             WHERE capture.link_id=@link AND capture.id<>@capture
-              AND result.container_id=@container AND result.link_id=@link AND result.result IS NOT NULL
+              AND result.link_id=@link AND result.result IS NOT NULL
               AND result.result->>'descriptionHash'=@hash
             ORDER BY result.processed_at DESC LIMIT 1
-            """, ("processor", key), ("link", input.LinkId), ("capture", input.CaptureId), ("container", input.ContainerId),
-            ("hash", descriptionHash));
+            """, ("processor", key), ("link", input.LinkId), ("capture", input.CaptureId), ("hash", descriptionHash));
 
         if (await command.ExecuteScalarAsync(ct) is not string stored)
             return null;
@@ -199,10 +197,10 @@ internal static class ProcessingStore
         // Recheck after the model returns; a purge or retired link must not regain derived text.
         await using (var visibility = EngineSql.Command(connection, transaction, """
             SELECT 1 FROM scfd.post_links link
-            JOIN scfd.posts post ON post.container_id=link.container_id AND post.id=link.post_id
-            WHERE link.container_id=@container AND link.id=@link AND link.retired_at IS NULL AND post.purged_at IS NULL
+            JOIN scfd.posts post ON post.id=link.post_id
+            WHERE link.id=@link AND link.retired_at IS NULL AND post.purged_at IS NULL
             FOR SHARE OF link,post
-            """, ("container", item.ContainerId), ("link", link)))
+            """, ("link", link)))
             if (await visibility.ExecuteScalarAsync(ct) is null)
                 return 0;
 

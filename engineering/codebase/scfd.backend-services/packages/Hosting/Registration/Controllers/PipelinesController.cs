@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -17,17 +16,17 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes pipelines over HTTP: <c>pipelines:manage</c> declares — the operator anywhere, a tenant in its own
-/// private containers; <c>pipelines:read</c> reads the pool's and its own.</summary>
+/// <summary>Exposes pipelines over HTTP: only the operator declares one; <c>pipelines:manage</c> edits a pipeline's settings
+/// and <c>pipelines:read</c> reads the pool's pipelines.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Pipelines)]
 public sealed class PipelinesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Declares a pipeline.</summary>
+    /// <summary>Declares a pipeline; operator only, so a tenant key holding <c>pipelines:manage</c> gets 403.</summary>
     /// <param name="declaration">The pipeline to declare.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Declare([FromBody] PipelineDeclaration declaration, CancellationToken ct)
     {
@@ -73,15 +72,14 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     }
 
     /// <summary>Lists a container's pipelines.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PipelineModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> List(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelinesQuery(containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPipelinesQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PipelineModel>>.Ok(success.Data)),

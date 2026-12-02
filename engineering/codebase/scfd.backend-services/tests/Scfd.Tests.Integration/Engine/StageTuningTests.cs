@@ -246,11 +246,11 @@ public sealed class StageTuningTests
     public async Task ParallelRun_ShouldClaimThreeItemsOnOneHostLane_WhileADefaultRunBesideItClaimsItsOne()
     {
         await using var host = await StartAsync();
+        // One shared pool holds one source per site and its ads: the two runs are two pipelines over the one catalog (the second scoped to
+        // its entry page), and the second run queues the five ads the first left.
         var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5, parallel: 3, gapMs: 250)]);
-        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5)]);
-        host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 5), CatalogType);
-        for (int index = 1; index <= 5; index++)
-            host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
+        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5)],
+            pipelineScope: new() { Url = PublishAds(host, Host, 10) });
         await RunAsync(host, parallel.PipelineId, WorkKind.PostPreviewCapture);
         await RunAsync(host, plain.PipelineId, WorkKind.PostPreviewCapture);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -290,10 +290,14 @@ public sealed class StageTuningTests
     public async Task WorkItemsOfAGapOrParallelRun_ShouldCarryTheirPaceInThePlan_AndOtherRunsNone()
     {
         await using var host = await StartAsync();
+        // One shared pool holds one source per site and its ads: the gapped and the parallel run are two pipelines over the one catalog
+        // (the second scoped to its entry page) that queue two ads each, and the plain run reads a second site.
+        const string plainSite = "plain.mstar.uz";
         var gapped = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null, gapMs: 100), PostFollowUpCapture(batch: 2, gapMs: 250)]);
-        var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2, parallel: 3)]);
-        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2)]);
-        host.Fetcher.Set($"https://{Host}/sitemap.xml", CatalogBody($"https://{Host}/sitemap.xml", 1, 2), CatalogType);
+        var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2, parallel: 3)],
+            pipelineScope: new() { Url = PublishAds(host, Host, 4) });
+        PublishAds(host, plainSite, 2);
+        var plain = await host.RegisterAsync(plainSite, schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2)]);
         foreach (var registration in new[] { gapped, parallel, plain })
         {
             await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
@@ -346,6 +350,17 @@ public sealed class StageTuningTests
 
     private static IEnumerable<string> PageCalls(EngineHost host) =>
         host.Fetcher.Calls.Where(call => !call.Contains("/events/", StringComparison.Ordinal));
+
+    /// <summary>Publishes a one-page catalog of <paramref name="ads"/> ads for a site; returns the catalog's entry page.</summary>
+    private static string PublishAds(EngineHost host, string site, int ads)
+    {
+        string entry = $"https://{site}/sitemap.xml";
+        host.Fetcher.Set(entry, string.Join('\n', Enumerable.Range(1, ads).Select(index => $"listing https://{site}/events/{index}")), CatalogType);
+        for (int index = 1; index <= ads; index++)
+            host.Fetcher.Set($"https://{site}/events/{index}", Event(index));
+
+        return entry;
+    }
 
     /// <summary>Publishes a 5-page catalog of 2 ads a page, each page naming the next.</summary>
     private static void PublishCatalog(EngineHost host)

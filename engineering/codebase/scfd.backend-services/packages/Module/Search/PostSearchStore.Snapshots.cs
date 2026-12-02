@@ -16,7 +16,7 @@ internal sealed partial class PostSearchStore
         SELECT s.id, s.criteria::text, s.method::text, s.expires_at, s.page_size, s.candidate_limit_reached,
             coalesce((SELECT max(position) FROM scfd.search_matches WHERE search_id = s.id), 0)
         FROM scfd.search_snapshots s
-        WHERE s.container_id = @container AND s.tenant_id IS NOT DISTINCT FROM @tenant AND s.expires_at > @now
+        WHERE s.tenant_id IS NOT DISTINCT FROM @tenant AND s.expires_at > @now
         """;
 
     internal async Task SaveSnapshotAsync(SearchSnapshot snapshot, Guid? tenantId, IReadOnlyList<SearchMatch> matches,
@@ -33,11 +33,11 @@ internal sealed partial class PostSearchStore
             """, ct, ("now", now));
 
         await using var insert = new NpgsqlCommand("""
-            INSERT INTO scfd.search_snapshots (id, container_id, tenant_id, expires_at, criteria, method,
+            INSERT INTO scfd.search_snapshots (id, tenant_id, expires_at, criteria, method,
                 candidate_limit_reached, page_size, request_hash, reusable_until)
-            VALUES (@id, @container, @tenant, @expires, @criteria, @method, @limited, @pageSize, @hash, @reusableUntil)
+            VALUES (@id, @tenant, @expires, @criteria, @method, @limited, @pageSize, @hash, @reusableUntil)
             """, connection, transaction);
-        AddScope(insert, snapshot.Criteria.ContainerId, tenantId);
+        AddScope(insert, tenantId);
         insert.Parameters.AddWithValue("id", snapshot.Id);
         insert.Parameters.AddWithValue("expires", snapshot.ExpiresAt);
         insert.Parameters.AddWithValue("criteria", NpgsqlDbType.Jsonb, StoreJson.Write(snapshot.Criteria));
@@ -63,7 +63,7 @@ internal sealed partial class PostSearchStore
         await transaction.CommitAsync(ct);
     }
 
-    internal async Task<SearchSnapshot?> ReadSnapshotAsync(Guid id, Guid containerId, Guid? tenantId, DateTimeOffset now,
+    internal async Task<SearchSnapshot?> ReadSnapshotAsync(Guid id, Guid? tenantId, DateTimeOffset now,
         CancellationToken ct)
     {
         await using var command = dataSource.CreateCommand($"""
@@ -72,10 +72,10 @@ internal sealed partial class PostSearchStore
             """);
         command.Parameters.AddWithValue("id", id);
 
-        return await ReadScopedSnapshotAsync(command, containerId, tenantId, now, ct);
+        return await ReadScopedSnapshotAsync(command, tenantId, now, ct);
     }
 
-    internal async Task<SearchSnapshot?> FindReusableSnapshotAsync(byte[] requestHash, Guid containerId, Guid? tenantId, DateTimeOffset now,
+    internal async Task<SearchSnapshot?> FindReusableSnapshotAsync(byte[] requestHash, Guid? tenantId, DateTimeOffset now,
         CancellationToken ct)
     {
         await using var command = dataSource.CreateCommand($"""
@@ -86,33 +86,33 @@ internal sealed partial class PostSearchStore
             """);
         command.Parameters.AddWithValue("hash", NpgsqlDbType.Bytea, requestHash);
 
-        return await ReadScopedSnapshotAsync(command, containerId, tenantId, now, ct);
+        return await ReadScopedSnapshotAsync(command, tenantId, now, ct);
     }
 
-    private static async Task<SearchSnapshot?> ReadScopedSnapshotAsync(NpgsqlCommand command, Guid containerId, Guid? tenantId,
+    private static async Task<SearchSnapshot?> ReadScopedSnapshotAsync(NpgsqlCommand command, Guid? tenantId,
         DateTimeOffset now, CancellationToken ct)
     {
-        AddScope(command, containerId, tenantId);
+        AddScope(command, tenantId);
         command.Parameters.AddWithValue("now", now);
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         if (!await reader.ReadAsync(ct))
             return null;
 
-        var criteria = StoreJson.Read(reader.GetString(1), new PostSearchCriteria { ContainerId = containerId });
+        var criteria = StoreJson.Read(reader.GetString(1), new PostSearchCriteria());
         var method = StoreJson.Read(reader.GetString(2), new PostSearchMethod(PostSearchMode.Text, "weightedFullText", [], []));
 
         return new(reader.GetGuid(0), criteria, method, reader.GetFieldValue<DateTimeOffset>(3), reader.GetInt32(4),
             reader.GetBoolean(5), reader.GetInt32(6));
     }
 
-    internal async Task<IReadOnlyList<SearchEvidence>> ReadPageAsync(SearchSnapshot snapshot, bool sharedOnly,
+    internal async Task<IReadOnlyList<SearchEvidence>> ReadPageAsync(SearchSnapshot snapshot,
         int after, int through, CancellationToken ct)
     {
         await using var command = CreateEvidenceCommand("""
             SELECT post_id, link_id, revision, closeness, position
             FROM scfd.search_matches WHERE search_id = @search AND position > @after AND position <= @through
-            """, snapshot.Criteria, sharedOnly, through - after);
+            """, snapshot.Criteria, through - after);
         command.Parameters.AddWithValue("search", snapshot.Id);
         command.Parameters.AddWithValue("after", after);
         command.Parameters.AddWithValue("through", through);
@@ -120,7 +120,7 @@ internal sealed partial class PostSearchStore
         return await ReadHitsAsync(command, ct);
     }
 
-    internal async Task<IReadOnlyList<SearchEvidence>> ReadCandidatesAsync(PostSearchCriteria query, bool sharedOnly,
+    internal async Task<IReadOnlyList<SearchEvidence>> ReadCandidatesAsync(PostSearchCriteria query,
         IReadOnlyList<SearchMatch> candidates, CancellationToken ct)
     {
         if (candidates.Count == 0)
@@ -130,13 +130,13 @@ internal sealed partial class PostSearchStore
             SELECT post_id, link_id, revision, closeness, position::integer AS position
             FROM unnest(@posts, @links, @revisions, @scores) WITH ORDINALITY
                 AS item(post_id, link_id, revision, closeness, position)
-            """, query, sharedOnly, candidates.Count);
+            """, query, candidates.Count);
         AddMatches(command, candidates);
 
         return await ReadHitsAsync(command, ct);
     }
 
-    private NpgsqlCommand CreateEvidenceCommand(string positions, PostSearchCriteria query, bool sharedOnly, int limit)
+    private NpgsqlCommand CreateEvidenceCommand(string positions, PostSearchCriteria query, int limit)
     {
         var sort = PostSearchDates.SortBy(query);
         bool realEstate = query.RealEstate is not null;
@@ -148,17 +148,16 @@ internal sealed partial class PostSearchStore
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
             WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
-              {(query.Mode == PostSearchMode.Vector ? "AND c.embeddings_enabled" : "")}
+              {(query.Mode == PostSearchMode.Vector ? "AND @embeddings" : "")}
             ORDER BY saved.position
             LIMIT @limit
-            """, query, sharedOnly, query.Mode is PostSearchMode.Vector or PostSearchMode.Ai, AllowsManual(query, sharedOnly), limit);
+            """, query, query.Mode is PostSearchMode.Vector or PostSearchMode.Ai, AllowsManual(query), limit);
     }
 
-    internal static bool AllowsManual(PostSearchCriteria query, bool sharedOnly) => !sharedOnly && query.IncludeSourceIds.Count > 0;
+    internal static bool AllowsManual(PostSearchCriteria query) => query.IncludeSourceIds.Count > 0;
 
-    private static void AddScope(NpgsqlCommand command, Guid container, Guid? tenant)
+    private static void AddScope(NpgsqlCommand command, Guid? tenant)
     {
-        command.Parameters.AddWithValue("container", container);
         command.Parameters.AddWithValue("tenant", NpgsqlDbType.Uuid, (object?)tenant ?? DBNull.Value);
     }
 

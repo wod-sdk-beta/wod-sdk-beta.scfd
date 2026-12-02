@@ -132,8 +132,7 @@ public static partial class HostConfiguration
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
                     ScfdScopeConstants.TenantsManage, AllowIdentitySession: true)));
             options.AddPolicy(AccessPolicies.ManageStorage, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
-                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
-                    ScfdScopeConstants.ContainersManage, RequireOperator: true)));
+                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(RequireOperator: true)));
             options.AddPolicy(AccessPolicies.ManageSources, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
                     ScfdScopeConstants.SourcesManage, RequireOperator: true)));

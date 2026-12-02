@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -21,11 +20,10 @@ public sealed class ModuleRegistrationStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
-        var container = Value(await broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool }));
 
         var source = Value(await broker.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id,
+            
             Family = SourceFamily.Youtube,
             Handle = "@WoWTwo",
             Coverage = SourceCoverage.Whole,
@@ -48,10 +46,9 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var container = Value(await broker.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await broker.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id,
+            
             Family = SourceFamily.Site,
             Handle = "afisha.uz",
             Coverage = SourceCoverage.Whole,
@@ -62,7 +59,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var pipeline = Value(await broker.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = container.Id,
+            
             SourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));

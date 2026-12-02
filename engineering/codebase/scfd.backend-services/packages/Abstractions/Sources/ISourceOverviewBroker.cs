@@ -11,10 +11,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 public interface ISourceOverviewBroker
 {
     /// <summary>Reads one overview per registered source of a container; no source is invented.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The overviews, by name; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(Guid containerId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reads one source's Overview tab: what needs the operator, each section's available stages now and next, and
     /// its activity by UTC day over the last <see cref="SourceSummaryRules.Days"/> days.</summary>
@@ -56,9 +55,8 @@ public interface ISourceOverviewBroker
     Task<Result<SourceProcessedPostDetailsModel>> GetSourceProcessedPostAsync(Guid sourceId, Guid postId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a post's revisions, newest first; a post from before revisions were kept has none.</summary>
-    /// <param name="containerId">The container that owns the post.</param>
     /// <param name="postId">The post.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The revisions; <c>NotFound</c> when the container holds no such post.</returns>
-    Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default);
 }

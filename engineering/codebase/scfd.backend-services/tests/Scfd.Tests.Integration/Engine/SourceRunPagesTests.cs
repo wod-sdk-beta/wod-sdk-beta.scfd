@@ -30,15 +30,15 @@ public sealed class SourceRunPagesTests
         foreach (var section in new[] { "concerts", "theatre" })
             pipelines.Add(EngineHost.Data(await registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                ContainerId = registration.ContainerId, SourceId = first.SourceId,
+                SourceId = first.SourceId,
                 Scope = new PipelineScope { Url = $"https://mstar.uz/{section}" },
             })).Id);
 
         // Five runs share each queue time, so ties fall within a pipeline as well as across them. Every seventh run failed;
         // every eleventh stopped partway, at its page limit (no attention) or its request budget (attention).
         await host.ExecuteAsync("""
-            INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
-            SELECT gen_random_uuid(), @container, (@pipelines)[1 + n % 3], 'capture', 'schedule',
+            INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
+            SELECT gen_random_uuid(), (@pipelines)[1 + n % 3], 'capture', 'schedule',
                    @newest - make_interval(secs => n), @newest - make_interval(secs => n / 5),
                    CASE WHEN n % 7 = 0 THEN 'failed' WHEN n % 11 = 0 THEN 'partial' ELSE 'completed' END,
                    CASE WHEN n % 7 = 0 THEN 'execution_failed' WHEN n % 11 = 0 AND n % 2 = 0 THEN 'page_limit'
@@ -46,7 +46,7 @@ public sealed class SourceRunPagesTests
                    @newest - make_interval(secs => n / 5) + interval '30 seconds'
             FROM generate_series(0, @last) AS n;
             ANALYZE scfd.runs;
-            """, ("container", registration.ContainerId), ("pipelines", pipelines.ToArray()), ("newest", Newest), ("last", RunCount - 1));
+            """, ("pipelines", pipelines.ToArray()), ("newest", Newest), ("last", RunCount - 1));
         int attention = Enumerable.Range(0, RunCount).Count(n => n % 7 == 0 || n % 11 == 0 && n % 2 != 0);
 
         var read = new List<RunModel>(RunCount);

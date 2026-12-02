@@ -34,11 +34,9 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
     /// <summary>Resolves the tags the sections of <paramref name="linkIds"/> imply, or null when any of them implies none.</summary>
     /// <param name="connection">The connection the post write holds.</param>
     /// <param name="transaction">The write's transaction, or none.</param>
-    /// <param name="containerId">The post's container.</param>
     /// <param name="linkIds">The links supplying the post's title and text.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    internal async Task<ImpliedTags?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid containerId,
-        IReadOnlyList<Guid> linkIds, CancellationToken ct)
+    internal async Task<ImpliedTags?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<Guid> linkIds, CancellationToken ct)
     {
         if (linkIds.Count == 0 || services.GetService<ScfdDbContext>() is not { } db)
             return null;
@@ -52,11 +50,11 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT l.source_id,pl.scope->>'url'
                          FROM scfd.post_links l
-                         JOIN scfd.captures c ON c.container_id=l.container_id AND c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
+                         JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                          JOIN scfd.runs r ON r.id=c.run_id
                          JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
-                         WHERE l.container_id=@container AND l.id=ANY(@links)
-                         """, ("container", containerId), ("links", linkIds.ToArray())))
+                         WHERE l.id=ANY(@links)
+                         """, ("links", linkIds.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 addresses.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1)));

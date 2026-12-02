@@ -142,7 +142,7 @@ public sealed class InstagramSourceConfigurationTests
 
     private static SourceModel Source(string handle = "www.instagram.com") => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = handle,
+        Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = handle,
         Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
         Permission = SourcePermission.Open, AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         ConsentBasis = ConsentBasis.None, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),

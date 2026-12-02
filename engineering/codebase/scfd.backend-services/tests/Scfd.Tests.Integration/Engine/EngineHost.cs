@@ -8,7 +8,6 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -76,31 +75,33 @@ internal sealed class EngineHost : IAsyncDisposable
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    internal async Task<(Guid TenantId, Guid ContainerId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
+    internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
         string host = "mstar.uz", SourceFamily family = SourceFamily.Site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
         PipelineScope? pipelineScope = null, PipelineLimits? limits = null)
     {
         using var scope = Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Data(await registry.RegisterTenantAsync(new() { Slug = "tenant-" + Guid.NewGuid().ToString("N")[..8], Name = "Fixture consumer" }));
-        var container = Data(await registry.RegisterContainerAsync(new() { Kind = ContainerKind.Private, TenantId = tenant.Id }));
-        var source = Data(await registry.RegisterSourceAsync(new()
-        {
-            ContainerId = container.Id, Family = family, Handle = host,
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
-        }));
+        // One shared pool holds one source per handle: a second registration of the same site reuses it.
+        var source = Data(await registry.ListSourcesAsync()).FirstOrDefault(existing => existing.Family == family
+                && string.Equals(existing.Handle, host, StringComparison.OrdinalIgnoreCase))
+            ?? Data(await registry.RegisterSourceAsync(new()
+            {
+                Family = family, Handle = host,
+                Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = container.Id, SourceId = source.Id, Name = "Offline fixture", Schedules = schedules ?? [],
+            SourceId = source.Id, Name = "Offline fixture", Schedules = schedules ?? [],
             Scope = pipelineScope, Limits = limits ?? new(),
         }));
         var subscription = Data(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
         {
-            TenantId = tenant.Id, ContainerId = container.Id, PipelineId = pipeline.Id,
+            TenantId = tenant.Id, PipelineId = pipeline.Id,
             Schema = "wow2.event.v1", Backfill = BackfillMode.None,
         }));
 
-        return (tenant.Id, container.Id, pipeline.Id, subscription.Id);
+        return (tenant.Id, pipeline.Id, subscription.Id);
     }
 
     internal async Task<bool> ProcessAsync(CancellationToken cancellationToken = default)

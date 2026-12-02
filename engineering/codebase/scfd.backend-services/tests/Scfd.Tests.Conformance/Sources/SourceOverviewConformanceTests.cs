@@ -98,7 +98,7 @@ public sealed class FakeSourceOverviewConformanceTests : SourceOverviewBrokerCon
     protected override ISourceOverviewBroker Overview => overview;
     protected override TimeProvider Clock => TimeProvider.System;
 
-    protected override void OnRunStarted(RunModel run, Guid sourceId) => posts.RegisterRun(run.Id, run.ContainerId, sourceId, run.PipelineId);
+    protected override void OnRunStarted(RunModel run, Guid sourceId) => posts.RegisterRun(run.Id, sourceId, run.PipelineId);
 
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed)
     {
@@ -151,16 +151,15 @@ internal static class DetailsBacklog
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
             WITH saved AS (
-                INSERT INTO scfd.discoveries(id,container_id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
-                SELECT gen_random_uuid(),@container,@source,'backlog-'||n,'https://example.test/backlog/'||n,now(),now(),
+                INSERT INTO scfd.discoveries(id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                SELECT gen_random_uuid(),@source,'backlog-'||n,'https://example.test/backlog/'||n,now(),now(),
                     CASE WHEN n<=@pending THEN 'pending' WHEN n<=@pending+@failed THEN 'failed' WHEN n=@pending+@failed+1 THEN 'captured' ELSE 'gone' END,
                     CASE WHEN n=@pending+1 AND @failed>0 THEN 'infinity'::timestamptz ELSE now() END
                 FROM generate_series(1,@pending+@failed+2) n
                 RETURNING id)
-            INSERT INTO scfd.discovery_scopes(container_id,pipeline_id,discovery_id,catalog_url,last_seen_at)
-            SELECT @container,@pipeline,id,'https://example.test/catalog',now() FROM saved
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
+            SELECT @pipeline,id,'https://example.test/catalog',now() FROM saved
             """, connection);
-        command.Parameters.AddWithValue("container", pipeline.ContainerId);
         command.Parameters.AddWithValue("source", pipeline.SourceId);
         command.Parameters.AddWithValue("pipeline", pipeline.Id);
         command.Parameters.AddWithValue("pending", pending);

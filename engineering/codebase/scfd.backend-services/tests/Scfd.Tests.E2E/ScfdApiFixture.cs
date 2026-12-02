@@ -57,6 +57,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
         {
             collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
             collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
+            collection.Configure<WoW.Two.Sdk.Beta.Be.Scfd.Module.ScfdModuleOptions>(options => options.EmbeddingsEnabled = true);
             services?.Invoke(collection);
         },
     };

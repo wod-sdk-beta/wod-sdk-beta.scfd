@@ -7,5 +7,4 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 
 internal sealed record GetPostByIdQuery(
     Guid PostId,
-    Guid ContainerId,
     Caller? Caller) : IQuery<AppResult<PostModel>>;

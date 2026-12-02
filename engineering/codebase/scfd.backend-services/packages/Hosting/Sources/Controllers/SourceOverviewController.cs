@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -22,15 +21,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 public sealed class SourceOverviewController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Reads one overview per registered source of a visible container.</summary>
-    /// <param name="containerId">The container.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + SourceRouteConstants.Overview)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SourceOverviewModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Overview([FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> Overview(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSourceOverviewsQuery(containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListSourceOverviewsQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SourceOverviewModel>>.Ok(success.Data)),
@@ -130,16 +128,14 @@ public sealed class SourceOverviewController(ISender sender, CallerResolver call
     /// <summary>Lists a visible post's revisions, newest first; the container may be named, else the caller's visible
     /// containers are searched.</summary>
     /// <param name="postId">The post.</param>
-    /// <param name="containerId">The post's container, when the caller knows it.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + PostRouteConstants.Posts + "/{postId:guid}/" + SourceRouteConstants.Revisions)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PostRevisionModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Revisions(Guid postId, [FromQuery(Name = RegistrationRouteConstants.ContainerIdParameter)] Guid? containerId,
-        CancellationToken ct)
+    public async Task<IActionResult> Revisions(Guid postId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPostRevisionsQuery(postId, containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPostRevisionsQuery(postId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PostRevisionModel>>.Ok(success.Data)),

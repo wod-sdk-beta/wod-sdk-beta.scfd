@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -32,7 +31,6 @@ internal sealed class SourceHost(ServiceProvider services, AsyncServiceScope sco
     internal IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
     internal ISourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
     internal Guid TenantId { get; private set; }
-    internal Guid ContainerId { get; private set; }
 
     internal static async Task<SourceHost> StartAsync(DateTimeOffset start)
     {
@@ -46,7 +44,6 @@ internal sealed class SourceHost(ServiceProvider services, AsyncServiceScope sco
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new SourceHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).Id;
-        host.ContainerId = Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
 
         return host;
     }

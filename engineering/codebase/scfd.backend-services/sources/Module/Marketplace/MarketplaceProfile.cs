@@ -13,14 +13,11 @@ public sealed record MarketplaceProfile
     /// <summary>Gets the profile's stable key, as the verb and route name it.</summary>
     public required string Key { get; init; }
 
-    /// <summary>Gets the slug of the tenant that owns the container and subscriptions.</summary>
+    /// <summary>Gets the slug of the tenant that owns the subscriptions.</summary>
     public required string TenantSlug { get; init; }
 
     /// <summary>Gets the tenant's display name, used only when setup creates the tenant.</summary>
     public required string TenantName { get; init; }
-
-    /// <summary>Gets the external reference that identifies the profile's private container inside the tenant.</summary>
-    public required string ContainerRef { get; init; }
 
     /// <summary>Gets the name of the consumer's tenant API key, such as the program that holds it.</summary>
     public required string Consumer { get; init; }

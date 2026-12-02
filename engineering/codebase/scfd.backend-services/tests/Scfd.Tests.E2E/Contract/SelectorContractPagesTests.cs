@@ -58,11 +58,10 @@ public sealed class SelectorContractPagesTests
 
         // One container, one group, one source in it: the selector follows the group, and the source belongs to it.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
-        string containerId = await CreateAsync(client, "/api/containers", new { kind = "private", tenantId });
-        string groupId = await PostAsync(client, "/api/sources/groups", new { containerId, name = "Example publisher" }, HttpStatusCode.OK);
+        string groupId = await PostAsync(client, "/api/sources/groups", new { name = "Example publisher" }, HttpStatusCode.OK);
         string sourceId = await CreateAsync(client, "/api/sources", new
         {
-            containerId, family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
         });
         using (var response = await client.PutAsync($"/api/sources/{sourceId}", Json(new { groupId })))
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
@@ -72,7 +71,7 @@ public sealed class SelectorContractPagesTests
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
-            tenantId, containerId, name = Name, schema = Schema, backfill = "none",
+            tenantId, name = Name, schema = Schema, backfill = "none",
             context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
             selector = new
             {
@@ -91,7 +90,6 @@ public sealed class SelectorContractPagesTests
 
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"))));
 
-        var container = Guid.Parse(containerId);
         var source = Guid.Parse(sourceId);
         await using var scope = host.Services.CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -123,7 +121,7 @@ public sealed class SelectorContractPagesTests
         // payload carries the group's defaults beside the subscription's own context.
         var capture = Show(Tick());
         var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
-        var saved = (await posts.SaveCaptureAsync(container, source, null, capture, envelope with
+        var saved = (await posts.SaveCaptureAsync(source, null, capture, envelope with
         {
             Kind = PostKind.Event,
             Tags = [Tag("type:event"), Tag("domain:style-fashion"), Tag("domain:style-fashion/high-fashion")],

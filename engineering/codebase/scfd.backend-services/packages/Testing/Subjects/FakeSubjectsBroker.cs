@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -48,17 +47,15 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(Guid containerId, string? query, string? subjectType = null, string? domain = null,
+    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, string? subjectType = null, string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
 
         if (SubjectQueryRules.Search(text, type, key, limit) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
-        if (!await ContainerExistsAsync(containerId, cancellationToken))
-            return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
-        var hits = Snapshot(containerId)
+        var hits = Snapshot()
             .Where(subject => (type is null || subject.SubjectType == type) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key))
             .Select(subject => (Subject: subject, Score: Score(text, subject)))
             .Where(hit => hit.Score is null or >= MinScore)
@@ -70,7 +67,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             var bound = await PostsAsync(subject, cancellationToken);
             summaries.Add(new SubjectSummaryModel
             {
-                Id = subject.Id, ContainerId = containerId, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
+                Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
                 PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, Score = score, Years = Years(subject, bound),
                 Predicted = subject.Occurrences.Where(occurrence => occurrence.Predicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
                 Occurrences = subject.Occurrences.Count(occurrence => !occurrence.Predicted), Posts = bound.Count,
@@ -82,9 +79,9 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubjectTimelineModel>> GetAsync(Guid containerId, Guid subjectId, CancellationToken cancellationToken = default)
+    public async Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default)
     {
-        var found = await FindAsync(containerId, subjectId, cancellationToken);
+        var found = await FindAsync(subjectId, cancellationToken);
 
         if (found is not Result<SubjectSeed>.Success { Value: var subject })
             return Result<SubjectTimelineModel>.Fail(((Result<SubjectSeed>.Failure)found).Error);
@@ -93,7 +90,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
-            Id = subject.Id, ContainerId = containerId, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
+            Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
             PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, FirstSeenAtUtc = subject.SeenAtUtc,
             LastSeenAtUtc = subject.SeenAtUtc, Posts = bound.Count, Sources = bound.SelectMany(post => post.Sources).Distinct().Count(),
             Years = [.. Years(subject, bound).Select(year => new SubjectTimelineYearModel
@@ -106,7 +103,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid containerId, Guid subjectId, int? year = null, string? role = null,
+    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, string? role = null,
         int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
         string? kept = SubjectQueryRules.Normalize(role);
@@ -114,7 +111,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         if (SubjectQueryRules.Posts(year, kept, limit) is { } invalid)
             return Result<CursorPage<SubjectPostModel>>.Fail(invalid);
 
-        var found = await FindAsync(containerId, subjectId, cancellationToken);
+        var found = await FindAsync(subjectId, cancellationToken);
 
         if (found is not Result<SubjectSeed>.Success { Value: var subject })
             return Result<CursorPage<SubjectPostModel>>.Fail(((Result<SubjectSeed>.Failure)found).Error);
@@ -135,18 +132,16 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(Guid containerId, DateOnly from, DateOnly to, string? domain = null,
+    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
         string? subjectType = null, CancellationToken cancellationToken = default)
     {
         string? type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
 
         if (SubjectQueryRules.Calendar(from, to, type, key) is { } invalid)
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
-        if (!await ContainerExistsAsync(containerId, cancellationToken))
-            return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
         var entries = new List<SubjectCalendarEntryModel>();
-        foreach (var subject in Snapshot(containerId).Where(subject => (type is null || subject.SubjectType == type) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key)))
+        foreach (var subject in Snapshot().Where(subject => (type is null || subject.SubjectType == type) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key)))
         {
             var bound = await PostsAsync(subject, cancellationToken);
             foreach (var occurrence in subject.Occurrences.Where(occurrence => occurrence.Starts <= to && Last(occurrence) >= from))
@@ -162,46 +157,38 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(Guid containerId, string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
+    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
         string? subjectType = null, string? domain = null, CancellationToken cancellationToken = default)
     {
         string? type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
 
         if (SubjectQueryRules.Events(limit, type, key) is { } invalid)
             return Result<CursorPage<SubjectEvent>>.Fail(invalid);
-        if (!TryFeedCursor(containerId, cursor, out var after))
+        if (!TryFeedCursor(cursor, out var after))
             return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor());
-        if (!await ContainerExistsAsync(containerId, cancellationToken))
-            return Result<CursorPage<SubjectEvent>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
 
         List<(long Sequence, SubjectEvent Event)> rows;
 
         lock (gate)
-            rows = [.. log.Where(row => row.Sequence > after && row.Event.ContainerId == containerId && (type is null || row.Event.SubjectType == type)
+            rows = [.. log.Where(row => row.Sequence > after && (type is null || row.Event.SubjectType == type)
                 && SubjectQueryRules.AtOrUnder(row.Event.PrimaryDomain, key))];
 
         var page = rows.Take(limit).ToList();
-        string next = page.Count == 0 ? cursor ?? FeedCursor(containerId, after) : FeedCursor(containerId, page[^1].Sequence);
+        string next = page.Count == 0 ? cursor ?? FeedCursor(after) : FeedCursor(page[^1].Sequence);
         return Result<CursorPage<SubjectEvent>>.Ok(new CursorPage<SubjectEvent> { Data = [.. page.Select(row => row.Event)], Next = next, HasMore = rows.Count > limit });
     }
 
-    private async Task<bool> ContainerExistsAsync(Guid containerId, CancellationToken ct) =>
-        await registry.GetContainerAsync(containerId, ct) is Result<ContainerModel>.Success;
-
-    private async Task<Result<SubjectSeed>> FindAsync(Guid containerId, Guid subjectId, CancellationToken ct)
+    private async Task<Result<SubjectSeed>> FindAsync(Guid subjectId, CancellationToken ct)
     {
-        if (!await ContainerExistsAsync(containerId, ct))
-            return Result<SubjectSeed>.Fail(RegistrationErrors.ContainerNotFound(containerId));
-
         lock (gate)
-            return subjects.TryGetValue(subjectId, out var subject) && subject.ContainerId == containerId
+            return subjects.TryGetValue(subjectId, out var subject)
                 ? Result<SubjectSeed>.Ok(subject) : Result<SubjectSeed>.Fail(SubjectErrors.SubjectNotFound(subjectId));
     }
 
-    private List<SubjectSeed> Snapshot(Guid containerId)
+    private List<SubjectSeed> Snapshot()
     {
         lock (gate)
-            return [.. subjects.Values.Where(subject => subject.ContainerId == containerId)];
+            return [.. subjects.Values];
     }
 
     /// <summary>Reads the subject's surviving bound posts as the module shows them, with each one's sort key and sources.</summary>
@@ -210,7 +197,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         var bound = new List<BoundPost>();
         foreach (var relation in subject.Relations)
         {
-            if (await posts.GetPostAsync(subject.ContainerId, relation.PostId, ct) is not Result<PostModel>.Success { Value: var post } || post.MergedInto is not null)
+            if (await posts.GetPostAsync(relation.PostId, ct) is not Result<PostModel>.Success { Value: var post } || post.MergedInto is not null)
                 continue;
 
             var link = post.FieldSources.TryGetValue("title", out var titleLink) ? post.Links.FirstOrDefault(candidate => candidate.Id == titleLink) : null;
@@ -300,15 +287,15 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
     private static SubjectEvent Event(SubjectSeed subject, string type, OccurrenceModel? occurrence) => new()
     {
-        EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, ContainerId = subject.ContainerId,
+        EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
         SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,
         Cadence = subject.Cadence, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
     };
 
-    private static string FeedCursor(Guid containerId, long after) =>
-        Convert.ToBase64String(Encoding.UTF8.GetBytes($"{containerId:N}:{after.ToString(CultureInfo.InvariantCulture)}"));
+    private static string FeedCursor(long after) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes($"feed:{after.ToString(CultureInfo.InvariantCulture)}"));
 
-    private static bool TryFeedCursor(Guid containerId, string? cursor, out long after)
+    private static bool TryFeedCursor(string? cursor, out long after)
     {
         after = 0;
 
@@ -316,8 +303,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return true;
 
         var parts = Decode(cursor)?.Split(':');
-        return parts is { Length: 2 } && Guid.TryParseExact(parts[0], "N", out var owner) && owner == containerId
-            && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out after);
+        return parts is ["feed", var position] && long.TryParse(position, NumberStyles.None, CultureInfo.InvariantCulture, out after);
     }
 
     private static string PostsCursor(Guid subjectId, Guid postId, string key) =>

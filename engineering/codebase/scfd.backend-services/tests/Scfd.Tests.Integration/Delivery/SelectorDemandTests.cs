@@ -8,7 +8,6 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -21,8 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 namespace Scfd.Tests.Integration.Delivery;
 
 /// <summary>Layer 2 extraction demand from active selector subscriptions: the pairs a selector adds to the configured list,
-/// each scoped to the container its subscription follows, how long they are cached, and the extractions a created or
-/// changed selector queues for its new pairs in its own container.</summary>
+/// how long they are cached, and the extractions a created or changed selector queues for its new pairs.</summary>
 [Collection("Post delivery transactions")]
 public sealed class SelectorDemandTests
 {
@@ -41,7 +39,7 @@ public sealed class SelectorDemandTests
     {
         await using var host = await PostHost.StartAsync();
         await using var demand = Open(host, new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
-        (await demand.WantedAsync()).Should().Equal(Pairs("listing:real-estate"), "no selector wants anything yet");
+        (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "no selector wants anything yet");
 
         await SubscribeAsync(host, "beauty-less", new SubscriptionSelector
         {
@@ -56,11 +54,11 @@ public sealed class SelectorDemandTests
         await SubscribeAsync(host, "again", Fashion);
         demand.Invalidate();
 
-        PostExtractionWant[] expected = [.. Pairs("listing:real-estate"),
-            .. In(host.ContainerId, "event:style-fashion", "event:sports", "event:real-estate", "listing:sports")];
+        PostExtractionWant[] expected = [.. In("listing:real-estate"),
+            .. In("event:style-fashion", "event:sports", "event:real-estate", "listing:sports")];
         (await demand.WantedAsync()).Should().Equal(expected,
-            "the config list first, in every container, then each active selector's domain includes crossed with its types, in its "
-            + "container, once each; a selector pair the list names is the list's; except lists, topics and exclusions add nothing");
+            "the config list first, then each active selector's domain includes crossed with its types, once each; a selector pair "
+            + "the list names is the list's; except lists, topics and exclusions add nothing");
     }
 
     [Fact]
@@ -70,17 +68,17 @@ public sealed class SelectorDemandTests
         await using var demand = Open(host);
         var subscription = await SubscribeAsync(host, "ocharo-events", Fashion);
         demand.Invalidate();
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:style-fashion"));
+        (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended));
 
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:style-fashion"), "the pairs are cached for ten seconds");
+        (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"), "the pairs are cached for ten seconds");
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("a suspended selector wants nothing");
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active));
         demand.Invalidate();
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:style-fashion"));
+        (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
         PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
         demand.Invalidate();
@@ -100,7 +98,7 @@ public sealed class SelectorDemandTests
         host.Clock.Advance(TimeSpan.FromSeconds(9));
         (await demand.WantedAsync()).Should().BeEmpty();
         host.Clock.Advance(TimeSpan.FromSeconds(2));
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:style-fashion"), "past ten seconds the selectors are read again");
+        (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"), "past ten seconds the selectors are read again");
     }
 
     [Fact]
@@ -133,7 +131,7 @@ public sealed class SelectorDemandTests
 
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = Fashion,
+            TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
         }));
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(1, "the new selector's pair queues the tagged post at once");
@@ -149,7 +147,7 @@ public sealed class SelectorDemandTests
         await host.Tags.ProcessDueAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = Sports,
+            TenantId = host.TenantId, Name = "ocharo-events", Selector = Sports,
         }));
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0, "a sports selector wants no fashion extraction");
@@ -160,119 +158,109 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task SelectorPair_ShouldQueueExtraction_OnlyInTheContainerItsSubscriptionFollows()
+    public async Task SelectorPair_ShouldQueueExtraction_ForEveryTaggedPostItsPairMatches()
     {
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = a.TenantId, ContainerId = a.Container, Name = "a-flats", Selector = Flats,
+            TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
         }));
-        var own = await SaveFlatAsync(host, a);
-        var foreign = await SaveFlatAsync(host, b);
-        var pool = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        var first = await SaveFlatAsync(host, a);
+        var second = await SaveFlatAsync(host, b);
+        var third = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
 
         await TagFlatsAsync(host, 3);
 
-        (await WorkAsync(host, own, "extract-listing")).Should().Be(1, "tenant A's selector wants its own container's flat");
-        (await WorkAsync(host, foreign, "extract-listing")).Should().Be(0, "tenant A's pair buys nothing in tenant B's container");
-        (await WorkAsync(host, pool, "extract-listing")).Should().Be(0, "nor in the pool, which A's selector does not follow");
-
-        (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow()
-            .Should().Be(1, "the operator's backfill re-arms A's waiting row and matches nothing elsewhere");
-        (await WorkAsync(host, foreign, "extract-listing")).Should().Be(0);
-        (await WorkAsync(host, pool, "extract-listing")).Should().Be(0);
+        foreach (var post in new[] { first, second, third })
+            (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "tenant A's selector wants the flat wherever the shared pool stored it");
     }
 
     [Fact]
-    public async Task ConfiguredPair_ShouldStillQueueExtraction_InEveryContainer()
+    public async Task ConfiguredPair_ShouldStillQueueExtraction_ForEverySource()
     {
         await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = a.TenantId, ContainerId = a.Container, Name = "a-events", Selector = Fashion,
+            TenantId = a.TenantId, Name = "a-events", Selector = Fashion,
         }));
-        var own = await SaveFlatAsync(host, a);
-        var foreign = await SaveFlatAsync(host, b);
-        var pool = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        var first = await SaveFlatAsync(host, a);
+        var second = await SaveFlatAsync(host, b);
+        var third = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
 
         await TagFlatsAsync(host, 3);
 
-        foreach (var post in new[] { own, foreign, pool })
-            (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "the configured list names no container, so it wants the flat everywhere");
+        foreach (var post in new[] { first, second, third })
+            (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "the configured list wants the flat from every source");
     }
 
     [Fact]
-    public async Task SelectorChange_ShouldBackfillOnlyItsOwnContainer()
+    public async Task SelectorChange_ShouldBackfillEveryStoredPostItsPairMatches()
     {
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
-        var own = await SaveFlatAsync(host, a);
-        var foreign = await SaveFlatAsync(host, b);
-        var pool = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        var first = await SaveFlatAsync(host, a);
+        var second = await SaveFlatAsync(host, b);
+        var third = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
         await TagFlatsAsync(host, 3);
-        // The configured pair arrives after the tags, so every container's flat is wanted and none is queued yet.
+        // The configured pair arrives after the tags, so every flat is wanted and none is queued yet.
         host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted
             .Add(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
+        foreach (var post in new[] { first, second, third })
+            (await WorkAsync(host, post, "extract-listing")).Should().Be(0);
 
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = a.TenantId, ContainerId = a.Container, Name = "a-flats", Selector = Flats,
+            TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
         }));
 
-        (await WorkAsync(host, own, "extract-listing")).Should().Be(1, "A's new selector backfills A's container");
-        (await WorkAsync(host, foreign, "extract-listing")).Should().Be(0, "and never tenant B's, though the configured pair wants its flat");
-        (await WorkAsync(host, pool, "extract-listing")).Should().Be(0, "nor the pool's");
-
-        (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(3,
-            "the operator's backfill still covers every container: B's and the pool's flats, and A's waiting row re-armed");
-        (await WorkAsync(host, foreign, "extract-listing")).Should().Be(1);
-        (await WorkAsync(host, pool, "extract-listing")).Should().Be(1);
+        foreach (var post in new[] { first, second, third })
+            (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "the new selector backfills every stored flat of the pool");
     }
 
     [Fact]
-    public async Task RemovingASelector_ShouldDropOnlyItsContainersDemand()
+    public async Task RemovingASelector_ShouldDropItsDemand_OnlyOnceNoSelectorWantsThePair()
     {
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
         var mine = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = a.TenantId, ContainerId = a.Container, Name = "a-flats", Selector = Flats,
+            TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
         }));
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var theirs = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = b.TenantId, ContainerId = b.Container, Name = "b-flats", Selector = Flats,
+            TenantId = b.TenantId, Name = "b-flats", Selector = Flats,
         }));
         var demand = (SelectorPostExtractionDemand)host.Scoped.GetRequiredService<IPostExtractionDemand>();
-        PostExtractionWant[] both = [.. In(a.Container, "listing:real-estate"), .. In(b.Container, "listing:real-estate")];
-        (await demand.WantedAsync()).Should().BeEquivalentTo(both, "each tenant's selector wants the pair in its own container");
-        var own = await SaveFlatAsync(host, a);
+        (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "two selectors want one pair, listed once");
+        var first = await SaveFlatAsync(host, a);
         await TagFlatsAsync(host, 1);
-        (await WorkAsync(host, own, "extract-listing")).Should().Be(1);
+        (await WorkAsync(host, first, "extract-listing")).Should().Be(1);
 
         PostHost.Value(await host.Delivery.SetStateAsync(mine.Id, SubscriptionState.Archived));
         host.Clock.Advance(TimeSpan.FromSeconds(11));
 
-        (await demand.WantedAsync()).Should().Equal(In(b.Container, "listing:real-estate"), "only A's container lost its pair");
-        var later = await SaveFlatAsync(host, a, "house", "House for sale", "Sotiladi: hovli uy, 6 sotix, Chilonzor tumani.");
-        var foreign = await SaveFlatAsync(host, b);
-        await TagFlatsAsync(host, 2);
-        (await WorkAsync(host, later, "extract-listing")).Should().Be(0, "A's container wants nothing any more");
-        (await WorkAsync(host, foreign, "extract-listing")).Should().Be(1, "B's selector still wants its own flat");
+        (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "the other tenant's selector still wants the pair");
+        var second = await SaveFlatAsync(host, b, "house", "House for sale", "Sotiladi: hovli uy, 6 sotix, Chilonzor tumani.");
+        await TagFlatsAsync(host, 1);
+        (await WorkAsync(host, second, "extract-listing")).Should().Be(1, "B's selector still wants its flat");
 
+        PostHost.Value(await host.Delivery.SetStateAsync(theirs.Id, SubscriptionState.Archived));
+        host.Clock.Advance(TimeSpan.FromSeconds(11));
+
+        (await demand.WantedAsync()).Should().BeEmpty("no active selector wants the pair any more");
         int calls = host.Caller.Requests.Count;
-        host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
         (await Extraction(host).ProcessDueAsync()).Should().Be(2);
 
-        host.Caller.Requests.Count.Should().Be(calls + 1, "the worker drops A's waiting row unasked and calls the model for B's alone");
-        (await WorkAsync(host, own, "extract-listing")).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE post_id=@post", ("post", own))).Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE post_id=@post", ("post", foreign))).Should().Be(1);
+        host.Caller.Requests.Count.Should().Be(calls, "the worker drops the waiting rows unasked");
+        (await WorkAsync(host, first, "extract-listing")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE post_id=@post", ("post", first))).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE post_id=@post", ("post", second))).Should().Be(0);
     }
 
     [Fact]
@@ -288,45 +276,41 @@ public sealed class SelectorDemandTests
 
         var subscription = PostHost.Value(await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = Fashion,
+            TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
         }));
         var demand = provider.GetRequiredService<IPostExtractionDemand>();
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:style-fashion"));
+        (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
         PostHost.Value(await delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports }));
 
-        (await demand.WantedAsync()).Should().Equal(In(host.ContainerId, "event:sports"),
+        (await demand.WantedAsync()).Should().Equal(In("event:sports"),
             "the hook refreshed the cached demand at once, and found no extraction broker to queue with");
     }
 
     private static async Task<SubscriptionModel> SubscribeAsync(PostHost host, string name, SubscriptionSelector selector) =>
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = name, Selector = selector, Backfill = BackfillMode.None,
+            TenantId = host.TenantId, Name = name, Selector = selector, Backfill = BackfillMode.None,
         }));
 
-    /// <summary>Pairs the configured list names: in every container.</summary>
-    private static PostExtractionWant[] Pairs(params string[] pairs) => In(null, pairs);
+    /// <summary>Pairs a selector or the configured list wants.</summary>
+    private static PostExtractionWant[] In(params string[] pairs) =>
+        [.. pairs.Select(pair => pair.Split(':')).Select(parts => new PostExtractionWant { SubjectType = parts[0], Domain = parts[1]})];
 
-    /// <summary>Pairs a selector following <paramref name="containerId"/> adds.</summary>
-    private static PostExtractionWant[] In(Guid? containerId, params string[] pairs) =>
-        [.. pairs.Select(pair => pair.Split(':')).Select(parts => new PostExtractionWant { SubjectType = parts[0], Domain = parts[1], ContainerId = containerId })];
-
-    /// <summary>Registers a tenant with a private container of its own and one source in it.</summary>
+    /// <summary>Registers a tenant and a source of its own.</summary>
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
     {
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
-        var container = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant })).Id;
         var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container, Family = SourceFamily.Site, Handle = $"{slug}.uz", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = $"{slug}.uz", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
-        return new TenantSpace(tenant, container, source, $"{slug}.uz");
+        return new TenantSpace(tenant, source, $"{slug}.uz");
     }
 
-    /// <summary>Saves a flat in a tenant's container; by default the same flat the pool's copy reads.</summary>
+    /// <summary>Saves a flat from a tenant's source; by default the same flat the other sources read.</summary>
     private static async Task<Guid> SaveFlatAsync(TagsHost host, TenantSpace tenant, string key = "flat", string title = FlatTitle,
         string text = FlatText)
     {
@@ -338,7 +322,7 @@ public sealed class SelectorDemandTests
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.Container, tenant.Source, null, capture,
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.Source, null, capture,
             PostStoreTests.Envelope(title, text))).Post.Id;
     }
 
@@ -369,7 +353,7 @@ public sealed class SelectorDemandTests
         public ValueTask DisposeAsync() => provider.DisposeAsync();
     }
 
-    private sealed record TenantSpace(Guid TenantId, Guid Container, Guid Source, string Domain);
+    private sealed record TenantSpace(Guid TenantId, Guid Source, string Domain);
 
     /// <summary>Starts the tagging host with the extraction pass composed, its demand the selector's beside the configured
     /// pairs given, and the extraction use cases and prompts registered as the extraction tests register them.</summary>

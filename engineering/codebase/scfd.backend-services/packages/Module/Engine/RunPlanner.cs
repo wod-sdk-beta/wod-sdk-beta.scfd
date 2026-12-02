@@ -129,13 +129,13 @@ internal static class RunPlanner
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await EngineSql.ExecuteAsync(connection, transaction,
             """
-            INSERT INTO scfd.runs(id,container_id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
+            INSERT INTO scfd.runs(id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
                 queued_at,finished_at,fetch_outcome,completion_reason,message,new_posts)
-            VALUES(@id,@container,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
+            VALUES(@id,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
                 @finished,@outcome,@reason,@message,0)
             ON CONFLICT (pipeline_id,kind,scheduled_for) DO NOTHING
             """, ct,
-            ("id", runId), ("container", pipeline.ContainerId), ("pipeline", pipeline.Id), ("schedule", scheduleId),
+            ("id", runId), ("pipeline", pipeline.Id), ("schedule", scheduleId),
             ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("trigger", SnakeCaseEnum<RunTrigger>.ToText(scheduleId is null ? RunTrigger.Manual : RunTrigger.Schedule)),
             ("slot", scheduledFor ?? now), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
             ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
@@ -177,11 +177,11 @@ internal static class RunPlanner
             await using (NpgsqlCommand known = EngineSql.Command(connection, transaction,
                 """
                 SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-                WHERE l.container_id=@container AND l.source_id=@source AND l.retired_at IS NULL
+                WHERE l.source_id=@source AND l.retired_at IS NULL
                   AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
                   AND l.check_capability <> 'none'
                 ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @limit
-                """, ("container", pipeline.ContainerId), ("source", source.Id), ("refresh", kind == WorkKind.Refresh),
+                """, ("source", source.Id), ("refresh", kind == WorkKind.Refresh),
                 ("now", now), ("limit", pipeline.Limits.MaxProbes ?? pipeline.Limits.MaxItems ?? 2000)))
             {
                 await using NpgsqlDataReader reader = await known.ExecuteReaderAsync(ct);
@@ -315,11 +315,11 @@ internal static class RunPlanner
             ("host", plan.HostKey), ("lane", lane));
         int added = await EngineSql.ExecuteAsync(connection, transaction,
             """
-            INSERT INTO scfd.work_item(id,container_id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
                 priority,due_at,not_before,created_at)
-            VALUES(@id,@container,@run,@pipeline,@host,@step,@lane,@plan::jsonb,'static',@target,@payload::jsonb,@priority,@now,@now,@now)
+            VALUES(@id,@run,@pipeline,@host,@step,@lane,@plan::jsonb,'static',@target,@payload::jsonb,@priority,@now,@now,@now)
             ON CONFLICT(run_id,step,target) DO NOTHING
-            """, ct, ("id", Guid.CreateVersion7(now)), ("container", frozen.Pipeline.ContainerId), ("run", runId),
+            """, ct, ("id", Guid.CreateVersion7(now)), ("run", runId),
             ("pipeline", frozen.Pipeline.Id), ("host", plan.HostKey), ("step", step.Key), ("lane", lane),
             ("plan", StoreJson.Write(plan)), ("target", address),
             ("payload", target.Payload?.GetRawText()), ("priority", (short)(target.Priority ?? WorkPriority.Fresh)), ("now", now));
@@ -442,9 +442,9 @@ internal static class RunPlanner
             """
             SELECT l.external_key,l.url,l.url_key,l.state,s.last_seen_at
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-            WHERE l.container_id=@container AND l.source_id=@source
+            WHERE l.source_id=@source
               AND (l.external_key=ANY(@addresses) OR l.url_key=ANY(@keys))
-            """, ("container", frozen.Pipeline.ContainerId), ("source", frozen.Source.Id), ("addresses", addresses),
+            """, ("source", frozen.Source.Id), ("addresses", addresses),
             ("keys", byKey.Keys.Select(Convert.FromHexString).ToArray()));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

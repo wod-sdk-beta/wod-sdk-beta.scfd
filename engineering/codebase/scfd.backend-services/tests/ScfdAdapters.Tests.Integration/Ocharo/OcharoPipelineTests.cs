@@ -57,7 +57,7 @@ public sealed class OcharoPipelineTests
         (festSource.Handle, festSource.Name).Should().Be(("teplofest", "Teplo Fest"));
         (storeSource.Handle, storeSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
         storeSource.GroupId.Should().Be(festSource.GroupId);
-        Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Single(group => group.Id == festSource.GroupId)
+        Value(await registry.ListSourceGroupsAsync()).Single(group => group.Id == festSource.GroupId)
             .Name.Should().Be("Teplo Store");
 
         var festPipeline = Value(await registry.GetPipelineAsync(fest.PipelineId));
@@ -73,7 +73,7 @@ public sealed class OcharoPipelineTests
         Value(await registry.GetPipelineAsync(fest.PipelineId)).Should().BeEquivalentTo(festPipeline);
         (await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = setup.ContainerId, SourceId = store.SourceId, Scope = festPipeline.Scope,
+            SourceId = store.SourceId, Scope = festPipeline.Scope,
         })).IsSuccess.Should().BeFalse();
         Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().GetSubscriptionAsync(store.SubscriptionId))
             .Context.Should().NotContainKey("eventFamily");
@@ -112,7 +112,7 @@ public sealed class OcharoPipelineTests
         OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoSourceProvisioner>().EnsureAsync());
         OcharoSourceRegistration route = setup.Sources.First(item => item.SourceKey == "afisha-uz");
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var sections = Value(await registry.ListPipelinesAsync(setup.ContainerId)).Where(row => row.SourceId == route.SourceId);
+        var sections = Value(await registry.ListPipelinesAsync()).Where(row => row.SourceId == route.SourceId);
 
         sections.Should().HaveCount(3).And.OnlyContain(row => row.Scope.Url != null
             && row.Scope.Url.StartsWith("https://www.afisha.uz/ru/", StringComparison.Ordinal)
@@ -127,7 +127,7 @@ public sealed class OcharoPipelineTests
             if (++iterations > 12) throw new InvalidOperationException("Fixture frontier did not drain.");
         Value(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
 
-        var rawPosts = Value(await posts.ListPostsAsync(setup.ContainerId));
+        var rawPosts = Value(await posts.ListPostsAsync());
 
         rawPosts.Should().HaveCount(2);
         rawPosts.Select(post => post.Base.Title).Should().Contain("Evening concert");

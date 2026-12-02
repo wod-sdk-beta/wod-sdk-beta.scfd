@@ -27,14 +27,14 @@ public sealed class PostEventKindTests
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
         }));
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var tagged = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var tagged = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         tagged.Revision.Should().Be(2);
         tagged.Base.EventKind.Should().BeNull("no event answer names a format yet");
@@ -53,7 +53,7 @@ public sealed class PostEventKindTests
 
         (await extraction.ProcessDueAsync()).Should().Be(1);
 
-        var estimated = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
+        var estimated = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         estimated.Revision.Should().Be(3);
         estimated.Base.EventKind.Should().Be("runway", "a done extract-event answer names the format");
@@ -102,7 +102,7 @@ public sealed class PostEventKindTests
 
         foreach (var id in new[] { unsure.Post.Id, unknown.Post.Id, none.Post.Id })
         {
-            var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, id));
+            var post = PostHost.Value(await host.Posts.GetPostAsync(id));
 
             post.Revision.Should().Be(2, "the tags still raise their own revision");
             post.Base.EventKind.Should().BeNull();
@@ -151,7 +151,7 @@ public sealed class PostEventKindTests
             Dates = start is null ? [] : [new PostDate { Role = DateRole.Start, Value = start, Precision = DatePrecision.Day, Raw = start }],
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null, capture, envelope));
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
     }
 
     /// <summary>Lists a subscription's events in append order: event ids share the fixed clock's millisecond.</summary>

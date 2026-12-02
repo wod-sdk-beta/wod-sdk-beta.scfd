@@ -12,8 +12,7 @@ internal static class PostSearchQueryRoute
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var route = new StringBuilder(RealEstateSearchRoutes.ForType(filter.Type))
-            .Append('?').Append(RegistrationRouteConstants.ContainerIdParameter).Append('=').Append(query.ContainerId.ToString("D"));
+        var route = new StringBuilder(RealEstateSearchRoutes.ForType(filter.Type));
         Add(nameof(PostSearchQuery.SearchText), query.SearchText);
         Add(nameof(PostSearchQuery.Mode), WireEnum(query.Mode));
         AddIds(nameof(PostSearchSourceFilter.IncludeSourceIds), query.SourceFilter.IncludeSourceIds);
@@ -46,7 +45,7 @@ internal static class PostSearchQueryRoute
             if (value is null)
                 return;
 
-            route.Append('&');
+            route.Append(route.ToString().Contains('?') ? '&' : '?');
 
             if (prefix is not null)
                 route.Append(prefix).Append('.');

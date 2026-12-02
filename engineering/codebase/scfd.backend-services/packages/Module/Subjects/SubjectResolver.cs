@@ -57,10 +57,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         string cityKey = SubjectNames.PlaceKey(answer.Place?.City);
         var bindings = await SubjectStore.ReadBindingsAsync(connection, transaction, post.PostId, EventUseCase, ct);
         var bound = bindings.Select(binding => binding.SubjectId).ToHashSet();
-        var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, post.ContainerId, bound, ct);
+        var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, bound, ct);
 
         var scored = new List<Candidate>();
-        foreach (var (candidate, nameScore) in await SubjectStore.ReadEventCandidatesAsync(connection, transaction, post.ContainerId, keys,
+        foreach (var (candidate, nameScore) in await SubjectStore.ReadEventCandidatesAsync(connection, transaction, keys,
                      options.CandidateFloor, ct))
         {
             if (apart.Contains(candidate.Id) || !DomainsOverlap(domains, candidate.PrimaryDomain))
@@ -86,7 +86,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             && post.ContentHash.AsSpan().SequenceEqual(advice.ContentHash) && saved.UpdatedAt == advice.AnswerUpdatedAt)
         {
             if (advice.Decision is { Decision: "link", SubjectId: { } id } && !apart.Contains(id)
-                && await ReadConfirmedCandidateAsync(post.ContainerId, id, advice.SubjectUpdatedAt, ct) is { } candidate)
+                && await ReadConfirmedCandidateAsync(id, advice.SubjectUpdatedAt, ct) is { } candidate)
                 decision = new(DecisionKind.Bind, candidate);
             else if (advice.Decision.Decision == "create")
                 decision = new(DecisionKind.Create, null);
@@ -128,13 +128,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         };
     }
 
-    private async Task<Candidate?> ReadConfirmedCandidateAsync(Guid containerId, Guid candidateId, DateTimeOffset? version,
+    private async Task<Candidate?> ReadConfirmedCandidateAsync(Guid candidateId, DateTimeOffset? version,
         CancellationToken ct)
     {
         if (version is not { } stamp || await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM scfd.subjects WHERE container_id=@container AND id=@id AND subject_type='event'
+            SELECT 1 FROM scfd.subjects WHERE id=@id AND subject_type='event'
                 AND merged_into IS NULL AND updated_at=@version
-            """, ct, ("container", containerId), ("id", candidateId), ("version", stamp)) is null
+            """, ct, ("id", candidateId), ("version", stamp)) is null
             || await SubjectStore.ReadSubjectAsync(connection, transaction, candidateId, ct) is not { } subject)
             return null;
 
@@ -223,7 +223,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         var bindings = await SubjectStore.ReadBindingsAsync(connection, transaction, post.PostId, ListingUseCase, ct);
         var bound = bindings.Select(binding => binding.SubjectId).ToHashSet();
         Guid? linked = bindings.FirstOrDefault()?.SubjectId
-            ?? await SubjectStore.ReadListingByLinkAsync(connection, transaction, post.ContainerId, post.SourceId, post.ExternalKey, post.PostId, ct);
+            ?? await SubjectStore.ReadListingByLinkAsync(connection, transaction, post.SourceId, post.ExternalKey, post.PostId, ct);
 
         SubjectRow? subject = null;
         bool created = false, sameAuthor = false;
@@ -235,8 +235,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         }
         else
         {
-            var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, post.ContainerId, bound, ct);
-            var candidates = (await SubjectStore.ReadListingCandidatesAsync(connection, transaction, post.ContainerId, ad.OfferType,
+            var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, bound, ct);
+            var candidates = (await SubjectStore.ReadListingCandidatesAsync(connection, transaction, ad.OfferType,
                     Nullable(SubjectNames.PlaceKey(ad.City)), ct))
                 .Where(candidate => !apart.Contains(candidate.Id) && DomainsOverlap(domains, candidate.PrimaryDomain)).ToList();
             var authored = await SubjectStore.ReadAuthoredAsync(connection, transaction, candidates.Select(candidate => candidate.Id).ToArray(),
@@ -518,7 +518,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         string canonical = SubjectJson.Clip(name.Trim(), 300)!;
         return new SubjectRow
         {
-            Id = Guid.CreateVersion7(now), ContainerId = post.ContainerId, SubjectType = type, Name = canonical, NameKey = SubjectNames.Key(canonical),
+            Id = Guid.CreateVersion7(now), SubjectType = type, Name = canonical, NameKey = SubjectNames.Key(canonical),
             PrimaryDomain = Primary(domains), FirstSeenAt = post.FirstSeenAt, LastSeenAt = post.LastChangedAt, IsNew = true,
         };
     }

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -22,8 +21,6 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
     public DbSet<TenantRow> Tenants => Set<TenantRow>();
 
     public DbSet<ApiKeyRow> ApiKeys => Set<ApiKeyRow>();
-
-    public DbSet<ContainerRow> Containers => Set<ContainerRow>();
 
     public DbSet<CheckPolicyRow> CheckPolicies => Set<CheckPolicyRow>();
 
@@ -48,11 +45,6 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var key = modelBuilder.Entity<ApiKeyRow>().ToTable(ApiKeyRow.TableName);
         key.HasKey(row => row.Id);
-
-        var container = modelBuilder.Entity<ContainerRow>().ToTable(ContainerRow.TableName);
-        container.HasKey(row => row.Id);
-        container.Property(row => row.Kind).HasConversion(Text<ContainerKind>());
-        container.Property(row => row.State).HasConversion(Text<ContainerState>());
 
         var checkPolicy = modelBuilder.Entity<CheckPolicyRow>().ToTable(CheckPolicyRow.TableName);
         checkPolicy.HasKey(row => row.Id);

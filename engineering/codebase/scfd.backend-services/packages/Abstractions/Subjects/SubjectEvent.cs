@@ -15,8 +15,6 @@ public sealed record SubjectEvent
     /// <summary>Gets when the change happened (UTC).</summary>
     public required DateTimeOffset OccurredAtUtc { get; init; }
 
-    /// <summary>Gets the container whose feed holds the event.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the subject that changed.</summary>
     public required Guid SubjectId { get; init; }

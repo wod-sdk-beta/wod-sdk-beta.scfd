@@ -4,8 +4,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// group, with the short name filled in only when it had none.</summary>
 public sealed record SourceGroupDeclaration
 {
-    /// <summary>Gets the container the group belongs to.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the group's name, 1–200 characters after trimming.</summary>
     public required string Name { get; init; }

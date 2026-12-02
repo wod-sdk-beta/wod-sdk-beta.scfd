@@ -8,7 +8,6 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -98,7 +97,6 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
         var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
 
         await ExpectFailureAsync(host, Declaration(host, Fashion), AppErrorType.Conflict);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = null }, AppErrorType.Validation);
@@ -107,13 +105,12 @@ public sealed class SelectorDeliveryTests
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "with-filter", FilterKey = "tag:concert" }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "bad-since", Backfill = BackfillMode.Since }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion with { SubjectTypes = ["movie"] }) with { Name = "bad-type" }, AppErrorType.Validation);
-        await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "foreign-container", ContainerId = foreign.Id }, AppErrorType.NotFound);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "foreign-tenant", TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
         await ExpectFailureAsync(host, new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, Name = "channel-with-a-name",
+            TenantId = host.TenantId, PipelineId = host.PipelineId, Name = "channel-with-a-name",
         }, AppErrorType.Validation);
-        await ExpectFailureAsync(host, new SubscriptionDeclaration { TenantId = host.TenantId, ContainerId = host.ContainerId }, AppErrorType.Validation);
+        await ExpectFailureAsync(host, new SubscriptionDeclaration { TenantId = host.TenantId}, AppErrorType.Validation);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors")).Should().Be(1);
@@ -125,7 +122,7 @@ public sealed class SelectorDeliveryTests
         await using var host = await TagsHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = Fashion,
+            TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
         }));
 
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
@@ -174,7 +171,7 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "never", "A marathon.", SportsTags);
 
         foreach (var key in new[] { "held", "never" })
-            PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
+            PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId,
                 new LinkObservation { ExternalKey = key, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
@@ -190,7 +187,7 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var second = await host.SourceAsync("second.uz");
         var third = await host.SourceAsync("third.uz");
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = host.ContainerId, Name = "Publishers" }));
+        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publishers" }));
         foreach (var source in new[] { host.SourceId, second })
             PostHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { GroupId = group.Id }));
         var selector = Fashion with
@@ -404,7 +401,7 @@ public sealed class SelectorDeliveryTests
     public async Task Pull_ShouldRenderMatchAndPayloadContext_ForSelectorEvents()
     {
         await using var host = await PostHost.StartAsync();
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = host.ContainerId, Name = "Afisha" }));
+        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
         PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { GroupId = group.Id }));
         var selector = Fashion with
         {
@@ -421,7 +418,7 @@ public sealed class SelectorDeliveryTests
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, selector) with { Schema = PostEnvelopeConstants.EventSchema }));
         var channel = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, Schema = PostEnvelopeConstants.EventSchema,
+            TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = PostEnvelopeConstants.EventSchema,
         }));
         var saved = await SaveAsync(host, "week", "A fashion week.", FashionTags);
 
@@ -481,7 +478,7 @@ public sealed class SelectorDeliveryTests
 
     private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = selector,
+        TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
         Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
     };
 
@@ -492,7 +489,7 @@ public sealed class SelectorDeliveryTests
 
     /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? sourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, sourceId ?? host.SourceId, null, PostStoreTests.Capture(host, key, text, domain),
+        PostHost.Value(await host.Posts.SaveCaptureAsync(sourceId ?? host.SourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged($"Title of {key}", text, tags ?? [])));
 
     /// <summary>Saves a later, different capture of the same link, which raises the post's revision.</summary>

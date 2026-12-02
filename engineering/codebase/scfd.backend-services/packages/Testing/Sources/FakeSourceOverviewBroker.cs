@@ -1,6 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -36,26 +35,25 @@ public sealed class FakeSourceOverviewBroker(
     private TimeProvider Clock => time ?? TimeProvider.System;
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(Guid containerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default)
     {
-        if (await registry.GetContainerAsync(containerId, cancellationToken) is not Result<ContainerModel>.Success
-            || await registry.ListSourcesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
-            || await registry.ListPipelinesAsync(containerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
-            return Result<IReadOnlyList<SourceOverviewModel>>.Fail(RegistrationErrors.ContainerNotFound(containerId));
+        // The fake registry's reads never fail.
+        var sources = ((Result<IReadOnlyList<SourceModel>>.Success)await registry.ListSourcesAsync(cancellationToken)).Value;
+        var pipelines = ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.ListPipelinesAsync(cancellationToken)).Value;
 
         var now = Clock.GetUtcNow();
         var subscriptions = delivery is not null
             && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
             ? all.Where(subscription => subscription.State == SubscriptionState.Active).ToList()
             : [];
-        var allRuns = runs.Snapshot().Where(run => run.ContainerId == containerId).ToList();
+        var allRuns = runs.Snapshot().ToList();
         IReadOnlyList<FakePostBroker.LinkView> links;
         Dictionary<(Guid Post, Guid Source), Guid?> firstPipelines;
         Dictionary<Guid, int> processed;
 
         lock (posts.Gate)
         {
-            links = posts.Links(containerId);
+            links = posts.Links();
             firstPipelines = FirstPipelines(links.Where(link => posts.Find(link.PostId) is { MergedInto: null }));
             processed = links.Where(link => answers.GetValueOrDefault(link.PostId) is { Status: "done" }
                 && posts.Find(link.PostId) is { MergedInto: null })
@@ -117,7 +115,7 @@ public sealed class FakeSourceOverviewBroker(
     public async Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default)
     {
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourceSummaryModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         var now = Clock.GetUtcNow();
@@ -182,7 +180,7 @@ public sealed class FakeSourceOverviewBroker(
     public async Task<Result<SourcePostPage>> QuerySourcePostsAsync(Guid sourceId, SourcePostQuery query, CancellationToken cancellationToken = default)
     {
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourcePostPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         return SourcePostQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines)
@@ -205,7 +203,7 @@ public sealed class FakeSourceOverviewBroker(
     {
         ArgumentNullException.ThrowIfNull(query);
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<SourceProcessedPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         var started = SourceProcessedQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines);
@@ -370,7 +368,7 @@ public sealed class FakeSourceOverviewBroker(
         List<DateOnly> seen;
 
         lock (posts.Gate)
-            seen = [.. posts.Links(source.ContainerId).Where(link => link.SourceId == source.Id)
+            seen = [.. posts.Links().Where(link => link.SourceId == source.Id)
                 .Select(link => DateOnly.FromDateTime(link.FirstSeen.UtcDateTime)).Where(Inside)];
 
         return [.. finished.Select(run => run.Day).Concat(seen).Distinct().Order().Select(day => new SourceDayActivityModel
@@ -441,7 +439,7 @@ public sealed class FakeSourceOverviewBroker(
     {
         lock (posts.Gate)
         {
-            var links = posts.Links(source.ContainerId).Where(link => link.SourceId == source.Id).ToList();
+            var links = posts.Links().Where(link => link.SourceId == source.Id).ToList();
             var firstPipelines = FirstPipelines(links);
             var list = new List<SourcePostModel>();
             foreach (var group in links.GroupBy(link => link.PostId))
@@ -480,14 +478,14 @@ public sealed class FakeSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid containerId, Guid postId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (posts.Gate)
-            return Task.FromResult(posts.Find(postId) is { } post && post.ContainerId == containerId
+            return Task.FromResult(posts.Find(postId) is not null
                 ? Result<IReadOnlyList<PostRevisionModel>>.Ok([.. posts.Revisions(postId).OrderByDescending(revision => revision.Revision)])
-                : Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container.")));
+                : Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found.")));
     }
 
     private static SourceSectionModel Section(PipelineModel pipeline, SourceModel source, IReadOnlyList<RunModel> sourceRuns,

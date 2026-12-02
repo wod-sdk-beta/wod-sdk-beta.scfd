@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -50,11 +49,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
         if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await registry.GetContainerAsync(declaration.ContainerId, cancellationToken) is not Result<ContainerModel>.Success { Value: var container }
-            || (container.Kind != ContainerKind.Pool && container.TenantId != declaration.TenantId)
-            || await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
-            || pipeline.ContainerId != declaration.ContainerId)
-            return Missing<SubscriptionModel>("Pipeline not found in an accessible container.");
+        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
+            return Missing<SubscriptionModel>("Pipeline not found.");
 
         lock (posts.Gate)
         {
@@ -65,10 +61,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 Mode = DeliveryMode.Pull, Context = CopyContext(declaration.Context),
                 Schema = declaration.Schema, FilterKey = declaration.FilterKey, Backfill = declaration.Backfill, State = SubscriptionState.Active, CreatedAtUtc = now,
             };
-            var entry = new Entry(subscription, declaration.ContainerId, pipeline.SourceId);
+            var entry = new Entry(subscription, pipeline.SourceId);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.Backfill != BackfillMode.None)
-                foreach (var post in posts.Snapshot(declaration.ContainerId).Where(post => post.State == PostState.Live && post.MergedInto is null
+                foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
                              && post.Links.Any(link => link.SourceId == pipeline.SourceId && pipeline.Scope.IncludesUrl(link.Url))
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)))
                     AppendChannel(entry, post, "post.new", null, null, "backfill");
@@ -132,7 +128,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         var selector = SelectorRules.Normalize(change.Selector);
 
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorChangeModel>(shape);
-        if (await RefsProblemAsync(registry, found.ContainerId, selector, cancellationToken) is { } problem) return Invalid<SelectorChangeModel>(problem);
+        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SelectorChangeModel>(problem);
 
         lock (posts.Gate)
         {
@@ -149,7 +145,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (Same(selector, entry.Subscription.Selector!))
                 return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = entry.Subscription, Changed = false });
 
-            var candidates = posts.Snapshot(entry.ContainerId).Where(post => post.MergedInto is null
+            var candidates = posts.Snapshot().Where(post => post.MergedInto is null
                     && (entry.Events.Any(item => item.PostId == post.Id) || (post.State == PostState.Live && post.LastChangedAtUtc >= window)))
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
 
@@ -158,7 +154,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
-            var scope = ReadScope(registry, entry.ContainerId, [selector]);
+            var scope = ReadScope(registry, [selector]);
             string suffix = $":s{version}";
             int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
             foreach (var post in candidates)
@@ -223,15 +219,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
         if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await registry.GetContainerAsync(declaration.ContainerId, cancellationToken) is not Result<ContainerModel>.Success { Value: var container }
-            || (container.Kind != ContainerKind.Pool && container.TenantId != declaration.TenantId))
-            return Missing<SubscriptionModel>("Container not found or not accessible to the tenant.");
 
         lock (posts.Gate)
             if (NameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
-        if (await RefsProblemAsync(registry, declaration.ContainerId, selector, cancellationToken) is { } problem) return Invalid<SubscriptionModel>(problem);
+        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SubscriptionModel>(problem);
 
         lock (posts.Gate)
         {
@@ -245,13 +238,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 Selector = selector, SelectorVersion = 1, Mode = DeliveryMode.Pull, Context = CopyContext(declaration.Context),
                 Schema = declaration.Schema, Backfill = declaration.Backfill, State = SubscriptionState.Active, CreatedAtUtc = now,
             };
-            var entry = new Entry(subscription, declaration.ContainerId, null);
+            var entry = new Entry(subscription, null);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.Backfill != BackfillMode.None)
             {
-                var scope = ReadScope(registry, declaration.ContainerId, [selector]);
+                var scope = ReadScope(registry, [selector]);
                 var since = declaration.Backfill == BackfillMode.Since ? declaration.BackfillSinceUtc : null;
-                foreach (var post in posts.Snapshot(declaration.ContainerId).Where(post => post.State == PostState.Live && post.MergedInto is null
+                foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
                                  && (since is null || post.FirstSeenAtUtc >= since)).OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id))
                 {
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.Groups), scope.Sections, subscription.Schema, subscription.Context);
@@ -272,18 +265,17 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         lock (posts.Gate)
         {
             foreach (var entry in subscriptions.Values.Where(entry => entry.Subscription.Kind == SubscriptionKind.Channel && entry.Subscription.State == SubscriptionState.Active
-                         && entry.ContainerId == post.ContainerId
                          && (post.Links.Any(link => link.SourceId == entry.SourceId) || entry.Events.Any(item => item.PostId == post.Id))
                          && (runId is null || posts.PipelineFor(runId) == entry.Subscription.PipelineId || entry.Events.Any(item => item.PostId == post.Id))))
                 AppendChannel(entry, post, type, runId, linkId, "ingest");
 
-            // A selector follows tags and sources, not one pipeline, so every write of its container reaches it.
-            var selectors = subscriptions.Values.Where(entry => entry.Subscription.Kind == SubscriptionKind.Selector && entry.Subscription.State == SubscriptionState.Active
-                && entry.ContainerId == post.ContainerId).OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
+            // A selector follows tags and sources, not one pipeline, so every write reaches it.
+            var selectors = subscriptions.Values.Where(entry => entry.Subscription.Kind == SubscriptionKind.Selector && entry.Subscription.State == SubscriptionState.Active)
+                .OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
 
             if (selectors.Count == 0) return;
 
-            var scope = ReadScope(registry, post.ContainerId, selectors.Select(entry => entry.Subscription.Selector!));
+            var scope = ReadScope(registry, selectors.Select(entry => entry.Subscription.Selector!));
             var facts = Facts(post, scope.Groups);
             foreach (var entry in selectors)
             {
@@ -426,40 +418,40 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
-    /// <summary>Reads the group of each source of the container and the section each referenced pipeline names.</summary>
+    /// <summary>Reads the group of each source and the section each referenced pipeline names.</summary>
     /// <remarks>The caller holds the post store's lock inside a post write, where nothing can await; the fake registry
     /// answers from memory, so these reads complete at once.</remarks>
     internal static (IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
-        IRegistrationBroker registry, Guid containerId, IEnumerable<SubscriptionSelector> selectors)
+        IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
     {
-        var groups = registry.ListSourcesAsync(containerId).GetAwaiter().GetResult() is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
+        var groups = registry.ListSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.GroupId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
-            if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline } && pipeline.ContainerId == containerId)
+            if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline })
                 sections[id] = new SelectorSection(pipeline.Id, pipeline.SourceId, pipeline.Scope);
 
         return (groups, sections);
     }
 
     /// <summary>Returns the problem in a normalized selector that needs the registry, or null: every source ref must name a
-    /// group, source or pipeline of the container. Taxonomy keys are the module's alone to check.</summary>
-    internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, Guid containerId, SubscriptionSelector selector, CancellationToken ct)
+    /// group, source or pipeline. Taxonomy keys are the module's alone to check.</summary>
+    internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
     {
         var refs = Refs(selector).ToList();
 
         if (refs.Count == 0) return null;
 
-        var groups = await registry.ListSourceGroupsAsync(containerId, ct) is Result<IReadOnlyList<SourceGroupModel>>.Success { Value: var listed }
+        var groups = await registry.ListSourceGroupsAsync(ct) is Result<IReadOnlyList<SourceGroupModel>>.Success { Value: var listed }
             ? listed.Select(group => group.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value).Distinct())
-            if (!groups.Contains(id)) return $"Source group {id} is not in the subscription's container.";
+            if (!groups.Contains(id)) return $"Source group {id} does not exist.";
         foreach (var id in refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value).Distinct())
-            if (await registry.GetSourceAsync(id, ct) is not Result<SourceModel>.Success { Value: var source } || source.ContainerId != containerId)
-                return $"Source {id} is not in the subscription's container.";
+            if (await registry.GetSourceAsync(id, ct) is not Result<SourceModel>.Success)
+                return $"Source {id} does not exist.";
         foreach (var id in refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
-            if (await registry.GetPipelineAsync(id, ct) is not Result<PipelineModel>.Success { Value: var pipeline } || pipeline.ContainerId != containerId)
-                return $"Pipeline {id} is not in the subscription's container.";
+            if (await registry.GetPipelineAsync(id, ct) is not Result<PipelineModel>.Success)
+                return $"Pipeline {id} does not exist.";
 
         return null;
     }
@@ -486,10 +478,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
-    private sealed class Entry(SubscriptionModel subscription, Guid containerId, Guid? sourceId)
+    private sealed class Entry(SubscriptionModel subscription, Guid? sourceId)
     {
         internal SubscriptionModel Subscription { get; set; } = subscription;
-        internal Guid ContainerId { get; } = containerId;
         internal Guid? SourceId { get; } = sourceId;
         internal List<DeliveryEvent> Events { get; } = [];
         internal Dictionary<Guid, IReadOnlyDictionary<string, string>> MatchContexts { get; } = [];

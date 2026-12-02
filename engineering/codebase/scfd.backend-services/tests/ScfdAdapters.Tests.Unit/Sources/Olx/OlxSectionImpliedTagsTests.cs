@@ -50,7 +50,7 @@ public sealed class OlxSectionImpliedTagsTests
 
     private static SourceModel Source(string handle) => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Family = SourceFamily.Site, Handle = handle,
+        Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = handle,
         Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
         Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         ConsentBasis = default, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),

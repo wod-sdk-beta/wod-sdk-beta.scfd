@@ -4,7 +4,6 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -47,24 +46,6 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<ApiKeyModel>(HttpMethod.Delete, $"{TenantKeys(tenantId)}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<ContainerModel>> RegisterContainerAsync(ContainerRegistration registration, CancellationToken cancellationToken = default) =>
-        SendAsync<ContainerModel>(HttpMethod.Post, RegistrationRouteConstants.Containers, registration, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<Result<ContainerModel>> GetContainerAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        SendAsync<ContainerModel>(HttpMethod.Get, $"{RegistrationRouteConstants.Containers}/{containerId}", null, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContainerModel>>> ListContainersAsync(Guid? tenantId = null, CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<ContainerModel>>(
-            HttpMethod.Get,
-            tenantId is { } id
-                ? $"{RegistrationRouteConstants.Containers}?{RegistrationRouteConstants.TenantIdParameter}={id}"
-                : RegistrationRouteConstants.Containers,
-            null,
-            cancellationToken);
-
-    /// <inheritdoc />
     public Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default) =>
         SendAsync<SourceModel>(HttpMethod.Post, RegistrationRouteConstants.Sources, registration, cancellationToken);
 
@@ -73,8 +54,8 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<SourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.Sources}/{sourceId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<SourceModel>>(HttpMethod.Get, ByContainer(RegistrationRouteConstants.Sources, containerId), null, cancellationToken);
+    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<SourceModel>>(HttpMethod.Get, RegistrationRouteConstants.Sources, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default) =>
@@ -89,8 +70,8 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<SourceGroupModel>(HttpMethod.Put, $"{SourceRouteConstants.Group}/{groupId}", update, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<SourceGroupModel>>(HttpMethod.Get, ByContainer(SourceRouteConstants.Groups, containerId), null, cancellationToken);
+    public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<SourceGroupModel>>(HttpMethod.Get, SourceRouteConstants.Groups, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default) =>
@@ -105,14 +86,11 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<PipelineModel>(HttpMethod.Get, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(Guid containerId, CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<PipelineModel>>(HttpMethod.Get, ByContainer(RegistrationRouteConstants.Pipelines, containerId), null, cancellationToken);
+    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<PipelineModel>>(HttpMethod.Get, RegistrationRouteConstants.Pipelines, null, cancellationToken);
 
     private static string TenantKeys(Guid tenantId) =>
         $"{RegistrationRouteConstants.Tenants}/{tenantId}/{RegistrationRouteConstants.TenantApiKeys}";
-
-    private static string ByContainer(string resource, Guid containerId) =>
-        $"{resource}?{RegistrationRouteConstants.ContainerIdParameter}={containerId}";
 
     /// <summary>Sends one call and maps the answer onto the contract's result.</summary>
     private async Task<Result<T>> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken) where T : notnull

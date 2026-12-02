@@ -73,7 +73,7 @@ public sealed partial class SourceAssetsTests
         var shop = await fixture.SourceAsync("site", "shop.example.test", "ownFetch");
         var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/sources", new
         {
-            containerId = shop.Container, family = "site", handle = "other.example.test", posture = "ownFetch", coverage = "filtered", completeness = "window",
+            family = "site", handle = "other.example.test", posture = "ownFetch", coverage = "filtered", completeness = "window",
         }));
         var otherLane = shop with { Source = other.GetProperty("id").GetString()! };
         var quiet = await fixture.SourceAsync("site", "quiet.example.test", "ownFetch");
@@ -96,8 +96,8 @@ public sealed partial class SourceAssetsTests
         await fixture.ExecuteAsync($"UPDATE scfd.posts SET merged_into='{first}' WHERE id='{merged}'");
         await fixture.ExecuteAsync($"UPDATE scfd.post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
-            SELECT gen_random_uuid(),container_id,'{otherLane.Source}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
+            INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            SELECT gen_random_uuid(),'{otherLane.Source}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
             FROM scfd.post_links WHERE source_id='{shop.Source}' AND post_id='{shared}'
             """);
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));
@@ -267,7 +267,7 @@ public sealed partial class SourceAssetsTests
         string url = "https://www.instagram.com/p/" + Guid.NewGuid().ToString("N") + "/";
         await DataAsync(await fixture.Client.PostAsJsonAsync("/api/posts/captures", new
         {
-            containerId = lane.Container, sourceId = lane.Source,
+            sourceId = lane.Source,
             capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                 body = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
             envelope = new { schema = "wow2.post.v1", kind = "other", title = url, text = url,

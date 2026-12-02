@@ -10,8 +10,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 /// <summary>Represents a query to read a numbered page from a saved post search.</summary>
 internal sealed record PostSearchReadSavedPageQuery : IQuery<AppResult<PostSearchResult>>, IIndexedPagination
 {
-    /// <summary>Gets the container that owns the saved search.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the saved search identifier.</summary>
     public required Guid SearchId { get; init; }

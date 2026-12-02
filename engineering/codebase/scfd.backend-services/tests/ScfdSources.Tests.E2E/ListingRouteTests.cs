@@ -113,7 +113,7 @@ public sealed class ListingRouteTests
         (await ScalarAsync<string>(stack, "SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", houses.Post.Id))).Should().Be("failed");
         (await EventsAsync(stack, haven.SubscriptionId("daily-rent"))).Should().BeEmpty("a sibling search never receives the other search's ad");
         await using var read = stack.Host.Services.CreateAsyncScope();
-        var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(haven.ContainerId, apartments.Post.Id)).ValueOrThrow();
+        var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(apartments.Post.Id)).ValueOrThrow();
 
         stored.Revision.Should().Be(1, "the answer raised no revision");
         stored.Base.Extras.Keys.Should().NotContain("listingAi");
@@ -149,7 +149,7 @@ public sealed class ListingRouteTests
         await using (var scope = stack.Host.Services.CreateAsyncScope())
             unfiltered = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
-                TenantId = tenant, ContainerId = haven.ContainerId, PipelineId = pipeline,
+                TenantId = tenant, PipelineId = pipeline,
             })).ValueOrThrow().Id;
         var tagging = stack.Host.Services.GetRequiredService<IOptions<PostTagsOptions>>().Value;
         tagging.Enabled = false;
@@ -166,7 +166,7 @@ public sealed class ListingRouteTests
         }
 
         await using var read = stack.Host.Services.CreateAsyncScope();
-        var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(haven.ContainerId, ad.Post.Id)).ValueOrThrow();
+        var stored = (await read.ServiceProvider.GetRequiredService<IPostBroker>().GetPostAsync(ad.Post.Id)).ValueOrThrow();
 
         stored.Revision.Should().Be(2, "the backfill's rule tags are a revision of the post");
         stored.Base.Tags.Should().HaveCount(3);
@@ -182,12 +182,11 @@ public sealed class ListingRouteTests
         var run = await RunOcharoAsync(stack, ["setup", "--group", "afisha", "--model-processing", "auto", "--run"]);
         var channel = run.GetProperty("subscriptions").EnumerateArray().First();
         Guid pipelineId = channel.GetProperty("pipelineId").GetGuid();
-        Guid containerId = run.GetProperty("containerId").GetGuid();
         Guid runId = run.GetProperty("runs").EnumerateArray().First(item => item.GetProperty("pipelineId").GetGuid() == pipelineId).GetProperty("runId").GetGuid();
         await using var scope = stack.Host.Services.CreateAsyncScope();
         var pipeline = (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ValueOrThrow();
 
-        var saved = await SaveAsync(scope.ServiceProvider, containerId, pipeline.SourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
+        var saved = await SaveAsync(scope.ServiceProvider, pipeline.SourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
             "synthetic-show", "Moda haftaligi", "Moda haftaligi 12-14 dekabr kunlari bo'ladi.", PostKind.Event);
 
         saved.Post.Base.Tags.Should().BeEmpty("the model has not tagged it yet");
@@ -244,7 +243,7 @@ public sealed class ListingRouteTests
 
         exit.Should().Be(0, error.ToString());
         var root = JsonDocument.Parse(output.ToString().TrimEnd().Split('\n')[^1]).RootElement.Clone();
-        return new Haven(root.GetProperty("containerId").GetGuid(),
+        return new Haven(
             root.GetProperty("searches").EnumerateArray().ToDictionary(item => item.GetProperty("key").GetString()!, item => item.Clone()),
             root.GetProperty("runs").EnumerateArray().ToDictionary(item => item.GetProperty("pipelineId").GetGuid(), item => item.GetProperty("runId").GetGuid()));
     }
@@ -266,12 +265,12 @@ public sealed class ListingRouteTests
         var row = haven.Searches[search];
         await using var scope = stack.Host.Services.CreateAsyncScope();
 
-        return await SaveAsync(scope.ServiceProvider, haven.ContainerId, row.GetProperty("sourceId").GetGuid(),
+        return await SaveAsync(scope.ServiceProvider, row.GetProperty("sourceId").GetGuid(),
             haven.Runs[row.GetProperty("pipelineId").GetGuid()], $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html", key, $"{Title} {key}", Text,
             PostKind.Listing);
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid containerId, Guid sourceId, Guid runId, string url, string key,
+    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid sourceId, Guid runId, string url, string key,
         string title, string text, PostKind kind)
     {
         var capture = new Capture
@@ -285,7 +284,7 @@ public sealed class ListingRouteTests
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(containerId, sourceId, runId, capture, envelope)).ValueOrThrow();
+        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(sourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
     /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the
@@ -350,7 +349,7 @@ public sealed class ListingRouteTests
         flags = Array.Empty<object>(),
     });
 
-    private sealed record Haven(Guid ContainerId, Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
+    private sealed record Haven(Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
     {
         internal Guid SubscriptionId(string search) => Searches[search].GetProperty("subscriptionId").GetGuid();
     }

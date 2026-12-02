@@ -30,7 +30,7 @@ through the normal SCFD registry; fixed provider transport safety bounds are cod
 
 ## Profiles and limits in tables
 
-Register one source per Instagram account in a private test container with `family=instagram`, `handle=teplofest`,
+Register one source per Instagram account with `family=instagram`, `handle=teplofest`,
 `posture=official`, `coverage=filtered`, `completeness=window`, `checkPolicy=none`, `modelProcessing=off` and
 `poolShareable=false`. The registry declares the publisher name, group and account URL. Teplo Fest (`teplofest`)
 and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store group, using the same Instagram adapter
@@ -39,7 +39,6 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
 
 ```json
 {
-  "containerId": "<test-container-id>",
   "sourceId": "<instagram-source-id>",
   "name": "Instagram test publisher",
   "scope": { "url": "https://www.instagram.com/teplofest/", "restrictToPath": false },

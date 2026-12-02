@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -32,19 +31,18 @@ public sealed class InstagramRegistrationTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
-        var container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Instagram, Handle = host,
+            Family = SourceFamily.Instagram, Handle = host,
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
             AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
         }));
 
-        Value(await registry.ListPipelinesAsync(container.Id)).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
 
         var first = Value(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = container.Id, SourceId = source.Id, Name = "Saved publisher",
+            SourceId = source.Id, Name = "Saved publisher",
             Scope = new() { Url = $"https://{host}/custom_publisher/" },
             Limits = new() { PageSize = 5, MaxPages = 3 },
         }));
@@ -64,11 +62,11 @@ public sealed class InstagramRegistrationTests
         await provider.ReconcileScfdSourceSectionsAsync(CancellationToken.None);
         await provider.ReconcileScfdSourceSectionsAsync(CancellationToken.None);
 
-        Value(await registry.ListPipelinesAsync(container.Id)).Should().ContainSingle();
+        Value(await registry.ListPipelinesAsync()).Should().ContainSingle();
 
         Value(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = container.Id, SourceId = source.Id,
+            SourceId = source.Id,
             Scope = new() { Url = $"https://{host}/another.publisher/" },
             Limits = new() { PageSize = 11, MaxPages = 4 },
         }));
@@ -81,23 +79,23 @@ public sealed class InstagramRegistrationTests
         saved.Limits.MaxPages.Should().Be(2);
         saved.Schedules.Should().ContainSingle().Which.Every.Should().Be(TimeSpan.FromHours(12));
         saved.Schedules.Should().OnlyContain(schedule => !schedule.Enabled);
-        Value(await registry.ListPipelinesAsync(container.Id)).Should().HaveCount(2);
+        Value(await registry.ListPipelinesAsync()).Should().HaveCount(2);
 
         (await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = container.Id, SourceId = source.Id,
+            SourceId = source.Id,
             Scope = new() { Url = $"https://{host}/third.publisher/" }, Limits = new() { PageSize = 51 },
         })).IsSuccess.Should().BeFalse();
         (await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = container.Id, SourceId = source.Id, Scope = new() { Url = $"https://{host}/p/Post123/" },
+            SourceId = source.Id, Scope = new() { Url = $"https://{host}/p/Post123/" },
         })).IsSuccess.Should().BeFalse();
         (await registry.UpdatePipelineAsync(first.Id, new()
         {
             Scope = first.Scope, Schedules = [], Limits = new() { PageSize = 51 },
         })).IsSuccess.Should().BeFalse();
         Value(await registry.GetPipelineAsync(first.Id)).Should().BeEquivalentTo(saved);
-        Value(await registry.ListPipelinesAsync(container.Id)).Should().HaveCount(2);
+        Value(await registry.ListPipelinesAsync()).Should().HaveCount(2);
         Value(await registry.ListTenantsAsync()).Should().ContainSingle().Which.Id.Should().Be(tenant.Id);
         providerCalls.Calls.Should().Be(0);
     }

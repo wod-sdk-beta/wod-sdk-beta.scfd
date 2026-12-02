@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -23,10 +22,10 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     /// <summary>Lists canonical posts inside a visible container.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    public async Task<IActionResult> List([FromQuery] Guid containerId, [FromQuery] int limit = 100, CancellationToken ct = default)
+    public async Task<IActionResult> List([FromQuery] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPostsQuery(containerId, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPostsQuery(limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PostModel>>.Ok(success.Data)),
@@ -36,10 +35,10 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     /// <summary>Reads a canonical post and its link provenance.</summary>
     [HttpGet("{postId:guid}")]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    public async Task<IActionResult> GetPostById(Guid postId, [FromQuery] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> GetPostById(Guid postId, [FromQuery] CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new GetPostByIdQuery(postId, containerId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new GetPostByIdQuery(postId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostModel>.Ok(success.Data)),
@@ -76,7 +75,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     public async Task<IActionResult> Merge([FromBody] MergePostsRequest request, CancellationToken ct)
     {
         var result = await sender.SendAsync(
-            new MergePostsCommand(request.ContainerId, request.SurvivorId, request.LoserId),
+            new MergePostsCommand(request.SurvivorId, request.LoserId),
             ct);
 
         return result.Match<IActionResult>(
@@ -87,9 +86,9 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     /// <summary>Restores merged links and keeps the separated pair apart.</summary>
     [HttpDelete("/api/post-merges/{mergeId:guid}")]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
-    public async Task<IActionResult> Unmerge(Guid mergeId, [FromQuery] Guid containerId, CancellationToken ct)
+    public async Task<IActionResult> Unmerge(Guid mergeId, [FromQuery] CancellationToken ct)
     {
-        var result = await sender.SendAsync(new UnmergePostsCommand(mergeId, containerId), ct);
+        var result = await sender.SendAsync(new UnmergePostsCommand(mergeId), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostMergeModel>.Ok(success.Data)),

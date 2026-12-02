@@ -28,7 +28,7 @@ public sealed class RunTriggerTests
 
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Should().ContainSingle().Subject;
-        var first = EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Single();
+        var first = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         scheduled.Trigger.Should().Be(RunTrigger.Schedule);
         first.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
@@ -38,7 +38,7 @@ public sealed class RunTriggerTests
         EngineHost.Data(await runs.CancelAsync(scheduled.Id));
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var manual = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
-        var second = EngineHost.Data(await overview.ListOverviewAsync(registration.ContainerId)).Single();
+        var second = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         manual.Id.Should().NotBe(scheduled.Id);
         manual.Trigger.Should().Be(RunTrigger.Manual);
@@ -62,7 +62,7 @@ public sealed class RunTriggerTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var other = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            ContainerId = pipeline.ContainerId, SourceId = pipeline.SourceId, Scope = new() { Url = "https://mstar.uz/other" },
+            SourceId = pipeline.SourceId, Scope = new() { Url = "https://mstar.uz/other" },
         }));
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(pipeline.Id)).Single();

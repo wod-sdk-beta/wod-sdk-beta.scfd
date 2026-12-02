@@ -105,7 +105,7 @@ a number the prompt did not.
 | `post-tags report [--since <date>]` | one JSON line: answers by status, subject type and primary domain, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
 
 Comparing the tags with a delivery filter is not a `post-tags` verb: `subscriptions diff --subscription <id|name> --against
-<filter key>` judges every post of a selector's container with the selector and with the named filter, counts where they
+<filter key>` judges every post of the pool with the selector and with the named filter, counts where they
 differ and lists those posts for an operator review (`subscription-selectors.md` § Diff and § Shadow procedure). Cost and
 latency stay in `post-tags report`.
 

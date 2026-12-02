@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks <c>GET api/sources/{id}/runs</c> through the real API: its access policy, the container boundary, the
+/// <summary>Checks <c>GET api/sources/{id}/runs</c> through the real API: its access policy, the
 /// keyset token and the whole-history counts.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
@@ -26,7 +26,7 @@ public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(anonymous.GetAsync($"/api/sources/{own.SourceId}/runs"), HttpStatusCode.Unauthorized);
         await ExpectAsync(postsOnly.GetAsync($"/api/sources/{own.SourceId}/runs"), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync($"/api/sources/{own.SourceId}/runs"), HttpStatusCode.OK);
-        await ExpectAsync(reader.GetAsync($"/api/sources/{other.SourceId}/runs"), HttpStatusCode.NotFound);
+        await ExpectAsync(reader.GetAsync($"/api/sources/{other.SourceId}/runs"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/sources/{Guid.NewGuid()}/runs"), HttpStatusCode.NotFound);
         await ExpectAsync(operatorClient.GetAsync($"/api/sources/{other.SourceId}/runs"), HttpStatusCode.OK);
     }
@@ -82,10 +82,9 @@ public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
         for (int index = 0; index < runs.Length; index++)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO scfd.runs(id,container_id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
-                VALUES(gen_random_uuid(),@container,@pipeline,'capture','schedule',@queued,@queued,@status,@reason,@queued)
+                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
+                VALUES(gen_random_uuid(),@pipeline,'capture','schedule',@queued,@queued,@status,@reason,@queued)
                 """, connection);
-            command.Parameters.AddWithValue("container", Guid.Parse(lane.ContainerId));
             command.Parameters.AddWithValue("pipeline", Guid.Parse(lane.PipelineId));
             command.Parameters.AddWithValue("queued", start.AddMinutes(index));
             command.Parameters.AddWithValue("status", runs[index].Status);
@@ -98,17 +97,15 @@ public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
     {
         var tenant = await DataAsync(await PostAsync(client, "/api/tenants", new { slug = "runs-" + Unique(), name = "Run pages tenant" }));
         var tenantId = tenant.GetProperty("id").GetString()!;
-        var container = await DataAsync(await PostAsync(client, "/api/containers", new { kind = "private", tenantId }));
-        var containerId = container.GetProperty("id").GetString()!;
         var source = await DataAsync(await PostAsync(client, "/api/sources", new
         {
-            containerId, family = "site", handle = "runs-" + Unique() + ".example", coverage = "whole", completeness = "complete",
+            family = "site", handle = "runs-" + Unique() + ".example", coverage = "whole", completeness = "complete",
             posture = "ownFetch",
         }));
         var sourceId = source.GetProperty("id").GetString()!;
-        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { containerId, sourceId }));
+        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { sourceId }));
 
-        return new(tenantId, containerId, sourceId, pipeline.GetProperty("id").GetString()!);
+        return new(tenantId, sourceId, pipeline.GetProperty("id").GetString()!);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
@@ -141,5 +138,5 @@ public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-    private sealed record Lane(string TenantId, string ContainerId, string SourceId, string PipelineId);
+    private sealed record Lane(string TenantId, string SourceId, string PipelineId);
 }

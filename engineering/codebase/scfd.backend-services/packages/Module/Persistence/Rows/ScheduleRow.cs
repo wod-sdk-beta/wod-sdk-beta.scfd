@@ -9,7 +9,6 @@ internal sealed class ScheduleRow
 
     public required Guid Id { get; set; }
 
-    public required Guid ContainerId { get; set; }
 
     public required Guid PipelineId { get; set; }
 

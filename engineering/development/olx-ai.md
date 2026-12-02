@@ -77,14 +77,14 @@ remain eligible after configuration is repaired.
 
 ## Results and consumers
 
-`GET /api/posts/{postId}/processing?containerId={containerId}&limit=50&sourceId={sourceId}` requires `posts:read`.
+`GET /api/posts/{postId}/processing?limit=50&sourceId={sourceId}` requires `posts:read`.
 The optional `sourceId` filters results before the limit, including when several sources share a merged post.
 It is also available
 through `IPostProcessingBroker` and the frontend client. Results include capture/link/run IDs, current-capture
 status, processor identity, completion time, review status and output. The output includes typed fields, quotes,
 prompt/provider/model metadata, usage and latency.
 
-Private containers stay tenant-scoped; tenant readers of the pool receive only pool-shareable source results.
+Every key with `posts:read` reads the whole pool's results.
 Purged posts cannot be read or receive newly completed evidence. Results remain separate from canonical post
 facts and the delivery event schema. A consumer holding only `events:read` cannot read this endpoint.
 

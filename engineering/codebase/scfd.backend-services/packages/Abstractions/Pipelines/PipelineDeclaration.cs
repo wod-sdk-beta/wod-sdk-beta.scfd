@@ -6,8 +6,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 /// conflict, so a second consumer joins the first pipeline instead of copying it.</remarks>
 public sealed record PipelineDeclaration
 {
-    /// <summary>Gets the container the pipeline collects into; it must hold the source.</summary>
-    public required Guid ContainerId { get; init; }
 
     /// <summary>Gets the source the pipeline collects.</summary>
     public required Guid SourceId { get; init; }

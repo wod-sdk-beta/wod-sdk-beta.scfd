@@ -3,7 +3,6 @@ using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -33,10 +32,28 @@ public abstract class SelectorDeliveryConformance
     private static readonly string[] BeautyTags = ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"];
     private static readonly string[] BeautyShowTags = [.. BeautyTags, "topic:fashion-show"];
 
-    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector EveryFashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector EverySports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
 
-    /// <summary>Gets the registry that creates each case's isolated tenant and container.</summary>
+    private readonly List<Guid> ownSources = [];
+
+    /// <summary>The fashion selector over this case's own sources: the shared pool holds the other cases' posts too.</summary>
+    private SubscriptionSelector Fashion => Own(EveryFashion);
+
+    /// <summary>The sports selector over this case's own sources.</summary>
+    private SubscriptionSelector Sports => Own(EverySports);
+
+    private readonly Dictionary<(SubscriptionSelector, int), SubscriptionSelector> scoped = [];
+
+    private SubscriptionSelector Own(SubscriptionSelector selector)
+    {
+        if (!scoped.TryGetValue((selector, ownSources.Count), out var own))
+            scoped[(selector, ownSources.Count)] = own = selector with { Sources = new SelectorSources { Include = [.. ownSources.Select(id => new SelectorSourceRef { SourceId = id })] } };
+
+        return own;
+    }
+
+    /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
     /// <summary>Gets the post implementation under test.</summary>
     protected abstract IPostBroker Posts { get; }
@@ -155,7 +172,7 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var second = await SourceAsync(context, "second");
         var third = await SourceAsync(context, "third");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = context.Container, Name = "Publishers" }));
+        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publishers" }));
         foreach (var source in new[] { context.Source, second })
             Value(await Registry.UpdateSourceAsync(source, new SourceUpdate { GroupId = group.Id }));
         var selector = Fashion with
@@ -217,7 +234,8 @@ public abstract class SelectorDeliveryConformance
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
         change.WindowSinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
-        (change.Considered, change.NewMatches, change.Unmatched, change.Rematched, change.Pending).Should().Be((3, 1, 1, 0, 1));
+        change.Considered.Should().BeGreaterThanOrEqualTo(3, "the window holds this case's three posts and any post another case left in the shared pool");
+        (change.NewMatches, change.Unmatched, change.Rematched, change.Pending).Should().Be((1, 1, 0, 1));
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
 
@@ -272,7 +290,7 @@ public abstract class SelectorDeliveryConformance
 
         var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
         {
-            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
+            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], Sources = Fashion.Sources },
         }));
 
         same.Changed.Should().BeFalse();
@@ -285,13 +303,11 @@ public abstract class SelectorDeliveryConformance
     }
 
     /// <summary>A selector subscription refuses what it cannot be: a pipeline or a filter beside the selector, a missing,
-    /// malformed or taken name, a bad rule or source ref, and another tenant's container; nothing is written.</summary>
+    /// malformed or taken name, a bad rule or source ref, and an unknown tenant; nothing is written.</summary>
     [Fact]
     public async Task Subscribe_ShouldRefuseInvalidSelectors()
     {
         var context = await ContextAsync();
-        var other = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other-" + context.Unique, Name = "Other" }));
-        var foreign = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
         var valid = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
 
         await RefusedAsync(Declaration(context, Fashion), AppErrorType.Conflict);
@@ -316,44 +332,29 @@ public abstract class SelectorDeliveryConformance
         {
             Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = Guid.NewGuid() }] },
         }, name: "foreign-source"), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "foreign-container") with { ContainerId = foreign.Id }, AppErrorType.NotFound);
         await RefusedAsync(Declaration(context, Fashion, name: "foreign-tenant") with { TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
-        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container, PipelineId = context.Pipeline, Name = "channel-with-a-name" },
+        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline, Name = "channel-with-a-name" },
             AppErrorType.Validation);
-        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container }, AppErrorType.Validation);
+        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant}, AppErrorType.Validation);
 
         Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
 
     /// <summary>A selector change refuses a window reaching back more than <see cref="SelectorRules.MaxWindowDays"/> days or
-    /// starting in the future, a bad rule, a group, source or pipeline outside the subscription's container, and a channel
+    /// starting in the future, a bad rule, a group, source or pipeline that does not exist, and a channel
     /// subscription; an unknown subscription is not found, and an archived one refuses any change. Nothing is written: the
     /// selector and its version stay.</summary>
     [Fact]
     public async Task SetSelector_ShouldRefuseInvalidChanges()
     {
         var context = await ContextAsync();
-        var foreign = await ContextAsync();
-        var foreignGroup = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = foreign.Container, Name = "Foreign" }));
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
-        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container, PipelineId = context.Pipeline }));
+        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
         var now = Clock.GetUtcNow();
 
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { SubjectTypes = ["movie"] } }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = foreignGroup.Id }] } },
-        }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = foreign.Source }] } },
-        }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange
-        {
-            Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { PipelineId = foreign.Pipeline }] } },
-        }, AppErrorType.Validation);
         await ChangeRefusedAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports }, AppErrorType.NotFound);
         await ChangeRefusedAsync(channel.Id, new SelectorChange { Selector = Sports }, AppErrorType.Validation);
 
@@ -417,7 +418,7 @@ public abstract class SelectorDeliveryConformance
         Error(await Delivery.SetSelectorAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.NotFound);
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
 
-        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, ContainerId = context.Container, PipelineId = context.Pipeline }));
+        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
 
         Error(await Delivery.SetSelectorAsync(channel.Id, new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.Validation);
 
@@ -430,43 +431,49 @@ public abstract class SelectorDeliveryConformance
     {
         var unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
-        var container = Value(await Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = tenant.Id }));
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container.Id, Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            ContainerId = container.Id, SourceId = source.Id,
+            SourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
-        return new Context(unique, tenant.Id, container.Id, source.Id, pipeline.Id);
+        ownSources.Add(source.Id);
+
+        return new Context(unique, tenant.Id, source.Id, pipeline.Id);
     }
 
-    private async Task<Guid> SourceAsync(Context context, string name) =>
-        Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    private async Task<Guid> SourceAsync(Context context, string name)
+    {
+        var id = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = context.Container, Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example", Coverage = SourceCoverage.Whole,
+            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example", Coverage = SourceCoverage.Whole,
             Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
         })).Id;
+        ownSources.Add(id);
+
+        return id;
+    }
 
     /// <summary>Saves one capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer, none leaving it
     /// untagged; a higher <paramref name="revision"/> is a later, different capture of the same link.</summary>
     private async Task<CaptureSaveResult> SaveAsync(Context context, string key, string[]? tags = null, int revision = 0, Guid? source = null, string? origin = null)
     {
-        var projection = revision == 0 ? key : $"{key} revision {revision}";
+        var projection = revision == 0 ? $"{key} {context.Unique}" : $"{key} {context.Unique} revision {revision}";
         var capture = new Capture
         {
-            ExternalKey = key, Url = $"https://fixture.example/{key}", RequestUrl = $"https://fixture.example/{key}", FinalUrl = $"https://fixture.example/{key}",
+            ExternalKey = key, Url = $"https://fixture.example/{context.Unique}/{key}", RequestUrl = $"https://fixture.example/{context.Unique}/{key}", FinalUrl = $"https://fixture.example/{context.Unique}/{key}",
             CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddSeconds(revision), Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
             ContentType = "text/html", HttpStatus = 200, OriginKey = origin,
         };
 
-        return Value(await Posts.SaveCaptureAsync(context.Container, source ?? context.Source, null, capture, new PostEnvelope
+        return Value(await Posts.SaveCaptureAsync(source ?? context.Source, null, capture, new PostEnvelope
         {
-            Kind = PostKind.Event, Title = $"Title of {key}", Text = projection,
+            Kind = PostKind.Event, Title = $"Title of {key} {context.Unique}", Text = projection,
             Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         }));
@@ -493,7 +500,7 @@ public abstract class SelectorDeliveryConformance
 
     private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()
     {
-        TenantId = context.Tenant, ContainerId = context.Container, Name = name, Selector = selector,
+        TenantId = context.Tenant, Name = name, Selector = selector,
         Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
     };
 
@@ -502,5 +509,5 @@ public abstract class SelectorDeliveryConformance
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid Container, Guid Source, Guid Pipeline);
+    private sealed record Context(string Unique, Guid Tenant, Guid Source, Guid Pipeline);
 }

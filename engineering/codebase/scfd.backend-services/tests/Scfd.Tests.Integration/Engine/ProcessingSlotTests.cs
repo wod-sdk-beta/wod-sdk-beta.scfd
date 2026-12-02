@@ -96,7 +96,7 @@ public sealed class ProcessingSlotTests
         };
 
         return (await services.GetRequiredService<IPostBroker>()
-            .SaveCaptureAsync(pipeline.ContainerId, source.Id, null, capture, envelope)).ValueOrThrow();
+            .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
     }
 
     private sealed class RecordingProcessor : ICaptureProcessor

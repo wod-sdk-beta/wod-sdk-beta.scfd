@@ -17,7 +17,6 @@ internal sealed record SubjectSnapshot(string Status, string Cadence, JsonObject
 internal sealed record SubjectEventRow(
     Guid EventId,
     string Type,
-    Guid ContainerId,
     Guid SubjectId,
     string SubjectType,
     string? Domain,
@@ -114,9 +113,9 @@ internal static class SubjectEventLog
     {
         foreach (var row in events)
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.subject_events(event_id,container_id,subject_id,subject_type,domain,type,occurrence_id,post_id,occurred_at,payload)
-                VALUES(@event,@container,@subject,@subjectType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
-                """, ct, ("event", row.EventId), ("container", row.ContainerId), ("subject", row.SubjectId), ("subjectType", row.SubjectType),
+                INSERT INTO scfd.subject_events(event_id,subject_id,subject_type,domain,type,occurrence_id,post_id,occurred_at,payload)
+                VALUES(@event,@subject,@subjectType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
+                """, ct, ("event", row.EventId), ("subject", row.SubjectId), ("subjectType", row.SubjectType),
                 ("domain", row.Domain), ("type", row.Type), ("occurrence", row.OccurrenceId), ("post", row.PostId), ("at", row.At),
                 ("payload", row.Payload.ToJsonString()));
     }
@@ -175,7 +174,7 @@ internal static class SubjectEventLog
         if (replaces is { } replacedId)
             payload["replacesOccurrenceId"] = replacedId.ToString("D");
 
-        return new SubjectEventRow(Guid.CreateVersion7(at), type, subject.ContainerId, subject.Id, subject.SubjectType, subject.PrimaryDomain,
+        return new SubjectEventRow(Guid.CreateVersion7(at), type, subject.Id, subject.SubjectType, subject.PrimaryDomain,
             occurrence?.Id, postId, at, payload);
     }
 }

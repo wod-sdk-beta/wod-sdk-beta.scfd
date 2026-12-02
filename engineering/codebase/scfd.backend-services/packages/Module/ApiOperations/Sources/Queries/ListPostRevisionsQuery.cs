@@ -7,5 +7,4 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
 internal sealed record ListPostRevisionsQuery(
     Guid PostId,
-    Guid? ContainerId,
     Caller? Caller) : IQuery<AppResult<IReadOnlyList<PostRevisionModel>>>;

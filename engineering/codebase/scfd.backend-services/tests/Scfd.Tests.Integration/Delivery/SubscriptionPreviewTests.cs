@@ -8,7 +8,6 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -142,7 +141,7 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldBreakCountsDownBySource()
     {
         await using var host = await PreviewHost.StartAsync();
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = host.ContainerId, Name = "Publisher A" }));
+        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher A" }));
         var sourceA = await host.SourceAsync("a.example");
         PostHost.Value(await host.Registry.UpdateSourceAsync(sourceA, new SourceUpdate { Name = "Source A", GroupId = group.Id }));
         var sourceB = await host.SourceAsync("b.example");
@@ -177,16 +176,11 @@ public sealed class SubscriptionPreviewTests
     }
 
     [Fact]
-    public async Task Preview_ShouldRefuseAForeignContainer_AndAWindowOverAYear()
+    public async Task Preview_ShouldRefuseAnUnknownTenant_AndAWindowOverAYear()
     {
         await using var host = await PreviewHost.StartAsync();
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
-        var own = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = host.TenantId }));
         var now = host.Clock.GetUtcNow();
 
-        Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { ContainerId = foreign.Id }), AppErrorType.NotFound);
-        Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { ContainerId = Guid.NewGuid() }), AppErrorType.NotFound);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { TenantId = Guid.NewGuid() }), AppErrorType.NotFound);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays).AddMinutes(-1) }), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddMinutes(1) }), AppErrorType.Validation);
@@ -196,20 +190,12 @@ public sealed class SubscriptionPreviewTests
 
         PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays) }))
             .Considered.Should().Be(0);
-        PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { ContainerId = own.Id })).Considered.Should().Be(0);
     }
 
     [Fact]
-    public async Task Preview_ShouldRefuseUnknownTaxonomyKeys_AndForeignRefs()
+    public async Task Preview_ShouldRefuseUnknownTaxonomyKeys_AndUnknownRefs()
     {
         await using var host = await PreviewHost.StartAsync();
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
-        var foreignSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
-        {
-            ContainerId = foreign.Id, Family = SourceFamily.Site, Handle = "foreign.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
-        })).Id;
 
         Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector
         {
@@ -220,10 +206,6 @@ public sealed class SubscriptionPreviewTests
             Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/no-such-node"] }],
         })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { ExcludeDomains = ["no-such-domain"] })), AppErrorType.Validation);
-        Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
-        {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = foreignSource }] },
-        })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
             Sources = new SelectorSources { Exclude = [new SelectorSourceRef { GroupId = Guid.NewGuid() }] },
@@ -240,44 +222,15 @@ public sealed class SubscriptionPreviewTests
     }
 
     [Fact]
-    public async Task Preview_ShouldLeaveOutThePoolLinks_ATenantMayNotSee()
-    {
-        await using var host = await PreviewHost.StartAsync();
-        var hidden = await host.SourceAsync("hidden.example", poolShareable: false);
-        await host.SeedAsync(hidden, "atelier", "A closed atelier", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
-        host.Clock.Advance(TimeSpan.FromMinutes(1));
-        const string origin = "https://organizer.example/couture-week";
-        var mixed = await host.SeedAsync(hidden, "couture", "Couture week", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), origin: origin);
-        (await host.SeedAsync(host.SourceId, "runway", "Couture week", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), origin: origin))
-            .Should().Be(mixed, "both captures name the same origin, so the pool holds one post with both links");
-
-        var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
-
-        preview.Considered.Should().Be(1, "a post whose only link is hidden is not the tenant's to judge");
-        preview.Matched.Should().Be(1);
-        preview.Samples.Should().ContainSingle().Which.PostId.Should().Be(mixed);
-        preview.Sources.Should().ContainSingle().Which.SourceId.Should().Be(host.SourceId, "no row names the hidden source");
-
-        var throughHidden = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
-        {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = hidden }] },
-        })));
-
-        throughHidden.Matched.Should().Be(0, "no selector matches through a link the tenant may not see");
-        throughHidden.Samples.Should().BeEmpty();
-        throughHidden.Sources.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task Preview_ShouldJudgeAtMostFiveThousandPosts_AndSayTruncated()
     {
         await using var host = await PreviewHost.StartAsync();
         var envelope = StoreJson.Write(PreviewHost.Envelope("Bulk", "Bulk text", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), null));
         await host.ExecuteAsync("""
-            INSERT INTO scfd.posts(id,container_id,kind,state,state_since,base,field_prov,first_seen_at,last_changed_at)
-            SELECT gen_random_uuid(),@container,'event','live',@now,CAST(@base AS jsonb),'{}',@now,@now - make_interval(secs => g)
+            INSERT INTO scfd.posts(id,kind,state,state_since,base,field_prov,first_seen_at,last_changed_at)
+            SELECT gen_random_uuid(),'event','live',@now,CAST(@base AS jsonb),'{}',@now,@now - make_interval(secs => g)
             FROM generate_series(1,5001) g
-            """, ("container", host.ContainerId), ("now", host.Clock.GetUtcNow()), ("base", envelope));
+            """, ("now", host.Clock.GetUtcNow()), ("base", envelope));
 
         var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
@@ -331,7 +284,6 @@ public sealed class SubscriptionPreviewTests
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
         internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         internal ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
-        internal Guid ContainerId { get; private set; }
         internal Guid TenantId { get; private set; }
         internal Guid SourceId { get; private set; }
         internal Guid PipelineId { get; private set; }
@@ -347,11 +299,10 @@ public sealed class SubscriptionPreviewTests
             await provider.MigrateScfdOnStartupAsync("test");
             var host = new PreviewHost(provider, provider.CreateAsyncScope(), connectionString, clock);
             host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-            host.ContainerId = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
             host.SourceId = await host.SourceAsync("mstar.uz");
             host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                ContainerId = host.ContainerId, SourceId = host.SourceId,
+                SourceId = host.SourceId,
                 Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
             })).Id;
 
@@ -359,12 +310,12 @@ public sealed class SubscriptionPreviewTests
         }
 
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
-            new() { TenantId = TenantId, ContainerId = ContainerId, Selector = selector };
+            new() { TenantId = TenantId, Selector = selector };
 
         internal async Task<Guid> SourceAsync(string handle, bool poolShareable = true) =>
             PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
             {
-                ContainerId = ContainerId, Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
+                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
                 Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
             })).Id;
 
@@ -379,7 +330,7 @@ public sealed class SubscriptionPreviewTests
                 CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
                 HttpStatus = 200, ContentType = "text/html", OriginKey = origin,
             };
-            var saved = PostHost.Value(await Posts.SaveCaptureAsync(ContainerId, sourceId, null, capture,
+            var saved = PostHost.Value(await Posts.SaveCaptureAsync(sourceId, null, capture,
                 Envelope(title, capture.ContentProjection, kind, tags ?? [], titleEn)));
 
             return saved.Post.Id;

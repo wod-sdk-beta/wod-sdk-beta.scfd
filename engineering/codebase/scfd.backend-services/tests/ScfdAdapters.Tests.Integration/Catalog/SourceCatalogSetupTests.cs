@@ -116,14 +116,13 @@ public sealed class SourceCatalogSetupTests
         on.State.Should().Be(CatalogState.On);
         (on.ChangedBy, on.Sources.Count).Should().Be(("subject-1", 2));
         var registry = host.Scoped<IRegistrationBroker>();
-        Guid containerId = on.Sources.Select(source => source.ContainerId).Distinct().Single();
-        var sources = Value(await registry.ListSourcesAsync(containerId));
+        var sources = Value(await registry.ListSourcesAsync());
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(new[] { "www.afisha.uz", "afishauzb" });
         sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.TurnedOn
             && source.ModelProcessing == ModelProcessingMode.Off);
 
-        var pipelines = Value(await registry.ListPipelinesAsync(containerId));
+        var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.Enabled, "the source reads Manual until its schedules are switched on");
@@ -139,8 +138,7 @@ public sealed class SourceCatalogSetupTests
         var on = Value(await broker.SwitchAsync("marketplace.olx-uz", true, "subject-2"));
 
         on.State.Should().Be(CatalogState.On);
-        on.Sources.Should().HaveCount(2, "OLX is listed by the Haven and the Listings profiles");
-        on.Sources.Select(source => source.ContainerId).Should().OnlyHaveUniqueItems("each profile sets the site up in its own container");
+        on.Sources.Should().ContainSingle("OLX is listed by the Haven and the Listings profiles, and one pool holds one OLX source");
         var registry = host.Scoped<IRegistrationBroker>();
         var pipelineCounts = new List<int>();
         foreach (var created in on.Sources)
@@ -149,13 +147,13 @@ public sealed class SourceCatalogSetupTests
 
             (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx-uz", ModelProcessingMode.Off));
 
-            var pipelines = Value(await registry.ListPipelinesAsync(source.ContainerId));
+            var pipelines = Value(await registry.ListPipelinesAsync());
 
             pipelines.Should().OnlyContain(pipeline => pipeline.SourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.Enabled));
             pipelineCounts.Add(pipelines.Count);
         }
 
-        pipelineCounts.Should().BeEquivalentTo([3, 7], "OLX's three Haven and seven Listings searches, none of the other sites'");
+        pipelineCounts.Should().Equal([7], "OLX's three Haven and seven Listings searches share the one source, and three of them name the same address as a Listings search, so one pipeline per source and address makes seven; none of the other sites' are there");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.api_keys")).Should().Be(0, "a catalog set-up issues no key");
     }
 

@@ -25,7 +25,7 @@ page does not prove exhibitor, vendor, runway or artisan admission.
 
 ## Model
 
-A tenant owns keys and private containers; a shared pool can serve every tenant. A source belongs to one container.
+A tenant owns keys and subscriptions; one shared pool of sources serves every tenant.
 A pipeline freezes the source and adapter settings for each run, and schedules capture, discovery, refresh or checks.
 Durable work items preserve the frontier when a worker stops. Captures support canonical posts with source links and
 field evidence. A subscription owns an immutable event log that consumers read through an opaque cursor.

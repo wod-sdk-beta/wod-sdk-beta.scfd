@@ -38,16 +38,15 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 operator token; it is the verb form of the `PUT` above, for any source of any tenant.
 
 ```sh
-dotnet Scfd.Api.dll sources processing --list [--tenant <slug>]
+dotnet Scfd.Api.dll sources processing --list
 dotnet Scfd.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
-dotnet Scfd.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual --tenant ocharo
+dotnet Scfd.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual
 ```
 
 - A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **group** is a source group's name
   (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is set
   once.
-- `--tenant <slug>` limits every selector and the listing to one tenant's containers. A `family/handle` that matches
-  sources of several tenants is refused with their ids; name one by id or add `--tenant`.
+- A `family/handle` that matches sources of several families is refused with their ids; name one by id.
 - Setting prints one line per source on stdout, `<id> <family/handle> <old> -> <new>`; a source already in the mode
   reads `auto -> auto` and is not written. `--list` prints `<id> <family/handle> <mode>` for the sources selected, or for
   every source with no selector, and writes nothing.
@@ -75,7 +74,7 @@ dotnet Scfd.Api.dll processing status --run <run-id>
 | `POST api/processing/reruns` | `processing rerun` | queues a re-run (`202`, with `runId` and its status route), or counts and prices it (`dryRun`, `200`) |
 | `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors |
 
-Both are operator only (`harvest:manage-storage`: `containers:manage` held by the operator); a tenant key gets `403`.
+Both are operator only (`harvest:manage-storage`: operator only, no scope); a tenant key gets `403`.
 
 - **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `sourceIds` (`--sources`, at most 100) or `allSources`
   (`--all-sources`).

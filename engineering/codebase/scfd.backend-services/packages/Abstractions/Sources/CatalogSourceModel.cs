@@ -56,9 +56,6 @@ public sealed record CatalogSourceRef
     /// <summary>Gets the source.</summary>
     public required Guid SourceId { get; init; }
 
-    /// <summary>Gets the container the source belongs to.</summary>
-    public required Guid ContainerId { get; init; }
-
     /// <summary>Gets the source's display name, else its handle.</summary>
     public required string Name { get; init; }
 }

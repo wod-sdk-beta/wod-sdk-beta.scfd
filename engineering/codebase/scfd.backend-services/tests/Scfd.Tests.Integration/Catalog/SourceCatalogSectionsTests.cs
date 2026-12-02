@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -27,34 +26,33 @@ public sealed class SourceCatalogSectionsTests
         await provider.MigrateScfdOnStartupAsync("catalog-sections");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var container = Value(await registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Pool })).Id;
-        var off = await RegisterAsync(registry, container, "offpublisher");
-        var on = await RegisterAsync(registry, container, "onpublisher");
+        var off = await RegisterAsync(registry, "offpublisher");
+        var on = await RegisterAsync(registry, "onpublisher");
 
-        (await PipelineSourcesAsync(registry, container)).Should().BeEmpty("the adapter declared no sections when the sources were registered");
+        (await PipelineSourcesAsync(registry)).Should().BeEmpty("the adapter declared no sections when the sources were registered");
 
         await CatalogSql.TurnOffAsync(database, off);
         adapter.Declares = true;
 
         await provider.ReconcileScfdSourceSectionsAsync(default);
 
-        (await PipelineSourcesAsync(registry, container)).Should().Equal([on], "the off source is skipped at boot");
+        (await PipelineSourcesAsync(registry)).Should().Equal([on], "the off source is skipped at boot");
 
         await CatalogSql.SetAsync(database, CatalogSql.Key, true);
         await provider.ReconcileScfdSourceSectionsAsync(default);
 
-        (await PipelineSourcesAsync(registry, container)).Should().BeEquivalentTo([on, off], "turning the entry on stages it at the next boot");
+        (await PipelineSourcesAsync(registry)).Should().BeEquivalentTo([on, off], "turning the entry on stages it at the next boot");
     }
 
-    private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, Guid container, string handle) =>
+    private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>
         Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            ContainerId = container, Family = SourceFamily.Instagram, Handle = handle,
+            Family = SourceFamily.Instagram, Handle = handle,
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
         })).Id;
 
-    private static async Task<Guid[]> PipelineSourcesAsync(IRegistrationBroker registry, Guid container) =>
-        [.. Value(await registry.ListPipelinesAsync(container)).Select(pipeline => pipeline.SourceId)];
+    private static async Task<Guid[]> PipelineSourcesAsync(IRegistrationBroker registry) =>
+        [.. Value(await registry.ListPipelinesAsync()).Select(pipeline => pipeline.SourceId)];
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);

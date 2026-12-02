@@ -25,7 +25,7 @@ namespace Scfd.Api.Subscriptions;
 ///     with <c>--set</c> changes it through <see cref="IDeliveryBroker.SetSelectorAsync"/> (<c>--by</c> defaults to
 ///     <c>operator</c>, <c>--since</c> is the change window's start); a selector equal to the stored one keeps the version
 ///   - <c>state --subscription … --state active|suspended|archived</c> moves any subscription; <c>archived</c> is final
-///   - <c>preview --subscription … [--since &lt;date&gt;] [--samples N]</c> judges the saved selector over its container's live posts
+///   - <c>preview --subscription … [--since &lt;date&gt;] [--samples N]</c> judges the saved selector over the shared pool's live posts
 ///     (<see cref="ISubscriptionPreviewBroker"/>), default 10 samples; titles carry no contacts and stop at 140 characters
 ///   - <c>diff --subscription … --against &lt;filter key&gt; [--since &lt;date&gt;] [--limit N] [--counts-only] [--pending]</c> compares the
 ///     selector with a registered filter (<see cref="ISubscriptionOperationsBroker.DiffAsync"/>), default 50 listed posts;
@@ -397,7 +397,7 @@ public static partial class SubscriptionsVerb
             var model = Value(await preview.PreviewAsync(new SubscriptionPreviewRequest
             {
                 TenantId = subscription.TenantId,
-                ContainerId = await ContainerOfAsync(subscription.Id),
+                
                 Selector = selector,
                 Schema = subscription.Schema,
                 SinceUtc = request.Since,
@@ -547,16 +547,6 @@ public static partial class SubscriptionsVerb
         private static SubscriptionSelector RequireSelector(SubscriptionModel subscription) => subscription is { Kind: SubscriptionKind.Selector, Selector: { } selector }
             ? selector
             : throw new Refusal($"Subscription {Label(subscription)} is a {Lower(subscription.Kind)} subscription, not a selector subscription.");
-
-        /// <summary>Reads the container a subscription follows, which the subscription model does not carry.</summary>
-        private async Task<Guid> ContainerOfAsync(Guid subscriptionId)
-        {
-            var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-            await using var command = dataSource.CreateCommand("SELECT container_id FROM scfd.subscriptions WHERE id=@id");
-            command.Parameters.AddWithValue("id", subscriptionId);
-
-            return await command.ExecuteScalarAsync(ct) is Guid containerId ? containerId : throw new Refusal("Subscription not found.");
-        }
 
         private async Task WriteResultAsync(object result)
         {

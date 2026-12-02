@@ -5,7 +5,6 @@ using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -164,7 +163,7 @@ public sealed class SubscriptionOperationsTests
         var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion)));
         var channel = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
         }));
         var now = host.Clock.GetUtcNow();
 
@@ -189,7 +188,7 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { ContainerId = host.ContainerId, Name = "Afisha" }));
+        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
         PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { GroupId = group.Id }));
         var selector = Fashion with
         {
@@ -235,20 +234,10 @@ public sealed class SubscriptionOperationsTests
         pending.SubjectType.Should().BeNull();
         pending.Domains.Should().BeEmpty();
 
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
-        var foreignSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
-        {
-            ContainerId = foreign.Id, Family = SourceFamily.Site, Handle = "foreign.uz", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
-        })).Id;
-        var foreignPost = PostHost.Value(await scope.Posts.SaveCaptureAsync(foreign.Id, foreignSource, null, PostStoreTests.Capture(host, "foreign", "A fashion week.", "foreign.uz"),
-            Tagged("Foreign fashion week", "A fashion week.", FashionTags)));
         var channel = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
         }));
-        ExpectFailure(await scope.Operations.ExplainAsync(subscription.Id, foreignPost.Post.Id), AppErrorType.NotFound);
         ExpectFailure(await scope.Operations.ExplainAsync(subscription.Id, Guid.NewGuid()), AppErrorType.NotFound);
         ExpectFailure(await scope.Operations.ExplainAsync(Guid.NewGuid(), week.Post.Id), AppErrorType.NotFound);
         ExpectFailure(await scope.Operations.ExplainAsync(channel.Id, week.Post.Id), AppErrorType.Validation);
@@ -328,7 +317,7 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContainerId, host.SourceId,
+        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.SourceId,
             new LinkObservation { ExternalKey = "b", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         (await host.ScalarAsync<string>("SELECT state FROM scfd.posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
@@ -353,10 +342,9 @@ public sealed class SubscriptionOperationsTests
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
         var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreign = PostHost.Value(await host.Registry.RegisterContainerAsync(new ContainerRegistration { Kind = ContainerKind.Private, TenantId = other.Id }));
         var foreignSelector = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = other.Id, ContainerId = foreign.Id, Name = "foreign-events", Selector = Fashion,
+            TenantId = other.Id, Name = "foreign-events", Selector = Fashion,
         }));
         var suspended = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with { Name = "suspended-events", Backfill = BackfillMode.None }));
         PostHost.Value(await scope.Delivery.SetStateAsync(suspended.Id, SubscriptionState.Suspended));
@@ -381,11 +369,11 @@ public sealed class SubscriptionOperationsTests
     {
         var old = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId,
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
         }));
         var filtered = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, FilterKey = FilterKey,
+            TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = FilterKey,
         }));
         var a = await SaveAsync(host, scope, "a", "Fashion week", "A fashion week.", FashionTags);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -412,7 +400,7 @@ public sealed class SubscriptionOperationsTests
 
     private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "ocharo-events", Selector = selector,
+        TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
         Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
     };
 
@@ -424,7 +412,7 @@ public sealed class SubscriptionOperationsTests
     /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
         Guid? sourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContainerId, sourceId ?? host.SourceId, null, PostStoreTests.Capture(host, key, text, domain),
+        PostHost.Value(await scope.Posts.SaveCaptureAsync(sourceId ?? host.SourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged(title, text, tags ?? [])));
 
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)

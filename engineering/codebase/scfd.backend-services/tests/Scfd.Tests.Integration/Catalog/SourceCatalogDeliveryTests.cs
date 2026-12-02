@@ -23,7 +23,7 @@ public sealed class SourceCatalogDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.None)));
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "one", "A fair."), PostStoreTests.Envelope("One", "A fair.")));
 
         (await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventTypes.PostNew);
@@ -47,7 +47,7 @@ public sealed class SourceCatalogDeliveryTests
     public async Task SelectorSubscription_ShouldReceiveNoEventForAnOffSource_AndAChangeUnmatchesNoHeldPost()
     {
         await using var host = await PostHost.StartAsync();
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events", Fashion)));
 
@@ -83,13 +83,13 @@ public sealed class SourceCatalogDeliveryTests
         await using var host = await PostHost.StartAsync();
         var other = await host.SourceAsync("other.uz");
         var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.None)));
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContainerId, host.SourceId, null,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
             PostStoreTests.Capture(host, "shared", "A shared fair."), PostStoreTests.Envelope("Shared", "A shared fair.")));
         await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1);
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         await CatalogSql.ExecuteAsync(host.ConnectionString, """
-            INSERT INTO scfd.post_links(id,container_id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
-            SELECT gen_random_uuid(),container_id,@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
+            INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
             FROM scfd.post_links WHERE post_id=@post
             """, ("other", other), ("post", saved.Post.Id));
 
@@ -101,7 +101,7 @@ public sealed class SourceCatalogDeliveryTests
 
     private static async Task IngestAsync(PostHost host, Guid postId, string type)
     {
-        var post = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, postId));
+        var post = PostHost.Value(await host.Posts.GetPostAsync(postId));
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
@@ -112,12 +112,12 @@ public sealed class SourceCatalogDeliveryTests
 
     private static SubscriptionDeclaration Channel(PostHost host, BackfillMode backfill) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = backfill,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = backfill,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name, SubscriptionSelector selector) => new()
     {
-        TenantId = host.TenantId, ContainerId = host.ContainerId, Name = name, Selector = selector,
+        TenantId = host.TenantId, Name = name, Selector = selector,
     };
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with

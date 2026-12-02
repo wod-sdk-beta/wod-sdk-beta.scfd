@@ -20,15 +20,14 @@ internal sealed partial class ModulePostBroker
             reader.GetString(start + 3), reader.GetFloat(start + 4));
 
     /// <summary>Rechecks a changed source reading and copies that depended on it, inside the existing container lock.</summary>
-    private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId,
-        Guid linkId, DateTimeOffset now, CancellationToken ct)
+    private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };
         await using (var command = PostSql.Command(connection, transaction, """
             DELETE FROM scfd.post_duplicates
-            WHERE container_id=@container AND (link_id=@link OR reference_link_id=@link)
+            WHERE (link_id=@link OR reference_link_id=@link)
             RETURNING link_id
-            """, ("container", containerId), ("link", linkId)))
+            """, ("link", linkId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
             {
@@ -39,25 +38,25 @@ internal sealed partial class ModulePostBroker
 
         foreach (var member in recheck)
         {
-            var match = await FindContentMatchAsync(connection, transaction, containerId, member, ct);
+            var match = await FindContentMatchAsync(connection, transaction, member, ct);
             if (match is { } confirmed)
                 await PostSql.ExecuteAsync(connection, transaction, """
-                    INSERT INTO scfd.post_duplicates (container_id,link_id,reference_link_id,match,similarity,matched_at)
-                    VALUES (@container,@link,@reference,@match,@score,@now)
-                    """, ct, ("container", containerId), ("link", member), ("reference", confirmed.LinkId),
+                    INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
+                    VALUES (@link,@reference,@match,@score,@now)
+                    """, ct, ("link", member), ("reference", confirmed.LinkId),
                     ("match", confirmed.Score == 1f ? "exact" : "similar"), ("score", confirmed.Score), ("now", now));
         }
     }
 
     private static async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid containerId, Guid linkId, CancellationToken ct)
+        Guid linkId, CancellationToken ct)
     {
         PostEnvelope incoming;
         await using (var read = PostSql.Command(connection, transaction, """
             SELECT r.fields::text
-            FROM scfd.post_links l JOIN scfd.link_readings r ON r.container_id=l.container_id AND r.link_id=l.id
-            WHERE l.container_id=@container AND l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
-            """, ("container", containerId), ("link", linkId)))
+            FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
+            WHERE l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
+            """, ("link", linkId)))
         {
             if (await read.ExecuteScalarAsync(ct) is not string raw)
                 return null;
@@ -78,36 +77,35 @@ internal sealed partial class ModulePostBroker
         var candidates = new List<(Guid Id, PostEnvelope Envelope, bool ExactProjection)>();
         await using (var command = PostSql.Command(connection, transaction, """
             WITH incoming AS MATERIALIZED (
-                SELECT id,container_id,url_key,post_id,latest_content_hash
-                FROM scfd.post_links WHERE container_id=@container AND id=@link
+                SELECT id,url_key,post_id,latest_content_hash
+                FROM scfd.post_links WHERE id=@link
             ), text_matches AS MATERIALIZED (
                 SELECT t.post_id,max(similarity(t.match_text,@text)) AS score FROM scfd.post_texts t
-                WHERE t.container_id=@container AND @rich AND t.match_text % @text
+                WHERE @rich AND t.match_text % @text
                 GROUP BY t.post_id
             ), candidate_ids AS (
                 SELECT l.id FROM incoming a JOIN scfd.post_links l
-                  ON l.container_id=a.container_id AND l.latest_content_hash=a.latest_content_hash
+                  ON l.latest_content_hash=a.latest_content_hash
                 WHERE l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
                 UNION
                 SELECT l.id FROM text_matches t JOIN scfd.post_links l
-                  ON l.container_id=@container AND l.post_id=t.post_id
+                  ON l.post_id=t.post_id
                 WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
             )
             SELECT l.id,r.fields::text,l.latest_content_hash=a.latest_content_hash
             FROM incoming a CROSS JOIN candidate_ids c
             JOIN scfd.post_links l ON l.id=c.id
-            JOIN scfd.posts p ON p.container_id=l.container_id AND p.id=l.post_id
-            JOIN scfd.link_readings r ON r.container_id=l.container_id AND r.link_id=l.id
+            JOIN scfd.posts p ON p.id=l.post_id
+            JOIN scfd.link_readings r ON r.link_id=l.id
             LEFT JOIN text_matches t ON t.post_id=p.id
             WHERE l.url_key<>a.url_key
-              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.container_id=a.container_id AND d.reference_link_id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.reference_link_id=a.id)
               AND p.merged_into IS NULL AND p.purged_at IS NULL AND l.latest_content_hash IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.link_id=l.id)
-              AND NOT EXISTS (SELECT 1 FROM scfd.post_keep_apart ka WHERE ka.container_id=a.container_id
-                AND ka.left_post_id=LEAST(a.post_id,p.id) AND ka.right_post_id=GREATEST(a.post_id,p.id))
+              AND NOT EXISTS (SELECT 1 FROM scfd.post_keep_apart ka WHERE ka.left_post_id=LEAST(a.post_id,p.id) AND ka.right_post_id=GREATEST(a.post_id,p.id))
             ORDER BY (l.latest_content_hash=a.latest_content_hash) DESC,t.score DESC NULLS LAST,l.first_seen_at,l.id
             LIMIT @limit
-            """, ("container", containerId), ("link", linkId), ("text", prefix), ("rich", prefix.Length >= MinimumDuplicateText),
+            """, ("link", linkId), ("text", prefix), ("rich", prefix.Length >= MinimumDuplicateText),
             ("floor", SimilarityFloor), ("limit", CandidateLimit)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))

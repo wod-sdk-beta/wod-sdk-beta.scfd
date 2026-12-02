@@ -439,16 +439,15 @@ public sealed class RentalTermsV2Tests
 
     private static CaptureProcessInput Input(string text, ICaptureProcessTrace? trace = null)
     {
-        Guid container = Guid.NewGuid();
         var source = new SourceModel
         {
-            Id = Guid.NewGuid(), ContainerId = container, Family = SourceFamily.Site, Handle = "www.olx.uz",
+            Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
             Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
             Permission = SourcePermission.Open, AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
             ConsentBasis = default, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
-        return new(container, source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,
+        return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,
             new Dictionary<string, JsonElement>(), Route, trace ?? new DirectTrace(), PromptVersion);
     }
 

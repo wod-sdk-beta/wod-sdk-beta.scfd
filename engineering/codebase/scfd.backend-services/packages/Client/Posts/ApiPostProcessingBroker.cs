@@ -8,9 +8,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Posts;
 internal sealed class ApiPostProcessingBroker(HttpClient http) : IPostProcessingBroker
 {
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid containerId, Guid postId, int limit = 50,
+    public Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
         Guid? sourceId = null, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostProcessingModel>>(http, HttpMethod.Get,
-            $"{PostRouteConstants.Posts}/{postId}/processing?containerId={containerId}&limit={limit}"
+            $"{PostRouteConstants.Posts}/{postId}/processing?limit={limit}"
             + (sourceId is { } source ? $"&sourceId={source}" : ""), null, cancellationToken);
 }

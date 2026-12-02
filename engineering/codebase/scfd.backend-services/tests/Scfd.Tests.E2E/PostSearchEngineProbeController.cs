@@ -45,11 +45,11 @@ public sealed class PostSearchEngineProbeController(ISender sender, CallerResolv
     [HttpPost("index")]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     [ProducesResponseType<ApiResponse<PostSearchIndexed>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Index([FromQuery] Guid containerId, [FromQuery] int limit = 32, CancellationToken ct = default)
+    public async Task<IActionResult> Index([FromQuery] int limit = 32, CancellationToken ct = default)
     {
         var caller = await callers.ResolveAsync(User, ct);
 
-        var result = await sender.SendAsync(new IndexSearchPostsCommand(containerId, limit, caller), ct);
+        var result = await sender.SendAsync(new IndexSearchPostsCommand(limit, caller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchIndexed>.Ok(success.Data)),

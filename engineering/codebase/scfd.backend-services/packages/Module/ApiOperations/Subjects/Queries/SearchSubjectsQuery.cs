@@ -6,7 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
 internal sealed record SearchSubjectsQuery(
-    Guid ContainerId,
     string? Query,
     string? Type,
     string? Domain,

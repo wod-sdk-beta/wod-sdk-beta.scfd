@@ -29,7 +29,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     public async Task<Result<SourceSummaryModel>> GetSummaryAsync(Guid sourceId, CancellationToken cancellationToken = default)
     {
         if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(source.ContainerId, cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
+            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
             return Result<SourceSummaryModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
 
         var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
@@ -184,10 +184,9 @@ internal sealed partial class ModuleSourceOverviewBroker
             UNION ALL
             SELECT CAST(l.first_seen_at AT TIME ZONE 'UTC' AS date),NULL,0,0,count(*)::int
             FROM scfd.post_links l
-            WHERE l.source_id=@source AND l.container_id=@container AND l.first_seen_at>=@from AND l.first_seen_at<@to
+            WHERE l.source_id=@source AND l.first_seen_at>=@from AND l.first_seen_at<@to
             GROUP BY 1
-            """, ("pipelines", pipelines), ("kinds", StageKindsText), ("source", source.Id), ("container", source.ContainerId),
-            ("from", from), ("to", from.AddDays(SourceSummaryRules.Days)));
+            """, ("pipelines", pipelines), ("kinds", StageKindsText), ("source", source.Id), ("from", from), ("to", from.AddDays(SourceSummaryRules.Days)));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

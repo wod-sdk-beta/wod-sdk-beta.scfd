@@ -19,9 +19,9 @@ internal static class ProcessedAnswerSeedWriter
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await using (var tags = new NpgsqlCommand($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,subject_type,domains,topics,about,
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,topics,about,
                 timeframe,confidence,title_en,flags,status,error,created_at)
-            SELECT p.id,{Hash},p.container_id,p.revision,@prompt,@model,@type,@domains,@topics,@about,@timeframe,@confidence,@titleEn,
+            SELECT p.id,{Hash},p.revision,@prompt,@model,@type,@domains,@topics,@about,@timeframe,@confidence,@titleEn,
                 @flags,@status,@error,@at
             FROM scfd.posts p WHERE p.id=@post
             """, connection, transaction))
@@ -49,9 +49,9 @@ internal static class ProcessedAnswerSeedWriter
         if (seed.Extraction is { } extraction)
         {
             await using var extract = new NpgsqlCommand($"""
-                INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,model,role,answer,flags,
+                INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,model,role,answer,flags,
                     status,created_at,updated_at)
-                SELECT p.id,{Hash},@useCase,p.container_id,p.revision,@prompt,@model,@role,@answer,@flags,@status,@at,@at
+                SELECT p.id,{Hash},@useCase,p.revision,@prompt,@model,@role,@answer,@flags,@status,@at,@at
                 FROM scfd.posts p WHERE p.id=@post
                 """, connection, transaction);
             extract.Parameters.AddWithValue("post", seed.PostId);

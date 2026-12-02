@@ -24,7 +24,7 @@ public sealed class SubjectEventLogTests
 
         events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventTypes.SubjectCreated, (Guid?)null),
             (SubjectEventTypes.OccurrenceAdded, earlier.Id), (SubjectEventTypes.OccurrenceAdded, later.Id), (SubjectEventTypes.OccurrencePredicted, predicted.Id));
-        events.Should().OnlyContain(row => row.SubjectId == subject.Id && row.ContainerId == subject.ContainerId && row.PostId == Post && row.At == At
+        events.Should().OnlyContain(row => row.SubjectId == subject.Id && row.PostId == Post && row.At == At
             && row.Domain == "style-fashion" && row.SubjectType == "event");
         events.Select(row => row.EventId).Should().OnlyHaveUniqueItems();
         events[0].Payload["name"]!.GetValue<string>().Should().Be("Tashkent Fashion Week");
@@ -142,7 +142,7 @@ public sealed class SubjectEventLogTests
 
     private static SubjectRow Subject(string type = "event") => new()
     {
-        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
+        Id = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
         PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
     };
 

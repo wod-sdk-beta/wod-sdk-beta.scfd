@@ -18,7 +18,7 @@ internal static class SubjectSeedWriter
         await using var transaction = await connection.BeginTransactionAsync();
         var subject = new SubjectRow
         {
-            Id = seed.Id, ContainerId = seed.ContainerId, SubjectType = seed.SubjectType, Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
+            Id = seed.Id, SubjectType = seed.SubjectType, Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
             PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = seed.Cadence, CadenceConfidence = seed.Cadence == "unknown" ? 0 : 0.8m,
             FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc, IsNew = true,
         };
@@ -37,13 +37,12 @@ internal static class SubjectSeedWriter
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO scfd.subject_relations(post_id,subject_id,container_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
+                INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
                     updated_at)
-                VALUES(@post,@subject,@container,@hash,@useCase,@occurrence,@role,@changes,1,@at,@at)
+                VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@changes,1,@at,@at)
                 """, connection, transaction);
             command.Parameters.AddWithValue("post", relation.PostId);
             command.Parameters.AddWithValue("subject", seed.Id);
-            command.Parameters.AddWithValue("container", seed.ContainerId);
             command.Parameters.AddWithValue("hash", RandomNumberGenerator.GetBytes(32));
             command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectTypes.Event ? "extract-event" : "extract-listing");
             command.Parameters.AddWithValue("occurrence", relation.OccurrenceId is { } id ? id : DBNull.Value);

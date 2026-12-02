@@ -5,4 +5,4 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Queries;
 
-internal sealed record ListRunHostsQuery(Guid ContainerId, Caller? Caller) : IQuery<AppResult<IReadOnlyList<HostHealthModel>>>;
+internal sealed record ListRunHostsQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<HostHealthModel>>>;

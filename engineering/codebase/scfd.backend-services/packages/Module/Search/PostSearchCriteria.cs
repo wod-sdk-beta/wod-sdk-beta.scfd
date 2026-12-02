@@ -7,7 +7,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 /// <summary>Represents the eligibility criteria stored with a search ranking.</summary>
 internal sealed record PostSearchCriteria
 {
-    public required Guid ContainerId { get; init; }
 
     [JsonIgnore]
     public string SearchText { get; init; } = string.Empty;

@@ -14,7 +14,7 @@ internal sealed partial class PostSearchStore
             FROM scfd.search_event_spans(p.base->'dates', (
                 SELECT x.answer->'occurrences'
                 FROM scfd.post_extractions x
-                WHERE x.container_id = p.container_id AND x.post_id = p.id AND x.use_case = 'extract-event'
+                WHERE x.post_id = p.id AND x.use_case = 'extract-event'
                   AND x.status = 'done' AND x.role IN ('announcement', 'update', 'report')
                   AND x.content_hash = {PostTagsContent.SqlHash("p.base")}
             )) span

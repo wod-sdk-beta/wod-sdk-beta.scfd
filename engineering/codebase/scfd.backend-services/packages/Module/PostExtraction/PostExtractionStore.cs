@@ -7,14 +7,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process; a re-run's row
 /// carries its run and whether an operator named the post.</summary>
-internal sealed record PostExtractionClaim(Guid PostId, string UseCase, Guid ContainerId, byte[] ContentHash, int Attempts,
+internal sealed record PostExtractionClaim(Guid PostId, string UseCase, byte[] ContentHash, int Attempts,
     Guid? RunId = null, bool Explicit = false);
 
 /// <summary>Represents one extraction answer to store: a done answer carries the validated answer, role and flags. The cost of
 /// the run that gave it, in millionths of a dollar, is not stored here (the inference log keeps it); a delivered listing answer
 /// carries it.</summary>
 internal sealed record PostExtractionRecord(
-    Guid ContainerId,
     Guid PostId,
     byte[] ContentHash,
     string UseCase,
@@ -64,7 +63,6 @@ internal static class PostExtractionStore
     /// <summary>Queues one use case for a post's content inside a post write's transaction, unless that content already
     /// has a done answer or a source supplying the title or text refuses the row; a waiting row takes newer content.</summary>
     /// <remarks>
-    ///   - the post must sit in <paramref name="containerId"/>, the container the caller matched the demand in
     ///     (<c>PostExtractionDemand.Match</c>), so a pair wanted in another container never queues it
     ///   - a row nobody named needs every source in <c>auto</c> mode; an <paramref name="explicitRow"/> any mode but <c>off</c>
     ///   - <paramref name="force"/> (a re-run) queues even over a done answer and re-arms a waiting row for the same
@@ -72,13 +70,13 @@ internal static class PostExtractionStore
     ///   - <paramref name="runId"/> marks the row with its re-run; a row keeps its run and explicit mark when automatic
     ///     work takes it over
     /// </remarks>
-    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid containerId, Guid postId,
+    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
         bool force = false) =>
         PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before,run_id,explicit)
-            SELECT p.id,@kind,p.container_id,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
-            WHERE p.container_id=@container AND p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,explicit)
+            SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
+            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
                   WHERE e.post_id=p.id AND e.content_hash=@hash AND e.use_case=@kind AND e.status='done'))
               AND (@explicit AND {PostTagsStore.ModeSql}<>'off' OR NOT @explicit AND {PostTagsStore.AutoSql})
@@ -87,7 +85,7 @@ internal static class PostExtractionStore
                 explicit=scfd.post_work.explicit OR EXCLUDED.explicit
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
                OR @force AND (scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now)
-            """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("container", containerId), ("post", postId),
+            """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("explicit", explicitRow), ("force", force));
 
     /// <summary>Claims up to <paramref name="batch"/> due extractions under a lease, counting the attempt.</summary>
@@ -102,12 +100,12 @@ internal static class PostExtractionStore
                   WHERE kind=ANY(@kinds) AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id,kind LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=due.kind
-            RETURNING w.post_id,w.kind,w.container_id,w.content_hash,w.attempts,w.run_id,w.explicit
+            RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.run_id,w.explicit
             """, ("owner", owner), ("until", now + lease), ("kinds", PostExtractionConstants.UseCases.ToArray()), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetGuid(2), reader.GetFieldValue<byte[]>(3), reader.GetInt32(4),
-                reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(6)));
+            claims.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3),
+                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.GetBoolean(5)));
 
         return claims;
     }
@@ -133,18 +131,17 @@ internal static class PostExtractionStore
     {
         bool done = record.Status == "done" && record.Answer is not null;
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,prompt_version,prompt_hash,
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,prompt_hash,
                 inference_id,model,role,answer,flags,status,error,attempts,created_at,updated_at)
-            SELECT p.id,@hash,@useCase,p.container_id,@revision,@promptVersion,@promptHash,@inference,@model,@role,
+            SELECT p.id,@hash,@useCase,@revision,@promptVersion,@promptHash,@inference,@model,@role,
                 CAST(@answer AS jsonb),CAST(@flags AS jsonb),@status,@error,@attempts,@now,@now
-            FROM scfd.posts p WHERE p.container_id=@container AND p.id=@post
+            FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT (post_id,content_hash,use_case) DO UPDATE SET revision=EXCLUDED.revision,
                 prompt_version=EXCLUDED.prompt_version,prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,
                 model=EXCLUDED.model,role=EXCLUDED.role,answer=EXCLUDED.answer,flags=EXCLUDED.flags,status=EXCLUDED.status,
                 error=EXCLUDED.error,attempts=EXCLUDED.attempts,updated_at=EXCLUDED.updated_at
             WHERE scfd.post_extractions.status<>'done' OR EXCLUDED.status='done'
-            """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("container", record.ContainerId),
-            ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
+            """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
             ("flags", PostTagsStore.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
@@ -157,17 +154,12 @@ internal static class PostExtractionStore
             """, ct, ("post", record.PostId), ("kind", record.UseCase), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
         if (done && queueSubjects)
-            await SubjectStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.RunId);
+            await SubjectStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.RunId);
     }
 
-    /// <summary>Queues stored posts whose current title and text have done tags matching a pair wanted in the post's
-    /// container (or in every one) and no done answer for that use case; a waiting row is re-armed unless a worker holds it.</summary>
-    /// <remarks>A <c>containerId</c> bounds it to that container's posts, as a selector change asks; null covers every container.</remarks>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, Guid? containerId,
-        DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Queues stored posts whose current title and text have done tags matching a wanted pair and no done answer for that use case; a waiting row is re-armed unless a worker holds it.</summary>
+    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
     {
-        if (containerId is { } only)
-            wanted = [.. wanted.Where(want => PostExtractionDemand.AppliesTo(want, only))];
         if (wanted.Count == 0)
             return 0;
 
@@ -175,28 +167,26 @@ internal static class PostExtractionStore
         string hash = PostTagsContent.SqlHash("p.base");
 
         return await PostSql.ExecuteAsync(connection, null, $"""
-            WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
-                AS w(subject_type,domain,container_id)),
+            WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]))
+                AS w(subject_type,domain)),
             due AS (
-                SELECT p.id,p.container_id,t.content_hash,'extract-' || t.subject_type AS kind FROM scfd.posts p
+                SELECT p.id,t.content_hash,'extract-' || t.subject_type AS kind FROM scfd.posts p
                 JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-                  AND (CAST(@container AS uuid) IS NULL OR p.container_id=@container)
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   AND {PostTagsStore.AutoSql}
                   AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
-                      AND (w.container_id IS NULL OR w.container_id=p.container_id)
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
                       AND e.use_case='extract-' || t.subject_type AND e.status='done')
                 ORDER BY p.last_changed_at DESC,p.id LIMIT @limit)
-            INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
-            SELECT id,kind,container_id,content_hash,@now,@now FROM due
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+            SELECT id,kind,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
             """, ct, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("containers", wanted.Select(want => want.ContainerId).ToArray()), ("container", containerId), ("since", since), ("limit", limit),
+            ("since", since), ("limit", limit),
             ("now", now));
     }
 

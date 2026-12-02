@@ -60,8 +60,8 @@ public sealed class OcharoSourceGroupRuleTests
         var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true,
             groupIds: [.. registryData.Routes(includeInstagram: true, AllGroupIds(registryData)).Select(route => route.Group.Id).Distinct()]));
 
-        var sources = Value(await registry.ListSourcesAsync(setup.ContainerId));
-        var groups = Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Select(group => group.Id).ToHashSet();
+        var sources = Value(await registry.ListSourcesAsync());
+        var groups = Value(await registry.ListSourceGroupsAsync()).Select(group => group.Id).ToHashSet();
 
         sources.Should().NotBeEmpty();
         sources.Where(source => source.GroupId is not { } id || !groups.Contains(id)).Select(Describe)
@@ -76,7 +76,7 @@ public sealed class OcharoSourceGroupRuleTests
         var setup = Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
         Guid sourceId = setup.Sources[0].SourceId;
         string publisherName = OcharoSourceRegistry.Current.Groups.Single(item => item.Id == "afisha").Name;
-        var publisher = Value(await registry.ListSourceGroupsAsync(setup.ContainerId)).Single(group => group.Name == publisherName);
+        var publisher = Value(await registry.ListSourceGroupsAsync()).Single(group => group.Name == publisherName);
 
         Value(await registry.UpdateSourceAsync(sourceId, new() { ClearGroup = true }));
 
@@ -86,7 +86,7 @@ public sealed class OcharoSourceGroupRuleTests
 
         Value(await registry.GetSourceAsync(sourceId)).GroupId.Should().Be(publisher.Id, "setup fills a null group");
 
-        var operatorGroup = Value(await registry.DeclareSourceGroupAsync(new() { ContainerId = setup.ContainerId, Name = "Operator's own group" }));
+        var operatorGroup = Value(await registry.DeclareSourceGroupAsync(new() { Name = "Operator's own group" }));
         Value(await registry.UpdateSourceAsync(sourceId, new() { GroupId = operatorGroup.Id }));
         Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
 
@@ -99,8 +99,8 @@ public sealed class OcharoSourceGroupRuleTests
         var registry = new FakeRegistrationBroker();
         var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, groupIds: ["sandiq-uz", "zanmakon", "gorod24-tashkent"]));
 
-        var groups = Value(await registry.ListSourceGroupsAsync(setup.ContainerId));
-        var sources = Value(await registry.ListSourcesAsync(setup.ContainerId));
+        var groups = Value(await registry.ListSourceGroupsAsync());
+        var sources = Value(await registry.ListSourcesAsync());
 
         groups.Select(group => group.Name).Should().BeEquivalentTo("SANDIQ concept store", "ZANMAKON cultural hub", "Gorod 24 Tashkent");
         sources.Select(source => (source.Family, source.Handle, source.Name)).Should().BeEquivalentTo(
@@ -123,8 +123,8 @@ public sealed class OcharoSourceGroupRuleTests
         group.Channels.Single(channel => channel.Mode == "provider").Setup.Should().Be("selected");
         var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, groupIds: ["cca-tashkent"]));
 
-        var groups = Value(await registry.ListSourceGroupsAsync(setup.ContainerId));
-        var sources = Value(await registry.ListSourcesAsync(setup.ContainerId));
+        var groups = Value(await registry.ListSourceGroupsAsync());
+        var sources = Value(await registry.ListSourcesAsync());
 
         var declared = groups.Should().ContainSingle().Subject;
         declared.Name.Should().Be("CCA Tashkent");

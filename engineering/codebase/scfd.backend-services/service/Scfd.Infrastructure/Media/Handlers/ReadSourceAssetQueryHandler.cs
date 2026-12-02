@@ -6,7 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Files.Client;
 using WoW.Two.Sdk.Beta.Be.Files.Store;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -27,9 +26,7 @@ internal sealed class ReadSourceAssetQueryHandler(IRegistrationBroker registry, 
 
         if (assets is null
             || files is null
-            || await registry.GetSourceAsync(query.SourceId, ct) is not Result<SourceModel>.Success { Value: var source }
-            || await registry.GetContainerAsync(source.ContainerId, ct) is not Result<ContainerModel>.Success { Value: var container }
-            || !caller.CanRead(container, source)
+            || await registry.GetSourceAsync(query.SourceId, ct) is not Result<SourceModel>.Success
             || await assets.FindAsync(query.SourceId, query.AssetId, ct) is not { } asset)
         {
             return AppResult<SourceAssetDownload>.Fail(AppErrorFactory.NotFound());
