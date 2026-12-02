@@ -6,7 +6,7 @@ import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/pr
 import PillIcon from './PillIcon.vue';
 import { markAttrsOf, markLabel } from './ProcessedWords';
 import { Glyph } from './PostGlyphs';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size, SurfaceBlur } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Shows the answering AI brand or the rule that tagged the post. Its tooltip shows the recorded passes and metrics.
@@ -34,6 +34,7 @@ const label = computed(() => markLabel(props.provider, props.model, props.rule))
       :variant="props.variant ?? InertPillVariant.Surface"
       :size="props.variant ? Size.Md : Size.Xl"
       :shape="InertPillShape.Circle"
+      :blur="SurfaceBlur.Md"
       :is-outlined="!props.variant"
       is-focusable
       v-bind="props.variant ? { ...markAttrsOf(label), 'data-provider-pill': '' } : markAttrsOf(label)"
