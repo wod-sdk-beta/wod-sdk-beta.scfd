@@ -1,5 +1,11 @@
 import type { SourceCapabilitiesModel } from '../../contracts';
 
+/** The `Intl.DisplayNames` type that names a language. @internal */
+const LanguageDisplayType: Intl.DisplayNamesType = 'language';
+
+/** The slashes at the end of a path. @internal */
+const TrailingSlashes = /\/+$/;
+
 /** One part of a source an adapter lists, such as a page of upcoming events. */
 export interface SourceSection {
   /** How the console names it; with the language added when the adapter lists the same page in several. */
@@ -24,10 +30,13 @@ function isSourceSection(value: unknown): value is SourceSection {
   );
 }
 
+/** The locale code of a post whose language is undetermined. @internal */
+export const UndeterminedLanguage = 'und';
+
 /** Names a locale in English, such as `ru` → `Russian`; an unknown code reads as itself. @internal */
 export function languageName(locale: string) {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
+    return new Intl.DisplayNames(['en'], { type: LanguageDisplayType }).of(locale) ?? locale;
   } catch {
     return locale;
   }
@@ -59,7 +68,7 @@ export function sameSection(url: string, sectionUrl: string) {
   section.searchParams.sort();
   return (
     current.origin === section.origin &&
-    current.pathname.replace(/\/+$/, '') === section.pathname.replace(/\/+$/, '') &&
+    current.pathname.replace(TrailingSlashes, '') === section.pathname.replace(TrailingSlashes, '') &&
     current.search === section.search
   );
 }

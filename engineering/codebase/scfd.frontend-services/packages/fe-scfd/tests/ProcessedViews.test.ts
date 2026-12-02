@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
+import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
   SourceOverviewModel,
@@ -699,11 +700,13 @@ describe('processed card', () => {
     const badges = header.get('ul[aria-label="Processed post badges"]');
     const kind = badges.get('li:first-child [data-pill-label]');
     expect(kind.text()).toBe('event');
-    expect(badges.get('li:first-child [data-pill-leading]').element.parentElement!.classList).toContain('bg-shade-60');
+    expect(badges.get('li:first-child [data-pill-leading]').element.parentElement!.classList).toContain(
+      SurfaceStyle.Tint,
+    );
     const pills = badges.findAll('.rounded-full.h-6');
     expect(pills.map((pill) => pill.text())).toEqual(['event', 'ru']);
     for (const pill of pills)
-      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-shade-60', 'border-tint-20']));
+      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Tint]));
     expect(header.find('[data-tone="glassSuccess"]').exists()).toBe(false);
     expect(header.get('a[data-to]').text()).toBe(runway.tags.about);
     expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
@@ -832,27 +835,18 @@ describe('processed card', () => {
     ).toBe(false);
   });
 
-  it('puts the AI provider mark last in the top pill row as a round glass pill, no longer top right', () => {
+  it('puts the AI provider mark last in the top pill row as a round tint pill, no longer top right', () => {
     const wrapper = card(runway);
     const row = wrapper.get('ul[aria-label="Processed post badges"]');
     const mark = row.findAll('li').at(-1)!.get('[data-provider-pill]');
     expect(mark.attributes('aria-label')).toBe('Claude Haiku 5.5');
-    expect(mark.classes()).toEqual(
-      expect.arrayContaining([
-        'size-6',
-        'rounded-full',
-        'border-tint-20',
-        'bg-shade-60',
-        'text-white',
-        'backdrop-blur-md',
-      ]),
-    );
+    expect(mark.classes()).toEqual(expect.arrayContaining(['size-6', 'rounded-full', SurfaceStyle.Tint]));
     expect(mark.classes()).not.toContain('size-7');
     expect(mark.get('[data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
     expect(wrapper.findAll('[role="img"][aria-label="Claude Haiku 5.5"]')).toHaveLength(1);
     expect(wrapper.get('header').find('.end-3').exists()).toBe(false);
     expect(card(essay).get('[data-provider-pill]').classes()).toEqual(
-      expect.arrayContaining(['size-6', 'border-tint-20', 'bg-shade-60']),
+      expect.arrayContaining(['size-6', SurfaceStyle.Tint]),
     );
     expect(row.findAll('li')).toHaveLength(3);
   });
@@ -890,12 +884,10 @@ describe('processed card', () => {
     expect(bare.find('[aria-label="Event extraction"]').exists()).toBe(false);
   });
 
-  it('tints a listing cover’s pills by where they sit: glass on the photo, frost on the blurred panel', () => {
+  it('tints a listing cover’s pills by where they sit: tint on the photo, frost on the blurred panel', () => {
     const header = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' }).get('header');
     const offer = header.get('ul[aria-label="Processed post badges"] [data-listing-offer]');
-    expect(offer.classes()).toEqual(
-      expect.arrayContaining(['border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md', 'h-6', 'px-2.5']),
-    );
+    expect(offer.classes()).toEqual(expect.arrayContaining([SurfaceStyle.Tint, 'h-6', 'px-2.5']));
     const facts = header.get('[data-listing-preview]').findAll('.rounded-full.h-6');
     expect(facts.map((pill) => pill.attributes('title'))).toContain('500 USD / month');
     const metadata = header.get('[data-post-metadata]').findAll('.rounded-full.h-6');
@@ -905,9 +897,7 @@ describe('processed card', () => {
       'removed',
     ]);
     for (const pill of [...facts, ...metadata]) {
-      expect(pill.classes()).toEqual(
-        expect.arrayContaining(['border-tint-40', 'bg-tint-20', 'text-white', 'h-6', 'px-2.5']),
-      );
+      expect(pill.classes()).toEqual(expect.arrayContaining([SurfaceStyle.Frost, 'h-6', 'px-2.5']));
     }
   });
 
@@ -923,9 +913,7 @@ describe('processed card', () => {
       const ages = header.get('[data-post-metadata]').findAll('[data-post-age]');
       expect(ages.length).toBeGreaterThan(0);
       for (const pill of ages) {
-        expect(pill.classes()).toEqual(
-          expect.arrayContaining(['h-6', 'px-2.5', 'border-tint-40', 'bg-tint-20', 'text-white']),
-        );
+        expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
       }
     }
   });

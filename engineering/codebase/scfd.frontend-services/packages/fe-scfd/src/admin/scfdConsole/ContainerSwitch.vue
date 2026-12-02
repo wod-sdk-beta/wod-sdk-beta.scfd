@@ -8,6 +8,7 @@ import {
   SelectPickerValue,
 } from '@wow-two-beta/fe/presentation/forms';
 import { useScfdConsole } from './ScfdConsole';
+import { ContainerKind } from '../../contracts';
 
 /**
  * Switches the open workspace — the shared pool or a subscriber's private one — sized for the top bar. It shows only
@@ -21,7 +22,7 @@ const options = computed(() =>
     value: item.id,
     label:
       item.externalRef ??
-      (item.kind === 'pool'
+      (item.kind === ContainerKind.Pool
         ? 'Shared pool'
         : `Private · ${tenants.value.find((tenant) => tenant.id === item.tenantId)?.name ?? 'subscriber'}`),
   })),

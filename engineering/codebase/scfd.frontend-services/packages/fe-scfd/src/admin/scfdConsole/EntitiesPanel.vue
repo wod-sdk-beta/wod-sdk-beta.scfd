@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { SearchInput } from '@wow-two-beta/fe/presentation/forms';
-import type { EntityCalendarEntryModel, EntitySummaryModel, EntityType } from '../../contracts';
+import { type EntityCalendarEntryModel, type EntitySummaryModel, EntityType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
@@ -20,8 +20,16 @@ import {
   occurrenceTone,
   yearsOf,
 } from './EntityWords';
-import { dateOf } from './SourceWords';
+import { dateOf, PillTone } from './SourceWords';
 import { useScfdConsole } from './ScfdConsole';
+import { ReadState } from './ReadState';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { EntitiesView } from './EntitiesView';
+import { PlaceKind } from './PlaceKind';
+import { DaysPerYear, IsoYearMonthLength } from './TimeUnits';
+
+/** How long typing waits before the search runs (ms). @internal */
+const SearchDebounceMs = 250;
 
 /**
  * The entities the open workspace's posts are about — one event across its editions, one listing across its ads — found
@@ -40,15 +48,15 @@ const type = ref<'' | EntityType>('');
 const year = ref('');
 const entities = shallowRef<readonly EntitySummaryModel[]>([]);
 const calendar = shallowRef<readonly EntityCalendarEntryModel[]>([]);
-const state = ref<'loading' | 'ready' | 'unavailable'>('loading');
+const state = ref<ReadState>(ReadState.Loading);
 const SearchLimit = 100;
 let read: AbortController | undefined;
 let typing: ReturnType<typeof setTimeout> | undefined;
 
 const TypeChoices = [
   { value: '', label: 'Any type' },
-  { value: 'event', label: 'Events' },
-  { value: 'listing', label: 'Listings' },
+  { value: EntityType.Event, label: 'Events' },
+  { value: EntityType.Listing, label: 'Listings' },
 ] as const;
 const yearChoices = computed(() => [
   { value: '', label: 'Any year' },
@@ -71,7 +79,7 @@ const countWords = computed(() => {
 const months = computed(() => {
   const groups = new Map<string, EntityCalendarEntryModel[]>();
   for (const entry of calendar.value) {
-    const key = entry.occurrence.starts.slice(0, 7);
+    const key = entry.occurrence.starts.slice(0, IsoYearMonthLength);
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   return [...groups.entries()].map(([key, entries]) => ({ key, heading: monthHeading(`${key}-01`), entries }));
@@ -81,17 +89,17 @@ async function load() {
   read?.abort();
   const controller = new AbortController();
   read = controller;
-  state.value = 'loading';
-  if (view.value === 'calendar') {
+  state.value = ReadState.Loading;
+  if (view.value === EntitiesView.Calendar) {
     const from = new Date();
     const to = new Date(from);
-    to.setDate(to.getDate() + 365);
+    to.setDate(to.getDate() + DaysPerYear);
     const result = await session.readEntityCalendar(
       { from: isoDay(from), to: isoDay(to), ...(type.value ? { type: type.value } : {}) },
       controller.signal,
     );
     if (controller.signal.aborted) return;
-    state.value = result.ok ? 'ready' : 'unavailable';
+    state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
     if (result.ok) calendar.value = result.value;
     return;
   }
@@ -100,13 +108,13 @@ async function load() {
     controller.signal,
   );
   if (controller.signal.aborted) return;
-  state.value = result.ok ? 'ready' : 'unavailable';
+  state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
   if (result.ok) entities.value = result.value;
 }
 
 watch(search, (value) => {
   if (typing) clearTimeout(typing);
-  typing = setTimeout(() => (query.value = value.trim()), 250);
+  typing = setTimeout(() => (query.value = value.trim()), SearchDebounceMs);
 });
 watch([containerId, query, type, view], load, { immediate: true });
 onScopeDispose(() => {
@@ -122,14 +130,14 @@ const RowLinkClass =
   "min-w-0 truncate font-semibold outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
 
 function placeOf(entityId: string) {
-  return { kind: 'entity', id: entityId } as const;
+  return { kind: PlaceKind.Entity, id: entityId } as const;
 }
 </script>
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
     <div class="flex flex-wrap items-center gap-2.5">
-      <div v-if="view === 'list'" class="min-w-[min(100%,15rem)] flex-1">
+      <div v-if="view === EntitiesView.List" class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
           placeholder="Search entities by name"
@@ -140,7 +148,7 @@ function placeOf(entityId: string) {
       </div>
       <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter entities">
         <div class="w-40 max-w-full"><ChoicePicker v-model="type" :choices="TypeChoices" label="Entity type" /></div>
-        <div v-if="view === 'list'" class="w-36 max-w-full">
+        <div v-if="view === EntitiesView.List" class="w-36 max-w-full">
           <ChoicePicker v-model="year" :choices="yearChoices" label="Year" />
         </div>
       </div>
@@ -148,24 +156,24 @@ function placeOf(entityId: string) {
         <Button
           v-for="option in ['list', 'calendar'] as const"
           :key="option"
-          size="sm"
-          :variant="view === option ? 'solid' : 'ghost'"
+          :size="Size.Sm"
+          :variant="view === option ? ButtonVariant.Solid : ButtonVariant.Ghost"
           class="rounded-full"
           :aria-pressed="view === option"
           @click="view = option"
         >
-          {{ option === 'list' ? 'List' : 'Calendar' }}
+          {{ option === EntitiesView.List ? 'List' : 'Calendar' }}
         </Button>
       </div>
     </div>
 
-    <p v-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Loading entities…</p>
-    <div v-else-if="state === 'unavailable'" class="flex items-center gap-3 text-sm text-muted-foreground">
+    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading entities…</p>
+    <div v-else-if="state === ReadState.Unavailable" class="flex items-center gap-3 text-sm text-muted-foreground">
       <span role="status">Could not load entities.</span>
-      <Button variant="outline" size="sm" @click="load">Retry</Button>
+      <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="load">Retry</Button>
     </div>
 
-    <template v-else-if="view === 'list'">
+    <template v-else-if="view === EntitiesView.List">
       <p v-if="entities.length" class="text-sm text-muted-foreground" v-bind="{ 'data-entities-count': '' }">
         {{ countWords }}
         <template v-if="partial">· First {{ SearchLimit }} only. Narrow the search to see the rest.</template>
@@ -183,11 +191,15 @@ function placeOf(entityId: string) {
             <ConsoleLink :to="placeOf(entity.id)" :class="[RowLinkClass, 'text-sm']">
               {{ entity.name }}
             </ConsoleLink>
-            <CollectionPill tone="info">
+            <CollectionPill :tone="PillTone.Info">
               <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
               {{ entityKindWords(entity.entityType) }}
             </CollectionPill>
-            <CollectionPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
+            <CollectionPill
+              v-if="entity.primaryDomain"
+              :tone="PillTone.Outline"
+              v-bind="{ title: entity.primaryDomain }"
+            >
               {{ domainWords(entity.primaryDomain) }}
             </CollectionPill>
             <span class="text-xs text-muted-foreground">{{ cadenceWords(entity.cadence) }}</span>
@@ -196,7 +208,7 @@ function placeOf(entityId: string) {
             <CollectionPill
               v-for="row in entity.years"
               :key="row.year"
-              :tone="row.predicted && !row.occurrences ? 'dashed' : 'neutral'"
+              :tone="row.predicted && !row.occurrences ? PillTone.Dashed : PillTone.Neutral"
               v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.predicted ? ' · predicted' : ''}` }"
             >
               {{ row.year }}

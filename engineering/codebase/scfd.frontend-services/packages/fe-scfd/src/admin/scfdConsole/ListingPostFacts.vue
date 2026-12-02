@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { ListingProjection } from '../../contracts';
+import { BuildYearRole, type ListingProjection } from '../../contracts';
 import { areaOf, floorOf, wordOf, yearOf } from './ListingWords';
+
+/** A JSON pointer escape for a slash. @internal */
+const PointerSlash = /~1/g;
+
+/** A JSON pointer escape for a tilde. @internal */
+const PointerTilde = /~0/g;
+
+/** Every underscore. @internal */
+const Underscores = /_/g;
 
 /**
  * A listing's parsed facts as separate panels -- the unit, the building and its finish, one per feature group, the
@@ -21,9 +30,9 @@ function present(facts: Fact[]) {
 
 const buildYearLabel = computed(() => {
   switch (props.listing.property.buildYear?.role) {
-    case 'builtOrHandover':
+    case BuildYearRole.BuiltOrHandover:
       return 'Built or handed over';
-    case 'handover':
+    case BuildYearRole.Handover:
       return 'Handover';
     default:
       return 'Year built';
@@ -92,7 +101,7 @@ const flagWords: Readonly<Record<string, string>> = {
 const flags = computed(() => (props.listing.qualityFlags ?? []).map((flag) => flagWords[flag] ?? wordOf(flag)));
 const unknown = computed(() => props.listing.unknownValues ?? []);
 function sourceLabel(path: string) {
-  const leaf = path.split('/').pop()?.replace(/~1/g, '/').replace(/~0/g, '~').replace(/_/g, ' ');
+  const leaf = path.split('/').pop()?.replace(PointerSlash, '/').replace(PointerTilde, '~').replace(Underscores, ' ');
   return wordOf(leaf);
 }
 </script>

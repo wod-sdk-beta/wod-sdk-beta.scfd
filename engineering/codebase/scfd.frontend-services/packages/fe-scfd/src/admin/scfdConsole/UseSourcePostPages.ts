@@ -15,14 +15,21 @@ import {
   useLoadMore,
   type LoadMoreSnapshot,
 } from '@wow-two-beta/fe/foundation/virtualization';
-import type {
-  SourceOverviewModel,
-  SourcePostFilters,
-  SourcePostModel,
-  SourcePostPage,
+import {
+  type SourceOverviewModel,
+  type SourcePostFilters,
+  type SourcePostModel,
+  type SourcePostPage,
   SourcePostSort,
 } from '../../contracts';
 import { useScfdConsole, type ScfdConsole } from './ScfdConsole';
+import { LoadMorePhase } from './LoadMorePhase';
+
+/** The smallest page the list asks for when the server names none (posts). @internal */
+const DefaultMinimumPageSize = 30;
+
+/** The largest page the list asks for when the server names none (posts). @internal */
+const DefaultMaximumPageSize = 90;
 
 interface PostSelection {
   filters: SourcePostFilters;
@@ -99,7 +106,7 @@ export function useSourcePostPages(
 ) {
   const session = useScfdConsole();
   const search = ref('');
-  const selected = shallowRef<PostSelection>({ filters: {}, sort: 'posted' });
+  const selected = shallowRef<PostSelection>({ filters: {}, sort: SourcePostSort.Posted });
   /** Key → the values chosen; a new selection with the same values leaves the list as it is. */
   const filters = computed({
     get: () => selected.value.filters,
@@ -146,7 +153,7 @@ export function useSourcePostPages(
     const saved = store.get(key);
     restoring = true;
     search.value = saved?.search ?? '';
-    selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? 'posted' };
+    selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? SourcePostSort.Posted };
     displayedFilters.value = saved?.displayedFilters ?? {};
     page.value = saved?.loader?.meta;
     restoring = false;
@@ -172,7 +179,10 @@ export function useSourcePostPages(
     list,
     query: () => view.value,
     isEnabled: () => Boolean(session.client.value),
-    pageSizes: () => ({ minimum: page.value?.defaultPageSize ?? 30, maximum: page.value?.maxPageSize ?? 90 }),
+    pageSizes: () => ({
+      minimum: page.value?.defaultPageSize ?? DefaultMinimumPageSize,
+      maximum: page.value?.maxPageSize ?? DefaultMaximumPageSize,
+    }),
     layout,
     estimatedRowHeight: 64,
     cardAspectRatio: 4 / 5,
@@ -185,9 +195,9 @@ export function useSourcePostPages(
     focusTarget: (element) => element.querySelector<HTMLElement>('[data-post-link]'),
     onFailure: (failure, phase) =>
       session.reportReadFailure(
-        phase === 'next'
+        phase === LoadMorePhase.Next
           ? 'Could not load more posts.'
-          : phase === 'head'
+          : phase === LoadMorePhase.Head
             ? 'Could not update posts.'
             : "Could not load this source's posts.",
         failure,

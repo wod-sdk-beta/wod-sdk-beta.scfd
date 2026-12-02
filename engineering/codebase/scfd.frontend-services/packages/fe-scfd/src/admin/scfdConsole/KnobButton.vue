@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, useAttrs, useId } from 'vue';
 import { LoaderCircle } from 'lucide-vue-next';
+import { KnobSide } from './KnobSide';
+import { KnobTone } from './KnobTone';
+import { KnobTrackTone } from './KnobTrackTone';
 
 /**
  * A toggle-shaped control: one pill-shaped track, 42px high, with a 34px round knob inside, 4px from its edge, that
@@ -15,14 +18,14 @@ import { LoaderCircle } from 'lucide-vue-next';
 defineOptions({ name: 'KnobButton', inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
-    knobSide: 'start' | 'end';
-    tone?: 'on' | 'neutral' | 'off' | 'danger';
-    knobTone?: 'soft' | 'solid' | 'outline' | 'off' | 'stop' | 'danger';
+    knobSide: KnobSide;
+    tone?: KnobTrackTone;
+    knobTone?: KnobTone;
     isDisabled?: boolean;
     isLoading?: boolean;
     readonly?: boolean;
   }>(),
-  { tone: 'neutral', knobTone: 'outline', isDisabled: false, isLoading: false, readonly: false },
+  { tone: KnobTrackTone.Neutral, knobTone: KnobTone.Outline, isDisabled: false, isLoading: false, readonly: false },
 );
 defineSlots<{ default(): unknown; knob?(): unknown }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
@@ -31,30 +34,30 @@ const wordsId = useId();
 
 /** Each track tone's border, fill and text. @internal */
 const TrackClass = {
-  on: 'border-primary/45 bg-primary/16 text-primary-soft-foreground',
-  neutral: 'border-border bg-transparent text-foreground',
-  off: 'border-border bg-transparent text-muted-foreground',
-  danger: 'border-destructive/30 bg-destructive-soft text-destructive-soft-foreground',
+  [KnobTrackTone.On]: 'border-primary/45 bg-primary/16 text-primary-soft-foreground',
+  [KnobTrackTone.Neutral]: 'border-border bg-transparent text-foreground',
+  [KnobTrackTone.Off]: 'border-border bg-transparent text-muted-foreground',
+  [KnobTrackTone.Danger]: 'border-destructive/30 bg-destructive-soft text-destructive-soft-foreground',
 } as const;
 /** Each track tone's hover, on a control that acts. @internal */
 const TrackHoverClass = {
-  on: 'enabled:hover:bg-primary/22',
-  neutral: 'enabled:hover:bg-muted/50',
-  off: 'enabled:hover:bg-muted/50',
-  danger: 'enabled:hover:bg-destructive-soft/80',
+  [KnobTrackTone.On]: 'enabled:hover:bg-primary/22',
+  [KnobTrackTone.Neutral]: 'enabled:hover:bg-muted/50',
+  [KnobTrackTone.Off]: 'enabled:hover:bg-muted/50',
+  [KnobTrackTone.Danger]: 'enabled:hover:bg-destructive-soft/80',
 } as const;
 /** Each knob tone's fill, border and icon colour. @internal */
 const KnobClass = {
-  soft: 'bg-primary/30 text-primary',
-  solid: 'bg-primary text-primary-foreground',
-  outline: 'border border-border bg-card text-primary shadow-xs',
-  off: 'border border-border bg-card text-muted-foreground',
-  stop: 'border border-border bg-card text-foreground shadow-xs',
-  danger: 'bg-destructive text-destructive-foreground',
+  [KnobTone.Soft]: 'bg-primary/30 text-primary',
+  [KnobTone.Solid]: 'bg-primary text-primary-foreground',
+  [KnobTone.Outline]: 'border border-border bg-card text-primary shadow-xs',
+  [KnobTone.Off]: 'border border-border bg-card text-muted-foreground',
+  [KnobTone.Stop]: 'border border-border bg-card text-foreground shadow-xs',
+  [KnobTone.Danger]: 'bg-destructive text-destructive-foreground',
 } as const;
 
 /** The knob's inline position: 3px inside the 1px border, so 4px from the track's edge at either end. */
-const knobInset = computed(() => (props.knobSide === 'start' ? '3px' : 'calc(100% - 37px)'));
+const knobInset = computed(() => (props.knobSide === KnobSide.Start ? '3px' : 'calc(100% - 37px)'));
 /** A label names the control, so its words describe it. */
 const describedBy = computed(() => {
   const own = typeof attrs['aria-describedby'] === 'string' ? attrs['aria-describedby'] : '';
@@ -104,7 +107,7 @@ function press(event: MouseEvent) {
     <span
       :id="wordsId"
       class="flex min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden"
-      :class="props.knobSide === 'start' ? 'ps-[46px] pe-3.5' : 'ps-3.5 pe-[46px]'"
+      :class="props.knobSide === KnobSide.Start ? 'ps-[46px] pe-3.5' : 'ps-3.5 pe-[46px]'"
       v-bind="{ 'data-knob-words': '' }"
     >
       <slot></slot>

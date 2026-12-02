@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import type { SourceListingSummary } from '../../contracts';
+import { OfferType, PropertyKind, type SourceListingSummary } from '../../contracts';
 import PostAgePill from './PostAgePill.vue';
 import { updatedAtOf } from './SourceWords';
+import { PostDateKind } from './PostDateKind';
 
 const props = defineProps<{
   postedAt?: string;
@@ -17,15 +18,17 @@ const props = defineProps<{
 const updatedAt = computed(() => updatedAtOf(props.collectedAt, props.changedAt));
 const availableFrom = computed(() => {
   const listing = props.listing;
-  return listing?.propertyKind === 'apartment' && listing.transaction === 'rent' ? listing.availableFrom : undefined;
+  return listing?.propertyKind === PropertyKind.Apartment && listing.transaction === OfferType.Rent
+    ? listing.availableFrom
+    : undefined;
 });
 </script>
 
 <template>
   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-    <PostAgePill v-if="props.postedAt" :at="props.postedAt" kind="posted" :variant="props.variant" />
-    <PostAgePill :at="props.collectedAt" kind="collected" :variant="props.variant" />
-    <PostAgePill v-if="updatedAt" :at="updatedAt" kind="updated" :variant="props.variant" />
-    <PostAgePill v-if="availableFrom" :at="availableFrom" kind="available" :variant="props.variant" />
+    <PostAgePill v-if="props.postedAt" :at="props.postedAt" :kind="PostDateKind.Posted" :variant="props.variant" />
+    <PostAgePill :at="props.collectedAt" :kind="PostDateKind.Collected" :variant="props.variant" />
+    <PostAgePill v-if="updatedAt" :at="updatedAt" :kind="PostDateKind.Updated" :variant="props.variant" />
+    <PostAgePill v-if="availableFrom" :at="availableFrom" :kind="PostDateKind.Available" :variant="props.variant" />
   </div>
 </template>

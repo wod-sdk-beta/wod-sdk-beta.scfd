@@ -6,7 +6,7 @@ import type { SourceOverviewModel } from '../../contracts';
 import SourceCard from './SourceCard.vue';
 import SourceRow from './SourceRow.vue';
 import type { GalleryGroup } from './SourceGroups';
-import { plural, type GalleryView } from './SourceWords';
+import { plural, GalleryView } from './SourceWords';
 
 /**
  * A group's sources under a minimal separator — its name, how many it shows and a fold control, then a rule — as a
@@ -69,7 +69,7 @@ const emit = defineEmits<{ toggle: [] }>();
         No sources in this group yet. File one under it on the source's Settings.
       </p>
       <ul
-        v-else-if="props.view === 'rows'"
+        v-else-if="props.view === GalleryView.Rows"
         class="overflow-hidden rounded-2xl border border-border bg-card"
         :aria-label="props.group.name"
       >

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
 import ListingCardFacts from '../src/admin/scfdConsole/ListingCardFacts.vue';
 import ListingPostFacts from '../src/admin/scfdConsole/ListingPostFacts.vue';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';
@@ -17,10 +18,10 @@ describe('apartment listing views', () => {
       price: { amount: 400, currency: 'USD' },
     };
     const card = mount(ListingCardFacts, { props: { variant: 'frost', listing, onImage: true } });
-    const pills = card.findAll('.bg-tint-20');
+    const pills = card.findAll(`.${SurfaceStyle.Frost}`);
     expect(pills.map((pill) => pill.attributes('title'))).toEqual(['400 USD']);
     for (const pill of pills)
-      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-tint-20', 'border-tint-40']));
+      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
     expect(card.text()).not.toMatch(/rooms|m²|Floor/);
     expect(card.find('[aria-label="Property facts"]').exists()).toBe(false);
     expect(card.find('[data-listing-place]').exists()).toBe(false);

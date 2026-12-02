@@ -8,6 +8,7 @@ import type { SourceOverviewModel } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
@@ -461,6 +462,9 @@ describe('source header reading health', () => {
   }
 
   it('says on the state line why reading is held back and since when: the pause, the refusal and the streak', () => {
+    // A fixed midday keeps the +90 min pause on the same day, so the line always says `today`.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 2, 12, 0, 0));
     const now = Date.now();
     const pausedUntil = new Date(now + 90 * 60_000).toISOString();
     const refusedAt = new Date(now - 20 * 60_000).toISOString();

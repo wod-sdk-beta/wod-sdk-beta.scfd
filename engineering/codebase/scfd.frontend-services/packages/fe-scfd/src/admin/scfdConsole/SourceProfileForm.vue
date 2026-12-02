@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { TextInput } from '@wow-two-beta/fe/presentation/forms';
 import type { PipelineModel, PipelineUpdate } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type SourceProfileSchema } from './SourceProfileSchema';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /** Saves a profile and its run bounds; creating a profile never enables a schedule. */
 defineOptions({ name: 'SourceProfileForm' });
@@ -96,7 +97,7 @@ async function save() {
           <span v-if="bound.description">· {{ bound.description }}</span>
         </p>
       </div>
-      <Button type="submit" variant="outline" :is-disabled="disabled || !valid">
+      <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-disabled="disabled || !valid">
         {{ pipeline ? 'Save limits' : createLabel }}
       </Button>
     </div>

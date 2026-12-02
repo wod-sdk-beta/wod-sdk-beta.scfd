@@ -1,6 +1,9 @@
 import { createLucideIcon } from 'lucide-vue-next';
 import { RunwayShowIcon } from './RunwayShowIcon';
 
+/** The element key of the lectern top. @internal */
+const TopKey = 'top';
+
 function createEventKindIcon(name: string, strokeWidth: string, nodes: Parameters<typeof createLucideIcon>[1]) {
   return createLucideIcon(
     name,
@@ -107,7 +110,7 @@ export const eventKindIcons = {
     [
       'path',
       {
-        key: 'top',
+        key: TopKey,
         d:
           'M13 5.3c1.6.67 2.43 1.77 2.43 3.7M7 14.25H5.4q-.65 0-.85-.66L3.4 9.85q-.23-.85.65-.85h15.9q.88 0' +
           ' .65.85l-1.15 3.74q-.2.66-.85.66h-1.6',

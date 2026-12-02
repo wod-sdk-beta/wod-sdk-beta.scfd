@@ -1,31 +1,100 @@
 import { createScfdClient, type ScfdClient } from '@wow-two-beta/fe-scfd/kit';
-import type {
-  CatalogSourceHostModel,
-  CatalogSourceKind,
-  CatalogSourceModel,
+import {
+  type CatalogSourceHostModel,
+  type CatalogSourceKind,
+  type CatalogSourceModel,
+  type PipelineModel,
+  type PostModel,
+  type PostRevisionModel,
+  type RunModel,
+  type ScheduleModel,
+  type SourceAttentionModel,
+  type SourceFamily,
+  type SourceGroupModel,
+  type SourceHealthModel,
+  type SourceImagePolicy,
+  type SourceImagePreset,
+  type SourceModel,
+  type SourceOverviewModel,
+  type SourcePostModel,
+  type SourcePostQuery,
+  type SourceSectionOverviewModel,
+  type SourceStageSummaryModel,
+  type SourceSummaryModel,
+  type SourceSummarySectionModel,
+  PostState,
+  ScheduleMode,
+  SourcePostSort,
+  WorkKind,
+  SourceState,
+  PipelineState,
+  SubscriptionState,
   CatalogSourceState,
-  PipelineModel,
-  PostModel,
-  PostRevisionModel,
-  RunModel,
-  ScheduleModel,
-  SourceAttentionModel,
-  SourceFamily,
-  SourceGroupModel,
-  SourceHealthModel,
-  SourceImagePolicy,
-  SourceImagePreset,
-  SourceModel,
-  SourceOverviewModel,
-  SourcePostModel,
-  SourcePostQuery,
-  SourceSectionOverviewModel,
-  SourceStageSummaryModel,
-  SourceSummaryModel,
-  SourceSummarySectionModel,
+  CompletionReason,
+  SourcePostFilterKey,
+  MentionKind,
+  MediaKind,
+  PostKind,
+  RunStatus,
+  SourceReadiness,
 } from '@wow-two-beta/fe-scfd/contracts';
 import { SourceRunLimits, SourceScopeSchemaId } from '@wow-two-beta/fe-scfd/contracts';
 import { demoEntities, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
+import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
+
+/** Milliseconds in one day. @internal */
+const MillisecondsPerDay = 86_400_000;
+
+/** Days in one week. @internal */
+const DaysPerWeek = 7;
+
+/** Minutes in one day. @internal */
+const MinutesPerDay = 1440;
+
+/** Minutes in one hour. @internal */
+const MinutesPerHour = 60;
+
+/** The days the demo calendar heatmap reaches back (days). @internal */
+const HeatmapWindowDays = 371;
+
+/** The characters of an ISO date (`2026-11-21`). @internal */
+const IsoDateLength = 10;
+
+/** The longest search text the demo reads (characters). @internal */
+const SearchMaxLength = 200;
+
+/** The demo page size when a query names none (posts). @internal */
+const DefaultPageLimit = 30;
+
+/** The demo source posts read when the url names no limit (posts). @internal */
+const DefaultSourcePostsLimit = 200;
+
+/** The demo events read when the url names no limit (events). @internal */
+const DefaultEventsLimit = 50;
+
+/** Every plus sign. @internal */
+const PlusSigns = /\+/g;
+
+/** Every slash. @internal */
+const Slashes = /\//g;
+
+/** The padding at the end of a base64 text. @internal */
+const TrailingPadding = /=+$/;
+
+/** Every dash. @internal */
+const Dashes = /-/g;
+
+/** Every underscore. @internal */
+const Underscores = /_/g;
+
+/** An ISO-8601 duration of days, hours and minutes. @internal */
+const DayHourMinuteDuration = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/;
+
+/** Every run of characters that are not word characters. @internal */
+const NonWordRuns = /\W+/g;
+
+/** A Cyrillic letter. @internal */
+const CyrillicScript = /\p{Script=Cyrillic}/u;
 
 /** One synthetic source: its group, how it is read, the sections its reader lists and its earlier daily posts. */
 interface DemoSource {
@@ -208,7 +277,7 @@ function poster(from: string, to: string, label: string) {
 
 /** A post's images as `media`, each of kind `image`. */
 function images(...urls: string[]) {
-  return { media: urls.map((url) => ({ kind: 'image', url })) };
+  return { media: urls.map((url) => ({ kind: MediaKind.Image, url })) };
 }
 
 /** Creates an isolated, synthetic service for UI development. Its transport never reaches the network. */
@@ -307,7 +376,7 @@ export function createDemoScfdClient(): ScfdClient {
    * schedules, as the service sets one up. Neither switch changes a source's pause, so an `off` entry resumes as it was.
    */
   function switchCatalogEntry(row: DemoCatalogRow, turnedOn: boolean) {
-    if (turnedOn && row.state === 'new') {
+    if (turnedOn && row.state === CatalogSourceState.New) {
       for (const host of row.hosts) {
         const demo: DemoSource = {
           name: host.handle,
@@ -400,13 +469,13 @@ export function createDemoScfdClient(): ScfdClient {
   ];
 
   /** The language a synthetic title is written in: Cyrillic is Russian, Latin English. */
-  const languageOf = (title: string) => ({ code: /\p{Script=Cyrillic}/u.test(title) ? 'ru' : 'en', mixed: false });
+  const languageOf = (title: string) => ({ code: CyrillicScript.test(title) ? 'ru' : 'en', mixed: false });
 
   /** A synthetic post of Afisha.uz, first seen `minutesAgo`. */
   const post = (
     pipeline: PipelineModel,
     title: string,
-    kind: string,
+    kind: PostKind,
     minutesAgo: number,
     extra: Partial<PostModel['base']> = {},
     revision = 1,
@@ -470,12 +539,12 @@ export function createDemoScfdClient(): ScfdClient {
         ['Five local designers to follow', images(poster('#5c2d3e', '#c98fa7', 'Five designers'))],
         ['A guide to the season’s fabrics', {}],
       ] as const
-    ).map(([title, extra]) => ({ post: post(fashion, title, 'article', 48, extra), pipelineId: fashion.id })),
+    ).map(([title, extra]) => ({ post: post(fashion, title, PostKind.News, 48, extra), pipelineId: fashion.id })),
     {
       post: post(
         exhibitions,
         'Ceramics of Rishtan: a retrospective',
-        'event',
+        PostKind.Event,
         48,
         images(poster('#1d4f6b', '#6fb3c9', 'Rishtan ceramics'), poster('#6b4a1d', '#c9a36f', 'The glaze room')),
       ),
@@ -487,7 +556,7 @@ export function createDemoScfdClient(): ScfdClient {
       'Inside the new photography hall',
       'What to see at the museum this month',
       'Textile art on show in Bukhara',
-    ].map((title) => ({ post: post(exhibitions, title, 'article', 48), pipelineId: exhibitions.id })),
+    ].map((title) => ({ post: post(exhibitions, title, PostKind.News, 48), pipelineId: exhibitions.id })),
   ];
   // Put the two footer review cases first while keeping the existing demo posts' IDs.
   const dateExamples = [
@@ -537,7 +606,7 @@ export function createDemoScfdClient(): ScfdClient {
     {
       post: post(fashion, 'Tashkent Fashion Week dates announced', 'news', 30, {
         text: 'The spring week runs over five days at Humo Arena.',
-        postedAt: { value: ago(60 * 26).slice(0, 10), precision: 'day' },
+        postedAt: { value: ago(60 * 26).slice(0, IsoDateLength), precision: 'day' },
       }),
       pipelineId: fashion.id,
     },
@@ -714,7 +783,8 @@ export function createDemoScfdClient(): ScfdClient {
    * a source's 13-day `history`, and caex.uz's earlier weeks below.
    */
   const pastNewPosts = new Map<string, Map<string, number>>();
-  const utcDayAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const utcDayAgo = (days: number) =>
+    new Date(Date.now() - days * MillisecondsPerDay).toISOString().slice(0, IsoDateLength);
   const addPastNewPosts = (sourceId: string, day: string, count: number) => {
     if (count <= 0) return;
     const days = pastNewPosts.get(sourceId) ?? new Map<string, number>();
@@ -748,7 +818,7 @@ export function createDemoScfdClient(): ScfdClient {
     ];
     kinds.forEach((kind, at) => {
       const finished = new Date(`${day}T${String(9 + at).padStart(2, '0')}:30:00Z`).getTime();
-      const failed = kind === 'postPreviewCapture' && at === 0 && (daysAgo === 23 || daysAgo === 61);
+      const failed = kind === WorkKind.PostPreviewCapture && at === 0 && (daysAgo === 23 || daysAgo === 61);
       runs.push({
         id: `00000000-0000-4000-8001-${String((pastSequence += 1)).padStart(12, '0')}`,
         containerId,
@@ -759,9 +829,9 @@ export function createDemoScfdClient(): ScfdClient {
         queuedAtUtc: new Date(finished - 120_000).toISOString(),
         startedAtUtc: new Date(finished - 60_000).toISOString(),
         finishedAtUtc: new Date(finished).toISOString(),
-        captured: kind === 'postContentProcessing' ? newPosts : 0,
-        unchanged: kind === 'postContentProcessing' ? 6 : 0,
-        discovered: kind === 'postPreviewCapture' ? newPosts + 8 : 0,
+        captured: kind === WorkKind.PostContentProcessing ? newPosts : 0,
+        unchanged: kind === WorkKind.PostContentProcessing ? 6 : 0,
+        discovered: kind === WorkKind.PostPreviewCapture ? newPosts + 8 : 0,
         failed: failed ? 1 : 0,
         pages: 1,
         requests: 1,
@@ -791,19 +861,21 @@ export function createDemoScfdClient(): ScfdClient {
 
   /** Mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or item limit. */
   const needsAttention = (row: RunModel) =>
-    row.status === 'failed' ||
-    row.status === 'interrupted' ||
-    (row.status === 'partial' && row.completionReason !== 'page_limit' && row.completionReason !== 'item_limit');
+    row.status === RunStatus.Failed ||
+    row.status === RunStatus.Interrupted ||
+    (row.status === RunStatus.Partial &&
+      row.completionReason !== CompletionReason.PageLimit &&
+      row.completionReason !== CompletionReason.ItemLimit);
   /** Writes the opaque token after a run: base64url of its queue time and id, as the service's keyset tokens are. */
   const runToken = (row: RunModel) =>
     btoa(JSON.stringify([row.queuedAtUtc, row.id]))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
+      .replace(PlusSigns, '-')
+      .replace(Slashes, '_')
+      .replace(TrailingPadding, '');
   /** Reads a token back to the queue time and id it continues after; `undefined` for one no page answered with. */
   const readRunToken = (token: string): readonly [string, string] | undefined => {
     try {
-      const keys: unknown = JSON.parse(atob(token.replace(/-/g, '+').replace(/_/g, '/')));
+      const keys: unknown = JSON.parse(atob(token.replace(Dashes, '+').replace(Underscores, '/')));
       return Array.isArray(keys) &&
         keys.length === 2 &&
         typeof keys[0] === 'string' &&
@@ -884,8 +956,10 @@ export function createDemoScfdClient(): ScfdClient {
 
   /** Minutes in an ISO-8601 interval, for the next collection. @internal */
   const minutesOf = (every?: string) => {
-    const match = every?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
-    return match ? Number(match[1] ?? 0) * 1440 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0) : 0;
+    const match = every?.match(DayHourMinuteDuration);
+    return match
+      ? Number(match[1] ?? 0) * MinutesPerDay + Number(match[2] ?? 0) * MinutesPerHour + Number(match[3] ?? 0)
+      : 0;
   };
   const enabledEvery = (pipeline: PipelineModel, kind: ScheduleModel['kind']) =>
     pipeline.schedules.find((row) => row.kind === kind && row.enabled)?.every;
@@ -910,16 +984,16 @@ export function createDemoScfdClient(): ScfdClient {
     const sectionRows: SourceSectionOverviewModel[] = own.map((pipeline) => {
       const captureEvery = enabledEvery(pipeline, 'capture');
       const checkEvery = enabledEvery(pipeline, 'check');
-      const readable = source.state === 'active' && pipeline.state === 'active';
+      const readable = source.state === SourceState.Active && pipeline.state === PipelineState.Active;
       const collecting = readable && !!captureEvery;
       const postFollowUpCaptureKind = readable
-        ? (pipeline.schedules.find((row) => row.kind === 'capture' && row.enabled)?.kind ??
+        ? (pipeline.schedules.find((row) => row.kind === WorkKind.Capture && row.enabled)?.kind ??
           (['postFollowUpCapture', 'postPreviewCapture', 'postContentProcessing'] as const).find((kind) =>
             pipeline.schedules.some((row) => row.kind === kind && !row.stage?.disabled),
           ))
         : undefined;
       const last = ownRuns.find((row) => row.pipelineId === pipeline.id);
-      const lastCapture = ownRuns.find((row) => row.pipelineId === pipeline.id && row.kind === 'capture');
+      const lastCapture = ownRuns.find((row) => row.pipelineId === pipeline.id && row.kind === WorkKind.Capture);
       const maxPages = Number(pipeline.limits['maxPages']);
       return {
         pipelineId: pipeline.id,
@@ -927,7 +1001,7 @@ export function createDemoScfdClient(): ScfdClient {
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
         collecting,
         ...(postFollowUpCaptureKind ? { postFollowUpCaptureKind } : {}),
-        paused: pipeline.state === 'paused',
+        paused: pipeline.state === PipelineState.Paused,
         ...(captureEvery ? { captureEvery } : {}),
         ...(checkEvery ? { checkEvery } : {}),
         ...(Number.isFinite(maxPages) && maxPages > 0 ? { maxPages } : {}),
@@ -940,13 +1014,15 @@ export function createDemoScfdClient(): ScfdClient {
             }
           : {}),
         posts: posts.filter((row) => row.pipelineId === pipeline.id).length,
-        subscribers: subscriptions.filter((row) => row.pipelineId === pipeline.id && row.state === 'active').length,
+        subscribers: subscriptions.filter(
+          (row) => row.pipelineId === pipeline.id && row.state === SubscriptionState.Active,
+        ).length,
       };
     });
     const details = ownRuns.filter((row) => DemoDetailsKinds.has(row.kind));
     const lastPostFollowUpCapture = details[0];
     const lastSuccessfulPostFollowUpCapture = details.find(
-      (row) => row.status === 'completed' || row.status === 'partial',
+      (row) => row.status === RunStatus.Completed || row.status === RunStatus.Partial,
     );
     const nextPostFollowUpCaptureAt = sectionRows
       .map((row) => row.nextDueAt)
@@ -956,9 +1032,9 @@ export function createDemoScfdClient(): ScfdClient {
     const paused = !!host.pausedUntil && new Date(host.pausedUntil) > new Date();
     const state = paused
       ? 'needsAttention'
-      : ownRuns.some((row) => row.status === 'queued' || row.status === 'running')
+      : ownRuns.some((row) => row.status === RunStatus.Queued || row.status === RunStatus.Running)
         ? 'collecting'
-        : host.consecutiveFailures >= 3 || lastPostFollowUpCapture?.status === 'failed'
+        : host.consecutiveFailures >= 3 || lastPostFollowUpCapture?.status === RunStatus.Failed
           ? 'needsAttention'
           : sectionRows.some((row) => row.collecting)
             ? 'healthy'
@@ -1001,7 +1077,8 @@ export function createDemoScfdClient(): ScfdClient {
   ];
   const ActiveStatuses: readonly RunModel['status'][] = ['queued', 'running', 'paused'];
   const demoStarted = Date.now();
-  const isAutomatic = (row: ScheduleModel) => row.enabled && row.mode !== 'manual' && row.stage?.disabled !== true;
+  const isAutomatic = (row: ScheduleModel) =>
+    row.enabled && row.mode !== ScheduleMode.Manual && row.stage?.disabled !== true;
   /** When a stage schedule comes due: its stored time, else rolled forward from its newest run by its interval. */
   const stageNextDue = (row: ScheduleModel, newest?: RunModel) => {
     if (row.nextDueAtUtc) return row.nextDueAtUtc;
@@ -1022,12 +1099,14 @@ export function createDemoScfdClient(): ScfdClient {
       .filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId))
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
     const sections: SourceSummarySectionModel[] = own
-      .filter((pipeline) => source.state === 'active' && pipeline.state === 'active')
+      .filter((pipeline) => source.state === SourceState.Active && pipeline.state === PipelineState.Active)
       .map((pipeline) => ({
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.handle,
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
-        subscribers: subscriptions.filter((row) => row.pipelineId === pipeline.id && row.state === 'active').length,
+        subscribers: subscriptions.filter(
+          (row) => row.pipelineId === pipeline.id && row.state === SubscriptionState.Active,
+        ).length,
         stages: StageKinds.map((kind): SourceStageSummaryModel => {
           const stageRuns = ownRuns.filter((row) => row.pipelineId === pipeline.id && row.kind === kind);
           const last = stageRuns.find((row) => FinishedStatuses.includes(row.status));
@@ -1043,7 +1122,7 @@ export function createDemoScfdClient(): ScfdClient {
             ...(active ? { activeRun: postFollowUpCaptureOf(active) } : {}),
             ...(nextDueAt ? { nextDueAt } : {}),
             overdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
-            ...(kind === 'postFollowUpCapture' ? backlogOf(pipeline.id) : {}),
+            ...(kind === WorkKind.PostFollowUpCapture ? backlogOf(pipeline.id) : {}),
           };
         }),
       }));
@@ -1055,7 +1134,7 @@ export function createDemoScfdClient(): ScfdClient {
         const last = stage.lastRun;
         const ended = last?.status as RunModel['status'] | undefined;
         // A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is attention.
-        if (last && ended === 'failed')
+        if (last && ended === RunStatus.Failed)
           attention.push({
             kind: 'stageFailed',
             severity: 'danger',
@@ -1065,11 +1144,16 @@ export function createDemoScfdClient(): ScfdClient {
           });
         // The backlog item counts the queued and the failed items together, as the service does.
         const waiting = (stage.pending ?? 0) + (stage.failed ?? 0);
-        if (stage.kind === 'postFollowUpCapture' && waiting > 0 && ended !== 'completed' && ended !== 'partial')
+        if (
+          stage.kind === WorkKind.PostFollowUpCapture &&
+          waiting > 0 &&
+          ended !== RunStatus.Completed &&
+          ended !== RunStatus.Partial
+        )
           attention.push({ kind: 'backlog', severity: 'warning', ...where, count: waiting });
       }
     const host = health.get(source.id)!;
-    const failedRuns = ownRuns.filter((row) => row.status === 'failed');
+    const failedRuns = ownRuns.filter((row) => row.status === RunStatus.Failed);
     if (host.consecutiveFailures > 0)
       attention.push({
         kind: 'consecutiveFailures',
@@ -1084,7 +1168,8 @@ export function createDemoScfdClient(): ScfdClient {
         ...(host.pauseReason ? { reason: host.pauseReason } : {}),
       });
     const success = ownRuns.find(
-      (row) => DemoDetailsKinds.has(row.kind) && (row.status === 'completed' || row.status === 'partial'),
+      (row) =>
+        DemoDetailsKinds.has(row.kind) && (row.status === RunStatus.Completed || row.status === RunStatus.Partial),
     );
     if (host.lastRefusal && (!success || host.lastRefusal.at > runAt(success)))
       attention.push({
@@ -1093,7 +1178,7 @@ export function createDemoScfdClient(): ScfdClient {
         at: host.lastRefusal.at,
         reason: host.lastRefusal.outcome,
       });
-    const week = Date.now() - 7 * 86_400_000;
+    const week = Date.now() - DaysPerWeek * MillisecondsPerDay;
     const flagged = ownRuns.filter((row) => needsAttention(row) && new Date(runAt(row)).getTime() >= week);
     if (flagged.length)
       attention.push({ kind: 'runsNeedAttention', severity: 'warning', count: flagged.length, at: runAt(flagged[0]!) });
@@ -1107,13 +1192,13 @@ export function createDemoScfdClient(): ScfdClient {
       )
       .map(({ row }) => row);
 
-    const since = Date.now() - 371 * 86_400_000;
+    const since = Date.now() - HeatmapWindowDays * MillisecondsPerDay;
     const days = new Map<
       string,
       { runs: Partial<Record<(typeof StageKinds)[number], number>>; failed: number; newPosts: number }
     >();
     const dayOf = (value: string) => {
-      const key = new Date(value).toISOString().slice(0, 10);
+      const key = new Date(value).toISOString().slice(0, IsoDateLength);
       let entry = days.get(key);
       if (!entry) days.set(key, (entry = { runs: {}, failed: 0, newPosts: 0 }));
       return entry;
@@ -1123,7 +1208,7 @@ export function createDemoScfdClient(): ScfdClient {
       const entry = dayOf(row.finishedAtUtc);
       const kind = StageKinds.find((stage) => stage === row.kind);
       if (kind) entry.runs[kind] = (entry.runs[kind] ?? 0) + 1;
-      if (row.status === 'failed') entry.failed += 1;
+      if (row.status === RunStatus.Failed) entry.failed += 1;
     }
     for (const row of posts)
       if (
@@ -1148,7 +1233,7 @@ export function createDemoScfdClient(): ScfdClient {
       .map(({ post: row, pipelineId, startsAt, endsAt, goneAt }) => ({
         postId: row.id,
         title: row.base.title,
-        kind: row.base.kind ?? 'post',
+        kind: row.base.kind ?? PostKind.Other,
         state: row.state,
         revision: row.revision,
         firstSeenAt: row.firstSeenAtUtc,
@@ -1158,11 +1243,11 @@ export function createDemoScfdClient(): ScfdClient {
         ...(endsAt ? { endsAt } : {}),
         ...(row.base.postedAt ? { postedAt: row.base.postedAt.value } : {}),
         ...(row.base.language ? { language: row.base.language.code } : {}),
-        venue: row.base.location?.mentions.find((mention) => mention.kind === 'venue')?.text,
-        city: row.base.location?.mentions.find((mention) => mention.kind === 'city')?.text,
+        venue: row.base.location?.mentions.find((mention) => mention.kind === MentionKind.Venue)?.text,
+        city: row.base.location?.mentions.find((mention) => mention.kind === MentionKind.City)?.text,
         url: row.links[0]?.url,
-        imageUrl: row.base.media?.find((item) => item.kind === 'image')?.url,
-        imageUrls: row.base.media?.filter((item) => item.kind === 'image').map((item) => item.url),
+        imageUrl: row.base.media?.find((item) => item.kind === MediaKind.Image)?.url,
+        imageUrls: row.base.media?.filter((item) => item.kind === MediaKind.Image).map((item) => item.url),
         text: row.base.text,
         goneAt,
       }));
@@ -1187,7 +1272,7 @@ export function createDemoScfdClient(): ScfdClient {
     type: post.kind,
     section: post.pipelineId,
     language: post.language,
-    availability: post.state === 'gone' ? 'gone' : 'live',
+    availability: post.state === PostState.Gone ? 'gone' : 'live',
     postedAt: post.postedAt,
     firstSeenAt: post.firstSeenAt,
     goneAt: post.goneAt,
@@ -1217,7 +1302,7 @@ export function createDemoScfdClient(): ScfdClient {
     entries: readonly { row: FilterRow; item: Item }[],
     query: SourcePostQuery,
   ) {
-    const search = query.search?.trim().toLowerCase().slice(0, 200) ?? '';
+    const search = query.search?.trim().toLowerCase().slice(0, SearchMaxLength) ?? '';
     const known = ['type', 'section', 'language', 'availability'] as const;
     const chosen = Object.entries(query.filters ?? {}).filter(
       (entry): entry is [string, readonly string[]] => Array.isArray(entry[1]) && entry[1].length > 0,
@@ -1225,11 +1310,11 @@ export function createDemoScfdClient(): ScfdClient {
     const ignored = chosen.map(([key]) => key).filter((key) => !(known as readonly string[]).includes(key));
     const active = chosen.filter(([key]) => (known as readonly string[]).includes(key));
     const valueOf = (row: FilterRow, key: string) =>
-      key === 'type'
+      key === SourcePostFilterKey.Type
         ? row.type
-        : key === 'section'
+        : key === SourcePostFilterKey.Section
           ? row.section
-          : key === 'language'
+          : key === SourcePostFilterKey.Language
             ? row.language
             : row.availability;
     const searched = entries.filter(
@@ -1247,10 +1332,10 @@ export function createDemoScfdClient(): ScfdClient {
     };
     const sort = query.sort ?? 'posted';
     hits.sort(({ row: a }, { row: b }) => {
-      if (sort === 'collected') return time(b.firstSeenAt) - time(a.firstSeenAt);
-      if (sort === 'deleted') {
-        const goneA = a.availability === 'gone' ? time(a.goneAt) || 0 : -Infinity;
-        const goneB = b.availability === 'gone' ? time(b.goneAt) || 0 : -Infinity;
+      if (sort === SourcePostSort.Collected) return time(b.firstSeenAt) - time(a.firstSeenAt);
+      if (sort === SourcePostSort.Deleted) {
+        const goneA = a.availability === PostState.Gone ? time(a.goneAt) || 0 : -Infinity;
+        const goneB = b.availability === PostState.Gone ? time(b.goneAt) || 0 : -Infinity;
         if (goneA !== goneB) return goneB > goneA ? 1 : -1;
       }
       return posted(b) - posted(a);
@@ -1282,7 +1367,7 @@ export function createDemoScfdClient(): ScfdClient {
       ],
     };
     const offset = Number(query.cursor ?? 0);
-    const limit = query.limit ?? 30;
+    const limit = query.limit ?? DefaultPageLimit;
     const end = offset + limit;
     return {
       items: hits.slice(offset, end).map(({ item }) => item),
@@ -1345,39 +1430,40 @@ export function createDemoScfdClient(): ScfdClient {
     const request = input instanceof Request ? input : null;
     const url = new URL(request?.url ?? String(input), 'https://demo.scfd.example.test');
     if (init?.signal?.aborted || request?.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const method = init?.method ?? request?.method ?? 'GET';
+    const method = init?.method ?? request?.method ?? DemoHttpMethod.Get;
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>;
     const path = url.pathname.split('/').filter(Boolean);
     const resource = path[1];
     const itemId = path[2];
     const inContainer = url.searchParams.get('containerId') === containerId;
-    if (path[0] !== 'api') return missing();
-    if (method === 'GET') {
-      if (resource === 'tenants') return reply(tenants);
-      if (resource === 'containers') return reply(containers);
-      if (resource === 'settings' && itemId === 'source-images') return reply(imagePolicy);
-      if (resource === 'sources' && itemId === 'catalog') return reply(catalogRows.map(entryOf));
-      if (resource === 'sources' && itemId === 'overview')
+    if (path[0] !== DemoSegment.Api) return missing();
+    if (method === DemoHttpMethod.Get) {
+      if (resource === DemoResource.Tenants) return reply(tenants);
+      if (resource === DemoResource.Containers) return reply(containers);
+      if (resource === DemoResource.Settings && itemId === DemoItem.SourceImages) return reply(imagePolicy);
+      if (resource === DemoResource.Sources && itemId === DemoItem.Catalog) return reply(catalogRows.map(entryOf));
+      if (resource === DemoResource.Sources && itemId === DemoItem.Overview)
         return reply(inContainer ? sources.filter((source) => source.turnedOn).map(overviewOf) : []);
-      if (resource === 'sources' && itemId === 'groups') return reply(inContainer ? groups : []);
-      if (resource === 'sources' && itemId && path[3] === 'posts')
-        return reply(sourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? 200)));
-      if (resource === 'sources' && itemId && path[3] === 'processed' && path[4]) {
+      if (resource === DemoResource.Sources && itemId === DemoItem.Groups) return reply(inContainer ? groups : []);
+      if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Posts)
+        return reply(sourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultSourcePostsLimit)));
+      if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Processed && path[4]) {
         const details = demoProcessedPost(sourcePosts(itemId), path[4]);
         return details ? reply(details) : missing();
       }
-      if (resource === 'sources' && itemId && path[3] === 'runs') return sourceRuns(itemId, url.searchParams);
-      if (resource === 'sources' && itemId && path[3] === 'summary') {
+      if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Runs)
+        return sourceRuns(itemId, url.searchParams);
+      if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Summary) {
         const source = sources.find((row) => row.id === itemId);
         return source ? reply(summaryOf(source)) : missing();
       }
-      if (resource === 'entities') {
+      if (resource === DemoResource.Entities) {
         if (!inContainer) return missing();
         const data = entitiesOf();
-        if (itemId === 'calendar') return reply(data.calendar(url.searchParams));
-        if (itemId === 'events')
+        if (itemId === DemoItem.Calendar) return reply(data.calendar(url.searchParams));
+        if (itemId === DemoItem.Events)
           return reply({ data: [], next: url.searchParams.get('cursor') ?? '0', hasMore: false });
-        if (itemId && path[3] === 'posts') {
+        if (itemId && path[3] === DemoSegment.Posts) {
           const page = data.posts(itemId, url.searchParams);
           return page ? reply(page) : missing();
         }
@@ -1387,17 +1473,17 @@ export function createDemoScfdClient(): ScfdClient {
         }
         return reply(data.search(url.searchParams).map((entity) => ({ ...entity, containerId })));
       }
-      if (resource === 'sources' && itemId && path[3] === 'capabilities') {
+      if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Capabilities) {
         const demo = demoOf(itemId);
         return demo
           ? reply({
               sourceId: itemId,
-              adapterKey: `demo-${demo.group.toLowerCase().replace(/\W+/g, '-')}`,
+              adapterKey: `demo-${demo.group.toLowerCase().replace(NonWordRuns, '-')}`,
               supportsPathScope: true,
               workKinds: ['capture', 'postPreviewCapture', 'refresh', 'check'],
               configuration: {
                 displayName: demo.group,
-                readiness: 'ready',
+                readiness: SourceReadiness.Ready,
                 message: 'This in-memory demo never executes a real collection.',
                 postView: { showPhotos: true, showSourceText: demo.group === 'Afisha' },
                 scopeSchema: {
@@ -1412,8 +1498,8 @@ export function createDemoScfdClient(): ScfdClient {
             })
           : missing();
       }
-      if (resource === 'sources') return reply(inContainer ? sources : []);
-      if (resource === 'pipelines' && itemId && path[3] === 'stages') {
+      if (resource === DemoResource.Sources) return reply(inContainer ? sources : []);
+      if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Stages) {
         const pipeline = pipelines.find((row) => row.id === itemId);
         if (!pipeline) return missing();
         return reply(
@@ -1426,7 +1512,7 @@ export function createDemoScfdClient(): ScfdClient {
             };
             return {
               kind,
-              available: pipeline.state === 'active',
+              available: pipeline.state === PipelineState.Active,
               schedule,
               options:
                 schedule?.stage ??
@@ -1436,14 +1522,14 @@ export function createDemoScfdClient(): ScfdClient {
                   postContentProcessing: { batchSize: 20 },
                 }[kind],
               operationKeys: operations[kind],
-              ...(kind === 'postFollowUpCapture' ? backlogOf(pipeline.id) : {}),
-              ...(kind === 'postContentProcessing'
+              ...(kind === WorkKind.PostFollowUpCapture ? backlogOf(pipeline.id) : {}),
+              ...(kind === WorkKind.PostContentProcessing
                 ? {
                     processorKeys: ['saved-reading@1', 'rental-terms@1'],
                     processorLabels: { 'saved-reading@1': 'Saved reading', 'rental-terms@1': 'Rental terms' },
                   }
                 : {}),
-              ...(kind === 'postPreviewCapture' && pipeline.scope.url
+              ...(kind === WorkKind.PostPreviewCapture && pipeline.scope.url
                 ? { catalog: { label: 'Source catalog', url: pipeline.scope.url } }
                 : {}),
               runs: runs.filter((run) => run.pipelineId === itemId && run.kind === kind),
@@ -1451,20 +1537,21 @@ export function createDemoScfdClient(): ScfdClient {
           }),
         );
       }
-      if (resource === 'pipelines' && itemId && path[3] === 'discoveries')
+      if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Discoveries)
         return pipelines.some((pipeline) => pipeline.id === itemId) ? reply([]) : missing();
-      if (resource === 'pipelines') return reply(inContainer ? pipelines : []);
-      if (resource === 'posts' && itemId && path[3] === 'revisions') return reply(revisions.get(itemId) ?? []);
-      if (resource === 'posts' && itemId) {
+      if (resource === DemoResource.Pipelines) return reply(inContainer ? pipelines : []);
+      if (resource === DemoResource.Posts && itemId && path[3] === DemoSegment.Revisions)
+        return reply(revisions.get(itemId) ?? []);
+      if (resource === DemoResource.Posts && itemId) {
         const row = posts.find((item) => item.post.id === itemId);
         return row ? reply(row.post) : missing();
       }
-      if (resource === 'posts') return reply(inContainer ? posts.map((row) => row.post) : []);
-      if (resource === 'hosts') return reply([]);
-      if (resource === 'runs') {
+      if (resource === DemoResource.Posts) return reply(inContainer ? posts.map((row) => row.post) : []);
+      if (resource === DemoResource.Hosts) return reply([]);
+      if (resource === DemoResource.Runs) {
         if (itemId) {
           const row = runs.find((run) => run.id === itemId);
-          return row ? reply(path[3] === 'audit' ? [] : row) : missing();
+          return row ? reply(path[3] === DemoSegment.Audit ? [] : row) : missing();
         }
         const visible = runs.filter((row) => row.pipelineId === url.searchParams.get('pipelineId'));
         for (const row of visible) {
@@ -1478,13 +1565,13 @@ export function createDemoScfdClient(): ScfdClient {
               : { status: 'completed', finishedAtUtc: now(), captured: 0, discovered: 12, unchanged: 12, pages: 2 },
           );
         }
-        const limit = Number(url.searchParams.get('limit') ?? 50);
+        const limit = Number(url.searchParams.get('limit') ?? DefaultEventsLimit);
         const before = url.searchParams.get('before');
         visible.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
         const cursor = before ? visible.findIndex((run) => run.id === before) : -1;
         return reply(visible.slice(cursor + 1, cursor + 1 + limit));
       }
-      if (resource === 'subscriptions' && itemId && path[3] === 'events') {
+      if (resource === DemoResource.Subscriptions && itemId && path[3] === DemoSegment.Events) {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();
         const cursor = Number(url.searchParams.get('cursor') ?? 0);
         return reply({
@@ -1493,13 +1580,25 @@ export function createDemoScfdClient(): ScfdClient {
           hasMore: false,
         });
       }
-      if (resource === 'subscriptions') return reply(subscriptions);
+      if (resource === DemoResource.Subscriptions) return reply(subscriptions);
     }
-    if (method === 'POST' && resource === 'sources' && itemId && path[3] === 'posts' && path[4] === 'query')
+    if (
+      method === DemoHttpMethod.Post &&
+      resource === DemoResource.Sources &&
+      itemId &&
+      path[3] === DemoSegment.Posts &&
+      path[4] === DemoSegment.Query
+    )
       return demoOf(itemId) ? reply(queryPosts(itemId, body)) : missing();
-    if (method === 'POST' && resource === 'sources' && itemId && path[3] === 'processed' && path[4] === 'query')
+    if (
+      method === DemoHttpMethod.Post &&
+      resource === DemoResource.Sources &&
+      itemId &&
+      path[3] === DemoSegment.Processed &&
+      path[4] === DemoSegment.Query
+    )
       return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
-    if (method === 'POST' && resource === 'sources' && itemId === 'groups') {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Sources && itemId === DemoItem.Groups) {
       const name = String(body.name ?? '').trim();
       const existing = groups.find((group) => group.name.toLowerCase() === name.toLowerCase());
       if (existing) return reply(existing);
@@ -1512,24 +1611,29 @@ export function createDemoScfdClient(): ScfdClient {
       groups.push(row);
       return reply(row);
     }
-    if (method === 'PUT' && resource === 'settings' && itemId === 'source-images') {
+    if (method === DemoHttpMethod.Put && resource === DemoResource.Settings && itemId === DemoItem.SourceImages) {
       const asked = Array.isArray(body.postPresets) ? (body.postPresets as unknown[]) : [];
       imagePolicy = { ...imagePolicy, postPresets: imagePresets.filter((preset) => asked.includes(preset)) };
       return reply(imagePolicy);
     }
-    if (method === 'PUT' && resource === 'sources' && itemId === 'catalog' && path[3]) {
+    if (method === DemoHttpMethod.Put && resource === DemoResource.Sources && itemId === DemoItem.Catalog && path[3]) {
       const key = decodeURIComponent(path[3]);
       const row = catalogRows.find((entry) => entry.key === key);
       return row ? reply(entryOf(switchCatalogEntry(row, body.turnedOn === true))) : missing();
     }
-    if (method === 'PUT' && resource === 'sources' && itemId && path[3] === 'reading') {
+    if (
+      method === DemoHttpMethod.Put &&
+      resource === DemoResource.Sources &&
+      itemId &&
+      path[3] === DemoSegment.Reading
+    ) {
       const host = health.get(itemId);
       if (!host) return missing();
       const next = { ...host, minDelayMs: Number(body.minDelayMs) };
       health.set(itemId, next);
       return reply(next);
     }
-    if (method === 'PUT' && resource === 'sources' && itemId) {
+    if (method === DemoHttpMethod.Put && resource === DemoResource.Sources && itemId) {
       const index = sources.findIndex((row) => row.id === itemId);
       if (index < 0) return missing();
       const current = { ...sources[index]! } as { -readonly [K in keyof SourceModel]: SourceModel[K] };
@@ -1543,17 +1647,17 @@ export function createDemoScfdClient(): ScfdClient {
       sources[index] = current;
       return reply(current);
     }
-    if (method === 'POST' && resource === 'tenants') {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Tenants) {
       const row = { id: id(), slug: String(body.slug), name: String(body.name), state: 'active', createdAtUtc: now() };
       tenants.push(row);
       return reply(row);
     }
-    if (method === 'POST' && resource === 'containers') {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Containers) {
       const row = { id: id(), kind: String(body.kind), externalRef: 'New demo workspace', createdAtUtc: now() };
       containers.push(row);
       return reply(row);
     }
-    if (method === 'POST' && resource === 'pipelines' && !itemId) {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Pipelines && !itemId) {
       const row: PipelineModel = {
         id: id(),
         containerId,
@@ -1575,10 +1679,10 @@ export function createDemoScfdClient(): ScfdClient {
       pipelines.push(row);
       return reply(row);
     }
-    if (resource === 'pipelines' && itemId) {
+    if (resource === DemoResource.Pipelines && itemId) {
       const index = pipelines.findIndex((row) => row.id === itemId);
       if (index < 0) return missing();
-      if (method === 'PUT' && path[3] === 'stages') {
+      if (method === DemoHttpMethod.Put && path[3] === DemoSegment.Stages) {
         const current = pipelines[index]!;
         const schedule = body as Omit<ScheduleModel, 'id'>;
         const prior = current.schedules.find((row) => row.kind === schedule.kind);
@@ -1596,7 +1700,7 @@ export function createDemoScfdClient(): ScfdClient {
         };
         return reply(true);
       }
-      if (method === 'PUT') {
+      if (method === DemoHttpMethod.Put) {
         const limits = body.limits as { maxPages?: number } | undefined;
         pipelines[index] = {
           ...pipelines[index]!,
@@ -1610,7 +1714,7 @@ export function createDemoScfdClient(): ScfdClient {
         };
         return reply(pipelines[index]);
       }
-      if (method === 'POST' && path[3] === 'pause') {
+      if (method === DemoHttpMethod.Post && path[3] === DemoSegment.Pause) {
         const current = { ...pipelines[index]! };
         delete current.pauseReason;
         pipelines[index] = body.paused
@@ -1619,12 +1723,13 @@ export function createDemoScfdClient(): ScfdClient {
         return reply(pipelines[index]);
       }
     }
-    if (method === 'POST' && resource === 'runs' && !itemId) {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && !itemId) {
       const pipeline = pipelines.find((row) => row.id === body.pipelineId);
       if (!pipeline) return missing();
-      if (sources.find((row) => row.id === pipeline.sourceId)?.state !== 'active')
+      if (sources.find((row) => row.id === pipeline.sourceId)?.state !== SourceState.Active)
         return Response.json({ title: 'Enable this source first' }, { status: 409 });
-      if (pipeline.state !== 'active') return Response.json({ title: 'Turn this section on first' }, { status: 409 });
+      if (pipeline.state !== PipelineState.Active)
+        return Response.json({ title: 'Turn this section on first' }, { status: 409 });
       if (pipeline.schedules.some((row) => row.kind === body.kind && row.stage?.disabled))
         return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
       const row: RunModel = {
@@ -1646,13 +1751,13 @@ export function createDemoScfdClient(): ScfdClient {
       runs.unshift(row);
       return reply(row);
     }
-    if (method === 'POST' && resource === 'runs' && itemId && path[3] === 'cancel') {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && itemId && path[3] === DemoSegment.Cancel) {
       const row = runs.find((item) => item.id === itemId);
       if (!row) return missing();
       Object.assign(row, { status: 'cancelled', finishedAtUtc: now() });
       return reply(row);
     }
-    if (method === 'POST' && resource === 'subscriptions') {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.Subscriptions) {
       const row = { ...body, id: id(), mode: 'pull', state: 'active', context: {}, createdAtUtc: now() };
       subscriptions.push(row);
       return reply(row);

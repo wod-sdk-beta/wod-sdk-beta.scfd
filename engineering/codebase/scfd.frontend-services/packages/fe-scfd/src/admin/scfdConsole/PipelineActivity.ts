@@ -1,6 +1,5 @@
-import type { RunModel, WorkKind } from '../../contracts';
-import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
-import type { PillTone } from './SourceWords';
+import { type RunModel, PipelineStageKind, RunStatus, WorkKind } from '../../contracts';
+import { PillTone } from './SourceWords';
 import { distinctReasonWords, plural } from './SourceWords';
 
 export const WorkLabels: Record<WorkKind, string> = {
@@ -43,27 +42,27 @@ export function inStageOrder<T extends { readonly kind: PipelineStageKind }>(sta
  * A kind without initials keeps its lowercase words either way; a legacy full collection is `collection`.
  */
 export function runKindWords(kind: WorkKind, compact = false) {
-  if (kind === 'capture') return 'collection';
+  if (kind === WorkKind.Capture) return 'collection';
   return (compact ? WorkInitials[kind] : undefined) ?? WorkLabels[kind].toLowerCase();
 }
 
 export const RunTones = {
-  queued: 'info',
-  running: 'info',
-  completed: 'success',
-  partial: 'warning',
-  failed: 'danger',
-  cancelled: 'neutral',
-  interrupted: 'warning',
-  paused: 'warning',
+  queued: PillTone.Info,
+  running: PillTone.Info,
+  completed: PillTone.Success,
+  partial: PillTone.Warning,
+  failed: PillTone.Danger,
+  cancelled: PillTone.Neutral,
+  interrupted: PillTone.Warning,
+  paused: PillTone.Warning,
 } as const satisfies Record<RunModel['status'], PillTone>;
 
 /** Prefer work already started over a newer run waiting in the queue. */
 export function activeRun(runs: readonly RunModel[]) {
   return (
-    runs.find((run) => run.status === 'running') ??
-    runs.find((run) => run.status === 'paused') ??
-    runs.find((run) => run.status === 'queued')
+    runs.find((run) => run.status === RunStatus.Running) ??
+    runs.find((run) => run.status === RunStatus.Paused) ??
+    runs.find((run) => run.status === RunStatus.Queued)
   );
 }
 
@@ -91,11 +90,11 @@ function captureCounts(run: RunModel) {
  */
 export function runCountParts(run: RunModel, withReason = false): RunCountPart[] {
   const counts =
-    run.kind === 'postPreviewCapture'
+    run.kind === PipelineStageKind.PostPreviewCapture
       ? [plural(run.pages, 'page'), `${run.discovered} found`]
-      : run.kind === 'postContentProcessing'
+      : run.kind === PipelineStageKind.PostContentProcessing
         ? [`${run.captured} processed`, `${run.unchanged} unchanged`]
-        : run.kind === 'capture'
+        : run.kind === WorkKind.Capture
           ? captureCounts(run)
           : [`${run.captured} captured`, `${run.unchanged} unchanged`];
   const parts: RunCountPart[] = counts.map((text) => ({ text }));

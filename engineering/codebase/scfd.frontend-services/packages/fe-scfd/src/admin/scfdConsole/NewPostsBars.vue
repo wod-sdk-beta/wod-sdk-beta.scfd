@@ -2,6 +2,18 @@
 import { computed, ref } from 'vue';
 import { trendDayOf } from './SourceWords';
 
+/** The `direction` the browser reports for a right-to-left strip. @internal */
+const RightToLeft = 'rtl';
+
+/** The strip height when none is given (px). @internal */
+const DefaultHeight = 28;
+
+/** The bar width when none is given (px). @internal */
+const DefaultBarWidth = 5;
+
+/** The reach that already fills a coarse-pointer hit area (px). @internal */
+const CoarseReach = 8;
+
 /**
  * Daily post counts as one strip that reads by position, with an immediate date and value readout: the pointer, a tap
  * or the arrow keys pick the day. One target, not one per bar — 14 bars cannot each be 44px wide on a phone — so it is
@@ -19,7 +31,7 @@ const props = withDefaults(
     /** Reserves a line above the bars for the readout in a full chart. */
     showReadout?: boolean;
   }>(),
-  { height: 28, barWidth: 5, fill: false, max: undefined, showReadout: false },
+  { height: DefaultHeight, barWidth: DefaultBarWidth, fill: false, max: undefined, showReadout: false },
 );
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const top = computed(() => Math.max(1, props.max ?? 0, ...props.values));
@@ -37,7 +49,7 @@ const TouchTarget = 44;
 const hitArea = computed(() => {
   const reach = Math.max(0, Math.ceil((TouchTarget - props.height) / 2));
   const base = "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:content-['']";
-  if (reach === 8) return { class: `${base} pointer-coarse:after:-inset-y-2`, style: undefined };
+  if (reach === CoarseReach) return { class: `${base} pointer-coarse:after:-inset-y-2`, style: undefined };
   return { class: `${base} pointer-coarse:after:inset-y-(--posts-hit)`, style: { '--posts-hit': `-${reach}px` } };
 });
 /** The day under the pointer, and the day a tap or the keys picked while the strip has focus. */
@@ -54,7 +66,7 @@ function dayAt(event: PointerEvent) {
   const box = strip.getBoundingClientRect();
   if (!box.width) return last.value;
   const across = (event.clientX - box.left) / box.width;
-  const ratio = getComputedStyle(strip).direction === 'rtl' ? 1 - across : across;
+  const ratio = getComputedStyle(strip).direction === RightToLeft ? 1 - across : across;
   return Math.min(last.value, Math.max(0, Math.floor(ratio * props.values.length)));
 }
 function look(event: PointerEvent) {

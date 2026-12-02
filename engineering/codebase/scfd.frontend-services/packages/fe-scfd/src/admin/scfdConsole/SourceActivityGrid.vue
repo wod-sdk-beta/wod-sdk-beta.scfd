@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card, HeatmapCalendarGridFills } from '@wow-two-beta/fe/presentation/display';
 import type { SourceSummaryModel } from '../../contracts';
 import CalendarHeatmap from './CalendarHeatmap.vue';
@@ -14,6 +14,11 @@ import {
   type ActivityDate,
 } from './SourceActivityCells';
 import { OverviewWords, utcDayOf } from './SourceWords';
+import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+import { ActivityFigureKey } from './ActivityFigureKey';
+import { ActivityState } from './ActivityState';
 
 /**
  * A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`, the SDK
@@ -28,7 +33,7 @@ defineOptions({ name: 'SourceActivityGrid' });
 const props = defineProps<{
   sourceId: string;
   summary?: SourceSummaryModel;
-  state: 'loading' | 'ready' | 'failed' | 'unavailable';
+  state: ActivityState;
   now: Date;
 }>();
 const emit = defineEmits<{ retry: [] }>();
@@ -52,13 +57,19 @@ const failedFill = HeatmapCalendarGridFills.danger[2];
 
 /** Opens the Runs tab on the chosen day. */
 function open(date: ActivityDate | null) {
-  if (date) session.navigation.value?.go({ kind: 'source', id: props.sourceId, tab: 'runs', day: date.toString() });
+  if (date)
+    session.navigation.value?.go({
+      kind: PlaceKind.Source,
+      id: props.sourceId,
+      tab: SourceTab.Runs,
+      day: date.toString(),
+    });
 }
 </script>
 
 <template>
   <section class="min-w-0" aria-label="Activity per day" v-bind="{ 'data-overview-panel': 'activity' }">
-    <Card padding="xl" class="flex min-w-0 flex-col gap-3">
+    <Card :padding="Padding.Xl" class="flex min-w-0 flex-col gap-3">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 class="text-lg font-semibold">{{ OverviewWords.Activity }}</h2>
         <p v-if="props.summary" class="text-sm text-muted-foreground" v-bind="{ 'data-activity-totals': '' }">
@@ -85,7 +96,7 @@ function open(date: ActivityDate | null) {
                   v-for="figure in cell.figures"
                   :key="figure.key"
                   class="col-span-2 grid grid-cols-subgrid"
-                  :class="figure.key === 'failed' && 'text-destructive'"
+                  :class="figure.key === ActivityFigureKey.Failed && 'text-destructive'"
                   v-bind="{ 'data-activity-figure': figure.key }"
                 >
                   <!-- The space keeps the line's text `3 post preview capture`; a grid draws no item for white space alone. -->
@@ -94,7 +105,14 @@ function open(date: ActivityDate | null) {
                   <span>{{ figure.word }}</span>
                 </li>
               </ul>
-              <Button v-if="isTouch" size="sm" variant="outline" is-full-width class="mt-1" @click="open(day)">
+              <Button
+                v-if="isTouch"
+                :size="Size.Sm"
+                :variant="ButtonVariant.Outline"
+                is-full-width
+                class="mt-1"
+                @click="open(day)"
+              >
                 {{ ActivityCardWords.Open }}
               </Button>
             </div>
@@ -129,11 +147,11 @@ function open(date: ActivityDate | null) {
           </span>
         </div>
       </div>
-      <p v-else-if="props.state === 'loading'" class="text-sm text-muted-foreground" role="status">
+      <p v-else-if="props.state === ActivityState.Loading" class="text-sm text-muted-foreground" role="status">
         {{ OverviewWords.LoadingActivity }}
       </p>
       <p
-        v-else-if="props.state === 'unavailable'"
+        v-else-if="props.state === ActivityState.Unavailable"
         class="text-sm text-muted-foreground"
         role="status"
         v-bind="{ 'data-activity-unavailable': '' }"
@@ -147,7 +165,9 @@ function open(date: ActivityDate | null) {
         v-bind="{ 'data-activity-failed': '' }"
       >
         <p>{{ OverviewWords.ActivityFailed }}</p>
-        <Button variant="outline" size="sm" @click="emit('retry')">{{ OverviewWords.Retry }}</Button>
+        <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="emit('retry')">
+          {{ OverviewWords.Retry }}
+        </Button>
       </div>
     </Card>
   </section>

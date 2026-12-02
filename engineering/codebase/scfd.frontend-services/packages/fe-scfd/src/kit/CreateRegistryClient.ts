@@ -13,6 +13,9 @@ import {
   type SourceModel,
 } from '../contracts';
 
+/** The slashes at the end of a base url. @internal */
+const TrailingSlashes = /\/+$/;
+
 /** Configures where the registry is reached and with which key. */
 export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 'onUnauthorized' | 'antiforgery'> {
   /** The origin serving the API: empty for the consumer's own backend (Form 1), the service's URL otherwise. */
@@ -64,7 +67,7 @@ export function hasPipelineShape(item: Record<string, unknown>): boolean {
 /** Creates a client for the registry at `baseUrl` (same origin by default). */
 export function createRegistryClient(options: RegistryClientOptions = {}): RegistryClient {
   const client = createApiClient({
-    baseUrl: options.baseUrl?.replace(/\/+$/, '') ?? '',
+    baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
     ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
     ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
     ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),

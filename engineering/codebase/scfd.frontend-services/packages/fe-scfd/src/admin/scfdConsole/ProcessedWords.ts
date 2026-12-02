@@ -1,17 +1,44 @@
 import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
-import type {
-  ProcessedAnswerModel,
-  ProcessedEventSummary,
-  ProcessedEvidenceModel,
-  ProcessedExtractionModel,
-  ProcessedFlagModel,
-  ProcessedOccurrenceModel,
-  ProcessedPriceModel,
-  ProcessedTagsModel,
+import {
+  type ProcessedAnswerModel,
+  type ProcessedEventSummary,
+  type ProcessedEvidenceModel,
+  type ProcessedExtractionModel,
+  type ProcessedFlagModel,
+  type ProcessedOccurrenceModel,
+  type ProcessedPriceModel,
+  type ProcessedTagsModel,
+  AccessKind,
+  Certainty,
+  ExtractionStatus,
+  ExtractionUseCase,
+  OfferType,
+  ProcessedEntityType,
 } from '../../contracts';
 import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
 import { languageName } from './SourceSections';
-import { agoOf, eventDatesOf, type PillTone } from './SourceWords';
+import { agoOf, eventDatesOf, PillTone } from './SourceWords';
+import { MillisecondsPerSecond } from './TimeUnits';
+import { LineKey } from './LineKey';
+import { ExtractionFieldKey } from './ExtractionFieldKey';
+
+/** The id of the stored rule that a section implies. @internal */
+const SectionImpliedRule = 'section-implied@1';
+
+/** The vendor prefix of a Claude model name. @internal */
+const ClaudePrefix = /^claude-/;
+
+/** A decimal part that is only zero. @internal */
+const TrailingZeroDecimal = /\.0$/;
+
+/** A cost below this is shown with four decimals (dollars). @internal */
+const TinyCostDollars = 0.01;
+
+/** The step a count is abbreviated by. @internal */
+const Thousand = 1000;
+
+/** Below this many thousands a count keeps one decimal. @internal */
+const RoundedThousandsLimit = 10;
 
 /** A brand's name as people write it: `Claude` for a Claude model, else the provider key as given. */
 export function providerName(provider?: string, model?: string) {
@@ -26,7 +53,7 @@ export function modelLabel(model?: string) {
 
 /** What names an answer's mark: the model label led by the brand unless it already starts with it (`OpenAI GPT-5 mini`). */
 export function markLabel(provider?: string, model?: string, rule?: string) {
-  if (rule) return rule === 'section-implied@1' ? 'Section rule' : 'Rule-based';
+  if (rule) return rule === SectionImpliedRule ? 'Section rule' : 'Rule-based';
   const brand = providerName(provider, model);
   const label = modelLabel(model);
   if (!label) return brand;
@@ -35,7 +62,7 @@ export function markLabel(provider?: string, model?: string, rule?: string) {
 
 /** A model id without the family prefix a tooltip has no room for: `claude-haiku-5-5` reads `haiku-5-5`. */
 export function shortModel(model?: string) {
-  return model?.replace(/^claude-/, '');
+  return model?.replace(ClaudePrefix, '');
 }
 
 /** A micro-USD cost in dollars, as short as its size allows: `$0.0003`, `$0.012`, `$1.25`. */
@@ -43,7 +70,7 @@ export function costText(costMicroUsd?: number) {
   if (costMicroUsd === undefined || costMicroUsd === null) return undefined;
   const dollars = costMicroUsd / 1_000_000;
   if (dollars === 0) return '$0';
-  if (dollars < 0.01) return `$${dollars.toFixed(4)}`;
+  if (dollars < TinyCostDollars) return `$${dollars.toFixed(4)}`;
   if (dollars < 1) return `$${dollars.toFixed(3)}`;
   return `$${dollars.toFixed(2)}`;
 }
@@ -51,14 +78,16 @@ export function costText(costMicroUsd?: number) {
 /** A latency as `850ms` under a second, else `1.8s`. */
 export function latencyText(latencyMs?: number) {
   if (latencyMs === undefined || latencyMs === null) return undefined;
-  return latencyMs < 1000 ? `${Math.round(latencyMs)}ms` : `${(latencyMs / 1000).toFixed(1)}s`;
+  return latencyMs < MillisecondsPerSecond
+    ? `${Math.round(latencyMs)}ms`
+    : `${(latencyMs / MillisecondsPerSecond).toFixed(1)}s`;
 }
 
 /** A token count as short as its size allows: `186`, `1.4k`, `12k`. */
 export function tokenCount(count: number) {
-  if (count < 1000) return String(count);
-  const thousands = count / 1000;
-  return `${thousands < 10 ? thousands.toFixed(1).replace(/\.0$/, '') : Math.round(thousands)}k`;
+  if (count < Thousand) return String(count);
+  const thousands = count / Thousand;
+  return `${thousands < RoundedThousandsLimit ? thousands.toFixed(1).replace(TrailingZeroDecimal, '') : Math.round(thousands)}k`;
 }
 
 /** An answer's tokens, input and output together: `1.4k tok`; nothing when the inference log recorded none. */
@@ -108,7 +137,9 @@ export function answeredAt(tags: ProcessedTagsModel, extraction?: ProcessedExtra
 export function provenanceLines(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel, now = new Date()) {
   const lines = [`tags ${answerLine(tags.answer)}`];
   if (extraction)
-    lines.push(`${extraction.useCase === 'extract-listing' ? 'listing' : 'event'} ${answerLine(extraction.answer)}`);
+    lines.push(
+      `${entityTypeWords(extraction.useCase === ExtractionUseCase.ExtractListing ? ProcessedEntityType.Listing : ProcessedEntityType.Event)} ${answerLine(extraction.answer)}`,
+    );
   const answered = answeredAt(tags, extraction);
   if (answered) lines.push(`answered ${agoOf(answered, now)}`);
   return lines;
@@ -121,10 +152,17 @@ export function cardAnswer(tags: ProcessedTagsModel, extraction?: ProcessedExtra
   return extracted?.provider || extracted?.model ? extracted : tags.answer;
 }
 
+/** The words of each entity type a tags answer names. @internal */
+const EntityTypeWords: Record<string, string> = {
+  [ProcessedEntityType.Event]: 'event',
+  [ProcessedEntityType.Listing]: 'listing',
+  [ProcessedEntityType.None]: 'other post',
+  [ProcessedEntityType.Unsure]: 'unsure',
+};
+
 /** The words of a tags answer's entity type. */
-export function entityTypeWords(type?: string) {
-  const words: Record<string, string> = { event: 'event', listing: 'listing', none: 'other post', unsure: 'unsure' };
-  return type ? (words[type] ?? type) : 'no type';
+export function entityTypeWords(type?: ProcessedEntityType) {
+  return type ? (EntityTypeWords[type] ?? type) : 'no type';
 }
 
 /** The fields the model or the checks were unsure of, each once: tags first, then extraction. */
@@ -169,24 +207,30 @@ export function placeText(...parts: (string | undefined)[]) {
   return parts.filter((part) => part && part.trim()).join(', ') || undefined;
 }
 
+/** One line of an extraction summary: its key and its text. */
+export interface EventLine {
+  readonly key: LineKey;
+  readonly text: string;
+}
+
 /** The lines an event's summary shows: name and edition, dates, place, then format, access and prices. */
-export function eventLines(event: ProcessedEventSummary, now = new Date()) {
+export function eventLines(event: ProcessedEventSummary, now = new Date()): EventLine[] {
   const name = [event.name, event.editionLabel].filter(Boolean).join(' · ');
   const dates = event.occurrences.map((occurrence) => occurrenceText(occurrence, now)).filter(Boolean);
   const terms = [
     event.format,
-    event.access && event.access !== 'unknown' ? event.access : undefined,
+    event.access && event.access !== AccessKind.Unknown ? event.access : undefined,
     ...event.prices.map((price) => [priceText(price), price.label].filter(Boolean).join(' ')),
   ].filter(Boolean);
   const languages = event.languages?.map(languageName).join(', ');
   return [
-    ...(name ? [{ key: 'name', text: name }] : []),
-    ...(dates.length ? [{ key: 'dates', text: dates.join('; ') }] : []),
+    ...(name ? [{ key: LineKey.Name, text: name }] : []),
+    ...(dates.length ? [{ key: LineKey.Dates, text: dates.join('; ') }] : []),
     ...(placeText(event.venue, event.city, event.country)
-      ? [{ key: 'place', text: placeText(event.venue, event.city, event.country)! }]
+      ? [{ key: LineKey.Place, text: placeText(event.venue, event.city, event.country)! }]
       : []),
-    ...(terms.length ? [{ key: 'terms', text: terms.join(' · ') }] : []),
-    ...(languages ? [{ key: 'languages', text: `Event language · ${languages}` }] : []),
+    ...(terms.length ? [{ key: LineKey.Terms, text: terms.join(' · ') }] : []),
+    ...(languages ? [{ key: LineKey.Languages, text: `Event language · ${languages}` }] : []),
   ];
 }
 
@@ -196,6 +240,14 @@ export const PassWords: Record<string, string> = {
   'extract-event': 'Event extraction',
   'extract-listing': 'Listing extraction',
 };
+
+/** The words of each rental term an answer's evidence carries. @internal */
+const RentalTermLabels = {
+  deposit: 'Deposit',
+  minimumStay: 'Minimum stay',
+  advanceRent: 'Advance rent',
+  utilities: 'Utilities',
+} as const;
 
 /** One labelled row of the extraction section: a field's value, how sure the answer is, its quotes and its unsure flags. */
 export interface ExtractionRow {
@@ -237,53 +289,59 @@ export function extractionRows(
   };
   const numbered = (label: string, index: number, count: number) => (count > 1 ? `${label} ${index + 1}` : label);
 
-  const event = extraction.status === 'done' ? extraction.event : undefined;
+  const event = extraction.status === ExtractionStatus.Done ? extraction.event : undefined;
   if (event) {
-    add('name', 'Name', [event.name, event.editionLabel].filter(Boolean).join(' · '));
+    add(ExtractionFieldKey.Name, 'Name', [event.name, event.editionLabel].filter(Boolean).join(' · '));
     if (event.originalName && event.originalName !== event.name)
-      add('name.original', 'Original name', event.originalName);
+      add(ExtractionFieldKey.OriginalName, 'Original name', event.originalName);
     event.occurrences.forEach((occurrence, index) =>
       add(
-        `occurrences[${index}]`,
+        `${ExtractionFieldKey.Occurrences}[${index}]`,
         numbered('Dates', index, event.occurrences.length),
         eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts,
         occurrence.certainty,
       ),
     );
-    add('place', 'Place', placeText(event.venue, event.city, event.country));
-    add('format', 'Format', event.format);
-    add('access', 'Access', event.access);
+    add(ExtractionFieldKey.Place, 'Place', placeText(event.venue, event.city, event.country));
+    add(ExtractionFieldKey.Format, 'Format', event.format);
+    add(ExtractionFieldKey.Access, 'Access', event.access);
     event.prices.forEach((price, index) =>
       add(
-        `prices[${index}]`,
+        `${ExtractionFieldKey.Prices}[${index}]`,
         numbered('Price', index, event.prices.length),
         [priceText(price), price.label].filter(Boolean).join(' '),
       ),
     );
-    add('registration.opens', 'Registration opens', quoted.get('registration.opens')?.value);
-    add('registration.deadline', 'Registration deadline', quoted.get('registration.deadline')?.value);
-    add('status', 'Status', event.status);
-    add('languages', 'Event language', event.languages?.map(languageName).join(', '));
+    add(
+      ExtractionFieldKey.RegistrationOpens,
+      'Registration opens',
+      quoted.get(ExtractionFieldKey.RegistrationOpens)?.value,
+    );
+    add(
+      ExtractionFieldKey.RegistrationDeadline,
+      'Registration deadline',
+      quoted.get(ExtractionFieldKey.RegistrationDeadline)?.value,
+    );
+    add(ExtractionFieldKey.Status, 'Status', event.status);
+    add(ExtractionFieldKey.Languages, 'Event language', event.languages?.map(languageName).join(', '));
   }
-  const listing = extraction.status === 'done' ? extraction.listing : undefined;
+  const listing = extraction.status === ExtractionStatus.Done ? extraction.listing : undefined;
   if (listing) {
-    add('offerType', 'Offer', listing.offerType);
-    add('propertyKind', 'Property', wordOf(listing.propertyKind));
-    add('space.use', 'Advertised use', spaceUseOf(listing.space?.use));
-    add('space.commercialKind', 'Commercial type', commercialKindOf(listing.space?.commercialKind));
-    add('space.level', 'Level', wordOf(listing.space?.level));
-    add('price', 'Price', priceText(listing.price, listing.offerType === 'rent'));
-    if (listing.rooms !== undefined && listing.rooms !== null) add('item.rooms', 'Rooms', String(listing.rooms));
-    if (listing.areaM2 !== undefined && listing.areaM2 !== null) add('item.areaM2', 'Area', `${listing.areaM2} m²`);
-    add('location', 'Location', placeText(listing.district, listing.city));
-    for (const [term, label] of Object.entries({
-      deposit: 'Deposit',
-      minimumStay: 'Minimum stay',
-      advanceRent: 'Advance rent',
-      utilities: 'Utilities',
-    })) {
-      const entry = quoted.get(`rentalTerms.${term}`);
-      add(`rentalTerms.${term}`, label, entry?.value ?? entry?.certainty);
+    add(ExtractionFieldKey.OfferType, 'Offer', listing.offerType);
+    add(ExtractionFieldKey.PropertyKind, 'Property', wordOf(listing.propertyKind));
+    add(ExtractionFieldKey.SpaceUse, 'Advertised use', spaceUseOf(listing.space?.use));
+    add(ExtractionFieldKey.SpaceCommercialKind, 'Commercial type', commercialKindOf(listing.space?.commercialKind));
+    add(ExtractionFieldKey.SpaceLevel, 'Level', wordOf(listing.space?.level));
+    add(ExtractionFieldKey.Price, 'Price', priceText(listing.price, listing.offerType === OfferType.Rent));
+    if (listing.rooms !== undefined && listing.rooms !== null)
+      add(ExtractionFieldKey.Rooms, 'Rooms', String(listing.rooms));
+    if (listing.areaM2 !== undefined && listing.areaM2 !== null)
+      add(ExtractionFieldKey.AreaM2, 'Area', `${listing.areaM2} m²`);
+    add(ExtractionFieldKey.Location, 'Location', placeText(listing.district, listing.city));
+    for (const [term, label] of Object.entries(RentalTermLabels)) {
+      const path = `${ExtractionFieldKey.RentalTerms}.${term}`;
+      const entry = quoted.get(path);
+      add(path, label, entry?.value ?? entry?.certainty);
     }
   }
 
@@ -297,24 +355,26 @@ export function extractionRows(
   return { rows: attached, strayFlags };
 }
 
+/** The words that name each field of a tags answer. @internal */
+const TagFieldWords: Record<string, string> = {
+  entityType: 'Entity type',
+  domains: 'Domains',
+  topics: 'Topics',
+  timeframe: 'Timeframe',
+  about: 'About',
+  titleEn: 'English title',
+};
+
 /** The flags of a tags answer, each with the words that name its field. */
 export function tagFlagLabel(field: string) {
-  const words: Record<string, string> = {
-    entityType: 'Entity type',
-    domains: 'Domains',
-    topics: 'Topics',
-    timeframe: 'Timeframe',
-    about: 'About',
-    titleEn: 'English title',
-  };
-  return words[field] ?? field;
+  return TagFieldWords[field] ?? field;
 }
 
 /** The class of a certainty's pill: a date the post states reads calm, an estimate or a conflict warns. */
 export function certaintyTone(certainty?: string): PillTone {
-  if (certainty === 'estimated' || certainty === 'conflict') return 'warning';
-  if (certainty === 'stated' || certainty === 'present') return 'success';
-  return 'neutral';
+  if (certainty === Certainty.Estimated || certainty === Certainty.Conflict) return PillTone.Warning;
+  if (certainty === Certainty.Stated || certainty === Certainty.Present) return PillTone.Success;
+  return PillTone.Neutral;
 }
 
 /** A run id short enough for a row: the inference id's first group, the whole id on hover. */

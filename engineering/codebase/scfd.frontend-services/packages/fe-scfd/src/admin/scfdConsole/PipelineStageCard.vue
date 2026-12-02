@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, ref, useId, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import type { RunModel } from '../../contracts';
+import { type RunModel, PipelineStageKind } from '../../contracts';
 import type { ScheduleModel } from '../../contracts/PipelineModel';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import ConsoleLink from './ConsoleLink.vue';
@@ -16,8 +16,14 @@ import PipelineStageSettings from './PipelineStageSettings.vue';
 import { modelLabel } from './ProcessedWords';
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
-import { clockOf, statusWords } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { clockOf, statusWords, PillTone } from './SourceWords';
+import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Glyph } from './PostGlyphs';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { PlaceKind } from './PlaceKind';
+
+/** Digits and nothing else. @internal */
+const WholeNumber = /^[0-9]+$/;
 
 const props = withDefaults(
   defineProps<{
@@ -47,12 +53,14 @@ const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
 const batchText = computed(() => editedBatch.value ?? String(savedBatch.value));
 const batchLimit = computed(() =>
-  props.stage.kind === 'postPreviewCapture' ? undefined : postBatchLimit(props.stage.kind, props.stage.options.model),
+  props.stage.kind === PipelineStageKind.PostPreviewCapture
+    ? undefined
+    : postBatchLimit(props.stage.kind, props.stage.options.model),
 );
 const inputMax = computed(() => Math.max(batchLimit.value ?? 0, savedBatch.value));
 const batchChanged = computed(
   () =>
-    /^[0-9]+$/.test(batchText.value) &&
+    WholeNumber.test(batchText.value) &&
     Number(batchText.value) !== savedBatch.value &&
     Number(batchText.value) >= 1 &&
     Number(batchText.value) <= (batchLimit.value ?? 0),
@@ -63,7 +71,9 @@ const stageForSettings = computed(() => ({
 }));
 /** The latest run's own page: the stage's Logs view with the run selected. */
 const latestPlace = computed<ConsolePlace | undefined>(() =>
-  latest.value ? { kind: 'pipeline', id: props.pipelineId, stage: props.stage.kind, run: latest.value.id } : undefined,
+  latest.value
+    ? { kind: PlaceKind.Pipeline, id: props.pipelineId, stage: props.stage.kind, run: latest.value.id }
+    : undefined,
 );
 /** The stage's backlog: the items waiting, and the ones that failed once that part is above 0. */
 const queueWords = computed(() => {
@@ -71,7 +81,7 @@ const queueWords = computed(() => {
   if (pending === undefined) return undefined;
   return failed ? `${pending} queued · ${failed} failed` : `${pending} queued`;
 });
-const processing = computed(() => props.stage.kind === 'postContentProcessing');
+const processing = computed(() => props.stage.kind === PipelineStageKind.PostContentProcessing);
 const model = computed(() => (processing.value ? props.stage.options.model?.trim() || undefined : undefined));
 const processor = computed(() => {
   const key = props.stage.options.processor;
@@ -102,7 +112,7 @@ function editBatch(event: Event) {
   const size = field.valueAsNumber;
   if (
     (field.value === '' && !field.validity.badInput) ||
-    (/^[0-9]+$/.test(field.value) &&
+    (WholeNumber.test(field.value) &&
       Number.isSafeInteger(size) &&
       size >= 1 &&
       (size <= (batchLimit.value ?? 0) || size === savedBatch.value))
@@ -183,26 +193,26 @@ async function run() {
 <template>
   <!-- One stage: its title, latest run and model on top, its settings stacked below, the actions at the foot. -->
   <article class="flex min-w-0 flex-col" :aria-label="name">
-    <Card padding="xl" class="flex min-w-0 flex-1 flex-col gap-4">
+    <Card :padding="Padding.Xl" class="flex min-w-0 flex-1 flex-col gap-4">
       <header class="grid min-w-0 gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-lg font-semibold">
             <ConsoleLink
               v-if="showDetailLink"
-              :to="{ kind: 'pipeline', id: pipelineId, stage: stage.kind }"
+              :to="{ kind: PlaceKind.Pipeline, id: pipelineId, stage: stage.kind }"
               class="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
               :class="['relative', CoarseHitArea.After]"
               v-bind="{ 'aria-label': `Open ${name} pipeline` }"
             >
               {{ name }}
-              <PillIcon name="arrowRight" :size="14" />
+              <PillIcon :name="Glyph.ArrowRight" :size="14" />
             </ConsoleLink>
             <template v-else>{{ name }}</template>
           </h2>
           <CollectionPill v-if="latest" :tone="RunTones[latest.status]">
             {{ statusWords(latest.status) }}
           </CollectionPill>
-          <CollectionPill v-if="!enabled" tone="neutral">disabled</CollectionPill>
+          <CollectionPill v-if="!enabled" :tone="PillTone.Neutral">disabled</CollectionPill>
         </div>
         <RunFacts v-if="latest" :run="latest" compact v-bind="latestPlace ? { to: latestPlace } : {}" />
         <p v-else class="text-xs text-muted-foreground">No runs yet.</p>
@@ -214,8 +224,13 @@ async function run() {
       >
         <ProviderMark v-if="model" :model="model" :lines="markLines" />
         <span v-if="model" class="min-w-0 text-sm font-medium wrap-anywhere">{{ modelLabel(model) }}</span>
-        <CollectionPill v-if="processor" tone="outline" size="md" v-bind="{ 'data-stage-processor': '' }">
-          <template #icon><PillIcon name="other" /></template>
+        <CollectionPill
+          v-if="processor"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
+          v-bind="{ 'data-stage-processor': '' }"
+        >
+          <template #icon><PillIcon :name="Glyph.Other" /></template>
           {{ processor.toLowerCase() }}
         </CollectionPill>
       </div>
@@ -225,8 +240,8 @@ async function run() {
           class="flex flex-wrap items-center gap-1.5"
           @submit.prevent="saveBatch"
         >
-          <CollectionPill tone="outline" size="md" class="tabular-nums focus-within:border-ring">
-            <template #icon><PillIcon name="all" /></template>
+          <CollectionPill :tone="PillTone.Outline" :size="Size.Md" class="tabular-nums focus-within:border-ring">
+            <template #icon><PillIcon :name="Glyph.All" /></template>
             <input
               type="number"
               inputmode="numeric"
@@ -245,10 +260,23 @@ async function run() {
             <span>posts per run</span>
           </CollectionPill>
           <span :id="batchHint" class="sr-only">1–{{ batchLimit }} posts per run. Press Enter to save.</span>
-          <Button v-if="batchChanged" type="submit" size="xs" variant="outline" :is-loading="busy">Apply</Button>
+          <Button
+            v-if="batchChanged"
+            :type="ButtonType.Submit"
+            :size="Size.Xs"
+            :variant="ButtonVariant.Outline"
+            :is-loading="busy"
+          >
+            Apply
+          </Button>
         </form>
-        <CollectionPill v-else-if="batchLimit !== undefined" tone="outline" size="md" class="tabular-nums">
-          <template #icon><PillIcon name="all" /></template>
+        <CollectionPill
+          v-else-if="batchLimit !== undefined"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
+          class="tabular-nums"
+        >
+          <template #icon><PillIcon :name="Glyph.All" /></template>
           {{ savedBatch }} posts per run
         </CollectionPill>
         <PipelineStageSettings
@@ -258,50 +286,59 @@ async function run() {
           :is-disabled="busy"
           @saved="batchSaved"
         />
-        <CollectionPill v-else tone="outline" size="md" wrap>
-          <template #icon><PillIcon name="clock" /></template>
+        <CollectionPill v-else :tone="PillTone.Outline" :size="Size.Md" wrap>
+          <template #icon><PillIcon :name="Glyph.Clock" /></template>
           {{ scheduleWords(schedule) }}
         </CollectionPill>
-        <CollectionPill v-if="stage.kind === 'postPreviewCapture'" tone="outline" size="md">
-          <template #icon><PillIcon name="section" /></template>
+        <CollectionPill
+          v-if="stage.kind === PipelineStageKind.PostPreviewCapture"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
+        >
+          <template #icon><PillIcon :name="Glyph.Section" /></template>
           {{ walkWords(stage.options.walk) }}
         </CollectionPill>
-        <CollectionPill v-if="stage.kind !== 'postContentProcessing'" tone="outline" size="md" class="tabular-nums">
-          <template #icon><PillIcon name="clock" /></template>
+        <CollectionPill
+          v-if="stage.kind !== PipelineStageKind.PostContentProcessing"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
+          class="tabular-nums"
+        >
+          <template #icon><PillIcon :name="Glyph.Clock" /></template>
           {{ gapWords(stage.options.gapMs) }}
         </CollectionPill>
         <CollectionPill
-          v-if="stage.kind === 'postFollowUpCapture' && (stage.options.parallel ?? 1) > 1"
-          tone="outline"
-          size="md"
+          v-if="stage.kind === PipelineStageKind.PostFollowUpCapture && (stage.options.parallel ?? 1) > 1"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
           class="tabular-nums"
         >
-          <template #icon><PillIcon name="all" /></template>
+          <template #icon><PillIcon :name="Glyph.All" /></template>
           {{ parallelWords(stage.options.parallel ?? 1) }}
         </CollectionPill>
         <CollectionPill
           v-if="queueWords"
-          tone="outline"
-          size="md"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
           class="tabular-nums"
           v-bind="{ 'data-stage-queue': '' }"
         >
-          <template #icon><PillIcon name="section" /></template>
+          <template #icon><PillIcon :name="Glyph.Section" /></template>
           {{ queueWords }}
         </CollectionPill>
         <CollectionPill
           v-if="stage.available && enabled && schedule?.enabled && schedule.nextDueAtUtc"
-          tone="outline"
-          size="md"
+          :tone="PillTone.Outline"
+          :size="Size.Md"
         >
-          <template #icon><PillIcon name="history" /></template>
+          <template #icon><PillIcon :name="Glyph.History" /></template>
           next {{ clockOf(schedule.nextDueAtUtc) }}
         </CollectionPill>
       </div>
       <p v-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
       <p v-else-if="!stage.available" class="text-sm text-muted-foreground">
         {{
-          stage.kind === 'postPreviewCapture' && !stage.catalog
+          stage.kind === PipelineStageKind.PostPreviewCapture && !stage.catalog
             ? 'This section has no published discovery catalog.'
             : 'This stage is unavailable.'
         }}
@@ -310,8 +347,8 @@ async function run() {
       <footer v-if="canEdit || canRun" class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
         <Button
           v-if="canEdit"
-          size="sm"
-          variant="outline"
+          :size="Size.Sm"
+          :variant="ButtonVariant.Outline"
           :is-disabled="busy"
           :aria-label="`${enabled ? 'Disable' : 'Enable'} ${name.toLowerCase()} stage`"
           @click="toggleStage"
@@ -320,7 +357,7 @@ async function run() {
         </Button>
         <Button
           v-if="canRun"
-          size="sm"
+          :size="Size.Sm"
           :is-disabled="busy || !enabled || !!executing"
           :aria-label="`Run ${name.toLowerCase()} now`"
           @click="run"

@@ -1,20 +1,40 @@
 import type { SourcePostModel } from './SourceOverviewModel';
 
 /**
- * The order of a source's posts, each newest first: `posted` is the publisher's date, falling back to first
+ * Defines the order of a source's posts, each newest first: `posted` is the publisher's date, falling back to first
  * collected; `collected` is first collected; `deleted` is the time a post went gone, with live posts after the gone
  * ones.
  */
-export type SourcePostSort = 'posted' | 'collected' | 'deleted';
+export const SourcePostSort = {
+  /** Refers to the posted sort. */
+  Posted: 'posted',
+  /** Refers to the collected sort. */
+  Collected: 'collected',
+  /** Refers to the deleted sort. */
+  Deleted: 'deleted',
+} as const;
+
+export type SourcePostSort = (typeof SourcePostSort)[keyof typeof SourcePostSort];
 
 /** The sorts in their pill order; `posted` is the default and is never written to the address. */
-export const SourcePostSorts: readonly SourcePostSort[] = ['posted', 'collected', 'deleted'];
+export const SourcePostSorts: readonly SourcePostSort[] = Object.values(SourcePostSort);
 
-/** The general filter keys every source answers, on the Posts and Processed tabs alike. */
-export type SourcePostFilterKey = 'type' | 'section' | 'language' | 'availability';
+/** Defines the general filter keys every source answers, on the Posts and Processed tabs alike. */
+export const SourcePostFilterKey = {
+  /** Refers to the type key. */
+  Type: 'type',
+  /** Refers to the section key. */
+  Section: 'section',
+  /** Refers to the language key. */
+  Language: 'language',
+  /** Refers to the availability key. */
+  Availability: 'availability',
+} as const;
+
+export type SourcePostFilterKey = (typeof SourcePostFilterKey)[keyof typeof SourcePostFilterKey];
 
 /** The filter keys in the order the server returns their facets. */
-export const SourcePostFilterKeys: readonly SourcePostFilterKey[] = ['type', 'section', 'language', 'availability'];
+export const SourcePostFilterKeys: readonly SourcePostFilterKey[] = Object.values(SourcePostFilterKey);
 
 /**
  * Key → the values chosen for it. Values in one key are OR (any of); keys are AND. An empty list or a missing key

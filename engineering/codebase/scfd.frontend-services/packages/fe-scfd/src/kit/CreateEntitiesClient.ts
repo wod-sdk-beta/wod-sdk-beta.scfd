@@ -16,6 +16,9 @@ import {
 } from '../contracts';
 import type { RegistryClientOptions } from './CreateRegistryClient';
 
+/** The slashes at the end of a base url. @internal */
+const TrailingSlashes = /\/+$/;
+
 /**
  * Reads the entities posts are about — `IEntitiesBroker` over `api/entities` — inside one container: search, an entity
  * with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed. Every read
@@ -100,7 +103,7 @@ function compact(values: Readonly<Record<string, string | number | undefined>>):
 /** Creates the entity reads client for the API at `baseUrl` (same origin by default). */
 export function createEntitiesClient(options: RegistryClientOptions = {}): EntitiesClient {
   const api = createApiClient({
-    baseUrl: options.baseUrl?.replace(/\/+$/, '') ?? '',
+    baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
     ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
     ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
     ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),

@@ -1,4 +1,22 @@
-import type { ListingMoney, ListingProjection, SourceListingSummary } from '../../contracts';
+import {
+  type ListingMoney,
+  type ListingProjection,
+  type SourceListingSummary,
+  PriceBasis,
+  SpaceUse,
+  OfferType,
+  CommercialKind,
+} from '../../contracts';
+import { CardPriceKind } from './CardPriceKind';
+
+/** The schema id a listing extraction carries. @internal */
+const ListingSchemaId = 'wow2.listing.v1';
+
+/** The boundary between a lower-case and an upper-case letter. @internal */
+const CamelCaseBoundary = /([a-z])([A-Z])/g;
+
+/** A lower-case first letter. @internal */
+const FirstLowerLetter = /^[a-z]/;
 
 const NumberOf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
 /** Every stated decimal, thousands always grouped: a card price is never rounded. */
@@ -21,7 +39,7 @@ export const ListingCategoryWord = 'real estate';
 /** The price a listing card can state exactly, or the word for a price stated with no number. */
 export type CardPrice =
   | {
-      readonly kind: 'amount';
+      readonly kind: typeof CardPriceKind.Amount;
       /** The ISO code, with OLX's `UYE` read as the USD it stands for. */
       readonly currency: string;
       /** The amount with grouped thousands and every stated decimal. */
@@ -31,7 +49,7 @@ export type CardPrice =
       /** The whole price on one line, for the pill's `title`. */
       readonly title: string;
     }
-  | { readonly kind: 'negotiable'; readonly title: string };
+  | { readonly kind: typeof CardPriceKind.Negotiable; readonly title: string };
 
 /** One place pill on a card: the short text it shows and the full name it carries in `title`. */
 export interface PlacePill {
@@ -47,7 +65,7 @@ function isNumber(value: unknown): value is number {
 export function listingOf(extra: unknown): ListingProjection | undefined {
   if (!extra || typeof extra !== 'object') return undefined;
   const candidate = extra as Partial<ListingProjection>;
-  return candidate.schema === 'wow2.listing.v1' && candidate.property && candidate.unit
+  return candidate.schema === ListingSchemaId && candidate.property && candidate.unit
     ? (candidate as ListingProjection)
     : undefined;
 }
@@ -73,12 +91,20 @@ export function listPriceOf(value?: ListingMoney, period?: string) {
 export function cardPriceOf(value?: ListingMoney, period?: string): CardPrice | undefined {
   if (!value) return undefined;
   if (!isNumber(value.amount))
-    return isNumber(value.min) || isNumber(value.max) ? undefined : { kind: 'negotiable', title: NegotiableWord };
+    return isNumber(value.min) || isNumber(value.max)
+      ? undefined
+      : { kind: CardPriceKind.Negotiable, title: NegotiableWord };
   const currency = currencyCodeOf(value.currency);
   if (!currency) return undefined;
   const amount = AmountOf.format(value.amount);
   const per = [priceBasisOf(value.basis), period].filter(Boolean).join(' / ') || undefined;
-  return { kind: 'amount', currency, amount, per, title: [`${amount} ${currency}`, per].filter(Boolean).join(' / ') };
+  return {
+    kind: CardPriceKind.Amount,
+    currency,
+    amount,
+    per,
+    title: [`${amount} ${currency}`, per].filter(Boolean).join(' / '),
+  };
 }
 
 /** The upper-case ISO code of a stated currency, with a provider alias read as the code it stands for. */
@@ -98,7 +124,7 @@ export function currencyNameOf(currency: string) {
 }
 
 export function priceBasisOf(basis?: string) {
-  return basis === 'per-square-meter' ? 'm²' : undefined;
+  return basis === PriceBasis.PerSquareMeter ? 'm²' : undefined;
 }
 
 export function floorOf(floor?: number, floors?: number) {
@@ -115,7 +141,7 @@ export function factsOf(listing: SourceListingSummary) {
   const floorConflict = isNumber(floor) && isNumber(buildingFloors) && floor > buildingFloors;
   const subtype = commercialKindOf(space?.commercialKind);
   return [
-    space?.use === 'commercial' && subtype ? undefined : spaceUseOf(space?.use),
+    space?.use === SpaceUse.Commercial && subtype ? undefined : spaceUseOf(space?.use),
     subtype,
     isNumber(listing.rooms) ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}` : undefined,
     areaOf(listing.totalAreaM2),
@@ -124,24 +150,24 @@ export function factsOf(listing: SourceListingSummary) {
 }
 
 export function spaceUseOf(use?: string) {
-  return use === 'mixed' ? 'Mixed use' : wordOf(use);
+  return use === SpaceUse.Mixed ? 'Mixed use' : wordOf(use);
 }
 
 export function commercialKindOf(kind?: string) {
-  return kind === 'food-service' ? 'Food service' : wordOf(kind);
+  return kind === CommercialKind.FoodService ? 'Food service' : wordOf(kind);
 }
 
 export function listingOfferOf(transaction?: string) {
   switch (transaction) {
-    case 'rent':
+    case OfferType.Rent:
       return 'for rent';
-    case 'sale':
+    case OfferType.Sale:
       return 'for sale';
-    case 'exchange':
+    case OfferType.Exchange:
       return 'for exchange';
-    case 'rent-or-sale':
+    case OfferType.RentOrSale:
       return 'rent or sale';
-    case 'rent-to-own':
+    case OfferType.RentToOwn:
       return 'rent to own';
   }
 }
@@ -167,7 +193,7 @@ export function placePillsOf(listing: Pick<SourceListingSummary, 'city' | 'distr
 
 export function wordOf(value?: string) {
   if (!value) return undefined;
-  return value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^[a-z]/, (letter) => letter.toUpperCase());
+  return value.replace(CamelCaseBoundary, '$1 $2').replace(FirstLowerLetter, (letter) => letter.toUpperCase());
 }
 
 export function yearOf(year?: ListingProjection['property']['buildYear']) {

@@ -2,7 +2,7 @@
 import { computed, shallowRef, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip, Placement } from '@wow-two-beta/fe/presentation/overlays';
 import {
   OtherGroupKey,
   SourceIcon,
@@ -12,9 +12,11 @@ import {
   groupLabel,
   useScfdConsole,
 } from '@wow-two-beta/fe-scfd/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { type PipelineStageKind, WorkKind } from '@wow-two-beta/fe-scfd/contracts';
+import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * The sidebar: SCFD's flow from source to subscriber — Home, Collect, Deliver, System — full or as an icon rail,
@@ -41,7 +43,9 @@ watchEffect(() => {
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
-        stage === 'postPreviewCapture' || stage === 'postFollowUpCapture' || stage === 'postContentProcessing'
+        stage === WorkKind.PostPreviewCapture ||
+        stage === WorkKind.PostFollowUpCapture ||
+        stage === WorkKind.PostContentProcessing
           ? { pipelineId: id, kind: stage }
           : undefined;
     }
@@ -76,15 +80,17 @@ const trail = computed(() => {
             // A stage's pipeline goes by its initials here; the tooltip and the link's name keep the full words.
             label: stage ? (WorkInitials[stage] ?? `${stageLabel} pipeline`) : section,
             action: stageLabel ? `Open ${stageLabel} pipeline for ${section}` : `Open ${section} pipelines`,
-            stage,
+            to: stage
+              ? { name: RouteName.PipelineStage, params: { id: pipelineId, stage } }
+              : { name: RouteName.Pipeline, params: { id: pipelineId } },
           }
         : undefined,
   };
 });
 const activeDestination = computed(() => {
   const current = destinationOf(routeName.value)?.destination.route;
-  if (current === 'sources' && trail.value && inSource.value) return undefined;
-  if (current === 'pipelines' && trail.value?.pipeline && inPipeline.value) return undefined;
+  if (current === RouteName.Sources && trail.value && inSource.value) return undefined;
+  if (current === RouteName.Pipelines && trail.value?.pipeline && inPipeline.value) return undefined;
   return current;
 });
 /** Each destination's count beside its label: sources, the sources still to turn on, subscribers. */
@@ -112,7 +118,12 @@ const sections = computed(() =>
          when the sidebar collapses. -->
     <SidebarMenuSection v-for="section in sections" :key="section.label ?? ''" :label="section.label">
       <template v-for="destination in section.destinations" :key="destination.route">
-        <Tooltip :content="destination.label" :is-disabled="!props.collapsed" :open-delay="150" placement="right">
+        <Tooltip
+          :content="destination.label"
+          :is-disabled="!props.collapsed"
+          :open-delay="150"
+          :placement="Placement.Right"
+        >
           <SidebarMenuItem as-child :is-active="activeDestination === destination.route">
             <template #icon><ConsoleIcon :name="destination.icon" /></template>
             <template v-if="counts[destination.route]" #trailing>
@@ -123,16 +134,19 @@ const sections = computed(() =>
             </RouterLink>
           </SidebarMenuItem>
         </Tooltip>
-        <li v-if="destination.route === 'sources' && trail" class="flex flex-col">
+        <li v-if="destination.route === RouteName.Sources && trail" class="flex flex-col">
           <ul
             aria-label="Open source"
             class="flex flex-col gap-0.5"
             :class="props.collapsed ? 'rounded-lg bg-muted/70 py-0.5' : 'ms-4 border-s border-border ps-2 pt-0.5'"
           >
-            <Tooltip :content="`${trail.group.name}: all its sources`" :open-delay="150" placement="right">
+            <Tooltip :content="`${trail.group.name}: all its sources`" :open-delay="150" :placement="Placement.Right">
               <SidebarMenuItem as-child>
                 <template #icon><ConsoleIcon name="group" :size="15" /></template>
-                <RouterLink :to="{ name: 'sources', hash: `#${groupElementId(trail.group.key)}` }" class="h-8 text-sm">
+                <RouterLink
+                  :to="{ name: RouteName.Sources, hash: `#${groupElementId(trail.group.key)}` }"
+                  class="h-8 text-sm"
+                >
                   <span :class="labelClass">{{ trail.group.label }}</span>
                 </RouterLink>
               </SidebarMenuItem>
@@ -143,26 +157,32 @@ const sections = computed(() =>
                   :content="trail.source.name"
                   :is-disabled="!props.collapsed"
                   :open-delay="150"
-                  placement="right"
+                  :placement="Placement.Right"
                 >
                   <SidebarMenuItem as-child :is-active="inSource && route.params['id'] === trail.id">
                     <template #icon>
-                      <SourceIcon :family="trail.source.family" :favicon-url="trail.source.faviconUrl" size="xs" bare />
+                      <SourceIcon
+                        :family="trail.source.family"
+                        :favicon-url="trail.source.faviconUrl"
+                        :size="Size.Xs"
+                        bare
+                      />
                     </template>
-                    <RouterLink :to="{ name: 'source', params: { id: trail.id } }">
+                    <RouterLink :to="{ name: RouteName.Source, params: { id: trail.id } }">
                       <span :class="labelClass">{{ trail.source.name }}</span>
                     </RouterLink>
                   </SidebarMenuItem>
                 </Tooltip>
-                <Tooltip v-if="trail.pipeline" :content="trail.pipeline.action" :open-delay="150" placement="right">
+                <Tooltip
+                  v-if="trail.pipeline"
+                  :content="trail.pipeline.action"
+                  :open-delay="150"
+                  :placement="Placement.Right"
+                >
                   <SidebarMenuItem as-child :is-active="inPipeline && route.params['id'] === trail.pipeline.id">
                     <template #icon><ConsoleIcon name="pipelines" :size="15" /></template>
                     <RouterLink
-                      :to="
-                        trail.pipeline.stage
-                          ? { name: 'pipeline-stage', params: { id: trail.pipeline.id, stage: trail.pipeline.stage } }
-                          : { name: 'pipeline', params: { id: trail.pipeline.id } }
-                      "
+                      :to="trail.pipeline.to"
                       :aria-label="trail.pipeline.action"
                       class="mt-1 h-8 border border-border text-xs"
                     >

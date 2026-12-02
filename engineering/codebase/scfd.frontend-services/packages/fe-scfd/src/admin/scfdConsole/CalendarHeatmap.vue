@@ -2,10 +2,24 @@
 import {
   HeatmapCalendarGridFills,
   type HeatmapCalendarGridCell,
-  type HeatmapCalendarGridMark,
+  HeatmapCalendarGridMark,
   type HeatmapCalendarGridTone,
 } from '@wow-two-beta/fe/presentation/display';
 import { AriaAttribute, Key } from '@wow-two-beta/fe/foundation/dom';
+import { DaysPerWeek, MonthsPerYear, TimeFieldWidth } from './TimeUnits';
+import { Placement } from '@wow-two-beta/fe/presentation/overlays';
+
+/** The lowest activity level drawn in the strong colour. @internal */
+const StrongLevel = 3;
+
+/** The fewest week columns a month label needs to be drawn (columns). @internal */
+const MinMonthMarkerColumns = 3;
+
+/** Every this many weekday rows carries its label (rows). @internal */
+const LabelStride = 2;
+
+/** The digits of a year in a padded date part. @internal */
+const YearDigits = 4;
 
 /*
  * SDK extraction candidate: extends the fe sdk's `HeatmapCalendarGrid` (`@wow-two-beta/fe/presentation/display`),
@@ -71,8 +85,8 @@ const MarkColours: Readonly<Record<HeatmapCalendarGridTone, readonly [string, st
 
 /** @internal The days an arrow key moves the focus, left to right: a week per column, a day per row. */
 const ArrowSteps: Readonly<Record<string, number>> = {
-  [Key.ArrowLeft]: -7,
-  [Key.ArrowRight]: 7,
+  [Key.ArrowLeft]: -DaysPerWeek,
+  [Key.ArrowRight]: DaysPerWeek,
   [Key.ArrowUp]: -1,
   [Key.ArrowDown]: 1,
 };
@@ -110,7 +124,7 @@ function precedes(a: CalendarHeatmapDate, b: CalendarHeatmapDate): boolean {
 function markColour(tone: HeatmapCalendarGridTone | undefined, level: number): string {
   if (!tone || level <= 1) return FaintMark;
   const [strong, middle] = MarkColours[tone];
-  return level >= 3 ? strong : middle;
+  return level >= StrongLevel ? strong : middle;
 }
 </script>
 
@@ -226,7 +240,7 @@ const layout = computed(() => {
   }
   const weeks = Math.floor((index - 1) / 7) + 1;
   const months: Array<MonthMarker> = markers
-    .filter((marker, at) => (markers[at + 1]?.column ?? Infinity) - marker.column >= 3)
+    .filter((marker, at) => (markers[at + 1]?.column ?? Infinity) - marker.column >= MinMonthMarkerColumns)
     .map((marker) => ({
       ...marker,
       key: `${marker.month}-${marker.column}`,
@@ -237,7 +251,9 @@ const layout = computed(() => {
 
 /** The 12 month labels, January first. */
 const monthNames = computed(
-  () => props.monthLabels ?? Array.from({ length: 12 }, (_unused, at) => formatters.value.monthName(at + 1, 'short')),
+  () =>
+    props.monthLabels ??
+    Array.from({ length: MonthsPerYear }, (_unused, at) => formatters.value.monthName(at + 1, 'short')),
 );
 
 /** The weekday labels, top row first; every other row stays blank to avoid clutter. */
@@ -245,7 +261,7 @@ const weekdayRows = computed(() =>
   Array.from({ length: 7 }, (_unused, row) => {
     const day = (row + props.weekStart) % 7;
     const label = props.weekdayLabels?.[day] ?? formatters.value.weekdayName(day === 0 ? 7 : day, 'short');
-    return { day, row, label: row % 2 === 0 ? label : '' };
+    return { day, row, label: row % LabelStride === 0 ? label : '' };
   }),
 );
 
@@ -319,7 +335,7 @@ onMounted(scrollToNewest);
 function localToday(): CalendarHeatmapDate {
   const now = new Date();
   const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part, at) =>
-    String(part).padStart(at === 0 ? 4 : 2, '0'),
+    String(part).padStart(at === 0 ? YearDigits : TimeFieldWidth, '0'),
   );
   const decoded = TemporalCodecs.plainDate.decode(parts.join('-'));
   if (!decoded.ok) throw new Error('CalendarHeatmap: the runtime clock gave no calendar date.');
@@ -505,7 +521,7 @@ defineExpose({ el });
             :class="day.split"
           ></span>
           <svg
-            v-if="day.mark === 'cross'"
+            v-if="day.mark === HeatmapCalendarGridMark.Cross"
             viewBox="0 0 8 8"
             aria-hidden="true"
             v-bind="{ 'data-mark': 'cross' }"
@@ -515,7 +531,7 @@ defineExpose({ el });
             <path d="M1.5 1.5l5 5M6.5 1.5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
           </svg>
           <svg
-            v-else-if="day.mark === 'half'"
+            v-else-if="day.mark === HeatmapCalendarGridMark.Half"
             viewBox="0 0 8 8"
             aria-hidden="true"
             v-bind="{ 'data-mark': 'half' }"
@@ -549,7 +565,7 @@ defineExpose({ el });
            opened takes presses, for its buttons; any other passes them through. -->
       <AnchoredPositioner
         :anchor="hint.anchor"
-        placement="top"
+        :placement="Placement.Top"
         :offset="6"
         :class="cn('z-tooltip', !hint.isPinned && 'pointer-events-none')"
       >

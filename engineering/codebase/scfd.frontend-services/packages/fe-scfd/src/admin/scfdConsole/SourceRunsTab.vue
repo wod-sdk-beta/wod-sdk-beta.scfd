@@ -8,8 +8,14 @@ import {
   useLoadMore,
 } from '@wow-two-beta/fe/foundation/virtualization';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
-import { Tag } from '@wow-two-beta/fe/presentation/display';
+import {
+  Button,
+  LoadMoreButton,
+  NewItemsButton,
+  ButtonShape,
+  ButtonVariant,
+} from '@wow-two-beta/fe/presentation/actions';
+import { Tag, TagVariant } from '@wow-two-beta/fe/presentation/display';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { FilterSummary } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
@@ -20,13 +26,14 @@ import {
   type SourceOverviewModel,
   type SourceRunCounts,
   type SourceRunQuery,
+  RunStatus,
 } from '../../contracts';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import SourceFilterPills from './SourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { sectionGlyphOf } from './PostGlyphs';
+import { sectionGlyphOf, Glyph } from './PostGlyphs';
 import { activityDayRangeOf } from './SourceActivityCells';
 import {
   SourceFilterBarAttribute,
@@ -35,8 +42,12 @@ import {
   sourceNewItemsClass,
 } from './SourceHeadStyles';
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
-import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf, PillTone } from './SourceWords';
+import { CoarseHitArea, Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+import { RunsFilter } from './RunsFilter';
+import { LoadMorePhase } from './LoadMorePhase';
 
 /**
  * A source's runs, newest first: when (its tooltip adds how long the run took), which section with its stage's
@@ -67,12 +78,12 @@ const props = defineProps<{
   day?: string;
 }>();
 const session = useScfdConsole();
-const filter = ref<string>('all');
+const filter = ref<string>(RunsFilter.All);
 /** The day's `[from, to)` bounds, by the time a run finished. */
 const dayRange = computed(() => activityDayRangeOf(props.day));
 /** Drops the day from the address; the tab stays where it is. */
 function clearDay() {
-  session.navigation.value?.go({ kind: 'source', id: props.source.sourceId, tab: 'runs' });
+  session.navigation.value?.go({ kind: PlaceKind.Source, id: props.source.sourceId, tab: SourceTab.Runs });
 }
 /** Clears the chip back to All and the day with it. */
 function clearAll() {
@@ -97,14 +108,14 @@ const pipelineIds = computed(
     ]),
 );
 const selection = computed<SourceRunQuery>(() => ({
-  ...(filter.value === 'all'
+  ...(filter.value === RunsFilter.All
     ? {}
-    : filter.value === 'attention'
+    : filter.value === RunsFilter.Attention
       ? { needsAttention: true }
       : { pipelineId: filter.value }),
   ...(dayRange.value ?? {}),
 }));
-const isFiltered = computed(() => filter.value !== 'all' || dayRange.value !== undefined);
+const isFiltered = computed(() => filter.value !== RunsFilter.All || dayRange.value !== undefined);
 
 const loader = useLoadMore<RunModel, string, SourceRunCounts>({
   source: cursorPaging(async ({ cursor, limit, signal }) => {
@@ -131,7 +142,10 @@ const loader = useLoadMore<RunModel, string, SourceRunCounts>({
     current.completionReason === next.completionReason &&
     current.needsAttention === next.needsAttention,
   onFailure: (failure, phase) =>
-    session.reportReadFailure(phase === 'next' ? 'Could not load older runs.' : 'Could not load runs.', failure),
+    session.reportReadFailure(
+      phase === LoadMorePhase.Next ? 'Could not load older runs.' : 'Could not load runs.',
+      failure,
+    ),
 });
 // `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
@@ -174,8 +188,8 @@ const filters = computed(() => {
       count: pipeline.all,
     }));
   return [
-    { value: 'all', label: 'All', count: known?.all, icon: 'all' as const },
-    { value: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: 'attention' as const },
+    { value: 'all', label: 'All', count: known?.all, icon: Glyph.All },
+    { value: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: Glyph.Attention },
     ...sections,
   ];
 });
@@ -189,8 +203,8 @@ const filterModel = computed({
  * its failed items and why it stopped.
  */
 function foundOf(run: RunModel): RunCountPart[] {
-  if (run.status === 'queued') return [{ text: 'waiting to start' }];
-  if (run.status === 'running') return [{ text: 'reading the source' }];
+  if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
+  if (run.status === RunStatus.Running) return [{ text: 'reading the source' }];
   return runCountParts(run, true);
 }
 const rows = computed(() =>
@@ -241,13 +255,13 @@ const countingRuns = computed(
         </div>
         <Tag
           v-if="dayRange"
-          variant="brand"
+          :variant="TagVariant.Brand"
           class="h-8 shrink-0 rounded-full px-3 text-sm"
           :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
           v-bind="{ 'data-activity-day': props.day }"
           @close="clearDay"
         >
-          <PillIcon name="event" :size="13" />
+          <PillIcon :name="Glyph.Event" :size="13" />
           {{ utcDayOf(props.day!, true) }}
         </Tag>
         <div class="ms-auto flex shrink-0 items-center">
@@ -263,10 +277,10 @@ const countingRuns = computed(
             <template #actions>
               <Tooltip content="Refresh runs">
                 <Button
-                  variant="ghost"
-                  tone="neutral"
-                  size="sm"
-                  shape="circle"
+                  :variant="ButtonVariant.Ghost"
+                  :tone="Tone.Neutral"
+                  :size="Size.Sm"
+                  :shape="ButtonShape.Circle"
                   aria-label="Refresh runs"
                   :is-disabled="refreshing"
                   :aria-busy="refreshing || undefined"
@@ -338,12 +352,12 @@ const countingRuns = computed(
                 >
                   <Tooltip :content="when" :open-delay="200">
                     <ConsoleLink
-                      :to="{ kind: 'source', id: props.source.sourceId, run: run.id }"
+                      :to="{ kind: PlaceKind.Source, id: props.source.sourceId, run: run.id }"
                       class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline"
                       :class="denseHitArea"
                       v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
                     >
-                      <CollectionPill tone="outline">
+                      <CollectionPill :tone="PillTone.Outline">
                         <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
                           {{ ageOf(run.finishedAtUtc ?? run.queuedAtUtc, undefined, true) }}
                         </time>
@@ -357,7 +371,7 @@ const countingRuns = computed(
                 >
                   <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
                     <ConsoleLink
-                      :to="{ kind: 'pipeline', id: run.pipelineId }"
+                      :to="{ kind: PlaceKind.Pipeline, id: run.pipelineId }"
                       class="block rounded font-semibold hover:text-primary hover:underline"
                       :class="denseHitArea"
                     >

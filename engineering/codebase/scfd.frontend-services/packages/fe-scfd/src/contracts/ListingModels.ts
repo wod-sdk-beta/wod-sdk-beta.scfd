@@ -1,3 +1,5 @@
+import type { BuildYearRole, PropertyKind } from './WireVocabularies';
+
 /** Housing fields shipped with a source's post list. */
 export interface SourceListingSummary {
   readonly propertyKind?: string;
@@ -36,10 +38,10 @@ export interface ListingMoney {
 export interface ListingProjection {
   readonly schema: 'wow2.listing.v1';
   readonly property: {
-    readonly kind?: string;
+    readonly kind?: PropertyKind;
     readonly marketSegment?: string;
     readonly construction?: string;
-    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly role: string };
+    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly role: BuildYearRole };
     readonly finishing?: string;
     readonly renovation?: string;
   };

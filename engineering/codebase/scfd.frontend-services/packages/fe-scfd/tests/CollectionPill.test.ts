@@ -1,38 +1,40 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
 import CollectionPill from '../src/admin/scfdConsole/CollectionPill.vue';
-import type { PillTone } from '../src/admin/scfdConsole/SourceWords';
+import { PillTone } from '../src/admin/scfdConsole/SourceWords';
 
 /** The classes of a pill drawn in `tone`. */
 const classesOf = (tone: PillTone) => mount(CollectionPill, { props: { tone }, slots: { default: 'x' } }).classes();
 
 describe('collection pill overlay tones', () => {
-  it('draws `glass` as the SDK’s glass pill at its 24px `md` size, with no SCFD tint, border or height', () => {
-    const glass = classesOf('glass');
-    expect(glass).toEqual(
-      expect.arrayContaining(['border', 'border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md', 'h-6']),
-    );
+  it('draws `tint` as the SDK’s tint pill at its 24px `md` size, with no SCFD tint, border, blur or height', () => {
+    const tint = classesOf(PillTone.Tint);
+    expect(tint).toEqual(expect.arrayContaining([SurfaceStyle.Tint, 'h-6']));
+    expect(tint.some((name) => name.startsWith('backdrop-blur'))).toBe(false);
     for (const name of ['bg-black/45', 'border-white/20', 'min-h-7', 'h-auto', 'px-3'])
-      expect(glass).not.toContain(name);
+      expect(tint).not.toContain(name);
   });
 
   it('draws `frost` as the SDK’s frost pill at its 24px `md` size, with no blur of its own', () => {
-    const frost = classesOf('frost');
-    expect(frost).toEqual(expect.arrayContaining(['border', 'border-tint-40', 'bg-tint-20', 'text-white', 'h-6']));
+    const frost = classesOf(PillTone.Frost);
+    expect(frost).toEqual(expect.arrayContaining([SurfaceStyle.Frost, 'h-6']));
     expect(frost.some((name) => name.startsWith('backdrop-blur'))).toBe(false);
     for (const name of ['bg-white/10', 'border-white/15', 'min-h-7', 'h-auto', 'bg-muted'])
       expect(frost).not.toContain(name);
   });
 
   it('keeps `glassSuccess` in the SDK’s success colours at the same size', () => {
-    const glassSuccess = classesOf('glassSuccess');
+    const glassSuccess = classesOf(PillTone.GlassSuccess);
     expect(glassSuccess).toEqual(expect.arrayContaining(['bg-success-900/60', 'text-success-50', 'h-6']));
     expect(glassSuccess).not.toContain('min-h-7');
   });
 
   it('lets a wrapping over-media pill grow past one line', () => {
-    const pill = mount(CollectionPill, { props: { tone: 'frost', wrap: true }, slots: { default: 'x' } });
-    expect(pill.classes()).toEqual(expect.arrayContaining(['h-auto', 'py-0.5', 'whitespace-normal', 'bg-tint-20']));
+    const pill = mount(CollectionPill, { props: { tone: PillTone.Frost, wrap: true }, slots: { default: 'x' } });
+    expect(pill.classes()).toEqual(
+      expect.arrayContaining(['h-auto', 'py-0.5', 'whitespace-normal', SurfaceStyle.Frost]),
+    );
   });
 });
 

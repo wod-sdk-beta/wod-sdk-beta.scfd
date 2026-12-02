@@ -1,9 +1,10 @@
 import { computed, reactive } from 'vue';
 import type { ScfdConsole } from './ScfdConsole';
+import { SourcesFilter } from './SourcesFilter';
 
 interface SourcesView {
   search: string;
-  filter: string;
+  filter: SourcesFilter;
   activeOnly: boolean;
   collapsed: Set<string>;
   scrollTop: number;
@@ -34,7 +35,13 @@ export function useSourcesView(session: ScfdConsole) {
     const key = session.containerId.value;
     let saved = containers.get(key);
     if (!saved) {
-      saved = reactive({ search: '', filter: 'all', activeOnly: true, collapsed: new Set<string>(), scrollTop: 0 });
+      saved = reactive({
+        search: '',
+        filter: SourcesFilter.All,
+        activeOnly: true,
+        collapsed: new Set<string>(),
+        scrollTop: 0,
+      });
       containers.set(key, saved);
     }
     return saved;

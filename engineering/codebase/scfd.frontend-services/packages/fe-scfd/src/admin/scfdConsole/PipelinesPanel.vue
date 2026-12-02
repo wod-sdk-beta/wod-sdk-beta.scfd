@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
-import type { RunModel } from '../../contracts';
+import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { type RunModel, PipelineState } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -14,7 +14,11 @@ import { isFailedRun } from './ConsoleFormat';
 import { activeRun, runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 import { sourceFilterSummaryLabels } from './SourceHeadStyles';
-import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWords';
+import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords, PillTone } from './SourceWords';
+import { ReadState } from './ReadState';
+import { Glyph } from './PostGlyphs';
+import { PipelinesFilter } from './PipelinesFilter';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * Every section of the open workspace, one row each: its name and source, a chip per stage toned by that stage's own
@@ -30,7 +34,7 @@ import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWor
 defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
 const search = ref('');
-const filter = ref<'all' | 'active' | 'attention'>('all');
+const filter = ref<PipelinesFilter>(PipelinesFilter.All);
 const retrying = ref(new Set<string>());
 const canRead = computed(() => session.can('pipelines:read'));
 
@@ -72,12 +76,12 @@ const pipelines = computed(() => {
           [runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) || !!pipeline.autoOff,
         autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
         state:
-          pipeline.state === 'active'
+          pipeline.state === PipelineState.Active
             ? undefined
-            : pipeline.state === 'pendingApproval'
+            : pipeline.state === PipelineState.PendingApproval
               ? 'pending approval'
               : pipeline.state,
-        next: pipeline.state === 'active' ? nextAutomaticSchedule(pipeline.schedules) : undefined,
+        next: pipeline.state === PipelineState.Active ? nextAutomaticSchedule(pipeline.schedules) : undefined,
       };
     })
     .sort(
@@ -90,25 +94,26 @@ const pipelines = computed(() => {
 });
 
 const filters = computed(() => [
-  { value: 'all', label: 'All', count: pipelines.value.length, icon: 'all' as const },
+  { value: PipelinesFilter.All, label: 'All', count: pipelines.value.length, icon: Glyph.All },
   {
-    value: 'active',
+    value: PipelinesFilter.Active,
     label: 'In flight',
     count: pipelines.value.filter((row) => row.active).length,
-    icon: 'history' as const,
+    icon: Glyph.History,
   },
   {
-    value: 'attention',
+    value: PipelinesFilter.Attention,
     label: 'Needs attention',
     count: pipelines.value.filter((row) => row.attention).length,
-    icon: 'attention' as const,
+    icon: Glyph.Attention,
   },
 ]);
 const filterModel = computed({
   get: () => [filter.value] as readonly string[],
   set: (values) => {
     const value = values[0];
-    filter.value = value === 'active' || value === 'attention' ? value : 'all';
+    filter.value =
+      value === PipelinesFilter.Active || value === PipelinesFilter.Attention ? value : PipelinesFilter.All;
   },
 });
 
@@ -116,17 +121,17 @@ const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
   return pipelines.value.filter(
     (row) =>
-      (filter.value !== 'active' || row.active) &&
-      (filter.value !== 'attention' || row.attention) &&
+      (filter.value !== PipelinesFilter.Active || row.active) &&
+      (filter.value !== PipelinesFilter.Attention || row.attention) &&
       `${row.source} ${row.label} ${row.pipeline.name ?? ''}`.toLocaleLowerCase().includes(query),
   );
 });
-const isFiltered = computed(() => search.value.trim() !== '' || filter.value !== 'all');
+const isFiltered = computed(() => search.value.trim() !== '' || filter.value !== PipelinesFilter.All);
 
 /** Empties the search and goes back to every section. */
 function clearAll() {
   search.value = '';
-  filter.value = 'all';
+  filter.value = PipelinesFilter.All;
 }
 
 /** Reads one section's run history again; the button stays off while that read runs. */
@@ -195,7 +200,7 @@ async function retry(pipelineId: string) {
             >
               <td class="px-4 py-3 sm:px-5">
                 <ConsoleLink
-                  :to="{ kind: 'pipeline', id: row.pipeline.id }"
+                  :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id }"
                   class="break-words text-sm font-semibold text-foreground hover:text-primary hover:underline"
                   :class="['relative', CoarseHitArea.After]"
                 >
@@ -205,12 +210,12 @@ async function retry(pipelineId: string) {
                 <div class="mt-2 flex flex-wrap gap-1.5">
                   <Tooltip v-for="stage in row.stages" :key="stage.kind" :content="stage.hint" :open-delay="200">
                     <ConsoleLink
-                      :to="{ kind: 'pipeline', id: row.pipeline.id, stage: stage.kind }"
+                      :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id, stage: stage.kind }"
                       v-bind="{ 'aria-label': stage.name, 'data-stage-chip': stage.kind }"
                       class="inline-flex max-w-full rounded-full hover:opacity-80"
                       :class="['relative', CoarseHitArea.After]"
                     >
-                      <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : 'dashed'" wrap>
+                      <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : PillTone.Dashed" wrap>
                         {{ runKindWords(stage.kind, true) }}
                         <span v-if="stage.at" class="font-normal">· {{ shortAgeOf(stage.at) }}</span>
                       </CollectionPill>
@@ -220,13 +225,13 @@ async function retry(pipelineId: string) {
               </td>
               <td class="px-4 py-3 sm:px-5">
                 <div class="grid min-w-0 gap-1.5">
-                  <div v-if="row.state || row.read === 'stale'" class="flex flex-wrap gap-1.5">
+                  <div v-if="row.state || row.read === ReadState.Stale" class="flex flex-wrap gap-1.5">
                     <CollectionPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.state }">
                       {{ row.state }}
                     </CollectionPill>
                     <CollectionPill
-                      v-if="row.read === 'stale'"
-                      tone="warning"
+                      v-if="row.read === ReadState.Stale"
+                      :tone="PillTone.Warning"
                       v-bind="{
                         title: 'The latest read of these runs failed; the last ones read stay.',
                         'data-runs-stale': '',
@@ -260,7 +265,7 @@ async function retry(pipelineId: string) {
                     <RunFacts
                       class="mt-1"
                       :run="row.active"
-                      :to="{ kind: 'pipeline', id: row.pipeline.id, run: row.active.id }"
+                      :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id, run: row.active.id }"
                       compact
                     />
                   </div>
@@ -269,7 +274,7 @@ async function retry(pipelineId: string) {
                     <p class="break-words text-muted-foreground">
                       {{ row.autoOff.detail }} ·
                       <ConsoleLink
-                        :to="{ kind: 'pipeline', id: row.pipeline.id, run: row.autoOff.runId }"
+                        :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id, run: row.autoOff.runId }"
                         v-bind="{ 'aria-label': `Open the run that turned ${row.label} off` }"
                         class="text-primary hover:underline"
                         :class="['relative', CoarseHitArea.After]"
@@ -278,7 +283,7 @@ async function retry(pipelineId: string) {
                       </ConsoleLink>
                     </p>
                   </div>
-                  <div v-if="row.read === 'loading'" class="py-0.5" v-bind="{ 'data-runs-loading': '' }">
+                  <div v-if="row.read === ReadState.Loading" class="py-0.5" v-bind="{ 'data-runs-loading': '' }">
                     <span
                       class="block h-4 w-32 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none"
                       aria-hidden="true"
@@ -286,14 +291,14 @@ async function retry(pipelineId: string) {
                     <span class="sr-only">Loading runs…</span>
                   </div>
                   <div
-                    v-else-if="row.read === 'unavailable'"
+                    v-else-if="row.read === ReadState.Unavailable"
                     class="flex flex-wrap items-center gap-2"
                     v-bind="{ 'data-runs-unavailable': '' }"
                   >
                     <span class="text-muted-foreground">Runs could not be read</span>
                     <Button
-                      size="sm"
-                      variant="outline"
+                      :size="Size.Sm"
+                      :variant="ButtonVariant.Outline"
                       :is-disabled="retrying.has(row.pipeline.id)"
                       v-bind="{ 'aria-label': `Retry the runs of ${row.label}` }"
                       @click="retry(row.pipeline.id)"

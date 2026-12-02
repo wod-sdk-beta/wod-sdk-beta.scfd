@@ -1,5 +1,16 @@
-import type { PostProcessingModel, ProcessedAttemptModel, ProcessedPassModel } from '../../contracts';
+import {
+  type PostProcessingModel,
+  type ProcessedAttemptModel,
+  type ProcessedPassModel,
+  CallOutcome,
+} from '../../contracts';
 import { costText } from './ProcessedWords';
+
+/** The boundary between a lower-case and an upper-case letter. @internal */
+const CamelCaseBoundary = /([a-z])([A-Z])/g;
+
+/** A prompt name that carries its version: `prompt-3`. @internal */
+const PromptVersion = /^prompt-(\d+)$/;
 
 /** A pass's calls split around the one that produced its answer. */
 export interface PassAttempts {
@@ -25,7 +36,7 @@ export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
     const named = all.findIndex((attempt) => attempt.id === pass.inferenceId);
     if (named >= 0) return named;
     for (let position = all.length - 1; position >= 0; position--)
-      if (all[position]!.outcome === 'succeeded') return position;
+      if (all[position]!.outcome === CallOutcome.Succeeded) return position;
     return all.length - 1;
   })();
   const final = index >= 0 ? all[index] : undefined;
@@ -40,15 +51,15 @@ export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
 
 /** The words of a call's outcome. */
 export const OutcomeWords: Record<string, string> = {
-  succeeded: 'succeeded',
-  failed: 'failed',
-  refused: 'refused',
-  schemaInvalid: 'invalid answer',
+  [CallOutcome.Succeeded]: 'succeeded',
+  [CallOutcome.Failed]: 'failed',
+  [CallOutcome.Refused]: 'refused',
+  [CallOutcome.SchemaInvalid]: 'invalid answer',
 };
 
 /** The words of a failed call's error kind: `rateLimited` reads `rate limited`. */
 export function errorKindWords(kind?: string) {
-  return kind ? kind.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : undefined;
+  return kind ? kind.replace(CamelCaseBoundary, '$1 $2').toLowerCase() : undefined;
 }
 
 /** The cost of a call as the page shows it: an unpriced route's call reads `unpriced`, never `$0`. */
@@ -69,7 +80,7 @@ export function totalCostText(attempts: readonly ProcessedAttemptModel[]) {
 export function processorOf(result: Pick<PostProcessingModel, 'processor'>) {
   const [schema = result.processor, route, prompt] = result.processor.split(':');
   const slash = route?.indexOf('/') ?? -1;
-  const version = prompt?.match(/^prompt-(\d+)$/)?.[1];
+  const version = prompt?.match(PromptVersion)?.[1];
   return {
     schema,
     provider: slash > 0 ? route!.slice(0, slash) : undefined,

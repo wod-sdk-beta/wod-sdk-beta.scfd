@@ -1,0 +1,59 @@
+/** Defines the console's route names. */
+export const RouteName = {
+  /** Refers to the console route. */
+  Console: 'console',
+  /** Refers to the home route. */
+  Home: 'home',
+  /** Refers to the sources route. */
+  Sources: 'sources',
+  /** Refers to the available route. */
+  Available: 'available',
+  /** Refers to the source route. */
+  Source: 'source',
+  /** Refers to the source posts route. */
+  SourcePosts: 'source-posts',
+  /** Refers to the source processed route. */
+  SourceProcessed: 'source-processed',
+  /** Refers to the source processed post route. */
+  SourceProcessedPost: 'source-processed-post',
+  /** Refers to the source post route. */
+  SourcePost: 'source-post',
+  /** Refers to the source runs route. */
+  SourceRuns: 'source-runs',
+  /** Refers to the source pipelines route. */
+  SourcePipelines: 'source-pipelines',
+  /** Refers to the source run route. */
+  SourceRun: 'source-run',
+  /** Refers to the source settings route. */
+  SourceSettings: 'source-settings',
+  /** Refers to the pipelines route. */
+  Pipelines: 'pipelines',
+  /** Refers to the pipeline route. */
+  Pipeline: 'pipeline',
+  /** Refers to the pipeline logs route. */
+  PipelineLogs: 'pipeline-logs',
+  /** Refers to the pipeline discoveries route. */
+  PipelineDiscoveries: 'pipeline-discoveries',
+  /** Refers to the pipeline run route. */
+  PipelineRun: 'pipeline-run',
+  /** Refers to the pipeline stage route. */
+  PipelineStage: 'pipeline-stage',
+  /** Refers to the pipeline stage logs route. */
+  PipelineStageLogs: 'pipeline-stage-logs',
+  /** Refers to the pipeline stage discoveries route. */
+  PipelineStageDiscoveries: 'pipeline-stage-discoveries',
+  /** Refers to the pipeline stage run route. */
+  PipelineStageRun: 'pipeline-stage-run',
+  /** Refers to the entities route. */
+  Entities: 'entities',
+  /** Refers to the entity route. */
+  Entity: 'entity',
+  /** Refers to the subscribers route. */
+  Subscribers: 'subscribers',
+  /** Refers to the access route. */
+  Access: 'access',
+  /** Refers to the media route. */
+  Media: 'media',
+} as const;
+
+export type RouteName = (typeof RouteName)[keyof typeof RouteName];

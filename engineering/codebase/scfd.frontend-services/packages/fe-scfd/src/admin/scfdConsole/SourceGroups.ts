@@ -1,6 +1,9 @@
 import type { SourceGroupModel, SourceOverviewModel } from '../../contracts';
 import { groupLabel } from './GroupLabel';
-import { type PillTone, statusWords } from './SourceWords';
+import { statusWords, PillTone } from './SourceWords';
+
+/** The fewest days a group trend draws (days). @internal */
+const MinTrendDays = 14;
 
 /** One publisher on the Sources page: its group, or `Other` for sources filed under none. */
 export interface GalleryGroup {
@@ -53,7 +56,7 @@ export function galleryGroupsOf(groups: readonly SourceGroupModel[], sources: re
 
 /** A group's 14-day trend: its sources' new posts summed per day. */
 export function groupTrendOf(sources: readonly SourceOverviewModel[]) {
-  const length = Math.max(14, ...sources.map((source) => source.newPostsDaily.length));
+  const length = Math.max(MinTrendDays, ...sources.map((source) => source.newPostsDaily.length));
   return Array.from({ length }, (_, day) =>
     sources.reduce((sum, source) => {
       const offset = length - source.newPostsDaily.length;
@@ -75,9 +78,9 @@ export function groupCollectionPill(sources: readonly SourceOverviewModel[]): { 
   const collected = sources.flatMap((source) =>
     source.lastPostFollowUpCapture ? [source.lastPostFollowUpCapture] : [],
   );
-  if (!collected.length) return { text: 'no collection yet', tone: 'dashed' };
+  if (!collected.length) return { text: 'no collection yet', tone: PillTone.Dashed };
   const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
   const count = fresh ? `+${fresh} new` : 'nothing new';
   const status = GroupStatuses.find((status) => collected.some((collection) => collection.status === status));
-  return { text: status ? `${count} · ${statusWords(status)}` : count, tone: 'outline' };
+  return { text: status ? `${count} · ${statusWords(status)}` : count, tone: PillTone.Outline };
 }

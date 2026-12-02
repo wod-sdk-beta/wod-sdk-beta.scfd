@@ -10,9 +10,11 @@ import {
   ModalDescription,
   ModalHeader,
   ModalTitle,
+  ModalSize,
 } from '@wow-two-beta/fe/presentation/overlays';
 import { useScfdConsole } from './ScfdConsole';
 import { plural } from './SourceWords';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /**
  * A small dialog over the Sources page: the groups — publishers whose channels or branches are sources — with how many
@@ -40,7 +42,7 @@ async function create() {
 
 <template>
   <Modal :open="props.open" @update:open="emit('update:open', $event)">
-    <ModalContent size="md">
+    <ModalContent :size="ModalSize.Md">
       <ModalHeader>
         <ModalTitle>Groups</ModalTitle>
         <ModalDescription>
@@ -78,7 +80,7 @@ async function create() {
             <span class="font-medium">Description (optional)</span>
             <TextInput v-model="description" placeholder="Event listings across Uzbekistan." maxlength="240" />
           </label>
-          <Button type="submit" :is-loading="pending" :is-disabled="!name.trim()">Create group</Button>
+          <Button :type="ButtonType.Submit" :is-loading="pending" :is-disabled="!name.trim()">Create group</Button>
         </form>
       </ModalBody>
     </ModalContent>

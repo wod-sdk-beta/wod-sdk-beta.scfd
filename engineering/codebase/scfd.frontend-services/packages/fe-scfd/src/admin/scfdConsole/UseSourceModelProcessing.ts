@@ -1,11 +1,11 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import type { ModelProcessingMode } from '../../contracts';
+import { ModelProcessingMode } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 
 export const ModelProcessingChoices: readonly { readonly value: ModelProcessingMode; readonly label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'manual', label: 'Manual' },
-  { value: 'auto', label: 'Automatic' },
+  { value: ModelProcessingMode.Off, label: 'Off' },
+  { value: ModelProcessingMode.Manual, label: 'Manual' },
+  { value: ModelProcessingMode.Auto, label: 'Automatic' },
 ];
 
 /** Reads and updates the source policy shared by Settings and the Instagram Post Content Processing card. */

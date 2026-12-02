@@ -7,11 +7,9 @@ export {
   type ScfdConsole,
   type ScfdConsoleOptions,
   type PipelineDraft,
-  type PipelineTab,
   type PostDetails,
   type SectionCheck,
   type SectionScheduleChange,
-  type SourceTab,
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
 export type { SourceSection } from './scfdConsole/SourceSections';
@@ -21,9 +19,9 @@ export {
   readMethodOf,
   runProblem,
   StateWords,
-  type GalleryView,
-  type PillTone,
-  type ReadMethod,
+  GalleryView,
+  PillTone,
+  ReadMethod,
 } from './scfdConsole/SourceWords';
 export { OtherGroupKey, groupElementId, type GalleryGroup } from './scfdConsole/SourceGroups';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
@@ -55,3 +53,8 @@ export { default as EntitiesPanel } from './scfdConsole/EntitiesPanel.vue';
 export { default as EntityPanel } from './scfdConsole/EntityPanel.vue';
 export { default as SubscribersPanel } from './scfdConsole/SubscribersPanel.vue';
 export { default as AccessPanel } from './scfdConsole/AccessPanel.vue';
+export { PipelineTab } from './scfdConsole/PipelineTab';
+export { SourceTab } from './scfdConsole/SourceTab';
+export { SourcesFilter } from './scfdConsole/SourcesFilter';
+export { PlaceKind } from './scfdConsole/PlaceKind';
+export { Glyph } from './scfdConsole/PostGlyphs';

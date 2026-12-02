@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card, EmptyState } from '@wow-two-beta/fe/presentation/display';
-import type { EntityPostModel, EntityTimelineModel } from '../../contracts';
+import { type EntityPostModel, type EntityTimelineModel, Certainty, EntityStatus } from '../../contracts';
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
@@ -20,8 +20,13 @@ import {
   roleWords,
 } from './EntityWords';
 import { placeText } from './ProcessedWords';
-import { dateOf } from './SourceWords';
+import { dateOf, PillTone } from './SourceWords';
 import { useScfdConsole } from './ScfdConsole';
+import { ReadState } from './ReadState';
+import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { HttpStatus } from './HttpStatus';
+import { SourceTab } from './SourceTab';
 
 /**
  * One entity: its name above the page, then on a wide page the years it ran in a main column, newest first — the
@@ -38,7 +43,7 @@ const PostsPage = 200;
 const entity = shallowRef<EntityTimelineModel>();
 const posts = shallowRef<readonly EntityPostModel[]>([]);
 const next = ref<string>();
-const state = ref<'loading' | 'ready' | 'unavailable' | 'missing'>('loading');
+const state = ref<ReadState>(ReadState.Loading);
 const postsFailed = ref(false);
 const retrying = ref(false);
 const appending = ref(false);
@@ -68,7 +73,7 @@ async function load() {
   read?.abort();
   const controller = new AbortController();
   read = controller;
-  state.value = 'loading';
+  state.value = ReadState.Loading;
   postsFailed.value = false;
   moreFailed.value = false;
   entity.value = undefined;
@@ -81,7 +86,7 @@ async function load() {
   ]);
   if (controller.signal.aborted) return;
   if (!timeline.ok) {
-    state.value = timeline.failure.status === 404 ? 'missing' : 'unavailable';
+    state.value = timeline.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
     return;
   }
   entity.value = timeline.value;
@@ -90,7 +95,7 @@ async function load() {
     posts.value = page.value.data;
     next.value = page.value.hasMore ? page.value.next : undefined;
   } else postsFailed.value = true;
-  state.value = 'ready';
+  state.value = ReadState.Ready;
 }
 
 /** Reads the first page of posts again after it failed; the entity itself is already shown. */
@@ -133,24 +138,28 @@ onScopeDispose(() => {
 });
 
 function postPlace(post: EntityPostModel) {
-  return post.sourceId ? ({ kind: 'source', id: post.sourceId, tab: 'posts', post: post.postId } as const) : undefined;
+  return post.sourceId
+    ? ({ kind: PlaceKind.Source, id: post.sourceId, tab: SourceTab.Posts, post: post.postId } as const)
+    : undefined;
 }
 </script>
 
 <template>
   <div v-if="entity" class="@container flex min-w-0 flex-col gap-5">
-    <BackLink :to="{ kind: 'entities' }" label="All entities" />
+    <BackLink :to="{ kind: PlaceKind.Entities }" label="All entities" />
 
     <header class="flex min-w-0 flex-wrap items-center gap-2">
       <h1 class="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">{{ title }}</h1>
-      <CollectionPill tone="info">
+      <CollectionPill :tone="PillTone.Info">
         <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
         {{ entityKindWords(entity.entityType) }}
       </CollectionPill>
-      <CollectionPill v-if="entity.primaryDomain" tone="outline" v-bind="{ title: entity.primaryDomain }">
+      <CollectionPill v-if="entity.primaryDomain" :tone="PillTone.Outline" v-bind="{ title: entity.primaryDomain }">
         {{ domainWords(entity.primaryDomain) }}
       </CollectionPill>
-      <CollectionPill v-if="entity.status !== 'active'" tone="warning">{{ entity.status }}</CollectionPill>
+      <CollectionPill v-if="entity.status !== EntityStatus.Active" :tone="PillTone.Warning">
+        {{ entity.status }}
+      </CollectionPill>
     </header>
     <p v-if="entity.requestedId" class="text-sm text-muted-foreground" role="status">
       The entity asked for was merged into this one.
@@ -161,7 +170,7 @@ function postPlace(post: EntityPostModel) {
     -->
     <div class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
       <aside aria-label="Entity facts" class="min-w-0 @5xl:col-start-2 @5xl:row-start-1">
-        <Card padding="xl" class="min-w-0">
+        <Card :padding="Padding.Xl" class="min-w-0">
           <h2 class="text-lg font-semibold">Facts</h2>
           <dl class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3 text-sm">
             <div>
@@ -203,10 +212,12 @@ function postPlace(post: EntityPostModel) {
             v-bind="{ 'data-posts-failed': '' }"
           >
             <span role="status">Could not load this entity's posts.</span>
-            <Button variant="outline" size="sm" :is-disabled="retrying" @click="retryPosts">Retry</Button>
+            <Button :variant="ButtonVariant.Outline" :size="Size.Sm" :is-disabled="retrying" @click="retryPosts">
+              Retry
+            </Button>
           </div>
           <section v-for="row in years" :key="row.year" class="min-w-0" :aria-label="String(row.year)">
-            <Card padding="xl" class="grid gap-3">
+            <Card :padding="Padding.Xl" class="grid gap-3">
               <h2 class="flex items-baseline gap-2 text-lg font-semibold">
                 {{ row.year }}
                 <span class="text-xs font-normal text-muted-foreground">
@@ -225,7 +236,7 @@ function postPlace(post: EntityPostModel) {
                     {{ occurrenceStatusWords(occurrence) }}
                   </CollectionPill>
                   <span
-                    v-if="occurrence.certainty === 'estimated' && !occurrence.predicted"
+                    v-if="occurrence.certainty === Certainty.Estimated && !occurrence.predicted"
                     class="text-muted-foreground"
                   >
                     estimated
@@ -266,11 +277,11 @@ function postPlace(post: EntityPostModel) {
               <span class="text-sm text-muted-foreground" role="status" v-bind="{ 'data-more-failed': '' }">
                 Could not load more posts.
               </span>
-              <Button variant="outline" :is-disabled="appending" @click="more">
+              <Button :variant="ButtonVariant.Outline" :is-disabled="appending" @click="more">
                 {{ appending ? 'Loading…' : 'Retry' }}
               </Button>
             </template>
-            <Button v-else variant="outline" :is-disabled="appending" @click="more">
+            <Button v-else :variant="ButtonVariant.Outline" :is-disabled="appending" @click="more">
               {{ appending ? 'Loading…' : 'Show more posts' }}
             </Button>
           </div>
@@ -278,15 +289,17 @@ function postPlace(post: EntityPostModel) {
       </div>
     </div>
   </div>
-  <p v-else-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Loading the entity…</p>
-  <Card v-else-if="state === 'unavailable'" padding="lg" v-bind="{ role: 'status' }">
+  <p v-else-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading the entity…</p>
+  <Card v-else-if="state === ReadState.Unavailable" :padding="Padding.Lg" v-bind="{ role: 'status' }">
     <p class="mb-3 text-sm">Could not load this entity.</p>
-    <Button variant="outline" @click="load">Retry</Button>
+    <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
   </Card>
-  <Card v-else padding="sm">
+  <Card v-else :padding="Padding.Sm">
     <EmptyState title="Entity not found" description="This entity is not in the workspace you have open.">
       <template #actions>
-        <ConsoleLink :to="{ kind: 'entities' }" class="text-sm text-primary hover:underline">All entities</ConsoleLink>
+        <ConsoleLink :to="{ kind: PlaceKind.Entities }" class="text-sm text-primary hover:underline">
+          All entities
+        </ConsoleLink>
       </template>
     </EmptyState>
   </Card>

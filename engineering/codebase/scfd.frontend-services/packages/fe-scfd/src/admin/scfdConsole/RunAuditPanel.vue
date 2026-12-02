@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { RunModel } from '../../contracts/EngineModels';
 import type { PipelineStageKind, RunAttemptModel } from '../../contracts/PipelineStagesModel';
@@ -12,8 +12,32 @@ import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
 import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, webUrlOf, type PillTone } from './SourceWords';
+import { agoOf, dateTimeOf, statusWords, webUrlOf, PillTone } from './SourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
+import { Size, Padding } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+
+/** The query key of a fetched page's URL that carries its page number. @internal */
+const PageQueryKey = 'page';
+
+/** Every underscore. @internal */
+const Underscores = /_/g;
+
+/** The boundary between a lower-case and an upper-case letter. @internal */
+const CamelCaseBoundary = /([a-z])([A-Z])/g;
+
+/** An outcome that went well. @internal */
+const SuccessOutcome = /^(ok|completed|succeeded|not_?modified|unchanged)$/i;
+
+/** An outcome that neither went well nor failed. @internal */
+const NeutralOutcome = /^(cancelled|skipped)$/i;
+
+/** Digits and nothing else. @internal */
+const WholeNumber = /^\d+$/;
+
+/** How often a canvas run is polled (ms). @internal */
+const CanvasPollMs = 1000;
 
 const props = defineProps<{
   sourceId: string;
@@ -134,7 +158,7 @@ watch(
       () => {
         if ((active.value || (run.value && error.value)) && !document.hidden) void load();
       },
-      canvas ? 1000 : PipelinePollMs,
+      canvas ? CanvasPollMs : PipelinePollMs,
     );
     cancel(() => {
       controller.abort();
@@ -146,7 +170,7 @@ watch(
 
 function outcome(value?: string) {
   if (!value) return 'Running';
-  return value.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return value.replace(Underscores, ' ').replace(CamelCaseBoundary, '$1 $2');
 }
 
 /** An attempt's outcome as a pill reads it: lowercase, `running` until it ends. */
@@ -156,10 +180,10 @@ function outcomeWords(value?: string) {
 
 /** An attempt's pill tint: running, a clean fetch, a stop nobody needs to read, or one to look at. */
 function outcomeTone(value?: string): PillTone {
-  if (!value) return 'info';
-  if (/^(ok|completed|succeeded|not_?modified|unchanged)$/i.test(value)) return 'success';
-  if (/^(cancelled|skipped)$/i.test(value)) return 'neutral';
-  return 'warning';
+  if (!value) return PillTone.Info;
+  if (SuccessOutcome.test(value)) return PillTone.Success;
+  if (NeutralOutcome.test(value)) return PillTone.Neutral;
+  return PillTone.Warning;
 }
 
 /** The figures under an attempt: its step, when it started and for how long, the answer, finds and the next try. */
@@ -186,8 +210,8 @@ function targetLabel(target: string) {
   const href = webUrlOf(target);
   if (!href) return target;
   const url = new URL(href);
-  const page = url.searchParams.get('page');
-  if (page && /^\d+$/.test(page)) return `Page ${page} · ${url.hostname}`;
+  const page = url.searchParams.get(PageQueryKey);
+  if (page && WholeNumber.test(page)) return `Page ${page} · ${url.hostname}`;
   return url.pathname.split('/').filter(Boolean).at(-1) ?? url.hostname;
 }
 
@@ -201,7 +225,7 @@ function movePage(delta: number) {
   <div class="grid min-w-0 gap-5">
     <BackLink
       v-if="!embedded"
-      :to="{ kind: 'source', id: sourceId, tab: 'runs' }"
+      :to="{ kind: PlaceKind.Source, id: sourceId, tab: SourceTab.Runs }"
       :label="`Runs of ${session.sourceName(sourceId)}`"
     />
     <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
@@ -229,7 +253,7 @@ function movePage(delta: number) {
       <section v-if="client && !canvas" class="min-w-0" aria-label="Step attempts">
         <component
           :is="embedded ? 'div' : Card"
-          v-bind="embedded ? {} : { padding: 'xl' }"
+          v-bind="embedded ? {} : { padding: Padding.Xl }"
           class="@container grid min-w-0 gap-3"
         >
           <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">Step attempts</component>
@@ -250,7 +274,11 @@ function movePage(delta: number) {
                     <CollectionPill :tone="outcomeTone(group.final.outcome)">
                       {{ outcomeWords(group.final.outcome) }}
                     </CollectionPill>
-                    <CollectionPill v-if="group.previous.length" tone="outline" v-bind="{ 'data-final-attempt': '' }">
+                    <CollectionPill
+                      v-if="group.previous.length"
+                      :tone="PillTone.Outline"
+                      v-bind="{ 'data-final-attempt': '' }"
+                    >
                       final attempt {{ group.final.attempt }}
                     </CollectionPill>
                   </div>
@@ -272,8 +300,8 @@ function movePage(delta: number) {
                 </div>
                 <Button
                   v-if="group.final.operations?.length"
-                  size="sm"
-                  variant="outline"
+                  :size="Size.Sm"
+                  :variant="ButtonVariant.Outline"
                   v-bind="{ 'aria-pressed': group.final === attempt }"
                   @click="selected = attemptKey(group.final)"
                 >
@@ -324,8 +352,8 @@ function movePage(delta: number) {
                       {{ durationWords(earlier.startedAtUtc, earlier.finishedAtUtc) }}
                       <Button
                         v-if="earlier.operations?.length"
-                        size="xs"
-                        variant="outline"
+                        :size="Size.Xs"
+                        :variant="ButtonVariant.Outline"
                         v-bind="{ 'aria-pressed': earlier === attempt }"
                         :aria-label="`Inspect the steps of attempt ${earlier.attempt}`"
                         @click="selected = attemptKey(earlier)"
@@ -339,8 +367,15 @@ function movePage(delta: number) {
             </li>
           </ul>
           <div v-if="offset || attempts.length === limit" class="flex gap-2">
-            <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Previous</Button>
-            <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">
+            <Button :size="Size.Sm" :variant="ButtonVariant.Outline" :is-disabled="offset === 0" @click="movePage(-1)">
+              Previous
+            </Button>
+            <Button
+              :size="Size.Sm"
+              :variant="ButtonVariant.Outline"
+              :is-disabled="attempts.length < limit"
+              @click="movePage(1)"
+            >
               Next
             </Button>
           </div>
@@ -354,7 +389,7 @@ function movePage(delta: number) {
     >
       <component
         :is="embedded && !canvas ? 'div' : Card"
-        v-bind="embedded && !canvas ? {} : { padding: 'xl' }"
+        v-bind="embedded && !canvas ? {} : { padding: Padding.Xl }"
         class="grid min-w-0 gap-3"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -388,8 +423,15 @@ function movePage(delta: number) {
         <p v-else-if="attempt" class="text-sm text-muted-foreground">This attempt has an outcome record.</p>
         <p v-else class="text-sm text-muted-foreground">Waiting for the pipeline plan.</p>
         <div v-if="canvas && (offset || attempts.length === limit)" class="flex gap-2">
-          <Button size="sm" variant="outline" :is-disabled="offset === 0" @click="movePage(-1)">Newer attempts</Button>
-          <Button size="sm" variant="outline" :is-disabled="attempts.length < limit" @click="movePage(1)">
+          <Button :size="Size.Sm" :variant="ButtonVariant.Outline" :is-disabled="offset === 0" @click="movePage(-1)">
+            Newer attempts
+          </Button>
+          <Button
+            :size="Size.Sm"
+            :variant="ButtonVariant.Outline"
+            :is-disabled="attempts.length < limit"
+            @click="movePage(1)"
+          >
             Older attempts
           </Button>
         </div>

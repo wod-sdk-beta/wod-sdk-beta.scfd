@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourcePostFollowUpCaptureModel } from '../../contracts';
+import { type SourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -13,27 +13,29 @@ import {
   statusWords,
   tipText,
   type TipLine,
+  PillTone,
 } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
 
 /** Compact last-collection age and result, with exact timing and an audit link for incomplete runs. */
 defineOptions({ name: 'LastPostFollowUpCapturePill' });
 const props = withDefaults(
-  defineProps<{ collection?: SourcePostFollowUpCaptureModel; sourceId?: string; size?: 'sm' | 'md' }>(),
+  defineProps<{ collection?: SourcePostFollowUpCaptureModel; sourceId?: string; size?: Extract<Size, 'sm' | 'md'> }>(),
   {
     collection: undefined,
     sourceId: undefined,
-    size: 'sm',
+    size: Size.Sm,
   },
 );
-const incomplete = computed(
-  () => !!props.collection && ['partial', 'failed', 'cancelled'].includes(props.collection.status),
-);
+/** The run statuses that end short of a full collection. @internal */
+const IncompleteStatuses: readonly string[] = [RunStatus.Partial, RunStatus.Failed, RunStatus.Cancelled];
+const incomplete = computed(() => !!props.collection && IncompleteStatuses.includes(props.collection.status));
 const text = computed(() => {
   const run = props.collection;
   if (!run) return 'no collection yet';
-  if (run.status === 'running') return 'running';
-  if (run.status === 'queued') return 'queued';
+  if (run.status === RunStatus.Running) return 'running';
+  if (run.status === RunStatus.Queued) return 'queued';
   return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */
@@ -55,13 +57,13 @@ const hint = computed<TipLine[]>(() => {
     </template>
     <ConsoleLink
       v-if="incomplete && props.sourceId && props.collection"
-      :to="{ kind: 'source', id: props.sourceId, run: props.collection.runId }"
+      :to="{ kind: PlaceKind.Source, id: props.sourceId, run: props.collection.runId }"
       class="relative z-10 max-w-full rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       :class="CoarseHitArea.After"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"
     >
       <CollectionPill
-        :tone="props.collection.status === 'failed' ? 'danger' : 'warning'"
+        :tone="props.collection.status === RunStatus.Failed ? PillTone.Danger : PillTone.Warning"
         :size="props.size"
         wrap
         v-bind="{ 'data-pill': 'last-collection' }"

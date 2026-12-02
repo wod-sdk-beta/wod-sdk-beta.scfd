@@ -1,11 +1,13 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SourceOverviewModel, SourcePostModel, SourcePostPage } from '../src/contracts';
 import SourcePostsTab from '../src/admin/scfdConsole/SourcePostsTab.vue';
+import { PillTone } from '../src/admin/scfdConsole/SourceWords';
 import { useSourcePostPages } from '../src/admin/scfdConsole/UseSourcePostPages';
 import { useSourcesView } from '../src/admin/scfdConsole/UseSourcesView';
 
@@ -613,7 +615,7 @@ describe('post list review refinements', () => {
     expect(row.text()).not.toMatch(/Chilonzor|Toshkent|for rent/);
   });
 
-  it('tints a card’s pills by where they sit: glass on the photo, frost on the blurred panel', async () => {
+  it('tints a card’s pills by where they sit: tint on the photo, frost on the blurred panel', async () => {
     const flat = post('flat', {
       kind: 'listing',
       postedAt: '2026-11-19',
@@ -632,19 +634,15 @@ describe('post list review refinements', () => {
     await flushPromises();
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
     const category = cards[0]!.get('[data-media-card-top="start"] [data-listing-category]');
-    expect(category.attributes('data-tone')).toBe('glass');
-    expect(category.classes()).toEqual(
-      expect.arrayContaining(['border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md']),
-    );
+    expect(category.attributes('data-tone')).toBe(PillTone.Tint);
+    expect(category.classes()).toContain(SurfaceStyle.Tint);
     expect(category.classes()).not.toContain('bg-black/45');
     for (const card of cards) {
       const panel = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
       const pills = [...panel.querySelectorAll('[data-tone], .rounded-full.h-6')];
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect([...pill.classList]).toEqual(
-          expect.arrayContaining(['h-6', 'px-2.5', 'border-tint-40', 'bg-tint-20', 'text-white']),
-        );
+        expect([...pill.classList]).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
         expect([...pill.classList].some((name) => name.startsWith('backdrop-blur'))).toBe(false);
       }
     }
@@ -659,7 +657,7 @@ describe('post list review refinements', () => {
     const card = wrapper.get('ul[aria-label="Posts"] > li');
     const row = card.get('[data-media-card-top="start"] [data-card-top-pills]');
     const category = row.findAll('[data-tone]').find((pill) => pill.text() === 'fashion')!;
-    expect(category.attributes('data-tone')).toBe('glass');
+    expect(category.attributes('data-tone')).toBe(PillTone.Tint);
     expect(category.find('[data-pill-leading] svg').exists()).toBe(true);
     expect(category.find('[data-pill-label] svg').exists()).toBe(false);
     expect(card.get('[data-media-card-panel]').find('[data-card-top-pills]').exists()).toBe(false);

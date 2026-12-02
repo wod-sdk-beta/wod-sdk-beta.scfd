@@ -8,6 +8,26 @@ import {
 import type { PipelineStageKind, SourceDayActivityModel } from '../../contracts';
 import { StageOrder, WorkLabels } from './PipelineActivity';
 import { utcDayOf } from './SourceWords';
+import { ActivityFigureKey } from './ActivityFigureKey';
+import { DaysPerWeek, IsoDateLength } from './TimeUnits';
+
+/** The groups the busy days are split into. @internal */
+const TercileCount = 3;
+
+/** The count of terciles that bounds the first one. @internal */
+const FirstTercile = 1;
+
+/** The count of terciles that bounds the second one. @internal */
+const SecondTercile = 2;
+
+/** The activity level of a day in the first tercile. @internal */
+const LowLevel = 2;
+
+/** The activity level of a day in the second tercile. @internal */
+const MiddleLevel = 3;
+
+/** The activity level of a day above the second tercile. @internal */
+const HighLevel = 4;
 
 /**
  * The Overview's activity grid rules: one cell per UTC day of the summary's window, which the SDK grid draws as is.
@@ -33,7 +53,7 @@ export interface ActivityWindow {
 /** One figure of a day, a line of its card: `3 post preview capture`, `1 failed`, `+40 new`. */
 export interface ActivityFigure {
   /** What it counts: a stage's runs, the failed runs or the new posts. */
-  readonly key: PipelineStageKind | 'failed' | 'new';
+  readonly key: PipelineStageKind | ActivityFigureKey;
   /** The count as printed: `3`, `+40`. */
   readonly count: string;
   /** The words after the count: `post preview capture`, `failed`, `new`. */
@@ -69,7 +89,7 @@ export function activityDateOf(day: string | undefined): ActivityDate | undefine
 
 /** Today as a UTC calendar day, the day the summary buckets runs and posts by. */
 export function utcTodayOf(now: Date): ActivityDate {
-  return activityDateOf(now.toISOString().slice(0, 10))!;
+  return activityDateOf(now.toISOString().slice(0, IsoDateLength))!;
 }
 
 /** The summary's window ending `today`: `SourceActivityDays` days, both ends included. */
@@ -101,8 +121,8 @@ export function activityTercilesOf(days: readonly SourceDayActivityModel[]): Act
     .filter((count) => count > 0)
     .sort((a, b) => a - b);
   if (!counts.length) return undefined;
-  const at = (part: number) => counts[Math.max(0, Math.ceil((counts.length * part) / 3) - 1)]!;
-  return { first: at(1), second: at(2) };
+  const at = (part: number) => counts[Math.max(0, Math.ceil((counts.length * part) / TercileCount) - 1)]!;
+  return { first: at(FirstTercile), second: at(SecondTercile) };
 }
 
 /** A day's fill step: 0 empty, 1 for runs without new posts, 2-4 by the new-post terciles. */
@@ -113,8 +133,8 @@ export function activityLevelOf(
   const runs = runsOf(day);
   if (day.newPosts <= 0) return runs > 0 || day.failed > 0 ? 1 : 0;
   if (runs === 0 && day.failed === 0) return 1;
-  if (!terciles || day.newPosts <= terciles.first) return 2;
-  return day.newPosts <= terciles.second ? 3 : 4;
+  if (!terciles || day.newPosts <= terciles.first) return LowLevel;
+  return day.newPosts <= terciles.second ? MiddleLevel : HighLevel;
 }
 
 /** A day's figures, one per card line: each stage's runs, then the failed runs, then the new posts; no zero. */
@@ -124,8 +144,8 @@ export function activityFiguresOf(day: SourceDayActivityModel): ActivityFigure[]
     const count = day.runs[kind] ?? 0;
     if (count > 0) figures.push({ key: kind, count: `${count}`, word: WorkLabels[kind].toLowerCase() });
   }
-  if (day.failed > 0) figures.push({ key: 'failed', count: `${day.failed}`, word: 'failed' });
-  if (day.newPosts > 0) figures.push({ key: 'new', count: `+${day.newPosts}`, word: 'new' });
+  if (day.failed > 0) figures.push({ key: ActivityFigureKey.Failed, count: `${day.failed}`, word: 'failed' });
+  if (day.newPosts > 0) figures.push({ key: ActivityFigureKey.New, count: `+${day.newPosts}`, word: 'new' });
   return figures;
 }
 
@@ -192,7 +212,7 @@ function countWords(count: number, word: string) {
 
 /** How many whole weeks the window spans, rounded: 371 days read `53 weeks`. */
 export function activityWeeksOf(window: ActivityWindow): number {
-  return Math.round((window.from.until(window.to).days + 1) / 7);
+  return Math.round((window.from.until(window.to).days + 1) / DaysPerWeek);
 }
 
 /**

@@ -4,17 +4,19 @@ import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf } from './PostGlyphs';
-import type { PostLabel } from './PostLabels';
+import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf, Glyph } from './PostGlyphs';
+import { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
-import { readMethodOf, type PillTone } from './SourceWords';
+import { readMethodOf, PillTone } from './SourceWords';
+import { SourceFamily } from '../../contracts';
+import { UndeterminedLanguage } from './SourceSections';
 
 /** A tone both pills draw: CollectionPill by name, PostLanguagePill as the SDK variant of the same name. */
 type SharedTone = PillTone & InertPillVariant;
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
- * `onImage` draws them in frost for a card's blurred panel; `tone` overrides it, as `glass` for a card's top-start row over
+ * `onImage` draws them in frost for a card's blurred panel; `tone` overrides it, as `tint` for a card's top-start row over
  * the photo. `compact` writes the language as its code. A card keeps
  * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
  * and source pills down to their padding. A label with no text draws no pill.
@@ -43,7 +45,7 @@ const props = withDefaults(
     publisherCategory: undefined,
     language: undefined,
     sourceName: undefined,
-    family: 'site',
+    family: SourceFamily.Site,
     removed: false,
     hidden: undefined,
     onImage: false,
@@ -55,21 +57,21 @@ const props = withDefaults(
 const session = useScfdConsole();
 const section = computed(() => (props.pipelineId ? session.sectionParts(props.pipelineId) : undefined));
 const shows = (label: PostLabel) => !props.hidden?.has(label);
-const kind = computed(() => (shows('kind') ? props.kind : undefined));
+const kind = computed(() => (shows(PostLabel.Kind) ? props.kind : undefined));
 /** A label's text, or nothing for a missing or blank one, so no empty pill is drawn. */
 const textOf = (value: string | null | undefined) => value?.trim() || undefined;
 const category = computed(() => {
-  if (!shows('section')) return undefined;
+  if (!shows(PostLabel.Section)) return undefined;
   return textOf(props.publisherCategory === undefined ? section.value?.name : props.publisherCategory);
 });
 const sourceLabel = computed(() => textOf(props.sourceName));
 const language = computed(() => {
   const locale = props.language ?? section.value?.locale;
-  return shows('language') && locale !== 'und' ? locale : undefined;
+  return shows(PostLabel.Language) && locale !== UndeterminedLanguage ? locale : undefined;
 });
-const removed = computed(() => props.removed && shows('removed'));
+const removed = computed(() => props.removed && shows(PostLabel.Removed));
 const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
-const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? 'frost' : 'outline'));
+const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? PillTone.Frost : PillTone.Outline));
 </script>
 
 <template>
@@ -92,7 +94,7 @@ const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? 'frost' :
       {{ sourceLabel.toLowerCase() }}
     </CollectionPill>
     <CollectionPill v-if="removed" :tone="tone">
-      <template #icon><PillIcon name="deleted" /></template>
+      <template #icon><PillIcon :name="Glyph.Deleted" /></template>
       removed
     </CollectionPill>
   </div>

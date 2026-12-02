@@ -1,17 +1,24 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wow-two-beta/fe/router';
-import type { PipelineTab, SourceTab } from '@wow-two-beta/fe-scfd/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { PipelineTab, SourceTab } from '@wow-two-beta/fe-scfd/admin';
+import { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleSession from '../ConsoleSession.vue';
+
+/** The path segment of the pipelines page. @internal */
+const PipelinesPath = 'pipelines';
+
+/** A hash that names a source group. @internal */
+const GroupHash = /^#group-(.+)$/;
 
 /** The group a `#group-{id}` hash names, or nothing. @internal */
 function groupOfHash(route: RouteLocationNormalizedLoaded) {
-  const match = /^#group-(.+)$/.exec(route.hash);
+  const match = GroupHash.exec(route.hash);
   return match ? decodeURIComponent(match[1]!) : undefined;
 }
 
 /** One source's page on a tab: its own path, its props from the route; Runs takes its `?day=` too. @internal */
-function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
+function sourceTab(path: string, id: RouteName, title: string, tab: SourceTab) {
   return {
     path,
     id,
@@ -21,7 +28,7 @@ function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
       (route) => ({
         sourceId: String(route.params['id'] ?? ''),
         tab,
-        ...(tab === 'runs' && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
+        ...(tab === SourceTab.Runs && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
       }),
     ),
   };
@@ -31,9 +38,9 @@ function sourceTab(path: string, id: string, title: string, tab: SourceTab) {
 const RemovedPages = ['runs', 'posts', 'subscriptions', 'hosts'];
 
 const PipelinePath = 'pipelines/:id';
-const StagePath = `${PipelinePath}/stages/:stage(postPreviewCapture|postFollowUpCapture|postContentProcessing)`;
+const StagePath = `${PipelinePath}/stages/:stage(${Object.values(PipelineStageKind).join('|')})`;
 
-function pipelinePage(path: string, id: string, title: string, tab: PipelineTab = 'overview') {
+function pipelinePage(path: string, id: RouteName, title: string, tab: PipelineTab = PipelineTab.Overview) {
   return {
     path,
     id,
@@ -54,18 +61,18 @@ function pipelinePage(path: string, id: string, title: string, tab: PipelineTab 
 export const routes: RouteConfig = [
   {
     path: '/',
-    id: 'console',
+    id: RouteName.Console,
     component: ConsoleSession,
     children: [
       {
         index: true,
-        id: 'home',
+        id: RouteName.Home,
         handle: { title: 'Home', description: 'How the open workspace is doing: collections, failures and delivery.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/HomePage.vue')),
       },
       {
         path: 'sources',
-        id: 'sources',
+        id: RouteName.Sources,
         handle: {
           title: 'Sources',
           description: 'The sources we can read, by publisher. Open one for its sections and posts.',
@@ -77,19 +84,19 @@ export const routes: RouteConfig = [
       },
       {
         path: 'available',
-        id: 'available',
+        id: RouteName.Available,
         handle: {
           title: 'Available',
           description: 'Turn on a registered source to start collecting it on this instance.',
         },
         lazy: lazyRoute(() => import('../../presentation/console/pages/AvailablePage.vue')),
       },
-      sourceTab('sources/:id', 'source', 'Source', 'overview'),
-      sourceTab('sources/:id/posts', 'source-posts', 'Posts', 'posts'),
-      sourceTab('sources/:id/processed', 'source-processed', 'Processed', 'processed'),
+      sourceTab('sources/:id', RouteName.Source, 'Source', SourceTab.Overview),
+      sourceTab('sources/:id/posts', RouteName.SourcePosts, 'Posts', SourceTab.Posts),
+      sourceTab('sources/:id/processed', RouteName.SourceProcessed, 'Processed', SourceTab.Processed),
       {
         path: 'sources/:id/processed/:postId',
-        id: 'source-processed-post',
+        id: RouteName.SourceProcessedPost,
         handle: { title: 'Processed post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/ProcessedPostPage.vue'),
@@ -98,43 +105,53 @@ export const routes: RouteConfig = [
       },
       {
         path: 'sources/:id/posts/:postId',
-        id: 'source-post',
+        id: RouteName.SourcePost,
         handle: { title: 'Post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/PostPage.vue'),
           (route) => ({ sourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/runs', 'source-runs', 'Runs', 'runs'),
-      { path: 'sources/:id/activity', redirect: { name: 'source-runs' } },
-      sourceTab('sources/:id/pipelines', 'source-pipelines', 'Pipelines', 'pipelines'),
+      sourceTab('sources/:id/runs', RouteName.SourceRuns, 'Runs', SourceTab.Runs),
+      { path: 'sources/:id/activity', redirect: { name: RouteName.SourceRuns } },
+      sourceTab('sources/:id/pipelines', RouteName.SourcePipelines, 'Pipelines', SourceTab.Pipelines),
       {
         path: 'sources/:id/pipelines/:runId',
-        id: 'source-run',
+        id: RouteName.SourceRun,
         handle: { title: 'Run audit' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/RunPage.vue'),
           (route) => ({ sourceId: String(route.params['id'] ?? ''), runId: String(route.params['runId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/settings', 'source-settings', 'Settings', 'settings'),
+      sourceTab('sources/:id/settings', RouteName.SourceSettings, 'Settings', SourceTab.Settings),
       {
-        path: 'pipelines',
-        id: 'pipelines',
+        path: PipelinesPath,
+        id: RouteName.Pipelines,
         handle: { title: 'Pipelines', description: 'Monitor runs and open a pipeline to inspect its stages.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/PipelinesPage.vue')),
       },
-      pipelinePage(PipelinePath, 'pipeline', 'Pipeline'),
-      pipelinePage(`${PipelinePath}/logs`, 'pipeline-logs', 'Logs', 'logs'),
-      pipelinePage(`${PipelinePath}/discoveries`, 'pipeline-discoveries', 'Discoveries', 'discoveries'),
-      pipelinePage(`${PipelinePath}/runs/:runId`, 'pipeline-run', 'Run audit', 'logs'),
-      pipelinePage(StagePath, 'pipeline-stage', 'Stage details'),
-      pipelinePage(`${StagePath}/logs`, 'pipeline-stage-logs', 'Logs', 'logs'),
-      pipelinePage(`${StagePath}/discoveries`, 'pipeline-stage-discoveries', 'Discoveries', 'discoveries'),
-      pipelinePage(`${StagePath}/runs/:runId`, 'pipeline-stage-run', 'Run audit', 'logs'),
+      pipelinePage(PipelinePath, RouteName.Pipeline, 'Pipeline'),
+      pipelinePage(`${PipelinePath}/logs`, RouteName.PipelineLogs, 'Logs', PipelineTab.Logs),
+      pipelinePage(
+        `${PipelinePath}/discoveries`,
+        RouteName.PipelineDiscoveries,
+        'Discoveries',
+        PipelineTab.Discoveries,
+      ),
+      pipelinePage(`${PipelinePath}/runs/:runId`, RouteName.PipelineRun, 'Run audit', PipelineTab.Logs),
+      pipelinePage(StagePath, RouteName.PipelineStage, 'Stage details'),
+      pipelinePage(`${StagePath}/logs`, RouteName.PipelineStageLogs, 'Logs', PipelineTab.Logs),
+      pipelinePage(
+        `${StagePath}/discoveries`,
+        RouteName.PipelineStageDiscoveries,
+        'Discoveries',
+        PipelineTab.Discoveries,
+      ),
+      pipelinePage(`${StagePath}/runs/:runId`, RouteName.PipelineStageRun, 'Run audit', PipelineTab.Logs),
       {
         path: 'entities',
-        id: 'entities',
+        id: RouteName.Entities,
         handle: {
           title: 'Entities',
           description: 'The events and listings posts are about, each across its years and sources.',
@@ -143,7 +160,7 @@ export const routes: RouteConfig = [
       },
       {
         path: 'entities/:id',
-        id: 'entity',
+        id: RouteName.Entity,
         handle: { title: 'Entity' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/EntityPage.vue'),
@@ -152,7 +169,7 @@ export const routes: RouteConfig = [
       },
       {
         path: 'subscribers',
-        id: 'subscribers',
+        id: RouteName.Subscribers,
         handle: {
           title: 'Subscribers',
           description: 'The products that receive posts, and the source and section each one follows.',
@@ -164,17 +181,17 @@ export const routes: RouteConfig = [
       },
       {
         path: 'access',
-        id: 'access',
+        id: RouteName.Access,
         handle: { title: 'Access', description: 'What this session may do, and the workspaces it sees.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/AccessPage.vue')),
       },
       {
         path: 'settings/media',
-        id: 'media',
+        id: RouteName.Media,
         handle: { title: 'Media', description: 'The image sizes made for newly collected post photos.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/MediaPage.vue')),
       },
-      ...RemovedPages.map((path) => ({ path, redirect: { name: 'sources' } })),
+      ...RemovedPages.map((path) => ({ path, redirect: { name: RouteName.Sources } })),
     ],
   },
 ];

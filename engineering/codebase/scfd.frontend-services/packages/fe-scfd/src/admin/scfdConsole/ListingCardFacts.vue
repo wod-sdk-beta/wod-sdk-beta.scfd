@@ -5,6 +5,7 @@ import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { SourceListingSummary } from '../../contracts';
+import { CardPriceKind } from './CardPriceKind';
 import ListingOfferPill from './ListingOfferPill.vue';
 import {
   cardPriceOf,
@@ -16,6 +17,7 @@ import {
   placePillsOf,
 } from './ListingWords';
 import SomIcon from './SomIcon.vue';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A listing's facts on a card. The Posts card shows the price and the listing's general category, `real estate`, and
@@ -44,7 +46,9 @@ const CurrencyIcons: Readonly<Record<string, IconAdapter>> = {
 };
 
 const price = computed(() => cardPriceOf(props.listing.price, props.listing.period));
-const currencyIcon = computed(() => (price.value?.kind === 'amount' ? CurrencyIcons[price.value.currency] : undefined));
+const currencyIcon = computed(() =>
+  price.value?.kind === CardPriceKind.Amount ? CurrencyIcons[price.value.currency] : undefined,
+);
 const facts = computed(() => (props.processed ? factsOf(props.listing) : []));
 const places = computed(() => (props.processed ? placePillsOf(props.listing) : []));
 const mapQuery = computed(() => (props.processed ? placeOfListing(props.listing) : ''));
@@ -63,11 +67,11 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
       <InertPill
         v-if="price"
         :variant="props.variant"
-        size="md"
+        :size="Size.Md"
         is-shrinkable
         v-bind="{ title: price.title, 'data-listing-price': price.kind }"
       >
-        <template v-if="price.kind === 'amount'" #leading>
+        <template v-if="price.kind === CardPriceKind.Amount" #leading>
           <Icon
             v-if="currencyIcon"
             :icon="currencyIcon"
@@ -76,7 +80,11 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
           />
           <span v-else class="shrink-0" v-bind="{ 'data-currency': price.currency }">{{ price.currency }}</span>
         </template>
-        <span v-if="price.kind === 'amount'" class="flex min-w-0 items-center gap-1" v-bind="{ 'data-pill-row': '' }">
+        <span
+          v-if="price.kind === CardPriceKind.Amount"
+          class="flex min-w-0 items-center gap-1"
+          v-bind="{ 'data-pill-row': '' }"
+        >
           <span class="min-w-0 truncate font-bold tabular-nums">{{ price.amount }}</span>
           <span v-if="price.per" class="min-w-0 shrink-[2] truncate">/ {{ price.per }}</span>
         </span>
@@ -86,7 +94,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
       <InertPill
         v-if="rowCategory"
         :variant="props.variant"
-        size="md"
+        :size="Size.Md"
         class="shrink-0"
         v-bind="{ 'data-listing-category': '' }"
       >
@@ -96,7 +104,9 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
     </div>
     <ul v-if="facts.length" class="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Property facts">
       <li v-for="fact in facts" :key="fact" class="flex min-w-0">
-        <InertPill :variant="props.variant" size="md" is-shrinkable v-bind="{ title: fact }">{{ fact }}</InertPill>
+        <InertPill :variant="props.variant" :size="Size.Md" is-shrinkable v-bind="{ title: fact }">
+          {{ fact }}
+        </InertPill>
       </li>
     </ul>
     <div v-if="places.length" class="flex min-w-0 items-center gap-1.5">
@@ -104,7 +114,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
         <li v-for="(place, index) in places" :key="place.key" class="flex min-w-0">
           <InertPill
             :variant="props.variant"
-            size="md"
+            :size="Size.Md"
             is-shrinkable
             v-bind="{ title: place.title, 'data-listing-place': place.key }"
           >

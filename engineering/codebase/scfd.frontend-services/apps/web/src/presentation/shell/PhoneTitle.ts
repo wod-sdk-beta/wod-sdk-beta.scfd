@@ -1,5 +1,9 @@
+import { Glyph } from '@wow-two-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 import { SourceRoutes } from './ConsoleDestinations';
+
+/** The index of the source crumb when a group crumb precedes it. @internal */
+const GroupedSourceCrumb = 2;
 
 /** What the phone trail rule reads from the current page. */
 export interface PhoneTitleInput {
@@ -24,8 +28,8 @@ export function phoneTrailOf(input: PhoneTitleInput): readonly TrailItem[] {
   if (crumbs.length === 0) return [];
   const isPost = PostRoutes.includes(input.routeName);
   if (isPost || (SourceRoutes as readonly string[]).includes(input.routeName)) {
-    const group = crumbs[1]?.glyph === 'group' ? crumbs[1] : undefined;
-    const source = crumbs[group ? 2 : 1];
+    const group = crumbs[1]?.glyph === Glyph.Group ? crumbs[1] : undefined;
+    const source = crumbs[group ? GroupedSourceCrumb : 1];
     if (source) {
       if (isPost) return [source, { label: input.postTitle || 'Post' }];
       return group ? [group, source] : [source];

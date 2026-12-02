@@ -6,6 +6,8 @@ import { Drawer, DrawerContent, DrawerTitle } from '@wow-two-beta/fe/presentatio
 import ConsoleIcon from './ConsoleIcon.vue';
 import ConsoleNav from './ConsoleNav.vue';
 import { ConsoleSections, PhoneDestinationRoutes, destinationOf } from './ConsoleDestinations';
+import { NavbarVariant } from '@wow-two-beta/fe/presentation/layout';
+import { Side } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * The phone's navigation: a bottom bar with Home, Sources, Pipelines and Entities, and a More tab that opens a bottom
@@ -40,7 +42,7 @@ watch(
 </script>
 
 <template>
-  <BottomNavMenu :is-fixed="false" v-bind="{ 'aria-label': 'Console' }" variant="glass">
+  <BottomNavMenu :is-fixed="false" v-bind="{ 'aria-label': 'Console' }" :variant="NavbarVariant.Glass">
     <BottomNavMenuItem
       v-for="item in items"
       :key="item.name"
@@ -56,7 +58,7 @@ watch(
       <button type="button" aria-haspopup="dialog" @click="isMoreOpen = true">More</button>
     </BottomNavMenuItem>
   </BottomNavMenu>
-  <Drawer :open="isMoreOpen" side="bottom" @update:open="isMoreOpen = $event">
+  <Drawer :open="isMoreOpen" :side="Side.Bottom" @update:open="isMoreOpen = $event">
     <DrawerContent>
       <DrawerTitle class="sr-only">Console navigation</DrawerTitle>
       <div class="max-h-[80vh] overflow-y-auto" v-bind="{ 'data-sidebar-drawer': '' }" @click="onSheetClick">

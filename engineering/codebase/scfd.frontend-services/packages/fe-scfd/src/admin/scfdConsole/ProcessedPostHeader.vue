@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { StringExtensions } from '@wow-two-beta/fe/foundation/formatters';
-import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
+import {
+  type SourceListingSummary,
+  type SourceOverviewModel,
+  type SourceProcessedPostModel,
+  PostState,
+  ProcessedEntityType,
+  ExtractionStatus,
+} from '../../contracts';
 import type { ConsolePlace } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
@@ -18,9 +25,12 @@ import PostLanguagePill from './PostLanguagePill.vue';
 import ProviderMark from './ProviderMark.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceImage from './SourceImage.vue';
-import { kindGlyphOf } from './PostGlyphs';
+import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
 import { cardAnswer, entityTypeWords, provenanceLines } from './ProcessedWords';
 import { imageSrcOf, webUrlOf } from './SourceWords';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { UndeterminedLanguage } from './SourceSections';
+import { ExtendedPlacement } from './ExtendedPlacement';
 
 /**
  * The Processed gallery uses the Posts card ratio for the image or source tile and links across the card.
@@ -61,23 +71,27 @@ const processedTitle = computed(
     (tags.value.answer.rule ? props.post.title : undefined) ||
     'Untitled processed post',
 );
-const postLanguage = computed(() => (props.post.language !== 'und' ? props.post.language : undefined));
+const postLanguage = computed(() => (props.post.language !== UndeterminedLanguage ? props.post.language : undefined));
 const entityHelp = computed(() => {
-  if (tags.value.status !== 'done')
+  if (tags.value.status !== ExtractionStatus.Done)
     return [`Tagging ${tags.value.status}`, tags.value.error].filter(Boolean).join(' · ');
-  return tags.value.entityType === 'none' ? 'The tagging pass found no event or listing in this post.' : undefined;
+  return tags.value.entityType === ProcessedEntityType.None
+    ? 'The tagging pass found no event or listing in this post.'
+    : undefined;
 });
 const entityLabel = computed(() =>
-  props.to && tags.value.status !== 'done' ? `Tagging ${tags.value.status}` : entityTypeWords(tags.value.entityType),
+  props.to && tags.value.status !== ExtractionStatus.Done
+    ? `Tagging ${tags.value.status}`
+    : entityTypeWords(tags.value.entityType),
 );
-const removed = computed(() => props.post.state === 'gone');
+const removed = computed(() => props.post.state === PostState.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
 /**
- * The card's badge row sits over the photo or the source tile in `glass`; the detail header's in `outline`. The card
+ * The card's badge row sits over the photo or the source tile in `tint`; the detail header's in `outline`. The card
  * always draws its dark panel, so the panel's pills stay `frost` with or without a photo.
  */
-const variant = computed<InertPillVariant>(() => (props.to ? 'glass' : 'outline'));
-const panelVariant = computed<InertPillVariant>(() => (props.to ? 'frost' : 'outline'));
+const variant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Tint : InertPillVariant.Outline));
+const panelVariant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Frost : InertPillVariant.Outline));
 const offer = computed(() => listingOfferOf(props.listing?.transaction));
 </script>
 
@@ -102,9 +116,9 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       </li>
       <li v-else class="flex min-w-0">
         <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
-          <InertPill :variant="variant" size="md" is-shrinkable v-bind="{ tabindex: entityHelp ? 0 : undefined }">
-            <template #leading><PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" /></template>
-            {{ StringExtensions.toLowerLabel(entityLabel) }}
+          <InertPill :variant="variant" :size="Size.Md" is-shrinkable v-bind="{ tabindex: entityHelp ? 0 : undefined }">
+            <template #leading><PillIcon :name="kindGlyphOf(tags.entityType ?? ReportedKind.Other)" /></template>
+            {{ StringExtensions.toLowerCase(entityLabel) }}
           </InertPill>
         </Tooltip>
       </li>
@@ -118,7 +132,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           :rule="answer.rule"
           :lines="lines"
           :variant="variant"
-          placement="bottom-start"
+          :placement="ExtendedPlacement.BottomStart"
         />
       </li>
       <slot name="listingStatus"></slot>
@@ -138,7 +152,13 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
     />
     <PhotoGallery v-else-if="!props.to && photos.length" :images="photos" :is-muted="removed" fixed-height />
     <div v-else class="absolute end-4 top-1/2 -z-10 -translate-y-1/2 opacity-35" aria-hidden="true">
-      <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="lg" bare decorative />
+      <SourceIcon
+        :family="props.source.family"
+        :favicon-url="props.source.faviconUrl"
+        :size="Size.Lg"
+        bare
+        decorative
+      />
     </div>
     <div v-if="props.to" class="relative isolate grid min-w-0 gap-2">
       <div
@@ -170,11 +190,11 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
         <InertPill
           v-if="removed"
           :variant="panelVariant"
-          size="md"
+          :size="Size.Md"
           class="shrink-0"
           v-bind="{ 'data-post-removed': '' }"
         >
-          <template #leading><PillIcon name="deleted" /></template>
+          <template #leading><PillIcon :name="Glyph.Deleted" /></template>
           removed
         </InertPill>
       </div>
@@ -183,7 +203,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       v-if="original"
       :href="original"
       :label="props.to ? 'Open the original post' : `Open the original of ${props.post.title ?? 'this post'}`"
-      :suspect="props.post.state === 'suspect'"
+      :suspect="props.post.state === PostState.Suspect"
       class="absolute top-3 right-3 z-20"
     />
   </header>

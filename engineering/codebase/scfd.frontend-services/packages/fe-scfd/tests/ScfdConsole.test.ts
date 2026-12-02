@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createFeedbackBus, NoticeTone } from '@wow-two-beta/fe/feedback';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef, type VNodeChild } from 'vue';
@@ -407,7 +408,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                   {
                     value: 'article',
                     label: 'Article',
-                    count: searched.filter((post) => post.kind === 'article').length,
+                    count: searched.filter((post) => (post.kind as string) === 'article').length,
                   },
                 ],
               },
@@ -1772,7 +1773,7 @@ describe('post page and cards', () => {
       const pills = card.findAll('[data-tone], .rounded-full.h-6');
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-tint-20', 'border-tint-40']));
+        expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
         expect(pill.text()).toBe(pill.text().toLowerCase());
       }
       expect(card.text()).not.toContain('seen');

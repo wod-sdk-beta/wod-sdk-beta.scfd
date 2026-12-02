@@ -2,6 +2,12 @@ import { computed, inject, onScopeDispose, shallowRef, watch } from 'vue';
 import type { SourceImagePreset } from '../../contracts/SourceImagePolicy';
 import { ScfdConsoleKey } from './ScfdConsole';
 
+/** Bytes in one mebibyte. @internal */
+const BytesPerMebibyte = 1024 * 1024;
+
+/** The largest image a source asset may be (bytes). @internal */
+const MaxImageBytes = 5 * BytesPerMebibyte;
+
 const AssetPath = /^\/api\/sources\/([a-f0-9-]{36})\/assets\/([a-f0-9-]{36})$/i;
 const ImageTypes = new Set([
   'image/png',
@@ -47,7 +53,7 @@ export function useSourceImages(
           const result = requested
             ? await api.getSourceAsset(match[1]!, match[2]!, controller.signal, requested)
             : await api.getSourceAsset(match[1]!, match[2]!, controller.signal);
-          return result.ok && result.value.size <= 5 * 1024 * 1024 && ImageTypes.has(result.value.type.toLowerCase())
+          return result.ok && result.value.size <= MaxImageBytes && ImageTypes.has(result.value.type.toLowerCase())
             ? { url, blob: result.value }
             : { url };
         }),

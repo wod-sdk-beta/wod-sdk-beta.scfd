@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { CatalogSourceModel } from '../../contracts';
+import { type CatalogSourceModel, CatalogSourceState } from '../../contracts';
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableSourceWords';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import { useScfdConsole } from './ScfdConsole';
 import SourceIcon from './SourceIcon.vue';
-import type { GalleryView } from './SourceWords';
+import { PillTone, GalleryView } from './SourceWords';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * One registered source this instance has not turned on, as a card or a row: how it is read, its name, whether it
@@ -16,15 +17,17 @@ import type { GalleryView } from './SourceWords';
  * was and a link to each source it set up, whose posts and settings stay.
  */
 defineOptions({ name: 'AvailableSourceItem' });
-const props = withDefaults(defineProps<{ entry: CatalogSourceModel; view?: GalleryView }>(), { view: 'cards' });
+const props = withDefaults(defineProps<{ entry: CatalogSourceModel; view?: GalleryView }>(), {
+  view: GalleryView.Cards,
+});
 const session = useScfdConsole();
 const { pending } = session;
 const turning = ref(false);
-const isRow = computed(() => props.view === 'rows');
+const isRow = computed(() => props.view === GalleryView.Rows);
 const canTurnOn = computed(() => session.canOperate.value && session.canWrite('sources:manage'));
 const family = computed(() => props.entry.hosts[0]?.family ?? 'site');
 const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.kind)?.pill ?? props.entry.kind);
-const isOff = computed(() => props.entry.state === 'off');
+const isOff = computed(() => props.entry.state === CatalogSourceState.Off);
 
 async function turnOn() {
   if (!canTurnOn.value || pending.value) return;
@@ -54,7 +57,7 @@ async function turnOn() {
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
         <CollectionPill>{{ kind }}</CollectionPill>
-        <CollectionPill v-if="isOff" tone="warning">{{ catalogOffText(props.entry) }}</CollectionPill>
+        <CollectionPill v-if="isOff" :tone="PillTone.Warning">{{ catalogOffText(props.entry) }}</CollectionPill>
       </div>
       <p v-if="props.entry.description" class="line-clamp-2 text-sm text-muted-foreground">
         {{ props.entry.description }}
@@ -73,7 +76,7 @@ async function turnOn() {
       >
         <li v-for="source in props.entry.sources" :key="source.sourceId" class="min-w-0">
           <ConsoleLink
-            :to="{ kind: 'source', id: source.sourceId }"
+            :to="{ kind: PlaceKind.Source, id: source.sourceId }"
             class="font-medium text-primary underline-offset-2 hover:underline"
           >
             {{ source.name }}

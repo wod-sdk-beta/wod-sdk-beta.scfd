@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import { PasswordInput } from '@wow-two-beta/fe/presentation/forms';
 import { useScfdConsole } from './ScfdConsole';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /**
  * The signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form for a console that
@@ -58,14 +59,16 @@ async function submit() {
         <p v-if="props.connectionMessage || !connectFailed">
           {{ props.connectionMessage ?? 'Restore the connection through the embedding application.' }}
         </p>
-        <Button v-if="connectFailed" variant="outline" :is-loading="pending" @click="retryConnect">Retry</Button>
+        <Button v-if="connectFailed" :variant="ButtonVariant.Outline" :is-loading="pending" @click="retryConnect">
+          Retry
+        </Button>
       </div>
       <form v-else-if="!props.signInPath" class="mt-7 space-y-4" @submit.prevent="submit">
         <label class="block space-y-2 text-sm">
           <span>API key</span>
           <PasswordInput v-model="key" autocomplete="off" placeholder="hv_…" :has-toggle="false" :is-required="true" />
         </label>
-        <Button type="submit" class="w-full" :is-loading="pending">Connect</Button>
+        <Button :type="ButtonType.Submit" class="w-full" :is-loading="pending">Connect</Button>
       </form>
       <p v-if="!connectionManaged" class="mt-4 text-xs text-muted-foreground">
         {{

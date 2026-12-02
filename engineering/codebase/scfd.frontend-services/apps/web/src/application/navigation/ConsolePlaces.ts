@@ -1,35 +1,72 @@
 import type { RouteLocationRaw } from 'vue-router';
-import { groupElementId, type ConsolePlace } from '@wow-two-beta/fe-scfd/admin';
+import { groupElementId, type ConsolePlace, PipelineTab, SourceTab, PlaceKind } from '@wow-two-beta/fe-scfd/admin';
+import { RouteName } from './RouteName';
+
+/** The route of each tab of a source's page. @internal */
+const SourceTabRoutes: Record<SourceTab, RouteName> = {
+  [SourceTab.Overview]: RouteName.Source,
+  [SourceTab.Posts]: RouteName.SourcePosts,
+  [SourceTab.Processed]: RouteName.SourceProcessed,
+  [SourceTab.Pipelines]: RouteName.SourcePipelines,
+  [SourceTab.Runs]: RouteName.SourceRuns,
+  [SourceTab.Settings]: RouteName.SourceSettings,
+};
+
+/** The route of each tab of a pipeline's page. @internal */
+const PipelineTabRoutes: Record<PipelineTab, RouteName> = {
+  [PipelineTab.Overview]: RouteName.Pipeline,
+  [PipelineTab.Logs]: RouteName.PipelineLogs,
+  [PipelineTab.Discoveries]: RouteName.PipelineDiscoveries,
+};
+
+/** The route of each tab of a pipeline stage's page. @internal */
+const StageTabRoutes: Record<PipelineTab, RouteName> = {
+  [PipelineTab.Overview]: RouteName.PipelineStage,
+  [PipelineTab.Logs]: RouteName.PipelineStageLogs,
+  [PipelineTab.Discoveries]: RouteName.PipelineStageDiscoveries,
+};
+
+/** Reads the route of a source tab; a tab the table does not know (a stale link) falls back to Overview. @internal */
+function sourceTabRoute(tab: string | undefined) {
+  return tab !== undefined && Object.hasOwn(SourceTabRoutes, tab)
+    ? SourceTabRoutes[tab as SourceTab]
+    : SourceTabRoutes[SourceTab.Overview];
+}
 
 /** Resolves a console place, as the shared panels name it, to this app's route. */
 export function placeLocation(place: ConsolePlace): RouteLocationRaw {
   switch (place.kind) {
-    case 'sources':
-      return { name: 'sources', ...(place.group ? { hash: `#${groupElementId(place.group)}` } : {}) };
-    case 'available':
-      return { name: 'available' };
-    case 'source':
-      if (place.processed) return { name: 'source-processed-post', params: { id: place.id, postId: place.processed } };
-      if (place.post) return { name: 'source-post', params: { id: place.id, postId: place.post } };
-      if (place.run) return { name: 'source-run', params: { id: place.id, runId: place.run } };
+    case PlaceKind.Sources:
+      return { name: RouteName.Sources, ...(place.group ? { hash: `#${groupElementId(place.group)}` } : {}) };
+    case PlaceKind.Available:
+      return { name: RouteName.Available };
+    case PlaceKind.Source:
+      if (place.processed)
+        return { name: RouteName.SourceProcessedPost, params: { id: place.id, postId: place.processed } };
+      if (place.post) return { name: RouteName.SourcePost, params: { id: place.id, postId: place.post } };
+      if (place.run) return { name: RouteName.SourceRun, params: { id: place.id, runId: place.run } };
       return {
-        name: !place.tab || place.tab === 'overview' ? 'source' : `source-${place.tab}`,
+        name: sourceTabRoute(place.tab),
         params: { id: place.id },
-        ...(place.tab === 'runs' && place.day ? { query: { day: place.day } } : {}),
+        ...(place.tab === SourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
       };
-    case 'pipeline':
+    case PlaceKind.Pipeline:
       return {
-        name: `pipeline${place.stage ? '-stage' : ''}${place.run ? '-run' : place.tab && place.tab !== 'overview' ? `-${place.tab}` : ''}`,
+        name: place.run
+          ? place.stage
+            ? RouteName.PipelineStageRun
+            : RouteName.PipelineRun
+          : (place.stage ? StageTabRoutes : PipelineTabRoutes)[place.tab ?? PipelineTab.Overview],
         params: {
           id: place.id,
           ...(place.stage ? { stage: place.stage } : {}),
           ...(place.run ? { runId: place.run } : {}),
         },
       };
-    case 'entity':
-      return { name: 'entity', params: { id: place.id } };
-    case 'subscribers':
-      return { name: 'subscribers', query: place.section ? { section: place.section } : {} };
+    case PlaceKind.Entity:
+      return { name: RouteName.Entity, params: { id: place.id } };
+    case PlaceKind.Subscribers:
+      return { name: RouteName.Subscribers, query: place.section ? { section: place.section } : {} };
     default:
       return { name: place.kind };
   }

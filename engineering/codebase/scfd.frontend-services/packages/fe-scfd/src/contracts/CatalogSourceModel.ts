@@ -1,12 +1,30 @@
-/** Where an instance stands with one registered source: `new` was never turned on, `on` collects, `off` was turned off. */
-export type CatalogSourceState = 'new' | 'on' | 'off';
+import type { SourceFamily } from './RegistrationEnums';
 
-/** What a registered source collects: the events of a publisher, or the listings of a marketplace site. */
-export type CatalogSourceKind = 'events' | 'listings';
+/** Defines where an instance stands with one registered source: `new` was never turned on, `on` collects, `off` was turned off. */
+export const CatalogSourceState = {
+  /** Refers to the new state. */
+  New: 'new',
+  /** Refers to the on state. */
+  On: 'on',
+  /** Refers to the off state. */
+  Off: 'off',
+} as const;
+
+export type CatalogSourceState = (typeof CatalogSourceState)[keyof typeof CatalogSourceState];
+
+/** Defines what a registered source collects: the events of a publisher, or the listings of a marketplace site. */
+export const CatalogSourceKind = {
+  /** Refers to the events kind. */
+  Events: 'events',
+  /** Refers to the listings kind. */
+  Listings: 'listings',
+} as const;
+
+export type CatalogSourceKind = (typeof CatalogSourceKind)[keyof typeof CatalogSourceKind];
 
 /** One address a catalog entry reads: how it is read (`site`, `telegram`, …) and its handle. */
 export interface CatalogSourceHostModel {
-  readonly family: string;
+  readonly family: SourceFamily;
   readonly handle: string;
 }
 

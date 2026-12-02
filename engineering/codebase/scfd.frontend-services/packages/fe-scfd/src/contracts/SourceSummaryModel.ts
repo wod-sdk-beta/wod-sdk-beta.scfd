@@ -22,11 +22,21 @@ export interface SourceSummarySectionModel {
   readonly stages: readonly SourceStageSummaryModel[];
 }
 
+/** Defines how a stage is driven. */
+export const StageMode = {
+  /** Refers to the scheduled mode. */
+  Scheduled: 'scheduled',
+  /** Refers to the on demand mode. */
+  OnDemand: 'onDemand',
+} as const;
+
+export type StageMode = (typeof StageMode)[keyof typeof StageMode];
+
 /** Mirrors `SourceStageSummaryModel`: one stage's last result, its active run and its next run. */
 export interface SourceStageSummaryModel {
   readonly kind: PipelineStageKind;
   /** `scheduled` when an enabled schedule drives the stage, `onDemand` otherwise. */
-  readonly mode: 'scheduled' | 'onDemand';
+  readonly mode: StageMode;
   /** ISO-8601 interval of the enabled schedule (`PT5M`); omitted on demand. */
   readonly every?: string;
   /** The stage's newest finished run (completed, partial, failed, cancelled, interrupted). */
@@ -42,25 +52,43 @@ export interface SourceStageSummaryModel {
   readonly failed?: number;
 }
 
-/** What a row of the Overview's attention list is about. */
-export type SourceAttentionKind =
-  /** A stage's lastRun failed (danger); a cancelled or interrupted run raises none. */
-  | 'stageFailed'
-  /** A Post FollowUp Capture stage has pending + failed > 0 and its lastRun is not completed/partial (warning); count is that total. */
-  | 'backlog'
-  /** `health.consecutiveFailures`: warning from 1, danger from 3. */
-  | 'consecutiveFailures'
-  /** `health.pausedUntil` in the future (warning), reason = pauseReason. */
-  | 'hostPaused'
-  /** `health.lastRefusal` newer than `lastSuccessfulPostFollowUpCapture.at` (danger). */
-  | 'refusal'
-  /** Runs with NeedsAttention in the last 7 days (warning), count. */
-  | 'runsNeedAttention';
+/** Defines how urgent an attention row is: a warning, or a danger. */
+export const AttentionSeverity = {
+  /** Refers to the warning severity. */
+  Warning: 'warning',
+  /** Refers to the danger severity. */
+  Danger: 'danger',
+} as const;
+
+export type AttentionSeverity = (typeof AttentionSeverity)[keyof typeof AttentionSeverity];
+
+/** Defines what a row of the Overview's attention list is about. */
+export const AttentionKind = {
+  /** Refers to the stage failed kind. */
+  StageFailed: 'stageFailed',
+  /** Refers to the backlog kind. */
+  Backlog: 'backlog',
+  /** Refers to the consecutive failures kind. */
+  ConsecutiveFailures: 'consecutiveFailures',
+  /** Refers to the host paused kind. */
+  HostPaused: 'hostPaused',
+  /** Refers to the refusal kind. */
+  Refusal: 'refusal',
+  /** Refers to the runs need attention kind. */
+  RunsNeedAttention: 'runsNeedAttention',
+  /** Refers to the worker off kind. */
+  WorkerOff: 'workerOff',
+} as const;
+
+export type AttentionKind = (typeof AttentionKind)[keyof typeof AttentionKind];
+
+/** The kind of a row of the attention list, under its earlier name. */
+export type SourceAttentionKind = AttentionKind;
 
 /** Mirrors `SourceAttentionModel`: one problem that needs the operator. */
 export interface SourceAttentionModel {
   readonly kind: SourceAttentionKind;
-  readonly severity: 'warning' | 'danger';
+  readonly severity: AttentionSeverity;
   readonly pipelineId?: string;
   readonly stageKind?: PipelineStageKind;
   /** When the problem happened or was last seen. */

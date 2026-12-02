@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { ToggleGroup, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { ToggleGroup, ToggleInput, ToggleGroupVariant, ToggleInputVariant } from '@wow-two-beta/fe/presentation/forms';
 import PillIcon from './PillIcon.vue';
 import type { GlyphName } from './PostGlyphs';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
+import { Tone } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A pill group for a filter bar, multi-value or single (the sort, or a list's one facet). Each pill names its option,
@@ -53,7 +54,7 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
   <ToggleGroup
     ref="track"
     :type="isSingle ? 'single' : 'multi'"
-    variant="pill"
+    :variant="ToggleGroupVariant.Pill"
     :model-value="isSingle ? (model[0] ?? null) : model"
     class="h-10 max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-input bg-field p-0.75 pointer-coarse:h-11 [--coarse-hit-gap-x:6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     :style="mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined"
@@ -64,8 +65,8 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
       v-for="item in items"
       :key="item.value"
       :value="item.value"
-      variant="ghost"
-      tone="neutral"
+      :variant="ToggleInputVariant.Ghost"
+      :tone="Tone.Neutral"
       class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground data-[pressed=true]:bg-foreground data-[pressed=true]:text-background pointer-coarse:h-9"
       :class="{ 'opacity-60': item.count === 0 && !model.includes(item.value) }"
       v-bind="{ 'aria-label': named(item), 'data-filter-option': item.value }"

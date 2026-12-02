@@ -1,8 +1,31 @@
-/** Mirrors `EntityTypes`. */
-export type EntityType = 'event' | 'listing';
+import type { EntityEventType } from './WireVocabularies';
+import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
 
-/** Mirrors `EntityRoles`: what a post does for its entity. */
-export type EntityRole = 'announcement' | 'update' | 'report' | 'mention' | 'unsure';
+/** Defines the entity types, mirroring `EntityTypes`. */
+export const EntityType = {
+  /** Refers to the event type. */
+  Event: 'event',
+  /** Refers to the listing type. */
+  Listing: 'listing',
+} as const;
+
+export type EntityType = (typeof EntityType)[keyof typeof EntityType];
+
+/** Defines what a post does for its entity, mirroring `EntityRoles`. */
+export const EntityRole = {
+  /** Refers to the announcement role. */
+  Announcement: 'announcement',
+  /** Refers to the update role. */
+  Update: 'update',
+  /** Refers to the report role. */
+  Report: 'report',
+  /** Refers to the mention role. */
+  Mention: 'mention',
+  /** Refers to the unsure role. */
+  Unsure: 'unsure',
+} as const;
+
+export type EntityRole = (typeof EntityRole)[keyof typeof EntityRole];
 
 /** Mirrors `OccurrencePlaceModel`. */
 export interface OccurrencePlaceModel {
@@ -20,9 +43,9 @@ export interface OccurrenceModel {
   readonly starts: string;
   readonly ends?: string;
   /** `year`, `month`, `day` or finer. */
-  readonly precision: string;
+  readonly precision: DatePrecision;
   /** `stated` or `estimated`. */
-  readonly certainty: string;
+  readonly certainty: DateCertainty;
   /** The cadence predicted it and no source has announced it yet. */
   readonly predicted?: boolean;
   /** `scheduled`, `cancelled`, `postponed`, `held` or `unknown`. */
@@ -48,7 +71,7 @@ export interface EntitySummaryModel {
   readonly primaryDomain?: string;
   readonly status: string;
   /** `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`. */
-  readonly cadence: string;
+  readonly cadence: Cadence;
   readonly score?: number;
   readonly years: readonly EntityYearSummaryModel[];
   /** `yyyy-MM-dd`, when the cadence predicts a next start. */
@@ -77,7 +100,7 @@ export interface EntityTimelineModel {
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
   readonly status: string;
-  readonly cadence: string;
+  readonly cadence: Cadence;
   readonly cadenceConfidence: number;
   readonly firstSeenAtUtc: string;
   readonly lastSeenAtUtc: string;
@@ -108,7 +131,7 @@ export interface EntityCalendarEntryModel {
   readonly entityType: EntityType;
   readonly name: string;
   readonly primaryDomain?: string;
-  readonly cadence: string;
+  readonly cadence: Cadence;
   readonly occurrence: OccurrenceModel;
   readonly posts: number;
 }
@@ -117,7 +140,7 @@ export interface EntityCalendarEntryModel {
 export interface EntityEventModel {
   readonly eventId: string;
   /** `entity.created`, `occurrence.added` and the other `EntityEventTypes`. */
-  readonly type: string;
+  readonly type: EntityEventType;
   readonly occurredAtUtc: string;
   readonly containerId: string;
   readonly entityId: string;
@@ -125,7 +148,7 @@ export interface EntityEventModel {
   readonly name: string;
   readonly primaryDomain?: string;
   readonly status: string;
-  readonly cadence: string;
+  readonly cadence: Cadence;
   readonly occurrenceId?: string;
   readonly occurrence?: OccurrenceModel;
   readonly previous?: OccurrenceModel;

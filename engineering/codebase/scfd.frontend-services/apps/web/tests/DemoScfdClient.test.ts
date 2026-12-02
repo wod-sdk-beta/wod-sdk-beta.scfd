@@ -62,7 +62,7 @@ describe('standalone demo client', () => {
     if (!posts.ok) throw new Error('Demo posts missing');
     expect(posts.value).toHaveLength(15);
     // News, listing and gone posts give every general filter and the Deleted sort something to show.
-    expect(new Set(posts.value.map((post) => post.kind))).toEqual(new Set(['event', 'article', 'news', 'listing']));
+    expect(new Set(posts.value.map((post) => post.kind))).toEqual(new Set(['event', 'news', 'listing']));
     expect(posts.value.filter((post) => post.state === 'gone')).toHaveLength(3);
     expect(posts.value.filter((row) => row.imageUrl)).toHaveLength(7);
     expect(posts.value.slice(0, 2)).toMatchObject([

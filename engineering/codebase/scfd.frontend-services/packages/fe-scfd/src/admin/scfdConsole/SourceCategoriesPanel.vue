@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { SourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
@@ -8,6 +8,7 @@ import { useScfdConsole } from './ScfdConsole';
 import { sourcePauseReason } from './SourcePresentation';
 import { CategoryWords } from './SourceWords';
 import { isSectionOn, useSourceSectionRows } from './UseSourceSectionRows';
+import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A source's categories on its Overview: every section its reader lists, and any section a pipeline collects outside
@@ -62,7 +63,7 @@ async function change(value: string, on: boolean) {
 
 <template>
   <section class="min-w-0" :aria-labelledby="headingId" v-bind="{ 'data-overview-panel': 'categories' }">
-    <Card padding="xl" class="min-w-0">
+    <Card :padding="Padding.Xl" class="min-w-0">
       <h2 :id="headingId" class="text-lg font-semibold">{{ CategoryWords.Heading }}</h2>
       <div class="mt-3">
         <ToggleTileGrid
@@ -81,7 +82,11 @@ async function change(value: string, on: boolean) {
           v-bind="{ 'data-categories-failed': '' }"
         >
           <p>{{ CategoryWords.Failed }}</p>
-          <Button variant="outline" size="sm" @click="session.retryCapabilities(props.source.sourceId)">
+          <Button
+            :variant="ButtonVariant.Outline"
+            :size="Size.Sm"
+            @click="session.retryCapabilities(props.source.sourceId)"
+          >
             {{ CategoryWords.Retry }}
           </Button>
         </div>

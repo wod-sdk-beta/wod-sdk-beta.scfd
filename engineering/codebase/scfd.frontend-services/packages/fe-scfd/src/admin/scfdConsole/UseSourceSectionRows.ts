@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import type { PipelineModel } from '../../contracts';
+import { type PipelineModel, SourceState, WorkKind } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { sameSection, type SourceSection } from './SourceSections';
 
@@ -12,27 +12,27 @@ export interface SectionRow {
 }
 
 /** A pipeline's schedule of one kind. */
-export function scheduleOf(pipeline: PipelineModel | undefined, kind: 'capture' | 'check') {
+export function scheduleOf(pipeline: PipelineModel | undefined, kind: typeof WorkKind.Capture | typeof WorkKind.Check) {
   return pipeline?.schedules.find((row) => row.kind === kind);
 }
 
 /** Whether the section's capture schedule collects it: it has a pipeline, not paused, its capture on. */
 export function isCollected(row: SectionRow) {
-  return !!row.pipeline && row.pipeline.state !== 'paused' && !!scheduleOf(row.pipeline, 'capture')?.enabled;
+  return !!row.pipeline && row.pipeline.state !== SourceState.Paused && !!scheduleOf(row.pipeline, 'capture')?.enabled;
 }
 
 /** Whether the section's Post Preview Capture or Post FollowUp Capture stage is on; those stages replace the capture schedule. */
 export function isCollectedByStages(row: SectionRow) {
   return !!row.pipeline?.schedules.some(
     (schedule) =>
-      (schedule.kind === 'postPreviewCapture' || schedule.kind === 'postFollowUpCapture') &&
+      (schedule.kind === WorkKind.PostPreviewCapture || schedule.kind === WorkKind.PostFollowUpCapture) &&
       schedule.stage?.disabled !== true,
   );
 }
 
 /** Whether the section is collected at all: by its capture schedule, or by its stages while not paused. */
 export function isSectionOn(row: SectionRow) {
-  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.state !== 'paused');
+  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.state !== SourceState.Paused);
 }
 
 /**

@@ -2,6 +2,9 @@
 import lockup from '../console/assets/scfd-lockup.svg?raw';
 import symbol from '../console/assets/scfd-symbol.svg?raw';
 
+/** A path of the logo svg: its ink class, fill rule and outline. @internal */
+const LogoPath = /<path class="(\w+)"(?: fill-rule="(\w+)")? d="([^"]+)"/g;
+
 /**
  * The SCFD logo, drawn inline from the vector master: the Relay symbol and, unless `compact`, the lettering beside it.
  * The symbol is one element in one square frame in both forms, so the sidebar's rail and its open row draw it unmoved
@@ -14,7 +17,7 @@ const props = defineProps<{ compact?: boolean }>();
 
 /** Each `<path>` of an SVG source: its ink (`ink` or `accent`), its fill rule and its outline. */
 function pathsOf(svg: string) {
-  return [...svg.matchAll(/<path class="(\w+)"(?: fill-rule="(\w+)")? d="([^"]+)"/g)].map(([, ink, rule, d]) => ({
+  return [...svg.matchAll(LogoPath)].map(([, ink, rule, d]) => ({
     fill: `var(--scfd-${ink})`,
     rule: rule as 'evenodd' | undefined,
     d,

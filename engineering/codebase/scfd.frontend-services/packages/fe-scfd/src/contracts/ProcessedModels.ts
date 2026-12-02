@@ -1,8 +1,23 @@
+import type { EntityRole } from './EntityModels';
+import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
+import type { PostKind } from './WireVocabularies';
+import { DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
 
-/** The entity types a `post-tags` answer names. */
-export type ProcessedEntityType = 'event' | 'listing' | 'none' | 'unsure';
+/** Defines the entity types a `post-tags` answer names. */
+export const ProcessedEntityType = {
+  /** Refers to the event type. */
+  Event: 'event',
+  /** Refers to the listing type. */
+  Listing: 'listing',
+  /** Refers to the none type. */
+  None: 'none',
+  /** Refers to the unsure type. */
+  Unsure: 'unsure',
+} as const;
+
+export type ProcessedEntityType = (typeof ProcessedEntityType)[keyof typeof ProcessedEntityType];
 
 /** Mirrors `ProcessedAnswerModel`: who answered, with which prompt, at what cost, how fast and with how many tokens. */
 export interface ProcessedAnswerModel {
@@ -65,9 +80,9 @@ export interface ProcessedOccurrenceModel {
   readonly starts?: string;
   readonly ends?: string;
   /** `year`, `month`, `day`, `hour` or `minute`. */
-  readonly precision?: string;
+  readonly precision?: DatePrecision;
   /** `stated` or `estimated`. */
-  readonly certainty?: string;
+  readonly certainty?: DateCertainty;
 }
 
 /** Mirrors `ProcessedPriceModel`: a stated price; `label` is the period of a rent. */
@@ -116,11 +131,11 @@ export interface ProcessedListingSummary {
 /** Mirrors `ProcessedExtractionModel`: a post's extraction answer about the same content as its tags. */
 export interface ProcessedExtractionModel {
   /** `extract-event` or `extract-listing`. */
-  readonly useCase: string;
+  readonly useCase: ExtractionUseCase;
   readonly status: string;
   readonly error?: string;
   /** `announcement`, `update`, `report`, `mention` or `unsure`. */
-  readonly role?: string;
+  readonly role?: EntityRole;
   readonly event?: ProcessedEventSummary;
   readonly listing?: ProcessedListingSummary;
   readonly flags: readonly ProcessedFlagModel[];
@@ -135,9 +150,9 @@ export interface SourceProcessedPostModel {
   readonly revision: number;
   readonly firstSeenAt: string;
   /** The post's `PostKind`, such as `event` or `news`; omitted by an older host. */
-  readonly kind?: string;
+  readonly kind?: PostKind;
   /** The post's rolled-up existence state, such as `live`. */
-  readonly state: string;
+  readonly state: PostState;
   /** When the post itself was published at its source; omitted when its reader cannot tell. */
   readonly postedAt?: string;
   /** The locale of the source's post link, or the post's extracted language. */

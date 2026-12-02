@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import {
   Card,
   Table,
@@ -10,12 +10,16 @@ import {
   TableHeaderCell,
   TableRow,
 } from '@wow-two-beta/fe/presentation/display';
-import type { DiscoveryState, PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
+import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
 import ChoicePicker from './ChoicePicker.vue';
 import CollectionPill from './CollectionPill.vue';
 import { useScfdConsole } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
-import { agoOf, clockOf, dateTimeOf, webUrlOf, type PillTone } from './SourceWords';
+import { agoOf, clockOf, dateTimeOf, webUrlOf, PillTone } from './SourceWords';
+import { DiscoveryState } from '../../contracts';
+import { Padding, Radius, Size } from '@wow-two-beta/fe/foundation/styles';
+import { DiscoveryFilter } from './DiscoveryFilter';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * A section's previewed posts, a page at a time, filtered by state. From `md` up a table; below it the SDK `Table`
@@ -28,28 +32,28 @@ defineOptions({ name: 'PipelineDiscoveries' });
 const props = defineProps<{ sourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
-const state = ref<DiscoveryState | 'all'>('all');
+const state = ref<DiscoveryFilter>(DiscoveryFilter.All);
 const rows = shallowRef<readonly PipelineDiscoveryModel[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const offset = ref(0);
 const limit = 50;
 const states = [
-  { value: 'all', label: 'All' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'captured', label: 'Captured' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'gone', label: 'Gone' },
+  { value: DiscoveryFilter.All, label: 'All' },
+  { value: DiscoveryFilter.Pending, label: 'Pending' },
+  { value: DiscoveryFilter.Captured, label: 'Captured' },
+  { value: DiscoveryFilter.Failed, label: 'Failed' },
+  { value: DiscoveryFilter.Gone, label: 'Gone' },
 ] as const;
 /** Each state's pill tone. @internal */
 const StateTones: Readonly<Record<DiscoveryState, PillTone>> = {
-  pending: 'info',
-  captured: 'success',
-  failed: 'danger',
-  gone: 'neutral',
+  [DiscoveryState.Pending]: PillTone.Info,
+  [DiscoveryState.Captured]: PillTone.Success,
+  [DiscoveryState.Failed]: PillTone.Danger,
+  [DiscoveryState.Gone]: PillTone.Neutral,
 };
 
-function filterBy(value: DiscoveryState | 'all') {
+function filterBy(value: DiscoveryFilter) {
   offset.value = 0;
   state.value = value;
 }
@@ -63,7 +67,7 @@ watch(
     if (!api) return;
     const controller = new AbortController();
     cancel(() => controller.abort());
-    void api.discoveries(id, page, limit, filter === 'all' ? undefined : filter, controller.signal).then(
+    void api.discoveries(id, page, limit, filter === DiscoveryFilter.All ? undefined : filter, controller.signal).then(
       (result) => {
         if (controller.signal.aborted) return;
         if (result.ok) rows.value = result.value;
@@ -83,7 +87,7 @@ watch(
 
 <template>
   <section aria-label="Discoveries" class="min-w-0">
-    <Card padding="xl" radius="2xl" class="grid min-w-0 gap-3">
+    <Card :padding="Padding.Xl" :radius="Radius.Xxl" class="grid min-w-0 gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-semibold">Discoveries</h2>
         <div class="flex items-center gap-2 text-sm">
@@ -111,7 +115,7 @@ watch(
               <div class="min-w-0">
                 <ConsoleLink
                   v-if="item.postId"
-                  :to="{ kind: 'source', id: sourceId, post: item.postId }"
+                  :to="{ kind: PlaceKind.Source, id: sourceId, post: item.postId }"
                   class="break-words text-primary hover:underline"
                 >
                   {{ item.title || 'Untitled post' }}
@@ -156,7 +160,7 @@ watch(
                 <CollectionPill :tone="StateTones[item.state]" v-bind="{ 'data-discovery-state': item.state }">
                   {{ item.state }}
                 </CollectionPill>
-                <span v-if="item.state === 'pending'" class="text-xs text-muted-foreground">
+                <span v-if="item.state === DiscoveryState.Pending" class="text-xs text-muted-foreground">
                   next capture {{ clockOf(item.nextDetailAtUtc) }}
                 </span>
               </div>
@@ -165,10 +169,20 @@ watch(
         </TableBody>
       </Table>
       <div v-if="offset > 0 || rows.length === limit" class="flex gap-2">
-        <Button size="sm" variant="outline" :is-disabled="offset === 0 || loading" @click="offset -= limit">
+        <Button
+          :size="Size.Sm"
+          :variant="ButtonVariant.Outline"
+          :is-disabled="offset === 0 || loading"
+          @click="offset -= limit"
+        >
           Previous
         </Button>
-        <Button size="sm" variant="outline" :is-disabled="rows.length < limit || loading" @click="offset += limit">
+        <Button
+          :size="Size.Sm"
+          :variant="ButtonVariant.Outline"
+          :is-disabled="rows.length < limit || loading"
+          @click="offset += limit"
+        >
           Next
         </Button>
       </div>

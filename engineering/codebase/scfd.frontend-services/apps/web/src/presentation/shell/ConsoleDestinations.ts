@@ -1,13 +1,15 @@
+import { RouteName } from '../../application/navigation/RouteName';
 import type { ConsoleIconName } from './ConsoleIcon.vue';
+import { ConsoleIconKey } from './ConsoleIconKey';
 
 /** One place in the sidebar; its label matches its route's title. */
 export interface ConsoleDestination {
   readonly label: string;
   /** The route the destination opens, by its id. */
-  readonly route: string;
+  readonly route: RouteName;
   readonly icon: ConsoleIconName;
   /** Other routes that belong to this destination, such as one source under Sources. */
-  readonly within?: readonly string[];
+  readonly within?: readonly RouteName[];
   /** Shown only to a session that operates SCFD. */
   readonly operatorOnly?: boolean;
 }
@@ -21,58 +23,68 @@ export interface ConsoleSection {
 
 /** The routes of one source's page: Overview, its tabs, and one of its posts. */
 export const SourceRoutes = [
-  'source',
-  'source-posts',
-  'source-processed',
-  'source-processed-post',
-  'source-post',
-  'source-pipelines',
-  'source-run',
-  'source-runs',
-  'source-settings',
+  RouteName.Source,
+  RouteName.SourcePosts,
+  RouteName.SourceProcessed,
+  RouteName.SourceProcessedPost,
+  RouteName.SourcePost,
+  RouteName.SourcePipelines,
+  RouteName.SourceRun,
+  RouteName.SourceRuns,
+  RouteName.SourceSettings,
 ] as const;
 
 /** The routed views of a pipeline and its stages. */
 export const PipelineRoutes = [
-  'pipeline',
-  'pipeline-logs',
-  'pipeline-discoveries',
-  'pipeline-run',
-  'pipeline-stage',
-  'pipeline-stage-logs',
-  'pipeline-stage-discoveries',
-  'pipeline-stage-run',
+  RouteName.Pipeline,
+  RouteName.PipelineLogs,
+  RouteName.PipelineDiscoveries,
+  RouteName.PipelineRun,
+  RouteName.PipelineStage,
+  RouteName.PipelineStageLogs,
+  RouteName.PipelineStageDiscoveries,
+  RouteName.PipelineStageRun,
 ] as const;
 
 /** The operator's sidebar, in order: Home, Collect, Deliver, System. */
 export const ConsoleSections: readonly ConsoleSection[] = [
-  { destinations: [{ label: 'Home', route: 'home', icon: 'home' }] },
+  { destinations: [{ label: 'Home', route: RouteName.Home, icon: ConsoleIconKey.Home }] },
   {
     label: 'Collect',
     destinations: [
-      { label: 'Sources', route: 'sources', icon: 'sources', within: SourceRoutes },
-      { label: 'Available', route: 'available', icon: 'available', operatorOnly: true },
-      { label: 'Pipelines', route: 'pipelines', icon: 'pipelines', within: PipelineRoutes },
-      { label: 'Entities', route: 'entities', icon: 'entities', within: ['entity'] },
+      { label: 'Sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: SourceRoutes },
+      { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
+      { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
+      { label: 'Entities', route: RouteName.Entities, icon: ConsoleIconKey.Entities, within: [RouteName.Entity] },
     ],
   },
-  { label: 'Deliver', destinations: [{ label: 'Subscribers', route: 'subscribers', icon: 'subscribers' }] },
+  {
+    label: 'Deliver',
+    destinations: [{ label: 'Subscribers', route: RouteName.Subscribers, icon: ConsoleIconKey.Subscribers }],
+  },
   {
     label: 'System',
     destinations: [
-      { label: 'Access', route: 'access', icon: 'access' },
-      { label: 'Media', route: 'media', icon: 'media', operatorOnly: true },
+      { label: 'Access', route: RouteName.Access, icon: ConsoleIconKey.Access },
+      { label: 'Media', route: RouteName.Media, icon: ConsoleIconKey.Media, operatorOnly: true },
     ],
   },
 ];
 
 /** The four routes the phone's bottom bar links to; More holds the rest. */
-export const PhoneDestinationRoutes = ['home', 'sources', 'pipelines', 'entities'] as const;
+export const PhoneDestinationRoutes = [
+  RouteName.Home,
+  RouteName.Sources,
+  RouteName.Pipelines,
+  RouteName.Entities,
+] as const;
 
 /** Finds the section and destination a route belongs to. */
 export function destinationOf(route: string) {
   for (const section of ConsoleSections) {
-    const destination = section.destinations.find((item) => item.route === route || item.within?.includes(route));
+    const destination = section.destinations.find(
+      (item) => item.route === route || (item.within as readonly string[] | undefined)?.includes(route),
+    );
     if (destination) return { section, destination };
   }
   return undefined;

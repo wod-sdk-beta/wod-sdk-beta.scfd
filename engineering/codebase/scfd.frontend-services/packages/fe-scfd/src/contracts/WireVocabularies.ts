@@ -1,0 +1,455 @@
+/** Defines how far an extraction got. */
+export const ExtractionStatus = {
+  /** Refers to the done status. */
+  Done: 'done',
+  /** Refers to the failed status. */
+  Failed: 'failed',
+} as const;
+
+export type ExtractionStatus = (typeof ExtractionStatus)[keyof typeof ExtractionStatus];
+
+/** Defines which extraction a model ran. */
+export const ExtractionUseCase = {
+  /** Refers to the extract-event case. */
+  ExtractEvent: 'extract-event',
+  /** Refers to the extract-listing case. */
+  ExtractListing: 'extract-listing',
+} as const;
+
+export type ExtractionUseCase = (typeof ExtractionUseCase)[keyof typeof ExtractionUseCase];
+
+/** Defines how sure a stated fact is. */
+export const Certainty = {
+  /** Refers to the stated certainty. */
+  Stated: 'stated',
+  /** Refers to the estimated certainty. */
+  Estimated: 'estimated',
+  /** Refers to the present certainty. */
+  Present: 'present',
+  /** Refers to the absent certainty. */
+  Absent: 'absent',
+  /** Refers to the conflict certainty. */
+  Conflict: 'conflict',
+} as const;
+
+export type Certainty = (typeof Certainty)[keyof typeof Certainty];
+
+/** Defines how exactly a date is known. */
+export const DatePrecision = {
+  /** Refers to the year precision. */
+  Year: 'year',
+  /** Refers to the month precision. */
+  Month: 'month',
+  /** Refers to the day precision. */
+  Day: 'day',
+  /** Refers to the hour precision. */
+  Hour: 'hour',
+  /** Refers to the minute precision. */
+  Minute: 'minute',
+  /** Refers to the second precision. */
+  Second: 'second',
+} as const;
+
+export type DatePrecision = (typeof DatePrecision)[keyof typeof DatePrecision];
+
+/** Defines whether a date is stated by the post or estimated from it, as the be contract's `DateCertainty` names it. */
+export const DateCertainty = {
+  /** Refers to a date the post states. */
+  Stated: 'stated',
+  /** Refers to a date estimated from the post. */
+  Estimated: 'estimated',
+} as const;
+
+export type DateCertainty = (typeof DateCertainty)[keyof typeof DateCertainty];
+
+/** Defines how often an event runs, as the be entity module's `EntityConstants.Cadences` names it. */
+export const Cadence = {
+  /** Refers to an event that runs once a year. */
+  Annual: 'annual',
+  /** Refers to an event that runs twice a year. */
+  Semiannual: 'semiannual',
+  /** Refers to an event that runs every three months. */
+  Quarterly: 'quarterly',
+  /** Refers to an event that runs every month. */
+  Monthly: 'monthly',
+  /** Refers to an event whose runs follow no period. */
+  Irregular: 'irregular',
+  /** Refers to an event with too few runs to tell. */
+  Unknown: 'unknown',
+} as const;
+
+export type Cadence = (typeof Cadence)[keyof typeof Cadence];
+
+/** Defines what a listing offers. */
+export const OfferType = {
+  /** Refers to the rent type. */
+  Rent: 'rent',
+  /** Refers to the sale type. */
+  Sale: 'sale',
+  /** Refers to the exchange type. */
+  Exchange: 'exchange',
+  /** Refers to the rent-or-sale type. */
+  RentOrSale: 'rent-or-sale',
+  /** Refers to the rent-to-own type. */
+  RentToOwn: 'rent-to-own',
+} as const;
+
+export type OfferType = (typeof OfferType)[keyof typeof OfferType];
+
+/** Defines what kind of property a listing offers. */
+export const PropertyKind = {
+  /** Refers to the apartment kind. */
+  Apartment: 'apartment',
+  /** Refers to the house kind. */
+  House: 'house',
+  /** Refers to the room kind. */
+  Room: 'room',
+  /** Refers to the townhouse kind. */
+  Townhouse: 'townhouse',
+  /** Refers to the cottage kind. */
+  Cottage: 'cottage',
+  /** Refers to the villa kind. */
+  Villa: 'villa',
+  /** Refers to the land kind. */
+  Land: 'land',
+  /** Refers to the office kind. */
+  Office: 'office',
+  /** Refers to the retail kind. */
+  Retail: 'retail',
+  /** Refers to the warehouse kind. */
+  Warehouse: 'warehouse',
+  /** Refers to the parking kind. */
+  Parking: 'parking',
+  /** Refers to the other kind. */
+  Other: 'other',
+} as const;
+
+export type PropertyKind = (typeof PropertyKind)[keyof typeof PropertyKind];
+
+/** Defines what a listing price is counted per. */
+export const PriceBasis = {
+  /** Refers to the per-square-meter basis. */
+  PerSquareMeter: 'per-square-meter',
+} as const;
+
+export type PriceBasis = (typeof PriceBasis)[keyof typeof PriceBasis];
+
+/** Defines what a listed space is used for. */
+export const SpaceUse = {
+  /** Refers to the commercial use. */
+  Commercial: 'commercial',
+  /** Refers to the mixed use. */
+  Mixed: 'mixed',
+} as const;
+
+export type SpaceUse = (typeof SpaceUse)[keyof typeof SpaceUse];
+
+/** Defines the kind of a commercial space. */
+export const CommercialKind = {
+  /** Refers to the food-service kind. */
+  FoodService: 'food-service',
+} as const;
+
+export type CommercialKind = (typeof CommercialKind)[keyof typeof CommercialKind];
+
+/** Defines how an event is entered. */
+export const AccessKind = {
+  /** Refers to the free kind. */
+  Free: 'free',
+  /** Refers to the ticketed kind. */
+  Ticketed: 'ticketed',
+  /** Refers to the unknown kind. */
+  Unknown: 'unknown',
+} as const;
+
+export type AccessKind = (typeof AccessKind)[keyof typeof AccessKind];
+
+/** Defines where an event occurrence stands. */
+export const OccurrenceStatus = {
+  /** Refers to the postponed status. */
+  Postponed: 'postponed',
+  /** Refers to the held status. */
+  Held: 'held',
+} as const;
+
+export type OccurrenceStatus = (typeof OccurrenceStatus)[keyof typeof OccurrenceStatus];
+
+/** Defines where an entity stands. */
+export const EntityStatus = {
+  /** Refers to the active status. */
+  Active: 'active',
+} as const;
+
+export type EntityStatus = (typeof EntityStatus)[keyof typeof EntityStatus];
+
+/** Defines what a post link is for. */
+export const LinkRole = {
+  /** Refers to the primary role. */
+  Primary: 'primary',
+  /** Refers to the alternate role. */
+  Alternate: 'alternate',
+  /** Refers to the copy role. */
+  Copy: 'copy',
+  /** Refers to the part role. */
+  Part: 'part',
+  /** Refers to the reply role. */
+  Reply: 'reply',
+} as const;
+
+export type LinkRole = (typeof LinkRole)[keyof typeof LinkRole];
+
+/** Defines the kind of a post media item. */
+export const MediaKind = {
+  /** Refers to the image kind. */
+  Image: 'image',
+  /** Refers to the video kind. */
+  Video: 'video',
+  /** Refers to the document kind. */
+  Document: 'document',
+  /** Refers to the thumbnail kind. */
+  Thumbnail: 'thumbnail',
+} as const;
+
+export type MediaKind = (typeof MediaKind)[keyof typeof MediaKind];
+
+/** Defines the kind of a location mention. */
+export const MentionKind = {
+  /** Refers to the venue kind. */
+  Venue: 'venue',
+  /** Refers to the city kind. */
+  City: 'city',
+  /** Refers to the region kind. */
+  Region: 'region',
+  /** Refers to the district kind. */
+  District: 'district',
+  /** Refers to the street kind. */
+  Street: 'street',
+  /** Refers to the address kind. */
+  Address: 'address',
+} as const;
+
+export type MentionKind = (typeof MentionKind)[keyof typeof MentionKind];
+
+/** Defines how a subscription gets its posts. */
+export const SubscriptionMode = {
+  /** Refers to the pull mode. */
+  Pull: 'pull',
+  /** Refers to the webhook mode. */
+  Webhook: 'webhook',
+  /** Refers to the mode that pushes and keeps a pull cursor. */
+  Both: 'both',
+} as const;
+
+export type SubscriptionMode = (typeof SubscriptionMode)[keyof typeof SubscriptionMode];
+
+/** Defines why a run stopped. */
+export const CompletionReason = {
+  /** Refers to the page_limit reason. */
+  PageLimit: 'page_limit',
+  /** Refers to the exhausted reason. */
+  Exhausted: 'exhausted',
+  /** Refers to the completed reason. */
+  Completed: 'completed',
+  /** Refers to the item limit reason. */
+  ItemLimit: 'item_limit',
+} as const;
+
+export type CompletionReason = (typeof CompletionReason)[keyof typeof CompletionReason];
+
+/** Defines where a subscription stands. */
+export const SubscriptionState = {
+  /** Refers to the active state. */
+  Active: 'active',
+  /** Refers to the suspended state. */
+  Suspended: 'suspended',
+  /** Refers to the archived state. */
+  Archived: 'archived',
+} as const;
+
+export type SubscriptionState = (typeof SubscriptionState)[keyof typeof SubscriptionState];
+
+/** Defines the flags a capture leaves on a post. */
+export const CaptureFlag = {
+  /** Refers to the flag for photos the capture did not extract. */
+  PhotosNotExtracted: 'source_warning:photos_not_extracted',
+  /** Refers to the flag for a gallery the capture did not finish. */
+  PhotosIncomplete: 'source_warning:photos_incomplete',
+  /** Refers to the flag for a phone number that needs a manual reveal. */
+  PhoneRevealRequired: 'source_warning:phone_reveal_required',
+  /** Refers to the flag for a photo that could not be copied. */
+  PhotoCopyFailed: 'photo_copy_failed',
+} as const;
+
+export type CaptureFlag = (typeof CaptureFlag)[keyof typeof CaptureFlag];
+
+/** Defines what a listing's build year states. */
+export const BuildYearRole = {
+  /** Refers to the year the building was built or handed over. */
+  BuiltOrHandover: 'builtOrHandover',
+  /** Refers to the year the building is handed over. */
+  Handover: 'handover',
+  /** Refers to the year the building was built. */
+  Built: 'built',
+} as const;
+
+export type BuildYearRole = (typeof BuildYearRole)[keyof typeof BuildYearRole];
+
+/** Defines how a model call ended. */
+export const CallOutcome = {
+  /** Refers to the succeeded outcome. */
+  Succeeded: 'succeeded',
+  /** Refers to the failed outcome. */
+  Failed: 'failed',
+  /** Refers to the refused outcome. */
+  Refused: 'refused',
+  /** Refers to the schema-invalid outcome. */
+  SchemaInvalid: 'schemaInvalid',
+} as const;
+
+export type CallOutcome = (typeof CallOutcome)[keyof typeof CallOutcome];
+
+/** Defines where a post link stands at its source. */
+export const LinkState = {
+  /** Refers to the live state. */
+  Live: 'live',
+  /** Refers to the suspect state. */
+  Suspect: 'suspect',
+  /** Refers to the gone state. */
+  Gone: 'gone',
+  /** Refers to the relisted state. */
+  Relisted: 'relisted',
+} as const;
+
+export type LinkState = (typeof LinkState)[keyof typeof LinkState];
+
+/** Defines what a post is, as the be contract's `PostKind` names it. */
+export const PostKind = {
+  /** Refers to the event kind. */
+  Event: 'event',
+  /** Refers to the listing kind. */
+  Listing: 'listing',
+  /** Refers to the offer kind. */
+  Offer: 'offer',
+  /** Refers to the news kind. */
+  News: 'news',
+  /** Refers to the promo kind. */
+  Promo: 'promo',
+  /** Refers to the discussion kind. */
+  Discussion: 'discussion',
+  /** Refers to the other kind. */
+  Other: 'other',
+} as const;
+
+export type PostKind = (typeof PostKind)[keyof typeof PostKind];
+
+/** Defines what a post price is. */
+export const PriceRole = {
+  /** Refers to the listed role. */
+  Listed: 'listed',
+  /** Refers to the ticket role. */
+  Ticket: 'ticket',
+  /** Refers to the mentioned role. */
+  Mentioned: 'mentioned',
+} as const;
+
+export type PriceRole = (typeof PriceRole)[keyof typeof PriceRole];
+
+/** Defines what a post date is. */
+export const DateRole = {
+  /** Refers to the start role. */
+  Start: 'start',
+  /** Refers to the end role. */
+  End: 'end',
+  /** Refers to the deadline role. */
+  Deadline: 'deadline',
+  /** Refers to the posted role. */
+  Posted: 'posted',
+  /** Refers to the mentioned role. */
+  Mentioned: 'mentioned',
+} as const;
+
+export type DateRole = (typeof DateRole)[keyof typeof DateRole];
+
+/** Defines the kind of a post contact. */
+export const ContactKind = {
+  /** Refers to the phone kind. */
+  Phone: 'phone',
+  /** Refers to the handle kind. */
+  Handle: 'handle',
+  /** Refers to the email kind. */
+  Email: 'email',
+  /** Refers to the url kind. */
+  Url: 'url',
+} as const;
+
+export type ContactKind = (typeof ContactKind)[keyof typeof ContactKind];
+
+/** Defines the kind of a post link. */
+export const PostLinkKind = {
+  /** Refers to the ticket kind. */
+  Ticket: 'ticket',
+  /** Refers to the social kind. */
+  Social: 'social',
+  /** Refers to the messenger kind. */
+  Messenger: 'messenger',
+  /** Refers to the map kind. */
+  Map: 'map',
+  /** Refers to the site kind. */
+  Site: 'site',
+  /** Refers to the other kind. */
+  Other: 'other',
+} as const;
+
+export type PostLinkKind = (typeof PostLinkKind)[keyof typeof PostLinkKind];
+
+/** Defines the type of a subscription event, mirroring `DeliveryEventTypes`. */
+export const DeliveryEventType = {
+  /** Refers to a post the subscription sees for the first time. */
+  PostNew: 'post.new',
+  /** Refers to a new revision of a held post. */
+  PostChanged: 'post.changed',
+  /** Refers to an extraction that finished after delivery. */
+  PostExtracted: 'post.extracted',
+  /** Refers to a link moving between live, suspect, gone and relisted. */
+  LinkState: 'link.state',
+  /** Refers to a finished run. */
+  PipelineRun: 'pipeline.run',
+  /** Refers to a pipeline health change. */
+  PipelineHealth: 'pipeline.health',
+  /** Refers to a merge. */
+  PostMerged: 'post.merged',
+  /** Refers to an undone merge. */
+  PostUnmerged: 'post.unmerged',
+  /** Refers to a purged post. */
+  PostPurged: 'post.purged',
+  /** Refers to a post that came back after it was gone. */
+  PostRelisted: 'post.relisted',
+  /** Refers to a held post whose newest revision no longer passes the filter. */
+  PostUnmatched: 'post.unmatched',
+} as const;
+
+export type DeliveryEventType = (typeof DeliveryEventType)[keyof typeof DeliveryEventType];
+
+/** Defines the type of an entity change feed event, mirroring `EntityEventTypes`. */
+export const EntityEventType = {
+  /** Refers to a new entity. */
+  EntityCreated: 'entity.created',
+  /** Refers to a change to the entity itself. */
+  EntityChanged: 'entity.changed',
+  /** Refers to an entity folded into another. */
+  EntityMerged: 'entity.merged',
+  /** Refers to two entities kept apart. */
+  EntitySplit: 'entity.split',
+  /** Refers to a new real occurrence. */
+  OccurrenceAdded: 'occurrence.added',
+  /** Refers to a real occurrence that changed. */
+  OccurrenceChanged: 'occurrence.changed',
+  /** Refers to a predicted occurrence a source confirmed. */
+  OccurrenceConfirmed: 'occurrence.confirmed',
+  /** Refers to a predicted next occurrence. */
+  OccurrencePredicted: 'occurrence.predicted',
+  /** Refers to a predicted occurrence withdrawn. */
+  OccurrenceRemoved: 'occurrence.removed',
+} as const;
+
+export type EntityEventType = (typeof EntityEventType)[keyof typeof EntityEventType];

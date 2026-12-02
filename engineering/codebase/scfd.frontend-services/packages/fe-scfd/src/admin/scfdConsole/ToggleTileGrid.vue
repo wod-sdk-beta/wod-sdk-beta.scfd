@@ -1,4 +1,7 @@
 <script lang="ts">
+/** The tile columns when none is given. @internal */
+const DefaultColumns = 2;
+
 /** One tile: the value it stands for, its visible words, an optional short code, and whether it alone takes no taps. */
 export interface ToggleTileOption {
   readonly value: string;
@@ -43,7 +46,7 @@ const props = withDefaults(
     pendingValues?: readonly string[];
     isDisabled?: boolean;
   }>(),
-  { columns: 2, pendingValues: () => [], isDisabled: false },
+  { columns: DefaultColumns, pendingValues: () => [], isDisabled: false },
 );
 const emit = defineEmits<{ toggle: [value: string, on: boolean] }>();
 

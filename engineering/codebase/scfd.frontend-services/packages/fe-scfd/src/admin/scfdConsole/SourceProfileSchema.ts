@@ -1,5 +1,8 @@
 import type { PipelineLimits } from '../../contracts';
 
+/** The most legacy products a profile may list. @internal */
+const MaxLegacyProducts = 4;
+
 type ProfileLimitKey = 'pageSize' | 'maxPages' | 'maxItems';
 
 /** A declarative numeric bound supported by the profile form. @internal */
@@ -67,7 +70,11 @@ export function sourceProfileSchema(
       return undefined;
     let legacyProduct: ProfileLimit['legacyProduct'];
     if (bound.legacyProduct !== undefined) {
-      if (!Array.isArray(bound.legacyProduct) || bound.legacyProduct.length < 1 || bound.legacyProduct.length > 4)
+      if (
+        !Array.isArray(bound.legacyProduct) ||
+        bound.legacyProduct.length < 1 ||
+        bound.legacyProduct.length > MaxLegacyProducts
+      )
         return undefined;
       const factors: { key: ProfileLimitKey; default: number }[] = [];
       for (const value of bound.legacyProduct) {

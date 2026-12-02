@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { Icon, SeverityIconClasses, SeverityIcons } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card, Heading } from '@wow-two-beta/fe/presentation/display';
+import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Card, Heading, HeadingSize } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel, SourceSummaryModel } from '../../contracts';
+import { type SourceOverviewModel, type SourceSummaryModel, SourceFamily } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import SourceActivityGrid from './SourceActivityGrid.vue';
@@ -13,6 +13,11 @@ import SourceCategoriesPanel from './SourceCategoriesPanel.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { attentionGroups, type AttentionTab } from './SourceSummary';
 import { AttentionTabWords, attentionAgeOf, dateTimeOf, OverviewWords, SeverityWords } from './SourceWords';
+import { ReadState } from './ReadState';
+import { SourceTab } from './SourceTab';
+import { Glyph } from './PostGlyphs';
+import { PlaceKind } from './PlaceKind';
+import { ActivityState } from './ActivityState';
 
 /**
  * A source's Overview answers "is this source healthy, and does it need me?". Once the tab is 64rem wide it is a main
@@ -29,7 +34,7 @@ const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useScfdConsole();
 
 const summary = shallowRef<SourceSummaryModel>();
-const state = ref<'loading' | 'ready' | 'failed' | 'unavailable'>('loading');
+const state = ref<ActivityState>(ActivityState.Loading);
 const now = ref(new Date());
 let read: AbortController | null = null;
 let clock: ReturnType<typeof setInterval> | undefined;
@@ -41,20 +46,20 @@ async function load() {
   if (!client?.getSourceSummary) {
     read = null;
     summary.value = undefined;
-    state.value = 'unavailable';
+    state.value = ActivityState.Unavailable;
     return;
   }
   const controller = new AbortController();
   read = controller;
-  if (!summary.value) state.value = 'loading';
+  if (!summary.value) state.value = ActivityState.Loading;
   const result = await client.getSourceSummary(props.source.sourceId, controller.signal);
   if (read !== controller || controller.signal.aborted) return;
   read = null;
   now.value = new Date();
   if (result.ok) {
     summary.value = result.value;
-    state.value = 'ready';
-  } else if (!summary.value) state.value = 'failed';
+    state.value = ActivityState.Ready;
+  } else if (!summary.value) state.value = ActivityState.Failed;
 }
 
 watch(
@@ -88,13 +93,13 @@ onBeforeUnmount(() => {
 });
 
 const hasPipelinesTab = computed(
-  () => props.source.family === 'instagram' || session.client.value?.pipelineStages !== undefined,
+  () => props.source.family === SourceFamily.Instagram || session.client.value?.pipelineStages !== undefined,
 );
 const hasSettingsTab = computed(
   () => session.canOperate.value && (session.canWrite('pipelines:manage') || session.canWrite('sources:manage')),
 );
 function tabShown(tab: AttentionTab) {
-  return tab === 'pipelines' ? hasPipelinesTab.value : tab === 'settings' ? hasSettingsTab.value : true;
+  return tab === SourceTab.Pipelines ? hasPipelinesTab.value : tab === SourceTab.Settings ? hasSettingsTab.value : true;
 }
 
 /** A section's name as the console names it, else the summary's. */
@@ -130,7 +135,7 @@ function focusSection(pipelineId?: string) {
         aria-label="Attention"
         v-bind="{ 'data-overview-panel': 'attention' }"
       >
-        <Card padding="xl" class="min-w-0">
+        <Card :padding="Padding.Xl" class="min-w-0">
           <h2 class="text-lg font-semibold">Attention</h2>
           <!-- The last row's bottom padding gives way to the card's own. -->
           <div v-if="groups.length" class="mt-1 -mb-3 divide-y divide-border">
@@ -142,7 +147,7 @@ function focusSection(pipelineId?: string) {
               <Heading
                 v-if="group.label"
                 :level="3"
-                size="xs"
+                :size="HeadingSize.Xs"
                 weight="semibold"
                 class="truncate pt-3 text-muted-foreground"
                 v-bind="{ title: group.label, 'data-attention-heading': '' }"
@@ -176,13 +181,13 @@ function focusSection(pipelineId?: string) {
                       </Tooltip>
                       <ConsoleLink
                         v-if="tabShown(row.tab)"
-                        :to="{ kind: 'source', id: props.source.sourceId, tab: row.tab }"
+                        :to="{ kind: PlaceKind.Source, id: props.source.sourceId, tab: row.tab }"
                         class="relative inline-flex items-center gap-1 rounded font-medium text-primary underline-offset-4 hover:underline"
                         :class="CoarseHitArea.After"
                         @click="focusSection(row.pipelineId)"
                       >
                         {{ AttentionTabWords[row.tab] }}
-                        <PillIcon name="arrowRight" :size="12" />
+                        <PillIcon :name="Glyph.ArrowRight" :size="12" />
                       </ConsoleLink>
                     </div>
                   </div>
@@ -190,14 +195,18 @@ function focusSection(pipelineId?: string) {
               </ul>
             </div>
           </div>
-          <p v-if="state === 'loading'" class="mt-3 text-sm text-muted-foreground" role="status">
+          <p v-if="state === ReadState.Loading" class="mt-3 text-sm text-muted-foreground" role="status">
             {{ OverviewWords.Checking }}
           </p>
-          <div v-else-if="state === 'failed'" class="mt-3 flex flex-wrap items-center gap-3 text-sm" role="status">
+          <div
+            v-else-if="state === ActivityState.Failed"
+            class="mt-3 flex flex-wrap items-center gap-3 text-sm"
+            role="status"
+          >
             <p>{{ OverviewWords.SummaryFailed }}</p>
-            <Button variant="outline" size="sm" @click="load">{{ OverviewWords.Retry }}</Button>
+            <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="load">{{ OverviewWords.Retry }}</Button>
           </div>
-          <p v-else-if="state === 'unavailable'" class="mt-3 text-sm text-muted-foreground" role="status">
+          <p v-else-if="state === ReadState.Unavailable" class="mt-3 text-sm text-muted-foreground" role="status">
             {{ OverviewWords.SummaryUnavailable }}
           </p>
           <p

@@ -4,6 +4,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import SourceMethodIcon from './SourceMethodIcon.vue';
 import { imageSrcOf, ReadMethodWords, readMethodOf } from './SourceWords';
 import { useSourceImages } from './UseSourceImages';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * How a source is read — its website, Telegram, Instagram or a branch — as a glyph on a soft tile. `bare` drops the
@@ -16,13 +17,13 @@ const props = withDefaults(
   defineProps<{
     family: string;
     faviconUrl?: string;
-    size?: 'xs' | 'sm' | 'md' | 'lg';
+    size?: Extract<Size, 'xs' | 'sm' | 'md' | 'lg'>;
     bare?: boolean;
     decorative?: boolean;
   }>(),
   {
     faviconUrl: undefined,
-    size: 'md',
+    size: Size.Md,
     bare: false,
     decorative: false,
   },

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { ProcessedAttemptModel, ProcessedPassModel } from '../../contracts';
+import { type ProcessedAttemptModel, type ProcessedPassModel, CallOutcome, ExtractionStatus } from '../../contracts';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { costText, latencyText, markLabel, PassWords, shortRunId, tokensDetail } from './ProcessedWords';
 import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostText } from './ProcessingPassWords';
-import { agoOf, dateTimeOf } from './SourceWords';
+import { agoOf, dateTimeOf, PillTone } from './SourceWords';
+import { Glyph } from './PostGlyphs';
 
 /**
  * One pass over a processed post, in the shape every pass shares: the mark of the AI provider that answered (a rule's
@@ -64,7 +65,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
         role="img"
         :aria-label="label"
       >
-        <PillIcon name="section" :size="16" />
+        <PillIcon :name="Glyph.Section" :size="16" />
       </span>
       <ProviderMark v-else :provider="answer.provider" :model="answer.model" :lines="markLines" />
     </span>
@@ -72,10 +73,14 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold">{{ PassWords[props.pass.pass] ?? props.pass.pass }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <CollectionPill v-if="props.pass.status !== 'done'" tone="warning" v-bind="{ 'data-pass-status': '' }">
+        <CollectionPill
+          v-if="props.pass.status !== ExtractionStatus.Done"
+          :tone="PillTone.Warning"
+          v-bind="{ 'data-pass-status': '' }"
+        >
           {{ props.pass.status }}
         </CollectionPill>
-        <CollectionPill v-if="calls.total > 1" tone="outline" v-bind="{ 'data-final-attempt': '' }">
+        <CollectionPill v-if="calls.total > 1" :tone="PillTone.Outline" v-bind="{ 'data-final-attempt': '' }">
           final attempt {{ calls.number }} of {{ calls.total }}
         </CollectionPill>
       </div>
@@ -103,7 +108,10 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
             <time :datetime="attempt.atUtc" class="font-medium whitespace-nowrap" :title="agoOf(attempt.atUtc)">
               {{ dateTimeOf(attempt.atUtc) }}
             </time>
-            <CollectionPill :tone="attempt.outcome === 'succeeded' ? 'success' : 'warning'" class="w-fit">
+            <CollectionPill
+              :tone="attempt.outcome === CallOutcome.Succeeded ? PillTone.Success : PillTone.Warning"
+              class="w-fit"
+            >
               {{ OutcomeWords[attempt.outcome] ?? attempt.outcome }}
             </CollectionPill>
             <span class="min-w-0 break-words text-muted-foreground">{{ attemptDetail(attempt) }}</span>

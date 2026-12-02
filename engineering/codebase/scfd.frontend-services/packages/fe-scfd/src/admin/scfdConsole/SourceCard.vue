@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel } from '../../contracts';
+import { type SourceOverviewModel, SourceOverviewState } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
@@ -8,7 +8,9 @@ import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceMethodIcon from './SourceMethodIcon.vue';
 import { sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
-import { readMethodOf } from './SourceWords';
+import { readMethodOf, PillTone } from './SourceWords';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * A source at a glance, as Wheelhouse draws a product: how it is read, its name and state, one pill for the last
@@ -25,16 +27,18 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
     :aria-label="props.source.name"
   >
     <div class="flex min-w-0 items-center gap-3">
-      <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="md" decorative />
+      <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" :size="Size.Md" decorative />
       <Tooltip :content="props.source.name" :open-delay="200">
         <ConsoleLink
-          :to="{ kind: 'source', id: props.source.sourceId }"
+          :to="{ kind: PlaceKind.Source, id: props.source.sourceId }"
           class="min-w-0 flex-1 truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
         >
           {{ props.source.name }}
         </ConsoleLink>
       </Tooltip>
-      <CollectionPill :tone="props.source.state === 'needsAttention' ? 'warning' : 'neutral'">
+      <CollectionPill
+        :tone="props.source.state === SourceOverviewState.NeedsAttention ? PillTone.Warning : PillTone.Neutral"
+      >
         {{ sourceStateLabel(props.source).toLowerCase() }}
       </CollectionPill>
     </div>

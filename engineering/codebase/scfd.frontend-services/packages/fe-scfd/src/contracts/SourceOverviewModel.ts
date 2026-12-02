@@ -1,14 +1,58 @@
-import type { PostDuplicateModel, RunTrigger } from './EngineModels';
+import type { PostDuplicateModel, PostState, RunTrigger } from './EngineModels';
 import type { SourceListingSummary } from './ListingModels';
+import type { PostKind } from './WireVocabularies';
 import type { ModelProcessingMode, SourcePermission, SourceFamily, SourceState, WorkKind } from './RegistrationEnums';
 
-/** How a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
-export type SourceOverviewState = 'collecting' | 'healthy' | 'needsAttention' | 'idle';
+/** Defines how a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
+export const SourceOverviewState = {
+  /** Refers to the collecting state. */
+  Collecting: 'collecting',
+  /** Refers to the healthy state. */
+  Healthy: 'healthy',
+  /** Refers to the needs attention state. */
+  NeedsAttention: 'needsAttention',
+  /** Refers to the idle state. */
+  Idle: 'idle',
+} as const;
 
-/** The statuses a collection summary reports. */
-export type SourcePostFollowUpCaptureStatus = 'completed' | 'partial' | 'failed' | 'cancelled' | 'running' | 'queued';
+export type SourceOverviewState = (typeof SourceOverviewState)[keyof typeof SourceOverviewState];
+
+/** Defines the statuses a collection summary reports. */
+export const SourcePostFollowUpCaptureStatus = {
+  /** Refers to the completed status. */
+  Completed: 'completed',
+  /** Refers to the partial status. */
+  Partial: 'partial',
+  /** Refers to the failed status. */
+  Failed: 'failed',
+  /** Refers to the cancelled status. */
+  Cancelled: 'cancelled',
+  /** Refers to the running status. */
+  Running: 'running',
+  /** Refers to the queued status. */
+  Queued: 'queued',
+} as const;
+
+export type SourcePostFollowUpCaptureStatus =
+  (typeof SourcePostFollowUpCaptureStatus)[keyof typeof SourcePostFollowUpCaptureStatus];
 
 /** Mirrors the overview's newest capture run of a source or a section: when, how it ended and what it found. */
+/** Defines where a post event stands in time. */
+export const EventTiming = {
+  /** Refers to the upcoming timing. */
+  Upcoming: 'upcoming',
+  /** Refers to the ongoing timing. */
+  Ongoing: 'ongoing',
+  /** Refers to the finished timing. */
+  Finished: 'finished',
+  /** Refers to the end unknown timing. */
+  EndUnknown: 'endUnknown',
+  /** Refers to the undated timing. */
+  Undated: 'undated',
+} as const;
+
+export type EventTiming = (typeof EventTiming)[keyof typeof EventTiming];
+
 export interface SourcePostFollowUpCaptureModel {
   readonly runId: string;
   readonly pipelineId: string;
@@ -142,8 +186,8 @@ export interface SourcePostModel {
   readonly postId: string;
   readonly title?: string;
   /** The `PostKind`, such as `event` or `article`. */
-  readonly kind: string;
-  readonly state: string;
+  readonly kind: PostKind;
+  readonly state: PostState;
   readonly revision: number;
   readonly firstSeenAt: string;
   readonly lastChangedAt: string;
@@ -170,7 +214,7 @@ export interface SourcePostModel {
   /** Housing facts when SCFD recognizes the listing's source fields. */
   readonly listing?: SourceListingSummary;
   readonly publisherCategory?: string;
-  readonly eventTiming?: 'upcoming' | 'ongoing' | 'finished' | 'endUnknown' | 'undated';
+  readonly eventTiming?: EventTiming;
   readonly venue?: string;
   readonly city?: string;
 }

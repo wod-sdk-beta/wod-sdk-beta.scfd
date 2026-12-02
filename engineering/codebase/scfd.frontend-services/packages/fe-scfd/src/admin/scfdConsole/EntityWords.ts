@@ -1,10 +1,24 @@
-import type { EntityPostModel, EntitySummaryModel, OccurrenceModel } from '../../contracts';
-import { eventDatesOf, type PillTone } from './SourceWords';
+import {
+  type EntityPostModel,
+  type EntitySummaryModel,
+  type OccurrenceModel,
+  type Cadence,
+  EntityRole,
+  RunStatus,
+  DatePrecision,
+  OccurrenceStatus,
+  EntityType,
+} from '../../contracts';
+import { eventDatesOf, PillTone } from './SourceWords';
+import { TimeFieldWidth } from './TimeUnits';
+
+/** Every dash. @internal */
+const Dashes = /-/g;
 
 const Months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** How often an entity runs, in words. */
-export function cadenceWords(cadence: string) {
+export function cadenceWords(cadence: Cadence) {
   const words: Record<string, string> = {
     annual: 'Every year',
     semiannual: 'Twice a year',
@@ -20,20 +34,20 @@ export function cadenceWords(cadence: string) {
 export function domainWords(key?: string) {
   const node = key?.split('/').at(-1);
   if (!node) return undefined;
-  const words = node.replace(/-/g, ' ');
+  const words = node.replace(Dashes, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** An entity type in words. */
-export function entityKindWords(type: string) {
-  return type === 'event' ? 'event' : type === 'listing' ? 'listing' : type;
+export function entityKindWords(type: EntityType) {
+  return type === EntityType.Event ? 'event' : type === EntityType.Listing ? 'listing' : type;
 }
 
 /** A `yyyy-MM-dd` day at a precision: `Nov 2026` for a month, `2026` for a year, else the day's dates. */
-function dayAt(value: string, precision: string) {
+function dayAt(value: string, precision: DatePrecision) {
   const [year, month] = value.split('-');
-  if (precision === 'year') return year ?? value;
-  if (precision === 'month') return month ? `${Months[Number(month) - 1] ?? month} ${year}` : value;
+  if (precision === DatePrecision.Year) return year ?? value;
+  if (precision === DatePrecision.Month) return month ? `${Months[Number(month) - 1] ?? month} ${year}` : value;
   return undefined;
 }
 
@@ -46,11 +60,11 @@ export function occurrenceDates(occurrence: Pick<OccurrenceModel, 'starts' | 'en
 
 /** The tone of an occurrence's status. */
 export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>): PillTone {
-  if (occurrence.predicted) return 'dashed';
-  if (occurrence.status === 'cancelled') return 'danger';
-  if (occurrence.status === 'postponed') return 'warning';
-  if (occurrence.status === 'held') return 'neutral';
-  return 'success';
+  if (occurrence.predicted) return PillTone.Dashed;
+  if (occurrence.status === RunStatus.Cancelled) return PillTone.Danger;
+  if (occurrence.status === OccurrenceStatus.Postponed) return PillTone.Warning;
+  if (occurrence.status === OccurrenceStatus.Held) return PillTone.Neutral;
+  return PillTone.Success;
 }
 
 /** An occurrence's status in words; a predicted one reads `predicted`. */
@@ -66,15 +80,15 @@ export function countsText(entity: Pick<EntitySummaryModel, 'occurrences' | 'pos
 
 /** A post's role in words, with what an update changed: `update: dates, place`. */
 export function roleWords(post: Pick<EntityPostModel, 'role' | 'changes'>) {
-  return post.role === 'update' && post.changes.length ? `update: ${post.changes.join(', ')}` : post.role;
+  return post.role === EntityRole.Update && post.changes.length ? `update: ${post.changes.join(', ')}` : post.role;
 }
 
 /** A role's pill tone. */
-export function roleTone(role: string): PillTone {
-  if (role === 'announcement') return 'info';
-  if (role === 'update') return 'warning';
-  if (role === 'report') return 'success';
-  return 'neutral';
+export function roleTone(role: EntityRole): PillTone {
+  if (role === EntityRole.Announcement) return PillTone.Info;
+  if (role === EntityRole.Update) return PillTone.Warning;
+  if (role === EntityRole.Report) return PillTone.Success;
+  return PillTone.Neutral;
 }
 
 /** Groups posts by the year they are about, newest year first, keeping each year's order. */
@@ -111,6 +125,6 @@ export function monthHeading(day: string) {
 
 /** A local date as `yyyy-MM-dd`. */
 export function isoDay(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, '0');
+  const pad = (value: number) => String(value).padStart(TimeFieldWidth, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

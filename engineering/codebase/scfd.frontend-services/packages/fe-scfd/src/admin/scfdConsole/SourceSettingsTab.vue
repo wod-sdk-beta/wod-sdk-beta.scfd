@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import { SwitchInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
 import {
@@ -14,7 +14,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from '@wow-two-beta/fe/presentation/overlays';
-import type { ModelProcessingMode, SourceOverviewModel } from '../../contracts';
+import { type ModelProcessingMode, type SourceOverviewModel, SourceState, WorkKind } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
@@ -41,6 +41,16 @@ import {
   plural,
   whenOf,
 } from './SourceWords';
+import { Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
+import { Glyph } from './PostGlyphs';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ReadState } from './ReadState';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+import { MillisecondsPerSecond } from './TimeUnits';
+
+/** The hours between captures when a section sets none (hours). @internal */
+const DefaultCaptureHours = 6;
 
 /** The intervals a section can be collected at, in hours. @internal */
 const EveryHours = [1, 3, 6, 12, 24];
@@ -72,7 +82,7 @@ const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
 const metadata = computed(() => capabilities.value[props.source.sourceId]);
 const profileSchema = computed(() => sourceProfileSchema(metadata.value?.configuration.scopeSchema));
 const canCapture = computed(() => session.canCapture(props.source.sourceId));
-const canCheck = computed(() => metadata.value?.workKinds.includes('check') ?? false);
+const canCheck = computed(() => metadata.value?.workKinds.includes(WorkKind.Check) ?? false);
 const sectionsLabel = computed(() =>
   profileSchema.value?.fixedUrl ? 'Publisher' : profileSchema.value ? 'Profiles' : 'Sections',
 );
@@ -80,7 +90,7 @@ const sectionsLabel = computed(() =>
 const twoColumns = computed(() => canManagePipelines.value && canManageSource.value);
 
 function everyOf(row: SectionRow) {
-  return String(hoursOf(scheduleOf(row.pipeline, 'capture')?.every) ?? 6);
+  return String(hoursOf(scheduleOf(row.pipeline, 'capture')?.every) ?? DefaultCaptureHours);
 }
 function everyChoices(row: SectionRow) {
   const current = Number(everyOf(row));
@@ -111,7 +121,7 @@ const checkChoices = [
 /* The source master pause leaves each section's own schedule and pause unchanged. */
 const sourceModel = computed(() => session.sourceOf(props.source.sourceId));
 const sourceState = computed(() => props.source.sourceState ?? sourceModel.value?.state);
-const sourceOn = computed(() => sourceState.value !== 'paused');
+const sourceOn = computed(() => sourceState.value !== SourceState.Paused);
 const readingReason = computed(() => sourcePauseReason(sourceState.value, props.source.sourceState !== undefined));
 function setSourceReading(on: boolean) {
   if (!canManageSource.value || pending.value || readingReason.value) return;
@@ -150,7 +160,7 @@ const refusal = computed(() => {
 const paceChoices = computed(() =>
   [...new Set([...PaceSeconds, Number(pace.value)])]
     .sort((a, b) => a - b)
-    .map((seconds) => ({ value: String(seconds), label: paceWords(seconds * 1000) })),
+    .map((seconds) => ({ value: String(seconds), label: paceWords(seconds * MillisecondsPerSecond) })),
 );
 
 /* The instance gate: the source's catalog entry turns on and off with every source it set up. */
@@ -169,12 +179,12 @@ const coveredNames = computed(() => {
 });
 const confirmOff = ref(false);
 onMounted(() => {
-  if (catalogKey.value && session.catalogState.value !== 'ready') void session.loadCatalog();
+  if (catalogKey.value && session.catalogState.value !== ReadState.Ready) void session.loadCatalog();
 });
 async function turnOff() {
   if (!catalogKey.value) return;
   const done = await session.setCatalogSourceTurnedOn(catalogKey.value, false, entryName.value);
-  if (done) session.navigation.value?.go({ kind: 'available' });
+  if (done) session.navigation.value?.go({ kind: PlaceKind.Available });
 }
 
 /* Group and name. */
@@ -223,8 +233,8 @@ function saveName() {
     >
       <Card
         v-if="canManagePipelines"
-        padding="xl"
-        radius="2xl"
+        :padding="Padding.Xl"
+        :radius="Radius.Xxl"
         class="@container/sections min-w-0"
         v-bind="{ role: 'region', 'aria-label': sectionsLabel }"
       >
@@ -240,7 +250,9 @@ function saveName() {
         </p>
         <div v-if="capabilityError" class="mt-2 flex flex-wrap items-center gap-3 text-sm" role="status">
           <p>{{ capabilityError }}</p>
-          <Button variant="outline" @click="session.retryCapabilities(props.source.sourceId)">Retry sections</Button>
+          <Button :variant="ButtonVariant.Outline" @click="session.retryCapabilities(props.source.sourceId)">
+            Retry sections
+          </Button>
         </div>
         <p v-else-if="!canCapture" class="mt-2 text-sm text-muted-foreground" role="status">
           {{
@@ -252,7 +264,7 @@ function saveName() {
         <div v-if="profileSchema?.fixedUrl" class="mt-4 grid gap-3">
           <p class="text-sm wrap-anywhere">{{ profileSchema.fixedUrl }}</p>
           <ConsoleLink
-            :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
+            :to="{ kind: PlaceKind.Source, id: props.source.sourceId, tab: SourceTab.Pipelines }"
             class="text-sm font-semibold text-primary underline-offset-2 hover:underline"
           >
             Manage publisher pipeline
@@ -317,7 +329,7 @@ function saveName() {
                     </span>
                     <ConsoleLink
                       v-if="isCollectedByStages(row)"
-                      :to="{ kind: 'source', id: props.source.sourceId, tab: 'pipelines' }"
+                      :to="{ kind: PlaceKind.Source, id: props.source.sourceId, tab: SourceTab.Pipelines }"
                       class="text-sm font-medium text-primary underline-offset-2 hover:underline"
                     >
                       Collected by stages
@@ -399,8 +411,8 @@ function saveName() {
         aria-label="Reading and group"
       >
         <Card
-          padding="xl"
-          radius="2xl"
+          :padding="Padding.Xl"
+          :radius="Radius.Xxl"
           class="@container/fields min-w-0"
           v-bind="{ role: 'region', 'aria-label': 'Reading' }"
         >
@@ -470,7 +482,9 @@ function saveName() {
               <dt class="text-muted-foreground">Instance</dt>
               <dd class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span class="font-semibold">Turned on for this instance</span>
-                <Button variant="outline" :is-disabled="pending" @click="confirmOff = true">Turn off</Button>
+                <Button :variant="ButtonVariant.Outline" :is-disabled="pending" @click="confirmOff = true">
+                  Turn off
+                </Button>
               </dd>
             </template>
           </dl>
@@ -486,7 +500,7 @@ function saveName() {
             <AlertModalContent>
               <ModalHeader>
                 <ModalTitle class="flex items-center gap-2">
-                  <PillIcon name="attention" :size="18" />
+                  <PillIcon :name="Glyph.Attention" :size="18" />
                   Turn off {{ entryName }}?
                 </ModalTitle>
                 <ModalDescription>
@@ -511,8 +525,8 @@ function saveName() {
         </Card>
 
         <Card
-          padding="xl"
-          radius="2xl"
+          :padding="Padding.Xl"
+          :radius="Radius.Xxl"
           class="@container/fields min-w-0"
           v-bind="{ role: 'region', 'aria-label': 'Group' }"
         >
@@ -540,7 +554,13 @@ function saveName() {
                   class="min-w-0 flex-1"
                   v-bind="{ 'aria-label': 'New group name' }"
                 />
-                <Button type="submit" variant="outline" :is-disabled="pending || !newGroup.trim()">Create</Button>
+                <Button
+                  :type="ButtonType.Submit"
+                  :variant="ButtonVariant.Outline"
+                  :is-disabled="pending || !newGroup.trim()"
+                >
+                  Create
+                </Button>
               </form>
             </dd>
             <dt class="text-muted-foreground">Name</dt>
@@ -548,8 +568,8 @@ function saveName() {
               <form class="flex min-w-0 flex-wrap gap-2" aria-label="Name" @submit.prevent="saveName">
                 <TextInput v-model="name" maxlength="120" class="min-w-0 flex-1" v-bind="{ 'aria-label': 'Name' }" />
                 <Button
-                  type="submit"
-                  variant="outline"
+                  :type="ButtonType.Submit"
+                  :variant="ButtonVariant.Outline"
                   :is-disabled="pending || !name.trim() || name.trim() === props.source.name"
                 >
                   Save

@@ -3,7 +3,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { X } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import {
   CollapsibleGroup,
   CollapsibleGroupContent,
@@ -19,13 +19,15 @@ import {
 import {
   SourcePostSearchMaxLength,
   type SourcePostFacet,
-  type SourcePostFilterKey,
   type SourcePostFilters,
-  type SourcePostSort,
+  PostState,
+  SourcePostFilterKey,
+  SourcePostSort,
 } from '../../contracts';
-import { kindGlyphOf, sectionGlyphOf, type GlyphName } from './PostGlyphs';
+import { kindGlyphOf, sectionGlyphOf, type GlyphName, Glyph } from './PostGlyphs';
 import SourceFilterPills from './SourceFilterPills.vue';
 import { bindSourceFilterAddress } from './UseSourceFilterAddress';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query.
@@ -77,9 +79,9 @@ const facetLabels: Readonly<Record<SourcePostFilterKey, string>> = {
 };
 const advancedKeys = ['section', 'language', 'availability'] as const;
 const sortItems: readonly { value: SourcePostSort; label: string; icon: GlyphName }[] = [
-  { value: 'posted', label: 'Posted', icon: 'posted' },
-  { value: 'collected', label: 'Collected', icon: 'collected' },
-  { value: 'deleted', label: 'Deleted', icon: 'deleted' },
+  { value: SourcePostSort.Posted, label: 'Posted', icon: Glyph.Posted },
+  { value: SourcePostSort.Collected, label: 'Collected', icon: Glyph.Collected },
+  { value: SourcePostSort.Deleted, label: 'Deleted', icon: Glyph.Deleted },
 ];
 
 const facetOf = (key: SourcePostFilterKey) => props.facets?.find((facet) => facet.key === key);
@@ -88,10 +90,10 @@ function choose(key: string, values: readonly string[]) {
   filters.value = { ...filters.value, [key]: values };
 }
 const glyphOf = (key: SourcePostFilterKey, value: string, label: string): GlyphName => {
-  if (key === 'type') return kindGlyphOf(value);
-  if (key === 'section') return sectionGlyphOf(label);
-  if (key === 'language') return 'language';
-  return value === 'gone' ? 'deleted' : 'active';
+  if (key === SourcePostFilterKey.Type) return kindGlyphOf(value);
+  if (key === SourcePostFilterKey.Section) return sectionGlyphOf(label);
+  if (key === SourcePostFilterKey.Language) return Glyph.Language;
+  return value === PostState.Gone ? Glyph.Deleted : Glyph.Active;
 };
 const itemsOf = (key: SourcePostFilterKey) =>
   (facetOf(key)?.options ?? []).map(({ value, label, count }) => ({
@@ -101,7 +103,7 @@ const itemsOf = (key: SourcePostFilterKey) =>
     icon: glyphOf(key, value, label),
   }));
 
-const typeItems = computed(() => itemsOf('type'));
+const typeItems = computed(() => itemsOf(SourcePostFilterKey.Type));
 const sortModel = computed({
   get: () => [sort.value] as readonly string[],
   set: (values: readonly string[]) => {
@@ -217,8 +219,8 @@ function clearAll() {
       <Button
         v-for="chip in advancedChips"
         :key="`${chip.key}:${chip.value}`"
-        variant="outline"
-        size="sm"
+        :variant="ButtonVariant.Outline"
+        :size="Size.Sm"
         class="min-h-7 rounded-full px-2.5 text-xs"
         :aria-label="`Remove ${chip.label} filter`"
         @click="remove(chip.key, chip.value)"
@@ -233,7 +235,7 @@ function clearAll() {
         <div v-for="key in advancedKeys" :key="key" class="grid min-w-0 gap-1.5">
           <span class="text-xs font-medium text-muted-foreground">{{ facetLabels[key] }}</span>
           <PillSelect
-            v-if="key === 'language'"
+            v-if="key === SourcePostFilterKey.Language"
             is-multiple
             :label="facetLabels.language"
             :options="facetOf('language')?.options ?? []"

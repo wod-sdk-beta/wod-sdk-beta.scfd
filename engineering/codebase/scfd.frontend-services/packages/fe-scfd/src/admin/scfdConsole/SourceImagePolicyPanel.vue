@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import type { SourceImagePolicy, SourceImagePreset } from '../../contracts/SourceImagePolicy';
 import { failureText } from './FailureText';
 import { useScfdConsole } from './ScfdConsole';
 import ToggleTileGrid from './ToggleTileGrid.vue';
+import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /**
  * Configures the sizes the media worker generates for newly collected post photos and posters. Each size is an
@@ -98,7 +100,7 @@ async function save() {
 </script>
 
 <template>
-  <Card padding="xl" class="max-w-2xl">
+  <Card :padding="Padding.Xl" class="max-w-2xl">
     <p v-if="!canEdit" class="text-sm text-muted-foreground">Only SCFD operators can change this policy.</p>
     <form v-else-if="policy" class="space-y-5" @submit.prevent="save">
       <p v-if="!policy.filesConfigured" role="status" class="text-sm text-muted-foreground">
@@ -122,14 +124,14 @@ async function save() {
       </fieldset>
       <p class="text-sm text-muted-foreground">Source branding keeps its original size.</p>
       <div class="flex flex-wrap items-center gap-3">
-        <Button type="submit" :is-disabled="!isDirty || saving" :is-loading="saving">Save sizes</Button>
+        <Button :type="ButtonType.Submit" :is-disabled="!isDirty || saving" :is-loading="saving">Save sizes</Button>
         <p v-if="status" role="status" class="text-sm text-muted-foreground">{{ status }}</p>
       </div>
     </form>
     <p v-else-if="!failure" role="status" class="text-sm text-muted-foreground">Loading media policy…</p>
     <div v-if="failure" class="mt-3 flex flex-wrap items-center gap-3">
       <p role="alert" class="text-sm text-destructive">{{ failure }}</p>
-      <Button v-if="loadFailed" variant="outline" size="sm" @click="retry">Retry</Button>
+      <Button v-if="loadFailed" :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
     </div>
   </Card>
 </template>

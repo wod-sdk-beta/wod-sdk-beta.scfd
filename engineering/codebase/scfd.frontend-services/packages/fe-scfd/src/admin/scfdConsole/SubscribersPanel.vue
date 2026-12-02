@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
 import { TextInput } from '@wow-two-beta/fe/presentation/forms';
-import type { SubscriptionModel } from '../../contracts';
+import { type SubscriptionModel, SubscriptionMode, SubscriptionState } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { dateOf } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { SelectionKind } from './SelectionKind';
+import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ReadState } from './ReadState';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * Who receives posts: the subscribers — the products that follow SCFD — and their subscriptions, each naming the
@@ -18,6 +22,11 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
+/** Whether the subscriptions read failed, so the list is missing or may be out of date. */
+const subscriptionsFailed = computed(
+  () =>
+    session.subscriptionState.value === ReadState.Unavailable || session.subscriptionState.value === ReadState.Stale,
+);
 const { tenants, subscriptions, pipelines, pending, can, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
 const name = ref('');
@@ -29,7 +38,7 @@ const selectedSection = computed(() =>
 );
 const visibleSubscriptions = computed(() =>
   props.section
-    ? subscriptions.value.filter((row) => row.pipelineId === props.section && row.state === 'active')
+    ? subscriptions.value.filter((row) => row.pipelineId === props.section && row.state === SubscriptionState.Active)
     : subscriptions.value,
 );
 const visibleTenants = computed(() => {
@@ -82,8 +91,8 @@ function selectionWords(subscription: SubscriptionModel) {
   const separator = key.indexOf(':');
   const kind = separator > 0 ? key.slice(0, separator) : '';
   const value = key.slice(separator + 1);
-  if (kind === 'tag' && value) return `Tag · ${value}`;
-  if (kind === 'keyword' && value) return `Keyword · ${value}`;
+  if (kind === SelectionKind.Tag && value) return `Tag · ${value}`;
+  if (kind === SelectionKind.Keyword && value) return `Keyword · ${value}`;
   return `Filter · ${key}`;
 }
 async function register() {
@@ -104,7 +113,7 @@ function create() {
         This section is unavailable in the open workspace.
       </p>
       <ConsoleLink
-        :to="{ kind: 'subscribers' }"
+        :to="{ kind: PlaceKind.Subscribers }"
         class="text-sm font-semibold text-primary hover:underline"
         :class="['relative', CoarseHitArea.After]"
       >
@@ -112,7 +121,7 @@ function create() {
       </ConsoleLink>
     </div>
     <div class="grid gap-6 @min-[54rem]:grid-cols-2">
-      <Card padding="xl" class="min-w-0 self-start">
+      <Card :padding="Padding.Xl" class="min-w-0 self-start">
         <h2 class="text-lg font-semibold">Subscribers</h2>
         <p class="mt-1 text-sm text-muted-foreground">The products that receive posts.</p>
         <ul v-if="visibleTenants.length" class="mt-4 divide-y divide-border" aria-label="Subscribers">
@@ -144,11 +153,13 @@ function create() {
             <span>New subscriber name</span>
             <TextInput v-model="name" placeholder="events" :is-required="true" />
           </label>
-          <Button type="submit" variant="outline" :is-loading="pending">Register subscriber</Button>
+          <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-loading="pending">
+            Register subscriber
+          </Button>
         </form>
       </Card>
 
-      <Card padding="xl" class="@container min-w-0 self-start">
+      <Card :padding="Padding.Xl" class="@container min-w-0 self-start">
         <h2 class="text-lg font-semibold">Subscriptions</h2>
         <p class="mt-1 text-sm text-muted-foreground">
           Which source and section, or which tag or keyword, each subscriber follows.
@@ -163,7 +174,7 @@ function create() {
               <p class="text-sm font-medium">
                 <ConsoleLink
                   v-if="followed(subscription.pipelineId)"
-                  :to="{ kind: 'source', id: followed(subscription.pipelineId)!.sourceId }"
+                  :to="{ kind: PlaceKind.Source, id: followed(subscription.pipelineId)!.sourceId }"
                   class="hover:underline"
                   :class="['relative', CoarseHitArea.After]"
                 >
@@ -179,7 +190,7 @@ function create() {
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.mode === 'pull' ? 'pulls its posts' : subscription.mode }} · since
+                {{ subscription.mode === SubscriptionMode.Pull ? 'pulls its posts' : subscription.mode }} · since
                 {{ dateOf(subscription.createdAtUtc) }}
               </p>
             </div>
@@ -192,12 +203,12 @@ function create() {
           Loading subscriptions…
         </p>
         <div
-          v-else-if="session.subscriptionState.value === 'unavailable' || session.subscriptionState.value === 'stale'"
+          v-else-if="subscriptionsFailed"
           class="mt-4 flex flex-wrap items-center gap-3"
           v-bind="{ 'data-subscriptions-failed': '' }"
         >
           <p role="alert" class="text-sm text-destructive">The subscriptions could not be loaded.</p>
-          <Button variant="outline" size="sm" @click="session.retrySubscriptions()">Retry</Button>
+          <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="session.retrySubscriptions()">Retry</Button>
         </div>
         <p v-else class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No active subscriptions to this section.' : 'No subscriptions in this workspace.' }}
@@ -222,7 +233,9 @@ function create() {
               <ChoicePicker v-model="pipelineId" :choices="sectionChoices" label="Section" placeholder="Choose" />
             </label>
           </div>
-          <Button type="submit" :is-disabled="!pipelineId || !tenantId" :is-loading="pending">Subscribe</Button>
+          <Button :type="ButtonType.Submit" :is-disabled="!pipelineId || !tenantId" :is-loading="pending">
+            Subscribe
+          </Button>
         </form>
       </Card>
     </div>

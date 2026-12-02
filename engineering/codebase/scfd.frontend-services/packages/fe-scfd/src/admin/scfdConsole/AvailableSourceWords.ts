@@ -1,4 +1,4 @@
-import type { CatalogSourceKind, CatalogSourceModel } from '../../contracts';
+import { type CatalogSourceModel, CatalogSourceKind } from '../../contracts';
 import { dateOf, plural } from './SourceWords';
 
 /**
@@ -10,8 +10,8 @@ export const CatalogKinds: readonly {
   readonly pill: string;
   readonly heading: string;
 }[] = [
-  { kind: 'events', pill: 'events', heading: 'Events' },
-  { kind: 'listings', pill: 'listings', heading: 'Listings' },
+  { kind: CatalogSourceKind.Events, pill: 'events', heading: 'Events' },
+  { kind: CatalogSourceKind.Listings, pill: 'listings', heading: 'Listings' },
 ];
 
 /** How many handles a line names before it counts the rest. @internal */

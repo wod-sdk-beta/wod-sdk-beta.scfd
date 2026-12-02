@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { SourcesGallery, type SourcesGalleryState } from '@wow-two-beta/fe-scfd/admin';
+import { SourcesFilter, SourcesGallery, type SourcesGalleryState } from '@wow-two-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
+
+/** The `active` query value that turns the active-only filter off. @internal */
+const ActiveOffValue = '0';
+
+/** How long scrolling waits before it writes the scroll position (ms). @internal */
+const ScrollWriteDelayMs = 180;
 
 /** Composes the shared Sources gallery in the remembered view; `#group-{id}` opens that group. */
 defineOptions({ name: 'SourcesPage' });
@@ -15,8 +21,8 @@ const browseState = computed<SourcesGalleryState>(() => {
   const scrollTop = typeof scroll === 'string' ? Number(scroll) : 0;
   return {
     search: typeof q === 'string' ? q : '',
-    filter: typeof status === 'string' ? status : 'all',
-    activeOnly: active !== '0',
+    filter: typeof status === 'string' ? status : SourcesFilter.All,
+    activeOnly: active !== ActiveOffValue,
     collapsed: [...new Set((Array.isArray(closed) ? closed : [closed]).filter((key): key is string => !!key))].sort(),
     scrollTop: Number.isSafeInteger(scrollTop) && scrollTop >= 0 ? scrollTop : 0,
   };
@@ -36,8 +42,8 @@ function saveView(state: SourcesGalleryState) {
       query: {
         ...route.query,
         q: state.search || undefined,
-        status: state.filter === 'all' ? undefined : state.filter,
-        active: state.activeOnly ? undefined : '0',
+        status: state.filter === SourcesFilter.All ? undefined : state.filter,
+        active: state.activeOnly ? undefined : ActiveOffValue,
         closed: state.collapsed.length ? [...state.collapsed] : undefined,
         scroll: state.scrollTop > 0 ? String(state.scrollTop) : undefined,
       },
@@ -45,7 +51,7 @@ function saveView(state: SourcesGalleryState) {
     if (router.resolve(target).fullPath !== route.fullPath) void router.replace(target);
   }
   if (searchChanged) replace();
-  else scrollWrite = setTimeout(replace, 180);
+  else scrollWrite = setTimeout(replace, ScrollWriteDelayMs);
 }
 
 onBeforeUnmount(() => clearTimeout(scrollWrite));

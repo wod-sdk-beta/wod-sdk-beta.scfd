@@ -1,27 +1,59 @@
-import type {
-  EntityCalendarEntryModel,
-  EntityPostModel,
-  EntitySummaryModel,
-  EntityTimelineModel,
-  EntityType,
-  OccurrenceModel,
-  ProcessedAnswerModel,
-  ProcessedAttemptModel,
-  ProcessedEvidenceModel,
-  ProcessedExtractionModel,
-  ProcessedPassModel,
-  ProcessedTagsModel,
-  SourceProcessedPage,
-  SourceProcessedPostDetailsModel,
-  SourceProcessedPostModel,
+import {
+  PostState,
+  type PostKind,
+  type Cadence,
+  type EntityCalendarEntryModel,
+  type EntityPostModel,
+  type EntitySummaryModel,
+  type EntityTimelineModel,
+  type EntityType,
+  type OccurrenceModel,
+  type ProcessedAnswerModel,
+  type ProcessedAttemptModel,
+  type ProcessedEvidenceModel,
+  type ProcessedExtractionModel,
+  type ProcessedPassModel,
+  type ProcessedTagsModel,
+  type SourceProcessedPage,
+  type SourceProcessedPostDetailsModel,
+  type SourceProcessedPostModel,
+  ExtractionStatus,
 } from '@wow-two-beta/fe-scfd/contracts';
+
+/** The demo page size when a query names none (items). @internal */
+const DefaultPageLimit = 30;
+
+/** The demo events read when the url names no limit (events). @internal */
+const DefaultEventsLimit = 50;
+
+/** The characters of a year at the start of an ISO date. @internal */
+const YearLength = 4;
+
+/** The titles of the demo posts that carry an AI card, as the demo client seeds them. @internal */
+export const DemoPostTitle = {
+  FashionShowLine: 'Показ мод The Fashion Show Line 2026',
+  AutumnShowroom: 'Autumn collections at a Tashkent showroom',
+  FiveDesigners: 'Five local designers to follow',
+  SeasonFabrics: 'A guide to the season’s fabrics',
+  RishtanCeramics: 'Ceramics of Rishtan: a retrospective',
+  TwoYearExhibition: 'Demo: Exhibition across two years',
+  LastYearExhibition: 'Demo: One-day exhibition last year',
+  PhotographyHall: 'Inside the new photography hall',
+  MuseumThisMonth: 'What to see at the museum this month',
+} as const;
+
+/** The query value that says yes. @internal */
+const TrueParam = 'true';
+
+/** The characters a demo id drops. @internal */
+const NonWordCharacters = /\W/g;
 
 /** A post of the demo's Afisha.uz, as its Posts list shows it. */
 export interface DemoPost {
   readonly postId: string;
   readonly title?: string;
-  readonly kind: string;
-  readonly state?: string;
+  readonly kind: PostKind;
+  readonly state?: PostState;
   readonly revision: number;
   readonly firstSeenAt: string;
   readonly postedAt?: string;
@@ -78,7 +110,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
   });
   const fashion = { key: 'style-fashion', label: 'Style & Fashion', primary: false };
   switch (post.title) {
-    case 'Показ мод The Fashion Show Line 2026':
+    case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
           entityType: 'event',
@@ -111,7 +143,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
           answer: answer(Haiku, 1120, 2410, 3, at, [2380, 412]),
         },
       };
-    case 'Autumn collections at a Tashkent showroom':
+    case DemoPostTitle.AutumnShowroom:
       return {
         tags: tags({
           entityType: 'event',
@@ -140,20 +172,23 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
           answer: answer(Mini, 1680, 4010, 3, at, [2410, 468]),
         },
       };
-    case 'Five local designers to follow':
-    case 'A guide to the season’s fabrics':
+    case DemoPostTitle.FiveDesigners:
+    case DemoPostTitle.SeasonFabrics:
       return {
         tags: tags({
           entityType: 'none',
           domains: [fashion],
-          topics: post.title.startsWith('Five') ? ['designers', 'local-brands'] : ['fabrics', 'textiles'],
-          about: post.title.startsWith('Five') ? 'profiles of local fashion designers' : 'a guide to seasonal fabrics',
+          topics: post.title === DemoPostTitle.FiveDesigners ? ['designers', 'local-brands'] : ['fabrics', 'textiles'],
+          about:
+            post.title === DemoPostTitle.FiveDesigners
+              ? 'profiles of local fashion designers'
+              : 'a guide to seasonal fabrics',
           timeframe: 'evergreen',
           confidence: 0.88,
           answer: answer(Haiku, 270, 1290, 2, at, [1020, 142]),
         }),
       };
-    case 'Ceramics of Rishtan: a retrospective':
+    case DemoPostTitle.RishtanCeramics:
       return {
         tags: tags({
           entityType: 'event',
@@ -166,7 +201,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
           answer: answer(Flash, 180, 1380, 2, at, [1110, 171]),
         }),
       };
-    case 'Demo: Exhibition across two years':
+    case DemoPostTitle.TwoYearExhibition:
       return {
         tags: tags({
           entityType: 'unsure',
@@ -182,12 +217,12 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
           answer: answer(Haiku, 290, 1730, 2, at, [1080, 158]),
         }),
       };
-    case 'Demo: One-day exhibition last year':
+    case DemoPostTitle.LastYearExhibition:
       return {
         tags: tags({ status: 'failed', error: 'rate-limited', answer: answer(Haiku, 0, 30000, 2, at) }),
       };
-    case 'Inside the new photography hall':
-    case 'What to see at the museum this month':
+    case DemoPostTitle.PhotographyHall:
+    case DemoPostTitle.MuseumThisMonth:
       return {
         tags: tags({
           entityType: 'none',
@@ -222,7 +257,7 @@ function processedPostsOf(posts: readonly DemoPost[]): SourceProcessedPostModel[
             revision: post.revision,
             firstSeenAt: post.firstSeenAt,
             kind: post.kind,
-            state: post.state ?? 'live',
+            state: post.state ?? PostState.Live,
             ...(post.postedAt ? { postedAt: post.postedAt } : {}),
             ...(post.language ? { language: post.language } : {}),
             ...(post.pipelineId ? { pipelineId: post.pipelineId } : {}),
@@ -243,13 +278,13 @@ export function demoProcessedPage(
   const type = params.get('entityType');
   const extracted = params.get('extracted');
   const hasExtraction = (post: SourceProcessedPostModel) =>
-    (post.extraction as ProcessedExtractionModel | undefined)?.status === 'done';
+    (post.extraction as ProcessedExtractionModel | undefined)?.status === ExtractionStatus.Done;
   const matches = items.filter(
     (post) =>
-      (!type || post.tags.entityType === type) && (!extracted || hasExtraction(post) === (extracted === 'true')),
+      (!type || post.tags.entityType === type) && (!extracted || hasExtraction(post) === (extracted === TrueParam)),
   );
   const offset = Number(params.get('cursor') ?? 0);
-  const limit = Number(params.get('limit') ?? 30);
+  const limit = Number(params.get('limit') ?? DefaultPageLimit);
   const end = offset + limit;
   return {
     items: matches.slice(offset, end),
@@ -261,7 +296,7 @@ export function demoProcessedPage(
 /** The quotes the demo's extraction answers keep behind their fields, by post title. @internal */
 function evidenceOf(post: SourceProcessedPostModel): ProcessedEvidenceModel[] {
   switch (post.title) {
-    case 'Показ мод The Fashion Show Line 2026':
+    case DemoPostTitle.FashionShowLine:
       return [
         {
           field: 'occurrences[0]',
@@ -275,7 +310,7 @@ function evidenceOf(post: SourceProcessedPostModel): ProcessedEvidenceModel[] {
           quotes: ['Регистрация гостей открыта до конца этой недели'],
         },
       ];
-    case 'Autumn collections at a Tashkent showroom':
+    case DemoPostTitle.AutumnShowroom:
       return [
         {
           field: 'occurrences[0]',
@@ -290,7 +325,7 @@ function evidenceOf(post: SourceProcessedPostModel): ProcessedEvidenceModel[] {
 
 /** A stable inference id for a demo answer, so the page's run column reads like the host's. @internal */
 function runIdOf(postId: string, pass: number) {
-  return `${postId.replace(/\W/g, '').slice(-8).padStart(8, '0')}-0000-4000-8000-${String(pass).padStart(12, '0')}`;
+  return `${postId.replace(NonWordCharacters, '').slice(-8).padStart(8, '0')}-0000-4000-8000-${String(pass).padStart(12, '0')}`;
 }
 
 /**
@@ -367,7 +402,7 @@ export function demoProcessedPost(
         ]
       : []),
   ];
-  return { post, evidence: post.extraction?.status === 'done' ? evidenceOf(post) : [], passes };
+  return { post, evidence: post.extraction?.status === ExtractionStatus.Done ? evidenceOf(post) : [], passes };
 }
 
 /** One synthetic entity with its occurrences and posts, the years and counts derived. @internal */
@@ -377,7 +412,7 @@ interface DemoEntity {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain: string;
-  readonly cadence: string;
+  readonly cadence: Cadence;
   readonly cadenceConfidence: number;
   readonly occurrences: readonly OccurrenceModel[];
   readonly posts: readonly EntityPostModel[];
@@ -395,7 +430,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     more: Partial<OccurrenceModel> = {},
   ): OccurrenceModel => ({
     id: fixed(n),
-    label: starts.slice(0, 4),
+    label: starts.slice(0, YearLength),
     starts,
     precision: 'day',
     certainty: 'stated',
@@ -424,7 +459,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     boundAtUtc: `${postedAt}T09:05:00Z`,
     ...more,
   });
-  const year = (offset: number) => Number(day(0, offset).slice(0, 4));
+  const year = (offset: number) => Number(day(0, offset).slice(0, YearLength));
   const show = byTitle('Показ мод The Fashion Show Line 2026');
   const showroom = byTitle('Autumn collections at a Tashkent showroom');
   const ceramics = byTitle('Ceramics of Rishtan: a retrospective');
@@ -521,7 +556,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
         post(
           940,
           'announcement',
-          Number(day(-310).slice(0, 4)),
+          Number(day(-310).slice(0, YearLength)),
           'Textile Expo: exhibitor registration open',
           uzexpo,
           'uzexpocentre.uz',
@@ -533,7 +568,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
         post(
           941,
           'report',
-          Number(day(-305).slice(0, 4)),
+          Number(day(-305).slice(0, YearLength)),
           'Textile Expo closes with 240 exhibitors',
           uzexpo,
           'uzexpocentre.uz',
@@ -545,7 +580,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
         post(
           942,
           'report',
-          Number(day(-305, -1).slice(0, 4)),
+          Number(day(-305, -1).slice(0, YearLength)),
           'Textile Expo: the first edition in review',
           uzexpo,
           'uzexpocentre.uz',
@@ -607,7 +642,10 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
   const yearOf = (post: EntityPostModel) => post.year;
   function summary(entity: DemoEntity, score?: number): EntitySummaryModel {
     const years = [
-      ...new Set([...entity.occurrences.map((row) => Number(row.starts.slice(0, 4))), ...entity.posts.map(yearOf)]),
+      ...new Set([
+        ...entity.occurrences.map((row) => Number(row.starts.slice(0, YearLength))),
+        ...entity.posts.map(yearOf),
+      ]),
     ].sort();
     const predicted = entity.occurrences.find((row) => row.predicted);
     return {
@@ -685,7 +723,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
         .filter((row) => !year || String(row.year) === year)
         .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
       const offset = Number(params.get('cursor') || 0);
-      const limit = Number(params.get('limit') ?? 50);
+      const limit = Number(params.get('limit') ?? DefaultEventsLimit);
       return {
         data: rows.slice(offset, offset + limit),
         next: String(offset + limit),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import type { ModelProcessingMode, SourceOverviewModel } from '../../contracts';
+import { type ModelProcessingMode, type SourceOverviewModel, SourceFamily } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { inStageOrder } from './PipelineActivity';
@@ -11,10 +11,13 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import SourceProfilePipelines from './SourceProfilePipelines.vue';
 import { sourceProfileSchema } from './SourceProfileSchema';
 import { ModelProcessingChoices, useSourceModelProcessing } from './UseSourceModelProcessing';
+import { Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
 
 const props = defineProps<{ source: SourceOverviewModel; profilePipelineId?: string }>();
 const session = useScfdConsole();
-const isInstagram = computed(() => props.source.family === 'instagram');
+const isInstagram = computed(() => props.source.family === SourceFamily.Instagram);
 const profileSchema = computed(() =>
   sourceProfileSchema(session.capabilities.value[props.source.sourceId]?.configuration.scopeSchema),
 );
@@ -46,7 +49,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
   <div v-if="usesPublisherProfile" class="grid min-w-0 gap-4">
     <SourceProfilePipelines :source="source" :schema="profileSchema" :pipeline-id="profilePipelineId" />
     <article v-if="isInstagram" class="min-w-0">
-      <Card padding="xl" radius="2xl" class="grid min-w-0 gap-3">
+      <Card :padding="Padding.Xl" :radius="Radius.Xxl" class="grid min-w-0 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-sm font-semibold">Post Content Processing</h2>
           <div v-if="canManage && mode" class="w-44 max-w-full">
@@ -65,7 +68,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
         </p>
         <ConsoleLink
           v-if="session.canReadProcessed.value"
-          :to="{ kind: 'source', id: source.sourceId, tab: 'processed' }"
+          :to="{ kind: PlaceKind.Source, id: source.sourceId, tab: SourceTab.Processed }"
           class="text-sm text-primary underline-offset-2 hover:underline"
         >
           View processed posts

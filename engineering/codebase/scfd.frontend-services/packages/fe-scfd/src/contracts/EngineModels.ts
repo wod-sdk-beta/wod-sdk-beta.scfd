@@ -1,7 +1,71 @@
 import type { WorkKind } from './RegistrationEnums';
+import { DatePrecision } from './WireVocabularies';
+import type {
+  ContactKind,
+  DateRole,
+  DeliveryEventType,
+  LinkRole,
+  LinkState,
+  MediaKind,
+  MentionKind,
+  PostKind,
+  PostLinkKind,
+  PriceRole,
+  SubscriptionMode,
+  SubscriptionState,
+} from './WireVocabularies';
 
-/** Mirrors `RunTrigger`: what queued a run — a person (`manual`, the console's "run now") or a schedule row. */
-export type RunTrigger = 'manual' | 'schedule' | 'continuation' | 'join' | 'intake' | 'link';
+/** Defines the state of a run in the engine. */
+export const RunStatus = {
+  /** Refers to the queued status. */
+  Queued: 'queued',
+  /** Refers to the running status. */
+  Running: 'running',
+  /** Refers to the completed status. */
+  Completed: 'completed',
+  /** Refers to the partial status. */
+  Partial: 'partial',
+  /** Refers to the failed status. */
+  Failed: 'failed',
+  /** Refers to the cancelled status. */
+  Cancelled: 'cancelled',
+  /** Refers to the interrupted status. */
+  Interrupted: 'interrupted',
+  /** Refers to the paused status. */
+  Paused: 'paused',
+} as const;
+
+export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
+
+/** Defines whether a canonical post is still on its source. */
+export const PostState = {
+  /** Refers to the live state. */
+  Live: 'live',
+  /** Refers to the suspect state. */
+  Suspect: 'suspect',
+  /** Refers to the gone state. */
+  Gone: 'gone',
+} as const;
+
+export type PostState = (typeof PostState)[keyof typeof PostState];
+
+/** Defines what queued a run — a person (`manual`, the console's "run now") or a schedule row. */
+export const RunTrigger = {
+  /** Refers to the manual trigger. */
+  Manual: 'manual',
+  /** Refers to the schedule trigger. */
+  Schedule: 'schedule',
+  /** Refers to the continuation trigger. */
+  Continuation: 'continuation',
+  /** Refers to the join trigger. */
+  Join: 'join',
+  /** Refers to the intake trigger. */
+  Intake: 'intake',
+  /** Refers to the link trigger. */
+  Link: 'link',
+} as const;
+
+export type RunTrigger = (typeof RunTrigger)[keyof typeof RunTrigger];
 
 /** Mirrors a durable execution and its progress counters. */
 export interface RunModel {
@@ -11,7 +75,7 @@ export interface RunModel {
   readonly kind: WorkKind;
   /** What queued the run; a server that predates the field leaves it out, and the console then counts the run as manual. */
   readonly trigger?: RunTrigger;
-  readonly status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'interrupted' | 'paused';
+  readonly status: RunStatus;
   readonly queuedAtUtc: string;
   readonly startedAtUtc?: string;
   readonly finishedAtUtc?: string;
@@ -61,8 +125,8 @@ export interface PostLinkModel {
   readonly sourceId: string;
   readonly externalKey: string;
   readonly url: string;
-  readonly state: string;
-  readonly role: string;
+  readonly state: LinkState;
+  readonly role: LinkRole;
   readonly captureId?: string;
   readonly capturedAtUtc?: string;
   readonly lastCheckedAtUtc?: string;
@@ -81,11 +145,11 @@ export interface PostLinkModel {
 export interface PostModel {
   readonly id: string;
   readonly containerId: string;
-  readonly state: 'live' | 'suspect' | 'gone';
+  readonly state: PostState;
   readonly revision: number;
   readonly base: {
     readonly schema: string;
-    readonly kind?: string;
+    readonly kind?: PostKind;
     readonly title?: string;
     readonly text?: string;
     readonly author?: { readonly name?: string; readonly url?: string; readonly id?: string };
@@ -93,24 +157,24 @@ export interface PostModel {
     readonly prices?: readonly {
       readonly raw?: string;
       readonly currency?: string;
-      readonly role: string;
+      readonly role: PriceRole;
       readonly free: boolean;
     }[];
-    readonly postedAt?: { readonly value: string; readonly precision: string; readonly timeZone?: string };
+    readonly postedAt?: { readonly value: string; readonly precision: DatePrecision; readonly timeZone?: string };
     readonly dates?: readonly {
-      readonly role: string;
+      readonly role: DateRole;
       readonly value: string;
       readonly end?: string;
-      readonly precision: string;
+      readonly precision: DatePrecision;
       readonly raw?: string;
     }[];
     readonly location?: {
-      readonly mentions: readonly { readonly text: string; readonly kind: string }[];
+      readonly mentions: readonly { readonly text: string; readonly kind: MentionKind }[];
       readonly geo?: { readonly latitude: number; readonly longitude: number };
     };
-    readonly contacts?: readonly { readonly kind: string; readonly value: string; readonly raw?: string }[];
-    readonly media?: readonly { readonly kind: string; readonly url: string; readonly role?: string }[];
-    readonly links?: readonly { readonly kind: string; readonly url: string; readonly text?: string }[];
+    readonly contacts?: readonly { readonly kind: ContactKind; readonly value: string; readonly raw?: string }[];
+    readonly media?: readonly { readonly kind: MediaKind; readonly url: string; readonly role?: string }[];
+    readonly links?: readonly { readonly kind: PostLinkKind; readonly url: string; readonly text?: string }[];
     readonly sourceTags?: readonly string[];
     readonly tags?: readonly { readonly tag: string; readonly tier: string; readonly version?: string }[];
     readonly flags?: readonly string[];
@@ -141,8 +205,8 @@ export interface SubscriptionModel {
   readonly pipelineId?: string;
   readonly schema?: string;
   readonly filterKey?: string;
-  readonly mode: string;
-  readonly state: string;
+  readonly mode: SubscriptionMode;
+  readonly state: SubscriptionState;
   readonly context: Readonly<Record<string, string>>;
   readonly createdAtUtc: string;
 }
@@ -153,7 +217,7 @@ export interface DeliveryEvent {
   readonly subscriptionId: string;
   /** The pipeline the subscription follows; absent for tag and keyword subscriptions. */
   readonly pipelineId?: string;
-  readonly type: string;
+  readonly type: DeliveryEventType;
   readonly postId?: string;
   readonly revision?: number;
   readonly occurredAtUtc: string;

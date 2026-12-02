@@ -13,6 +13,11 @@ export const RegistrationRouteConstants = {
   sourceCatalog: '/api/sources/catalog',
   posts: '/api/posts',
   pipelines: '/api/pipelines',
+  runs: '/api/runs',
+  hosts: '/api/hosts',
+  subscriptions: '/api/subscriptions',
+  /** The media policy of the source images. */
+  sourceImageSettings: '/api/settings/source-images',
   tenantIdParameter: 'tenantId',
   containerIdParameter: 'containerId',
   /** The service's status probe; it needs no key. */

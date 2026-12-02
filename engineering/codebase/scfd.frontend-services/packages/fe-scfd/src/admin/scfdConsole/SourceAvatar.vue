@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { imageSrcOf, readMethodOf } from './SourceWords';
+import { imageSrcOf, readMethodOf, ReadMethod } from './SourceWords';
 import { useSourceImages } from './UseSourceImages';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A source as a brand tile showing who publishes it: a favicon, the group's brand favicon or the name's initial. A
@@ -17,7 +18,7 @@ const props = withDefaults(
     faviconUrl?: string;
     brandFaviconUrl?: string;
     name: string;
-    size: 'md' | 'lg';
+    size: Extract<Size, 'md' | 'lg'>;
   }>(),
   {
     faviconUrl: undefined,
@@ -26,7 +27,7 @@ const props = withDefaults(
 );
 const method = computed(() => readMethodOf(props.family));
 const candidates = computed(() =>
-  (method.value === 'site' ? [props.faviconUrl, props.brandFaviconUrl] : [props.brandFaviconUrl])
+  (method.value === ReadMethod.Site ? [props.faviconUrl, props.brandFaviconUrl] : [props.brandFaviconUrl])
     .map(imageSrcOf)
     .filter((url): url is string => !!url),
 );

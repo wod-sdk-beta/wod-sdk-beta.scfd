@@ -1,18 +1,19 @@
-import type { SourceAttentionKind, SourceSummaryModel } from '../../contracts';
+import { type SourceAttentionKind, type SourceSummaryModel, AttentionSeverity, AttentionKind } from '../../contracts';
 import { WorkLabels } from './PipelineActivity';
 import { attentionFact, OverviewWords } from './SourceWords';
+import { SourceTab } from './SourceTab';
 
 /** What an attention row is about: a server problem, or the session's worker being off. */
 export type AttentionRowKind = SourceAttentionKind | 'workerOff';
 
 /** The source tabs that own a problem. */
-export type AttentionTab = 'pipelines' | 'runs' | 'settings';
+export type AttentionTab = typeof SourceTab.Pipelines | typeof SourceTab.Runs | typeof SourceTab.Settings;
 
 /** One row of the attention list, ready to draw: its glyph's severity, its fact, its time and the tab that owns it. */
 export interface AttentionRow {
   readonly key: string;
   readonly kind: AttentionRowKind;
-  readonly severity: 'warning' | 'danger';
+  readonly severity: AttentionSeverity;
   readonly fact: string;
   readonly at?: string;
   readonly tab: AttentionTab;
@@ -32,9 +33,9 @@ export interface AttentionGroup {
 
 /** The tab each problem belongs to: a stage's to Pipelines, a run's to Runs, the host's to Settings. */
 export function attentionTab(kind: AttentionRowKind): AttentionTab {
-  if (kind === 'stageFailed' || kind === 'backlog') return 'pipelines';
-  if (kind === 'hostPaused' || kind === 'refusal') return 'settings';
-  return 'runs';
+  if (kind === AttentionKind.StageFailed || kind === AttentionKind.Backlog) return SourceTab.Pipelines;
+  if (kind === AttentionKind.HostPaused || kind === AttentionKind.Refusal) return SourceTab.Settings;
+  return SourceTab.Runs;
 }
 
 /** The rows about the whole source, whatever section the server names; a row without a section is one too. */
@@ -45,7 +46,10 @@ const SourceWideKinds: ReadonlySet<AttentionRowKind> = new Set([
   'runsNeedAttention',
 ]);
 
-const SeverityRank: Readonly<Record<AttentionRow['severity'], number>> = { danger: 0, warning: 1 };
+const SeverityRank: Readonly<Record<AttentionRow['severity'], number>> = {
+  [AttentionSeverity.Danger]: 0,
+  [AttentionSeverity.Warning]: 1,
+};
 
 /** A row's time for ordering, newest highest; a row without one sorts after those with one. @internal */
 function timeOf(at?: string) {
@@ -63,7 +67,7 @@ interface Ranked {
 function byRow(a: Ranked, b: Ranked) {
   return (
     SeverityRank[a.row.severity] - SeverityRank[b.row.severity] ||
-    Number(b.row.kind === 'workerOff') - Number(a.row.kind === 'workerOff') ||
+    Number(b.row.kind === AttentionKind.WorkerOff) - Number(a.row.kind === AttentionKind.WorkerOff) ||
     timeOf(b.row.at) - timeOf(a.row.at) ||
     a.index - b.index
   );
@@ -80,7 +84,15 @@ export function attentionGroups(
   options: { readonly workerOff: boolean; readonly sectionLabel: (pipelineId: string) => string },
 ): AttentionGroup[] {
   const rows: AttentionRow[] = options.workerOff
-    ? [{ key: 'workerOff', kind: 'workerOff', severity: 'warning', fact: OverviewWords.WorkerOff, tab: 'runs' }]
+    ? [
+        {
+          key: 'workerOff',
+          kind: 'workerOff',
+          severity: AttentionSeverity.Warning,
+          fact: OverviewWords.WorkerOff,
+          tab: SourceTab.Runs,
+        },
+      ]
     : [];
   for (const [index, row] of (summary?.attention ?? []).entries()) {
     const section = row.pipelineId ? summary?.sections.find((item) => item.pipelineId === row.pipelineId) : undefined;
@@ -88,7 +100,7 @@ export function attentionGroups(
     rows.push({
       key: `${row.kind}:${row.pipelineId ?? ''}:${row.stageKind ?? ''}:${index}`,
       kind: row.kind,
-      severity: row.severity === 'danger' ? 'danger' : 'warning',
+      severity: row.severity === AttentionSeverity.Danger ? AttentionSeverity.Danger : AttentionSeverity.Warning,
       fact: attentionFact(row, {
         ...(row.stageKind ? { stage: WorkLabels[row.stageKind] } : {}),
         ...(stage?.pending !== undefined ? { pending: stage.pending } : {}),

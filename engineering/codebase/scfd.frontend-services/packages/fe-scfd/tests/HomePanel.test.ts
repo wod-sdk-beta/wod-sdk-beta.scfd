@@ -237,7 +237,13 @@ describe('Home rows', () => {
   });
 
   it('keeps the last subscriptions count after a failed read and says so', async () => {
-    const subscription = { id: 's1', tenantId: 't', pipelineId: 'fashion', mode: 'pull', state: 'active' };
+    const subscription = {
+      id: 's1',
+      tenantId: 't',
+      pipelineId: 'fashion',
+      mode: 'pull' as const,
+      state: 'active' as const,
+    };
     const { wrapper } = await mountHome({
       subscriptionState: 'stale',
       subscriptions: [{ ...subscription, context: {}, createdAtUtc: '' }],

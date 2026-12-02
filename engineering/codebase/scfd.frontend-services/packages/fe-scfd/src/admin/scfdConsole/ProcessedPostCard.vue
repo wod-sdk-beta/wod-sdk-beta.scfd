@@ -3,14 +3,25 @@ import { computed } from 'vue';
 import { Calendar, MapPin } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { InertPill } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
+import {
+  type SourceListingSummary,
+  type SourceOverviewModel,
+  type SourceProcessedPostModel,
+  EntityType,
+  ExtractionStatus,
+  ExtractionUseCase,
+} from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
-import type { GlyphName } from './PostGlyphs';
+import { type GlyphName, Glyph } from './PostGlyphs';
 import { eventLines, unsureFlags } from './ProcessedWords';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { LineKey } from './LineKey';
+import { ExtendedPlacement } from './ExtendedPlacement';
 
 /**
  * Opens the processed detail from the whole card. Listings show property facts on the cover, and other posts show
@@ -28,8 +39,9 @@ const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.forma
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
 const listing = computed<SourceListingSummary | undefined>(() => {
-  const value = extraction.value?.status === 'done' ? extraction.value.listing : undefined;
-  if (!value && tags.value.entityType !== 'listing' && props.post.kind !== 'listing') return undefined;
+  const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
+  if (!value && tags.value.entityType !== EntityType.Listing && props.post.kind !== EntityType.Listing)
+    return undefined;
   return {
     propertyKind: value?.propertyKind,
     space: value?.space,
@@ -45,26 +57,33 @@ const listing = computed<SourceListingSummary | undefined>(() => {
     availableFrom: value?.availableFrom,
   };
 });
+/** Whether the extraction has a role, a failed status or unsure flags to note above the summary. */
+const hasNotes = computed(() => {
+  const value = extraction.value;
+  return !!value && (!!value.role || value.status !== ExtractionStatus.Done || flags.value.length > 0);
+});
 const summary = computed(() => {
   const value = extraction.value;
-  if (!value || value.status !== 'done') return [];
+  if (!value || value.status !== ExtractionStatus.Done) return [];
   if (value.event) return eventLines(value.event);
   return [];
 });
-const place = computed(() => ({ kind: 'source', id: props.source.sourceId, processed: props.post.postId }) as const);
+const place = computed(
+  () => ({ kind: PlaceKind.Source, id: props.source.sourceId, processed: props.post.postId }) as const,
+);
 const extractionLabel = computed(() =>
-  extraction.value?.useCase === 'extract-listing' ? 'Listing extraction' : 'Event extraction',
+  extraction.value?.useCase === ExtractionUseCase.ExtractListing ? 'Listing extraction' : 'Event extraction',
 );
 
-/** The glyph in front of each summary line; a place uses the map pin. */
-const LineGlyphs: Record<string, GlyphName | 'place'> = {
-  name: 'event',
-  place: 'place',
-  terms: 'offer',
-  languages: 'language',
-  offer: 'offer',
-  unit: 'all',
+/** The glyph in front of each summary line; the dates and the place draw their own icons. */
+const LineGlyphs: Partial<Record<LineKey, GlyphName>> = {
+  [LineKey.Name]: Glyph.Event,
+  [LineKey.Terms]: Glyph.Offer,
+  [LineKey.Languages]: Glyph.Language,
 };
+
+/** The lines whose text may wrap instead of truncating. */
+const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
 </script>
 
 <template>
@@ -73,9 +92,9 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
   >
     <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" :listing="listing">
       <template v-if="listing" #listingStatus>
-        <li v-if="extraction && extraction.status !== 'done'" class="flex">
+        <li v-if="extraction && extraction.status !== ExtractionStatus.Done" class="flex">
           <Tooltip :content="extraction.error ?? extraction.status" :open-delay="150">
-            <InertPill variant="glass" size="md" class="shrink-0" v-bind="{ tabindex: 0 }">
+            <InertPill :variant="InertPillVariant.Tint" :size="Size.Md" class="shrink-0" v-bind="{ tabindex: 0 }">
               {{ extraction.status }}
             </InertPill>
           </Tooltip>
@@ -83,8 +102,8 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
         <li v-else-if="flags.length" class="flex">
           <Tooltip :content="flagNames" :open-delay="150">
             <InertPill
-              variant="glass"
-              size="md"
+              :variant="InertPillVariant.Tint"
+              :size="Size.Md"
               class="shrink-0"
               v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }"
             >
@@ -96,27 +115,25 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
     </ProcessedPostHeader>
 
     <section
-      v-if="
-        !listing && extraction && (extraction.role || extraction.status !== 'done' || flags.length || summary.length)
-      "
+      v-if="!listing && extraction && (hasNotes || summary.length)"
       class="m-4 grid gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5 text-xs"
       :aria-label="extractionLabel"
     >
       <p
-        v-if="extraction.role || extraction.status !== 'done' || flags.length"
+        v-if="hasNotes"
         class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground"
       >
         <span v-if="extraction.role">{{ extraction.role }}</span>
-        <template v-if="extraction.status !== 'done'">
-          <InertPill variant="warning" size="md" is-outlined class="shrink-0">
+        <template v-if="extraction.status !== ExtractionStatus.Done">
+          <InertPill :variant="InertPillVariant.Warning" :size="Size.Md" is-outlined class="shrink-0">
             {{ extraction.status.toLowerCase() }}
           </InertPill>
           <span v-if="extraction.error" class="font-normal">{{ extraction.error }}</span>
         </template>
-        <Tooltip v-if="flags.length" :open-delay="150" placement="top-end">
+        <Tooltip v-if="flags.length" :open-delay="150" :placement="ExtendedPlacement.TopEnd">
           <InertPill
-            variant="warning"
-            size="md"
+            :variant="InertPillVariant.Warning"
+            :size="Size.Md"
             is-outlined
             class="relative z-10 ms-auto shrink-0"
             v-bind="{ tabindex: 0, role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
@@ -144,14 +161,19 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
       >
         <span class="inline-flex min-w-0 items-center gap-1.5">
           <Icon
-            v-if="line.key === 'terms' && formatIcon"
+            v-if="line.key === LineKey.Terms && formatIcon"
             :icon="formatIcon"
             :size="13"
             class="shrink-0 text-muted-foreground"
           />
-          <Icon v-else-if="line.key === 'dates'" :icon="Calendar" :size="12" class="shrink-0 text-muted-foreground" />
           <Icon
-            v-else-if="LineGlyphs[line.key] === 'place'"
+            v-else-if="line.key === LineKey.Dates"
+            :icon="Calendar"
+            :size="12"
+            class="shrink-0 text-muted-foreground"
+          />
+          <Icon
+            v-else-if="line.key === LineKey.Place"
             :icon="MapPin"
             :size="13"
             class="shrink-0 text-muted-foreground"
@@ -163,13 +185,13 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
           />
           <span
             class="min-w-0"
-            :class="line.key === 'dates' || line.key === 'languages' ? 'break-words' : 'truncate'"
+            :class="WrappingLines.includes(line.key) ? 'break-words' : 'truncate'"
             :title="line.text"
           >
             {{ line.text }}
           </span>
         </span>
-        <MapLinks v-if="line.key === 'place'" :query="line.text" class="shrink-0" />
+        <MapLinks v-if="line.key === LineKey.Place" :query="line.text" class="shrink-0" />
       </p>
     </section>
   </article>

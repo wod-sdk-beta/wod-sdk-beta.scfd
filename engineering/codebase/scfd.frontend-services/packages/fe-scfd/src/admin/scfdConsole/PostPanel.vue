@@ -2,8 +2,8 @@
 import { computed, shallowRef, watch } from 'vue';
 import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { EmptyState, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -15,7 +15,7 @@ import PhotoGallery from './PhotoGallery.vue';
 import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
-import type { SourcePostModel } from '../../contracts';
+import { type SourcePostModel, CaptureFlag, PostState, LinkRole, MediaKind } from '../../contracts';
 import {
   ageOf,
   changedWords,
@@ -25,7 +25,14 @@ import {
   updatedAtOf,
   webUrlOf,
   whenOf,
+  PillTone,
 } from './SourceWords';
+import { ReadState } from './ReadState';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+import { PostDateKind } from './PostDateKind';
+import { PostTimestampKey } from './PostTimestampKey';
 
 /**
  * The captured post, with shared provenance and the evidence sections selected by its source registry. On a wide page
@@ -40,7 +47,7 @@ const view = computed(() => session.capabilities.value[props.sourceId]?.configur
 const details = shallowRef<PostDetails>();
 /** The post as its source's list shows it: the section, the stated start and end, and the link. */
 const listed = shallowRef<SourcePostModel>();
-const state = shallowRef<'loading' | 'ready' | 'unavailable'>('loading');
+const state = shallowRef<ReadState>(ReadState.Loading);
 /** Whether SCFD holds a processed answer for this post, so the header can link its processed page. */
 const isProcessed = shallowRef(false);
 let read: AbortController | null = null;
@@ -51,7 +58,7 @@ watch(
     read?.abort();
     const controller = new AbortController();
     read = controller;
-    state.value = 'loading';
+    state.value = ReadState.Loading;
     details.value = undefined;
     listed.value = undefined;
     isProcessed.value = false;
@@ -63,7 +70,7 @@ watch(
         : undefined,
     ]);
     if (controller.signal.aborted) return;
-    state.value = result.ok ? 'ready' : 'unavailable';
+    state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
     if (result.ok) details.value = result.value;
     if (list.ok) listed.value = list.value.items[0];
     isProcessed.value = !!processed?.ok;
@@ -87,20 +94,28 @@ const place = computed(() => {
 });
 const sourceLink = computed(() => {
   const links = post.value?.links.filter((link) => link.sourceId === props.sourceId) ?? [];
-  return links.find((link) => link.role === 'primary') ?? links[0];
+  return links.find((link) => link.role === LinkRole.Primary) ?? links[0];
 });
-const gone = computed(() => (sourceLink.value?.state ?? listed.value?.state ?? post.value?.state) === 'gone');
+const gone = computed(() => (sourceLink.value?.state ?? listed.value?.state ?? post.value?.state) === PostState.Gone);
 const original = computed(() => webUrlOf(sourceLink.value?.url ?? listed.value?.url));
 /** Why the original cannot be opened, when it cannot. */
 const unavailable = computed(() => (gone.value ? 'Removed from the source' : 'No link to the original'));
 const timestamps = computed(() => {
   const link = sourceLink.value;
   return [
-    { label: 'Published', value: listed.value?.postedAt ?? base.value?.postedAt?.value },
-    { label: 'First seen', value: listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc },
-    { label: 'Last captured', value: link?.capturedAtUtc },
-    { label: 'Last checked', value: link?.lastCheckedAtUtc },
-  ].filter((timestamp): timestamp is { label: string; value: string } => !!timestamp.value);
+    {
+      key: PostTimestampKey.Published,
+      label: 'Published',
+      value: listed.value?.postedAt ?? base.value?.postedAt?.value,
+    },
+    {
+      key: PostTimestampKey.FirstSeen,
+      label: 'First seen',
+      value: listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc,
+    },
+    { key: PostTimestampKey.LastCaptured, label: 'Last captured', value: link?.capturedAtUtc },
+    { key: PostTimestampKey.LastChecked, label: 'Last checked', value: link?.lastCheckedAtUtc },
+  ].filter((timestamp): timestamp is { key: PostTimestampKey; label: string; value: string } => !!timestamp.value);
 });
 /** When SCFD last updated its stored copy, shown beside the first-seen date when it came over a minute later. */
 const updatedAt = computed(() =>
@@ -111,7 +126,7 @@ const updatedAt = computed(() =>
 );
 /** The source's image list prefers private copies, including when the post's captured URL is older. */
 const images = computed(() => {
-  const originals = (base.value?.media ?? []).filter((item) => item.kind === 'image').map((item) => item.url);
+  const originals = (base.value?.media ?? []).filter((item) => item.kind === MediaKind.Image).map((item) => item.url);
   const stored = listed.value?.imageUrls ?? [];
   const urls = originals.length
     ? originals.map((url, index) => {
@@ -128,23 +143,23 @@ const capturedText = computed(() => (view.value?.showSourceText ? base.value?.te
 const hasMain = computed(() => hasGallery.value || !!listing.value || !!capturedText.value);
 const flags = computed(() => listed.value?.captureFlags ?? []);
 const photoIssue = computed(() => {
-  if (flags.value.includes('source_warning:photos_not_extracted')) return 'Photos missing from capture';
-  if (flags.value.includes('source_warning:photos_incomplete')) return 'Gallery incomplete';
+  if (flags.value.includes(CaptureFlag.PhotosNotExtracted)) return 'Photos missing from capture';
+  if (flags.value.includes(CaptureFlag.PhotosIncomplete)) return 'Gallery incomplete';
   return undefined;
 });
-const photoCopyFailed = computed(() => flags.value.includes('photo_copy_failed'));
-const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:phone_reveal_required'));
+const photoCopyFailed = computed(() => flags.value.includes(CaptureFlag.PhotoCopyFailed));
+const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRevealRequired));
 </script>
 
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Post">
     <BackLink
-      :to="{ kind: 'source', id: props.sourceId, tab: 'posts' }"
+      :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Posts }"
       :label="`Posts of ${source?.name ?? 'the source'}`"
     />
 
-    <p v-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Reading the post…</p>
-    <div v-else-if="state === 'unavailable'" class="rounded-2xl border border-border bg-card p-2">
+    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Reading the post…</p>
+    <div v-else-if="state === ReadState.Unavailable" class="rounded-2xl border border-border bg-card p-2">
       <EmptyState title="Could not read this post" description="It may be gone, or the console could not reach SCFD." />
     </div>
     <template v-else>
@@ -163,22 +178,22 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
           />
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <Button v-if="isProcessed" as-child variant="outline">
+          <Button v-if="isProcessed" as-child :variant="ButtonVariant.Outline">
             <ConsoleLink
-              :to="{ kind: 'source', id: props.sourceId, processed: props.postId }"
+              :to="{ kind: PlaceKind.Source, id: props.sourceId, processed: props.postId }"
               v-bind="{ 'data-processed-link': '' }"
             >
               <Icon :icon="Sparkles" :size="14" />
               Open the processed post
             </ConsoleLink>
           </Button>
-          <Button v-if="original && !gone" as-child variant="outline">
+          <Button v-if="original && !gone" as-child :variant="ButtonVariant.Outline">
             <a :href="original" target="_blank" rel="noopener noreferrer">
               Open the original
               <Icon :icon="ArrowUpRight" :size="14" />
             </a>
           </Button>
-          <Button v-else variant="outline" is-unavailable :unavailable-label="unavailable">
+          <Button v-else :variant="ButtonVariant.Outline" is-unavailable :unavailable-label="unavailable">
             <Icon :icon="Unlink" :size="14" />
             {{ unavailable }}
           </Button>
@@ -218,11 +233,11 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
               <dd class="break-words font-semibold">{{ sourceLink.externalKey }}</dd>
             </dl>
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
-              <template v-for="timestamp in timestamps" :key="timestamp.label">
+              <template v-for="timestamp in timestamps" :key="timestamp.key">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
                   <CollectionPill
-                    tone="outline"
-                    size="md"
+                    :tone="PillTone.Outline"
+                    :size="Size.Md"
                     v-bind="{ tabindex: 0 }"
                     class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
@@ -231,17 +246,19 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
                   </CollectionPill>
                 </Tooltip>
                 <PostAgePill
-                  v-if="timestamp.label === 'First seen' && updatedAt"
+                  v-if="timestamp.key === PostTimestampKey.FirstSeen && updatedAt"
                   :at="updatedAt"
-                  kind="updated"
-                  variant="outline"
+                  :kind="PostDateKind.Updated"
+                  :variant="InertPillVariant.Outline"
                 />
               </template>
             </div>
             <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
-              <CollectionPill v-if="photoIssue" tone="warning">{{ photoIssue }}</CollectionPill>
-              <CollectionPill v-if="photoCopyFailed" tone="warning">photo copy failed</CollectionPill>
-              <CollectionPill v-if="phoneNeedsReveal" tone="warning">phone needs manual reveal</CollectionPill>
+              <CollectionPill v-if="photoIssue" :tone="PillTone.Warning">{{ photoIssue }}</CollectionPill>
+              <CollectionPill v-if="photoCopyFailed" :tone="PillTone.Warning">photo copy failed</CollectionPill>
+              <CollectionPill v-if="phoneNeedsReveal" :tone="PillTone.Warning">
+                phone needs manual reveal
+              </CollectionPill>
               <a
                 v-if="phoneNeedsReveal && original && !gone"
                 :href="original"

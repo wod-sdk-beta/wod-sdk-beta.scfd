@@ -8,7 +8,16 @@ import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { markLabel, shortRunId } from './ProcessedWords';
 import { processorOf } from './ProcessingPassWords';
-import { agoOf, dateTimeOf } from './SourceWords';
+import { agoOf, dateTimeOf, PillTone } from './SourceWords';
+import { Glyph } from './PostGlyphs';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+
+/** The boundary between a lower-case and an upper-case letter. @internal */
+const CamelCaseBoundary = /([a-z])([A-Z])/g;
+
+/** How many levels of a nested value are listed. @internal */
+const MaxValueDepth = 3;
 
 /**
  * One capture processor's result for the post, in the shape the AI passes share: the provider's mark (a reader's
@@ -70,14 +79,14 @@ const StatusWords: Record<string, string> = {
   conflict: 'Conflicting statements',
 };
 function words(value: string): string {
-  return value.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
+  return value.replace(CamelCaseBoundary, '$1 $2').replaceAll('_', ' ');
 }
 function valuesOf(value: Record<string, unknown> | undefined, prefix = '', depth = 0): [string, string][] {
   return Object.entries(value ?? {}).flatMap(([key, item]): [string, string][] => {
     const name = prefix + words(key);
     if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean')
       return [[name, String(item)]];
-    return depth < 3 && record(item) ? valuesOf(record(item), name + ' · ', depth + 1) : [];
+    return depth < MaxValueDepth && record(item) ? valuesOf(record(item), name + ' · ', depth + 1) : [];
   });
 }
 const json = computed(() => JSON.stringify(props.result.output, null, 2));
@@ -101,17 +110,19 @@ const markLines = computed(() =>
         role="img"
         :aria-label="label"
       >
-        <PillIcon name="posted" :size="16" />
+        <PillIcon :name="Glyph.Posted" :size="16" />
       </span>
     </span>
     <div class="grid min-w-0 flex-1 gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold break-all">{{ processor.schema }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <CollectionPill tone="outline">
+        <CollectionPill :tone="PillTone.Outline">
           {{ props.result.isCurrent ? 'current capture' : 'older capture' }}
         </CollectionPill>
-        <CollectionPill :tone="props.result.output == null ? 'warning' : 'outline'">{{ status }}</CollectionPill>
+        <CollectionPill :tone="props.result.output == null ? PillTone.Warning : PillTone.Outline">
+          {{ status }}
+        </CollectionPill>
       </div>
       <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
         <div v-if="props.result.processedAtUtc" class="flex gap-1.5">
@@ -128,7 +139,7 @@ const markLines = computed(() =>
           <dt class="text-muted-foreground">Run</dt>
           <dd class="font-semibold" :title="props.result.runId">
             <ConsoleLink
-              :to="{ kind: 'source', id: props.sourceId, tab: 'runs', run: props.result.runId }"
+              :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Runs, run: props.result.runId }"
               class="relative text-primary hover:underline"
               :class="CoarseHitArea.After"
             >

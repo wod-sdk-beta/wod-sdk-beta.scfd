@@ -3,9 +3,15 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState } from '@wow-two-beta/fe/presentation/display';
-import type { SourcePostModel, SourceProcessedPostDetailsModel } from '../../contracts';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { EmptyState, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import {
+  type SourcePostModel,
+  type SourceProcessedPostDetailsModel,
+  PostState,
+  ExtractionStatus,
+  ExtractionUseCase,
+} from '../../contracts';
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
@@ -16,8 +22,13 @@ import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { certaintyTone, entityTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
-import { languageName } from './SourceSections';
-import { webUrlOf } from './SourceWords';
+import { languageName, UndeterminedLanguage } from './SourceSections';
+import { webUrlOf, PillTone } from './SourceWords';
+import { ReadState } from './ReadState';
+import { Glyph } from './PostGlyphs';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+import { ExtractionFieldKey } from './ExtractionFieldKey';
 
 /**
  * One post as the AI passes read it, in full: the title with its dates above the page; the photo gallery; every tag;
@@ -33,14 +44,14 @@ const source = computed(() => session.overviewOf(props.sourceId));
 const headerSource = computed(() => source.value ?? { sourceId: props.sourceId, family: 'site' as const });
 const details = shallowRef<SourceProcessedPostDetailsModel>();
 const captured = shallowRef<SourcePostModel>();
-const state = shallowRef<'loading' | 'ready' | 'unavailable'>('loading');
+const state = shallowRef<ReadState>(ReadState.Loading);
 let read: AbortController | null = null;
 
 async function load() {
   read?.abort();
   const controller = new AbortController();
   read = controller;
-  state.value = 'loading';
+  state.value = ReadState.Loading;
   details.value = undefined;
   captured.value = undefined;
   session.pageTitle.value = undefined;
@@ -50,7 +61,7 @@ async function load() {
     session.querySourcePosts(sourceId, { postId, limit: 1 }, controller.signal),
   ]);
   if (controller.signal.aborted) return;
-  state.value = result.ok ? 'ready' : 'unavailable';
+  state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
   if (result.ok) {
     if (posts.ok) captured.value = posts.value.items.find((item) => item.postId === postId);
     details.value = result.value;
@@ -80,9 +91,9 @@ const extracted = computed(() =>
   extraction.value ? extractionRows(extraction.value, details.value?.evidence ?? []) : undefined,
 );
 const extractionLabel = computed(() =>
-  extraction.value?.useCase === 'extract-listing' ? 'Listing extraction' : 'Event extraction',
+  extraction.value?.useCase === ExtractionUseCase.ExtractListing ? 'Listing extraction' : 'Event extraction',
 );
-const removed = computed(() => post.value?.state === 'gone');
+const removed = computed(() => post.value?.state === PostState.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(post.value?.url)));
 /** The English title the tagging pass wrote, unless it only repeats the post's own title. */
 const titleEn = computed(() =>
@@ -90,7 +101,7 @@ const titleEn = computed(() =>
     ? tags.value.titleEn
     : undefined,
 );
-const postLanguage = computed(() => (post.value?.language !== 'und' ? post.value?.language : undefined));
+const postLanguage = computed(() => (post.value?.language !== UndeterminedLanguage ? post.value?.language : undefined));
 
 const SectionClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const TermClass = 'text-xs text-muted-foreground';
@@ -101,7 +112,7 @@ const LinkClass =
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Processed post">
     <BackLink
-      :to="{ kind: 'source', id: props.sourceId, tab: 'processed' }"
+      :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Processed }"
       :label="`Processed posts of ${source?.name ?? 'the source'}`"
     />
 
@@ -119,29 +130,35 @@ const LinkClass =
           class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
           v-bind="{ 'data-post-metadata': '' }"
         >
-          <PostCardDates :posted-at="post.postedAt" :collected-at="post.firstSeenAt" variant="outline" />
+          <PostCardDates
+            :posted-at="post.postedAt"
+            :collected-at="post.firstSeenAt"
+            :variant="InertPillVariant.Outline"
+          />
           <span v-if="postLanguage" class="inline-flex items-center gap-1" v-bind="{ 'data-post-language': '' }">
-            <PillIcon name="language" />
+            <PillIcon :name="Glyph.Language" />
             Post language · {{ languageName(postLanguage) }}
           </span>
-          <CollectionPill v-if="removed" tone="outline" v-bind="{ 'data-post-removed': '' }">
-            <template #icon><PillIcon name="deleted" /></template>
+          <CollectionPill v-if="removed" :tone="PillTone.Outline" v-bind="{ 'data-post-removed': '' }">
+            <template #icon><PillIcon :name="Glyph.Deleted" /></template>
             removed
           </CollectionPill>
         </div>
       </div>
     </header>
 
-    <p v-if="state === 'loading'" class="text-sm text-muted-foreground" role="status">Reading the processed post…</p>
-    <div v-else-if="state === 'unavailable'" class="rounded-2xl border border-border bg-card p-2">
+    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      Reading the processed post…
+    </p>
+    <div v-else-if="state === ReadState.Unavailable" class="rounded-2xl border border-border bg-card p-2">
       <EmptyState
         title="Could not read this processed post"
         description="It may not be processed yet, or the console could not reach SCFD."
       >
         <template #actions>
-          <Button variant="outline" @click="load">Retry</Button>
+          <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
           <ConsoleLink
-            :to="{ kind: 'source', id: props.sourceId, tab: 'posts', post: props.postId }"
+            :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Posts, post: props.postId }"
             class="text-sm text-primary hover:underline"
           >
             Open the post
@@ -167,7 +184,7 @@ const LinkClass =
       >
         <section aria-label="Tags" :class="SectionClass">
           <h2 class="text-lg font-semibold">Tags</h2>
-          <p v-if="tags.status !== 'done'" class="mt-3 text-sm text-destructive" role="status">
+          <p v-if="tags.status !== ExtractionStatus.Done" class="mt-3 text-sm text-destructive" role="status">
             Tagging {{ tags.status }}
             <template v-if="tags.error">· {{ tags.error }}</template>
           </p>
@@ -177,13 +194,13 @@ const LinkClass =
                 <div>
                   <dt :class="TermClass">Entity type</dt>
                   <dd class="mt-1">
-                    <CollectionPill tone="info">{{ entityTypeWords(tags.entityType) }}</CollectionPill>
+                    <CollectionPill :tone="PillTone.Info">{{ entityTypeWords(tags.entityType) }}</CollectionPill>
                   </dd>
                 </div>
                 <div v-if="tags.timeframe">
                   <dt :class="TermClass">Timeframe</dt>
                   <dd class="mt-1">
-                    <CollectionPill tone="dashed">{{ tags.timeframe }}</CollectionPill>
+                    <CollectionPill :tone="PillTone.Dashed">{{ tags.timeframe }}</CollectionPill>
                   </dd>
                 </div>
                 <div v-if="typeof tags.confidence === 'number'">
@@ -194,7 +211,7 @@ const LinkClass =
               <div v-if="primary">
                 <dt :class="TermClass">Primary domain</dt>
                 <dd class="mt-1 grid min-w-0 justify-items-start gap-1">
-                  <CollectionPill tone="outline" shrinkable>{{ primary.label }}</CollectionPill>
+                  <CollectionPill :tone="PillTone.Outline" shrinkable>{{ primary.label }}</CollectionPill>
                   <span class="font-mono text-xs break-all text-muted-foreground">{{ primary.key }}</span>
                 </dd>
               </div>
@@ -213,7 +230,7 @@ const LinkClass =
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Topics">
                     <li v-for="topic in tags.topics" :key="topic" class="flex">
-                      <CollectionPill tone="dashed" shrinkable>#{{ topic }}</CollectionPill>
+                      <CollectionPill :tone="PillTone.Dashed" shrinkable>#{{ topic }}</CollectionPill>
                     </li>
                   </ul>
                 </dd>
@@ -224,11 +241,11 @@ const LinkClass =
               </div>
             </dl>
             <p v-if="!tags.current" class="mt-3">
-              <CollectionPill tone="warning">tags from an earlier text</CollectionPill>
+              <CollectionPill :tone="PillTone.Warning">tags from an earlier text</CollectionPill>
             </p>
             <ul v-if="tags.flags.length" class="mt-3 grid gap-2" aria-label="Unsure tags">
               <li v-for="flag in tags.flags" :key="flag.field" class="grid justify-items-start gap-1 text-xs">
-                <CollectionPill tone="warning">? {{ tagFlagLabel(flag.field) }}</CollectionPill>
+                <CollectionPill :tone="PillTone.Warning">? {{ tagFlagLabel(flag.field) }}</CollectionPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -242,7 +259,7 @@ const LinkClass =
           <h2 class="text-lg font-semibold">Links</h2>
           <div class="mt-3 flex flex-wrap items-center gap-3">
             <ConsoleLink
-              :to="{ kind: 'source', id: props.sourceId, tab: 'posts', post: props.postId }"
+              :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Posts, post: props.postId }"
               :class="LinkClass"
             >
               Open post
@@ -259,11 +276,13 @@ const LinkClass =
         <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold">Extraction</h2>
-            <CollectionPill v-if="extraction.role" tone="neutral" v-bind="{ 'data-role': '' }">
+            <CollectionPill v-if="extraction.role" :tone="PillTone.Neutral" v-bind="{ 'data-role': '' }">
               {{ extraction.role }}
             </CollectionPill>
-            <template v-if="extraction.status !== 'done'">
-              <CollectionPill tone="warning" v-bind="{ 'data-status': '' }">{{ extraction.status }}</CollectionPill>
+            <template v-if="extraction.status !== ExtractionStatus.Done">
+              <CollectionPill :tone="PillTone.Warning" v-bind="{ 'data-status': '' }">
+                {{ extraction.status }}
+              </CollectionPill>
               <span v-if="extraction.error" class="text-sm text-muted-foreground">{{ extraction.error }}</span>
             </template>
           </div>
@@ -277,9 +296,17 @@ const LinkClass =
               <span class="text-sm text-muted-foreground">{{ row.label }}</span>
               <div class="grid min-w-0 gap-1.5">
                 <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  <Icon v-if="row.key === 'format' && formatIcon" :icon="formatIcon" :size="13" class="shrink-0" />
+                  <Icon
+                    v-if="row.key === ExtractionFieldKey.Format && formatIcon"
+                    :icon="formatIcon"
+                    :size="13"
+                    class="shrink-0"
+                  />
                   <span class="min-w-0 break-words">{{ row.value }}</span>
-                  <MapLinks v-if="row.key === 'place' || row.key === 'location'" :query="row.value" />
+                  <MapLinks
+                    v-if="row.key === ExtractionFieldKey.Place || row.key === ExtractionFieldKey.Location"
+                    :query="row.value"
+                  />
                   <CollectionPill
                     v-if="row.certainty"
                     :tone="certaintyTone(row.certainty)"
@@ -294,7 +321,7 @@ const LinkClass =
                   class="flex flex-wrap items-center gap-2 text-xs"
                   v-bind="{ 'data-flag': flag.field }"
                 >
-                  <CollectionPill tone="warning">? unsure</CollectionPill>
+                  <CollectionPill :tone="PillTone.Warning">? unsure</CollectionPill>
                   <span class="min-w-0 break-words">
                     {{ flag.reason }}
                     <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -322,7 +349,7 @@ const LinkClass =
                 :key="flag.field"
                 class="grid justify-items-start gap-1 @lg/main:col-span-2 @lg/main:grid-cols-subgrid @lg/main:items-start"
               >
-                <CollectionPill tone="warning" shrinkable>? {{ flag.field }}</CollectionPill>
+                <CollectionPill :tone="PillTone.Warning" shrinkable>? {{ flag.field }}</CollectionPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>

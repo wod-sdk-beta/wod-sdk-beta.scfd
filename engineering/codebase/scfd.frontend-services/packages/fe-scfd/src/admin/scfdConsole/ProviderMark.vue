@@ -5,6 +5,8 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { inertPillVariants, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import PillIcon from './PillIcon.vue';
 import { markLabel } from './ProcessedWords';
+import { Glyph } from './PostGlyphs';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Shows the answering AI brand or the rule that tagged the post. Its tooltip shows the recorded passes and metrics.
@@ -26,7 +28,7 @@ const props = withDefaults(
 const label = computed(() => markLabel(props.provider, props.model, props.rule));
 const boxClass = computed(() =>
   props.variant
-    ? inertPillVariants({ variant: props.variant, size: 'md', class: 'size-6 justify-center px-0' })
+    ? inertPillVariants({ variant: props.variant, size: Size.Md, class: 'size-6 justify-center px-0' })
     : 'inline-grid size-8 place-items-center rounded-full border border-border bg-card text-foreground backdrop-blur-md',
 );
 </script>
@@ -41,7 +43,7 @@ const boxClass = computed(() =>
       :aria-label="label"
       v-bind="props.variant ? { 'data-provider-pill': '' } : {}"
     >
-      <PillIcon v-if="props.rule" name="branch" :size="props.variant ? 14 : 18" />
+      <PillIcon v-if="props.rule" :name="Glyph.Branch" :size="props.variant ? 14 : 18" />
       <AiBrandMark v-else :provider="props.provider" :model="props.model" :size="props.variant ? 14 : 18" />
     </span>
     <template #content>

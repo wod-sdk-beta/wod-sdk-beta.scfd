@@ -1,10 +1,41 @@
 import type { RunModel } from './EngineModels';
 import type { ScheduleModel } from './PipelineModel';
 
-export type PipelineStageKind = 'postPreviewCapture' | 'postFollowUpCapture' | 'postContentProcessing';
-export type DiscoveryState = 'pending' | 'captured' | 'failed' | 'gone';
-/** How a Post Preview Capture stage walks its catalog: at its cursor, the whole catalog, or from the first page until a page holds nothing new. */
-export type DiscoveryWalk = 'resume' | 'full' | 'new';
+/** Defines the pipeline stage kind. */
+export const PipelineStageKind = {
+  /** Refers to the post preview capture kind. */
+  PostPreviewCapture: 'postPreviewCapture',
+  /** Refers to the post follow up capture kind. */
+  PostFollowUpCapture: 'postFollowUpCapture',
+  /** Refers to the post content processing kind. */
+  PostContentProcessing: 'postContentProcessing',
+} as const;
+
+export type PipelineStageKind = (typeof PipelineStageKind)[keyof typeof PipelineStageKind];
+/** Defines the discovery state. */
+export const DiscoveryState = {
+  /** Refers to the pending state. */
+  Pending: 'pending',
+  /** Refers to the captured state. */
+  Captured: 'captured',
+  /** Refers to the failed state. */
+  Failed: 'failed',
+  /** Refers to the gone state. */
+  Gone: 'gone',
+} as const;
+
+export type DiscoveryState = (typeof DiscoveryState)[keyof typeof DiscoveryState];
+/** Defines how a Post Preview Capture stage walks its catalog: at its cursor, the whole catalog, or from the first page until a page holds nothing new. */
+export const DiscoveryWalk = {
+  /** Refers to the resume walk. */
+  Resume: 'resume',
+  /** Refers to the full walk. */
+  Full: 'full',
+  /** Refers to the new walk. */
+  New: 'new',
+} as const;
+
+export type DiscoveryWalk = (typeof DiscoveryWalk)[keyof typeof DiscoveryWalk];
 
 export interface PipelineStageOptions {
   /** Post FollowUp Capture takes 1-500, Post Content Processing 1-2000; Post Preview Capture ignores it. */
@@ -74,12 +105,26 @@ export interface RunAttemptModel {
 }
 
 /** A single recorded operation inside a page, listing, or saved-capture attempt. */
+/** Defines how an operation of a run ended. */
+export const OperationResultStatus = {
+  /** Refers to the completed status. */
+  Completed: 'completed',
+  /** Refers to the failed status. */
+  Failed: 'failed',
+  /** Refers to the skipped status. */
+  Skipped: 'skipped',
+  /** Refers to the interrupted status. */
+  Interrupted: 'interrupted',
+} as const;
+
+export type OperationResultStatus = (typeof OperationResultStatus)[keyof typeof OperationResultStatus];
+
 export interface RunOperationModel {
   readonly key: string;
   readonly startedAtUtc: string;
   readonly finishedAtUtc?: string;
   readonly result?: {
-    readonly status: 'completed' | 'failed' | 'skipped' | 'interrupted';
+    readonly status: OperationResultStatus;
     readonly input?: number;
     readonly output?: number;
     readonly message?: string;

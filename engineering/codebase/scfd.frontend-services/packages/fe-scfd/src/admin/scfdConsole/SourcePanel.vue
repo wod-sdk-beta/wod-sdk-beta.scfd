@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import {
   EmptyState,
   TabsGroup,
@@ -18,7 +18,7 @@ import SourcePipelinesTab from './SourcePipelinesTab.vue';
 import SourcePostsTab from './SourcePostsTab.vue';
 import SourceProcessedTab from './SourceProcessedTab.vue';
 import SourceSettingsTab from './SourceSettingsTab.vue';
-import { useScfdConsole, type SourceTab } from './ScfdConsole';
+import { useScfdConsole } from './ScfdConsole';
 import {
   SourceFilterBarAttribute,
   SourceFilterHeightVar,
@@ -31,7 +31,11 @@ import {
   sourceTabsHeadClass,
 } from './SourceHeadStyles';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
-import type { GalleryView } from './SourceWords';
+import { GalleryView } from './SourceWords';
+import { SourceFamily } from '../../contracts';
+import { ReadState } from './ReadState';
+import { SourceTab } from './SourceTab';
+import { PlaceKind } from './PlaceKind';
 
 /**
  * One source on its own page, as Wheelhouse opens a product: the header card over its tabs — Overview, Posts (what the
@@ -55,7 +59,7 @@ const props = withDefaults(
     /** The UTC day, `YYYY-MM-DD`, the Runs tab narrows its runs to. */
     day?: string;
   }>(),
-  { tab: 'overview', view: 'rows', day: undefined },
+  { tab: SourceTab.Overview, view: GalleryView.Rows, day: undefined },
 );
 const session = useScfdConsole();
 const { overviewState, navigation, canOperate, canWrite } = session;
@@ -68,14 +72,14 @@ const turnedOff = computed(() => {
 });
 const canSet = computed(() => canOperate.value && (canWrite('pipelines:manage') || canWrite('sources:manage')));
 const tabs = computed(() => [
-  { value: 'overview' as const, label: 'Overview' },
-  { value: 'posts' as const, label: 'Posts' },
-  ...(session.canReadProcessed.value ? [{ value: 'processed' as const, label: 'Processed' }] : []),
-  ...(source.value?.family === 'instagram' || session.client.value?.pipelineStages
-    ? [{ value: 'pipelines' as const, label: 'Pipelines' }]
+  { value: SourceTab.Overview, label: 'Overview' },
+  { value: SourceTab.Posts, label: 'Posts' },
+  ...(session.canReadProcessed.value ? [{ value: SourceTab.Processed, label: 'Processed' }] : []),
+  ...(source.value?.family === SourceFamily.Instagram || session.client.value?.pipelineStages
+    ? [{ value: SourceTab.Pipelines, label: 'Pipelines' }]
     : []),
-  { value: 'runs' as const, label: 'Runs' },
-  ...(canSet.value ? [{ value: 'settings' as const, label: 'Settings' }] : []),
+  { value: SourceTab.Runs, label: 'Runs' },
+  ...(canSet.value ? [{ value: SourceTab.Settings, label: 'Settings' }] : []),
 ]);
 
 const list = ref<InstanceType<typeof TabsGroupList> | null>(null);
@@ -127,7 +131,7 @@ const headOffsets = computed(() => ({
 function choose(value: string) {
   if (value === props.tab) return;
   const tab = value as SourceTab;
-  navigation.value?.go({ kind: 'source', id: props.sourceId, ...(tab === 'overview' ? {} : { tab }) });
+  navigation.value?.go({ kind: PlaceKind.Source, id: props.sourceId, ...(tab === SourceTab.Overview ? {} : { tab }) });
 }
 </script>
 
@@ -144,12 +148,12 @@ function choose(value: string) {
     <LockedHeadLayout :class="sourceLayoutClass" :head-class="sourceHeadClass" :body-class="sourceBodyClass">
       <template #head>
         <div
-          v-if="overviewState === 'stale'"
+          v-if="overviewState === ReadState.Stale"
           class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
           role="status"
         >
           <p>Showing the last source details. The latest refresh failed.</p>
-          <Button variant="outline" @click="session.refresh">Retry source</Button>
+          <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry source</Button>
         </div>
         <SourceHeader :source="source" />
         <div ref="tab-row" class="min-w-0" :class="sourceTabsHeadClass" v-bind="{ 'data-source-tab-row': '' }">
@@ -171,12 +175,12 @@ function choose(value: string) {
         </div>
       </template>
       <TabsGroupPanel ref="region" :value="props.tab" :class="sourceRegionClass" v-bind="{ 'data-source-region': '' }">
-        <SourceOverviewTab v-if="props.tab === 'overview'" :source="source" />
-        <SourcePostsTab v-else-if="props.tab === 'posts'" :source="source" :view="props.view" />
-        <SourceProcessedTab v-else-if="props.tab === 'processed'" :source="source" />
-        <SourcePipelinesTab v-else-if="props.tab === 'pipelines'" :source="source" />
-        <SourceRunsTab v-else-if="props.tab === 'runs'" :source="source" :day="props.day" />
-        <SourceSettingsTab v-else-if="props.tab === 'settings' && canSet" :source="source" />
+        <SourceOverviewTab v-if="props.tab === SourceTab.Overview" :source="source" />
+        <SourcePostsTab v-else-if="props.tab === SourceTab.Posts" :source="source" :view="props.view" />
+        <SourceProcessedTab v-else-if="props.tab === SourceTab.Processed" :source="source" />
+        <SourcePipelinesTab v-else-if="props.tab === SourceTab.Pipelines" :source="source" />
+        <SourceRunsTab v-else-if="props.tab === SourceTab.Runs" :source="source" :day="props.day" />
+        <SourceSettingsTab v-else-if="props.tab === SourceTab.Settings && canSet" :source="source" />
         <div v-else class="rounded-2xl border border-border bg-card p-2">
           <EmptyState
             title="Settings are for operators"
@@ -186,14 +190,16 @@ function choose(value: string) {
       </TabsGroupPanel>
     </LockedHeadLayout>
   </TabsGroup>
-  <p v-else-if="overviewState === 'loading'" class="text-sm text-muted-foreground" role="status">Loading the source…</p>
+  <p v-else-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+    Loading the source…
+  </p>
   <div
-    v-else-if="overviewState === 'unavailable' || overviewState === 'stale'"
+    v-else-if="overviewState === ReadState.Unavailable || overviewState === ReadState.Stale"
     class="rounded-2xl border border-border bg-card p-4"
     role="status"
   >
     <p class="mb-3 text-sm">Could not load this source.</p>
-    <Button variant="outline" @click="session.refresh">Retry source</Button>
+    <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry source</Button>
   </div>
   <div v-else-if="turnedOff" class="rounded-2xl border border-border bg-card p-2">
     <EmptyState
@@ -201,14 +207,14 @@ function choose(value: string) {
       description="Its entry is turned off on this instance, so it collects nothing. Its posts, runs and settings stay, and Available can turn it back on."
     >
       <template v-if="canOperate" #actions>
-        <BackLink :to="{ kind: 'available' }" label="Available" />
+        <BackLink :to="{ kind: PlaceKind.Available }" label="Available" />
       </template>
     </EmptyState>
   </div>
   <div v-else class="rounded-2xl border border-border bg-card p-2">
     <EmptyState title="Source not found" description="This source is not among the sources you can see.">
       <template #actions>
-        <BackLink :to="{ kind: 'sources' }" label="All sources" />
+        <BackLink :to="{ kind: PlaceKind.Sources }" label="All sources" />
       </template>
     </EmptyState>
   </div>

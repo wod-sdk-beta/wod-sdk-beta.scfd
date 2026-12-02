@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /** Says the console runs on synthetic data in this tab, and resets it. */
 defineOptions({ name: 'DemoNotice' });
@@ -12,6 +13,6 @@ const emit = defineEmits<{ reset: [] }>();
     class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/60 px-4 py-2.5 text-sm"
   >
     <p>Demo · synthetic data in this tab · no backend or source connections</p>
-    <Button size="sm" variant="ghost" @click="emit('reset')">Reset demo</Button>
+    <Button :size="Size.Sm" :variant="ButtonVariant.Ghost" @click="emit('reset')">Reset demo</Button>
   </aside>
 </template>

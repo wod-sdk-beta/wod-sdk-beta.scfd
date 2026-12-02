@@ -12,22 +12,37 @@ export interface ConsoleAccount {
 
 /** The tabs of a source's page, as the trail names them. @internal */
 const SourceTabLabels: Readonly<Record<string, string>> = {
-  'source-posts': 'Posts',
-  'source-processed': 'Processed',
-  'source-pipelines': 'Pipelines',
-  'source-run': 'Run audit',
-  'source-runs': 'Runs',
-  'source-settings': 'Settings',
+  [RouteName.SourcePosts]: 'Posts',
+  [RouteName.SourceProcessed]: 'Processed',
+  [RouteName.SourcePipelines]: 'Pipelines',
+  [RouteName.SourceRun]: 'Run audit',
+  [RouteName.SourceRuns]: 'Runs',
+  [RouteName.SourceSettings]: 'Settings',
 };
+
+/** What a pipeline's detail route adds to its crumb. @internal */
+const PipelineDetailLabels: Readonly<Record<string, string>> = {
+  [RouteName.PipelineRun]: 'Run audit',
+  [RouteName.PipelineStageRun]: 'Run audit',
+  [RouteName.PipelineLogs]: 'Logs',
+  [RouteName.PipelineStageLogs]: 'Logs',
+  [RouteName.PipelineDiscoveries]: 'Discoveries',
+  [RouteName.PipelineStageDiscoveries]: 'Discoveries',
+};
+
+/** The routes that carry the Cards | Rows switch: Sources, Available and a source's Posts. @internal */
+const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Available, RouteName.SourcePosts];
 </script>
 
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
+import { SectionHeadingSize } from '@wow-two-beta/fe/presentation/display';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
 import { ContainerSwitch, WorkInitials, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
@@ -62,7 +77,7 @@ const routeName = computed(() => String(route.name ?? ''));
 const isSource = computed(() => isSourceRoute(routeName.value));
 const isPipeline = computed(() => isPipelineRoute(routeName.value));
 /** The galleries carry the Cards | Rows switch: Sources, Available and a source's Posts. */
-const hasViewSwitch = computed(() => ['sources', 'available', 'source-posts'].includes(routeName.value));
+const hasViewSwitch = computed(() => ViewSwitchRoutes.includes(routeName.value));
 
 /**
  * Page › group › source › tab › post, the last one the current page. The page is the first crumb on every page, never
@@ -79,13 +94,7 @@ const crumbs = computed<TrailItem[]>(() => {
     const pipeline = session.pipelineOf(id);
     const label = pipeline ? session.pipelineLabel(pipeline) : 'Pipeline';
     const stage = typeof route.params['stage'] === 'string' ? route.params['stage'] : undefined;
-    const detail = routeName.value.endsWith('-run')
-      ? 'Run audit'
-      : routeName.value.endsWith('-logs')
-        ? 'Logs'
-        : routeName.value.endsWith('-discoveries')
-          ? 'Discoveries'
-          : '';
+    const detail = PipelineDetailLabels[routeName.value] ?? '';
     const stageLabel = stage ? WorkLabels[stage as PipelineStageKind] : '';
     // A stage's pipeline goes by its initials in the trail; the tooltip and screen readers keep the full words.
     const stageCrumb = stage
@@ -93,11 +102,11 @@ const crumbs = computed<TrailItem[]>(() => {
       : { label: stageLabel };
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
-      stage || detail ? { label, href: router.resolve({ name: 'pipeline', params: { id } }).href } : { label },
+      stage || detail ? { label, href: router.resolve({ name: RouteName.Pipeline, params: { id } }).href } : { label },
       ...(stage
         ? [
             detail
-              ? { ...stageCrumb, href: router.resolve({ name: 'pipeline-stage', params: { id, stage } }).href }
+              ? { ...stageCrumb, href: router.resolve({ name: RouteName.PipelineStage, params: { id, stage } }).href }
               : stageCrumb,
           ]
         : []),
@@ -105,7 +114,7 @@ const crumbs = computed<TrailItem[]>(() => {
     ];
   }
   // The entity's own name once its page has read it (`pageTitle`); 'Entity' while it loads.
-  if (routeName.value === 'entity')
+  if (routeName.value === RouteName.Entity)
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
       { label: session.pageTitle.value ?? 'Entity' },
@@ -113,13 +122,14 @@ const crumbs = computed<TrailItem[]>(() => {
   if (!isSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const group = source ? session.groupOf(source.groupId) : undefined;
-  const isPost = routeName.value === 'source-post';
-  const isProcessedPost = routeName.value === 'source-processed-post';
+  const isPost = routeName.value === RouteName.SourcePost;
+  const isProcessedPost = routeName.value === RouteName.SourceProcessedPost;
   const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : SourceTabLabels[routeName.value];
-  const sourceHref = router.resolve({ name: 'source', params: { id } }).href;
-  const tabHref = router.resolve({ name: isProcessedPost ? 'source-processed' : 'source-posts', params: { id } }).href;
+  const sourceHref = router.resolve({ name: RouteName.Source, params: { id } }).href;
+  const tabRoute = isProcessedPost ? RouteName.SourceProcessed : RouteName.SourcePosts;
+  const tabHref = router.resolve({ name: tabRoute, params: { id } }).href;
   const groupCrumbs = group
-    ? [groupCrumbOf(group, router.resolve({ name: 'sources', hash: `#${groupElementId(group.id)}` }).href)]
+    ? [groupCrumbOf(group, router.resolve({ name: RouteName.Sources, hash: `#${groupElementId(group.id)}` }).href)]
     : [];
   return [
     { label: page.label, href: router.resolve({ name: page.route }).href },
@@ -185,7 +195,7 @@ watch(
     <!-- The frame keeps the 28px symbol (its default `--frame-brand-size`) at the rail-centred x in both states
          (shell.md § Bar). -->
     <template #brand="{ isRail }">
-      <RouterLink :to="{ name: 'home' }" class="flex shrink-0 items-center" aria-label="SCFD home">
+      <RouterLink :to="{ name: RouteName.Home }" class="flex shrink-0 items-center" aria-label="SCFD home">
         <ScfdLogo :compact="isRail" class="h-7" />
       </RouterLink>
     </template>
@@ -212,7 +222,10 @@ watch(
         <ContainerSwitch />
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
-      <RoutePageHeader v-if="!isSource && !isPipeline && routeName !== 'entity'" size="xl" />
+      <RoutePageHeader
+        v-if="!isSource && !isPipeline && routeName !== RouteName.Entity"
+        :size="SectionHeadingSize.Xl"
+      />
       <slot></slot>
     </div>
   </AppFrame>

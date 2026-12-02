@@ -25,6 +25,12 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
 import CollectionPill from './CollectionPill.vue';
 import { modelLabel } from './ProcessedWords';
+import { OperationState } from './OperationState';
+import { PillTone } from './SourceWords';
+import { MillisecondsPerSecond } from './TimeUnits';
+
+/** The dashes and underscores a step key joins words with. @internal */
+const KeySeparators = /[-_]/g;
 
 const props = defineProps<{
   operationKeys: readonly string[];
@@ -56,29 +62,29 @@ const operationAppearance: Readonly<Partial<Record<string, { label: string; icon
   'save-result': { label: 'Save result', icon: Save, color: 'text-success' },
 };
 const tones = {
-  planned: 'neutral',
-  pending: 'neutral',
-  running: 'info',
-  completed: 'success',
-  failed: 'danger',
-  skipped: 'neutral',
-  interrupted: 'warning',
+  [OperationState.Planned]: PillTone.Neutral,
+  [OperationState.Pending]: PillTone.Neutral,
+  [OperationState.Running]: PillTone.Info,
+  [OperationState.Completed]: PillTone.Success,
+  [OperationState.Failed]: PillTone.Danger,
+  [OperationState.Skipped]: PillTone.Neutral,
+  [OperationState.Interrupted]: PillTone.Warning,
 } as const;
 const stateAppearance: Record<keyof typeof tones, { border: string; icon?: LucideIcon; color?: string }> = {
-  planned: { border: 'border-border-strong' },
-  pending: { border: 'border-border-strong' },
-  running: { border: 'border-info', icon: LoaderCircle, color: 'text-info motion-safe:animate-spin' },
-  completed: { border: 'border-success/70', icon: CircleCheck, color: 'text-success' },
-  failed: { border: 'border-destructive', icon: CircleAlert, color: 'text-destructive' },
-  skipped: { border: 'border-border-strong', icon: CircleMinus, color: 'text-muted-foreground' },
-  interrupted: { border: 'border-warning', icon: CircleAlert, color: 'text-warning' },
+  [OperationState.Planned]: { border: 'border-border-strong' },
+  [OperationState.Pending]: { border: 'border-border-strong' },
+  [OperationState.Running]: { border: 'border-info', icon: LoaderCircle, color: 'text-info motion-safe:animate-spin' },
+  [OperationState.Completed]: { border: 'border-success/70', icon: CircleCheck, color: 'text-success' },
+  [OperationState.Failed]: { border: 'border-destructive', icon: CircleAlert, color: 'text-destructive' },
+  [OperationState.Skipped]: { border: 'border-border-strong', icon: CircleMinus, color: 'text-muted-foreground' },
+  [OperationState.Interrupted]: { border: 'border-warning', icon: CircleAlert, color: 'text-warning' },
 };
 
 const steps = computed(() => {
   const recorded = props.operations.map((operation) => ({
     key: operation.key,
     operation,
-    state: operation.result?.status ?? ('running' as const),
+    state: operation.result?.status ?? OperationState.Running,
   }));
   const pending = props.showPending
     ? props.operationKeys
@@ -105,7 +111,7 @@ const selectedId = ref('');
 const selected = computed(
   () =>
     steps.value.find((step) => step.id === selectedId.value) ??
-    steps.value.find((step) => step.state === 'running' || step.state === 'failed') ??
+    steps.value.find((step) => step.state === OperationState.Running || step.state === OperationState.Failed) ??
     steps.value[0],
 );
 const result = computed(() => selected.value?.operation?.result);
@@ -123,14 +129,14 @@ const hasDetails = computed(
 );
 
 function labelOf(key: string) {
-  const label = key.replace(/[-_]/g, ' ');
+  const label = key.replace(KeySeparators, ' ');
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 function elapsed(operation?: RunOperationModel) {
   if (!operation?.finishedAtUtc) return '';
   const ms = Math.max(0, Date.parse(operation.finishedAtUtc) - Date.parse(operation.startedAtUtc));
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+  return ms < MillisecondsPerSecond ? `${ms} ms` : `${(ms / MillisecondsPerSecond).toFixed(1)} s`;
 }
 </script>
 
@@ -154,7 +160,7 @@ function elapsed(operation?: RunOperationModel) {
               v-if="index < steps.length - 1"
               aria-hidden="true"
               class="absolute top-10 -bottom-3 left-5 w-0.5 -translate-x-1/2"
-              :class="step.state === 'completed' ? 'bg-success/65' : 'bg-border-strong'"
+              :class="step.state === OperationState.Completed ? 'bg-success/65' : 'bg-border-strong'"
             ></span>
             <button
               type="button"
@@ -243,7 +249,7 @@ function elapsed(operation?: RunOperationModel) {
         <p
           v-if="result?.message"
           class="mt-3 text-sm wrap-anywhere"
-          :class="selected.state === 'failed' ? 'text-destructive' : 'text-muted-foreground'"
+          :class="selected.state === OperationState.Failed ? 'text-destructive' : 'text-muted-foreground'"
         >
           {{ result.message }}
         </p>

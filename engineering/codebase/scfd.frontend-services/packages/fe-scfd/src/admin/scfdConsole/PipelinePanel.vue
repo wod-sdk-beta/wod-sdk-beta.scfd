@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { RunModel, WorkKind } from '../../contracts';
-import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
+import {
+  type RunModel,
+  PipelinePauseReason,
+  PipelineStageKind,
+  PipelineState,
+  SourceFamily,
+  WorkKind,
+} from '../../contracts';
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import { useScfdConsole, type PipelineTab } from './ScfdConsole';
+import { useScfdConsole } from './ScfdConsole';
 import CollectionPill from './CollectionPill.vue';
 import { activeRun, inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
 import { autoOffWords } from './PipelineSchedule';
@@ -17,9 +23,16 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
 import SourcePipelinesTab from './SourcePipelinesTab.vue';
-import { statusWords } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { statusWords, PillTone } from './SourceWords';
+import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
+import { PipelineTab } from './PipelineTab';
+import { ReadState } from './ReadState';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
+
+/** The run filter that keeps every stage's runs. @internal */
+const AllStages = 'all';
 
 const props = defineProps<{ pipelineId: string; stage?: PipelineStageKind; runId?: string; tab?: PipelineTab }>();
 const session = useScfdConsole();
@@ -28,36 +41,38 @@ const pipeline = computed(() => (canRead.value ? session.pipelineOf(props.pipeli
 const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.sourceId) : undefined));
 const isInstagram = computed(() => {
   const sourceId = pipeline.value?.sourceId;
-  return !!sourceId && (source.value?.family ?? session.sourceOf(sourceId)?.family) === 'instagram';
+  return !!sourceId && (source.value?.family ?? session.sourceOf(sourceId)?.family) === SourceFamily.Instagram;
 });
 const stage = computed(() => (isInstagram.value ? undefined : props.stage));
 const autoOff = computed(() => (pipeline.value?.autoOff ? autoOffWords(pipeline.value.autoOff) : undefined));
 const { stages, loading, error, refresh } = usePipelineStages(() =>
   isInstagram.value ? '' : (pipeline.value?.id ?? ''),
 );
-const kind = ref<WorkKind | 'all'>('all');
+const kind = ref<WorkKind | typeof AllStages>(AllStages);
 const submitted = shallowRef<RunModel>();
 const changingPipeline = ref(false);
 const tab = computed(() => {
-  if (props.runId) return 'logs';
-  return isInstagram.value && props.tab === 'discoveries' ? 'overview' : (props.tab ?? 'overview');
+  if (props.runId) return PipelineTab.Logs;
+  return isInstagram.value && props.tab === PipelineTab.Discoveries
+    ? PipelineTab.Overview
+    : (props.tab ?? PipelineTab.Overview);
 });
 const place = computed(() => ({
-  kind: 'pipeline' as const,
+  kind: PlaceKind.Pipeline,
   id: props.pipelineId,
   ...(stage.value ? { stage: stage.value } : {}),
 }));
 const allTabs = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'logs', label: 'Logs' },
-  { id: 'discoveries', label: 'Discoveries' },
+  { id: PipelineTab.Overview, label: 'Overview' },
+  { id: PipelineTab.Logs, label: 'Logs' },
+  { id: PipelineTab.Discoveries, label: 'Discoveries' },
 ] as const;
-const tabs = computed(() => (isInstagram.value ? allTabs.filter(({ id }) => id !== 'discoveries') : allTabs));
+const tabs = computed(() => (isInstagram.value ? allTabs.filter(({ id }) => id !== PipelineTab.Discoveries) : allTabs));
 const canPause = computed(
   () =>
     session.canOperate.value &&
     session.canWrite('pipelines:manage') &&
-    (pipeline.value?.state === 'active' || pipeline.value?.pauseReason === 'operator'),
+    (pipeline.value?.state === PipelineState.Active || pipeline.value?.pauseReason === PipelinePauseReason.Operator),
 );
 
 const knownRuns = computed(() => {
@@ -81,11 +96,11 @@ const kinds = computed(() => [
   ...new Set([...stages.value.map((stage) => stage.kind), ...recent.value.map((run) => run.kind)]),
 ]);
 const historyChoices = computed(() => [
-  { value: 'all' as const, label: 'All stages' },
+  { value: AllStages, label: 'All stages' },
   ...kinds.value.map((value) => ({ value, label: workLabel(value) })),
 ]);
-const filter = computed(() => stage.value ?? (tab.value === 'logs' ? kind.value : 'all'));
-const history = computed(() => recent.value.filter((run) => filter.value === 'all' || run.kind === filter.value));
+const filter = computed(() => stage.value ?? (tab.value === PipelineTab.Logs ? kind.value : AllStages));
+const history = computed(() => recent.value.filter((run) => filter.value === AllStages || run.kind === filter.value));
 const current = computed(() => activeRun(history.value));
 const selectedId = computed(() => props.runId ?? current.value?.id ?? history.value[0]?.id);
 const selectedRun = computed(() => recent.value.find((run) => run.id === selectedId.value));
@@ -96,15 +111,15 @@ const runState = computed(() => session.runStateOf(props.pipelineId));
 const retryingRuns = ref(false);
 /** What an empty run list says: still reading, unreadable, or truly none. */
 const noRunsWords = computed(() => {
-  if (runState.value === 'loading' || loading.value) return 'Loading runs…';
-  if (runState.value === 'unavailable') return 'Runs could not be read.';
-  return filter.value === 'all' ? 'No runs yet.' : 'No runs for this pipeline yet.';
+  if (runState.value === ReadState.Loading || loading.value) return 'Loading runs…';
+  if (runState.value === ReadState.Unavailable) return 'Runs could not be read.';
+  return filter.value === AllStages ? 'No runs yet.' : 'No runs for this pipeline yet.';
 });
 
 /** The model a run's stage calls, for the canvas's model step; only Post Content Processing calls one. */
 function modelOf(kind?: WorkKind) {
   const row = stages.value.find((item) => item.kind === kind);
-  return row?.kind === 'postContentProcessing' ? row.options.model?.trim() || undefined : undefined;
+  return row?.kind === PipelineStageKind.PostContentProcessing ? row.options.model?.trim() || undefined : undefined;
 }
 
 async function retryRuns() {
@@ -119,7 +134,7 @@ async function retryRuns() {
 }
 
 function workLabel(kind: WorkKind) {
-  return kind === 'capture' && isInstagram.value ? 'Capture' : WorkLabels[kind];
+  return kind === WorkKind.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
 }
 
 function stageChanged(run?: RunModel) {
@@ -132,7 +147,7 @@ async function togglePipeline() {
   if (!row || !canPause.value || changingPipeline.value) return;
   changingPipeline.value = true;
   try {
-    await session.setPipelinePaused(row.id, row.state === 'active');
+    await session.setPipelinePaused(row.id, row.state === PipelineState.Active);
     refresh();
   } finally {
     changingPipeline.value = false;
@@ -143,7 +158,11 @@ async function togglePipeline() {
 <template>
   <div v-if="pipeline" class="@container grid min-w-0 gap-5">
     <BackLink
-      :to="stage ? { kind: 'pipeline', id: pipeline.id } : { kind: 'source', id: pipeline.sourceId, tab: 'pipelines' }"
+      :to="
+        stage
+          ? { kind: PlaceKind.Pipeline, id: pipeline.id }
+          : { kind: PlaceKind.Source, id: pipeline.sourceId, tab: SourceTab.Pipelines }
+      "
       :label="stage ? session.pipelineLabel(pipeline) : session.sourceName(pipeline.sourceId)"
     />
     <header class="flex flex-wrap items-start justify-between gap-4">
@@ -154,7 +173,7 @@ async function togglePipeline() {
         <p v-if="autoOff && pipeline.autoOff" class="text-sm text-muted-foreground" v-bind="{ 'data-auto-off': '' }">
           {{ autoOff.detail }} ·
           <ConsoleLink
-            :to="{ kind: 'pipeline', id: pipeline.id, run: pipeline.autoOff.runId }"
+            :to="{ kind: PlaceKind.Pipeline, id: pipeline.id, run: pipeline.autoOff.runId }"
             class="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             :class="['relative', CoarseHitArea.After]"
             v-bind="{ 'aria-label': 'Open the run that turned the schedules off' }"
@@ -164,20 +183,20 @@ async function togglePipeline() {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <CollectionPill v-if="pipeline.state !== 'active'" tone="warning">
-          {{ pipeline.state === 'pendingApproval' ? 'pending approval' : pipeline.state.toLowerCase() }}
+        <CollectionPill v-if="pipeline.state !== PipelineState.Active" :tone="PillTone.Warning">
+          {{ pipeline.state === PipelineState.PendingApproval ? 'pending approval' : pipeline.state.toLowerCase() }}
         </CollectionPill>
-        <CollectionPill v-if="autoOff" tone="warning">
+        <CollectionPill v-if="autoOff" :tone="PillTone.Warning">
           {{ autoOff.words }}
         </CollectionPill>
         <Button
           v-if="!stage && canPause"
-          size="sm"
-          variant="outline"
+          :size="Size.Sm"
+          :variant="ButtonVariant.Outline"
           :is-disabled="changingPipeline || session.pending.value"
           @click="togglePipeline"
         >
-          {{ pipeline.state === 'active' ? 'Pause pipeline' : 'Resume pipeline' }}
+          {{ pipeline.state === PipelineState.Active ? 'Pause pipeline' : 'Resume pipeline' }}
         </Button>
         <a
           v-if="selectedStage?.catalog?.url.startsWith('https://')"
@@ -207,11 +226,11 @@ async function togglePipeline() {
         {{ view.label }}
       </ConsoleLink>
     </nav>
-    <template v-if="tab === 'overview' && isInstagram">
+    <template v-if="tab === PipelineTab.Overview && isInstagram">
       <SourcePipelinesTab v-if="source" :source="source" :profile-pipeline-id="pipeline.id" />
       <p v-else role="status" class="text-sm text-muted-foreground">Source details are unavailable.</p>
     </template>
-    <template v-else-if="tab === 'overview'">
+    <template v-else-if="tab === PipelineTab.Overview">
       <p v-if="error" role="alert" class="text-sm text-muted-foreground">Pipeline status could not be refreshed.</p>
       <p v-else-if="loading" role="status" class="text-sm text-muted-foreground">Loading pipelines…</p>
       <!-- Wide: the run and its canvas in the main column beside the stage card. Narrow: the stage card first. -->
@@ -252,20 +271,23 @@ async function togglePipeline() {
         />
       </section>
     </template>
-    <div v-else-if="tab === 'logs'" class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div
+      v-else-if="tab === PipelineTab.Logs"
+      class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]"
+    >
       <section class="min-w-0" aria-label="Run monitor">
-        <Card padding="xl" class="grid min-w-0 gap-4">
+        <Card :padding="Padding.Xl" class="grid min-w-0 gap-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold">{{ runId ? 'Selected run' : current ? 'Current run' : 'Latest run' }}</h2>
             <ConsoleLink
               v-if="runId"
-              :to="{ ...place, tab: 'logs' }"
+              :to="{ ...place, tab: PipelineTab.Logs }"
               class="text-sm font-medium text-primary hover:underline"
               :class="['relative', CoarseHitArea.After]"
             >
               Follow live
             </ConsoleLink>
-            <CollectionPill v-else tone="outline">following live</CollectionPill>
+            <CollectionPill v-else :tone="PillTone.Outline">following live</CollectionPill>
           </div>
           <RunAuditPanel
             v-if="selectedId"
@@ -280,17 +302,25 @@ async function togglePipeline() {
             }"
             embedded
           />
-          <p v-else class="text-sm text-muted-foreground" :role="runState === 'unavailable' ? 'alert' : 'status'">
+          <p
+            v-else
+            class="text-sm text-muted-foreground"
+            :role="runState === ReadState.Unavailable ? 'alert' : 'status'"
+          >
             {{ noRunsWords }}
           </p>
         </Card>
       </section>
       <section class="min-w-0" aria-label="Run history">
-        <Card padding="xl" class="grid min-w-0 gap-3">
+        <Card :padding="Padding.Xl" class="grid min-w-0 gap-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-semibold">Run history</h2>
-              <CollectionPill v-if="runState === 'stale'" tone="warning" v-bind="{ 'data-runs-stale': '' }">
+              <CollectionPill
+                v-if="runState === ReadState.Stale"
+                :tone="PillTone.Warning"
+                v-bind="{ 'data-runs-stale': '' }"
+              >
                 stale
               </CollectionPill>
             </div>
@@ -299,23 +329,25 @@ async function togglePipeline() {
             </div>
           </div>
           <div
-            v-if="runState === 'unavailable' || runState === 'stale'"
+            v-if="runState === ReadState.Unavailable || runState === ReadState.Stale"
             class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
             v-bind="{ 'data-runs-failed': '' }"
           >
             <span role="alert">
-              {{ runState === 'stale' ? 'Runs could not be refreshed.' : 'Runs could not be read.' }}
+              {{ runState === ReadState.Stale ? 'Runs could not be refreshed.' : 'Runs could not be read.' }}
             </span>
-            <Button size="sm" variant="outline" :is-disabled="retryingRuns" @click="retryRuns">Retry</Button>
+            <Button :size="Size.Sm" :variant="ButtonVariant.Outline" :is-disabled="retryingRuns" @click="retryRuns">
+              Retry
+            </Button>
           </div>
           <p
-            v-if="!history.length && (runState === 'loading' || loading)"
+            v-if="!history.length && (runState === ReadState.Loading || loading)"
             class="text-sm text-muted-foreground"
             role="status"
           >
             Loading runs…
           </p>
-          <p v-else-if="!history.length && runState !== 'unavailable'" class="text-sm text-muted-foreground">
+          <p v-else-if="!history.length && runState !== ReadState.Unavailable" class="text-sm text-muted-foreground">
             No matching runs.
           </p>
           <ul v-else-if="history.length" class="max-h-96 divide-y divide-border overflow-y-auto">
@@ -350,7 +382,7 @@ async function togglePipeline() {
     <PipelineDiscoveries v-else :pipeline-id="pipeline.id" :source-id="pipeline.sourceId" />
   </div>
   <section v-else class="grid gap-3" aria-label="Pipeline">
-    <BackLink v-if="canRead && session.loaded.value" :to="{ kind: 'pipelines' }" label="Pipelines" />
+    <BackLink v-if="canRead && session.loaded.value" :to="{ kind: PlaceKind.Pipelines }" label="Pipelines" />
     <h1 class="text-2xl font-semibold">Pipeline</h1>
     <p v-if="!canRead" class="text-sm text-muted-foreground">This session cannot read pipelines.</p>
     <p v-else-if="!session.loaded.value" class="text-sm text-muted-foreground" role="status">Loading pipeline…</p>

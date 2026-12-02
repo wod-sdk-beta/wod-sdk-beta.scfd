@@ -2,14 +2,17 @@
 import { computed, onMounted, ref } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import AvailableSourceItem from './AvailableSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableSourceWords';
 import { useScfdConsole } from './ScfdConsole';
-import { plural, SourceListSummaryLabels, type GalleryView } from './SourceWords';
+import { plural, SourceListSummaryLabels, GalleryView } from './SourceWords';
+import { CatalogSourceState } from '../../contracts';
+import { ReadState } from './ReadState';
+import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Collect › Available, for operators: the registered sources this instance has not turned on — never turned on, or
@@ -21,12 +24,12 @@ import { plural, SourceListSummaryLabels, type GalleryView } from './SourceWords
  * reads the catalog again, and clear, which empties the search.
  */
 defineOptions({ name: 'AvailableSources' });
-const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: 'cards' });
+const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: GalleryView.Cards });
 const session = useScfdConsole();
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
 
-const available = computed(() => catalog.value.filter((entry) => entry.state !== 'on'));
+const available = computed(() => catalog.value.filter((entry) => entry.state !== CatalogSourceState.On));
 const query = computed(() => search.value.trim().toLowerCase());
 const matching = computed(() => available.value.filter((entry) => catalogMatches(entry, query.value)));
 /** The matching entries under their kind, each section in name order; a kind with none is left out. */
@@ -37,7 +40,9 @@ const sections = computed(() =>
   })).filter((section) => section.entries.length > 0),
 );
 /** The count waits while the catalog first loads, and after a failed read with nothing to show. */
-const counting = computed(() => catalogState.value === 'loading' || catalogState.value === 'unavailable');
+const counting = computed(
+  () => catalogState.value === ReadState.Loading || catalogState.value === ReadState.Unavailable,
+);
 
 const refreshing = ref(false);
 async function refresh() {
@@ -84,10 +89,10 @@ onMounted(() => void session.loadCatalog());
             <template #actions>
               <Tooltip content="Refresh available sources">
                 <Button
-                  variant="ghost"
-                  tone="neutral"
-                  size="sm"
-                  shape="circle"
+                  :variant="ButtonVariant.Ghost"
+                  :tone="Tone.Neutral"
+                  :size="Size.Sm"
+                  :shape="ButtonShape.Circle"
                   aria-label="Refresh available sources"
                   :is-disabled="refreshing"
                   :aria-busy="refreshing || undefined"
@@ -101,16 +106,16 @@ onMounted(() => void session.loadCatalog());
         </div>
       </div>
 
-      <p v-if="catalogState === 'loading'" class="text-sm text-muted-foreground" role="status">
+      <p v-if="catalogState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
         Loading available sources…
       </p>
       <div
-        v-else-if="catalogState === 'unavailable'"
+        v-else-if="catalogState === ReadState.Unavailable"
         class="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
         role="status"
       >
         <p>Could not load the available sources.</p>
-        <Button variant="outline" @click="session.loadCatalog">Retry</Button>
+        <Button :variant="ButtonVariant.Outline" @click="session.loadCatalog">Retry</Button>
       </div>
       <div v-else-if="!available.length" class="rounded-2xl border border-border bg-card p-2">
         <EmptyState
@@ -120,16 +125,16 @@ onMounted(() => void session.loadCatalog());
       </div>
       <template v-else>
         <div
-          v-if="catalogState === 'stale'"
+          v-if="catalogState === ReadState.Stale"
           class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
           role="status"
         >
           <p>Showing the last list. The latest refresh failed.</p>
-          <Button variant="outline" @click="session.loadCatalog">Retry</Button>
+          <Button :variant="ButtonVariant.Outline" @click="session.loadCatalog">Retry</Button>
         </div>
         <EmptyState v-if="!matching.length" title="No source matches" description="Try another search.">
           <template #actions>
-            <Button variant="outline" @click="search = ''">Clear search</Button>
+            <Button :variant="ButtonVariant.Outline" @click="search = ''">Clear search</Button>
           </template>
         </EmptyState>
         <div v-else class="flex flex-col gap-7">
@@ -149,7 +154,7 @@ onMounted(() => void session.loadCatalog());
               <span class="h-px min-w-6 flex-1 bg-border" aria-hidden="true"></span>
             </header>
             <ul
-              v-if="props.view === 'rows'"
+              v-if="props.view === GalleryView.Rows"
               class="overflow-hidden rounded-2xl border border-border bg-card"
               :aria-label="section.heading"
             >

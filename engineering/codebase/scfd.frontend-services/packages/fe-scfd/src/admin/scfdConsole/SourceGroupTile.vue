@@ -8,6 +8,8 @@ import PillIcon from './PillIcon.vue';
 import { sourceTypeLabel } from './SourcePresentation';
 import { groupFamiliesOf, groupCollectionPill, groupTrendOf, type GalleryGroup } from './SourceGroups';
 import { plural } from './SourceWords';
+import { Glyph } from './PostGlyphs';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * A publisher at a glance above the sources, as Wheelhouse draws a workspace: its name and source count, its
@@ -35,7 +37,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
             :aria-controls="props.group.elementId"
             @click="emit('open')"
           >
-            <PillIcon name="group" />
+            <PillIcon :name="Glyph.Group" />
             <span class="truncate">{{ props.group.label }}</span>
           </button>
         </Tooltip>
@@ -57,7 +59,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
         :key="family"
         class="inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
-        <SourceIcon :family="family" size="sm" decorative />
+        <SourceIcon :family="family" :size="Size.Sm" decorative />
         {{ sourceTypeLabel(family) }}
       </li>
     </ul>

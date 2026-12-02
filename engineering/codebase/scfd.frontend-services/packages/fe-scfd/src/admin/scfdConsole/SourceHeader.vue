@@ -3,7 +3,17 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Plug, Square } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { RunTrigger, SourceHealthModel, SourceOverviewModel } from '../../contracts';
+import {
+  type SourceHealthModel,
+  type SourceOverviewModel,
+  RunStatus,
+  SourceFamily,
+  SourceOverviewState,
+  SourcePermission,
+  WorkKind,
+  SourceState,
+  RunTrigger,
+} from '../../contracts';
 import { groupLabel } from './GroupLabel';
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -31,9 +41,20 @@ import {
   TipLineClass,
   webUrlOf,
   whenOf,
-  type NextRunTiming,
   type TipLine,
+  PillTone,
+  TipTone,
+  ReadMethod,
+  NextRunTiming,
 } from './SourceWords';
+import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Glyph } from './PostGlyphs';
+import { ReadingControlState } from './ReadingControlState';
+import { RunControlState } from './RunControlState';
+import { RunPhase } from './RunPhase';
+import { KnobSide } from './KnobSide';
+import { KnobTone } from './KnobTone';
+import { KnobTrackTone } from './KnobTrackTone';
 
 /**
  * Names the source above its tabs in one compact strip at every width: a 40px brand avatar — a website's own favicon,
@@ -110,16 +131,17 @@ const groupText = computed(() => (group.value ? groupLabel(group.value) : ''));
 const brandFavicon = computed(() => {
   const groupId = props.source.groupId;
   if (!groupId) return undefined;
-  return session.overviews.value.find((item) => item.groupId === groupId && item.family === 'site' && item.faviconUrl)
-    ?.faviconUrl;
+  return session.overviews.value.find(
+    (item) => item.groupId === groupId && item.family === SourceFamily.Site && item.faviconUrl,
+  )?.faviconUrl;
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
 const weekTotal = computed(() =>
   new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
 );
-const needsAttention = computed(() => props.source.state === 'needsAttention');
+const needsAttention = computed(() => props.source.state === SourceOverviewState.NeedsAttention);
 const method = computed(() => readMethodOf(props.source.family));
-const openLabel = computed(() => (method.value === 'site' ? 'Open the site' : 'Open source'));
+const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.sourceId === props.source.sourceId),
 );
@@ -127,25 +149,25 @@ const sourceState = computed(() => props.source.sourceState ?? session.sourceOf(
 const stateLabel = computed(() =>
   sourceStateLabel({ ...props.source, ...(sourceState.value ? { sourceState: sourceState.value } : {}) }),
 );
-const readingActive = computed(() => sourceState.value !== 'paused');
+const readingActive = computed(() => sourceState.value !== SourceState.Paused);
 const canSetReading = computed(() => canOperate.value && canWrite('sources:manage'));
 const readingReason = computed(() => sourcePauseReason(sourceState.value, props.source.sourceState !== undefined));
 const site = computed(() => {
   const url = webUrlOf(siteUrlOf(props.source.family, props.source.handle));
-  return url && props.source.family === 'site' ? new URL('/', url).href : url;
+  return url && props.source.family === SourceFamily.Site ? new URL('/', url).href : url;
 });
 /** The newest run, whatever its outcome. */
 const last = computed(() => props.source.lastPostFollowUpCapture);
 /** A run in flight: the knob shows it live instead of the last successful run. */
-const live = computed(() => last.value?.status === 'running' || last.value?.status === 'queued');
+const live = computed(() => last.value?.status === RunStatus.Running || last.value?.status === RunStatus.Queued);
 /** The newest completed or partial run: the knob's age, when the source last gave posts. */
 const success = computed(() => props.source.lastSuccessfulPostFollowUpCapture);
 const lastFailed = computed(
-  () => last.value?.status === 'failed' || lastPostFollowUpCaptureTone(last.value) === 'danger',
+  () => last.value?.status === RunStatus.Failed || lastPostFollowUpCaptureTone(last.value) === PillTone.Danger,
 );
 const lastText = computed(() => {
-  if (last.value?.status === 'running') return SourceControlLabels.Running;
-  if (last.value?.status === 'queued') return SourceControlLabels.Queued;
+  if (last.value?.status === RunStatus.Running) return SourceControlLabels.Running;
+  if (last.value?.status === RunStatus.Queued) return SourceControlLabels.Queued;
   return success.value ? ageOf(success.value.at, now.value, true) : SourceControlLabels.On;
 });
 /**
@@ -154,20 +176,20 @@ const lastText = computed(() => {
  */
 const lastHint = computed<TipLine[]>(() => {
   const collection = last.value;
-  if (collection?.status === 'running')
+  if (collection?.status === RunStatus.Running)
     return [{ text: 'Collecting now' }, { text: `queued ${whenOf(collection.at, now.value)}` }];
-  if (collection?.status === 'queued')
+  if (collection?.status === RunStatus.Queued)
     return [{ text: 'Collection queued' }, { text: whenOf(collection.at, now.value) }];
   const good = success.value;
   const lines: TipLine[] = good
     ? [{ text: 'Last successful collection' }, { text: `${whenOf(good.at, now.value)} · ${good.newPosts} new` }]
     : [{ text: SourceControlLabels.NoCollectionYet }];
-  if (collection && collection.status !== 'completed' && collection.status !== 'partial')
+  if (collection && collection.status !== RunStatus.Completed && collection.status !== RunStatus.Partial)
     lines.push({
       text: [`Latest run ${whenOf(collection.at, now.value)}`, lastPostFollowUpCaptureNote(collection)]
         .filter(Boolean)
         .join(' · '),
-      tone: collection.status === 'failed' ? 'danger' : 'warning',
+      tone: collection.status === RunStatus.Failed ? TipTone.Danger : TipTone.Warning,
     });
   return lines;
 });
@@ -193,24 +215,27 @@ const healthTip = computed<TipLine[]>(() => {
       text: [`Reading paused until ${whenOf(pausedUntil, now.value)}`, pauseReason && outcomeWords(pauseReason)]
         .filter(Boolean)
         .join(' · '),
-      tone: 'warning',
+      tone: TipTone.Warning,
     });
   if (refused)
     lines.push({
       text: [`The site refused a read ${whenOf(lastRefusal.at, now.value)}`, outcomeWords(lastRefusal.outcome)]
         .filter(Boolean)
         .join(' · '),
-      tone: 'danger',
+      tone: TipTone.Danger,
     });
   if (consecutiveFailures > 0) lines.push({ text: `${plural(consecutiveFailures, 'failure')} in a row` });
   return lines;
 });
 const stageSchedules = computed(() =>
   pipelines.value
-    .filter((pipeline) => pipeline.state === 'active')
+    .filter((pipeline) => pipeline.state === SourceState.Active)
     .flatMap((pipeline) => pipeline.schedules)
     .filter(
-      ({ kind }) => kind === 'postPreviewCapture' || kind === 'postFollowUpCapture' || kind === 'postContentProcessing',
+      ({ kind }) =>
+        kind === WorkKind.PostPreviewCapture ||
+        kind === WorkKind.PostFollowUpCapture ||
+        kind === WorkKind.PostContentProcessing,
     ),
 );
 const nextStage = computed(() => {
@@ -224,7 +249,7 @@ const nextAt = computed(() =>
 /** Where the next run stands: scheduled, due, or late from 15 minutes past its time. */
 const timing = computed(() => nextRunTiming(nextAt.value, now.value));
 /** The next run's time has passed; `nextPostFollowUpCaptureWords` then reads `due · 4 min late`, the late minutes ticking. */
-const due = computed(() => timing.value !== 'scheduled');
+const due = computed(() => timing.value !== NextRunTiming.Scheduled);
 /** The idle run control's clock and words colour by the timing; `scheduled` keeps the track's muted text. */
 const TimingLook: Record<NextRunTiming, { icon: IconAdapter; tone?: string }> = {
   scheduled: { icon: Clock },
@@ -250,24 +275,29 @@ const nextHint = computed<TipLine[]>(() => {
   const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next collection';
   return [
     { text: label },
-    { text: whenOf(next, now.value), ...(timing.value === 'late' ? { tone: 'warning' as const } : {}) },
+    { text: whenOf(next, now.value), ...(timing.value === NextRunTiming.Late ? { tone: TipTone.Warning } : {}) },
   ];
 });
 const fixedPublisher = computed(
   () => sourceProfileSchema(session.capabilities.value[props.source.sourceId]?.configuration.scopeSchema)?.fixedUrl,
 );
 const canCollect = computed(
-  () => canOperate.value && canWrite('pipelines:run') && props.source.family !== 'instagram' && !fixedPublisher.value,
+  () =>
+    canOperate.value &&
+    canWrite('pipelines:run') &&
+    props.source.family !== SourceFamily.Instagram &&
+    !fixedPublisher.value,
 );
 const collectReason = computed(() => {
   if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';
-  if (sourceState.value && sourceState.value !== 'active')
+  if (sourceState.value && sourceState.value !== SourceState.Active)
     return 'This source is currently unavailable for collecting.';
   const permission = props.source.permission ?? session.sourceOf(props.source.sourceId)?.permission;
-  if (permission && permission !== 'open' && permission !== 'granted')
+  if (permission && permission !== SourcePermission.Open && permission !== SourcePermission.Granted)
     return 'Reading permission is required before collecting this source.';
   if (!pipelines.value.length) return 'Configure a section in Settings before collecting.';
-  if (!pipelines.value.some((pipeline) => pipeline.state !== 'paused')) return 'Enable a section to run a collection.';
+  if (!pipelines.value.some((pipeline) => pipeline.state !== SourceState.Paused))
+    return 'Enable a section to run a collection.';
   if (
     !props.source.sections.some((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
   )
@@ -275,8 +305,8 @@ const collectReason = computed(() => {
   return '';
 });
 
-function isActive(status: string) {
-  return status === 'queued' || status === 'running';
+function isActive(status: RunStatus) {
+  return status === RunStatus.Queued || status === RunStatus.Running;
 }
 /**
  * The source's queued and running runs, each with its status and what queued it: those loaded for its sections, and
@@ -299,51 +329,60 @@ const running = computed(() => activeRuns.value.length > 0);
  */
 const readingTone = computed(() => {
   if (lastFailed.value) return TipLineClass.danger;
-  return timing.value === 'late' && success.value && !live.value ? TipLineClass.warning : undefined;
+  return timing.value === NextRunTiming.Late && success.value && !live.value ? TipLineClass.warning : undefined;
 });
 /** A run-now collection is queued or running; a run whose server names no trigger counts as one, to stay safe. */
-const manualRunning = computed(() => activeRuns.value.some(({ trigger }) => (trigger ?? 'manual') === 'manual'));
+const manualRunning = computed(() =>
+  activeRuns.value.some(({ trigger }) => (trigger ?? RunTrigger.Manual) === RunTrigger.Manual),
+);
 const runWords = computed(() =>
-  activeRuns.value.every(({ status }) => status === 'queued')
+  activeRuns.value.every(({ status }) => status === RunStatus.Queued)
     ? SourceControlLabels.Queued
     : SourceControlLabels.Running,
 );
 /** What a press of the run control is doing; the runs themselves come from the session's data. */
-const phase = ref<'idle' | 'starting' | 'failed' | 'stopping' | 'stopFailed'>('idle');
+const phase = ref<RunPhase>(RunPhase.Idle);
 /** A pause or resume the server refused, shown on the reading switch for a moment. */
 const readingFailed = ref(false);
 watch(
   () => props.source.sourceId,
   () => {
-    phase.value = 'idle';
+    phase.value = RunPhase.Idle;
     readingFailed.value = false;
   },
 );
 watch(running, (active) => {
-  if ((active && phase.value === 'failed') || (!active && phase.value === 'stopping')) phase.value = 'idle';
-  if (!active && phase.value === 'stopFailed') phase.value = 'idle';
+  if ((active && phase.value === RunPhase.Failed) || (!active && phase.value === RunPhase.Stopping))
+    phase.value = RunPhase.Idle;
+  if (!active && phase.value === RunPhase.StopFailed) phase.value = RunPhase.Idle;
 });
 /** A stop the server refused while the runs still go on. */
-const stopFailed = computed(() => phase.value === 'stopFailed' && running.value);
-const runState = computed<'due' | 'scheduled' | 'starting' | 'failed' | 'running' | 'stopping' | 'disabled'>(() => {
-  if (phase.value === 'starting' || phase.value === 'stopping') return phase.value;
-  if (stopFailed.value) return 'failed';
-  if (running.value) return 'running';
-  if (collectReason.value) return 'disabled';
-  if (phase.value === 'failed') return 'failed';
-  return due.value ? 'due' : 'scheduled';
+const stopFailed = computed(() => phase.value === RunPhase.StopFailed && running.value);
+const runState = computed<RunControlState>(() => {
+  if (phase.value === RunPhase.Starting) return RunControlState.Starting;
+  if (phase.value === RunPhase.Stopping) return RunControlState.Stopping;
+  if (stopFailed.value) return RunControlState.Failed;
+  if (running.value) return RunControlState.Running;
+  if (collectReason.value) return RunControlState.Disabled;
+  if (phase.value === RunPhase.Failed) return RunControlState.Failed;
+  return due.value ? RunControlState.Due : RunControlState.Scheduled;
 });
-const runActive = computed(() => runState.value === 'running' || runState.value === 'stopping' || stopFailed.value);
-const runOff = computed(() => runState.value === 'disabled' && !readingActive.value);
-const runWhy = computed(() => (canCollect.value && runState.value === 'disabled' ? collectReason.value : ''));
+const runActive = computed(
+  () => runState.value === RunControlState.Running || runState.value === RunControlState.Stopping || stopFailed.value,
+);
+const runOff = computed(() => runState.value === RunControlState.Disabled && !readingActive.value);
+const runWhy = computed(() =>
+  canCollect.value && runState.value === RunControlState.Disabled ? collectReason.value : '',
+);
 /** The idle run switch can be pressed: its knob is the lit button that starts a collection. */
 const runPressable = computed(() => canCollect.value && !runWhy.value && !runOff.value);
 const runLook = computed(() => {
-  if (stopFailed.value) return { side: 'end', tone: 'danger', knob: 'danger' } as const;
-  if (runActive.value) return { side: 'end', tone: 'on', knob: 'stop' } as const;
-  if (runState.value === 'failed') return { side: 'start', tone: 'danger', knob: 'danger' } as const;
-  if (runPressable.value) return { side: 'start', tone: 'off', knob: 'solid' } as const;
-  return { side: 'start', tone: 'off', knob: 'off' } as const;
+  if (stopFailed.value) return { side: KnobSide.End, tone: KnobTrackTone.Danger, knob: KnobTone.Danger } as const;
+  if (runActive.value) return { side: KnobSide.End, tone: KnobTrackTone.On, knob: KnobTone.Stop } as const;
+  if (runState.value === RunControlState.Failed)
+    return { side: KnobSide.Start, tone: KnobTrackTone.Danger, knob: KnobTone.Danger } as const;
+  if (runPressable.value) return { side: KnobSide.Start, tone: KnobTrackTone.Off, knob: KnobTone.Solid } as const;
+  return { side: KnobSide.Start, tone: KnobTrackTone.Off, knob: KnobTone.Off } as const;
 });
 const runAttrs = computed(() => ({
   'aria-label': canCollect.value ? (runActive.value ? StopCollectingLabel : 'Collect now') : undefined,
@@ -355,8 +394,9 @@ const runTip = computed<TipLine[]>(() => {
   if (runActive.value) return canCollect.value ? [{ text: StopCollectingLabel }] : lastHint.value;
   if (!canCollect.value) return nextHint.value;
   if (runWhy.value) return [{ text: runWhy.value }];
-  if (runState.value === 'failed') return [{ text: 'The collection could not start. Press to try again.' }];
-  return [...nextHint.value, { text: 'Run the configured collection now', tone: 'muted' }];
+  if (runState.value === RunControlState.Failed)
+    return [{ text: 'The collection could not start. Press to try again.' }];
+  return [...nextHint.value, { text: 'Run the configured collection now', tone: TipTone.Muted }];
 });
 
 /**
@@ -366,24 +406,26 @@ const runTip = computed<TipLine[]>(() => {
 const readingWhy = computed(() => {
   if (!canSetReading.value) return '';
   if (readingReason.value) return readingReason.value;
-  return readingActive.value && (manualRunning.value || phase.value === 'starting' || phase.value === 'stopping')
+  return readingActive.value &&
+    (manualRunning.value || phase.value === RunPhase.Starting || phase.value === RunPhase.Stopping)
     ? 'Stop the run-now collection before pausing this source'
     : '';
 });
-const readingState = computed<'on' | 'off' | 'failed' | 'disabled'>(() => {
-  if (canSetReading.value && (pending.value || readingWhy.value)) return 'disabled';
-  if (readingFailed.value) return 'failed';
-  return readingActive.value ? 'on' : 'off';
+const readingState = computed<ReadingControlState>(() => {
+  if (canSetReading.value && (pending.value || readingWhy.value)) return ReadingControlState.Disabled;
+  if (readingFailed.value) return ReadingControlState.Failed;
+  return readingActive.value ? ReadingControlState.On : ReadingControlState.Off;
 });
 const readingLook = computed(() => {
-  if (readingState.value === 'failed') return { tone: 'danger', knob: 'danger' } as const;
+  if (readingState.value === ReadingControlState.Failed)
+    return { tone: KnobTrackTone.Danger, knob: KnobTone.Danger } as const;
   if (readingActive.value)
-    return readingState.value === 'disabled'
-      ? ({ tone: 'on', knob: 'off' } as const)
-      : ({ tone: 'on', knob: 'soft' } as const);
-  return canSetReading.value && readingState.value !== 'disabled'
-    ? ({ tone: 'off', knob: 'solid' } as const)
-    : ({ tone: 'off', knob: 'off' } as const);
+    return readingState.value === ReadingControlState.Disabled
+      ? ({ tone: KnobTrackTone.On, knob: KnobTone.Off } as const)
+      : ({ tone: KnobTrackTone.On, knob: KnobTone.Soft } as const);
+  return canSetReading.value && readingState.value !== ReadingControlState.Disabled
+    ? ({ tone: KnobTrackTone.Off, knob: KnobTone.Solid } as const)
+    : ({ tone: KnobTrackTone.Off, knob: KnobTone.Off } as const);
 });
 const readingAttrs = computed(() => ({
   role: 'switch',
@@ -396,10 +438,11 @@ const readingAttrs = computed(() => ({
 /** The reading switch's tooltip, one fact per line, its action last and muted: `Pause source` or `Resume source`. */
 const readingTip = computed<TipLine[]>(() => {
   if (readingWhy.value) return [{ text: readingWhy.value }];
-  if (readingState.value === 'failed') return [{ text: 'The source could not be changed. Press to try again.' }];
+  if (readingState.value === ReadingControlState.Failed)
+    return [{ text: 'The source could not be changed. Press to try again.' }];
   const facts = readingActive.value ? lastHint.value : [{ text: SourceControlLabels.Off }];
   if (!canSetReading.value) return facts;
-  return [...facts, { text: readingActive.value ? 'Pause source' : 'Resume source', tone: 'muted' }];
+  return [...facts, { text: readingActive.value ? 'Pause source' : 'Resume source', tone: TipTone.Muted }];
 });
 
 async function setReading(enabled: boolean) {
@@ -414,34 +457,34 @@ async function setReading(enabled: boolean) {
 }
 
 async function startCollecting() {
-  phase.value = 'starting';
+  phase.value = RunPhase.Starting;
   const started = await session.collectNow(props.source.sourceId, { quiet: true });
-  if (phase.value === 'starting') phase.value = started ? 'idle' : 'failed';
+  if (phase.value === RunPhase.Starting) phase.value = started ? RunPhase.Idle : RunPhase.Failed;
 }
 
 async function stopCollecting() {
   clearTimeout(stopFailedTimer);
-  phase.value = 'stopping';
+  phase.value = RunPhase.Stopping;
   const stopped = await session.stopSourceRuns(props.source.sourceId, { quiet: true });
-  if (phase.value !== 'stopping') return;
+  if (phase.value !== RunPhase.Stopping) return;
   if (stopped && running.value) return;
   if (stopped || !running.value) {
-    phase.value = 'idle';
+    phase.value = RunPhase.Idle;
     return;
   }
-  phase.value = 'stopFailed';
+  phase.value = RunPhase.StopFailed;
   stopFailedTimer = setTimeout(() => {
-    if (phase.value === 'stopFailed') phase.value = 'idle';
+    if (phase.value === RunPhase.StopFailed) phase.value = RunPhase.Idle;
   }, FailureShownMs);
 }
 
 /** What the live region announces: a refused change, start or stop. */
 const announcement = computed(() =>
   [
-    readingState.value === 'failed' ? "Couldn't change the source" : '',
+    readingState.value === ReadingControlState.Failed ? "Couldn't change the source" : '',
     stopFailed.value
       ? "Couldn't stop the collection"
-      : runState.value === 'failed'
+      : runState.value === RunControlState.Failed
         ? "Couldn't start the collection"
         : '',
   ]
@@ -450,9 +493,10 @@ const announcement = computed(() =>
 );
 
 function pressRun() {
-  if (!canCollect.value || pending.value || runState.value === 'disabled') return;
-  if (runState.value === 'running' || stopFailed.value) void stopCollecting();
-  else if (runState.value !== 'starting' && runState.value !== 'stopping') void startCollecting();
+  if (!canCollect.value || pending.value || runState.value === RunControlState.Disabled) return;
+  if (runState.value === RunControlState.Running || stopFailed.value) void stopCollecting();
+  else if (runState.value !== RunControlState.Starting && runState.value !== RunControlState.Stopping)
+    void startCollecting();
 }
 </script>
 
@@ -476,13 +520,13 @@ function pressRun() {
               :favicon-url="props.source.faviconUrl"
               :brand-favicon-url="brandFavicon"
               :name="groupText || props.source.name"
-              size="md"
+              :size="Size.Md"
             >
               <span
                 class="absolute inset-0 flex items-center justify-center bg-primary/80 text-primary-foreground opacity-0 transition-opacity group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
                 v-bind="{ 'data-source-home-overlay': '' }"
               >
-                <PillIcon name="external" :size="16" />
+                <PillIcon :name="Glyph.External" :size="16" />
               </span>
             </SourceAvatar>
           </a>
@@ -493,7 +537,7 @@ function pressRun() {
           :favicon-url="props.source.faviconUrl"
           :brand-favicon-url="brandFavicon"
           :name="groupText || props.source.name"
-          size="md"
+          :size="Size.Md"
         />
         <div class="flex min-w-0 flex-1 flex-col">
           <h1 class="truncate text-lg leading-6 font-semibold tracking-tight" :title="props.source.name">
@@ -557,20 +601,24 @@ function pressRun() {
             class="flex min-w-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[48rem]/source:w-40"
           >
             <KnobButton
-              :knob-side="readingActive ? 'end' : 'start'"
+              :knob-side="readingActive ? KnobSide.End : KnobSide.Start"
               :tone="readingLook.tone"
               :knob-tone="readingLook.knob"
-              :is-disabled="readingState === 'disabled'"
+              :is-disabled="readingState === ReadingControlState.Disabled"
               :readonly="!canSetReading"
               v-bind="readingAttrs"
               @click="setReading(!readingActive)"
             >
               <template #knob>
-                <Icon v-if="readingState === 'failed'" :icon="CircleAlert" :size="16" />
+                <Icon v-if="readingState === ReadingControlState.Failed" :icon="CircleAlert" :size="16" />
                 <SlashedPlugIcon v-else-if="readingActive" :size="SourcePlugIconSize" />
                 <Icon v-else :icon="Plug" :size="SourcePlugIconSize" class="rotate-45" fill="currentColor" />
               </template>
-              <span v-if="readingState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.ChangeFailed">
+              <span
+                v-if="readingState === ReadingControlState.Failed"
+                class="min-w-0 truncate"
+                :title="SourceControlLabels.ChangeFailed"
+              >
                 {{ SourceControlLabels.ChangeFailed }}
               </span>
               <span v-else-if="readingActive" class="flex min-w-0 items-center gap-1.5" :class="readingTone">
@@ -609,13 +657,13 @@ function pressRun() {
               :tone="runLook.tone"
               :knob-tone="runLook.knob"
               :is-disabled="!!runWhy || runOff"
-              :is-loading="runState === 'starting' || runState === 'stopping'"
+              :is-loading="runState === RunControlState.Starting || runState === RunControlState.Stopping"
               :readonly="!canCollect"
               v-bind="runAttrs"
               @click="pressRun"
             >
               <template #knob>
-                <Icon v-if="runState === 'failed'" :icon="CircleAlert" :size="16" />
+                <Icon v-if="runState === RunControlState.Failed" :icon="CircleAlert" :size="16" />
                 <Icon v-else-if="runActive" :icon="Square" :size="12" fill="currentColor" />
                 <Icon v-else :icon="FastForward" :size="16" fill="currentColor" />
               </template>
@@ -623,7 +671,11 @@ function pressRun() {
                 {{ SourceControlLabels.StopFailed }}
               </span>
               <span v-else-if="runActive" class="min-w-0 truncate" :title="runWords">{{ runWords }}</span>
-              <span v-else-if="runState === 'failed'" class="min-w-0 truncate" :title="SourceControlLabels.StartFailed">
+              <span
+                v-else-if="runState === RunControlState.Failed"
+                class="min-w-0 truncate"
+                :title="SourceControlLabels.StartFailed"
+              >
                 {{ SourceControlLabels.StartFailed }}
               </span>
               <span v-else-if="runOff" class="min-w-0 truncate" :title="SourceControlLabels.Off">

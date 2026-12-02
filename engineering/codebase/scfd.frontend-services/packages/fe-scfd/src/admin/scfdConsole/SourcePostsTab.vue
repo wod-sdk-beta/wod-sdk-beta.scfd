@@ -15,12 +15,27 @@ import {
   DotsIndicator,
   MediaCard,
   MetaInlineItem,
+  InertPillVariant,
+  MetaInlineItemTone,
 } from '@wow-two-beta/fe/presentation/display';
-import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
+import {
+  Button,
+  LoadMoreButton,
+  NewItemsButton,
+  ButtonShape,
+  ButtonVariant,
+} from '@wow-two-beta/fe/presentation/actions';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { Grid } from '@wow-two-beta/fe/presentation/layout';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel, SourcePostModel } from '../../contracts';
+import {
+  type SourceOverviewModel,
+  type SourcePostModel,
+  PostState,
+  EntityType,
+  EventTiming,
+  SourcePostFilterKey,
+} from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
@@ -30,7 +45,7 @@ import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
 import { postGalleryMinColumnWidth } from './PostGalleryStyles';
 import PostPills from './PostPills.vue';
-import { kindGlyphOf } from './PostGlyphs';
+import { kindGlyphOf, Glyph } from './PostGlyphs';
 import { labelsStatedBy } from './PostLabels';
 import SourceFilterBar from './SourceFilterBar.vue';
 import SourceIcon from './SourceIcon.vue';
@@ -46,9 +61,12 @@ import {
   sourcePostPlace,
   timingOf,
   webUrlOf,
-  type GalleryView,
+  GalleryView,
+  PillTone,
 } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { PlaceKind } from './PlaceKind';
+import { SourceTab } from './SourceTab';
 
 /**
  * A source's posts under the shared `SourceFilterBar` (search, type pills, the Posted · Collected · Deleted sort, and
@@ -69,7 +87,9 @@ import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
  * `CoarseHitArea`. Everything else looks as it does under a mouse at the same width.
  */
 defineOptions({ name: 'SourcePostsTab' });
-const props = withDefaults(defineProps<{ source: SourceOverviewModel; view?: GalleryView }>(), { view: 'rows' });
+const props = withDefaults(defineProps<{ source: SourceOverviewModel; view?: GalleryView }>(), {
+  view: GalleryView.Rows,
+});
 const session = useScfdConsole();
 const rowsList = useTemplateRef<HTMLElement>('post-list');
 const cardsList = useTemplateRef<InstanceType<typeof Grid>>('post-cards');
@@ -77,7 +97,7 @@ const list = computed(() => rowsList.value ?? resolveElement(cardsList.value));
 const { search, filters, sort, displayedFilters, page, loader } = useSourcePostPages(
   () => props.source,
   list,
-  () => (props.view === 'cards' ? 'grid' : 'list'),
+  () => (props.view === GalleryView.Cards ? 'grid' : 'list'),
 );
 // `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
@@ -92,7 +112,7 @@ async function refresh() {
 /** The one language every matching post shares, so the cards can drop their language pill. */
 const uniformLanguage = computed(() => {
   const options = page.value?.facets
-    .find((facet) => facet.key === 'language')
+    .find((facet) => facet.key === SourcePostFilterKey.Language)
     ?.options.filter((option) => option.count > 0);
   return options?.length === 1 && options[0]!.count === page.value?.matched ? options[0]!.value : undefined;
 });
@@ -112,7 +132,7 @@ const statedLabels = computed(() => {
   return labelsStatedBy({
     section: shown.section ?? [],
     language: uniformLanguage.value ? [uniformLanguage.value] : (shown.language ?? []),
-    state: shown.availability?.length === 1 && shown.availability[0] === 'gone' ? ['removed'] : [],
+    state: shown.availability?.length === 1 && shown.availability[0] === PostState.Gone ? ['removed'] : [],
   });
 });
 
@@ -127,19 +147,21 @@ function startOf(post: SourcePostModel) {
 }
 function eventStatusOf(post: SourcePostModel) {
   if (!post.eventTiming) return timingOf(post.startsAt, post.endsAt);
-  if (post.eventTiming === 'endUnknown') return 'end unknown';
-  return post.eventTiming === 'ongoing' || post.eventTiming === 'finished' ? post.eventTiming : undefined;
+  if (post.eventTiming === EventTiming.EndUnknown) return 'end unknown';
+  return post.eventTiming === EventTiming.Ongoing || post.eventTiming === EventTiming.Finished
+    ? post.eventTiming
+    : undefined;
 }
 /** Why a post has no working link out: it is gone from its source, or it never had a link. */
 function unavailableWords(post: SourcePostModel) {
-  return post.state === 'gone' ? 'Removed from the source' : 'No link to the original';
+  return post.state === PostState.Gone ? 'Removed from the source' : 'No link to the original';
 }
 /** Whether a card draws label pills at its top start, over the photo; the photo dots then sit below them. */
 function hasTopPills(post: SourcePostModel) {
-  return !!post.listing || post.state === 'gone' || !!post.publisherCategory?.trim() || !!post.language;
+  return !!post.listing || post.state === PostState.Gone || !!post.publisherCategory?.trim() || !!post.language;
 }
 function isListingCard(post: SourcePostModel) {
-  return post.kind === 'listing' || !!post.listing;
+  return post.kind === EntityType.Listing || !!post.listing;
 }
 /** Which image each card's carousel shows, by post. */
 const imageIndexes = ref<Record<string, number>>({});
@@ -161,7 +183,7 @@ function imagesOf(post: SourcePostModel) {
   return urls.map((url) => imageSrcOf(url)).filter((src): src is string => !!src);
 }
 function placeOf(post: SourcePostModel) {
-  return { kind: 'source', id: props.source.sourceId, tab: 'posts', post: post.postId } as const;
+  return { kind: PlaceKind.Source, id: props.source.sourceId, tab: SourceTab.Posts, post: post.postId } as const;
 }
 function sectionOf(post: SourcePostModel) {
   return post.pipelineId ? session.sectionLabel(post.pipelineId) : '—';
@@ -183,10 +205,10 @@ function sectionOf(post: SourcePostModel) {
         <template #summary-actions>
           <Tooltip content="Refresh posts">
             <Button
-              variant="ghost"
-              tone="neutral"
-              size="sm"
-              shape="circle"
+              :variant="ButtonVariant.Ghost"
+              :tone="Tone.Neutral"
+              :size="Size.Sm"
+              :shape="ButtonShape.Circle"
               aria-label="Refresh posts"
               :is-disabled="refreshing"
               :aria-busy="refreshing || undefined"
@@ -211,7 +233,7 @@ function sectionOf(post: SourcePostModel) {
         :class="sourceNewItemsClass"
       />
       <div
-        v-if="props.view === 'rows'"
+        v-if="props.view === GalleryView.Rows"
         class="overflow-hidden rounded-2xl border border-border bg-card"
         role="table"
         aria-label="Posts"
@@ -258,12 +280,12 @@ function sectionOf(post: SourcePostModel) {
                 >
                   {{ post.title ?? 'Untitled post' }}
                 </ConsoleLink>
-                <ListingCardFacts v-if="post.listing" :listing="post.listing" variant="outline" />
+                <ListingCardFacts v-if="post.listing" :listing="post.listing" :variant="InertPillVariant.Outline" />
                 <template v-else>
                   <span v-if="startOf(post)" class="block text-xs text-muted-foreground">{{ startOf(post) }}</span>
                   <MetaInlineItem
                     v-if="post.venue || post.city"
-                    tone="muted"
+                    :tone="MetaInlineItemTone.Muted"
                     class="text-xs"
                     v-bind="{ title: sourcePostPlace(post.venue, post.city) }"
                   >
@@ -271,14 +293,14 @@ function sectionOf(post: SourcePostModel) {
                     {{ sourcePostPlace(post.venue, post.city) }}
                   </MetaInlineItem>
                 </template>
-                <CollectionPill v-if="post.duplicate" tone="outline" class="mt-1">duplicate</CollectionPill>
-                <CollectionPill v-if="post.state === 'gone'" tone="outline" class="mt-1">
-                  <template #icon><PillIcon name="deleted" /></template>
+                <CollectionPill v-if="post.duplicate" :tone="PillTone.Outline" class="mt-1">duplicate</CollectionPill>
+                <CollectionPill v-if="post.state === PostState.Gone" :tone="PillTone.Outline" class="mt-1">
+                  <template #icon><PillIcon :name="Glyph.Deleted" /></template>
                   removed
                 </CollectionPill>
               </span>
               <span role="cell">
-                <CollectionPill tone="outline">
+                <CollectionPill :tone="PillTone.Outline">
                   <template #icon><PillIcon :name="kindGlyphOf(post.kind)" /></template>
                   {{ post.kind.toLowerCase() }}
                 </CollectionPill>
@@ -291,7 +313,7 @@ function sectionOf(post: SourcePostModel) {
                     :aria-label="`Posted ${agoOf(post.postedAt)}`"
                     v-bind="{ tabindex: 0, 'data-post-date': 'posted' }"
                   >
-                    <PillIcon name="posted" class="text-muted-foreground" />
+                    <PillIcon :name="Glyph.Posted" class="text-muted-foreground" />
                     <time :datetime="post.postedAt">{{ agoOf(post.postedAt) }}</time>
                   </span>
                 </Tooltip>
@@ -302,7 +324,7 @@ function sectionOf(post: SourcePostModel) {
                     :aria-label="`Collected ${agoOf(post.firstSeenAt)}`"
                     v-bind="{ tabindex: 0, 'data-post-date': 'collected' }"
                   >
-                    <PillIcon name="collected" />
+                    <PillIcon :name="Glyph.Collected" />
                     <time :datetime="post.firstSeenAt">{{ agoOf(post.firstSeenAt) }}</time>
                   </span>
                 </Tooltip>
@@ -330,7 +352,7 @@ function sectionOf(post: SourcePostModel) {
             v-bind="loader.itemAttrs(index)"
             class="min-w-0"
           >
-            <MediaCard class="group/post-card" :is-dimmed="post.state === 'gone'" panel-height="100%">
+            <MediaCard class="group/post-card" :is-dimmed="post.state === PostState.Gone" panel-height="100%">
               <CardLink as-child>
                 <ConsoleLink
                   :to="placeOf(post)"
@@ -343,8 +365,13 @@ function sectionOf(post: SourcePostModel) {
                   <template v-if="!isListingCard(post)">{{ post.title ?? 'Untitled post' }}</template>
                 </ConsoleLink>
               </CardLink>
-              <CollectionPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</CollectionPill>
-              <ListingCardFacts v-if="post.listing" :listing="post.listing" variant="frost" on-image />
+              <CollectionPill v-if="post.duplicate" :tone="PillTone.Frost" class="w-fit">duplicate</CollectionPill>
+              <ListingCardFacts
+                v-if="post.listing"
+                :listing="post.listing"
+                :variant="InertPillVariant.Frost"
+                on-image
+              />
               <p v-else-if="post.venue || post.city" class="flex items-center gap-1.5 text-xs text-white/80">
                 <Icon :icon="MapPin" :size="12" />
                 {{ sourcePostPlace(post.venue, post.city) }}
@@ -354,21 +381,21 @@ function sectionOf(post: SourcePostModel) {
                 :collected-at="post.firstSeenAt"
                 :changed-at="post.lastChangedAt"
                 :listing="post.listing"
-                variant="frost"
+                :variant="InertPillVariant.Frost"
               />
               <template v-if="hasTopPills(post)" #topStart>
-                <CollectionPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">
+                <CollectionPill v-if="post.listing" :tone="PillTone.Tint" v-bind="{ 'data-listing-category': '' }">
                   <template #icon><Icon :icon="House" :size="12" /></template>
                   {{ ListingCategoryWord }}
                 </CollectionPill>
                 <PostPills
-                  v-if="!post.listing || post.state === 'gone'"
+                  v-if="!post.listing || post.state === PostState.Gone"
                   :publisher-category="post.publisherCategory"
                   :language="post.language"
-                  :removed="post.state === 'gone'"
+                  :removed="post.state === PostState.Gone"
                   :hidden="statedLabels"
                   class="max-w-44"
-                  tone="glass"
+                  :tone="PillTone.Tint"
                   on-image
                   compact
                   v-bind="{ 'data-card-top-pills': '' }"
@@ -417,7 +444,7 @@ function sectionOf(post: SourcePostModel) {
                 </Carousel>
               </template>
               <template v-else #fallback>
-                <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" size="lg" bare />
+                <SourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" :size="Size.Lg" bare />
               </template>
               <template v-if="imagesOf(post).length > 1" #topCenter>
                 <DotsIndicator
@@ -431,9 +458,9 @@ function sectionOf(post: SourcePostModel) {
               </template>
               <template #topEnd>
                 <OpenOriginalButton
-                  :href="post.state === 'gone' ? undefined : webUrlOf(post.url)"
+                  :href="post.state === PostState.Gone ? undefined : webUrlOf(post.url)"
                   :label="`Open the original of ${post.title ?? 'this post'}`"
-                  :suspect="post.state === 'suspect'"
+                  :suspect="post.state === PostState.Suspect"
                   :unavailable="unavailableWords(post)"
                   class="relative"
                 />

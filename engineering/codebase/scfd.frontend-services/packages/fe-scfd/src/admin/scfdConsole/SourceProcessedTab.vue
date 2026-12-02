@@ -3,16 +3,22 @@ import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from
 import { RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { cursorPaging, LoadMoreState, useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
-import { Button, LoadMoreButton, NewItemsButton } from '@wow-two-beta/fe/presentation/actions';
+import {
+  Button,
+  LoadMoreButton,
+  NewItemsButton,
+  ButtonShape,
+  ButtonVariant,
+} from '@wow-two-beta/fe/presentation/actions';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { Grid } from '@wow-two-beta/fe/presentation/layout';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type {
-  SourceOverviewModel,
-  SourcePostFilters,
+import {
+  type SourceOverviewModel,
+  type SourcePostFilters,
+  type SourceProcessedPage,
+  type SourceProcessedPostModel,
   SourcePostSort,
-  SourceProcessedPage,
-  SourceProcessedPostModel,
 } from '../../contracts';
 import { SourceProcessedLimits } from '../../contracts/ProcessedModels';
 import { postCardAspectClass, postGalleryMinColumnWidth } from './PostGalleryStyles';
@@ -21,6 +27,8 @@ import { useScfdConsole } from './ScfdConsole';
 import SourceFilterBar from './SourceFilterBar.vue';
 import { SourceFilterBarAttribute, sourceFilterBarClass, sourceNewItemsClass } from './SourceHeadStyles';
 import { sameFilters, withoutEmptyFilters } from './UseSourcePostPages';
+import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { LoadMorePhase } from './LoadMorePhase';
 
 /**
  * What the AI passes made of a source's posts, one card per tagged post, under the shared `SourceFilterBar` the Posts
@@ -53,7 +61,7 @@ const filters = computed({
     if (!sameFilters(value, chosenFilters.value)) chosenFilters.value = withoutEmptyFilters(value);
   },
 });
-const sort = ref<SourcePostSort>('posted');
+const sort = ref<SourcePostSort>(SourcePostSort.Posted);
 const filtered = computed(() => search.value.trim() !== '' || Object.keys(filters.value).length > 0);
 /** The last page's counts and facets; kept while a reset loads, so the bar never blanks out. */
 const facts = shallowRef<Omit<SourceProcessedPage, 'items' | 'nextCursor'>>();
@@ -85,9 +93,9 @@ const loader = useLoadMore<SourceProcessedPostModel, string>({
   cardAspectRatio: 4 / 7,
   onFailure: (failure, phase) =>
     session.reportReadFailure(
-      phase === 'next'
+      phase === LoadMorePhase.Next
         ? 'Could not load more processed posts.'
-        : phase === 'head'
+        : phase === LoadMorePhase.Head
           ? 'Could not update processed posts.'
           : 'Could not load processed posts.',
       failure,
@@ -129,10 +137,10 @@ const counting = computed(
         <template #summary-actions>
           <Tooltip content="Refresh processed">
             <Button
-              variant="ghost"
-              tone="neutral"
-              size="sm"
-              shape="circle"
+              :variant="ButtonVariant.Ghost"
+              :tone="Tone.Neutral"
+              :size="Size.Sm"
+              :shape="ButtonShape.Circle"
               aria-label="Refresh processed"
               :is-disabled="refreshing"
               :aria-busy="refreshing || undefined"

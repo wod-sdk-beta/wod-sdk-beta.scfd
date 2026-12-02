@@ -2,12 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
 import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { SourceOverviewModel } from '../../contracts';
-import type { GlyphName } from './PostGlyphs';
+import { type SourceOverviewModel, SourceOverviewState, SourcePermission, SourceState } from '../../contracts';
+import { type GlyphName, Glyph } from './PostGlyphs';
 import SourceFilterPills from './SourceFilterPills.vue';
 import SourceGroupSection from './SourceGroupSection.vue';
 import SourceGroupsDialog from './SourceGroupsDialog.vue';
@@ -15,36 +15,56 @@ import SourceGroupTile from './SourceGroupTile.vue';
 import { galleryGroupsOf, groupElementId } from './SourceGroups';
 import { useScfdConsole } from './ScfdConsole';
 import { useSourcesView, type SourcesGalleryState } from './UseSourcesView';
-import { SourceListSummaryLabels, type GalleryView } from './SourceWords';
+import { SourceListSummaryLabels, GalleryView } from './SourceWords';
+import { ReadState } from './ReadState';
+import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { SourcesFilter } from './SourcesFilter';
+
+/** An overflow value that scrolls. @internal */
+const ScrollableOverflow = /(auto|scroll)/;
 
 /** The state filters, each with the source states it keeps. @internal */
 const Filters = [
-  { key: 'all', label: 'All', icon: 'all', keeps: () => true },
+  { key: SourcesFilter.All, label: 'All', icon: Glyph.All, keeps: () => true },
   {
-    key: 'collecting',
+    key: SourcesFilter.Collecting,
     label: 'Running',
-    icon: 'history',
-    keeps: (source: SourceOverviewModel) => source.state === 'collecting',
+    icon: Glyph.History,
+    keeps: (source: SourceOverviewModel) => source.state === SourceOverviewState.Collecting,
   },
   {
-    key: 'needsAttention',
+    key: SourcesFilter.NeedsAttention,
     label: 'Needs attention',
-    icon: 'attention',
-    keeps: (source: SourceOverviewModel) => source.state === 'needsAttention',
+    icon: Glyph.Attention,
+    keeps: (source: SourceOverviewModel) => source.state === SourceOverviewState.NeedsAttention,
   },
-  { key: 'healthy', label: 'Idle', icon: 'clock', keeps: (source: SourceOverviewModel) => source.state === 'healthy' },
   {
-    key: 'idle',
+    key: SourcesFilter.Healthy,
+    label: 'Idle',
+    icon: Glyph.Clock,
+    keeps: (source: SourceOverviewModel) => source.state === SourceOverviewState.Healthy,
+  },
+  {
+    key: SourcesFilter.Idle,
     label: 'Manual or disabled',
-    icon: 'section',
-    keeps: (source: SourceOverviewModel) => source.state === 'idle',
+    icon: Glyph.Section,
+    keeps: (source: SourceOverviewModel) => source.state === SourceOverviewState.Idle,
   },
 ] as const;
 
+/** The value of the one pill that limits the page to active sources. @internal */
+const ActiveOnlyValue = 'active';
+
 /** The one pill that limits the page to active sources. @internal */
 const ActiveItems: readonly { value: string; label: string; icon: GlyphName }[] = [
-  { value: 'active', label: 'Active only', icon: 'active' },
+  { value: ActiveOnlyValue, label: 'Active only', icon: Glyph.Active },
 ];
+
+/** The media query of a visitor who asked for less motion. @internal */
+const ReducedMotionQuery = '(prefers-reduced-motion: reduce)';
+
+/** How a scroll moves: at once for reduced motion, else smoothly. @internal */
+const ScrollBehaviors = { Instant: 'instant', Smooth: 'smooth' } as const;
 
 /**
  * The Sources page, built as Wheelhouse's Products page: the groups first — each a tile with its source count,
@@ -67,14 +87,14 @@ const props = withDefaults(
     /** The host's URL state, when it persists this view in the address. */
     browseState?: SourcesGalleryState;
   }>(),
-  { view: 'cards', focusGroup: undefined, browseState: undefined },
+  { view: GalleryView.Cards, focusGroup: undefined, browseState: undefined },
 );
 const emit = defineEmits<{ 'update:browseState': [state: SourcesGalleryState] }>();
 const session = useScfdConsole();
 const { overviews, overviewState, sourceListState, groups, sources } = session;
 const saved = useSourcesView(session);
 const search = computed({ get: () => saved.value.search, set: (value: string) => (saved.value.search = value) });
-const filter = computed({ get: () => saved.value.filter, set: (value: string) => (saved.value.filter = value) });
+const filter = computed({ get: () => saved.value.filter, set: (value: SourcesFilter) => (saved.value.filter = value) });
 const activeOnly = computed({
   get: () => saved.value.activeOnly,
   set: (value: boolean) => (saved.value.activeOnly = value),
@@ -86,11 +106,12 @@ const collapsed = computed({
 /** The state filter and `Active only`, as their pill groups hold them. */
 const filterModel = computed({
   get: () => [filter.value] as readonly string[],
-  set: (values: readonly string[]) => (filter.value = values[0] ?? 'all'),
+  set: (values: readonly string[]) =>
+    (filter.value = Filters.find(({ key }) => key === values[0])?.key ?? SourcesFilter.All),
 });
 const activeModel = computed({
-  get: () => (activeOnly.value ? ['active'] : []) as readonly string[],
-  set: (values: readonly string[]) => (activeOnly.value = values.includes('active')),
+  get: () => (activeOnly.value ? [ActiveOnlyValue] : []) as readonly string[],
+  set: (values: readonly string[]) => (activeOnly.value = values.includes(ActiveOnlyValue)),
 });
 const snapshot = computed<SourcesGalleryState>(() => ({
   ...saved.value,
@@ -102,10 +123,12 @@ let restorePending = true;
 let pendingGroup = props.focusGroup;
 const groupsOpen = ref(false);
 const unavailable = computed(
-  () => overviewState.value === 'unavailable' || (activeOnly.value && sourceListState.value === 'unavailable'),
+  () =>
+    overviewState.value === ReadState.Unavailable ||
+    (activeOnly.value && sourceListState.value === ReadState.Unavailable),
 );
 const stale = computed(
-  () => overviewState.value === 'stale' || (activeOnly.value && sourceListState.value === 'stale'),
+  () => overviewState.value === ReadState.Stale || (activeOnly.value && sourceListState.value === ReadState.Stale),
 );
 
 const active = computed(
@@ -113,7 +136,9 @@ const active = computed(
     new Set(
       sources.value
         .filter(
-          (source) => source.state === 'active' && (source.permission === 'open' || source.permission === 'granted'),
+          (source) =>
+            source.state === SourceState.Active &&
+            (source.permission === SourcePermission.Open || source.permission === SourcePermission.Granted),
         )
         .map((source) => source.id),
     ),
@@ -128,11 +153,11 @@ const all = computed(() =>
 const single = computed(() => all.value.length <= 1);
 const query = computed(() => search.value.trim().toLowerCase());
 /** Whether search or a state filter narrows the page. */
-const narrowed = computed(() => query.value !== '' || filter.value !== 'all');
+const narrowed = computed(() => query.value !== '' || filter.value !== SourcesFilter.All);
 /** Whether anything hides a source: the search, a state, or `Active only`; clear is live only then. */
 const filtered = computed(() => narrowed.value || activeOnly.value);
 /** The count waits while the list first loads, and after a failed read with nothing to show. */
-const counting = computed(() => overviewState.value === 'loading' || unavailable.value);
+const counting = computed(() => overviewState.value === ReadState.Loading || unavailable.value);
 /** The sources the search keeps, before the state filter, so each chip counts what it would show. */
 const searched = computed(() =>
   eligible.value.filter((source) => {
@@ -166,7 +191,7 @@ const trendMax = computed(() => Math.max(1, ...overviews.value.flatMap((source) 
 
 function clearFilters() {
   search.value = '';
-  filter.value = 'all';
+  filter.value = SourcesFilter.All;
   activeOnly.value = false;
 }
 
@@ -192,24 +217,24 @@ async function openGroup(key: string, reveal = false) {
   if (reveal) {
     activeOnly.value = false;
     search.value = '';
-    filter.value = 'all';
+    filter.value = SourcesFilter.All;
   }
   if (collapsed.value.has(key)) toggle(key);
   await nextTick();
   const heading = document.getElementById(`${groupElementId(key)}-title`);
   heading?.focus({ preventScroll: true });
   heading?.scrollIntoView({
-    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    behavior: window.matchMedia?.(ReducedMotionQuery).matches ? ScrollBehaviors.Instant : ScrollBehaviors.Smooth,
     block: 'start',
   });
 }
 
 /** Restore only on entry or an explicit group navigation; background recovery must preserve browsing. */
 async function restoreView() {
-  if (!scroller || overviewState.value !== 'ready') return;
+  if (!scroller || overviewState.value !== ReadState.Ready) return;
   const view = saved.value;
   await nextTick();
-  if (saved.value !== view || overviewState.value !== 'ready' || !scroller) return;
+  if (saved.value !== view || overviewState.value !== ReadState.Ready || !scroller) return;
   if (pendingGroup) {
     const group = pendingGroup;
     pendingGroup = undefined;
@@ -227,7 +252,7 @@ function readScroll() {
 
 onMounted(() => {
   let parent = element.value?.parentElement;
-  while (parent && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+  while (parent && !ScrollableOverflow.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
   scroller = parent ?? (document.scrollingElement as HTMLElement | null);
   scroller?.addEventListener('scroll', readScroll, { passive: true });
   void restoreView();
@@ -240,7 +265,9 @@ watch(
   () => props.browseState,
   (state) => {
     if (!state || JSON.stringify(state) === JSON.stringify(snapshot.value)) return;
-    const filter = Filters.some(({ key }) => key === state.filter) ? state.filter : 'all';
+    const filter = Filters.some(({ key }) => key === state.filter)
+      ? (state.filter as SourcesFilter)
+      : SourcesFilter.All;
     Object.assign(saved.value, { ...state, filter, collapsed: new Set(state.collapsed) });
     restorePending = true;
     void restoreView();
@@ -293,7 +320,7 @@ watch(overviewState, () => void restoreView());
         />
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-2.5">
-        <Button variant="outline" @click="groupsOpen = true">Groups</Button>
+        <Button :variant="ButtonVariant.Outline" @click="groupsOpen = true">Groups</Button>
         <FilterSummary
           :matched="kept.size"
           :total="overviews.length"
@@ -306,10 +333,10 @@ watch(overviewState, () => void restoreView());
           <template #actions>
             <Tooltip content="Refresh sources">
               <Button
-                variant="ghost"
-                tone="neutral"
-                size="sm"
-                shape="circle"
+                :variant="ButtonVariant.Ghost"
+                :tone="Tone.Neutral"
+                :size="Size.Sm"
+                :shape="ButtonShape.Circle"
                 aria-label="Refresh sources"
                 :is-disabled="refreshing"
                 :aria-busy="refreshing || undefined"
@@ -323,14 +350,16 @@ watch(overviewState, () => void restoreView());
       </div>
     </div>
 
-    <p v-if="overviewState === 'loading'" class="text-sm text-muted-foreground" role="status">Loading sources…</p>
+    <p v-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      Loading sources…
+    </p>
     <div
       v-else-if="unavailable"
       class="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
       role="status"
     >
       <p>Could not load the source list.</p>
-      <Button variant="outline" @click="session.refresh">Retry sources</Button>
+      <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry sources</Button>
     </div>
     <div v-else-if="!overviews.length" class="rounded-2xl border border-border bg-card p-2">
       <EmptyState
@@ -341,7 +370,7 @@ watch(overviewState, () => void restoreView());
     <template v-else>
       <div v-if="stale" class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" role="status">
         <p>Showing the last source list. The latest refresh failed.</p>
-        <Button variant="outline" @click="session.refresh">Retry sources</Button>
+        <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry sources</Button>
       </div>
       <!-- `relative` anchors the sr-only heading: unanchored, it sits at its static place against the page root and,
            below the fold, makes the whole document scroll (WebKit, 15px at phone sizes). -->
@@ -360,7 +389,7 @@ watch(overviewState, () => void restoreView());
       </section>
       <EmptyState v-if="!shown.length" title="No source matches" description="Try changing the filters.">
         <template #actions>
-          <Button variant="outline" @click="clearFilters">Clear filters</Button>
+          <Button :variant="ButtonVariant.Outline" @click="clearFilters">Clear filters</Button>
         </template>
       </EmptyState>
       <div v-else class="flex flex-col gap-7">

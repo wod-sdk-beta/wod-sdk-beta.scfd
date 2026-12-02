@@ -1,16 +1,82 @@
-import type { PipelineAutoOffModel, RunTrigger, ScheduleModel } from '../../contracts';
-import type { DiscoveryWalk } from '../../contracts/PipelineStagesModel';
+import {
+  type PipelineAutoOffModel,
+  RunTrigger,
+  type ScheduleModel,
+  DiscoveryWalk,
+  PipelineStageKind,
+  ScheduleMode,
+} from '../../contracts';
 import { latencyText } from './ProcessedWords';
 import { clockOf, plural } from './SourceWords';
+import { ScheduleRepeat } from './ScheduleRepeat';
+import {
+  DaysPerWeek,
+  MillisecondsPerMinute,
+  MillisecondsPerSecond,
+  MinutesPerDay,
+  MinutesPerHour,
+  SecondsPerHour,
+  SecondsPerMinute,
+  TimeFieldWidth,
+} from './TimeUnits';
+import { Weekday } from './Weekday';
+
+/** The time of day a new calendar schedule starts at. @internal */
+const DefaultCalendarTime = '09:00';
+
+/** The day of the month a new monthly calendar schedule runs on. @internal */
+const DefaultMonthDay = '1';
+
+/** A cron the calendar editor can show: minute, hour, day of month, any month, weekdays. @internal */
+const CronCalendarPattern = /^(\d{1,2})\s+(\d{1,2})\s+(\*|L|\d{1,2})\s+\*\s+(\*|[0-7](?:,[0-7])*)$/i;
+
+/** A time of day as the editor writes it: `09:30`. @internal */
+const TimeOfDayInput = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** A day of a month: 1 to 31. @internal */
+const MonthDayInput = /^(?:[1-9]|[12]\d|3[01])$/;
+
+/** A duration written as a clock: `1.02:03:04`. @internal */
+const ClockDurationPattern = /^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$/;
+
+/** An ISO-8601 duration of days, hours, minutes and seconds. @internal */
+const IsoDayDurationPattern = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+
+/** The last minute of an hour. @internal */
+const MaxMinute = 59;
+
+/** The last hour of a day. @internal */
+const MaxHour = 23;
+
+/** The cron field that matches every value. @internal */
+const CronWildcard = '*';
+
+/** The cron day-of-month field that means the last day. @internal */
+const CronLastDay = 'L';
+
+/** The most posts a Post FollowUp Capture batch may hold (posts). @internal */
+const PostFollowUpCaptureBatchLimit = 500;
+
+/** The most posts a batch holds when a model processes them (posts). @internal */
+const ModelBatchLimit = 20;
+
+/** The most posts a batch holds without a model (posts). @internal */
+const DefaultBatchLimit = 100;
+
+/** The shortest interval of a Post FollowUp Capture schedule (seconds). @internal */
+const PostFollowUpCaptureMinimumInterval = 15;
+
+/** The shortest interval of every other schedule (seconds). @internal */
+const MinimumInterval = 300;
 
 /** What queued a run, in words. */
 export const TriggerWords: Record<RunTrigger, string> = {
-  manual: 'run now',
-  schedule: 'schedule',
-  continuation: 'previous run',
-  join: 'new subscriber',
-  intake: 'submission',
-  link: 'submitted link',
+  [RunTrigger.Manual]: 'run now',
+  [RunTrigger.Schedule]: 'schedule',
+  [RunTrigger.Continuation]: 'previous run',
+  [RunTrigger.Join]: 'new subscriber',
+  [RunTrigger.Intake]: 'submission',
+  [RunTrigger.Link]: 'submitted link',
 };
 
 /**
@@ -21,83 +87,97 @@ export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
   if (!startedAtUtc || !finishedAtUtc) return undefined;
   const ms = Date.parse(finishedAtUtc) - Date.parse(startedAtUtc);
   if (!Number.isFinite(ms)) return undefined;
-  if (ms < 60_000) return latencyText(Math.max(0, ms));
-  const seconds = Math.round(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m ${seconds % 60}s`;
+  if (ms < MillisecondsPerMinute) return latencyText(Math.max(0, ms));
+  const seconds = Math.round(ms / MillisecondsPerSecond);
+  const hours = Math.floor(seconds / SecondsPerHour);
+  const minutes = Math.floor((seconds % SecondsPerHour) / SecondsPerMinute);
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m ${seconds % SecondsPerMinute}s`;
 }
 
 export const Weekdays = [
-  { value: 1, label: 'Mon', name: 'Monday' },
-  { value: 2, label: 'Tue', name: 'Tuesday' },
-  { value: 3, label: 'Wed', name: 'Wednesday' },
-  { value: 4, label: 'Thu', name: 'Thursday' },
-  { value: 5, label: 'Fri', name: 'Friday' },
-  { value: 6, label: 'Sat', name: 'Saturday' },
-  { value: 0, label: 'Sun', name: 'Sunday' },
+  { value: Weekday.Monday, label: 'Mon', name: 'Monday' },
+  { value: Weekday.Tuesday, label: 'Tue', name: 'Tuesday' },
+  { value: Weekday.Wednesday, label: 'Wed', name: 'Wednesday' },
+  { value: Weekday.Thursday, label: 'Thu', name: 'Thursday' },
+  { value: Weekday.Friday, label: 'Fri', name: 'Friday' },
+  { value: Weekday.Saturday, label: 'Sat', name: 'Saturday' },
+  { value: Weekday.Sunday, label: 'Sun', name: 'Sunday' },
 ] as const;
 
 export interface CalendarSchedule {
-  repeat: 'daily' | 'weekly' | 'monthly';
+  repeat: ScheduleRepeat;
   time: string;
   weekdays: number[];
   monthDay: string;
 }
 
 export function defaultCalendar(): CalendarSchedule {
-  return { repeat: 'daily', time: '09:00', weekdays: [1], monthDay: '1' };
+  return {
+    repeat: ScheduleRepeat.Daily,
+    time: DefaultCalendarTime,
+    weekdays: [Weekday.Monday],
+    monthDay: DefaultMonthDay,
+  };
 }
 
 /** The calendar fields cover one time of day, selected weekdays, or a day in each month. */
 export function readCalendar(cron?: string): CalendarSchedule | undefined {
-  const parts = /^(\d{1,2})\s+(\d{1,2})\s+(\*|L|\d{1,2})\s+\*\s+(\*|[0-7](?:,[0-7])*)$/i.exec(cron?.trim() ?? '');
+  const parts = CronCalendarPattern.exec(cron?.trim() ?? '');
   if (!parts) return undefined;
   const [, minute, hour, day, weekdays] = parts;
-  if (Number(minute) > 59 || Number(hour) > 23 || (day !== '*' && weekdays !== '*')) return undefined;
+  if (Number(minute) > MaxMinute || Number(hour) > MaxHour || (day !== CronWildcard && weekdays !== CronWildcard))
+    return undefined;
   const calendar = defaultCalendar();
-  calendar.time = `${hour!.padStart(2, '0')}:${minute!.padStart(2, '0')}`;
-  if (weekdays !== '*') {
-    calendar.repeat = 'weekly';
-    calendar.weekdays = [...new Set(weekdays!.split(',').map((value) => Number(value) % 7))];
-  } else if (day !== '*') {
-    calendar.repeat = 'monthly';
-    calendar.monthDay = day!.toUpperCase() === 'L' ? 'L' : String(Number(day));
+  calendar.time = `${hour!.padStart(TimeFieldWidth, '0')}:${minute!.padStart(TimeFieldWidth, '0')}`;
+  if (weekdays !== CronWildcard) {
+    calendar.repeat = ScheduleRepeat.Weekly;
+    calendar.weekdays = [...new Set(weekdays!.split(',').map((value) => Number(value) % DaysPerWeek))];
+  } else if (day !== CronWildcard) {
+    calendar.repeat = ScheduleRepeat.Monthly;
+    calendar.monthDay = day!.toUpperCase() === CronLastDay ? CronLastDay : String(Number(day));
   }
   return calendar;
 }
 
 export function calendarCron(calendar: CalendarSchedule) {
-  const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(calendar.time);
+  const time = TimeOfDayInput.exec(calendar.time);
   if (!time) return undefined;
   const minute = Number(time[2]);
   const hour = Number(time[1]);
-  const dates = calendar.repeat === 'monthly' ? calendar.monthDay : '*';
+  const dates = calendar.repeat === ScheduleRepeat.Monthly ? calendar.monthDay : CronWildcard;
   const days =
-    calendar.repeat === 'weekly'
+    calendar.repeat === ScheduleRepeat.Weekly
       ? Weekdays.filter((day) => calendar.weekdays.includes(day.value))
           .map((day) => day.value)
           .join(',')
-      : '*';
-  if (!days || (dates !== '*' && dates !== 'L' && !/^(?:[1-9]|[12]\d|3[01])$/.test(dates))) return undefined;
+      : CronWildcard;
+  if (!days || (dates !== CronWildcard && dates !== CronLastDay && !MonthDayInput.test(dates))) return undefined;
   return `${minute} ${hour} ${dates} * ${days}`;
 }
 
 /** Reads the two duration forms the registry and the editor exchange. */
 export function intervalMinutes(value?: string) {
   const count = (part?: string) => Number(part ?? 0);
-  const clock = /^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$/.exec(value ?? '');
-  if (clock) return count(clock[1]) * 1440 + count(clock[2]) * 60 + count(clock[3]) + count(clock[4]) / 60;
-  const iso = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value ?? '');
-  return iso ? count(iso[1]) * 1440 + count(iso[2]) * 60 + count(iso[3]) + count(iso[4]) / 60 : undefined;
+  const clock = ClockDurationPattern.exec(value ?? '');
+  if (clock)
+    return (
+      count(clock[1]) * MinutesPerDay +
+      count(clock[2]) * MinutesPerHour +
+      count(clock[3]) +
+      count(clock[4]) / SecondsPerMinute
+    );
+  const iso = IsoDayDurationPattern.exec(value ?? '');
+  return iso
+    ? count(iso[1]) * MinutesPerDay + count(iso[2]) * MinutesPerHour + count(iso[3]) + count(iso[4]) / SecondsPerMinute
+    : undefined;
 }
 
 function intervalWords(value?: string) {
   const minutes = intervalMinutes(value);
   if (!minutes) return value ?? '1 hour';
-  if (minutes < 1) return `${Math.round(minutes * 60)} s`;
-  if (minutes % 1440 === 0) return plural(minutes / 1440, 'day');
-  if (minutes % 60 === 0) return plural(minutes / 60, 'hour');
+  if (minutes < 1) return `${Math.round(minutes * SecondsPerMinute)} s`;
+  if (minutes % MinutesPerDay === 0) return plural(minutes / MinutesPerDay, 'day');
+  if (minutes % MinutesPerHour === 0) return plural(minutes / MinutesPerHour, 'hour');
   return `${Number(minutes.toFixed(2))} min`;
 }
 
@@ -105,12 +185,12 @@ function calendarWords(schedule: ScheduleModel) {
   const calendar = readCalendar(schedule.cron);
   if (!calendar) return `Custom calendar (${schedule.timeZone})`;
   const repeat =
-    calendar.repeat === 'weekly'
+    calendar.repeat === ScheduleRepeat.Weekly
       ? Weekdays.filter((day) => calendar.weekdays.includes(day.value))
           .map((day) => day.label)
           .join(', ')
-      : calendar.repeat === 'monthly'
-        ? calendar.monthDay === 'L'
+      : calendar.repeat === ScheduleRepeat.Monthly
+        ? calendar.monthDay === CronLastDay
           ? 'Last day of each month'
           : `Day ${calendar.monthDay} of each month`
         : 'Daily';
@@ -118,15 +198,16 @@ function calendarWords(schedule: ScheduleModel) {
 }
 
 export function scheduleWords(schedule?: ScheduleModel) {
-  if (!schedule || schedule.mode === 'manual') return 'On demand';
-  const cadence = schedule.mode === 'cron' ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
+  if (!schedule || schedule.mode === ScheduleMode.Manual) return 'On demand';
+  const cadence =
+    schedule.mode === ScheduleMode.Cron ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
   return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.enabled ? '' : 'Off']
     .filter(Boolean)
     .join(' · ');
 }
 
 export function isAutomaticSchedule(schedule: ScheduleModel) {
-  return schedule.enabled && schedule.mode !== 'manual' && schedule.stage?.disabled !== true;
+  return schedule.enabled && schedule.mode !== ScheduleMode.Manual && schedule.stage?.disabled !== true;
 }
 
 /** What a turned-off pipeline says: the count it took, and the run that reached it with when. */
@@ -137,25 +218,28 @@ export function autoOffWords(autoOff: PipelineAutoOffModel) {
   };
 }
 
-export function postBatchLimit(kind: 'postFollowUpCapture' | 'postContentProcessing', model?: string) {
-  if (kind === 'postFollowUpCapture') return 500;
-  return model?.trim() ? 20 : 100;
+export function postBatchLimit(
+  kind: typeof PipelineStageKind.PostFollowUpCapture | typeof PipelineStageKind.PostContentProcessing,
+  model?: string,
+) {
+  if (kind === PipelineStageKind.PostFollowUpCapture) return PostFollowUpCaptureBatchLimit;
+  return model?.trim() ? ModelBatchLimit : DefaultBatchLimit;
 }
 
 /** The shortest interval a schedule of a kind may run at, in seconds: 15 s for Post FollowUp Capture, 5 minutes for every other kind. */
 export function minimumInterval(kind: ScheduleModel['kind']) {
-  return kind === 'postFollowUpCapture' ? 15 : 300;
+  return kind === PipelineStageKind.PostFollowUpCapture ? PostFollowUpCaptureMinimumInterval : MinimumInterval;
 }
 
 /** The longest request gap a stage may set, in ms. */
-export const MaxGapMs = 60_000;
+export const MaxGapMs = MillisecondsPerMinute;
 /** The most parallel fetches a Post FollowUp Capture stage may run. */
 export const MaxParallel = 16;
 
 /** How a Post Preview Capture stage walks its catalog, in words. */
 export function walkWords(walk?: DiscoveryWalk) {
-  if (walk === 'full') return 'Whole catalog each run';
-  if (walk === 'new') return 'Newest pages until a known page';
+  if (walk === DiscoveryWalk.Full) return 'Whole catalog each run';
+  if (walk === DiscoveryWalk.New) return 'Newest pages until a known page';
   return 'Resumes its cursor';
 }
 
