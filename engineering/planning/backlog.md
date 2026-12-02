@@ -172,10 +172,6 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 ### Iteration 52 — Close-out
 
-- [ ] Review this doc once the Overview is refined, before other tabs
-- [ ] Add any missing iterations to this doc
-- [ ] Decide whether v0.2 closes now
-  - if it closes, the next two tasks follow
 - [ ] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
 - [ ] Deploy to Wheelhouse dev, then prod
 - [ ] Move on to the other tabs and filters
@@ -253,6 +249,8 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Item | Type | Notes |
 |---|---|---|
 | Instagram Capture stage controls | feature | Phase 1: expose the adapter's supported Capture operation and cadence in the generic pipeline overview. Current stage cards cover only Post Preview Capture, Post FollowUp Capture and Post Content Processing; Instagram has neither a preview catalog nor a follow-up step, so the two capture cards cannot collect it. Source Settings already offers working Capture now. The engine accepts `kind=capture` schedules through pipeline updates; the generic stage-settings API/UI must expose that supported path without inventing a catalog or treating Post Content Processing as collection. |
+| Console UI extraction | engineering | once each look is approved: the knob button, the photo gallery, the pipeline step flow, the sparkline bar readout, option tiles with pending values, scroll edges |
+| Unbounded console lists | engineering | window the posts grid, which loads on scroll with no cap; page Entities by cursor past the first 100 |
 | Post card composition | engineering | review date layout first, then isolate the card from list state and adopt the SDK primitives that preserve card links and controls |
 | Adaptive pagination in the frontend SDK | engineering | extract the cursor loader and scroll-velocity prefetch after reviewing both SCFD views. Reuse the SDK virtual windowing, test slow networks and keyboard navigation, and expose page-size bounds to consumers. |
 | Afisha publisher category coverage | feature | review categories beyond Fashion, Exhibitions and Concerts against saved publisher evidence. Keep publisher category, event timing and Post FollowUp Capture section available as facets. |
@@ -338,7 +336,8 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | OLX image size | feature | OLX's unsized photo URL serves about 525 px wide JPEGs, about 52 KB each (3 copies on harvest-prod, 2026-11-21); request `;s=1280x960` in the OLX reader when Haven's UI needs larger photos, about 3-4× the bytes |
 | OLX phone reveal | decision | not built (#17, 2026-11-21). OLX reveals a phone through its friction gate (`friction.olxgroup.com` challenge → token → `limited-phones`), which escalates `delay` → `recaptcha_v2_checkbox` → `blocked` after about 20 reveals per window (Haven history). Revealing in volume would mean solving reCAPTCHA v2 to defeat a control against bulk phone collecting, and the building agent declines that; auto mode refused even the read-only probe. The `TwoCaptchaSolver` stays uncalled. Route chosen by the developer, 2026-11-21: only phones the seller published (display name, title, text, attributes, `tel:` links) go into `contacts` as E.164 plain text through `e164-and-email@3`; a count on 180 stored OLX posts found them in 29 (27 in the display name). Delivering contacts to Haven is a separate call |
 | Configured providers | feature | supply approved credentials and origins, then verify one real source protocol; a dedicated outgoing server per source is allowed, rotating proxy pools are not built (events-integration #50) |
-| Render companion | engineering | core companion package on Playwright; iticket waits on it |
+| Fetch library | engineering | v0.4 or v0.5 (developer, 2026-12-03). Repo `wow-two-sdk-beta.fetch`, packages `Fetch.{Abstractions,Module,Testing}`: the fetch, challenge and render seams, the fetch handler, host gate, robots and proxy routing, their fakes and conformance. Before it moves: the `cf-mitigated` lane lands, and SCFD's step outcomes and host permission strings leave `FetchOutcome` and `IFetchHostStore`. Order: reshape in SCFD → move → release → SCFD re-pins via `FetchSdkVersion` |
+| Browser rendering | decision | after the fetch library; replaces the Playwright companion, and iTicket waits on it. The browser repo turns stealth, humanize and the interstitial wait on by default, while SCFD never bypasses a challenge: bind it with all three off (proposed). The browser repo needs its create-library phases and a response-capture filter first |
 | ICS recurrence expansion and oEmbed | feature | recurrence masters and OpenGraph metadata work; expansion and secondary fetches remain separate |
 | Broader date and language rules | feature | current text dates cover ISO and DD.MM.YYYY; unresolved text stays unresolved |
 | Hunarmand bot check | decision | 2026-11-21: hunarmandlar.uz (`hunarmand/association-calls`) and craftfair.uz answer a captcha or a JavaScript interstitial on dev, so both hosts pause; never bypassed. A dedicated outgoing server per source is allowed, rotating proxies are not |
@@ -348,6 +347,11 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 
 | Item | Type | Notes |
 |---|---|---|
+| Retire legacy paths | decision | `WorkKind.Capture` (52 references, documented as legacy), rental terms v1 registered beside v2, and the undeployed `Scfd.RealEstate.Api`: retire or keep each |
+| Backend structure | engineering | split the files past 500 lines (`ScfdEngine`, `PipelinesVerb`, `ModuleRegistrationBroker`, `EntityResolver`); move the rule logic out of `packages/Abstractions` into a rules package |
+| Lease queues → SDK messaging | engineering | the engine's SKIP LOCKED claims, post work and the entity worker onto the be SDK's claim repository |
+| Pipeline tooling → SDK | engineering | the schedule calculator, queue claim, step trace and auto-off; its own Adoption version, validated on Haven first |
+| Backend test gaps | engineering | the entity worker, post search and selector store have no tests |
 | Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`ScfdEngine.cs`, the frozen-step broker lookup); requeue it for a minute instead, and fail it only past the run's time limit |
 | AI processing as an operator switch | engineering | remove selector demand (`IPostExtractionDemand`'s selector implementation `SelectorPostExtractionDemand`, `SubscriptionSelectorConfiguration`) and `Scfd:Processing:Extraction:Wanted`; operators alone turn sources, categories and AI passes on (decisions.md, 2026-11-28; decided, not built) |
 | Entity-type architecture | feature | a basic collector (sources, pipelines, posts) with entity-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
