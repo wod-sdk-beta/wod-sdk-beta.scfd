@@ -5,7 +5,7 @@
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
-## v0.4 — carried from v0.2
+## v0.5
 
 ### Iteration 3 — Marketplace setup
 
