@@ -23,46 +23,44 @@ async function fixture(legacy = false) {
       return Response.json({ data: { id: 'new-run', status: 'queued', queuedAtUtc: '2026-11-17T00:00:00Z' } });
     const source = { id: 'source', state, permission: 'open', family: 'site', handle: 'example.test' };
     const data =
-      path === '/api/containers'
-        ? [{ id: 'container', kind: 'pool' }]
-        : path === '/api/sources'
-          ? [source]
-          : path === '/api/pipelines'
+      path === '/api/sources'
+        ? [source]
+        : path === '/api/pipelines'
+          ? [
+              { id: 'pipeline', sourceId: 'source', state: 'active', scope: {}, schedules: [] },
+              { id: 'paused', sourceId: 'source', state: 'paused', scope: {}, schedules: [] },
+            ]
+          : path === '/api/sources/overview'
             ? [
-                { id: 'pipeline', sourceId: 'source', state: 'active', scope: {}, schedules: [] },
-                { id: 'paused', sourceId: 'source', state: 'paused', scope: {}, schedules: [] },
+                {
+                  sourceId: 'source',
+                  name: 'Example',
+                  family: 'site',
+                  handle: 'example.test',
+                  ...(legacy ? {} : { sourceState: state }),
+                  state: 'healthy',
+                  newPostsDaily: [],
+                  health: {},
+                  sections: [
+                    {
+                      pipelineId: 'pipeline',
+                      collecting: false,
+                      paused: false,
+                      postFollowUpCaptureKind: 'postPreviewCapture',
+                    },
+                    { pipelineId: 'paused', collecting: false, paused: true },
+                  ],
+                },
               ]
-            : path === '/api/sources/overview'
-              ? [
-                  {
-                    sourceId: 'source',
-                    name: 'Example',
-                    family: 'site',
-                    handle: 'example.test',
-                    ...(legacy ? {} : { sourceState: state }),
-                    state: 'healthy',
-                    newPostsDaily: [],
-                    health: {},
-                    sections: [
-                      {
-                        pipelineId: 'pipeline',
-                        collecting: false,
-                        paused: false,
-                        postFollowUpCaptureKind: 'postPreviewCapture',
-                      },
-                      { pipelineId: 'paused', collecting: false, paused: true },
-                    ],
-                  },
-                ]
-              : path.endsWith('/capabilities')
-                ? {
-                    sourceId: 'source',
-                    workKinds: ['postPreviewCapture'],
-                    configuration: { displayName: 'Example', readiness: 'ready', scopeSchema: {} },
-                  }
-                : path === '/api/runs'
-                  ? [{ id: 'run', pipelineId: 'pipeline', status: 'completed', queuedAtUtc: '2026-11-17T00:00:00Z' }]
-                  : [];
+            : path.endsWith('/capabilities')
+              ? {
+                  sourceId: 'source',
+                  workKinds: ['postPreviewCapture'],
+                  configuration: { displayName: 'Example', readiness: 'ready', scopeSchema: {} },
+                }
+              : path === '/api/runs'
+                ? [{ id: 'run', pipelineId: 'pipeline', status: 'completed', queuedAtUtc: '2026-11-17T00:00:00Z' }]
+                : [];
     return Response.json({ data });
   });
   let session!: ScfdConsole;

@@ -78,7 +78,7 @@ const tabs = computed(() => (isInstagram.value ? allTabs.filter(({ id }) => id !
 const canPause = computed(
   () =>
     session.canOperate.value &&
-    session.canWrite('pipelines:manage') &&
+    session.can('pipelines:manage') &&
     (pipeline.value?.state === PipelineState.Active || pipeline.value?.pauseReason === PipelinePauseReason.Operator),
 );
 

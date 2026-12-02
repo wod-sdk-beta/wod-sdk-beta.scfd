@@ -28,7 +28,7 @@ beforeEach(() => {
   session = {
     client: shallowRef({}),
     canOperate: ref(true),
-    canWrite: (scope: string) => scopes.value.includes(scope),
+    can: (scope: string) => scopes.value.includes(scope),
     pending: ref(false),
     groups: ref([]),
     capabilities: shallowRef({}),

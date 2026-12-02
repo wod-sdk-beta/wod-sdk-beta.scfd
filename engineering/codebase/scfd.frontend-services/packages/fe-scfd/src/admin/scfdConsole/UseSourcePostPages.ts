@@ -59,7 +59,6 @@ export type SourcePostFacts = Omit<SourcePostPage, 'items' | 'nextCursor'>;
 /** What the list shows: one object, so a source switch or a filter change resets the loader once. */
 interface PostView extends PostSelection {
   connection: number;
-  containerId: string | null | undefined;
   sourceId: string;
   search: string;
 }
@@ -72,7 +71,7 @@ interface BrowseSnapshot extends PostSelection {
 
 const SearchDelayMs = 250;
 
-// View data never outlives its console/client, and containers cannot share a source's remembered results.
+// View data never outlives its console/client.
 const snapshots = new WeakMap<ScfdConsole, WeakMap<object, Map<string, BrowseSnapshot>>>();
 // A connection's number joins the query, so a new client reloads even when the source and filters match.
 const connections = new WeakMap<object, number>();
@@ -136,7 +135,6 @@ export function useSourcePostPages(
   function viewOf(): PostView {
     return {
       connection: connectionOf(session.client.value),
-      containerId: session.containerId.value,
       sourceId: source().sourceId,
       search: term.value,
       ...selected.value,
@@ -150,7 +148,7 @@ export function useSourcePostPages(
   /** Takes the remembered search, filters and facts of the current source before the loader reads its key. */
   function restore() {
     store = storeFor(session);
-    key = `${session.containerId.value}/${source().sourceId}`;
+    key = source().sourceId;
     const saved = store.get(key);
     restoring = true;
     search.value = saved?.search ?? '';
@@ -240,7 +238,7 @@ export function useSourcePostPages(
   // Getters, not the client's shallow ref: a shallow ref in the sources makes the watcher run on every change of
   // `source()`, so each overview refresh would replay this switch and reset the list.
   watch(
-    [() => source().sourceId, () => session.client.value, () => session.containerId.value],
+    [() => source().sourceId, () => session.client.value],
     () => {
       remember();
       restore();

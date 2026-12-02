@@ -64,7 +64,6 @@ export interface SubjectYearSummaryModel {
 /** Mirrors `SubjectSummaryModel`: one subject a search finds. */
 export interface SubjectSummaryModel {
   readonly id: string;
-  readonly containerId: string;
   readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
@@ -94,7 +93,6 @@ export interface SubjectTimelineModel {
   readonly id: string;
   /** The subject asked for when it was merged into this one. */
   readonly requestedId?: string;
-  readonly containerId: string;
   readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
@@ -142,7 +140,6 @@ export interface SubjectEventModel {
   /** `subject.created`, `occurrence.added` and the other `SubjectEventTypes`. */
   readonly type: SubjectEventType;
   readonly occurredAtUtc: string;
-  readonly containerId: string;
   readonly subjectId: string;
   readonly subjectType: SubjectType;
   readonly name: string;

@@ -23,7 +23,7 @@ import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 defineOptions({ name: 'SourceGroupsDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
-const { groups, overviews, pending, canOperate, canWrite, createGroup } = useScfdConsole();
+const { groups, overviews, pending, canOperate, can, createGroup } = useScfdConsole();
 const name = ref('');
 const description = ref('');
 
@@ -67,7 +67,7 @@ async function create() {
         </ul>
         <p v-else class="text-sm text-muted-foreground">No groups yet.</p>
         <form
-          v-if="canOperate && canWrite('sources:manage')"
+          v-if="canOperate && can('sources:manage')"
           class="space-y-3 border-t border-border pt-4"
           aria-label="New group"
           @submit.prevent="create"

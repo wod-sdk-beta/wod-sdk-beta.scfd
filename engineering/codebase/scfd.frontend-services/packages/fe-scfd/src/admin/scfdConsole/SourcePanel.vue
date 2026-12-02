@@ -62,7 +62,7 @@ const props = withDefaults(
   { tab: SourceTab.Overview, view: GalleryView.Rows, day: undefined },
 );
 const session = useScfdConsole();
-const { overviewState, navigation, canOperate, canWrite } = session;
+const { overviewState, navigation, canOperate, can } = session;
 
 const source = computed(() => session.overviewOf(props.sourceId));
 /** A source its catalog entry turned off is registered but left out of the overview, so its page names that. */
@@ -70,7 +70,7 @@ const turnedOff = computed(() => {
   const registered = session.sourceOf(props.sourceId);
   return registered?.turnedOn === false ? registered : undefined;
 });
-const canSet = computed(() => canOperate.value && (canWrite('pipelines:manage') || canWrite('sources:manage')));
+const canSet = computed(() => canOperate.value && (can('pipelines:manage') || can('sources:manage')));
 const tabs = computed(() => [
   { value: SourceTab.Overview, label: 'Overview' },
   { value: SourceTab.Posts, label: 'Posts' },

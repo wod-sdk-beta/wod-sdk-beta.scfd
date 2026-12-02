@@ -288,13 +288,10 @@ export function createDemoScfdClient(): ScfdClient {
   const id = () => '00000000-0000-4000-8000-' + String(sequence++).padStart(12, '0');
   const fixed = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
   const tenantId = fixed(1);
-  const containerId = fixed(2);
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', state: 'active', createdAtUtc: ago(60 * 24 * 30) }];
-  const containers = [{ id: containerId, kind: 'pool', externalRef: 'Shared pool', createdAtUtc: ago(60 * 24 * 30) }];
   const groups: SourceGroupModel[] = DemoGroups.map((group, index) => ({
     id: fixed(100 + index),
-    containerId,
     ...group,
   }));
   const groupId = (name: string) => groups.find((group) => group.name === name)?.id;
@@ -305,7 +302,6 @@ export function createDemoScfdClient(): ScfdClient {
   /** Builds a registered source from its demo record; a catalog source is off while its entry is. */
   const sourceOf = (demo: DemoSource, turnedOn = true): SourceModel => ({
     id: fixed(sourceSequence++),
-    containerId,
     handle: demo.handle,
     name: demo.name,
     ...(groupId(demo.group) ? { groupId: groupId(demo.group)! } : {}),
@@ -370,7 +366,7 @@ export function createDemoScfdClient(): ScfdClient {
     ...row,
     sources: sources
       .filter((source) => source.catalogKey === row.key)
-      .map((source) => ({ sourceId: source.id, containerId: source.containerId, name: source.name ?? source.handle })),
+      .map((source) => ({ sourceId: source.id, name: source.name ?? source.handle })),
   });
   /**
    * Turns an entry on or off. A `new` entry is set up first: one source per address, with no sections and no
@@ -418,7 +414,6 @@ export function createDemoScfdClient(): ScfdClient {
     { name: 'Afisha · Exhibitions', label: 'Exhibitions', path: '/ru/exhibitions', at: 6 },
   ].map((row) => ({
     id: fixed(row.at),
-    containerId,
     sourceId: afisha.id,
     name: row.name,
     state: 'active',
@@ -440,7 +435,6 @@ export function createDemoScfdClient(): ScfdClient {
     counts: Partial<RunModel>,
   ): RunModel => ({
     id: id(),
-    containerId,
     pipelineId: pipeline.id,
     kind: 'capture',
     trigger: 'schedule',
@@ -484,7 +478,6 @@ export function createDemoScfdClient(): ScfdClient {
     const postId = id();
     return {
       id: postId,
-      containerId,
       state: 'live',
       revision,
       base: { schema: 'wow2.post.v1', kind, title, language: languageOf(title), ...extra },
@@ -667,7 +660,6 @@ export function createDemoScfdClient(): ScfdClient {
   const subscriptions: Record<string, unknown>[] = [fashion, exhibitions].map((pipeline) => ({
     id: id(),
     tenantId,
-    containerId,
     pipelineId: pipeline.id,
     schema: 'wow2.event.v1',
     mode: 'pull',
@@ -718,7 +710,6 @@ export function createDemoScfdClient(): ScfdClient {
     schedules: ScheduleModel[],
   ): PipelineModel => ({
     id: fixed(at),
-    containerId,
     sourceId: source.id,
     name: `${source.name ?? source.handle} · ${label}`,
     state: 'active',
@@ -826,7 +817,6 @@ export function createDemoScfdClient(): ScfdClient {
       const failed = kind === WorkKind.PostPreviewCapture && at === 0 && (daysAgo === 23 || daysAgo === 61);
       runs.push({
         id: `00000000-0000-4000-8001-${String((pastSequence += 1)).padStart(12, '0')}`,
-        containerId,
         pipelineId: calendar.id,
         kind,
         trigger: 'schedule',
@@ -1449,16 +1439,14 @@ export function createDemoScfdClient(): ScfdClient {
     const path = url.pathname.split('/').filter(Boolean);
     const resource = path[1];
     const itemId = path[2];
-    const inContainer = url.searchParams.get('containerId') === containerId;
     if (path[0] !== DemoSegment.Api) return missing();
     if (method === DemoHttpMethod.Get) {
       if (resource === DemoResource.Tenants) return reply(tenants);
-      if (resource === DemoResource.Containers) return reply(containers);
       if (resource === DemoResource.Settings && itemId === DemoItem.SourceImages) return reply(imagePolicy);
       if (resource === DemoResource.Sources && itemId === DemoItem.Catalog) return reply(catalogRows.map(entryOf));
       if (resource === DemoResource.Sources && itemId === DemoItem.Overview)
-        return reply(inContainer ? sources.filter((source) => source.turnedOn).map(overviewOf) : []);
-      if (resource === DemoResource.Sources && itemId === DemoItem.Groups) return reply(inContainer ? groups : []);
+        return reply(sources.filter((source) => source.turnedOn).map(overviewOf));
+      if (resource === DemoResource.Sources && itemId === DemoItem.Groups) return reply(groups);
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Posts)
         return reply(sourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultSourcePostsLimit)));
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Processed && path[4]) {
@@ -1472,7 +1460,6 @@ export function createDemoScfdClient(): ScfdClient {
         return source ? reply(summaryOf(source)) : missing();
       }
       if (resource === DemoResource.Subjects) {
-        if (!inContainer) return missing();
         const data = subjectsOf();
         if (itemId === DemoItem.Calendar) return reply(data.calendar(url.searchParams));
         if (itemId === DemoItem.Events)
@@ -1483,9 +1470,9 @@ export function createDemoScfdClient(): ScfdClient {
         }
         if (itemId) {
           const subject = data.get(itemId);
-          return subject ? reply({ ...subject, containerId }) : missing();
+          return subject ? reply(subject) : missing();
         }
-        return reply(data.search(url.searchParams).map((subject) => ({ ...subject, containerId })));
+        return reply(data.search(url.searchParams));
       }
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Capabilities) {
         const demo = demoOf(itemId);
@@ -1512,7 +1499,7 @@ export function createDemoScfdClient(): ScfdClient {
             })
           : missing();
       }
-      if (resource === DemoResource.Sources) return reply(inContainer ? sources : []);
+      if (resource === DemoResource.Sources) return reply(sources);
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Stages) {
         const pipeline = pipelines.find((row) => row.id === itemId);
         if (!pipeline) return missing();
@@ -1553,14 +1540,14 @@ export function createDemoScfdClient(): ScfdClient {
       }
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Discoveries)
         return pipelines.some((pipeline) => pipeline.id === itemId) ? reply([]) : missing();
-      if (resource === DemoResource.Pipelines) return reply(inContainer ? pipelines : []);
+      if (resource === DemoResource.Pipelines) return reply(pipelines);
       if (resource === DemoResource.Posts && itemId && path[3] === DemoSegment.Revisions)
         return reply(revisions.get(itemId) ?? []);
       if (resource === DemoResource.Posts && itemId) {
         const row = posts.find((item) => item.post.id === itemId);
         return row ? reply(row.post) : missing();
       }
-      if (resource === DemoResource.Posts) return reply(inContainer ? posts.map((row) => row.post) : []);
+      if (resource === DemoResource.Posts) return reply(posts.map((row) => row.post));
       if (resource === DemoResource.Hosts) return reply([]);
       if (resource === DemoResource.Runs) {
         if (itemId) {
@@ -1618,7 +1605,6 @@ export function createDemoScfdClient(): ScfdClient {
       if (existing) return reply(existing);
       const row: SourceGroupModel = {
         id: id(),
-        containerId,
         name,
         ...(body.description ? { description: String(body.description) } : {}),
       };
@@ -1666,15 +1652,9 @@ export function createDemoScfdClient(): ScfdClient {
       tenants.push(row);
       return reply(row);
     }
-    if (method === DemoHttpMethod.Post && resource === DemoResource.Containers) {
-      const row = { id: id(), kind: String(body.kind), externalRef: 'New demo workspace', createdAtUtc: now() };
-      containers.push(row);
-      return reply(row);
-    }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Pipelines && !itemId) {
       const row: PipelineModel = {
         id: id(),
-        containerId,
         sourceId: String(body.sourceId),
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
         state: 'active',
@@ -1748,7 +1728,6 @@ export function createDemoScfdClient(): ScfdClient {
         return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
       const row: RunModel = {
         id: id(),
-        containerId: pipeline.containerId,
         pipelineId: pipeline.id,
         kind: (body.kind ?? 'capture') as RunModel['kind'],
         trigger: 'manual',

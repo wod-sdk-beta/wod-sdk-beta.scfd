@@ -58,7 +58,6 @@ const source: SourceOverviewModel = {
 };
 const existing: PipelineModel = {
   id: 'profile-1',
-  containerId: 'pool-1',
   sourceId: source.sourceId,
   scopeKey: 'saved-profile-key',
   name: 'Saved publisher',
@@ -163,26 +162,24 @@ function mountProfiles(
       });
     }
     const data =
-      path === '/api/containers'
-        ? [{ id: 'pool-1', kind: 'pool' }]
-        : path === '/api/sources'
-          ? [
-              {
-                id: source.sourceId,
-                state: 'active',
-                family: 'instagram',
-                handle: shownSource.handle,
-                name: shownSource.name,
-                modelProcessing,
-              },
-            ]
-          : path === '/api/sources/overview'
-            ? [shownSource]
-            : path === '/api/pipelines'
-              ? pipelines
-              : path === '/api/runs'
-                ? runs
-                : [];
+      path === '/api/sources'
+        ? [
+            {
+              id: source.sourceId,
+              state: 'active',
+              family: 'instagram',
+              handle: shownSource.handle,
+              name: shownSource.name,
+              modelProcessing,
+            },
+          ]
+        : path === '/api/sources/overview'
+          ? [shownSource]
+          : path === '/api/pipelines'
+            ? pipelines
+            : path === '/api/runs'
+              ? runs
+              : [];
     return Response.json({ data });
   });
   const Root = defineComponent({
@@ -231,7 +228,6 @@ describe('stored source profiles', () => {
         path: '/api/pipelines',
         method: 'POST',
         body: {
-          containerId: 'pool-1',
           sourceId: source.sourceId,
           name: 'example',
           scope: { url: existing.scope.url, restrictToPath: false, parameters: {} },

@@ -45,7 +45,7 @@ const source = {
 
 interface Setup {
   readonly pipelines?: PipelineModel[];
-  readonly canWrite?: boolean;
+  readonly can?: boolean;
   readonly sourceState?: SourceState;
   readonly result?: Promise<boolean>;
   readonly loaded?: boolean;
@@ -68,7 +68,7 @@ async function mountPanel(setup: Setup = {}) {
   };
   session = {
     canOperate: ref(true),
-    canWrite: () => setup.canWrite ?? true,
+    can: () => setup.can ?? true,
     pending,
     pipelines,
     capabilities: shallowRef(setup.loaded === false ? {} : { anons: { workKinds: ['capture'] } }),
@@ -135,7 +135,7 @@ describe('the Overview’s Categories panel', () => {
   });
 
   it('stops every tile without the right to manage sections, or while the source cannot be read', async () => {
-    const viewer = await mountPanel({ canWrite: false });
+    const viewer = await mountPanel({ can: false });
     expect(viewer.wrapper.findAll('[data-tile]').every((button) => button.attributes('disabled') !== undefined)).toBe(
       true,
     );

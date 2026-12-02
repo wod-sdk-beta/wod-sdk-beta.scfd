@@ -106,7 +106,7 @@ const SocialFamilies: readonly string[] = [
 
 /**
  * The words the Sources area speaks: source, group, section, collection, subscriber. Every engine term — pipeline, host
- * lane, tenant, container, scope names — is turned into one of these before it reaches the screen.
+ * lane, tenant, scope names — is turned into one of these before it reaches the screen.
  */
 
 /** Defines how a source is read, as its icon shows it. */

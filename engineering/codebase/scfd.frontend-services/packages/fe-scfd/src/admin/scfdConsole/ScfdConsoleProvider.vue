@@ -4,7 +4,7 @@ import type { ScfdClient } from '../../kit';
 import { createScfdConsole, provideScfdConsole, type ConsoleNavigation, type ScfdConsole } from './ScfdConsole';
 
 /**
- * Opens one console session and shares it with every SCFD panel inside: the connection, the open container, its data
+ * Opens one console session and shares it with every SCFD panel inside: the connection, its data
  * on a five-second refresh, and the actions. Key it to start a fresh session.
  */
 defineOptions({ name: 'ScfdConsoleProvider' });
@@ -26,7 +26,7 @@ const props = withDefaults(
     navigation?: ConsoleNavigation;
     /** Sends action and refresh notices to the host's feedback bus. */
     feedback?: FeedbackBus;
-    /** How often the open container refreshes, in milliseconds. */
+    /** How often the pool refreshes, in milliseconds. */
     refreshIntervalMs?: number;
   }>(),
   {

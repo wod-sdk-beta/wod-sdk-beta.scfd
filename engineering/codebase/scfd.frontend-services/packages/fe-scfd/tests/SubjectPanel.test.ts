@@ -25,7 +25,6 @@ const LinkStub = defineComponent({
 
 const timeline: SubjectTimelineModel = {
   id: 'week',
-  containerId: 'pool',
   subjectType: 'event',
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
@@ -90,7 +89,7 @@ type Page = ScfdConsole['readSubjectPosts'];
 
 async function show(read: Read, page: Page) {
   session = {
-    containerId: ref('pool'),
+    client: ref(null),
     pageTitle: shallowRef<string>(),
     readSubject: read,
     readSubjectPosts: page,

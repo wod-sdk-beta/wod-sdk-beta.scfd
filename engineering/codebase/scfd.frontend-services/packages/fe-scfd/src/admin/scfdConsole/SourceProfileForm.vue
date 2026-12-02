@@ -16,9 +16,7 @@ const url = ref('');
 const values = ref<Record<string, number | string>>({});
 const profileUrl = computed(() => props.schema.fixedUrl ?? url.value.trim());
 const createLabel = computed(() => (props.schema.fixedUrl ? 'Create pipeline' : 'Add profile'));
-const disabled = computed(
-  () => session.pending.value || !session.canOperate.value || !session.canWrite('pipelines:manage'),
-);
+const disabled = computed(() => session.pending.value || !session.canOperate.value || !session.can('pipelines:manage'));
 const valid = computed(() => {
   if (!props.pipeline) {
     try {

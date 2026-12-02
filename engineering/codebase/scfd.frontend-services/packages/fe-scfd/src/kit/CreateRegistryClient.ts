@@ -5,13 +5,7 @@ import {
   type ApiClientOptions,
 } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import {
-  ApiKeyConstants,
-  RegistrationRouteConstants,
-  type ContainerModel,
-  type PipelineModel,
-  type SourceModel,
-} from '../contracts';
+import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type SourceModel } from '../contracts';
 
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
@@ -30,12 +24,10 @@ export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 
 
 /** Reads SCFD's registry over HTTP. */
 export interface RegistryClient {
-  /** Lists the containers the key may see: every one for the operator, the pool and its own for a tenant. */
-  listContainers(signal?: AbortSignal): Promise<Result<readonly ContainerModel[], ApiFailure>>;
-  /** Lists a container's sources. */
-  listSources(containerId: string, signal?: AbortSignal): Promise<Result<readonly SourceModel[], ApiFailure>>;
-  /** Lists a container's pipelines. */
-  listPipelines(containerId: string, signal?: AbortSignal): Promise<Result<readonly PipelineModel[], ApiFailure>>;
+  /** Lists the pool's sources. */
+  listSources(signal?: AbortSignal): Promise<Result<readonly SourceModel[], ApiFailure>>;
+  /** Lists the pool's pipelines. */
+  listPipelines(signal?: AbortSignal): Promise<Result<readonly PipelineModel[], ApiFailure>>;
 }
 
 /** Accepts an array whose items carry a string `id` and pass `isItem`; the shapes behind it are the be contract's. */
@@ -75,25 +67,16 @@ export function createRegistryClient(options: RegistryClientOptions = {}): Regis
     ...(options.onUnauthorized !== undefined ? { onUnauthorized: options.onUnauthorized } : {}),
     ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),
   });
-  const byContainer = (containerId: string) => ({ [RegistrationRouteConstants.containerIdParameter]: containerId });
 
   return {
-    listContainers(signal) {
-      return client.get(RegistrationRouteConstants.containers, {
-        ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<ContainerModel>(),
-      });
-    },
-    listSources(containerId, signal) {
+    listSources(signal) {
       return client.get(RegistrationRouteConstants.sources, {
-        query: byContainer(containerId),
         ...(signal !== undefined ? { signal } : {}),
         decode: decodeList<SourceModel>(),
       });
     },
-    listPipelines(containerId, signal) {
+    listPipelines(signal) {
       return client.get(RegistrationRouteConstants.pipelines, {
-        query: byContainer(containerId),
         ...(signal !== undefined ? { signal } : {}),
         decode: decodeList<PipelineModel>(hasPipelineShape),
       });

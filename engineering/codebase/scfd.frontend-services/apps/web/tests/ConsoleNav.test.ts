@@ -14,7 +14,7 @@ const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Gro
 vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
-    containerId: ref('c'),
+    client: ref(null),
     focusedPipelineId: ref(''),
     overviews: ref(world.overviews),
     overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),

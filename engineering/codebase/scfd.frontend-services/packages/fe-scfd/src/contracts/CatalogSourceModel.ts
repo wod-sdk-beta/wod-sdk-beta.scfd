@@ -28,10 +28,9 @@ export interface CatalogSourceHostModel {
   readonly handle: string;
 }
 
-/** A source the entry set up on this instance: its id, the container that holds it and its display name. */
+/** A source the entry set up on this instance: its id and its display name. */
 export interface CatalogSourceSetUpModel {
   readonly sourceId: string;
-  readonly containerId: string;
   readonly name: string;
 }
 

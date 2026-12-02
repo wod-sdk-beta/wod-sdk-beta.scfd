@@ -1179,22 +1179,22 @@ describe('processed and subject routes', () => {
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
     expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);
     const subjects = api.subjects!;
-    expect((await subjects.search('c', { q: ' visa ', type: 'event', limit: 100 })).ok).toBe(true);
-    expect((await subjects.get('c', 'e')).ok).toBe(true);
-    expect((await subjects.posts('c', 'e', { year: 2025, limit: 200, cursor: 'x' })).ok).toBe(true);
-    expect((await subjects.calendar('c', { from: '2026-11-19', to: '2027-11-19', type: 'event' })).ok).toBe(true);
-    expect((await subjects.events('c', { limit: 10 })).ok).toBe(true);
+    expect((await subjects.search({ q: ' visa ', type: 'event', limit: 100 })).ok).toBe(true);
+    expect((await subjects.get('e')).ok).toBe(true);
+    expect((await subjects.posts('e', { year: 2025, limit: 200, cursor: 'x' })).ok).toBe(true);
+    expect((await subjects.calendar({ from: '2026-11-19', to: '2027-11-19', type: 'event' })).ok).toBe(true);
+    expect((await subjects.events({ limit: 10 })).ok).toBe(true);
     const calls = fetch.mock.calls.map(([url]) => {
       const address = new URL(String(url), 'https://console.example/');
       return `${address.pathname}${address.search}`;
     });
     expect(calls).toEqual([
       '/api/sources/s/processed/query',
-      '/api/subjects?containerId=c&q=visa&type=event&limit=100',
-      '/api/subjects/e?containerId=c',
-      '/api/subjects/e/posts?containerId=c&year=2025&limit=200&cursor=x',
-      '/api/subjects/calendar?containerId=c&from=2026-11-19&to=2027-11-19&type=event',
-      '/api/subjects/events?containerId=c&limit=10',
+      '/api/subjects?q=visa&type=event&limit=100',
+      '/api/subjects/e',
+      '/api/subjects/e/posts?year=2025&limit=200&cursor=x',
+      '/api/subjects/calendar?from=2026-11-19&to=2027-11-19&type=event',
+      '/api/subjects/events?limit=10',
     ]);
     const [, init] = fetch.mock.calls[0]!;
     expect(init?.method).toBe('POST');
@@ -1212,7 +1212,7 @@ describe('processed and subject routes', () => {
     });
     const page = await api.querySourceProcessed!('s', {});
     expect(!page.ok && page.failure.code).toBe('protocol');
-    const posts = await api.subjects!.posts('c', 'e');
+    const posts = await api.subjects!.posts('e');
     expect(!posts.ok && posts.failure.code).toBe('protocol');
   });
 });

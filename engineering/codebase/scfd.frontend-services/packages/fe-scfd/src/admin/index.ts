@@ -29,7 +29,6 @@ export { sourceTypeLabel } from './scfdConsole/SourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
 export { default as SourceImagePolicyPanel } from './scfdConsole/SourceImagePolicyPanel.vue';
 export { default as ScfdConnectPanel } from './scfdConsole/ScfdConnectPanel.vue';
-export { default as ContainerSwitch } from './scfdConsole/ContainerSwitch.vue';
 export { default as ConsoleNotices } from './scfdConsole/ConsoleNotices.vue';
 export { default as ConsoleLink } from './scfdConsole/ConsoleLink.vue';
 export { default as SourceIcon } from './scfdConsole/SourceIcon.vue';

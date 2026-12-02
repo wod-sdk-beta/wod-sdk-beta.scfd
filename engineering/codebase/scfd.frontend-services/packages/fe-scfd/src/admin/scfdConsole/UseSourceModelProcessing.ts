@@ -16,7 +16,7 @@ export function useSourceModelProcessing(sourceId: MaybeRefOrGetter<string>) {
     if (source?.modelProcessing) return source.modelProcessing;
     return source?.aiAllowed === true ? 'auto' : source?.aiAllowed === false ? 'off' : undefined;
   });
-  const canManage = computed(() => session.canOperate.value && session.canWrite('sources:manage'));
+  const canManage = computed(() => session.canOperate.value && session.can('sources:manage'));
   const canChange = computed(() => canManage.value && !session.pending.value && mode.value !== undefined);
 
   function setMode(value: ModelProcessingMode) {

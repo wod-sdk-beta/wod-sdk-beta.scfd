@@ -46,10 +46,9 @@ export interface PipelineAutoOffModel {
   readonly reason?: FetchOutcome;
 }
 
-/** Mirrors `PipelineModel`: a standing collection of a source, identified by container, source and scope key. */
+/** Mirrors `PipelineModel`: a standing collection of a source, identified by source and scope key. */
 export interface PipelineModel {
   readonly id: string;
-  readonly containerId: string;
   readonly sourceId: string;
   /** `*` for the whole source. */
   readonly scopeKey: string;

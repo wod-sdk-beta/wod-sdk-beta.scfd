@@ -85,7 +85,7 @@ function mountHeader({
   const session = {
     pending: ref(false),
     canOperate: ref(operator),
-    canWrite: () => true,
+    can: () => true,
     groupOf: () => ({ id: 'group-1', name: 'Afisha' }),
     overviews: ref([]),
     pipelines: ref(pipelines),

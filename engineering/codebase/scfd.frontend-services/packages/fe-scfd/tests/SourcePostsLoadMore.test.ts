@@ -3,7 +3,7 @@ import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
 import type { LoadMore } from '@wow-two-beta/fe/foundation/virtualization';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, ref, shallowRef, type ShallowRef } from 'vue';
+import { defineComponent, h, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
   SourcePostFollowUpCaptureStatus,
@@ -86,7 +86,6 @@ const reads = () => query().mock.calls.map(([, selection]) => selection);
 beforeEach(() => {
   session = {
     client: shallowRef({}),
-    containerId: ref('container-1'),
     querySourcePosts: vi.fn(serve()),
     reportReadFailure: vi.fn(),
     navigation: shallowRef({ href: () => '/post', go: vi.fn() }),

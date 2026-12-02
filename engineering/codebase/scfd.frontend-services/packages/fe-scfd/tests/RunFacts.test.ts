@@ -16,7 +16,6 @@ afterEach(() => {
 
 const run: RunModel = {
   id: 'run-1',
-  containerId: 'container-1',
   pipelineId: 'pipeline-1',
   kind: 'postFollowUpCapture',
   trigger: 'schedule',

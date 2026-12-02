@@ -28,7 +28,7 @@ const session = useScfdConsole();
 const { pending } = session;
 const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);
-const canTurnOn = computed(() => session.canOperate.value && session.canWrite('sources:manage'));
+const canTurnOn = computed(() => session.canOperate.value && session.can('sources:manage'));
 const family = computed(() => props.entry.hosts[0]?.family ?? 'site');
 const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.kind)?.pill ?? props.entry.kind);
 const isOff = computed(() => props.entry.state === CatalogSourceState.Off);

@@ -4,7 +4,6 @@ export * from './WireVocabularies';
 export type * from './ListingModels';
 export type { PostProcessingModel } from './PostProcessingModel';
 export type { ApiKeyModel, TenantModel } from './TenantModel';
-export type { ContainerModel } from './ContainerModel';
 export type { SourceModel } from './SourceModel';
 export type { SourceCapabilitiesModel } from './SourceCapabilitiesModel';
 export { SourceReadiness, SourceScopeSchemaId } from './SourceCapabilitiesModel';

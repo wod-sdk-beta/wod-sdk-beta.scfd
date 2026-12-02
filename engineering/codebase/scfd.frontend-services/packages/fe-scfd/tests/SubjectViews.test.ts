@@ -26,7 +26,6 @@ const LinkStub = defineComponent({
 
 const week: SubjectSummaryModel = {
   id: 'week',
-  containerId: 'pool',
   subjectType: 'event',
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды'],
@@ -46,7 +45,6 @@ const week: SubjectSummaryModel = {
 };
 const flatSummary: SubjectSummaryModel = {
   id: 'flat',
-  containerId: 'pool',
   subjectType: 'listing',
   name: '2-room flat, Chilonzor 9',
   aliases: [],
@@ -114,7 +112,7 @@ describe('subjects page', () => {
       ]),
     );
     session = {
-      containerId: ref('pool'),
+      client: ref(null),
       searchSubjects: search,
       readSubjectCalendar: calendar,
     } as unknown as ScfdConsole;
@@ -175,7 +173,6 @@ describe('subjects page', () => {
 describe('subject page', () => {
   const timeline: SubjectTimelineModel = {
     id: 'week',
-    containerId: 'pool',
     subjectType: 'event',
     name: 'Tashkent Fashion Week',
     aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
@@ -252,7 +249,7 @@ describe('subject page', () => {
     const read = vi.fn(async () => ResultExtensions.ok(timeline));
     const page = vi.fn(async () => ResultExtensions.ok({ data: posts, next: 'n', hasMore: false }));
     session = {
-      containerId: ref('pool'),
+      client: ref(null),
       pageTitle: shallowRef(),
       readSubject: read,
       readSubjectPosts: page,
@@ -292,7 +289,7 @@ describe('subject page', () => {
 
   it('says a subject another workspace holds is not found', async () => {
     session = {
-      containerId: ref('pool'),
+      client: ref(null),
       pageTitle: shallowRef(),
       readSubject: vi.fn(async () =>
         ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),

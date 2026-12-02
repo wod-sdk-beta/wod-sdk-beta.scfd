@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, ref } from 'vue';
+import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
@@ -16,7 +16,6 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
     pipelineLabel: () => 'Pipeline',
     pageTitle: ref('A post'),
   }),
-  ContainerSwitch: defineComponent({ name: 'ContainerSwitch', setup: () => () => h('div', { 'data-switch': '' }) }),
 }));
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -137,9 +136,8 @@ describe('console frame on a phone', () => {
     await flushPromises();
     const row = wrapper.get('div.empty\\:hidden');
     expect(row.classes()).toEqual(expect.arrayContaining(['not-phone:hidden', 'empty:hidden']));
-    expect(row.find('[data-switch]').exists()).toBe(true);
     expect(row.find('[data-gallery]').exists()).toBe(true);
-    const barEnd = wrapper.findAll('[data-switch]').filter((node) => !row.element.contains(node.element));
+    const barEnd = wrapper.findAll('[data-gallery]').filter((node) => !row.element.contains(node.element));
     expect(barEnd).toHaveLength(1);
     expect(barEnd[0]?.element.parentElement?.classList.contains('phone:hidden')).toBe(true);
     const phone = wrapper.get('nav.not-phone\\:hidden');

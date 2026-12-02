@@ -13,7 +13,6 @@ import type {
 /** Mirrors `SourceModel`: where posts come from, with its posture switches. The capability policy stays opaque here. */
 export interface SourceModel {
   readonly id: string;
-  readonly containerId: string;
   readonly family: SourceFamily;
   readonly handle: string;
   /** The display name the console shows; omitted, it shows the handle. */

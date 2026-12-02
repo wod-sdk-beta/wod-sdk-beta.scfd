@@ -23,7 +23,6 @@ import { FetchOutcome, RunReason } from '../src/contracts';
 
 const run = (change: Partial<RunModel>): RunModel => ({
   id: 'r',
-  containerId: 'c',
   pipelineId: 'p',
   kind: 'capture',
   status: 'completed',

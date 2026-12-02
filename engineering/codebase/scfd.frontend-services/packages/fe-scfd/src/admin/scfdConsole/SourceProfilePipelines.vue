@@ -40,7 +40,7 @@ const pipelines = computed(() =>
       pipeline.sourceId === props.source.sourceId && (!props.pipelineId || pipeline.id === props.pipelineId),
   ),
 );
-const canManage = computed(() => session.canOperate.value && session.canWrite('pipelines:manage'));
+const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const canCapture = computed(() => session.canCapture(props.source.sourceId));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
 const loading = computed(() => !capabilityError.value && !session.capabilities.value[props.source.sourceId]);
@@ -50,7 +50,7 @@ function canCaptureProfile(pipeline: PipelineModel) {
   const permission = props.source.permission ?? session.sourceOf(props.source.sourceId)?.permission;
   return (
     !pending.value &&
-    session.canWrite('pipelines:run') &&
+    session.can('pipelines:run') &&
     canCapture.value &&
     sourceState.value === SourceState.Active &&
     (!permission || permission === SourcePermission.Open || permission === SourcePermission.Granted) &&
@@ -107,7 +107,7 @@ function captureProfile(pipeline: PipelineModel) {
           </component>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <Button
-              v-if="session.canWrite('pipelines:run')"
+              v-if="session.can('pipelines:run')"
               :variant="ButtonVariant.Outline"
               :is-disabled="!canCaptureProfile(pipeline)"
               :aria-label="`Capture ${pipeline.name || source.name} now`"

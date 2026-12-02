@@ -70,7 +70,6 @@ export type RunTrigger = (typeof RunTrigger)[keyof typeof RunTrigger];
 /** Mirrors a durable execution and its progress counters. */
 export interface RunModel {
   readonly id: string;
-  readonly containerId: string;
   readonly pipelineId: string;
   readonly kind: WorkKind;
   /** What queued the run; a server that predates the field leaves it out, and the console then counts the run as manual. */
@@ -144,7 +143,6 @@ export interface PostLinkModel {
 /** Mirrors a canonical post, its source links and field provenance. */
 export interface PostModel {
   readonly id: string;
-  readonly containerId: string;
   readonly state: PostState;
   readonly revision: number;
   readonly base: {

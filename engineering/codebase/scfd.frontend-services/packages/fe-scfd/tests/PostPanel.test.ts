@@ -34,7 +34,6 @@ const listing: ListingProjection = {
 function postOf(extras?: Record<string, unknown>): PostDetails {
   const post = {
     id: 'post-1',
-    containerId: 'olx',
     state: 'live',
     revision: 1,
     base: { schema: 'wow2.post.v1', kind: extras ? 'listing' : 'post', title: 'A post', extras },

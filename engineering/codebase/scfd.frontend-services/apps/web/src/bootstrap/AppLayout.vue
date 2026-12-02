@@ -40,7 +40,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { SectionHeadingSize } from '@wow-two-beta/fe/presentation/display';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { ContainerSwitch, WorkInitials, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import { WorkInitials, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
@@ -207,7 +207,6 @@ watch(
     <template #bar-end>
       <div class="flex items-center gap-2 phone:hidden">
         <GalleryViewSwitch v-if="hasViewSwitch" />
-        <ContainerSwitch />
       </div>
     </template>
     <template #notice>
@@ -219,7 +218,6 @@ watch(
       class="space-y-6 pb-10 in-data-page-locked:flex in-data-page-locked:min-h-0 in-data-page-locked:flex-1 in-data-page-locked:flex-col in-data-page-locked:pb-0"
     >
       <div class="flex flex-wrap items-center justify-between gap-2 not-phone:hidden empty:hidden">
-        <ContainerSwitch />
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
       <RoutePageHeader

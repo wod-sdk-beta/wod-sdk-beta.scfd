@@ -3,7 +3,7 @@
 The SCFD domain's UI: the contract's TypeScript mirror, a client for the service's registry, and the management
 screens a console composes.
 
-- **Kit** — `createRegistryClient` reads containers, sources and pipelines from the consumer's own backend (Form 1, the
+- **Kit** — `createRegistryClient` reads sources and pipelines from the consumer's own backend (Form 1, the
   default same-origin client) or the running SCFD service (Forms 2 and 3, `createRegistryClient({ baseUrl, apiKey })`).
   `createSubjectsClient` reads the subjects posts are about over `api/subjects`: search, a subject's years, its posts,
   the calendar and the change feed.
@@ -16,7 +16,7 @@ screens a console composes.
   Processed, Runs and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
   it; a post opens on its own page, `PostPanel`, with its images, facts and revisions); `SubjectsPanel` and
   `SubjectPanel` (the subjects posts are about, each with its years, runs and posts); `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
-  `ContainerSwitch` and `ScfdConnectPanel` fill the host's frame and signed-out screen. Pass the same
+  `ScfdConnectPanel` fills the host's frame and signed-out screen. Pass the same
   `feedback` bus to the provider and the host's `FeedbackToastHost` to show command and refresh notices. The
   `ConsoleNotices` panel serves hosts that use inline feedback. The
   provider's optional `ScfdClient` works in every form. Without a client it offers an API-key connection held only
@@ -42,11 +42,11 @@ The panels are styled with Tailwind utilities on the fe sdk theme; add the packa
 @source '../../node_modules/@wow-two-beta/fe-scfd/dist';
 ```
 
-| Export | Holds |
-|---|---|
-| `./contracts` | `TenantModel`, `ApiKeyModel`, `ContainerModel`, `SourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `SourceOverviewModel`, `SourceGroupModel`, `SourcePostModel`, `SourceProcessedPostModel`, `SourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
-| `./kit` | `createRegistryClient`, `createScfdClient`, `createSubjectsClient` |
-| `./admin` | `ScfdConsoleProvider`, `useScfdConsole` and the page panels it serves |
+| Export        | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./contracts` | `TenantModel`, `ApiKeyModel`, `SourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `SourceOverviewModel`, `SourceGroupModel`, `SourcePostModel`, `SourceProcessedPostModel`, `SourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
+| `./kit`       | `createRegistryClient`, `createScfdClient`, `createSubjectsClient`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `./admin`     | `ScfdConsoleProvider`, `useScfdConsole` and the page panels it serves                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 The contracts export run, host-health, post/link, subscription, delivery-event and cursor-page models too.
 The console session cancels stale reads on workspace changes and disconnect, polls every five seconds while visible,

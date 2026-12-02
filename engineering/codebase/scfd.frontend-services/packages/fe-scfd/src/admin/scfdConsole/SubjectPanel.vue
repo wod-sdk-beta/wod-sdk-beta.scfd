@@ -138,7 +138,7 @@ async function more() {
   next.value = page.value.hasMore ? page.value.next : undefined;
 }
 
-watch([() => props.subjectId, session.containerId], load, { immediate: true });
+watch([() => props.subjectId, () => session.client.value], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   session.pageTitle.value = undefined;

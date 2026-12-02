@@ -6,11 +6,7 @@ describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
     const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No network in demo'));
     const api = createDemoScfdClient();
-    const containers = await api.listContainers();
-    expect(containers.ok).toBe(true);
-    if (!containers.ok) return;
-    const container = containers.value[0]!;
-    const pipelines = await api.listPipelines(container.id);
+    const pipelines = await api.listPipelines();
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const original = pipelines.value[0]!;
     const metadata = await api.getSourceCapabilities(original.sourceId);
@@ -42,10 +38,7 @@ describe('standalone demo client', () => {
 
   it('serves the Sources area: twelve sources in seven groups, Afisha.uz collected, its posts and revisions', async () => {
     const api = createDemoScfdClient();
-    const containers = await api.listContainers();
-    if (!containers.ok) throw new Error('Demo container missing');
-    const container = containers.value[0]!.id;
-    const overview = await api.listSourceOverview(container);
+    const overview = await api.listSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     expect(overview.value).toHaveLength(12);
     const afisha = overview.value[0]!;
@@ -57,7 +50,7 @@ describe('standalone demo client', () => {
     expect(afisha.newPostsDaily).toHaveLength(14);
     expect(afisha.sections.filter((section) => section.collecting)).toHaveLength(2);
     expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
-    const groups = await api.listSourceGroups(container);
+    const groups = await api.listSourceGroups();
     expect(groups.ok && groups.value.map((group) => group.name)).toContain('Teplo');
     const posts = await api.listSourcePosts(afisha.sourceId);
     if (!posts.ok) throw new Error('Demo posts missing');
@@ -72,11 +65,11 @@ describe('standalone demo client', () => {
     ]);
     const fashionShow = posts.value.find((row) => row.title === 'Показ мод The Fashion Show Line 2026')!;
     expect(fashionShow.imageUrl).toMatch(/^data:image\/svg\+xml/);
-    const show = await api.getPost(fashionShow.postId, container);
+    const show = await api.getPost(fashionShow.postId);
     expect(show.ok && show.value.base.media?.filter((item) => item.kind === 'image')).toHaveLength(3);
     const revisions = await api.listPostRevisions(fashionShow.postId);
     expect(revisions.ok && revisions.value.map((row) => row.changed)).toEqual([['location'], ['created']]);
-    const again = await api.createSourceGroup({ containerId: container, name: 'afisha' });
+    const again = await api.createSourceGroup({ name: 'afisha' });
     expect(again.ok && again.value.name).toBe('Afisha');
     const reading = await api.setSourceReading(afisha.sourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
@@ -84,16 +77,13 @@ describe('standalone demo client', () => {
 
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {
     const api = createDemoScfdClient();
-    const containers = await api.listContainers();
-    if (!containers.ok) throw new Error('Demo container missing');
-    const container = containers.value[0]!.id;
     const read = async () => {
       const result = await api.listSourceCatalog();
       if (!result.ok) throw new Error('Demo catalog missing');
       return result.value;
     };
     const overview = async () => {
-      const result = await api.listSourceOverview(container);
+      const result = await api.listSourceOverview();
       if (!result.ok) throw new Error('Demo overview missing');
       return result.value;
     };
@@ -115,7 +105,7 @@ describe('standalone demo client', () => {
     expect(shown).toHaveLength(12);
     expect(shown.some((source) => source.sourceId === off.sources[0]!.sourceId)).toBe(false);
     expect(shown.find((source) => source.name === 'Afisha.uz')?.catalogKey).toBe('ocharo.afisha');
-    const registered = await api.listSources(container);
+    const registered = await api.listSources();
     if (!registered.ok) throw new Error('Demo sources missing');
     expect(registered.value).toHaveLength(13);
     expect(registered.value.find((source) => source.id === off.sources[0]!.sourceId)).toMatchObject({
@@ -146,9 +136,7 @@ describe('standalone demo client', () => {
 
   it('pages a source’s runs with tokens, newest first, filtered on the server and counted over its whole history', async () => {
     const api = createDemoScfdClient();
-    const containers = await api.listContainers();
-    if (!containers.ok) throw new Error('Demo container missing');
-    const overview = await api.listSourceOverview(containers.value[0]!.id);
+    const overview = await api.listSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const afisha = overview.value[0]!.sourceId;
     const read = async (query: Parameters<NonNullable<typeof api.listSourceRuns>>[1]) => {
@@ -206,25 +194,20 @@ describe('standalone demo client', () => {
   it('keeps changes local to one demo instance and honours cancellation', async () => {
     const first = createDemoScfdClient();
     const second = createDemoScfdClient();
-    const rows = await first.listContainers();
-    if (!rows.ok) throw new Error('Missing fixture');
-    const pipelines = await first.listPipelines(rows.value[0]!.id);
+    const pipelines = await first.listPipelines();
     if (!pipelines.ok) throw new Error('Missing fixture');
     const pipeline = pipelines.value[0]!;
     await first.setPipelinePaused(pipeline.id, true);
-    const untouched = await second.listPipelines(rows.value[0]!.id);
+    const untouched = await second.listPipelines();
     expect(untouched.ok && untouched.value[0]?.state).toBe('active');
     const controller = new AbortController();
     controller.abort();
-    expect((await first.listContainers(controller.signal)).ok).toBe(false);
+    expect((await first.listSources(controller.signal)).ok).toBe(false);
   });
 
   it('serves the AI views: processed posts with their provenance, and subjects with their years, posts and calendar', async () => {
     const api = createDemoScfdClient();
-    const containers = await api.listContainers();
-    if (!containers.ok) throw new Error('Demo container missing');
-    const container = containers.value[0]!.id;
-    const overview = await api.listSourceOverview(container);
+    const overview = await api.listSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const afisha = overview.value[0]!.sourceId;
     const processed = await api.querySourceProcessed!(afisha, {});
@@ -274,21 +257,20 @@ describe('standalone demo client', () => {
     expect((await api.getSourceProcessedPost!(afisha, 'unknown-post')).ok).toBe(false);
 
     const subjects = api.subjects!;
-    const found = await subjects.search(container, { q: 'fashion week' });
+    const found = await subjects.search({ q: 'fashion week' });
     if (!found.ok) throw new Error('Demo subjects missing');
     const week = found.value[0]!;
-    expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadence: 'annual', containerId: container });
+    expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadence: 'annual' });
     expect(week.years.some((year) => year.predicted)).toBe(true);
-    const timeline = await subjects.get(container, week.id);
+    const timeline = await subjects.get(week.id);
     expect(timeline.ok && timeline.value.years.length).toBeGreaterThan(2);
-    const posts = await subjects.posts(container, week.id, { limit: 200 });
+    const posts = await subjects.posts(week.id, { limit: 200 });
     expect(posts.ok && posts.value.data.map((post) => post.role)).toContain('update');
     const today = new Date();
     const next = new Date(today);
     next.setDate(next.getDate() + 365);
     const iso = (date: Date) => date.toISOString().slice(0, 10);
-    const calendar = await subjects.calendar(container, { from: iso(today), to: iso(next) });
+    const calendar = await subjects.calendar({ from: iso(today), to: iso(next) });
     expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.predicted)).toBe(true);
-    expect((await subjects.get('another-container', week.id)).ok).toBe(false);
   });
 });

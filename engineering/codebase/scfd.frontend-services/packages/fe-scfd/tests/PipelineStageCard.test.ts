@@ -16,7 +16,6 @@ afterEach(() => {
 
 const run: RunModel = {
   id: 'run-1',
-  containerId: 'container-1',
   pipelineId: 'pipeline-1',
   kind: 'postFollowUpCapture',
   trigger: 'manual',
@@ -43,10 +42,10 @@ const followUp: PipelineStageModel = {
 };
 
 /** Mounts one card over a session that may or may not run stages; `startRun` answers the card's Run now. */
-function show(stage: PipelineStageModel, { canWrite = false, startRun = vi.fn() } = {}) {
+function show(stage: PipelineStageModel, { can = false, startRun = vi.fn() } = {}) {
   const places: ConsolePlace[] = [];
   session = {
-    canWrite: () => canWrite,
+    can: () => can,
     canOperate: ref(false),
     client: shallowRef({ startRun, pipelineStages: { save: vi.fn() } }),
     navigation: shallowRef({
@@ -113,7 +112,7 @@ describe('stage card', () => {
   });
 
   it('keeps the actions at the card foot', () => {
-    const { wrapper } = show(followUp, { canWrite: true });
+    const { wrapper } = show(followUp, { can: true });
     const foot = wrapper.get('footer');
     expect(foot.find('[aria-label="Run post followup capture now"]').exists()).toBe(true);
     expect(foot.find('[aria-label="Disable post followup capture stage"]').exists()).toBe(true);
@@ -126,7 +125,7 @@ describe('stage card', () => {
       { title: 'Refused', status: 409, detail: 'Enable this source first' },
     );
     const startRun = vi.fn(async () => ({ ok: false, failure }));
-    const { wrapper } = show({ ...followUp, runs: [] }, { canWrite: true, startRun });
+    const { wrapper } = show({ ...followUp, runs: [] }, { can: true, startRun });
     await wrapper.get('[aria-label="Run post followup capture now"]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('Enable this source first');

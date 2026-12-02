@@ -7,7 +7,7 @@ describe('SCFD console client', () => {
     const api = createScfdClient({ fetch });
     await api.listTenants();
     await api.listRuns('pipeline');
-    await api.listPosts('container');
+    await api.listPosts();
     await api.listSubscriptions();
     await api.getSourceCapabilities('source');
     for (const [url] of fetch.mock.calls)
@@ -28,12 +28,12 @@ describe('SCFD console client', () => {
       });
     });
     const api = createScfdClient({ fetch });
-    expect((await api.listSourceOverview('c')).ok).toBe(true);
-    expect((await api.listSourceGroups('c')).ok).toBe(true);
+    expect((await api.listSourceOverview()).ok).toBe(true);
+    expect((await api.listSourceGroups()).ok).toBe(true);
     expect((await api.listSourcePosts('s')).ok).toBe(true);
     expect((await api.listPostRevisions('p')).ok).toBe(true);
-    expect((await api.getPost('p', 'c')).ok).toBe(true);
-    await api.createSourceGroup({ containerId: 'c', name: 'Afisha' });
+    expect((await api.getPost('p')).ok).toBe(true);
+    await api.createSourceGroup({ name: 'Afisha' });
     await api.updateSource('s', { groupId: null, clearGroup: true });
     await api.setSourceReading('s', { minDelayMs: 5000 });
     const calls = fetch.mock.calls.map(([url, init]) => {
@@ -41,28 +41,16 @@ describe('SCFD console client', () => {
       return `${init?.method ?? 'GET'} ${address.pathname}${address.search}`;
     });
     expect(calls).toEqual([
-      'GET /api/sources/overview?containerId=c',
-      'GET /api/sources/groups?containerId=c',
+      'GET /api/sources/overview',
+      'GET /api/sources/groups',
       'GET /api/sources/s/posts?limit=200',
       'GET /api/posts/p/revisions',
-      'GET /api/posts/p?containerId=c',
+      'GET /api/posts/p',
       'POST /api/sources/groups',
       'PUT /api/sources/s',
       'PUT /api/sources/s/reading',
     ]);
     expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({ groupId: null, clearGroup: true });
-  });
-
-  it('names the post’s container on the revisions read only when given one', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
-    const api = createScfdClient({ fetch });
-    expect((await api.listPostRevisions('p', undefined, 'c')).ok).toBe(true);
-    expect((await api.listPostRevisions('p')).ok).toBe(true);
-    const requests = fetch.mock.calls.map(([url]) => new URL(String(url), 'https://console.example/source/post'));
-    expect(requests.map((url) => `${url.pathname}${url.search}`)).toEqual([
-      '/api/posts/p/revisions?containerId=c',
-      '/api/posts/p/revisions',
-    ]);
   });
 
   describe('shape guards on the fields the console reads', () => {
@@ -74,11 +62,11 @@ describe('SCFD console client', () => {
       !result.ok && result.failure?.code === 'protocol';
 
     it('passes a post with its links and fails one without them', async () => {
-      expect((await answering(post).getPost('p', 'c')).ok).toBe(true);
-      expect((await answering([post]).listPosts('c')).ok).toBe(true);
+      expect((await answering(post).getPost('p')).ok).toBe(true);
+      expect((await answering([post]).listPosts()).ok).toBe(true);
       for (const bad of [{ id: 'p' }, { id: 'p', links: 'x' }]) {
-        expect(isProtocol(await answering(bad).getPost('p', 'c'))).toBe(true);
-        expect(isProtocol(await answering([bad]).listPosts('c'))).toBe(true);
+        expect(isProtocol(await answering(bad).getPost('p'))).toBe(true);
+        expect(isProtocol(await answering([bad]).listPosts())).toBe(true);
       }
     });
 
@@ -154,7 +142,7 @@ describe('SCFD console client', () => {
     });
 
     it('switches one entry with its key in the path and the choice in the body', async () => {
-      const turnedOn = { ...entry, state: 'on', sources: [{ sourceId: 's', containerId: 'c', name: 'Afisha.uz' }] };
+      const turnedOn = { ...entry, state: 'on', sources: [{ sourceId: 's', name: 'Afisha.uz' }] };
       const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: turnedOn }));
       const api = createScfdClient({ fetch });
       const result = await api.setCatalogSourceTurnedOn('marketplace.olx-uz', true);
@@ -181,7 +169,7 @@ describe('SCFD console client', () => {
     it.each([
       [404, 'Unknown source'],
       [403, 'Operators only'],
-      [409, 'Setting up Afisha failed: the container is missing'],
+      [409, 'Setting up Afisha failed: the source is missing'],
     ])('maps a %s answer to a failure that carries its status and the service’s reason', async (status, title) => {
       const api = createScfdClient({ fetch: async () => Response.json({ title }, { status }) });
       const result = await api.setCatalogSourceTurnedOn('ocharo.afisha', true);
@@ -203,19 +191,19 @@ describe('SCFD console client', () => {
       fetch: async () =>
         Response.json({ data: [{ sourceId: 's', name: 'n', state: 'idle', newPostsDaily: [], sections: [] }] }),
     });
-    expect((await api.listSourceOverview('c')).ok).toBe(false);
+    expect((await api.listSourceOverview()).ok).toBe(false);
   });
 
-  it('requests processing evidence for one source and preserves a container-wide read', async () => {
+  it('requests processing evidence for one source and preserves a read of every source', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
     const api = createScfdClient({ fetch });
-    expect((await api.listPostProcessing?.('p', 'c', new AbortController().signal, 's'))?.ok).toBe(true);
-    expect((await api.listPostProcessing?.('p', 'c'))?.ok).toBe(true);
+    expect((await api.listPostProcessing?.('p', new AbortController().signal, 's'))?.ok).toBe(true);
+    expect((await api.listPostProcessing?.('p'))?.ok).toBe(true);
     const requests = fetch.mock.calls.map(([url]) => new URL(String(url), 'https://console.example/source/post'));
     expect(requests.map((url) => url.pathname)).toEqual(['/api/posts/p/processing', '/api/posts/p/processing']);
     expect(requests.map((url) => Object.fromEntries(url.searchParams))).toEqual([
-      { containerId: 'c', sourceId: 's', limit: '50' },
-      { containerId: 'c', limit: '50' },
+      { sourceId: 's', limit: '50' },
+      { limit: '50' },
     ]);
   });
 

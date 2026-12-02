@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import { dateTimeOf } from '../src/admin/scfdConsole/SourceWords';
 import type { SourceOverviewModel, SourcePostModel, SourcePostPage } from '../src/contracts';
@@ -51,7 +51,6 @@ const page = (items: SourcePostModel[]): SourcePostPage => ({
 beforeEach(() => {
   session = {
     client: shallowRef({}),
-    containerId: ref('container-1'),
     querySourcePosts: vi.fn().mockResolvedValue(ResultExtensions.ok(page([post('one')]))),
     reportReadFailure: vi.fn(),
     navigation: shallowRef({ href: () => '/post', go: vi.fn() }),

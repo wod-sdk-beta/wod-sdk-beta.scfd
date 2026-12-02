@@ -76,7 +76,6 @@ const query = () => vi.mocked(session.querySourcePosts);
 beforeEach(() => {
   session = {
     client: shallowRef({}),
-    containerId: ref('container-1'),
     querySourcePosts: vi.fn().mockResolvedValue(ok(page([post('one')]))),
     reportReadFailure: vi.fn(),
     navigation: shallowRef({ href: () => '/post', go: vi.fn() }),
@@ -115,7 +114,7 @@ function mountPages(current = shallowRef(source())) {
 const idsOf = (result: ReturnType<typeof useSourcePostPages>) => result.loader.items.value.map((item) => item.postId);
 
 describe('remembered post browsing', () => {
-  it('isolates source-gallery browsing when a different connection opens the same container', () => {
+  it('isolates source-gallery browsing when a different connection opens the same pool', () => {
     const saved = useSourcesView(session);
     saved.value.search = 'private query';
     saved.value.scrollTop = 250;
@@ -169,20 +168,13 @@ describe('remembered post browsing', () => {
     expect(query().mock.calls.at(-1)?.[1].cursor).toBeUndefined();
   });
 
-  it('isolates remembered results by source, container and connection', async () => {
+  it('isolates remembered results by source and connection', async () => {
     const first = mountPages();
     await flushPromises();
     first.result.setFilter('type', ['event']);
     await flushPromises();
     first.wrapper.unmount();
 
-    session.containerId.value = 'container-2';
-    const otherContainer = mountPages();
-    await flushPromises();
-    expect(otherContainer.result.filters.value).toEqual({});
-    otherContainer.wrapper.unmount();
-
-    session.containerId.value = 'container-1';
     const otherSource = mountPages(shallowRef(source('source-2')));
     await flushPromises();
     expect(otherSource.result.filters.value).toEqual({});

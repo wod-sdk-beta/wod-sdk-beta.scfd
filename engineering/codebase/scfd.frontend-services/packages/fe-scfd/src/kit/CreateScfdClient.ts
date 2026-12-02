@@ -1,9 +1,7 @@
 import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
 import {
-  ContainerKind,
   type CatalogSourceModel,
-  type ContainerModel,
   type SourceModel,
   type PipelineModel,
   type PipelineUpdate,
@@ -140,10 +138,6 @@ export interface ScfdClient extends RegistryClient {
   getSourceCapabilities(id: string, signal?: AbortSignal): Promise<Result<SourceCapabilitiesModel, ApiFailure>>;
   listTenants(signal?: AbortSignal): Promise<Result<readonly TenantModel[], ApiFailure>>;
   registerTenant(body: { slug: string; name: string }, signal?: AbortSignal): Promise<Result<TenantModel, ApiFailure>>;
-  createContainer(
-    body: { kind: ContainerKind; tenantId?: string; externalRef?: string },
-    signal?: AbortSignal,
-  ): Promise<Result<ContainerModel, ApiFailure>>;
   registerSource(
     body: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
@@ -171,13 +165,12 @@ export interface ScfdClient extends RegistryClient {
    * activity. Absent on a client that predates the read.
    */
   getSourceSummary?(sourceId: string, signal?: AbortSignal): Promise<Result<SourceSummaryModel, ApiFailure>>;
-  listHosts(containerId: string, signal?: AbortSignal): Promise<Result<readonly HostHealthModel[], ApiFailure>>;
-  listPosts(containerId: string, signal?: AbortSignal): Promise<Result<readonly PostModel[], ApiFailure>>;
+  listHosts(signal?: AbortSignal): Promise<Result<readonly HostHealthModel[], ApiFailure>>;
+  listPosts(signal?: AbortSignal): Promise<Result<readonly PostModel[], ApiFailure>>;
   listSubscriptions(signal?: AbortSignal): Promise<Result<readonly SubscriptionModel[], ApiFailure>>;
   subscribe(
     body: {
       tenantId: string;
-      containerId: string;
       pipelineId: string;
       schema?: string;
       filterKey?: string;
@@ -186,13 +179,10 @@ export interface ScfdClient extends RegistryClient {
     signal?: AbortSignal,
   ): Promise<Result<SubscriptionModel, ApiFailure>>;
   pull(id: string, cursor?: string, signal?: AbortSignal): Promise<Result<CursorPage<DeliveryEvent>, ApiFailure>>;
-  /** Reads every source of a container with its sections, last collection, 14-day trend and health. */
-  listSourceOverview(
-    containerId: string,
-    signal?: AbortSignal,
-  ): Promise<Result<readonly SourceOverviewModel[], ApiFailure>>;
-  /** Reads the groups a container's sources are filed under. */
-  listSourceGroups(containerId: string, signal?: AbortSignal): Promise<Result<readonly SourceGroupModel[], ApiFailure>>;
+  /** Reads every source of the pool with its sections, last collection, 14-day trend and health. */
+  listSourceOverview(signal?: AbortSignal): Promise<Result<readonly SourceOverviewModel[], ApiFailure>>;
+  /** Reads the groups the pool's sources are filed under. */
+  listSourceGroups(signal?: AbortSignal): Promise<Result<readonly SourceGroupModel[], ApiFailure>>;
   /** Declares a group, idempotent by name. */
   createSourceGroup(body: SourceGroupDraft, signal?: AbortSignal): Promise<Result<SourceGroupModel, ApiFailure>>;
   /** Reads every source the image registers with whether this instance turned it on; operators only. */
@@ -223,17 +213,11 @@ export interface ScfdClient extends RegistryClient {
     query: SourcePostQuery,
     signal?: AbortSignal,
   ): Promise<Result<SourcePostPage, ApiFailure>>;
-  /** Reads one post with its links, inside the container that holds it. */
-  getPost(postId: string, containerId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
+  /** Reads one post with its links. */
+  getPost(postId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
   /**
-   * Reads a post's revisions, newest first; empty for a post older than revision tracking. Naming the post's container
-   * reads that one container; without it the service searches every container the caller may read.
-   */
-  listPostRevisions(
-    postId: string,
-    signal?: AbortSignal,
-    containerId?: string,
-  ): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
+   * Reads a post's revisions, newest first; empty for a post older than revision tracking. */
+  listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
   /** Reads one page of a source's processed posts under the general query: search, filters, sort and facets. */
   querySourceProcessed?(
     sourceId: string,
@@ -246,10 +230,9 @@ export interface ScfdClient extends RegistryClient {
     postId: string,
     signal?: AbortSignal,
   ): Promise<Result<SourceProcessedPostDetailsModel, ApiFailure>>;
-  /** Reads saved processing results within the post's container, optionally for one source. */
+  /** Reads saved processing results of a post, optionally for one source. */
   listPostProcessing?(
     postId: string,
-    containerId: string,
     signal?: AbortSignal,
     sourceId?: string,
   ): Promise<Result<readonly PostProcessingModel[], ApiFailure>>;
@@ -614,8 +597,6 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       api.get(RegistrationRouteConstants.tenants, { ...signalOf(signal), decode: list<TenantModel> }),
     registerTenant: (body, signal) =>
       api.post(RegistrationRouteConstants.tenants, { body, ...signalOf(signal), decode: object<TenantModel> }),
-    createContainer: (body, signal) =>
-      api.post(RegistrationRouteConstants.containers, { body, ...signalOf(signal), decode: object<ContainerModel> }),
     registerSource: (body, signal) =>
       api.post(RegistrationRouteConstants.sources, { body, ...signalOf(signal), decode: object<SourceModel> }),
     declarePipeline: (body, signal) =>
@@ -664,15 +645,13 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: sourceSummary,
       }),
-    listHosts: (containerId, signal) =>
+    listHosts: (signal) =>
       api.get(RegistrationRouteConstants.hosts, {
-        query: { containerId },
         ...signalOf(signal),
         decode: list<HostHealthModel>,
       }),
-    listPosts: (containerId, signal) =>
+    listPosts: (signal) =>
       api.get(RegistrationRouteConstants.posts, {
-        query: { containerId },
         ...signalOf(signal),
         decode: listWhere<PostModel>(hasPostShape),
       }),
@@ -703,15 +682,13 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
           return ResultExtensions.ok(value as unknown as CursorPage<DeliveryEvent>);
         },
       }),
-    listSourceOverview: (containerId, signal) =>
+    listSourceOverview: (signal) =>
       api.get(RegistrationRouteConstants.sourceOverview, {
-        query: { containerId },
         ...signalOf(signal),
         decode: sourceOverviews,
       }),
-    listSourceGroups: (containerId, signal) =>
+    listSourceGroups: (signal) =>
       api.get(RegistrationRouteConstants.sourceGroups, {
-        query: { containerId },
         ...signalOf(signal),
         decode: list<SourceGroupModel>,
       }),
@@ -753,15 +730,13 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: postPage,
       }),
-    getPost: (postId, containerId, signal) =>
+    getPost: (postId, signal) =>
       api.get(ScfdRoute.postsItem(postId), {
-        query: { containerId },
         ...signalOf(signal),
         decode: objectWhere<PostModel>(hasPostShape),
       }),
-    listPostRevisions: (postId, signal, containerId) =>
+    listPostRevisions: (postId, signal) =>
       api.get(ScfdRoute.postsRevisions(postId), {
-        ...(containerId ? { query: { containerId } } : {}),
         ...signalOf(signal),
         decode: list<PostRevisionModel>,
       }),
@@ -776,9 +751,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: processedDetails,
       }),
-    listPostProcessing: (postId, containerId, signal, sourceId) =>
+    listPostProcessing: (postId, signal, sourceId) =>
       api.get(ScfdRoute.postsProcessing(postId), {
-        query: { containerId, ...(sourceId ? { sourceId } : {}), limit: '50' },
+        query: { ...(sourceId ? { sourceId } : {}), limit: '50' },
         ...signalOf(signal),
         decode: list<PostProcessingModel>,
       }),

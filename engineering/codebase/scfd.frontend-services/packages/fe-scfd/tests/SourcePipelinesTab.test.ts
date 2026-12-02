@@ -28,7 +28,7 @@ function show() {
     canReadProcessed: shallowRef(true),
     canOperate: shallowRef(false),
     pending: shallowRef(false),
-    canWrite: () => false,
+    can: () => false,
     sectionLabel: () => '',
     sourceOf: () => ({ modelProcessing: 'auto' }),
     updateSource: vi.fn(),

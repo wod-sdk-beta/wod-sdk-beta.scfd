@@ -41,7 +41,7 @@ beforeEach(() => {
   session = {
     client: shallowRef({ pipelineStages: { save: saveStage } }),
     canOperate: ref(true),
-    canWrite: (scope: string) => scope === 'sources:manage' && hasSourceScope.value,
+    can: (scope: string) => scope === 'sources:manage' && hasSourceScope.value,
     pending: ref(false),
     groups: ref([]),
     capabilities: shallowRef({}),

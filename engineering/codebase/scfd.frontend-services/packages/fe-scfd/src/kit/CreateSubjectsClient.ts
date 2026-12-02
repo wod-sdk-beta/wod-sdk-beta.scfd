@@ -20,38 +20,28 @@ import type { RegistryClientOptions } from './CreateRegistryClient';
 const TrailingSlashes = /\/+$/;
 
 /**
- * Reads the subjects posts are about — `ISubjectsBroker` over `api/subjects` — inside one container: search, a subject
+ * Reads the subjects posts are about — `ISubjectsBroker` over `api/subjects` — over the pool: search, a subject
  * with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed. Every read
- * needs `posts:read`; another tenant's container, or a subject of another container, answers 404.
+ * needs `posts:read`.
  */
 export interface SubjectsClient {
   /** Finds subjects by name or alias, best first; newest first without `q`. */
-  search(
-    containerId: string,
-    query?: SubjectSearchQuery,
-    signal?: AbortSignal,
-  ): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
+  search(query?: SubjectSearchQuery, signal?: AbortSignal): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
   /** Reads a subject with its occurrences by year; a merged id reads as the subject it went into. */
-  get(containerId: string, subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
+  get(subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
   /** Reads one page of a subject's posts from every source, newest posted first. */
   posts(
-    containerId: string,
     subjectId: string,
     query?: SubjectPostsQuery,
     signal?: AbortSignal,
   ): Promise<Result<CursorPage<SubjectPostModel>, ApiFailure>>;
   /** Reads the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked. */
   calendar(
-    containerId: string,
     query: SubjectCalendarQuery,
     signal?: AbortSignal,
   ): Promise<Result<readonly SubjectCalendarEntryModel[], ApiFailure>>;
-  /** Reads one page of the container's subject change feed. */
-  events(
-    containerId: string,
-    query?: SubjectEventsQuery,
-    signal?: AbortSignal,
-  ): Promise<Result<CursorPage<SubjectEventModel>, ApiFailure>>;
+  /** Reads one page of the pool's subject change feed. */
+  events(query?: SubjectEventsQuery, signal?: AbortSignal): Promise<Result<CursorPage<SubjectEventModel>, ApiFailure>>;
 }
 
 /** Accepts a list whose items carry the string field `key`. @internal */
@@ -115,34 +105,32 @@ export function createSubjectsClient(options: RegistryClientOptions = {}): Subje
   const root = `/${SubjectRouteConstants.subjects}`;
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
-    search: (containerId, query = {}, signal) =>
+    search: (query = {}, signal) =>
       api.get(root, {
-        query: compact({ containerId, q: query.q?.trim(), type: query.type, domain: query.domain, limit: query.limit }),
+        query: compact({ q: query.q?.trim(), type: query.type, domain: query.domain, limit: query.limit }),
         ...signalOf(signal),
         decode: keyedList<SubjectSummaryModel>('id'),
       }),
-    get: (containerId, subjectId, signal) =>
+    get: (subjectId, signal) =>
       api.get(`${root}/${encodeURIComponent(subjectId)}`, {
-        query: { containerId },
         ...signalOf(signal),
         decode: timeline,
       }),
-    posts: (containerId, subjectId, query = {}, signal) =>
+    posts: (subjectId, query = {}, signal) =>
       api.get(`${root}/${encodeURIComponent(subjectId)}/${SubjectRouteConstants.posts}`, {
-        query: compact({ containerId, year: query.year, role: query.role, limit: query.limit, cursor: query.cursor }),
+        query: compact({ year: query.year, role: query.role, limit: query.limit, cursor: query.cursor }),
         ...signalOf(signal),
         decode: cursorPage<SubjectPostModel>('postId'),
       }),
-    calendar: (containerId, query, signal) =>
+    calendar: (query, signal) =>
       api.get(`${root}/${SubjectRouteConstants.calendar}`, {
-        query: compact({ containerId, from: query.from, to: query.to, domain: query.domain, type: query.type }),
+        query: compact({ from: query.from, to: query.to, domain: query.domain, type: query.type }),
         ...signalOf(signal),
         decode: keyedList<SubjectCalendarEntryModel>('subjectId'),
       }),
-    events: (containerId, query = {}, signal) =>
+    events: (query = {}, signal) =>
       api.get(`${root}/${SubjectRouteConstants.events}`, {
         query: compact({
-          containerId,
           cursor: query.cursor,
           limit: query.limit,
           type: query.type,

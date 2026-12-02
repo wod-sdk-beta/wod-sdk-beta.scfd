@@ -36,8 +36,8 @@ const afisha: CatalogSourceModel = {
   changedAtUtc: '2026-10-01T09:00:00Z',
   changedBy: 'existing',
   sources: [
-    { sourceId: 'source-1', containerId: 'container-1', name: 'Afisha.uz' },
-    { sourceId: 'source-2', containerId: 'container-1', name: 'Afisha Telegram' },
+    { sourceId: 'source-1', name: 'Afisha.uz' },
+    { sourceId: 'source-2', name: 'Afisha Telegram' },
   ],
 };
 const kultura: CatalogSourceModel = {
@@ -50,7 +50,7 @@ const kultura: CatalogSourceModel = {
   state: 'off',
   changedAtUtc: '2026-11-08T12:00:00Z',
   changedBy: 'operator-key',
-  sources: [{ sourceId: 'source-3', containerId: 'container-1', name: 'Kultura.uz' }],
+  sources: [{ sourceId: 'source-3', name: 'Kultura.uz' }],
 };
 const philharmonic: CatalogSourceModel = {
   key: 'ocharo.city-philharmonic',
@@ -105,7 +105,7 @@ interface Service {
   failSwitch?: { status: number; title: string };
 }
 
-/** Replies as a small stateful service: one open container, two catalog sources and a switchable catalog. */
+/** Replies as a small stateful service: one pool, two catalog sources and a switchable catalog. */
 function service(catalog: CatalogSourceModel[] = [afisha, kultura, philharmonic, birbir]): Service {
   const calls: Call[] = [];
   const state: Service = {
@@ -146,54 +146,52 @@ function service(catalog: CatalogSourceModel[] = [afisha, kultura, philharmonic,
           },
         });
       const data =
-        path === '/api/containers'
-          ? [{ id: 'container-1', kind: 'pool' }]
-          : path === '/api/sources'
+        path === '/api/sources'
+          ? [
+              {
+                id: 'source-1',
+                handle: 'www.afisha.uz',
+                family: 'site',
+                state: 'active',
+                permission: 'open',
+                catalogKey: 'ocharo.afisha',
+                turnedOn: true,
+              },
+              {
+                id: 'source-2',
+                handle: 'afisha_uz',
+                family: 'telegram',
+                state: 'active',
+                permission: 'open',
+                catalogKey: 'ocharo.afisha',
+                turnedOn: true,
+              },
+              {
+                id: 'source-3',
+                handle: 'kultura.uz',
+                name: 'Kultura.uz',
+                family: 'site',
+                state: 'active',
+                permission: 'open',
+                catalogKey: 'ocharo.kultura',
+                turnedOn: false,
+              },
+              {
+                id: 'source-4',
+                handle: 'by-hand.example',
+                family: 'site',
+                state: 'active',
+                permission: 'open',
+                turnedOn: true,
+              },
+            ]
+          : path === '/api/sources/overview'
             ? [
-                {
-                  id: 'source-1',
-                  handle: 'www.afisha.uz',
-                  family: 'site',
-                  state: 'active',
-                  permission: 'open',
-                  catalogKey: 'ocharo.afisha',
-                  turnedOn: true,
-                },
-                {
-                  id: 'source-2',
-                  handle: 'afisha_uz',
-                  family: 'telegram',
-                  state: 'active',
-                  permission: 'open',
-                  catalogKey: 'ocharo.afisha',
-                  turnedOn: true,
-                },
-                {
-                  id: 'source-3',
-                  handle: 'kultura.uz',
-                  name: 'Kultura.uz',
-                  family: 'site',
-                  state: 'active',
-                  permission: 'open',
-                  catalogKey: 'ocharo.kultura',
-                  turnedOn: false,
-                },
-                {
-                  id: 'source-4',
-                  handle: 'by-hand.example',
-                  family: 'site',
-                  state: 'active',
-                  permission: 'open',
-                  turnedOn: true,
-                },
+                overview('source-1', 'Afisha.uz', 'ocharo.afisha'),
+                overview('source-2', 'Afisha Telegram', 'ocharo.afisha'),
+                overview('source-4', 'By hand'),
               ]
-            : path === '/api/sources/overview'
-              ? [
-                  overview('source-1', 'Afisha.uz', 'ocharo.afisha'),
-                  overview('source-2', 'Afisha Telegram', 'ocharo.afisha'),
-                  overview('source-4', 'By hand'),
-                ]
-              : [];
+            : [];
       return Response.json({ data });
     }),
   };

@@ -41,7 +41,7 @@ function mountHeader({
   const session = {
     pending: ref(false),
     canOperate: ref(operator),
-    canWrite: () => true,
+    can: () => true,
     groupOf: () => group,
     overviews: ref(overviews),
     pipelines: ref(pipelines),

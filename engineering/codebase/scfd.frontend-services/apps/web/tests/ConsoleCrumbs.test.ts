@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, ref } from 'vue';
+import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
@@ -23,7 +23,6 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
     pipelineLabel: () => 'Pipeline',
     pageTitle: ref('A post'),
   }),
-  ContainerSwitch: defineComponent({ name: 'ContainerSwitch', setup: () => () => h('div') }),
 }));
 
 const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-scfd/admin')>('@wow-two-beta/fe-scfd/admin');

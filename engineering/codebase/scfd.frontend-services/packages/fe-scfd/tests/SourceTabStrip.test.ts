@@ -84,7 +84,7 @@ async function mountPanel(tab: SourceTab) {
     overviewState: ref('ready'),
     navigation: ref({ href: () => '/', go: vi.fn() }),
     canOperate: ref(true),
-    canWrite: () => true,
+    can: () => true,
     canReadProcessed: ref(true),
     client: ref({ pipelineStages: true }),
     overviewOf: () => source,

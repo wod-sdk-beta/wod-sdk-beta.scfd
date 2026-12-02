@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, EmptyState, StatCard, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { Card, StatCard, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import {
   type SourceHealthModel,
@@ -43,18 +43,7 @@ import { AttentionReasonKey } from './AttentionReasonKey';
  */
 defineOptions({ name: 'HomePanel' });
 const session = useScfdConsole();
-const {
-  containers,
-  runs,
-  overviews,
-  overviewState,
-  subscriptions,
-  subscriptionState,
-  pipelines,
-  navigation,
-  can,
-  pending,
-} = session;
+const { runs, overviews, overviewState, subscriptions, subscriptionState, pipelines, navigation } = session;
 
 /** How far a read has got, as the session reports its lists. @internal */
 
@@ -166,198 +155,172 @@ const subscribersLink = computed(() => {
 
 <template>
   <div class="space-y-6">
-    <Card v-if="!containers.length" :padding="Padding.Sm">
-      <EmptyState
-        title="Start with the shared pool"
-        description="The shared pool holds the sources and the posts your subscribers follow."
-      >
-        <template #actions>
-          <Button
-            v-if="can('tenants:manage') && can('containers:manage')"
-            :is-loading="pending"
-            @click="session.createPool"
-          >
-            Create shared pool
-          </Button>
-        </template>
-      </EmptyState>
+    <Card
+      v-if="overviewState === ReadState.Unavailable"
+      :padding="Padding.Lg"
+      class="flex flex-wrap items-center gap-3"
+      v-bind="{ role: 'status', 'data-home-failed': '' }"
+    >
+      <p class="text-sm">Could not load the source list.</p>
+      <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
     </Card>
-    <template v-else>
-      <Card
-        v-if="overviewState === ReadState.Unavailable"
-        :padding="Padding.Lg"
-        class="flex flex-wrap items-center gap-3"
-        v-bind="{ role: 'status', 'data-home-failed': '' }"
+    <div
+      v-else-if="overviewState === ReadState.Stale"
+      class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+      role="status"
+      v-bind="{ 'data-home-stale': '' }"
+    >
+      <p>Showing the last source list. The latest refresh failed.</p>
+      <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
+    </div>
+    <section aria-label="Health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        label="Collections running"
+        :value="runsKnown ? activeRuns : Unknown"
+        :helper="runsKnown ? `Across ${plural(pipelines.length, 'section')}` : pendingWords(runsState)"
+      />
+      <StatCard
+        label="Failed collections"
+        :value="runsKnown ? failedRuns : Unknown"
+        :helper="
+          runsKnown
+            ? 'Failed, interrupted or stopped early, recently; not page or item limits'
+            : pendingWords(runsState)
+        "
+      />
+      <StatCard
+        label="Sources needing attention"
+        :value="sourcesKnown ? attention.length : Unknown"
+        :helper="
+          sourcesKnown
+            ? `${collected.length} of ${plural(overviews.length, 'source')} collected`
+            : pendingWords(overviewState)
+        "
+      />
+      <StatCard
+        label="Active subscriptions"
+        :value="subscriptionsKnown ? activeSubscriptions.length : Unknown"
+        v-bind="subscribersLink"
       >
-        <p class="text-sm">Could not load the source list.</p>
-        <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
-      </Card>
-      <div
-        v-else-if="overviewState === ReadState.Stale"
-        class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-        role="status"
-        v-bind="{ 'data-home-stale': '' }"
-      >
-        <p>Showing the last source list. The latest refresh failed.</p>
-        <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
-      </div>
-      <section aria-label="Health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Collections running"
-          :value="runsKnown ? activeRuns : Unknown"
-          :helper="runsKnown ? `Across ${plural(pipelines.length, 'section')}` : pendingWords(runsState)"
-        />
-        <StatCard
-          label="Failed collections"
-          :value="runsKnown ? failedRuns : Unknown"
-          :helper="
-            runsKnown
-              ? 'Failed, interrupted or stopped early, recently; not page or item limits'
-              : pendingWords(runsState)
-          "
-        />
-        <StatCard
-          label="Sources needing attention"
-          :value="sourcesKnown ? attention.length : Unknown"
-          :helper="
-            sourcesKnown
-              ? `${collected.length} of ${plural(overviews.length, 'source')} collected`
-              : pendingWords(overviewState)
-          "
-        />
-        <StatCard
-          label="Active subscriptions"
-          :value="subscriptionsKnown ? activeSubscriptions.length : Unknown"
-          v-bind="subscribersLink"
-        >
-          <template #helper>
-            <template v-if="subscriptionState === ReadState.Loading">{{ pendingWords(subscriptionState) }}</template>
-            <template v-else-if="subscriptionState === ReadState.Ready">
-              Following {{ plural(followedSections, 'section') }}
-            </template>
-            <!-- The Retry sits above the tile's link, which covers the whole card. -->
-            <span
-              v-else
-              class="inline-flex flex-wrap items-center gap-x-2 gap-y-1"
-              v-bind="{ 'data-subscriptions-failed': subscriptionState }"
-            >
+        <template #helper>
+          <template v-if="subscriptionState === ReadState.Loading">{{ pendingWords(subscriptionState) }}</template>
+          <template v-else-if="subscriptionState === ReadState.Ready">
+            Following {{ plural(followedSections, 'section') }}
+          </template>
+          <!-- The Retry sits above the tile's link, which covers the whole card. -->
+          <span
+            v-else
+            class="inline-flex flex-wrap items-center gap-x-2 gap-y-1"
+            v-bind="{ 'data-subscriptions-failed': subscriptionState }"
+          >
+            {{
+              subscriptionState === ReadState.Stale
+                ? `Following ${plural(followedSections, 'section')} · the latest read failed`
+                : pendingWords(subscriptionState)
+            }}
+            <Button :variant="ButtonVariant.Outline" :size="Size.Sm" class="relative z-10" @click="retrySubscriptions">
+              Retry
+            </Button>
+          </span>
+        </template>
+      </StatCard>
+    </section>
+    <WorkerOffNotice />
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <Card :padding="Padding.Xl">
+        <h2 class="mb-4 text-lg font-semibold">Latest collections</h2>
+        <p v-if="runsState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+          Loading collections…
+        </p>
+        <template v-else>
+          <div
+            v-if="runsState === ReadState.Unavailable"
+            class="flex flex-wrap items-center gap-3 text-sm"
+            role="status"
+            v-bind="{ 'data-runs-failed': '' }"
+          >
+            <p>
               {{
-                subscriptionState === ReadState.Stale
-                  ? `Following ${plural(followedSections, 'section')} · the latest read failed`
-                  : pendingWords(subscriptionState)
+                latestRuns.length ? 'Could not load every section’s collections.' : 'Could not load the collections.'
               }}
-              <Button
-                :variant="ButtonVariant.Outline"
-                :size="Size.Sm"
-                class="relative z-10"
-                @click="retrySubscriptions"
-              >
-                Retry
-              </Button>
-            </span>
-          </template>
-        </StatCard>
-      </section>
-      <WorkerOffNotice />
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card :padding="Padding.Xl">
-          <h2 class="mb-4 text-lg font-semibold">Latest collections</h2>
-          <p v-if="runsState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-            Loading collections…
-          </p>
-          <template v-else>
-            <div
-              v-if="runsState === ReadState.Unavailable"
-              class="flex flex-wrap items-center gap-3 text-sm"
-              role="status"
-              v-bind="{ 'data-runs-failed': '' }"
-            >
-              <p>
-                {{
-                  latestRuns.length ? 'Could not load every section’s collections.' : 'Could not load the collections.'
-                }}
-              </p>
-              <Button
-                v-if="overviewState !== ReadState.Unavailable"
-                :variant="ButtonVariant.Outline"
-                :size="Size.Sm"
-                @click="retry"
-              >
-                Retry
-              </Button>
-            </div>
-            <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest collections">
-              <li
-                v-for="run in latestRuns"
-                :key="run.id"
-                class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
-                v-bind="{ 'data-run': run.id }"
-              >
-                <InertPill :variant="RunTones[run.status]">{{ statusWords(run.status) }}</InertPill>
-                <ConsoleLink
-                  v-if="session.pipelineOf(run.pipelineId)"
-                  :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.sourceId, run: run.id }"
-                  class="relative min-w-0 text-sm font-medium text-primary hover:underline"
-                  :class="CoarseHitArea.After"
-                >
-                  <span class="block truncate">
-                    {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
-                    {{ session.sectionLabel(run.pipelineId) }}
-                  </span>
-                </ConsoleLink>
-                <span class="text-xs text-muted-foreground">{{ whenOf(run.finishedAtUtc ?? run.queuedAtUtc) }}</span>
-                <span class="basis-full text-sm text-muted-foreground">
-                  {{ run.status === RunStatus.Queued ? 'waiting to start' : runCounts(run, true) }}
-                </span>
-              </li>
-            </ul>
-            <p v-else-if="runsState !== ReadState.Unavailable" class="text-sm text-muted-foreground">
-              No collections yet.
             </p>
-          </template>
-        </Card>
-        <Card :padding="Padding.Xl" class="self-start">
-          <h2 class="mb-4 text-lg font-semibold">Needs attention</h2>
-          <p v-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-            Loading sources…
-          </p>
-          <p v-else-if="overviewState === ReadState.Unavailable" class="text-sm text-muted-foreground" role="status">
-            Could not load the sources.
-          </p>
-          <ul v-else-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
-            <li
-              v-for="source in attention"
-              :key="source.sourceId"
-              class="flex min-w-0 flex-col gap-1.5 py-3"
-              v-bind="{ 'data-attention-source': source.sourceId }"
+            <Button
+              v-if="overviewState !== ReadState.Unavailable"
+              :variant="ButtonVariant.Outline"
+              :size="Size.Sm"
+              @click="retry"
             >
+              Retry
+            </Button>
+          </div>
+          <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest collections">
+            <li
+              v-for="run in latestRuns"
+              :key="run.id"
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
+              v-bind="{ 'data-run': run.id }"
+            >
+              <InertPill :variant="RunTones[run.status]">{{ statusWords(run.status) }}</InertPill>
               <ConsoleLink
-                :to="{ kind: PlaceKind.Source, id: source.sourceId }"
-                class="min-w-0 truncate text-sm font-medium hover:underline"
+                v-if="session.pipelineOf(run.pipelineId)"
+                :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.sourceId, run: run.id }"
+                class="relative min-w-0 text-sm font-medium text-primary hover:underline"
+                :class="CoarseHitArea.After"
               >
-                {{ source.name }}
+                <span class="block truncate">
+                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
+                  {{ session.sectionLabel(run.pipelineId) }}
+                </span>
               </ConsoleLink>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <LastPostFollowUpCapturePill
-                  :collection="source.lastPostFollowUpCapture"
-                  :source-id="source.sourceId"
-                />
-                <InertPill
-                  v-for="reason in reasonsOf(source)"
-                  :key="reason.key"
-                  :variant="reason.tone"
-                  v-bind="{ 'data-attention-reason': reason.key }"
-                >
-                  {{ reason.text }}
-                </InertPill>
-              </div>
+              <span class="text-xs text-muted-foreground">{{ whenOf(run.finishedAtUtc ?? run.queuedAtUtc) }}</span>
+              <span class="basis-full text-sm text-muted-foreground">
+                {{ run.status === RunStatus.Queued ? 'waiting to start' : runCounts(run, true) }}
+              </span>
             </li>
           </ul>
-          <p v-else class="text-sm text-muted-foreground">
-            {{ overviews.length ? 'Every source is fine.' : 'Sources appear here once they are registered.' }}
+          <p v-else-if="runsState !== ReadState.Unavailable" class="text-sm text-muted-foreground">
+            No collections yet.
           </p>
-        </Card>
-      </div>
-    </template>
+        </template>
+      </Card>
+      <Card :padding="Padding.Xl" class="self-start">
+        <h2 class="mb-4 text-lg font-semibold">Needs attention</h2>
+        <p v-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+          Loading sources…
+        </p>
+        <p v-else-if="overviewState === ReadState.Unavailable" class="text-sm text-muted-foreground" role="status">
+          Could not load the sources.
+        </p>
+        <ul v-else-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
+          <li
+            v-for="source in attention"
+            :key="source.sourceId"
+            class="flex min-w-0 flex-col gap-1.5 py-3"
+            v-bind="{ 'data-attention-source': source.sourceId }"
+          >
+            <ConsoleLink
+              :to="{ kind: PlaceKind.Source, id: source.sourceId }"
+              class="min-w-0 truncate text-sm font-medium hover:underline"
+            >
+              {{ source.name }}
+            </ConsoleLink>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <LastPostFollowUpCapturePill :collection="source.lastPostFollowUpCapture" :source-id="source.sourceId" />
+              <InertPill
+                v-for="reason in reasonsOf(source)"
+                :key="reason.key"
+                :variant="reason.tone"
+                v-bind="{ 'data-attention-reason': reason.key }"
+              >
+                {{ reason.text }}
+              </InertPill>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="text-sm text-muted-foreground">
+          {{ overviews.length ? 'Every source is fine.' : 'Sources appear here once they are registered.' }}
+        </p>
+      </Card>
+    </div>
   </div>
 </template>

@@ -43,11 +43,9 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ changed: [run?: RunModel] }>();
 const session = useScfdConsole();
-/** Stage settings follow the server's rule: `pipelines:manage` over a container the session may change. */
-const canEdit = computed(() => props.stage.available && session.canWrite('pipelines:manage'));
-const canRun = computed(
-  () => props.stage.available && !props.stage.readinessError && session.canWrite('pipelines:run'),
-);
+/** Stage settings follow the server's rule: `pipelines:manage`. */
+const canEdit = computed(() => props.stage.available && session.can('pipelines:manage'));
+const canRun = computed(() => props.stage.available && !props.stage.readinessError && session.can('pipelines:run'));
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);

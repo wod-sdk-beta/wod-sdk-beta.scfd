@@ -5,11 +5,8 @@ import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClie
 /** Opens the demo and returns its client, Afisha.uz's source id and that source's pipelines. */
 async function afisha() {
   const api = createDemoScfdClient();
-  const containers = await api.listContainers();
-  if (!containers.ok) throw new Error('Demo container missing');
-  const container = containers.value[0]!.id;
-  const overview = await api.listSourceOverview(container);
-  const pipelines = await api.listPipelines(container);
+  const overview = await api.listSourceOverview();
+  const pipelines = await api.listPipelines();
   if (!overview.ok || !pipelines.ok) throw new Error('Demo sources missing');
   const sourceId = overview.value.find((source) => source.name === 'Afisha.uz')!.sourceId;
   return { api, sourceId, pipelines: pipelines.value.filter((pipeline) => pipeline.sourceId === sourceId) };

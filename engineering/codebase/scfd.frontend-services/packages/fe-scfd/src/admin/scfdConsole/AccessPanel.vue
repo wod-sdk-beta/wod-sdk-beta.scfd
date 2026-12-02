@@ -1,7 +1,5 @@
 <script lang="ts">
-import { ContainerKind } from '../../contracts';
-import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
-import { ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Padding } from '@wow-two-beta/fe/foundation/styles';
 /** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
 export const PermissionWords: readonly { readonly scope: string; readonly words: string }[] = [
   { scope: 'pipelines:read', words: 'See sources, their sections and collections' },
@@ -12,38 +10,23 @@ export const PermissionWords: readonly { readonly scope: string; readonly words:
   { scope: 'subscriptions:manage', words: 'Subscribe a subscriber to a section' },
   { scope: 'events:read', words: 'Pull what a subscription delivers' },
   { scope: 'tenants:manage', words: 'Register subscribers' },
-  { scope: 'containers:manage', words: 'Create workspaces' },
 ];
 </script>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
+import { Card } from '@wow-two-beta/fe/presentation/display';
 import { useScfdConsole } from './ScfdConsole';
 
-/**
- * Who may do what: this session's permissions in words, and the workspaces it sees — the shared pool every subscriber
- * can follow, or a subscriber's private one.
- */
+/** Who may do what: this session's permissions in words. */
 defineOptions({ name: 'AccessPanel' });
-const { containers, containerId, tenants, pending, can, isOperator, createPool } = useScfdConsole();
+const { can, isOperator } = useScfdConsole();
 const allowed = computed(() => PermissionWords.filter((item) => can(item.scope)));
 const denied = computed(() => PermissionWords.filter((item) => !can(item.scope)));
-
-const hasPool = computed(() => containers.value.some((item) => item.kind === ContainerKind.Pool));
-const canCreatePool = computed(() => can('tenants:manage') && can('containers:manage') && !hasPool.value);
-
-function workspaceName(item: (typeof containers.value)[number]) {
-  if (item.kind === ContainerKind.Pool) return item.externalRef ?? 'Shared pool';
-  return (
-    item.externalRef ?? `Private · ${tenants.value.find((tenant) => tenant.id === item.tenantId)?.name ?? 'subscriber'}`
-  );
-}
 </script>
 
 <template>
-  <div class="grid gap-6 xl:grid-cols-2">
+  <div class="grid gap-6">
     <Card :padding="Padding.Xl" class="self-start" v-bind="{ 'aria-label': 'This session' }">
       <h2 class="text-lg font-semibold">This session</h2>
       <p class="mt-1 text-sm text-muted-foreground">
@@ -51,8 +34,8 @@ function workspaceName(item: (typeof containers.value)[number]) {
           isOperator === undefined
             ? 'The server checks every action against what this connection may do.'
             : isOperator
-              ? 'You operate SCFD: every workspace is yours to change.'
-              : 'You belong to a subscriber: you change only its private workspace.'
+              ? 'You operate SCFD: the shared pool is yours to change.'
+              : 'You belong to a subscriber: you read the shared pool and change only what your permissions allow.'
         }}
       </p>
       <h3 class="mt-5 text-sm font-semibold">You can</h3>
@@ -88,37 +71,6 @@ function workspaceName(item: (typeof containers.value)[number]) {
           </li>
         </ul>
       </template>
-    </Card>
-
-    <Card :padding="Padding.Xl" class="self-start" v-bind="{ 'aria-label': 'Workspaces' }">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Workspaces</h2>
-        <Button
-          v-if="canCreatePool"
-          :size="Size.Sm"
-          :variant="ButtonVariant.Outline"
-          :is-loading="pending"
-          @click="createPool"
-        >
-          Create shared pool
-        </Button>
-      </div>
-      <p class="mt-1 text-sm text-muted-foreground">
-        A workspace holds sources and their posts: the shared pool every subscriber can follow, or one subscriber's
-        private workspace.
-      </p>
-      <ul v-if="containers.length" class="mt-4 divide-y divide-border" aria-label="Workspace list">
-        <li v-for="item in containers" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium">{{ workspaceName(item) }}</p>
-            <p class="mt-1 text-xs text-muted-foreground">
-              {{ item.kind === ContainerKind.Pool ? 'Shared pool' : 'Private' }}
-            </p>
-          </div>
-          <InertPill v-if="item.id === containerId">open</InertPill>
-        </li>
-      </ul>
-      <p v-else class="mt-4 text-sm text-muted-foreground">No workspaces yet.</p>
     </Card>
   </div>
 </template>

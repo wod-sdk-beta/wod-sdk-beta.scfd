@@ -21,7 +21,6 @@ const pipeline = { id: 'fashion', sourceId: 'afisha' } as PipelineModel;
 function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> = {}): RunModel {
   return {
     id,
-    containerId: 'pool',
     pipelineId: 'fashion',
     kind: 'postPreviewCapture',
     status,
@@ -84,7 +83,6 @@ async function mountHome(setup: Setup = {}) {
   const go = vi.fn();
   const overviewState = ref<ReadState>(setup.overviewState ?? 'ready');
   session = {
-    containers: shallowRef([{ id: 'pool' }]),
     runs: computed(() => setup.runs ?? []),
     overviews: shallowRef(setup.overviews ?? []),
     overviewState,

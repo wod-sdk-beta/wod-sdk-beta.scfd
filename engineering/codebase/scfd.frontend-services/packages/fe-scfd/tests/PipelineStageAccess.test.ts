@@ -23,8 +23,8 @@ const stages: PipelineStageModel[] = [
   },
 ];
 
-/** A small service holding one container of the given kind, with the stage routes the console calls. */
-function service(containerKind: 'pool' | 'private', rows: readonly PipelineStageModel[] = stages) {
+/** A small service holding the pool, with the stage routes the console calls. */
+function service(rows: readonly PipelineStageModel[] = stages) {
   const puts: string[] = [];
   const bodies: { stage: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -39,7 +39,6 @@ function service(containerKind: 'pool' | 'private', rows: readonly PipelineStage
       }
       return reply(rows);
     }
-    if (url.pathname === '/api/containers') return reply([{ id: 'container-1', kind: containerKind }]);
     if (url.pathname === '/api/sources')
       return reply([
         { id: 'source-1', handle: 'rentals.example', family: 'site', state: 'active', permission: 'open' },
@@ -60,19 +59,18 @@ function service(containerKind: 'pool' | 'private', rows: readonly PipelineStage
   return { fetch, puts, bodies };
 }
 
-/** A session the way the server sees its caller: an operator or a tenant, over a pool or a private container. */
+/** A session the way the server sees its caller: an operator or a tenant. */
 interface Caller {
   readonly isOperator: boolean;
-  readonly container: 'pool' | 'private';
   readonly permissions: readonly string[];
 }
 
 async function mountStage(
-  { isOperator, container, permissions }: Caller,
+  { isOperator, permissions }: Caller,
   rows: readonly PipelineStageModel[] = stages,
   kind: 'postPreviewCapture' | 'postFollowUpCapture' | 'postContentProcessing' = 'postContentProcessing',
 ) {
-  const { fetch, puts, bodies } = service(container, rows);
+  const { fetch, puts, bodies } = service(rows);
   const Console = defineComponent({
     setup: () => () =>
       h(
@@ -97,11 +95,8 @@ const manage = 'pipelines:manage';
 
 describe('stage editor access', () => {
   it.each([
-    ['an operator with pipelines:manage', { isOperator: true, container: 'pool', permissions: [read, manage] }],
-    [
-      'a tenant with pipelines:manage in its private container',
-      { isOperator: false, container: 'private', permissions: [read, manage] },
-    ],
+    ['an operator with pipelines:manage', { isOperator: true, permissions: [read, manage] }],
+    ['a tenant with pipelines:manage', { isOperator: false, permissions: [read, manage] }],
   ] as const)('enables the editor for %s, and saving goes to the stage route', async (_who, caller) => {
     const { wrapper, puts } = await mountStage(caller);
 
@@ -116,16 +111,9 @@ describe('stage editor access', () => {
   it.each([
     [
       'an operator without pipelines:manage, even holding sources:manage',
-      { isOperator: true, container: 'pool', permissions: [read, 'sources:manage'] },
+      { isOperator: true, permissions: [read, 'sources:manage'] },
     ],
-    [
-      'a tenant without pipelines:manage in its private container',
-      { isOperator: false, container: 'private', permissions: [read] },
-    ],
-    [
-      'a tenant with pipelines:manage over the shared pool',
-      { isOperator: false, container: 'pool', permissions: [read, manage] },
-    ],
+    ['a tenant without pipelines:manage', { isOperator: false, permissions: [read] }],
   ] as const)('disables the editor for %s, as the server refuses it', async (_who, caller) => {
     const { wrapper, puts } = await mountStage(caller);
 
@@ -163,8 +151,8 @@ describe('stage requests settings', () => {
     },
     runs: [],
   };
-  const operator = { isOperator: true, container: 'pool', permissions: [read, manage] } as const;
-  const tenant = { isOperator: false, container: 'private', permissions: [read, manage] } as const;
+  const operator = { isOperator: true, permissions: [read, manage] } as const;
+  const tenant = { isOperator: false, permissions: [read, manage] } as const;
 
   async function openSettings(
     wrapper: ReturnType<typeof mount>,

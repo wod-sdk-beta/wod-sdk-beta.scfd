@@ -118,7 +118,7 @@ const groups = computed<AttemptGroup[]>(() => {
 });
 
 watch(
-  [() => props.runId, () => props.sourceId, () => props.pipelineId, session.containerId],
+  [() => props.runId, () => props.sourceId, () => props.pipelineId, () => session.client.value],
   () => {
     offset.value = 0;
     selected.value = '';

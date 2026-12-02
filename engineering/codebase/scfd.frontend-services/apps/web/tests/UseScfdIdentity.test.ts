@@ -80,7 +80,7 @@ describe('SCFD Identity transport', () => {
     const identity = start();
     await flushPromises();
     fetch.mockImplementationOnce(async () => new Response(null, { status: 401 }));
-    await identity().client.value!.listContainers();
+    await identity().client.value!.listSources();
     expect(identity().client.value).toBeUndefined();
     expect(identity().signedIn.value).toBe(false);
     expect(identity().permissions.value).toEqual([]);
@@ -121,7 +121,7 @@ describe('SCFD Identity transport', () => {
         finish = resolve;
       });
     });
-    const oldRequest = oldClient.listContainers();
+    const oldRequest = oldClient.listSources();
     await flushPromises();
     const normal = runtime();
     fetch.mockImplementation(async (input, init) => {

@@ -2,13 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRegistryClient } from '../src/kit';
 
 const serviceUrl = 'https://scfd.example.test';
-const container = {
-  id: 'c-1',
-  kind: 'pool',
-  embeddingsEnabled: false,
-  state: 'active',
-  createdAtUtc: '2026-10-27T00:00:00Z',
-};
 
 function clientAnswering(response: () => Response, apiKey?: string) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => response());
@@ -21,38 +14,36 @@ function requestOf(fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>) {
 }
 
 describe('registry client', () => {
-  it('reads containers from the envelope and sends the key', async () => {
-    const { fetch, client } = clientAnswering(() => Response.json({ data: [container] }), 'hv_key');
+  it('reads the pool from the envelope and sends the key', async () => {
+    const { fetch, client } = clientAnswering(() => Response.json({ data: [{ id: 's-1' }] }), 'hv_key');
 
-    const result = await client.listContainers();
+    const result = await client.listSources();
 
-    expect(result.ok && result.value).toEqual([container]);
+    expect(result.ok && result.value).toEqual([{ id: 's-1' }]);
     const request = requestOf(fetch);
-    expect(request.url).toBe(`${serviceUrl}/api/containers`);
+    expect(request.url).toBe(`${serviceUrl}/api/sources`);
     expect(request.headers.get('X-Api-Key')).toBe('hv_key');
   });
 
-  it('filters sources and pipelines by container', async () => {
+  it('reads pipelines from the pool without a filter', async () => {
     const { fetch, client } = clientAnswering(() => Response.json({ data: [] }));
 
-    await client.listPipelines('c-1');
+    await client.listPipelines();
 
-    expect(requestOf(fetch).url).toBe(`${serviceUrl}/api/pipelines?containerId=c-1`);
+    expect(requestOf(fetch).url).toBe(`${serviceUrl}/api/pipelines`);
   });
 
   it('rejects a list whose items carry no id', async () => {
     const { client } = clientAnswering(() => Response.json({ data: [{ kind: 'pool' }] }));
 
-    const result = await client.listSources('c-1');
+    const result = await client.listSources();
 
     expect(result.ok).toBe(false);
   });
 
   it('passes pipelines with their scope and schedules and fails one without them', async () => {
     const pipeline = { id: 'pl', scope: { parameters: {} }, schedules: [] };
-    expect((await clientAnswering(() => Response.json({ data: [pipeline] })).client.listPipelines('c-1')).ok).toBe(
-      true,
-    );
+    expect((await clientAnswering(() => Response.json({ data: [pipeline] })).client.listPipelines()).ok).toBe(true);
     for (const bad of [
       { ...pipeline, scope: undefined },
       { ...pipeline, scope: [] },
@@ -60,14 +51,13 @@ describe('registry client', () => {
       { ...pipeline, schedules: 'none' },
       { ...pipeline, id: undefined },
     ]) {
-      const result = await clientAnswering(() => Response.json({ data: [bad] })).client.listPipelines('c-1');
+      const result = await clientAnswering(() => Response.json({ data: [bad] })).client.listPipelines();
       expect(!result.ok && result.failure.code).toBe('protocol');
     }
   });
 
-  it('keeps sources and containers to their id check', async () => {
+  it('keeps sources to their id check', async () => {
     const { client } = clientAnswering(() => Response.json({ data: [{ id: 's-1' }] }));
-    expect((await client.listSources('c-1')).ok).toBe(true);
-    expect((await client.listContainers()).ok).toBe(true);
+    expect((await client.listSources()).ok).toBe(true);
   });
 });

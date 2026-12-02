@@ -32,8 +32,8 @@ describe('admin export', () => {
 
 describe('compact group names on the Sources page', () => {
   const groups: SourceGroupModel[] = [
-    { id: 'afisha', containerId: 'c', name: 'Afisha Media Group', shortName: 'Afisha' },
-    { id: 'teplo', containerId: 'c', name: 'Teplo Home Bakery', shortName: null },
+    { id: 'afisha', name: 'Afisha Media Group', shortName: 'Afisha' },
+    { id: 'teplo', name: 'Teplo Home Bakery', shortName: null },
   ];
   const [afisha, teplo] = galleryGroupsOf(groups, []);
 

@@ -117,7 +117,7 @@ import { KnobTrackTone } from './KnobTrackTone';
 defineOptions({ name: 'SourceHeader' });
 const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useScfdConsole();
-const { pending, canOperate, canWrite } = session;
+const { pending, canOperate, can } = session;
 const now = ref(new Date());
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
@@ -163,7 +163,7 @@ const stateLabel = computed(() =>
   sourceStateLabel({ ...props.source, ...(sourceState.value ? { sourceState: sourceState.value } : {}) }),
 );
 const readingActive = computed(() => sourceState.value !== SourceState.Paused);
-const canSetReading = computed(() => canOperate.value && canWrite('sources:manage'));
+const canSetReading = computed(() => canOperate.value && can('sources:manage'));
 const readingReason = computed(() => sourcePauseReason(sourceState.value, props.source.sourceState !== undefined));
 const site = computed(() => {
   const url = webUrlOf(siteUrlOf(props.source.family, props.source.handle));
@@ -296,10 +296,7 @@ const fixedPublisher = computed(
 );
 const canCollect = computed(
   () =>
-    canOperate.value &&
-    canWrite('pipelines:run') &&
-    props.source.family !== SourceFamily.Instagram &&
-    !fixedPublisher.value,
+    canOperate.value && can('pipelines:run') && props.source.family !== SourceFamily.Instagram && !fixedPublisher.value,
 );
 const collectReason = computed(() => {
   if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';

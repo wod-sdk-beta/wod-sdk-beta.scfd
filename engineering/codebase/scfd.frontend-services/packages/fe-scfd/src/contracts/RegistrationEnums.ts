@@ -16,24 +16,6 @@ export const ApiKeyState = {
 } as const;
 
 export type ApiKeyState = (typeof ApiKeyState)[keyof typeof ApiKeyState];
-/** Defines the container kind. */
-export const ContainerKind = {
-  /** Refers to the pool kind. */
-  Pool: 'pool',
-  /** Refers to the private kind. */
-  Private: 'private',
-} as const;
-
-export type ContainerKind = (typeof ContainerKind)[keyof typeof ContainerKind];
-/** Defines the container state. */
-export const ContainerState = {
-  /** Refers to the active state. */
-  Active: 'active',
-  /** Refers to the archived state. */
-  Archived: 'archived',
-} as const;
-
-export type ContainerState = (typeof ContainerState)[keyof typeof ContainerState];
 /** Defines the source family. */
 export const SourceFamily = {
   /** Refers to the page family. */

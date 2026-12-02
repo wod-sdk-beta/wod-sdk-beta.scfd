@@ -26,7 +26,7 @@ const session = useScfdConsole();
 const headingId = useId();
 const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
 
-const canManage = computed(() => session.canOperate.value && session.canWrite('pipelines:manage'));
+const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const canCapture = computed(() => session.canCapture(props.source.sourceId));
 const pauseReason = computed(() =>
   sourcePauseReason(props.source.sourceState ?? session.sourceOf(props.source.sourceId)?.state),

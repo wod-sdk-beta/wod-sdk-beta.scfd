@@ -27,7 +27,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   takes `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
 - The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
-  failed, was interrupted, or ended `partial` for a reason other than `page_limit` or `item_limit`; a run that stops
+  failed, was interrupted, or ended `partial` for a reason other than `pageLimit` or `itemLimit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
 - The Overview's activity grid (`SourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
   else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
@@ -62,7 +62,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - Every post card gallery (Posts, Processed) fills auto columns at `postGalleryMinColumnWidth` from
   `PostGalleryStyles.ts`, so the sidebar open or collapsed to its rail changes the count (four to five at 1440).
   Review tablet and phone column counts separately.
-- Over cover images, use the Ocharo Events glass badge treatment. `CollectionPill` with `tone="glass"` uses the
+- Over cover images, use the Ocharo Events glass badge treatment. `InertPill` in its glass variant uses the
   SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful
   accessible name for each icon-only pill.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep

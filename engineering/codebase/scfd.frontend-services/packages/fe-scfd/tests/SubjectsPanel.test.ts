@@ -24,7 +24,6 @@ const LinkStub = defineComponent({
 
 const subjectOf = (id: string, year: number): SubjectSummaryModel => ({
   id,
-  containerId: 'pool',
   subjectType: 'event',
   name: `Subject ${id}`,
   aliases: [],
@@ -54,7 +53,7 @@ const entry: SubjectCalendarEntryModel = {
 
 async function show(found: readonly SubjectSummaryModel[]) {
   session = {
-    containerId: ref('pool'),
+    client: ref(null),
     searchSubjects: vi.fn(async () => ResultExtensions.ok(found)),
     readSubjectCalendar: vi.fn(async () => ResultExtensions.ok([entry])),
   } as unknown as ScfdConsole;

@@ -16,7 +16,6 @@ afterEach(() => {
 
 const run: RunModel = {
   id: 'run-1',
-  containerId: 'container-1',
   pipelineId: 'pipeline-1',
   kind: 'postPreviewCapture',
   trigger: 'schedule',
@@ -56,7 +55,6 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
-    if (url.pathname === '/api/containers') return reply([{ id: 'container-1', kind: 'private' }]);
     if (url.pathname === '/api/sources')
       return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', state: 'active' }]);
     if (url.pathname === '/api/pipelines')

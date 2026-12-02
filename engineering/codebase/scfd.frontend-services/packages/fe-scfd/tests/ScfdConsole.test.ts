@@ -15,7 +15,6 @@ import SourcePostsTab from '../src/admin/scfdConsole/SourcePostsTab.vue';
 import SourcesGallery from '../src/admin/scfdConsole/SourcesGallery.vue';
 import AccessPanel from '../src/admin/scfdConsole/AccessPanel.vue';
 import AvailableSources from '../src/admin/scfdConsole/AvailableSources.vue';
-import ContainerSwitch from '../src/admin/scfdConsole/ContainerSwitch.vue';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import type { ScfdConsole, ScfdConsoleOptions } from '../src/admin';
 import type {
@@ -236,159 +235,155 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
         });
       if (path === '/api/runs' && method === 'POST') return Response.json({ data: { id: 'run-9', status: 'queued' } });
       const body =
-        path === '/api/containers'
-          ? [{ id: 'container-1', kind: 'pool' }]
-          : path === '/api/sources'
-            ? [
-                {
-                  id: 'source-1',
-                  handle: 'www.afisha.uz',
-                  family: 'site',
-                  state: 'active',
-                  coverage: 'filtered',
-                  permission: 'open',
-                },
-                {
-                  id: 'source-2',
-                  handle: 't.me',
-                  family: 'telegram',
-                  state: 'active',
-                  permission: restrictIdle ? 'restricted' : 'open',
-                },
-              ]
-            : path === '/api/sources/overview'
-              ? [collected, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
-              : path === '/api/sources/groups'
+        path === '/api/sources'
+          ? [
+              {
+                id: 'source-1',
+                handle: 'www.afisha.uz',
+                family: 'site',
+                state: 'active',
+                coverage: 'filtered',
+                permission: 'open',
+              },
+              {
+                id: 'source-2',
+                handle: 't.me',
+                family: 'telegram',
+                state: 'active',
+                permission: restrictIdle ? 'restricted' : 'open',
+              },
+            ]
+          : path === '/api/sources/overview'
+            ? [collected, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
+            : path === '/api/sources/groups'
+              ? [
+                  { id: 'group-1', name: 'Afisha', description: 'Event listings.' },
+                  ...(groups === 2 ? [{ id: 'group-2', name: 'Telegram channels' }] : []),
+                ]
+              : path === '/api/pipelines'
                 ? [
-                    { id: 'group-1', containerId: 'container-1', name: 'Afisha', description: 'Event listings.' },
-                    ...(groups === 2 ? [{ id: 'group-2', containerId: 'container-1', name: 'Telegram channels' }] : []),
+                    {
+                      id: 'pipeline-1',
+                      name: 'Afisha · Ocharo',
+                      state: 'active',
+                      sourceId: 'source-1',
+                      scope: { url: 'https://www.afisha.uz/ru/fashion', restrictToPath: true, parameters: {} },
+                      limits: { maxPages: 5 },
+                      steps: {},
+                      schedules: [
+                        {
+                          id: 's-1',
+                          kind: 'capture',
+                          mode: 'interval',
+                          every: 'PT6H',
+                          enabled: true,
+                          timeZone: 'Asia/Tashkent',
+                        },
+                      ],
+                    },
                   ]
-                : path === '/api/pipelines'
+                : path === '/api/runs'
                   ? [
                       {
-                        id: 'pipeline-1',
-                        name: 'Afisha · Ocharo',
-                        state: 'active',
-                        sourceId: 'source-1',
-                        scope: { url: 'https://www.afisha.uz/ru/fashion', restrictToPath: true, parameters: {} },
-                        limits: { maxPages: 5 },
-                        steps: {},
-                        schedules: [
-                          {
-                            id: 's-1',
-                            kind: 'capture',
-                            mode: 'interval',
-                            every: 'PT6H',
-                            enabled: true,
-                            timeZone: 'Asia/Tashkent',
-                          },
-                        ],
+                        id: 'run-1',
+                        pipelineId: 'pipeline-1',
+                        kind: 'capture',
+                        status: 'failed',
+                        captured: 0,
+                        unchanged: 0,
+                        discovered: 0,
+                        failed: 1,
+                        fetchOutcome: FetchOutcome.FetchTimeout,
+                        message: 'the host did not answer within 30 seconds',
+                        queuedAtUtc: '2026-11-10T08:00:00Z',
                       },
                     ]
-                  : path === '/api/runs'
+                  : path === '/api/sources/source-1/posts'
                     ? [
                         {
-                          id: 'run-1',
+                          postId: 'post-1',
+                          title: 'Fashion Show Line 2026',
+                          kind: 'event',
+                          state: 'live',
+                          revision: 2,
+                          firstSeenAt: '2026-11-10T08:11:00Z',
+                          lastChangedAt: '2026-11-10T08:11:00Z',
                           pipelineId: 'pipeline-1',
-                          kind: 'capture',
-                          status: 'failed',
-                          captured: 0,
-                          unchanged: 0,
-                          discovered: 0,
-                          failed: 1,
-                          fetchOutcome: FetchOutcome.FetchTimeout,
-                          message: 'the host did not answer within 30 seconds',
-                          queuedAtUtc: '2026-11-10T08:00:00Z',
+                          startsAt: '2099-11-21T12:00:00Z',
+                          eventTiming: 'upcoming',
+                          venue: 'Youth Creativity Palace',
+                          city: 'Tashkent',
+                          url: 'https://www.afisha.uz/ru/fashion/show',
+                          imageUrl: 'https://www.afisha.uz/media/show-1.jpg',
+                          imageUrls: [
+                            'https://www.afisha.uz/media/show-1.jpg',
+                            'https://www.afisha.uz/media/show-2.jpg',
+                          ],
+                        },
+                        {
+                          postId: 'post-2',
+                          title: 'A guide to the season’s fabrics',
+                          kind: 'article',
+                          state: 'live',
+                          revision: 1,
+                          firstSeenAt: '2026-11-10T08:12:00Z',
+                          lastChangedAt: '2026-11-10T08:12:00Z',
+                          pipelineId: 'pipeline-1',
                         },
                       ]
-                    : path === '/api/sources/source-1/posts'
-                      ? [
-                          {
-                            postId: 'post-1',
-                            title: 'Fashion Show Line 2026',
+                    : path === '/api/posts/post-1'
+                      ? {
+                          id: 'post-1',
+                          state: 'live',
+                          revision: 2,
+                          base: {
+                            schema: 'wow2.post.v1',
                             kind: 'event',
-                            state: 'live',
-                            revision: 2,
-                            firstSeenAt: '2026-11-10T08:11:00Z',
-                            lastChangedAt: '2026-11-10T08:11:00Z',
-                            pipelineId: 'pipeline-1',
-                            startsAt: '2099-11-21T12:00:00Z',
-                            eventTiming: 'upcoming',
-                            venue: 'Youth Creativity Palace',
-                            city: 'Tashkent',
-                            url: 'https://www.afisha.uz/ru/fashion/show',
-                            imageUrl: 'https://www.afisha.uz/media/show-1.jpg',
-                            imageUrls: [
-                              'https://www.afisha.uz/media/show-1.jpg',
-                              'https://www.afisha.uz/media/show-2.jpg',
+                            title: 'Fashion Show Line 2026',
+                            media: [
+                              { kind: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
+                              { kind: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
+                              { kind: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
+                              { kind: 'image', url: 'javascript:alert(1)' },
+                              { kind: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
                             ],
                           },
-                          {
-                            postId: 'post-2',
-                            title: 'A guide to the season’s fabrics',
-                            kind: 'article',
+                          links: [
+                            {
+                              id: 'link-1',
+                              sourceId: 'source-1',
+                              externalKey: 'show',
+                              url: 'https://www.afisha.uz/ru/fashion/show',
+                              state: 'live',
+                              role: 'primary',
+                            },
+                          ],
+                          fieldSources: {},
+                          firstSeenAtUtc: '2026-11-10T08:11:00Z',
+                          lastChangedAtUtc: '2026-11-10T08:11:00Z',
+                        }
+                      : path === '/api/posts/post-2'
+                        ? {
+                            id: 'post-2',
                             state: 'live',
                             revision: 1,
-                            firstSeenAt: '2026-11-10T08:12:00Z',
-                            lastChangedAt: '2026-11-10T08:12:00Z',
-                            pipelineId: 'pipeline-1',
-                          },
-                        ]
-                      : path === '/api/posts/post-1'
-                        ? {
-                            id: 'post-1',
-                            containerId: 'container-1',
-                            state: 'live',
-                            revision: 2,
                             base: {
                               schema: 'wow2.post.v1',
-                              kind: 'event',
-                              title: 'Fashion Show Line 2026',
-                              media: [
-                                { kind: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
-                                { kind: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
-                                { kind: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
-                                { kind: 'image', url: 'javascript:alert(1)' },
-                                { kind: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
-                              ],
+                              kind: 'article',
+                              title: 'A guide to the season’s fabrics',
+                              media: [],
                             },
-                            links: [
-                              {
-                                id: 'link-1',
-                                sourceId: 'source-1',
-                                externalKey: 'show',
-                                url: 'https://www.afisha.uz/ru/fashion/show',
-                                state: 'live',
-                                role: 'primary',
-                              },
-                            ],
+                            links: [],
                             fieldSources: {},
-                            firstSeenAtUtc: '2026-11-10T08:11:00Z',
-                            lastChangedAtUtc: '2026-11-10T08:11:00Z',
+                            firstSeenAtUtc: '2026-11-10T08:12:00Z',
+                            lastChangedAtUtc: '2026-11-10T08:12:00Z',
                           }
-                        : path === '/api/posts/post-2'
-                          ? {
-                              id: 'post-2',
-                              containerId: 'container-1',
-                              state: 'live',
-                              revision: 1,
-                              base: {
-                                schema: 'wow2.post.v1',
-                                kind: 'article',
-                                title: 'A guide to the season’s fabrics',
-                                media: [],
-                              },
-                              links: [],
-                              fieldSources: {},
-                              firstSeenAtUtc: '2026-11-10T08:12:00Z',
-                              lastChangedAtUtc: '2026-11-10T08:12:00Z',
-                            }
-                          : path === '/api/posts/post-1/revisions'
-                            ? [
-                                { revision: 2, at: '2026-11-10T08:11:00Z', changed: ['location'] },
-                                { revision: 1, at: '2026-11-10T00:20:00Z', changed: ['created'] },
-                              ]
-                            : [];
+                        : path === '/api/posts/post-1/revisions'
+                          ? [
+                              { revision: 2, at: '2026-11-10T08:11:00Z', changed: ['location'] },
+                              { revision: 1, at: '2026-11-10T00:20:00Z', changed: ['created'] },
+                            ]
+                          : [];
       if (queryingPosts) {
         const query = JSON.parse(String(init?.body ?? '{}')) as SourcePostQuery;
         const search = query.search?.toLowerCase() ?? '';
@@ -607,8 +602,8 @@ describe('SCFD console session', () => {
 
   it('keeps a managed connection through a transient connect failure and connects on Retry', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    const listContainers = api.listContainers;
-    api.listContainers = async () => ResultExtensions.fail(refusal('The service is restarting.', 502));
+    const listSources = api.listSources;
+    api.listSources = async () => ResultExtensions.fail(refusal('The service is restarting.', 502));
     const wrapper = mountConsole({
       options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
       panels: () => h(SourcesGallery),
@@ -617,7 +612,7 @@ describe('SCFD console session', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('The service is restarting.');
     expect(wrapper.text()).not.toContain('Restore the connection through the embedding application.');
 
-    api.listContainers = listContainers;
+    api.listSources = listSources;
     await button(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('Afisha.uz');
@@ -626,7 +621,7 @@ describe('SCFD console session', () => {
 
   it('drops a refused managed connection without a retry', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    api.listContainers = async () => ResultExtensions.fail(refusal('Your sign-in has expired.', 401));
+    api.listSources = async () => ResultExtensions.fail(refusal('Your sign-in has expired.', 401));
     const wrapper = mountConsole({
       options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
       panels: () => h(SourcesGallery),
@@ -718,7 +713,6 @@ describe('pipeline activity', () => {
     const finishedAt = '2026-11-10T08:12:16Z';
     const current: RunModel = {
       id: 'current',
-      containerId: 'container-1',
       pipelineId: 'pipeline-1',
       kind: 'postFollowUpCapture',
       status: 'running',
@@ -1087,8 +1081,10 @@ describe('source review behavior', () => {
 
   it('shows source-load failure instead of an empty match list', async () => {
     const base = fixtureFetch();
+    let reads = 0;
+    // The connect probe reads the list once; every later read of it fails.
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://scfd.example.test').pathname === '/api/sources'
+      new URL(String(input), 'https://scfd.example.test').pathname === '/api/sources' && reads++ > 0
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -1808,7 +1804,7 @@ describe('access and home', () => {
     expect(wrapper.get('[aria-label="Allowed"]').text()).toContain('Read collected posts');
     expect(wrapper.get('[aria-label="Not allowed"]').text()).toContain('Start and cancel collections');
     expect(wrapper.text()).not.toMatch(/\w+:(read|run|manage)/);
-    expect(wrapper.text().toLowerCase()).not.toContain('container');
+    expect(wrapper.text().toLowerCase()).not.toContain('workspace');
     expect(wrapper.text().toLowerCase()).not.toContain('tenant');
   });
 
@@ -1833,28 +1829,6 @@ describe('access and home', () => {
     const columns = wrapper.get('[aria-label="Latest collections"]').element.closest('.grid');
     // One shrinkable column below the wide layout, so a long collection name truncates rather than widening the card.
     expect(columns?.classList.contains('grid-cols-[minmax(0,1fr)]')).toBe(true);
-  });
-
-  it('lets the workspace switch shrink in a narrow top bar', async () => {
-    const pools = fixtureFetch();
-    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
-      return url.pathname === '/api/containers'
-        ? Response.json({
-            data: [
-              { id: 'container-1', kind: 'pool' },
-              { id: 'container-2', kind: 'private', tenantId: 'tenant-1', externalRef: 'haven-listings' },
-            ],
-          })
-        : pools(input, init);
-    });
-    const wrapper = mountConsole({
-      options: { client: createScfdClient({ fetch }) },
-      panels: () => h(ContainerSwitch),
-    });
-    await flushPromises();
-    const root = wrapper.get('[aria-label="Workspace"]').element.closest('.w-56');
-    expect(root?.classList.contains('min-w-0'), 'the account menu beside it stays on screen at phone width').toBe(true);
   });
 });
 

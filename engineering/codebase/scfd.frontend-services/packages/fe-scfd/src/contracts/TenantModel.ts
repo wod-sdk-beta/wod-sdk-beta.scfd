@@ -1,6 +1,6 @@
 import type { ApiKeyState, TenantState } from './RegistrationEnums';
 
-/** Mirrors `TenantModel`: a consuming service that holds keys, containers and subscriptions. */
+/** Mirrors `TenantModel`: a consuming service that holds keys and subscriptions. */
 export interface TenantModel {
   readonly id: string;
   readonly slug: string;

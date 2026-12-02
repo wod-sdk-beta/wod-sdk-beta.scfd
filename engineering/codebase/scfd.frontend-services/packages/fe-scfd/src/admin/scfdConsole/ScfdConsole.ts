@@ -6,7 +6,6 @@ import {
   provide,
   ref,
   shallowRef,
-  watch,
   type ComputedRef,
   type InjectionKey,
   type Ref,
@@ -17,7 +16,6 @@ import { ApiFailureFactory, type ApiFailure } from '@wow-two-beta/fe/foundation/
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
 import {
   type CatalogSourceModel,
-  type ContainerModel,
   type CursorPage,
   type DeliveryEvent,
   type SubjectCalendarQuery,
@@ -42,7 +40,6 @@ import {
   type SubscriptionModel,
   type TenantModel,
   RunStatus,
-  ContainerKind,
   ScheduleMode,
   CatalogSourceState,
   PipelineState,
@@ -149,7 +146,7 @@ export interface ScfdConsoleOptions {
   readonly connectionStorage?: Storage;
   /** The signed-in scopes; omitted, every action shows and the server decides. */
   readonly permissions?: readonly string[];
-  /** Whether the signed-in account operates SCFD; a tenant writes only to its private container. */
+  /** Whether the signed-in account operates SCFD; a tenant changes only what its scopes allow. */
   readonly isOperator?: boolean;
   /** Whether this server runs a capture worker; `false` explains why queued runs wait. */
   readonly localWorkerEnabled?: boolean;
@@ -157,7 +154,7 @@ export interface ScfdConsoleOptions {
   readonly navigation?: ConsoleNavigation;
   /** Sends action and refresh notices to the host's feedback bus. */
   readonly feedback?: FeedbackBus;
-  /** How often the open container refreshes while the tab is visible. Default 5 seconds. */
+  /** How often the pool refreshes while the tab is visible. Default 5 seconds. */
   readonly refreshIntervalMs?: number;
 }
 
@@ -219,7 +216,7 @@ function newestFirst(a: RunModel, b: RunModel) {
 }
 
 /**
- * Creates the console's shared session: the connection, the open container and its data, refreshed on an interval,
+ * Creates the console's shared session: the connection, the pool and its data, refreshed on an interval,
  * and every mutation the panels run. Call it from a component's setup; `ScfdConsoleProvider` does.
  */
 export function createScfdConsole(options: ScfdConsoleOptions) {
@@ -238,11 +235,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const pending = ref(false);
   const failure = ref<string | null>(null);
   const notice = ref<string | null>(null);
-  const containers = shallowRef<readonly ContainerModel[]>([]);
   const tenants = shallowRef<readonly TenantModel[]>([]);
-  const containerId = ref('');
+  /** True while the connection is open and the pool may be read. */
+  const ready = ref(false);
   const focusedPipelineId = ref('');
-  /** True once the open container's first refresh finished. */
+  /** True once the pool's first refresh finished. */
   const loaded = ref(false);
   const sources = shallowRef<readonly SourceModel[]>([]);
   const sourceListState = ref<ReadState>(ReadState.Loading);
@@ -278,14 +275,13 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** The runs `collectNow` started, by id, watched until they end: their source, and since when they are not loaded. */
   const watchedRuns = new Map<string, { sourceId: string; missingSince?: number }>();
 
-  const container = computed(() => containers.value.find((item) => item.id === containerId.value));
-  /** Every loaded run of the open container, newest first. */
+  /** Every loaded run of the pool, newest first. */
   const runs = computed(() =>
     Object.entries(runsByPipeline.value)
       .flatMap(([pipelineId, rows]) => rows.map((run) => (run.pipelineId ? run : { ...run, pipelineId })))
       .sort(newestFirst),
   );
-  /** The subscriptions that follow a pipeline of the open container. */
+  /** The subscriptions that follow a pipeline of the pool. */
   const visibleSubscriptions = computed(() =>
     subscriptions.value.filter((item) => pipelines.value.some((pipeline) => pipeline.id === item.pipelineId)),
   );
@@ -300,11 +296,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Whether the session holds a scope; without a permission list the server decides. */
   function can(scope: string) {
     return options.permissions === undefined || options.permissions.includes(scope);
-  }
-
-  /** Whether the session may change the open container: an operator anywhere, a tenant in its private container. */
-  function canWrite(scope: string) {
-    return can(scope) && (options.isOperator !== false || container.value?.kind === ContainerKind.Private);
   }
 
   function sourceOf(id: string) {
@@ -454,11 +445,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }
   }
 
-  /** Reads each source's adapter metadata once per container; a failed read is asked again on the next refresh. */
+  /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
   async function loadCapabilities(onlySourceId?: string) {
     const api = client.value;
-    const current = containerId.value;
-    if (!api || !current) return;
+    if (!api || !ready.value) return;
     const ids = [
       ...new Set([...sources.value.map((item) => item.id), ...pipelines.value.map((item) => item.sourceId)]),
     ].filter((id) => (!onlySourceId || id === onlySourceId) && !capabilityRequested.has(id));
@@ -468,7 +458,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     await Promise.all(
       ids.map(async (id) => {
         const result = await api.getSourceCapabilities(id, signal);
-        if (disposed || signal.aborted || client.value !== api || containerId.value !== current) return;
+        if (disposed || signal.aborted || client.value !== api) return;
         if (result.ok) {
           capabilities.value = { ...capabilities.value, [id]: result.value };
           capabilityErrors.value = { ...capabilityErrors.value, [id]: '' };
@@ -490,11 +480,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Loads every pipeline's runs; the API lists runs per pipeline only. A read that hangs fails as timed out. */
-  async function loadRuns(api: ScfdClient, current: string, signal: AbortSignal, onlyIds?: readonly string[]) {
+  async function loadRuns(api: ScfdClient, signal: AbortSignal, onlyIds?: readonly string[]) {
     const ids = pipelines.value.map((item) => item.id).filter((id) => !onlyIds || onlyIds.includes(id));
     const reading = timed(signal);
     const results = await Promise.all(ids.map((id) => api.listRuns(id, reading)));
-    if (signal.aborted || disposed || client.value !== api || containerId.value !== current) return;
+    if (signal.aborted || disposed || client.value !== api) return;
     const next = { ...runsByPipeline.value };
     const states = { ...runStates.value };
     ids.forEach((id, index) => {
@@ -510,7 +500,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Retries only the requested histories; failed reads keep their last successful rows. */
   function retryRuns(ids?: readonly string[]) {
     const api = client.value;
-    return api && containerId.value ? loadRuns(api, containerId.value, capabilityRead.signal, ids) : Promise.resolve();
+    return api && ready.value ? loadRuns(api, capabilityRead.signal, ids) : Promise.resolve();
   }
 
   /** Reads the subscriptions again after a failed read; a failure keeps the last successful rows. */
@@ -525,21 +515,19 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /**
-   * Loads a container snapshot; an aborted or replaced connection cannot overwrite newer data. The overview shows as
+   * Loads a snapshot of the pool; an aborted or replaced connection cannot overwrite newer data. The overview shows as
    * soon as it arrives, and a read that hangs fails as timed out.
    */
   async function load() {
     const api = client.value;
-    const current = containerId.value;
-    if (!api || !current) return;
+    if (!api || !ready.value) return;
     read?.abort();
     const controller = new AbortController();
     read = controller;
-    const superseded = () =>
-      controller.signal.aborted || disposed || client.value !== api || containerId.value !== current;
+    const superseded = () => controller.signal.aborted || disposed || client.value !== api;
     const reading = timed(controller.signal);
     try {
-      const overviewRead = api.listSourceOverview(current, reading).then((result) => {
+      const overviewRead = api.listSourceOverview(reading).then((result) => {
         // The source pages wait on the overview alone, so it lands without waiting for the other lists.
         if (result.ok && !superseded()) {
           overviews.value = result.value;
@@ -548,10 +536,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         return result;
       });
       const [sourceResult, pipelineResult, overviewResult, groupResult, subscriptionResult] = await Promise.all([
-        api.listSources(current, reading),
-        api.listPipelines(current, reading),
+        api.listSources(reading),
+        api.listPipelines(reading),
         overviewRead,
-        api.listSourceGroups(current, reading),
+        api.listSourceGroups(reading),
         api.listSubscriptions(reading),
       ]);
       if (superseded()) return;
@@ -578,7 +566,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       if (groupResult.ok) groups.value = groupResult.value;
       if (subscriptionResult.ok) subscriptions.value = subscriptionResult.value;
       subscriptionState.value = subscriptionResult.ok ? 'ready' : failedState(subscriptionState.value);
-      await loadRuns(api, current, controller.signal);
+      await loadRuns(api, controller.signal);
       if (superseded()) return;
       const failedRead = [sourceResult, pipelineResult].find((result) => !result.ok);
       const overviewFailure = options.feedback && !overviewResult.ok ? overviewResult.failure : undefined;
@@ -627,18 +615,17 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return reading;
   }
 
-  /** Refreshes the open container; a call during a refresh runs once more after it. */
+  /** Refreshes the pool; a call during a refresh runs once more after it. */
   function refresh(): Promise<void> {
-    if (!client.value || !containerId.value) return Promise.resolve();
+    if (!client.value || !ready.value) return Promise.resolve();
     if (inflight) {
       again = true;
       return inflight;
     }
-    const current = containerId.value;
     inflight = load().finally(() => {
       inflight = null;
       if (disposed || !client.value) return;
-      if (again || containerId.value !== current) {
+      if (again) {
         again = false;
         void refresh();
       }
@@ -650,7 +637,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Loads the visible registry before showing the workspace. A refused key or sign-in drops the client; any other
    * failure keeps it, so `retryConnect` can try again without a reload.
    */
-  async function initialize(preferredContainerId?: string) {
+  async function initialize() {
     const api = client.value;
     if (!api) return;
     const controller = new AbortController();
@@ -659,8 +646,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     connecting.value = true;
     pending.value = true;
     try {
+      ready.value = false;
       const [result, tenantResult] = await Promise.all([
-        api.listContainers(controller.signal),
+        api.listSources(controller.signal),
         api.listTenants(controller.signal),
       ]);
       if (disposed || controller.signal.aborted || client.value !== api) return;
@@ -676,19 +664,39 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         return;
       }
       connectFailed.value = false;
-      containers.value = result.value;
       failure.value = null;
       tenants.value = tenantResult.ok ? tenantResult.value : [];
-      const chosen = result.value.find((item) => item.id === preferredContainerId) ?? result.value[0];
-      containerId.value = chosen?.id ?? '';
-      // A new container starts its own refresh; the session shows while that data arrives.
-      if (!inflight) await refresh();
+      resetView();
+      ready.value = true;
+      // The connection starts its own refresh; the session shows while that data arrives.
+      void refresh();
     } finally {
       if (!disposed && !controller.signal.aborted) {
         connecting.value = false;
         pending.value = false;
       }
     }
+  }
+
+  /** Drops what the previous connection loaded, so a new one starts from empty lists. */
+  function resetView() {
+    read?.abort();
+    refreshFailed = false;
+    capabilityRead.abort();
+    capabilityRead = new AbortController();
+    capabilityRequested.clear();
+    focusedPipelineId.value = '';
+    loaded.value = false;
+    sources.value = [];
+    sourceListState.value = ReadState.Loading;
+    pipelines.value = [];
+    runsByPipeline.value = {};
+    runStates.value = {};
+    overviews.value = [];
+    overviewState.value = ReadState.Loading;
+    groups.value = [];
+    capabilities.value = {};
+    capabilityErrors.value = {};
   }
 
   /** Connects again with the kept client after a failed connect, such as a gateway error during a deploy. */
@@ -699,10 +707,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   function saveConnection() {
     if (!connectedApiKey) return;
     try {
-      options.connectionStorage?.setItem(
-        ConnectionKey,
-        JSON.stringify({ apiKey: connectedApiKey, containerId: containerId.value }),
-      );
+      options.connectionStorage?.setItem(ConnectionKey, JSON.stringify({ apiKey: connectedApiKey }));
     } catch {
       // A browser can block storage while allowing the current connection.
     }
@@ -717,10 +722,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }
   }
 
-  async function connectWithKey(apiKey: string, preferredContainerId?: string) {
+  async function connectWithKey(apiKey: string) {
     const current = createScfdClient({ apiKey });
     client.value = current;
-    await initialize(preferredContainerId);
+    await initialize();
     if (disposed || client.value !== current) return;
     connectedApiKey = apiKey;
     saveConnection();
@@ -731,10 +736,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     try {
       const stored = options.connectionStorage.getItem(ConnectionKey);
       if (!stored) return;
-      const session = JSON.parse(stored) as { apiKey?: unknown; containerId?: unknown } | null;
+      const session = JSON.parse(stored) as { apiKey?: unknown } | null;
       if (typeof session?.apiKey === 'string' && session.apiKey.trim()) {
-        const preferred = typeof session.containerId === 'string' ? session.containerId : undefined;
-        void connectWithKey(session.apiKey, preferred);
+        void connectWithKey(session.apiKey);
       }
     } catch {
       clearConnection();
@@ -766,7 +770,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     connectFailed.value = false;
     catalog.value = [];
     catalogState.value = ReadState.Loading;
-    containers.value = [];
     sources.value = [];
     pipelines.value = [];
     runsByPipeline.value = {};
@@ -776,7 +779,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     subscriptions.value = [];
     subscriptionState.value = ReadState.Loading;
     tenants.value = [];
-    containerId.value = '';
+    ready.value = false;
     loaded.value = false;
     notice.value = null;
     failure.value = null;
@@ -828,18 +831,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }
   }
 
-  /** Creates the shared pool container and opens it. */
-  function createPool() {
-    return mutate(async (api, signal) => {
-      const result = await api.createContainer({ kind: ContainerKind.Pool }, signal);
-      if (result.ok && !signal.aborted) {
-        containers.value = [...containers.value, result.value];
-        containerId.value = result.value.id;
-      }
-      return result;
-    }, 'Shared pool created.');
-  }
-
   function registerTenant(name: string) {
     return mutate(async (api, signal) => {
       const result = await api.registerTenant({ slug: name, name }, signal);
@@ -855,7 +846,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     await mutate(async (api, signal) => {
       const result = await api.declarePipeline(
         {
-          containerId: containerId.value,
           sourceId: draft.sourceId,
           name: draft.name?.trim() || undefined,
           scope: draft.sectionUrl ? { url: draft.sectionUrl, restrictToPath: draft.restrictToPath ?? true } : {},
@@ -885,7 +875,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
   async function declareCustomPipeline(sourceId: string, url: string, limits: PipelineUpdate['limits']) {
-    if (!canOperate.value || !canWrite('pipelines:manage') || !containerId.value) return undefined;
+    if (!canOperate.value || !can('pipelines:manage') || !ready.value) return undefined;
     const profileUrl = url.trim();
     let name = profileUrl;
     try {
@@ -898,7 +888,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     await mutate(async (api, signal) => {
       const result = await api.declarePipeline(
         {
-          containerId: containerId.value,
           sourceId,
           name: name.slice(0, 200),
           scope: { url: profileUrl, restrictToPath: false, parameters: {} },
@@ -918,7 +907,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Changes run bounds without changing the saved identity, scope or schedules. */
   function savePipelineLimits(id: string, limits: NonNullable<PipelineUpdate['limits']>) {
     const pipeline = pipelineOf(id);
-    if (!pipeline || !canOperate.value || !canWrite('pipelines:manage')) return Promise.resolve(false);
+    if (!pipeline || !canOperate.value || !can('pipelines:manage')) return Promise.resolve(false);
     return savePipeline(id, { ...updateOf(pipeline), limits });
   }
 
@@ -1146,13 +1135,13 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return mutate((api, signal) => api.updateSource(sourceId, update, signal), `${sourceName(sourceId)} saved.`);
   }
 
-  /** Declares a group in the open container; resolves the group, or nothing on failure. */
+  /** Declares a group in the pool; resolves the group, or nothing on failure. */
   async function createGroup(name: string, description?: string): Promise<SourceGroupModel | undefined> {
     let created: SourceGroupModel | undefined;
     const trimmed = description?.trim();
     await mutate(async (api, signal) => {
       const result = await api.createSourceGroup(
-        { containerId: containerId.value, name: name.trim(), ...(trimmed ? { description: trimmed } : {}) },
+        { name: name.trim(), ...(trimmed ? { description: trimmed } : {}) },
         signal,
       );
       if (result.ok && !signal.aborted) created = result.value;
@@ -1197,46 +1186,35 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Searches the open container's subjects. */
+  /** Searches the pool's subjects. */
   function searchSubjects(query: SubjectSearchQuery, signal?: AbortSignal) {
     const subjects = client.value?.subjects;
-    return subjects
-      ? subjects.search(containerId.value, query, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return subjects ? subjects.search(query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Reads one subject of the open container with its occurrences by year. */
+  /** Reads one subject of the pool with its occurrences by year. */
   function readSubject(subjectId: string, signal?: AbortSignal) {
     const subjects = client.value?.subjects;
-    return subjects
-      ? subjects.get(containerId.value, subjectId, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return subjects ? subjects.get(subjectId, signal) : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
   /** Reads one page of a subject's posts. */
   function readSubjectPosts(subjectId: string, query: SubjectPostsQuery, signal?: AbortSignal) {
     const subjects = client.value?.subjects;
-    return subjects
-      ? subjects.posts(containerId.value, subjectId, query, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return subjects ? subjects.posts(subjectId, query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Reads the open container's occurrences in a window. */
+  /** Reads the pool's occurrences in a window. */
   function readSubjectCalendar(query: SubjectCalendarQuery, signal?: AbortSignal) {
     const subjects = client.value?.subjects;
-    return subjects
-      ? subjects.calendar(containerId.value, query, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return subjects ? subjects.calendar(query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
   /** Reads a post's facts and revisions together. */
   async function readPost(postId: string, signal?: AbortSignal): Promise<Result<PostDetails, ApiFailure>> {
     const api = client.value;
     if (!api) return ResultExtensions.fail(offline());
-    const [post, revisions] = await Promise.all([
-      api.getPost(postId, containerId.value, signal),
-      api.listPostRevisions(postId, signal, containerId.value),
-    ]);
+    const [post, revisions] = await Promise.all([api.getPost(postId, signal), api.listPostRevisions(postId, signal)]);
     if (!post.ok) return post;
     return ResultExtensions.ok({ post: post.value, revisions: revisions.ok ? revisions.value : [] });
   }
@@ -1249,7 +1227,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   ): Promise<Result<readonly PostProcessingModel[], ApiFailure>> {
     const api = client.value;
     return api?.listPostProcessing
-      ? api.listPostProcessing(postId, containerId.value, signal, sourceId)
+      ? api.listPostProcessing(postId, signal, sourceId)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
@@ -1260,7 +1238,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         api.subscribe(
           {
             tenantId: draft.tenantId,
-            containerId: containerId.value,
             pipelineId: draft.pipelineId,
             schema: 'wow2.event.v1',
             ...(tag ? { filterKey: `tag:${tag}` } : {}),
@@ -1281,32 +1258,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }, 'Delivery cursor advanced.');
     return page;
   }
-
-  watch(
-    containerId,
-    () => {
-      saveConnection();
-      read?.abort();
-      refreshFailed = false;
-      capabilityRead.abort();
-      capabilityRead = new AbortController();
-      capabilityRequested.clear();
-      focusedPipelineId.value = '';
-      loaded.value = false;
-      sources.value = [];
-      sourceListState.value = ReadState.Loading;
-      pipelines.value = [];
-      runsByPipeline.value = {};
-      runStates.value = {};
-      overviews.value = [];
-      overviewState.value = ReadState.Loading;
-      groups.value = [];
-      capabilities.value = {};
-      capabilityErrors.value = {};
-      void refresh();
-    },
-    { flush: 'sync' },
-  );
 
   onMounted(() => {
     if (client.value) void initialize();
@@ -1335,9 +1286,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     pending: pending as Readonly<Ref<boolean>>,
     failure,
     notice,
-    containers: containers as Readonly<ShallowRef<readonly ContainerModel[]>>,
-    container,
-    containerId,
     focusedPipelineId,
     loaded: loaded as Readonly<Ref<boolean>>,
     tenants: tenants as Readonly<ShallowRef<readonly TenantModel[]>>,
@@ -1360,7 +1308,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     navigation: computed(() => options.navigation),
     canOperate,
     can,
-    canWrite,
     canCapture,
     sourceOf,
     pipelineOf,
@@ -1384,7 +1331,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     connect,
     retryConnect,
     disconnect,
-    createPool,
     registerTenant,
     declarePipeline,
     declareCustomPipeline,
@@ -1422,7 +1368,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   };
 }
 
-/** One console session: the connection, the open container's data and its actions. */
+/** One console session: the connection, the pool's data and its actions. */
 export type ScfdConsole = ReturnType<typeof createScfdConsole>;
 
 export const ScfdConsoleKey: InjectionKey<ScfdConsole> = Symbol('scfd.console');

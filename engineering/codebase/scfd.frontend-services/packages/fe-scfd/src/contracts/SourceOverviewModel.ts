@@ -149,7 +149,6 @@ export interface SourceOverviewModel {
 /** Mirrors `SourceGroupModel`: a publisher whose channels or branches are its sources. */
 export interface SourceGroupModel {
   readonly id: string;
-  readonly containerId: string;
   readonly name: string;
   /** A short form of the name for tight places such as the trail; omitted or null when the group has none. */
   readonly shortName?: string | null;
@@ -158,7 +157,6 @@ export interface SourceGroupModel {
 
 /** Declares a group, idempotent by name. */
 export interface SourceGroupDraft {
-  readonly containerId: string;
   readonly name: string;
   readonly description?: string;
 }

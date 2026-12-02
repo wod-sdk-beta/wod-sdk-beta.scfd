@@ -31,15 +31,15 @@ const inSource = computed(() => isSourceRoute(routeName.value));
 const inPipeline = computed(() => isPipelineRoute(routeName.value));
 const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-start'));
 
-const focusedSource = shallowRef<{ containerId: string; id: string }>();
+const focusedSource = shallowRef<{ client: object | null; id: string }>();
 const focusedStage = shallowRef<{ pipelineId: string; kind: PipelineStageKind }>();
 watchEffect(() => {
-  const containerId = session.containerId.value;
+  const client = session.client.value;
   const id = String(route.params['id'] ?? '');
   if (inPipeline.value) {
     const pipeline = session.pipelineOf(id);
-    if (pipeline && pipeline.containerId === containerId) {
-      focusedSource.value = { containerId, id: pipeline.sourceId };
+    if (pipeline) {
+      focusedSource.value = { client, id: pipeline.sourceId };
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
@@ -50,12 +50,12 @@ watchEffect(() => {
           : undefined;
     }
   } else if (inSource.value && session.overviewOf(id)) {
-    focusedSource.value = { containerId, id };
+    focusedSource.value = { client, id };
   }
 });
 
 const trail = computed(() => {
-  if (focusedSource.value?.containerId !== session.containerId.value) return undefined;
+  if (focusedSource.value?.client !== session.client.value) return undefined;
   const id = focusedSource.value.id;
   const source = session.overviewOf(id);
   if (!source) return undefined;

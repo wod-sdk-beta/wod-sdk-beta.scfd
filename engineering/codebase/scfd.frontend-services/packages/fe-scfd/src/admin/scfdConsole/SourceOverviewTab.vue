@@ -63,7 +63,7 @@ async function load() {
 }
 
 watch(
-  [() => props.source.sourceId, () => session.client.value, () => session.containerId.value],
+  [() => props.source.sourceId, () => session.client.value],
   () => {
     summary.value = undefined;
     void load();
@@ -96,7 +96,7 @@ const hasPipelinesTab = computed(
   () => props.source.family === SourceFamily.Instagram || session.client.value?.pipelineStages !== undefined,
 );
 const hasSettingsTab = computed(
-  () => session.canOperate.value && (session.canWrite('pipelines:manage') || session.canWrite('sources:manage')),
+  () => session.canOperate.value && (session.can('pipelines:manage') || session.can('sources:manage')),
 );
 function tabShown(tab: AttentionTab) {
   return tab === SourceTab.Pipelines ? hasPipelinesTab.value : tab === SourceTab.Settings ? hasSettingsTab.value : true;

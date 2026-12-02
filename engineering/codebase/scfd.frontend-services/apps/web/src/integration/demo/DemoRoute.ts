@@ -1,7 +1,5 @@
 /** Defines the resources the demo API serves, the second segment of a path. */
 export const DemoResource = {
-  /** Refers to the containers resource. */
-  Containers: 'containers',
   /** Refers to the subjects resource. */
   Subjects: 'subjects',
   /** Refers to the hosts resource. */

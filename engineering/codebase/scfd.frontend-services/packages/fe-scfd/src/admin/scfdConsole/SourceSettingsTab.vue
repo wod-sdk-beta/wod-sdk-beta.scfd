@@ -74,8 +74,8 @@ defineOptions({ name: 'SourceSettingsTab' });
 const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useScfdConsole();
 const { pending, groups, capabilities } = session;
-const canManageSource = computed(() => session.canOperate.value && session.canWrite('sources:manage'));
-const canManagePipelines = computed(() => session.canOperate.value && session.canWrite('pipelines:manage'));
+const canManageSource = computed(() => session.canOperate.value && session.can('sources:manage'));
+const canManagePipelines = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
 
 const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
@@ -168,7 +168,7 @@ const catalogKey = computed(() => props.source.catalogKey || undefined);
 const catalogEntry = computed(() => session.catalog.value.find((entry) => entry.key === catalogKey.value));
 /** The entry's name for the confirm: the catalog's, else the source's own when the catalog has not loaded. */
 const entryName = computed(() => catalogEntry.value?.name ?? props.source.name);
-/** Every source the entry covers: the catalog's list, else the sources of the open container that share its key. */
+/** Every source the entry covers: the catalog's list, else the sources of the pool that share its key. */
 const coveredNames = computed(() => {
   const listed = catalogEntry.value?.sources.map((source) => source.name) ?? [];
   if (listed.length) return listed;

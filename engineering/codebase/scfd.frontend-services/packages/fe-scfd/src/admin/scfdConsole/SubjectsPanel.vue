@@ -45,7 +45,6 @@ const SearchDebounceMs = 250;
  */
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
-const { containerId } = session;
 
 type View = 'list' | 'calendar';
 const view = ref<View>('list');
@@ -123,7 +122,7 @@ watch(search, (value) => {
   if (typing) clearTimeout(typing);
   typing = setTimeout(() => (query.value = value.trim()), SearchDebounceMs);
 });
-watch([containerId, query, type, view], load, { immediate: true });
+watch([() => session.client.value, query, type, view], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   if (typing) clearTimeout(typing);

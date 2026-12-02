@@ -650,7 +650,6 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     const predicted = subject.occurrences.find((row) => row.predicted);
     return {
       id: subject.id,
-      containerId: '',
       subjectType: subject.subjectType,
       name: subject.name,
       aliases: subject.aliases,
@@ -698,7 +697,6 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       const head = summary(subject);
       return {
         id: subject.id,
-        containerId: '',
         subjectType: subject.subjectType,
         name: subject.name,
         aliases: subject.aliases,
