@@ -914,13 +914,13 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         paused.Exit.Should().Be(0, paused.Error);
         var (row, process) = AfishaLanes(paused.Output);
-        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "Challenge"));
+        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "challenge"));
         row.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null, "the lane itself is not paused");
         (process.GetProperty("paused").GetBoolean(), process.GetProperty("pauseReason").GetString())
-            .Should().Be((false, "Challenge"), "the claim skips the host's pause for Post Content Processing, and the row still shows it");
+            .Should().Be((false, "challenge"), "the claim skips the host's pause for Post Content Processing, and the row still shows it");
         process.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
-        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (Challenge), every lane but process");
+        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (challenge), every lane but process");
         paused.Error.Should().Contain(PausedSummary(paused.Output));
 
         await SqlAsync(host.Services,
@@ -975,7 +975,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray().Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
         (row.GetProperty("lane").GetString(), row.GetProperty("paused").GetBoolean()).Should().Be(("process", true),
             "the claim holds a capture run's items whatever their lane is named");
-        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (Challenge)").And.NotContain("every lane but");
+        paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (challenge)").And.NotContain("every lane but");
     }
 
     [Fact]
@@ -1005,9 +1005,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz" && item.GetProperty("lane").GetString() == "process");
-        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "Challenge"),
+        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "challenge"),
             "the claim takes the queued Post Content Processing item past the host's pause, and finished items are never claimed");
-        paused.Error.Should().NotContain("by the host's pause (Challenge)");
+        paused.Error.Should().NotContain("by the host's pause (challenge)");
     }
 
     [Fact]

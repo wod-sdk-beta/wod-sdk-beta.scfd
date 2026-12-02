@@ -1003,6 +1003,38 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyPending_ShouldWritePostTagsErrorsAsCamelCase_AndRollbackShouldRestoreThem()
+    {
+        const string Insert = """
+            SET session_replication_role = replica;
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,status,error,created_at)
+            VALUES (gen_random_uuid(),decode(repeat('00',32),'hex'),gen_random_uuid(),1,'failed','schema-invalid',now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),gen_random_uuid(),1,'failed','budget-exhausted',now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),gen_random_uuid(),1,'failed','Provider said: bad-request',now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),gen_random_uuid(),1,'unavailable',NULL,now());
+            SET session_replication_role = DEFAULT;
+            """;
+
+        await AssertErrorReasonsRoundTripAsync("post_tags", Insert);
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldWritePostExtractionErrorsAsCamelCase_AndRollbackShouldRestoreThem()
+    {
+        const string Insert = """
+            SET session_replication_role = replica;
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,container_id,revision,status,error,created_at,updated_at)
+            VALUES (gen_random_uuid(),decode(repeat('00',32),'hex'),'extract-event',gen_random_uuid(),1,'failed','schema-invalid',now(),now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),'extract-listing',gen_random_uuid(),1,'failed','budget-exhausted',now(),now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),'extract-event',gen_random_uuid(),1,'failed','Provider said: bad-request',now(),now()),
+                   (gen_random_uuid(),decode(repeat('00',32),'hex'),'extract-event',gen_random_uuid(),1,'unavailable',NULL,now(),now());
+            SET session_replication_role = DEFAULT;
+            """;
+
+        await AssertErrorReasonsRoundTripAsync("post_extractions", Insert);
+    }
+
+    [Fact]
     public async Task ApplyPending_ShouldMoveTheHistoryToScfdAndKeepItsRows_WhenTheDatabaseStoodAt032UnderTheHarvestSet()
     {
         const string Former = ScfdModuleConstants.FormerMigrationSetName;
@@ -1029,6 +1061,27 @@ public sealed class MigrationTests : IAsyncLifetime
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
         (await HarvestNamesAsync()).Should().BeEmpty();
+    }
+
+    /// <summary>Applies 040 over rows an older writer left in a table's <c>error</c> column: an exact kebab-case reason becomes its
+    /// camelCase form, a message that only holds one and a missing error stay, and the rollback restores the kebab-case reasons.</summary>
+    /// <param name="table">The table in the schema scfd.</param>
+    /// <param name="insert">The SQL that writes four rows: <c>schema-invalid</c>, <c>budget-exhausted</c>, a message and no error.</param>
+    private async Task AssertErrorReasonsRoundTripAsync(string table, string insert)
+    {
+        var errors = $"SELECT string_agg(coalesce(error, '-'), '|' ORDER BY length(coalesce(error, '-')), error) FROM scfd.{table}";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("040-wire-casing");
+        await ExecuteAsync(insert);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing");
+
+        (await ScalarAsync<string>(errors)).Should().Be("-|schemaInvalid|budgetExhausted|Provider said: bad-request",
+            "only an exact reason changes; a message that holds one stays");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("040-wire-casing");
+
+        (await ScalarAsync<string>(errors)).Should().Be("-|schema-invalid|budget-exhausted|Provider said: bad-request");
     }
 
     private async Task ExecuteAsync(string sql)

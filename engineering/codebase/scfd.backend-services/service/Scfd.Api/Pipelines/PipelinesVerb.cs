@@ -17,6 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace Scfd.Api.Pipelines;
 
@@ -47,7 +48,8 @@ namespace Scfd.Api.Pipelines;
 ///     <c>paused</c> is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds
 ///     work of a run kind the host's two hold: the engine's claim skips them for Post Content Processing runs only, judged by the
 ///     run's kind, not the lane's name, so a lane whose work is all Post Content Processing prints the host fields but is not
-///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; stderr names each pause and why
+///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; <c>pauseReason</c> is the host's stored reason
+///     as its fetch outcome's camelCase wire value (<c>rateLimited</c>); stderr names each pause and why
 ///   - <c>pipelines unpause-host &lt;host&gt; [--lane &lt;lane&gt;]</c> lifts a host's pause as the operator, under the scheduler
 ///     lock (<see cref="ScfdEngine.UnpauseHostAsync"/>): it clears the lanes' pause and failures in a row (every lane, or the one
 ///     <c>--lane</c> names) and the host's pause, Retry-After and reason; the last line is
@@ -329,7 +331,7 @@ public static partial class PipelinesVerb
                 await using var reader = await command.ExecuteReaderAsync(ct);
                 while (await reader.ReadAsync(ct))
                     states[reader.GetString(0)] = (reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
-                        reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+                        reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : HostPauseReason(reader.GetString(3)));
             }
 
             await using (var command = new NpgsqlCommand(HostHeldLanesSql, connection, transaction))
@@ -603,7 +605,7 @@ public static partial class PipelinesVerb
     private static object DescribeAutoOff(PipelineAutoOffState state) => new
     {
         after = state.After, fromDefault = state.FromDefault, failures = state.Failures,
-        off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reason = off.Reason } : null,
+        off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reason = off.Reason is { } outcome ? Camel(outcome) : null } : null,
     };
 
     private static async Task<object> ShowAsync(IRegistrationBroker registry, IRunBroker runs, PipelineAutoOff autoOff,
@@ -749,6 +751,15 @@ public static partial class PipelinesVerb
     /// <summary>Spells how long ago a run was queued, in whole seconds: <c>0s</c>, <c>45s</c>, <c>3h12m</c>.</summary>
     private static string Age(TimeSpan age) =>
         age < TimeSpan.FromSeconds(1) ? "0s" : Duration(TimeSpan.FromSeconds(Math.Floor(age.TotalSeconds)));
+
+    /// <summary>Spells a host's stored pause reason as its fetch outcome's camelCase wire value (<c>rateLimited</c>), reading the
+    /// snake_case text or the member name an older writer left; text that names no outcome stays as stored.</summary>
+    private static string HostPauseReason(string stored) =>
+        SnakeCaseEnum<FetchOutcome>.ReadStored(stored) is { } outcome ? Camel(outcome) : stored;
+
+    /// <summary>Spells an enum value as the camelCase wire value the HTTP API writes for it.</summary>
+    private static string Camel<TEnum>(TEnum value) where TEnum : struct, Enum =>
+        JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
