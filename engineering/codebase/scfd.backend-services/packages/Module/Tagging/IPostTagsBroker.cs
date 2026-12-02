@@ -20,7 +20,7 @@ public interface IPostTagsBroker
     /// <returns>The number of posts queued or re-armed.</returns>
     Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Counts answers by status, entity type and domain, flags by proposed value, and the use case's cost and
+    /// <summary>Counts answers by status, subject type and domain, flags by proposed value, and the use case's cost and
     /// latency from the inference log; never post text.</summary>
     /// <param name="sinceUtc">The earliest answer to count; seven days back when omitted.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
@@ -94,8 +94,8 @@ public sealed record PostTagsReportModel
     /// <summary>Gets the answers by status.</summary>
     public required IReadOnlyDictionary<string, long> Statuses { get; init; }
 
-    /// <summary>Gets the done answers by entity type.</summary>
-    public required IReadOnlyDictionary<string, long> EntityTypes { get; init; }
+    /// <summary>Gets the done answers by subject type.</summary>
+    public required IReadOnlyDictionary<string, long> SubjectTypes { get; init; }
 
     /// <summary>Gets the done answers by their primary node's domain.</summary>
     public required IReadOnlyDictionary<string, long> Domains { get; init; }
@@ -122,7 +122,7 @@ public sealed record PostTagsReportModel
 /// <summary>Represents how often a field was flagged with one proposed value.</summary>
 public sealed record PostTagsFlagCount
 {
-    /// <summary>Gets the flagged field, such as <c>domains</c> or <c>entityType</c>.</summary>
+    /// <summary>Gets the flagged field, such as <c>domains</c> or <c>subjectType</c>.</summary>
     public required string Field { get; init; }
 
     /// <summary>Gets the value the model proposed; none when it proposed nothing.</summary>

@@ -1036,13 +1036,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         lane.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeKind").GetString()).Should().Be((3, "blocked"));
         (before.GetProperty("hostPausedUntilUtc").ValueKind, before.GetProperty("retryAfterUntilUtc").ValueKind, before.GetProperty("pauseReason").GetString())
-            .Should().Be((JsonValueKind.String, JsonValueKind.String, "Challenge"));
+            .Should().Be((JsonValueKind.String, JsonValueKind.String, "challenge"));
         line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
             .Contain([$"{name}.pausedUntilUtc", $"{name}.consecutiveFailures", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason"]);
         lifted.Error.Should().Contain($"www.afisha.uz/{name}: cleared the lane's pause until")
             .And.Contain("and 3 failure(s) in a row (last challenge blocked, kept)")
             .And.Contain("www.afisha.uz: cleared the host's pause until")
             .And.Contain("www.afisha.uz: cleared the host's Retry-After until")
+            .And.Contain("www.afisha.uz: cleared the host's pause reason (challenge)")
             .And.Contain("www.afisha.uz: pause lifted on every lane and the host; the next claim may proceed");
         (await ScalarAsync<long>(host.Services, """
             SELECT count(*) FROM scfd.host_lane WHERE host_key='www.afisha.uz' AND (paused_until IS NOT NULL OR consecutive_failures<>0)

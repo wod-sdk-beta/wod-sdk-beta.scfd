@@ -33,8 +33,8 @@ public abstract class SelectorDeliveryConformance
     private static readonly string[] BeautyTags = ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"];
     private static readonly string[] BeautyShowTags = [.. BeautyTags, "topic:fashion-show"];
 
-    private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
 
     /// <summary>Gets the registry that creates each case's isolated tenant and container.</summary>
     protected abstract IRegistrationBroker Registry { get; }
@@ -272,7 +272,7 @@ public abstract class SelectorDeliveryConformance
 
         var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
         {
-            Selector = new SubscriptionSelector { EntityTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
+            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
         }));
 
         same.Changed.Should().BeFalse();
@@ -300,7 +300,7 @@ public abstract class SelectorDeliveryConformance
         await RefusedAsync(Declaration(context, Fashion, name: "with-pipeline") with { PipelineId = context.Pipeline }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "with-filter") with { FilterKey = "tag:concert" }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { Backfill = BackfillMode.Since }, AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion with { EntityTypes = ["movie"] }, name: "bad-type"), AppErrorType.Validation);
+        await RefusedAsync(Declaration(context, Fashion with { SubjectTypes = ["movie"] }, name: "bad-type"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "Not A Key" }] }, name: "bad-key"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = ["sports"] }] }, name: "bad-except"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation);
@@ -341,7 +341,7 @@ public abstract class SelectorDeliveryConformance
 
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { EntityTypes = ["movie"] } }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { SubjectTypes = ["movie"] } }, AppErrorType.Validation);
         await ChangeRefusedAsync(subscription.Id, new SelectorChange
         {
             Selector = Sports with { Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = foreignGroup.Id }] } },

@@ -6,7 +6,7 @@
 
 v0.2 is in progress. The engine is implemented: fetching, durable runs, generic readers, deterministic extraction,
 posts and provenance, deletion checks, pull delivery and the reusable console, with the AI passes (tagging,
-extraction, entities, rental terms) on top. Module, HTTP clients and test fakes share conformance suites. The 17 named
+extraction, subjects, rental terms) on top. Module, HTTP clients and test fakes share conformance suites. The 17 named
 readers build into the same image through `Scfd.Api`: the event readers (Afisha, ANONS, CAEx, Craftfair/Hunarmand,
 Uzexpocentre, Telegram) and the listing readers (OLX, BirBir, Domtut, Etagi, Hata, Immo, Joymee, Realt24, Realting,
 SalomUy, Uybor), beside the Ocharo registry, setup and filter, and the opt-in Instagram and provider integrations
@@ -15,7 +15,7 @@ establish no live source access; developer acceptance stays in the version track
 
 The dev SCFD runs this image. Ocharo pipelines capture on their profile cadence (cron windows for new pipelines; existing ones keep 6 hours
 until reset), with a daily link check for individual-link sources. Events pulls their `wow2.event.v1` subscriptions.
-Tagging, extraction and entities run on dev where an operator turned on shared AI (`Scfd:Processing:Ai:Enabled`) and a
+Tagging, extraction and subjects run on dev where an operator turned on shared AI (`Scfd:Processing:Ai:Enabled`) and a
 source's model processing (v0.2 Iteration 19). harvest-prod serves Haven's listing searches (OLX and the other
 marketplace sites; `engineering/deployment/deployment.md`). No proxy, CAPTCHA, session or Instagram provider is
 configured; no account login or application has been made.

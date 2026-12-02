@@ -1,7 +1,7 @@
 # Tagging/
 
 Layer 1 `post-tags` (wow-two-ws `ideas/scfd-entity-model.md` build plan step A): every post's title and text get AI
-tags subscriptions and later steps rely on — entity type, IAB domains, open English topics and a few routing fields.
+tags subscriptions and later steps rely on — subject type, IAB domains, open English topics and a few routing fields.
 
 | Implements | Over |
 |---|---|
@@ -17,7 +17,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
   source supplying the title and text is in `auto` mode (`PostTagsStore.AutoSql`). `post-tags backfill` queues stored
   posts the same way. A re-run's row (Reprocessing lane) carries `run_id` and `explicit`; an explicit row (named posts,
   listed sources, `run --post`) also runs under `manual`. The worker reads the strictest mode (`ModeSql`) when it claims a row.
-- Re-run cascade: a done answer for a row with a run compares what extraction reads (entity type, domains, about,
+- Re-run cascade: a done answer for a row with a run compares what extraction reads (subject type, domains, about,
   timeframe, English title) before and after, and queues extraction forced, with the run, when it changed and the demand
   wants the pair, or when the run asked for the tagged type's use case (over sources, for a pair the demand wants) (`ModulePostBroker.QueueRerunExtractionAsync`).
 - Section-implied tags: when every source supplying the title and text comes from a section that declares
@@ -42,7 +42,7 @@ tags subscriptions and later steps rely on — entity type, IAB domains, open En
   and `unavailable` (no runner, use case or prompt; a provider without key) store the status, write no tags and retry
   after `RetryDelay` × attempts, capped at a day.
 - Write-back: the post's resolve overlays the stored answer on every resolve — tags tier `SmallModel`, keys
-  `type:{entityType}` (none for `unsure`), `domain:{node}` plus each ancestor, `topic:{slug}`, version
+  `type:{subjectType}` (none for `unsure`), `domain:{node}` plus each ancestor, `topic:{slug}`, version
   `post-tags@{promptVersion}`, score = confidence — and `extras.postTags.titleEn`. Mapped tags keep their own tiers.
   A changed `base` raises the revision and appends `post.changed`; identical tags write nothing.
 - No verdict: the overlay writes the tags and nothing that judges them. Relevance is each subscriber's call from the

@@ -5,7 +5,7 @@
   "context": { "catalog": "ocharo-fashion" },
   "followRegistry": true,
   "selector": {
-    "entityTypes": ["event"],
+    "subjectTypes": ["event"],
     "domains": [
       { "key": "style-fashion", "except": ["style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art"] },
       { "key": "business-and-finance/industries/apparel-industry" }

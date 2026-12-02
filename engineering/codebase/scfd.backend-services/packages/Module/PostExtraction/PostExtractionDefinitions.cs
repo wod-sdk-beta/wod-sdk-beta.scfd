@@ -26,7 +26,7 @@ public static class PostExtractionDefinitions
     public static IReadOnlyList<string> Variables { get; } =
     [
         "title", "text", "sourceCategory", "language", "dates", "place", "prices", "postedAt",
-        "entityType", "domains", "about", "timeframe", "titleEn",
+        "subjectType", "domains", "about", "timeframe", "titleEn",
     ];
 
     /// <summary>The variables only an <c>extract-listing</c> prompt may use: the post's own listing <c>attributes</c> (OLX's
@@ -141,7 +141,7 @@ internal sealed record ExtractEventAnswer(
     EventRegistration Registration,
     IReadOnlyList<EventParticipation> Participation,
     EventStatus Status,
-    EntityRelation Relation,
+    SubjectRelation Relation,
     FashionDetails? Fashion,
     IReadOnlyList<PostTagsFlag> Flags)
 {
@@ -206,13 +206,13 @@ internal enum EventParticipation { Exhibitor, Visitor, Contestant, Speaker, Unsu
 /// <summary>Refers to the event's state as the post tells it.</summary>
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
-/// <summary>Represents the post-to-entity relation (scfd-entity-model #3.1): its role and, for an update, what changed.</summary>
-internal sealed record EntityRelation(RelationRole Role, IReadOnlyList<RelationChange> Changes, RelationStatus? Status);
+/// <summary>Represents the post-to-subject relation (scfd-entity-model #3.1): its role and, for an update, what changed.</summary>
+internal sealed record SubjectRelation(RelationRole Role, IReadOnlyList<RelationChange> Changes, RelationStatus? Status);
 
-/// <summary>Refers to what the post does for its entity.</summary>
+/// <summary>Refers to what the post does for its subject.</summary>
 internal enum RelationRole { Announcement, Update, Report, Mention, Unsure }
 
-/// <summary>Refers to one fact an update changes; <c>status</c> carries its new value in <see cref="EntityRelation.Status"/>.</summary>
+/// <summary>Refers to one fact an update changes; <c>status</c> carries its new value in <see cref="SubjectRelation.Status"/>.</summary>
 internal enum RelationChange { Dates, Place, Price, Program, Registration, Deadline, Results, Status, Unsure }
 
 /// <summary>Refers to the new status an update announces.</summary>

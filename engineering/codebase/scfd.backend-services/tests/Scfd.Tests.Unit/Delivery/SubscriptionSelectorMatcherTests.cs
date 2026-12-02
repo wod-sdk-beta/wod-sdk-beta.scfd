@@ -73,7 +73,7 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData("fashion-big-show", "fashion-show", false)]
     public void Evaluate_ShouldMatchWholeTokens_InCompoundTopics(string topic, string term, bool matches)
     {
-        var selector = new SubscriptionSelector { EntityTypes = ["event"], Topics = [term] };
+        var selector = new SubscriptionSelector { SubjectTypes = ["event"], Topics = [term] };
 
         var result = Judge(selector, Post("type:event", "topic:" + topic));
 
@@ -106,8 +106,8 @@ public sealed class SubscriptionSelectorMatcherTests
             new PostTag { Tag = "domain:real-estate/apartments", Tier = ExtractionTier.Rules, Version = "section-implied@1" },
             new PostTag { Tag = "domain:real-estate", Tier = ExtractionTier.Rules, Version = "section-implied@1" }]);
 
-        Expect(Judge(new SubscriptionSelector { EntityTypes = ["listing"] }, implied), SelectorVerdict.Match, "type:listing");
-        Expect(Judge(new SubscriptionSelector { EntityTypes = ["listing"], Domains = [new SelectorDomain { Key = "real-estate" }] }, implied),
+        Expect(Judge(new SubscriptionSelector { SubjectTypes = ["listing"] }, implied), SelectorVerdict.Match, "type:listing");
+        Expect(Judge(new SubscriptionSelector { SubjectTypes = ["listing"], Domains = [new SelectorDomain { Key = "real-estate" }] }, implied),
             SelectorVerdict.Match, "type:listing", "domain:real-estate");
         Expect(Judge(Fashion(), implied), SelectorVerdict.NoMatch, "no-type:listing");
     }
@@ -121,7 +121,7 @@ public sealed class SubscriptionSelectorMatcherTests
     [Theory]
     [InlineData("listing")]
     [InlineData("none")]
-    public void Evaluate_ShouldRefuseOtherEntityTypes(string type)
+    public void Evaluate_ShouldRefuseOtherSubjectTypes(string type)
     {
         Expect(Judge(Fashion(), Post("type:" + type, "domain:style-fashion")), SelectorVerdict.NoMatch, "no-type:" + type);
     }
@@ -372,7 +372,7 @@ public sealed class SubscriptionSelectorMatcherTests
     /// <summary>Ocharo's shape: events under fashion without beauty, apparel industry, and clothing topics.</summary>
     private static SubscriptionSelector Fashion() => new()
     {
-        EntityTypes = ["event"],
+        SubjectTypes = ["event"],
         Domains =
         [
             new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },

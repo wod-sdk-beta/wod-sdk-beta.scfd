@@ -26,7 +26,7 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     public const double MinConfidence = 0.5;
 
     /// <summary>Gets Ocharo's pair: an event under <c>style-fashion</c>.</summary>
-    public static PostExtractionWant Wanted { get; } = new() { EntityType = "event", Domain = "style-fashion" };
+    public static PostExtractionWant Wanted { get; } = new() { SubjectType = "event", Domain = "style-fashion" };
 
     private readonly OcharoFashionFilter rules = new();
 
@@ -39,7 +39,7 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     /// <summary>Whether the model tagged the post an event under <c>style-fashion</c> at <see cref="MinConfidence"/> or
     /// above.</summary>
     internal static bool InPair(PostEnvelope envelope) =>
-        HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.EntityType)
+        HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.SubjectType)
         && HasModelTag(envelope, PostTagsConstants.DomainTagPrefix + Wanted.Domain);
 
     private static bool HasModelTag(PostEnvelope envelope, string key) =>

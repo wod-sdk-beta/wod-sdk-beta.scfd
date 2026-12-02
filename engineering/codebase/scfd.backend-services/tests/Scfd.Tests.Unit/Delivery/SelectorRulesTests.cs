@@ -13,7 +13,7 @@ public sealed class SelectorRulesTests
 
     public static TheoryData<string, SubscriptionSelector, string> Refusals => new()
     {
-        { "unknown entity type", new() { EntityTypes = ["article"] }, "Entity type" },
+        { "unknown subject type", new() { SubjectTypes = ["article"] }, "Subject type" },
         { "uppercase domain key", new() { Domains = [new() { Key = "Style-Fashion" }] }, "taxonomy key" },
         { "domain key with a space", new() { Domains = [new() { Key = "style fashion" }] }, "taxonomy key" },
         { "domain key with a trailing slash", new() { Domains = [new() { Key = "style-fashion/" }] }, "taxonomy key" },
@@ -66,7 +66,7 @@ public sealed class SelectorRulesTests
 
         var atTheLimits = new SubscriptionSelector
         {
-            EntityTypes = ["event", "listing"],
+            SubjectTypes = ["event", "listing"],
             Domains = Enumerable.Range(0, SelectorRules.MaxDomains).Select(index => new SelectorDomain
             {
                 Key = "domain-" + index, Except = Enumerable.Range(0, SelectorRules.MaxExcept).Select(node => $"domain-{index}/node-{node}").ToArray(),
@@ -101,7 +101,7 @@ public sealed class SelectorRulesTests
     {
         var selector = new SubscriptionSelector
         {
-            EntityTypes = ["event"],
+            SubjectTypes = ["event"],
             Domains =
             [
                 new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art"] },
@@ -120,7 +120,7 @@ public sealed class SelectorRulesTests
     {
         var raw = new SubscriptionSelector
         {
-            EntityTypes = [" Event ", "EVENT", "listing"],
+            SubjectTypes = [" Event ", "EVENT", "listing"],
             Domains =
             [
                 new SelectorDomain { Key = " Style-Fashion ", Except = [" Style-Fashion/Beauty", "style-fashion/beauty", "style-fashion/body-art"] },
@@ -146,7 +146,7 @@ public sealed class SelectorRulesTests
         SelectorRules.Validate(raw).Should().NotBeNull();
         var normalized = SelectorRules.Normalize(raw);
 
-        normalized.EntityTypes.Should().Equal("event", "listing");
+        normalized.SubjectTypes.Should().Equal("event", "listing");
         normalized.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");
         normalized.Domains[0].Except.Should().Equal("style-fashion/beauty", "style-fashion/body-art");
         normalized.Topics.Should().Equal("textile", "runway", "ikat");
@@ -185,8 +185,8 @@ public sealed class SelectorRulesTests
 
         SelectorRules.Pairs(new SubscriptionSelector { Domains = domains }).Should().Equal(
             ("event", "style-fashion"), ("event", "sports"), ("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { EntityTypes = ["listing"], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { EntityTypes = ["event"], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = ["past"] })
+        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = ["listing"], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
+        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = ["event"], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = ["past"] })
             .Should().BeEmpty();
     }
 
@@ -237,7 +237,7 @@ public sealed class SelectorRulesTests
     {
         SelectorRules.HasTagClause(new SubscriptionSelector()).Should().BeFalse();
         SelectorRules.HasTagClause(new SubscriptionSelector { Sources = new SelectorSources { Include = [new() { GroupId = GroupId }] } }).Should().BeFalse();
-        SelectorRules.HasTagClause(new SubscriptionSelector { EntityTypes = ["event"] }).Should().BeTrue();
+        SelectorRules.HasTagClause(new SubscriptionSelector { SubjectTypes = ["event"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Domains = [new() { Key = "sports" }] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Topics = ["runway"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeDomains = ["sports"] }).Should().BeTrue();
@@ -250,7 +250,7 @@ public sealed class SelectorRulesTests
     {
         var selector = new SubscriptionSelector
         {
-            EntityTypes = ["event"],
+            SubjectTypes = ["event"],
             Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }, new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" }],
             Topics = ["textile", "ikat"],
             ExcludeDomains = ["sports"],
@@ -267,7 +267,7 @@ public sealed class SelectorRulesTests
         var wire = JsonNode.Parse(json)!.AsObject();
 
         wire["excludeTimeframes"]!.AsArray().Select(node => node!.GetValue<string>()).Should().Equal("past", "evergreen");
-        wire["entityTypes"]!.AsArray().Should().ContainSingle();
+        wire["subjectTypes"]!.AsArray().Should().ContainSingle();
         wire["domains"]![0]!["except"]![0]!.GetValue<string>().Should().Be("style-fashion/beauty");
         wire["sources"]!["include"]![0]!["groupId"]!.GetValue<string>().Should().Be(GroupId.ToString());
         wire["sources"]!["include"]![0]!["context"]!["defaultKind"]!.GetValue<string>().Should().Be("trade-fair");
@@ -283,7 +283,7 @@ public sealed class SelectorRulesTests
     {
         var selector = JsonSerializer.Deserialize<SubscriptionSelector>("""
             {
-              "entityTypes": ["event"],
+              "subjectTypes": ["event"],
               "domains": [ { "key": "style-fashion", "except": ["style-fashion/beauty"] } ],
               "topics": ["textile"],
               "excludeDomains": [],
@@ -308,7 +308,7 @@ public sealed class SelectorRulesTests
     [Fact]
     public void Contract_ShouldRoundTripTheTypesAroundTheSelector()
     {
-        var selector = new SubscriptionSelector { EntityTypes = ["event"], ExcludeTimeframes = ["past"] };
+        var selector = new SubscriptionSelector { SubjectTypes = ["event"], ExcludeTimeframes = ["past"] };
         var declaration = new SubscriptionDeclaration
         {
             TenantId = Guid.NewGuid(), ContainerId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",

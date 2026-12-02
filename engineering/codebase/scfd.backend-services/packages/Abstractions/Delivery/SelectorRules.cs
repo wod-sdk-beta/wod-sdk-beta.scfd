@@ -48,8 +48,8 @@ public static partial class SelectorRules
     /// <summary>Holds the most posts a change window may judge; a larger window is refused.</summary>
     public const int MaxWindowPosts = 10_000;
 
-    /// <summary>Gets the entity types a selector can require, as Layer 1 tags them.</summary>
-    public static IReadOnlyList<string> EntityTypes { get; } = ["event", "listing"];
+    /// <summary>Gets the subject types a selector can require, as Layer 1 tags them.</summary>
+    public static IReadOnlyList<string> SubjectTypes { get; } = ["event", "listing"];
 
     /// <summary>Gets the timeframes a selector can exclude, as Layer 1 tags them.</summary>
     public static IReadOnlyList<string> Timeframes { get; } = ["upcoming", "ongoing", "past", "evergreen", "unsure"];
@@ -61,9 +61,9 @@ public static partial class SelectorRules
         if (selector is null)
             return "A selector is required.";
 
-        foreach (string type in Items(selector.EntityTypes))
-            if (!EntityTypes.Contains(type))
-                return $"Entity type '{type}' is not one of {string.Join(", ", EntityTypes)}.";
+        foreach (string type in Items(selector.SubjectTypes))
+            if (!SubjectTypes.Contains(type))
+                return $"Subject type '{type}' is not one of {string.Join(", ", SubjectTypes)}.";
 
         var domains = Items(selector.Domains);
 
@@ -134,7 +134,7 @@ public static partial class SelectorRules
 
         return new SubscriptionSelector
         {
-            EntityTypes = Clean(selector.EntityTypes),
+            SubjectTypes = Clean(selector.SubjectTypes),
             Domains = [.. Items(selector.Domains).Where(domain => domain is not null)
                 .Select(domain => new SelectorDomain { Key = CleanOne(domain.Key), Except = Clean(domain.Except) })
                 .DistinctBy(domain => domain.Key, StringComparer.Ordinal)],
@@ -183,20 +183,20 @@ public static partial class SelectorRules
         return [.. set.Where(node => !set.Any(other => other.StartsWith(node + "/", StringComparison.Ordinal)))];
     }
 
-    /// <summary>Returns the (entity type, domain key) pairs the selector wants extracted: each required type, or both
-    /// <see cref="EntityTypes"/> when none is required, crossed with each domain include's key. Exceptions, topics and
+    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted: each required type, or both
+    /// <see cref="SubjectTypes"/> when none is required, crossed with each domain include's key. Exceptions, topics and
     /// exclusions add none.</summary>
-    public static IReadOnlyList<(string EntityType, string Domain)> Pairs(SubscriptionSelector selector)
+    public static IReadOnlyList<(string SubjectType, string Domain)> Pairs(SubscriptionSelector selector)
     {
-        IReadOnlyList<string> types = selector.EntityTypes.Count == 0 ? EntityTypes : [.. selector.EntityTypes.Distinct(StringComparer.Ordinal)];
+        IReadOnlyList<string> types = selector.SubjectTypes.Count == 0 ? SubjectTypes : [.. selector.SubjectTypes.Distinct(StringComparer.Ordinal)];
         var keys = selector.Domains.Select(domain => domain.Key).Distinct(StringComparer.Ordinal).ToList();
         return [.. types.SelectMany(type => keys.Select(key => (type, key)))];
     }
 
-    /// <summary>Tells whether the selector judges Layer 1 tags at all: any entity type, domain, topic or exclusion is
+    /// <summary>Tells whether the selector judges Layer 1 tags at all: any subject type, domain, topic or exclusion is
     /// set. A selector with none follows its sources alone and never waits for tags.</summary>
     public static bool HasTagClause(SubscriptionSelector selector) =>
-        selector.EntityTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
+        selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
         || selector.ExcludeDomains.Count > 0 || selector.ExcludeTopics.Count > 0 || selector.ExcludeTimeframes.Count > 0;
 
     /// <summary>Tells whether a tag is a Layer 1 answer a selector judges: tier <see cref="ExtractionTier.SmallModel"/> for the

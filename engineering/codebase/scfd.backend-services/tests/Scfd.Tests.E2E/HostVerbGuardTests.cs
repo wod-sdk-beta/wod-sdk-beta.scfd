@@ -47,7 +47,7 @@ public sealed class HostVerbGuardTests
         run.Output.Should().Contain("Usage: dotnet Scfd.Api.dll");
         foreach (string verb in Program.Verbs.Names)
             run.Output.Should().Contain(verb);
-        Program.Verbs.Names.Should().Contain(["ocharo", "marketplace", "rental-terms", "post-tags", "extract", "entities", "processing",
+        Program.Verbs.Names.Should().Contain(["ocharo", "marketplace", "rental-terms", "post-tags", "extract", "subjects", "processing",
             "sources", "pipelines", "subscriptions", "assets", "migrate", "config", "help"]);
         run.Error.Should().BeEmpty();
     }
@@ -93,7 +93,7 @@ public sealed class HostVerbGuardTests
         int connect = await VerbGuard.GuardAsync("pipelines", _ => throw new NpgsqlException("Failed to connect to 127.0.0.1:1"), error, CancellationToken.None);
         int timeout = await VerbGuard.GuardAsync("ocharo", _ => throw new TimeoutException("The operation has timed out."), error, CancellationToken.None);
         int update = await VerbGuard.GuardAsync("marketplace",
-            _ => throw new DbUpdateException("An error occurred while saving the entity changes.", new NpgsqlException("relation scfd.x\ndoes not exist")),
+            _ => throw new DbUpdateException("An error occurred while saving the subject changes.", new NpgsqlException("relation scfd.x\ndoes not exist")),
             error, CancellationToken.None);
         int cancel = await VerbGuard.GuardAsync("sources", ct => Task.FromCanceled<int>(ct), error, cancelled.Token);
         Func<Task> bug = () => VerbGuard.GuardAsync("assets", _ => throw new InvalidOperationException("A bug stays loud."), error, CancellationToken.None);

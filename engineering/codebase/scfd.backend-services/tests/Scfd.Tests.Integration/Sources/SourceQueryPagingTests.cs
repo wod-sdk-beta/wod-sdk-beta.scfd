@@ -86,7 +86,7 @@ public sealed class SourceQueryPagingTests
         foreach (var post in shown)
             post.Should().BeEquivalentTo(SourceHost.Value(await host.Overview.GetSourceProcessedPostAsync(source, post.PostId)).Post,
                 "a list item is the post the one-post read returns");
-        shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.EntityType == "listing" && tags.Current);
+        shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.SubjectType == "listing" && tags.Current);
         shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
         shown.Single(post => post.PostId == e).Should().Match<SourceProcessedPostModel>(post => post.State == PostState.Gone && post.GoneAt != null);
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
@@ -188,7 +188,7 @@ public sealed class SourceQueryPagingTests
     private static Task<int> TagAsync(SourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
         bool current = true, string domains = "[]") =>
         host.ExecuteAsync($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,timeframe,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,subject_type,domains,timeframe,
                 status,error,created_at)
             SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.container_id,p.revision,
                 1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,

@@ -11,17 +11,17 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 - Owns: `scfd.processing_runs`, and the `run_id` and `explicit` columns of `scfd.post_work` (017).
 - Re-run (`ReprocessingStore.QueueAsync`): one statement per use case, tags first, inside one transaction that records
   the run and its counts. The scope's current posts with a title or text, the since and prompt-version filters, for
-  extraction the use case's entity type (and, outside named posts, the demand's pairs), minus the posts the same run
+  extraction the use case's subject type (and, outside named posts, the demand's pairs), minus the posts the same run
   queued for tags. A post runs when its strictest mode is `auto`, or not `off` for named posts and listed sources (an
   explicit choice; only a run over every source leaves `manual` out); a row a worker holds stays. A queued row replaces a waiting one, takes the run and starts its attempts over.
 - Dry run: the same transaction rolled back, so its counts are exact. The estimate prices each use case from the
   newest production inferences of 30 days on its first configured route, summed per subject and averaged.
 - Status: the counts the run queued with (`scfd.processing_runs.counts`) and the run's rows still in the queue per
-  kind — waiting, held, retrying with their last errors. Downstream rows (extraction after tags, entity resolution after
+  kind — waiting, held, retrying with their last errors. Downstream rows (extraction after tags, subject resolution after
   extraction) carry the run too; the run is done when none remains.
 - Eval set: creates the set when missing (an existing one of another use case is refused), draws a seeded sample
   (`md5(seed || post id)`) of current posts whose sources are not `off` (for extraction, tagged with the use case's
-  entity type; for `current`, with a done answer), and adds one item per post not yet in the set, subject
+  subject type; for `current`, with a done answer), and adds one item per post not yet in the set, subject
   `scfd:post:{id}@{revision}`, tagged `unreviewed`. The AI module resolves each input through the Tagging lane's
   subject source.
 - Writes no post and no answer itself: the passes' workers do, as for any queued row.

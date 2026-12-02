@@ -6,10 +6,10 @@ controllers map the wire parameters and their caller to these messages and send 
 
 | Implements | Over |
 |---|---|
-| mediator `ICommandHandler` / `IQueryHandler`s, one handler class per resource (`TenantsRequestHandler`, `SourcesRequestHandler`, `RunsRequestHandler`, …) | the contract's brokers (`IRegistrationBroker`, run, post, delivery, entity, catalog and overview brokers, post search); no table and no SQL of its own |
+| mediator `ICommandHandler` / `IQueryHandler`s, one handler class per resource (`TenantsRequestHandler`, `SourcesRequestHandler`, `RunsRequestHandler`, …) | the contract's brokers (`IRegistrationBroker`, run, post, delivery, subject, catalog and overview brokers, post search); no table and no SQL of its own |
 
 - One folder per area, with the `Commands/` and `Queries/` it needs. `Registration`, `Runs`, `Posts`, `Delivery`,
-  `Entities`, `Sources` and `Search` keep their handlers here in `Handlers/`, `Console` and `Status` in
+  `Subjects`, `Sources` and `Search` keep their handlers here in `Handlers/`, `Console` and `Status` in
   `QueryHandlers/`. `Processing` holds only its messages; its handler is `ProcessingRequestHandler` in the host's
   Infrastructure layer (`service/Scfd.Infrastructure/Processing/Handlers/`).
 - A handler that acts on a tenant checks the resolved `Caller` against it (an operator acts on any; another tenant

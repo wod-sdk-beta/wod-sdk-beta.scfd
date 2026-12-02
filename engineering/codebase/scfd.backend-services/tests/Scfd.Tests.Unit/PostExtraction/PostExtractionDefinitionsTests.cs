@@ -152,7 +152,7 @@ public sealed class PostExtractionDefinitionsTests
     [Fact]
     public void Variables_ShouldCarryThePostFieldsAndItsTags_AndThreeMoreForAListing()
     {
-        PostExtractionDefinitions.Variables.Should().Contain(["title", "text", "dates", "place", "prices", "postedAt", "entityType", "domains",
+        PostExtractionDefinitions.Variables.Should().Contain(["title", "text", "dates", "place", "prices", "postedAt", "subjectType", "domains",
             "about", "timeframe", "titleEn"]);
         PostExtractionDefinitions.Variables.Should().NotContain(["attributes", "section", "seller"]);
         PostExtractionDefinitions.VariablesOf("extract-event").Should().Equal([.. PostExtractionDefinitions.Variables, "eventFormats"]);

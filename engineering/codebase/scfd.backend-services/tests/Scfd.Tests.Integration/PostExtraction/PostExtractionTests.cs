@@ -26,7 +26,7 @@ public sealed class PostExtractionTests
     private const string Title = "Tashkent Fashion Week";
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi. Kirish 50 000 so'm. "
         + "Dizaynerlar uchun ro'yxatdan o'tish 1 dekabrgacha davom etadi.";
-    private const string User = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{entityType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
+    private const string User = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{subjectType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class PostExtractionTests
         {
             TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "fashion-events",
             Schema = PostEnvelopeConstants.EventSchema,
-            Selector = new SubscriptionSelector { EntityTypes = ["event"], Topics = ["textile"] },
+            Selector = new SubscriptionSelector { SubjectTypes = ["event"], Topics = ["textile"] },
         }));
         var capture = PostStoreTests.Envelope(Title, Text) with { Kind = null };
         var saved = await host.SaveAsync("fw", Title, Text, envelope: capture);
@@ -130,7 +130,7 @@ public sealed class PostExtractionTests
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var secondary = await host.SaveAsync("expo", "Textile expo", "To'qimachilik ko'rgazmasi dekabrda.");
         host.Caller.Enqueue(
-            ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing", domains: [new { node = "real-estate", primary = true }])),
+            ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])),
             ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "business-and-finance", primary = true }])),
             ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "business-and-finance", primary = true },
                 new { node = "style-fashion", primary = false }])));
@@ -245,14 +245,14 @@ public sealed class PostExtractionTests
     {
         await using var host = await StartAsync(Want("event", "style-fashion"));
         var flat = await host.SaveAsync("flat", "2-room flat", "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.");
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing",
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing",
             domains: [new { node = "real-estate", primary = true }])));
         await host.Tags.ProcessDueAsync();
 
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0);
 
         host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted
-            .Add(new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+            .Add(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
 
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest
         {
@@ -344,7 +344,7 @@ public sealed class PostExtractionTests
         return host;
     }
 
-    internal static PostExtractionWant Want(string entityType, string domain) => new() { EntityType = entityType, Domain = domain };
+    internal static PostExtractionWant Want(string subjectType, string domain) => new() { SubjectType = subjectType, Domain = domain };
 
     internal static IPostExtractionBroker Extraction(TagsHost host) => host.Scoped.GetRequiredService<IPostExtractionBroker>();
 

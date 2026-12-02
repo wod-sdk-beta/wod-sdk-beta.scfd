@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the done <c>post-tags</c> answer an extraction reads: the one for the post's current title and text.</summary>
-internal sealed record ExtractionTags(string EntityType, IReadOnlyList<PostTagsDomain> Domains, string? About, string? Timeframe, string? TitleEn)
+internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTagsDomain> Domains, string? About, string? Timeframe, string? TitleEn)
 {
     /// <summary>Gets the primary node, the first when none is marked.</summary>
     internal string? Primary => Domains.FirstOrDefault(domain => domain.Primary)?.Node ?? Domains.FirstOrDefault()?.Node;
@@ -68,7 +68,7 @@ internal static partial class PostExtractionContent
     }
 
     /// <summary>Builds the prompt variables: the post fields <c>title</c>, <c>text</c> (phone-scrubbed, then cut), <c>sourceCategory</c>,
-    /// <c>language</c>, <c>dates</c>, <c>place</c>, <c>prices</c>, <c>postedAt</c>, and the tags <c>entityType</c>,
+    /// <c>language</c>, <c>dates</c>, <c>place</c>, <c>prices</c>, <c>postedAt</c>, and the tags <c>subjectType</c>,
     /// <c>domains</c>, <c>about</c>, <c>timeframe</c>, <c>titleEn</c>; an absent value reads <c>unknown</c> or <c>none</c>.
     /// <paramref name="firstSeen"/> bounds an unknown publication date.</summary>
     internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, ExtractionTags tags, int maxTextChars,
@@ -82,7 +82,7 @@ internal static partial class PostExtractionContent
         ["place"] = PostTagsContent.Place(envelope.Location),
         ["prices"] = Prices(envelope.Prices),
         ["postedAt"] = PostTagsContent.PostedAt(envelope.PostedAt, firstSeen),
-        ["entityType"] = tags.EntityType,
+        ["subjectType"] = tags.SubjectType,
         ["domains"] = tags.Domains.Count == 0 ? "none"
             : string.Join(", ", tags.Domains.OrderByDescending(domain => domain.Primary).Select(domain => domain.Node)),
         ["about"] = string.IsNullOrWhiteSpace(tags.About) ? "unknown" : tags.About,

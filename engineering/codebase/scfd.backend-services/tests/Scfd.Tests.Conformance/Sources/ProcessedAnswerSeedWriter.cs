@@ -19,7 +19,7 @@ internal static class ProcessedAnswerSeedWriter
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await using (var tags = new NpgsqlCommand($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,subject_type,domains,topics,about,
                 timeframe,confidence,title_en,flags,status,error,created_at)
             SELECT p.id,{Hash},p.container_id,p.revision,@prompt,@model,@type,@domains,@topics,@about,@timeframe,@confidence,@titleEn,
                 @flags,@status,@error,@at
@@ -29,7 +29,7 @@ internal static class ProcessedAnswerSeedWriter
             tags.Parameters.AddWithValue("post", seed.PostId);
             tags.Parameters.AddWithValue("prompt", NpgsqlDbType.Integer, (object?)seed.PromptVersion ?? DBNull.Value);
             tags.Parameters.AddWithValue("model", NpgsqlDbType.Text, (object?)seed.Model ?? DBNull.Value);
-            tags.Parameters.AddWithValue("type", NpgsqlDbType.Text, (object?)seed.EntityType ?? DBNull.Value);
+            tags.Parameters.AddWithValue("type", NpgsqlDbType.Text, (object?)seed.SubjectType ?? DBNull.Value);
             tags.Parameters.AddWithValue("domains", NpgsqlDbType.Jsonb,
                 JsonSerializer.Serialize(seed.Domains.Select((key, index) => new { node = key, primary = index == 0 })));
             tags.Parameters.AddWithValue("topics", seed.Topics.ToArray());

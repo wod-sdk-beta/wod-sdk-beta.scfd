@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Drives Layer 2 extraction demand from the active selector subscriptions: the pairs the configured list names,
-/// in every container, plus an (entity type, domain key) pair for each domain include of each active selector, in the
+/// in every container, plus an (subject type, domain key) pair for each domain include of each active selector, in the
 /// container that selector's subscription follows.</summary>
 /// <remarks>
 ///   - a selector's pair never reaches another container's posts: one tenant's selector buys no extraction of another
@@ -67,8 +67,8 @@ public sealed class SelectorPostExtractionDemand(
             while (await reader.ReadAsync(ct))
             {
                 var containerId = reader.GetGuid(0);
-                foreach (var (entityType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(1))))
-                    pairs.Add(new PostExtractionWant { EntityType = entityType, Domain = domain, ContainerId = containerId });
+                foreach (var (subjectType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(1))))
+                    pairs.Add(new PostExtractionWant { SubjectType = subjectType, Domain = domain, ContainerId = containerId });
             }
         var read = (IReadOnlyList<PostExtractionWant>)[.. pairs.Distinct()];
 

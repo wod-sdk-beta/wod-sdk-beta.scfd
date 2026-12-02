@@ -58,18 +58,18 @@ internal sealed partial class ModulePostBroker
             ? await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
         await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,prompt_hash,inference_id,model,
-                entity_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
-            VALUES(@post,@hash,@container,@revision,@promptVersion,@promptHash,@inference,@model,@entity,CAST(@domains AS jsonb),@topics,
+                subject_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
+            VALUES(@post,@hash,@container,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
                 @about,@timeframe,@items,@language,@confidence,@titleEn,CAST(@flags AS jsonb),@status,@error,@now)
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=EXCLUDED.prompt_version,
-                prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,model=EXCLUDED.model,entity_type=EXCLUDED.entity_type,
+                prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,model=EXCLUDED.model,subject_type=EXCLUDED.subject_type,
                 domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=EXCLUDED.about,timeframe=EXCLUDED.timeframe,items=EXCLUDED.items,
                 language=EXCLUDED.language,confidence=EXCLUDED.confidence,title_en=EXCLUDED.title_en,flags=EXCLUDED.flags,
                 status=EXCLUDED.status,error=EXCLUDED.error,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("container", record.ContainerId), ("revision", record.Revision),
             ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
-            ("entity", done ? tags!.EntityType : null), ("domains", PostTagsStore.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
+            ("subject", done ? tags!.SubjectType : null), ("domains", PostTagsStore.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
             ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
             ("items", tags?.Items), ("language", tags?.Language), ("confidence", tags?.Confidence), ("titleEn", tags?.TitleEn),
             ("flags", PostTagsStore.Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status), ("error", record.Error), ("now", now));
@@ -107,14 +107,14 @@ internal sealed partial class ModulePostBroker
         NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT t.entity_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
+            SELECT t.subject_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
                 e.post_id IS NOT NULL,e.answer->>'format',(e.answer->'occurrences'->0)::text,t.timeframe,t.prompt_hash,
                 COALESCE(e.content_hash=@hash AND e.role IN ('announcement','update','report')
                     AND (NULLIF(btrim(e.answer->'name'->>'en'),'') IS NOT NULL
                         OR NULLIF(btrim(e.answer->'name'->>'original'),'') IS NOT NULL),false)
             FROM scfd.post_tags t
             LEFT JOIN scfd.post_extractions e ON e.post_id=t.post_id AND e.content_hash=t.content_hash
-                AND e.use_case=@useCase AND e.status='done' AND t.entity_type='event'
+                AND e.use_case=@useCase AND e.status='done' AND t.subject_type='event'
             WHERE t.post_id=@post AND t.status='done' ORDER BY t.content_hash=@hash DESC,t.created_at DESC LIMIT 1
             """, ("post", postId), ("hash", contentHash), ("useCase", PostExtractionConstants.EventUseCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -132,12 +132,12 @@ internal sealed partial class ModulePostBroker
             reader.IsDBNull(9) ? null : reader.GetString(9), reader.GetBoolean(12)));
     }
 
-    /// <summary>Reads what extraction takes from a done tags answer — entity type, domains, about, timeframe and English
+    /// <summary>Reads what extraction takes from a done tags answer — subject type, domains, about, timeframe and English
     /// title — as one comparable text, or null when the content has no done answer.</summary>
     private static async Task<string?> ExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, CancellationToken ct) =>
         await PostSql.ScalarAsync(connection, transaction, """
-            SELECT jsonb_build_array(entity_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
+            SELECT jsonb_build_array(subject_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
 
@@ -168,16 +168,16 @@ internal sealed partial class ModulePostBroker
             return null;
 
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_hash,entity_type,domains,topics,timeframe,flags,status,created_at)
-            SELECT p.id,@hash,p.container_id,p.revision+@bump,@rule,@entity,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
+            SELECT p.id,@hash,p.container_id,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
             FROM scfd.posts p WHERE p.container_id=@container AND p.id=@post
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=NULL,prompt_hash=EXCLUDED.prompt_hash,
-                inference_id=NULL,model=NULL,entity_type=EXCLUDED.entity_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
+                inference_id=NULL,model=NULL,subject_type=EXCLUDED.subject_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
                 timeframe=EXCLUDED.timeframe,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
                 error=NULL,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done'
             """, ct, ("post", postId), ("hash", contentHash), ("container", containerId), ("bump", bump),
-            ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("entity", tags.EntityType),
+            ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", tags.SubjectType),
             ("domains", PostTagsStore.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
 
         return tags.ToStored();

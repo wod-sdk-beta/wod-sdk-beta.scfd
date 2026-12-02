@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Describes the versioned <see cref="PostTagsConstants.UseCase"/> use case: its code-owned answer schema and the
 /// prompt variables the pass supplies.</summary>
-/// <remarks>The answer is one object: <c>entityType</c> (<c>event</c> · <c>listing</c> · <c>none</c> · <c>unsure</c>),
+/// <remarks>The answer is one object: <c>subjectType</c> (<c>event</c> · <c>listing</c> · <c>none</c> · <c>unsure</c>),
 /// <c>domains</c> (<c>[{node, primary}]</c>, taxonomy keys), <c>topics</c> (open English tags), <c>about</c>,
 /// <c>timeframe</c> (<c>upcoming</c> · <c>ongoing</c> · <c>past</c> · <c>evergreen</c> · <c>unsure</c>), <c>items</c>,
 /// <c>language</c>, <c>confidence</c> (0–1), <c>titleEn</c> and <c>flags</c> (<c>[{field, reason, proposed}]</c>).</remarks>
@@ -58,15 +58,15 @@ public static class PostTagsDefinition
     }
 }
 
-/// <summary>Refers to what kind of entity a post is about (scfd-entity-model #4).</summary>
-internal enum PostEntityType { Event, Listing, None, Unsure }
+/// <summary>Refers to what kind of subject a post is about (scfd-entity-model #4).</summary>
+internal enum PostSubjectType { Event, Listing, None, Unsure }
 
 /// <summary>Refers to when the post's subject happens relative to its publication.</summary>
 internal enum PostTimeframe { Upcoming, Ongoing, Past, Evergreen, Unsure }
 
 /// <summary>Represents one model answer as the schema states it.</summary>
 internal sealed record PostTagsAnswer(
-    PostEntityType EntityType,
+    PostSubjectType SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
     IReadOnlyList<string> Topics,
     string About,

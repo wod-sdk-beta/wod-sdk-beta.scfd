@@ -15,9 +15,9 @@ public sealed record ProcessedAnswerSeed
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
     public string? Error { get; init; }
 
-    /// <summary>Gets the entity type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>; none for an answer
+    /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>; none for an answer
     /// that is not done.</summary>
-    public string? EntityType { get; init; } = "event";
+    public string? SubjectType { get; init; } = "event";
 
     /// <summary>Gets the taxonomy keys the answer kept, the primary one first.</summary>
     public IReadOnlyList<string> Domains { get; init; } = [];

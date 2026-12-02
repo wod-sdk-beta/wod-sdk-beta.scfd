@@ -439,7 +439,7 @@ public abstract class SourceOverviewBrokerConformance
     }
 
     /// <summary>The processed read lists every post with a tags answer — with its domains and extraction summary — and
-    /// filters by entity type before paging; a filter key outside the general set is ignored and echoed.</summary>
+    /// filters by subject type before paging; a filter key outside the general set is ignored and echoed.</summary>
     [Fact]
     public async Task QuerySourceProcessed_ShouldListTaggedPostsWithTheirTagsAndExtraction()
     {
@@ -463,7 +463,7 @@ public abstract class SourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = runway, EntityType = "event", Domains = ["style-fashion/womens-fashion", "style-fashion"],
+            PostId = runway, SubjectType = "event", Domains = ["style-fashion/womens-fashion", "style-fashion"],
             Topics = ["fashion-week"], About = "a fashion week", TitleEn = "Tashkent Fashion Week", Confidence = 0.9m,
             Flags = [new ProcessedFlagModel("timeframe", "unsure", "upcoming")], AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
@@ -479,7 +479,7 @@ public abstract class SourceOverviewBrokerConformance
         });
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = flat, EntityType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", PromptVersion = 4,
+            PostId = flat, SubjectType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", PromptVersion = 4,
             AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
@@ -491,7 +491,7 @@ public abstract class SourceOverviewBrokerConformance
                 },
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, EntityType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
 
         var all = Value(await Overview.QuerySourceProcessedAsync(context.Source.Id, new()));
 
@@ -507,7 +507,7 @@ public abstract class SourceOverviewBrokerConformance
         all.Items.Single(post => post.PostId == flat).Should().Match<SourceProcessedPostModel>(post => post.Kind == PostKind.Event
             && post.State == PostState.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
         all.Items.Single(post => post.PostId == essay).Kind.Should().Be(PostKind.News);
-        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == "done" && tags.Current && tags.EntityType == "event"
+        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == "done" && tags.Current && tags.SubjectType == "event"
             && tags.About == "a fashion week" && tags.TitleEn == "Tashkent Fashion Week" && tags.Confidence == 0.9m
             && tags.Timeframe == "upcoming" && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.Primary)).Should()
@@ -568,7 +568,7 @@ public abstract class SourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rateLimited", EntityType = null, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rateLimited", SubjectType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var overviews = Value(await Overview.ListOverviewAsync(context.Container));
@@ -665,7 +665,7 @@ public abstract class SourceOverviewBrokerConformance
         });
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = flat, EntityType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", AnsweredAtUtc = at,
+            PostId = flat, SubjectType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
                 UseCase = "extract-listing", Model = "openai/gpt-5-mini", PromptVersion = 3,
@@ -677,7 +677,7 @@ public abstract class SourceOverviewBrokerConformance
                 ],
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, EntityType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var listed = Value(await Overview.QuerySourceProcessedAsync(context.Source.Id, new())).Items;

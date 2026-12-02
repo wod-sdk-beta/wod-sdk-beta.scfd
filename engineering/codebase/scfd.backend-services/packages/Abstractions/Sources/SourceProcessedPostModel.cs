@@ -54,7 +54,7 @@ public sealed record SourceProcessedPostModel
     public ProcessedExtractionModel? Extraction { get; init; }
 }
 
-/// <summary>Represents a post's <c>post-tags</c> answer: entity type, domains, topics and routing fields.</summary>
+/// <summary>Represents a post's <c>post-tags</c> answer: subject type, domains, topics and routing fields.</summary>
 public sealed record ProcessedTagsModel
 {
     /// <summary>Gets the answer's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
@@ -66,8 +66,8 @@ public sealed record ProcessedTagsModel
     /// <summary>Gets whether the answer is about the post's current title and text.</summary>
     public bool Current { get; init; }
 
-    /// <summary>Gets the entity type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>.</summary>
-    public string? EntityType { get; init; }
+    /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>.</summary>
+    public string? SubjectType { get; init; }
 
     /// <summary>Gets the taxonomy nodes the answer kept, the primary one first.</summary>
     public IReadOnlyList<ProcessedDomainModel> Domains { get; init; } = [];
@@ -151,7 +151,7 @@ public sealed record ProcessedExtractionModel
     /// <summary>Gets why a failed or unavailable answer has no summary.</summary>
     public string? Error { get; init; }
 
-    /// <summary>Gets what the post does for its entity: <c>announcement</c>, <c>update</c>, <c>report</c>,
+    /// <summary>Gets what the post does for its subject: <c>announcement</c>, <c>update</c>, <c>report</c>,
     /// <c>mention</c> or <c>unsure</c>.</summary>
     public string? Role { get; init; }
 

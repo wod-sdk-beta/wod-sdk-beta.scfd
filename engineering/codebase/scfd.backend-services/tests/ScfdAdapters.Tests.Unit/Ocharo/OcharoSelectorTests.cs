@@ -169,7 +169,7 @@ public sealed class OcharoSelectorTests
     {
         SelectorRules.Validate(Resolved).Should().BeNull();
         SelectorRules.Normalize(Resolved).Should().BeEquivalentTo(Resolved, options => options.WithStrictOrdering());
-        Resolved.EntityTypes.Should().Equal("event");
+        Resolved.SubjectTypes.Should().Equal("event");
         Resolved.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");
         Resolved.Domains[0].Except.Should().Equal("style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art");
         Resolved.ExcludeTimeframes.Should().Equal("past");

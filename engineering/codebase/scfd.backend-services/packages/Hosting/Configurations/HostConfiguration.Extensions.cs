@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -43,7 +43,7 @@ public static partial class HostConfiguration
         builder.Services.AddScfdPosts();
         builder.Services.AddScfdDelivery();
         builder.Services.AddScfdSubscriptionPreview();
-        builder.Services.AddScfdEntityReads();
+        builder.Services.AddScfdSubjectReads();
         builder.Services.AddScfdReads();
         builder.Services.AddScfdSources();
         builder.Services.AddScfdEngine();

@@ -29,7 +29,7 @@ internal sealed partial class PostSearchStore
     {
         PostSearchSort.PostDate => TimestampFilter("p.published_at"),
         PostSearchSort.CollectedDate => TimestampFilter("p.first_seen_at"),
-        PostSearchSort.EventDate => "AND (p.kind = 'event' OR t.entity_type = 'event')",
+        PostSearchSort.EventDate => "AND (p.kind = 'event' OR t.subject_type = 'event')",
         _ => "",
     };
 

@@ -29,7 +29,7 @@
 | Working rules for agents | `engineering/development/rules.md` |
 | AI post tagging (Layer 1): prompt, verbs, rollout | `engineering/development/post-tags.md` |
 | AI extraction (Layer 2): use cases, demand, evidence, verbs | `engineering/development/extraction.md` |
-| Entities: events, listings, roles, cadence, unsure flags, reads, the change feed, verbs | `engineering/development/entities.md` |
+| Subjects: events, listings, roles, cadence, unsure flags, reads, the change feed, verbs | `engineering/development/subjects.md` |
 | AI operations: model-processing mode per source, re-runs, status, evals from stored posts, the `api/ai` mount | `engineering/development/ai-operations.md` |
 | Selector subscriptions: the `subscriptions` host verb (list, change, preview, diff, explain, adopt), the shadow procedure, a consumer's switch | `engineering/development/subscription-selectors.md` |
 | OLX rental-terms processing | `engineering/development/olx-ai.md` |
@@ -56,10 +56,10 @@
 | Project | What it is |
 |---|---|
 | `packages/Domain` | provider-free search ranking and date enums shared by the SDK and the hosts |
-| `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wow2.post.v1`, delivery types, the entity reads `IEntitiesBroker` |
+| `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wow2.post.v1`, delivery types, the subject reads `ISubjectsBroker` |
 | `packages/Module` | Form 1: the store on PostgreSQL, `AddScfd()`, the SQL migration set and boot self-test, the lane folders |
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
-| `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeEntitiesBroker`, …) and the conformance suites |
+| `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
 | `sources/{Abstractions,Collection,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching (robots, pacing, safety) and its test kit (`engineering/development/sources-family.md`) |
 | `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter, capture reader, no network I/O; the list: `engineering/architecture/package-registry.md` § Source readers |
@@ -83,5 +83,5 @@
 ### `codebase/scfd.frontend-services/`
 | Project | What it is |
 |---|---|
-| `packages/fe-scfd` | `@wow-two-beta/fe-scfd`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createScfdClient`, `createEntitiesClient`), `./admin` (`ScfdConsoleProvider` and one panel per console page) |
+| `packages/fe-scfd` | `@wow-two-beta/fe-scfd`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createScfdClient`, `createSubjectsClient`), `./admin` (`ScfdConsoleProvider` and one panel per console page) |
 | `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `Scfd.Api` |

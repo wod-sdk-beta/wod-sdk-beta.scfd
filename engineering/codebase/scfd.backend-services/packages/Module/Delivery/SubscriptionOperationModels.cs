@@ -98,8 +98,8 @@ public sealed record SelectorDiffItem
     /// <summary>Gets the clauses behind the selector's verdict.</summary>
     public IReadOnlyList<string> Clauses { get; init; } = [];
 
-    /// <summary>Gets the entity type the Layer 1 answer gave, or null when it gave none.</summary>
-    public string? EntityType { get; init; }
+    /// <summary>Gets the subject type the Layer 1 answer gave, or null when it gave none.</summary>
+    public string? SubjectType { get; init; }
 
     /// <summary>Gets the post's most specific domain nodes.</summary>
     public IReadOnlyList<string> Domains { get; init; } = [];
@@ -133,8 +133,8 @@ public sealed record SelectorExplainModel
     /// <summary>Gets the merged context an event of this revision would carry in its payload.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Gets the entity type the Layer 1 answer gave, or null when it gave none.</summary>
-    public string? EntityType { get; init; }
+    /// <summary>Gets the subject type the Layer 1 answer gave, or null when it gave none.</summary>
+    public string? SubjectType { get; init; }
 
     /// <summary>Gets the post's most specific domain nodes.</summary>
     public IReadOnlyList<string> Domains { get; init; } = [];

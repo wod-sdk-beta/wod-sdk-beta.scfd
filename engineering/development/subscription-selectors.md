@@ -1,6 +1,6 @@
 # Subscription selectors
 
-A selector subscription follows Layer 1 tags and sources over one container instead of one pipeline: entity types, taxonomy
+A selector subscription follows Layer 1 tags and sources over one container instead of one pipeline: subject types, taxonomy
 domains, topics, timeframes and source groups, as data a client edits. The `subscriptions` host verb lists, changes,
 previews, diffs, explains and adopts them from the deployed host, so the shadow period and the consumer's cutover run
 through Wheelhouse Run with no operator token.
@@ -19,7 +19,7 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   shows the mode, `ocharo setup … --model-processing auto` sets it. Ocharo's selector follows every registry publisher
   the container provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
-- Extraction demand: each active selector adds an (entity type × domain include) pair beside
+- Extraction demand: each active selector adds an (subject type × domain include) pair beside
   `Scfd__Processing__Extraction__Wanted__N__*`, wanted only in the container the selector follows, so no new setting
   is needed and no other tenant's posts are extracted for it, nor the pool's unless it follows the pool. A change
   queues the extractions for its new pairs in that container (`extraction.md`).
@@ -107,7 +107,7 @@ Judges every post of the selector's container that changed since `--since` (defa
   `--counts-only` lists none and excludes `--limit` and `--pending`.
 - An item carries `postId`, `source` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
   140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selector`
-  (`match` · `noMatch` · `pending`), the `clauses` behind it, `entityType`, the most specific `domains`, `topics` and the
+  (`match` · `noMatch` · `pending`), the `clauses` behind it, `subjectType`, the most specific `domains`, `topics` and the
   `timeframe` of the Layer 1 answer. stderr lists the same disagreements without titles.
 - A fashion-event report with `timeframe: past` that the selector's `excludeTimeframes` holds back shows as `filterOnly`
   while the filter still passes it; the `timeframe` on each item is what decides whether to keep the clause.

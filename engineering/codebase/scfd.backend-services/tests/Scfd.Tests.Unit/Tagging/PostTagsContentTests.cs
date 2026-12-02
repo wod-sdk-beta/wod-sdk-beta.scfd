@@ -46,9 +46,9 @@ public sealed class PostTagsContentTests
     }
 
     [Fact]
-    public void Overlay_ShouldWriteNoTypeTag_WhenTheEntityTypeIsUnsure()
+    public void Overlay_ShouldWriteNoTypeTag_WhenTheSubjectTypeIsUnsure()
     {
-        var tagged = PostTagsOverlay.Apply(Envelope(), Stored() with { EntityType = "unsure", TitleEn = null });
+        var tagged = PostTagsOverlay.Apply(Envelope(), Stored() with { SubjectType = "unsure", TitleEn = null });
 
         tagged.Tags.Should().NotContain(tag => tag.Tag.StartsWith(PostTagsConstants.TypeTagPrefix, StringComparison.Ordinal));
         tagged.Extras.Should().NotContainKey(PostTagsConstants.ExtrasNamespace);

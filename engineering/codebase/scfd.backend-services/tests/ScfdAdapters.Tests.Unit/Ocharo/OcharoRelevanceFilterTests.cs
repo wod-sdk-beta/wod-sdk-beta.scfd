@@ -24,7 +24,7 @@ public sealed class OcharoRelevanceFilterTests
         filter.Matches(Overlaid(Envelope(RulesYesTitle), "listing", "real-estate", 0.95)).Should().BeTrue();
     }
 
-    /// <summary>Each row: the tags' entity type, node, the answer's confidence and tier; the verdict the removed
+    /// <summary>Each row: the tags' subject type, node, the answer's confidence and tier; the verdict the removed
     /// classification step gave for Ocharo's pair; and whether the old filter passed the post the rules reject.</summary>
     [Theory]
     [InlineData("event", "style-fashion", 0.9, false, "relevant", true)]
@@ -39,10 +39,10 @@ public sealed class OcharoRelevanceFilterTests
     [InlineData("listing", "real-estate", 0.9, false, "irrelevant", false)]
     [InlineData("none", "style-fashion", 0.9, false, "irrelevant", false)]
     [InlineData("unsure", "style-fashion", 0.9, false, "uncertain", false)]
-    public void Filter_decides_as_the_old_verdict_did(string entityType, string? node, double? confidence, bool rule, string oldVerdict,
+    public void Filter_decides_as_the_old_verdict_did(string subjectType, string? node, double? confidence, bool rule, string oldVerdict,
         bool oldPassed)
     {
-        var post = Overlaid(Envelope(RulesNoTitle), entityType, node, confidence, rule);
+        var post = Overlaid(Envelope(RulesNoTitle), subjectType, node, confidence, rule);
 
         new OcharoFashionFilter().Matches(post).Should().BeFalse();
         new OcharoRelevanceFilter().Matches(post).Should().Be(oldPassed, $"the old verdict was {oldVerdict} at {confidence}");
@@ -88,14 +88,14 @@ public sealed class OcharoRelevanceFilterTests
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
-    /// <summary>Adds the tags the post-tags overlay writes for an answer: <c>type:{entityType}</c> unless it is unsure, then
+    /// <summary>Adds the tags the post-tags overlay writes for an answer: <c>type:{subjectType}</c> unless it is unsure, then
     /// the node and each ancestor, every tag scored with the answer's confidence; a rule's tags take tier
     /// <see cref="ExtractionTier.Rules"/> and no score.</summary>
-    private static PostEnvelope Overlaid(PostEnvelope envelope, string entityType, string? node, double? confidence, bool rule = false)
+    private static PostEnvelope Overlaid(PostEnvelope envelope, string subjectType, string? node, double? confidence, bool rule = false)
     {
         var keys = new List<string>();
-        if (entityType != "unsure")
-            keys.Add("type:" + entityType);
+        if (subjectType != "unsure")
+            keys.Add("type:" + subjectType);
         for (var current = node; !string.IsNullOrEmpty(current); current = current.LastIndexOf('/') is var cut and > 0 ? current[..cut] : null)
             keys.Add("domain:" + current);
 

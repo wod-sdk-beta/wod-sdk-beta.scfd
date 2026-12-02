@@ -46,8 +46,8 @@ public sealed class ListingRouteTests
 
         var options = stack.Host.Services.GetRequiredService<IOptions<PostExtractionOptions>>().Value;
 
-        options.Wanted.Should().Equal(new PostExtractionWant { EntityType = "event", Domain = "style-fashion" },
-            new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        options.Wanted.Should().Equal(new PostExtractionWant { SubjectType = "event", Domain = "style-fashion" },
+            new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
     }
 
     [Fact]
@@ -214,9 +214,9 @@ public sealed class ListingRouteTests
             [AiEnabled] = "true",
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostTagsConstants.SectionName}:Enabled"] = "true",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "event",
+            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
-            [$"{PostExtractionConstants.SectionName}:Wanted:1:EntityType"] = "listing",
+            [$"{PostExtractionConstants.SectionName}:Wanted:1:SubjectType"] = "listing",
             [$"{PostExtractionConstants.SectionName}:Wanted:1:Domain"] = "real-estate",
         });
         builder.WebHost.UseTestServer();

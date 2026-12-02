@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Search, general filters and order for the posts of one source that the AI passes processed; the same
-/// request shape as <see cref="SourcePostQuery"/>, with <see cref="SourcePostFilterKeys.Type"/> naming the entity type.</summary>
+/// request shape as <see cref="SourcePostQuery"/>, with <see cref="SourcePostFilterKeys.Type"/> naming the subject type.</summary>
 public sealed record SourceProcessedQuery
 {
     /// <summary>The page size when none is asked for.</summary>
@@ -42,7 +42,7 @@ public sealed record SourceProcessedPage(IReadOnlyList<SourceProcessedPostModel>
 /// <summary>Holds the rules every form of the processed read shares.</summary>
 public static class SourceProcessedQueryRules
 {
-    /// <summary>Holds the entity types a tags answer names beyond the post kinds; the type facet lists them after the kinds.</summary>
+    /// <summary>Holds the subject types a tags answer names beyond the post kinds; the type facet lists them after the kinds.</summary>
     public static IReadOnlyList<string> UnclassifiedTypes { get; } = ["none", "unsure"];
 
     /// <summary>Builds the <c>NotFound</c> error of a post a source does not show as processed.</summary>

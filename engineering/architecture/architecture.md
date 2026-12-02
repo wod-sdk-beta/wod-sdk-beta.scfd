@@ -26,11 +26,11 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | Project | Responsibility |
 |---|---|
 | `packages/Domain` | provider-free search ranking and date enums shared by the SDK and host |
-| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wow2.post.v1`, delivery types, the entity reads `IEntitiesBroker`; no DI, options or I/O |
-| `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Entities/` · `Reprocessing/` · `Budget/` |
+| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wow2.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
+| `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Subjects/` · `Reprocessing/` · `Budget/` |
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
 | `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
-| `packages/Testing` | registry, run, post, delivery and entity-read fakes and their shared conformance suites |
+| `packages/Testing` | registry, run, post, delivery and subject-read fakes and their shared conformance suites |
 | `sources/{Abstractions,Collection,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching over core `Http/Safety` and its test kit |
 | `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; no network I/O |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
@@ -55,11 +55,11 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 - Generic readers use AngleSharp and bounded XML/JSON parsers; extraction runs without model services. The Layer 1
   `post-tags` pass (`Tagging/`) calls the shared AI runner through the AI contract only, when the host composes the AI
   module, and writes its tags back through the post's resolve. Layer 2 extraction (`PostExtraction/`) calls it the
-  same way for the (entity type, domain) pairs its demand gate wants and stores evidence-checked answers beside the
-  post, never in it. The entity layer (`Entities/`) reads those answers with no model call and binds each post, with a
+  same way for the (subject type, domain) pairs its demand gate wants and stores evidence-checked answers beside the
+  post, never in it. The subject layer (`Subjects/`) reads those answers with no model call and binds each post, with a
   role, to one event (editions, cadence, a predicted next run) or one listing (offers across authors and sites).
-  Every entity change appends to the container's entity change feed (`scfd.entity_events`) in the same transaction;
-  `IEntitiesBroker` reads entities, their years, posts and calendar and pages that feed on the pull cursor's rules,
+  Every subject change appends to the container's subject change feed (`scfd.subject_events`) in the same transaction;
+  `ISubjectsBroker` reads subjects, their years, posts and calendar and pages that feed on the pull cursor's rules,
   beside the post feed and apart from subscription delivery. Captures and
   conditional-response replay bodies stay in PostgreSQL while Files integration is unbound.
 - Hosting explicitly composes all engine lanes and opts into the worker. A library consumer can register the

@@ -32,20 +32,20 @@ public sealed class SelectorDemandTests
     private const string FlatText = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga.";
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
-    private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
-    private static readonly SubscriptionSelector Flats = new() { EntityTypes = ["listing"], Domains = [new SelectorDomain { Key = "real-estate" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Flats = new() { SubjectTypes = ["listing"], Domains = [new SelectorDomain { Key = "real-estate" }] };
 
     [Fact]
     public async Task Demand_ShouldUniteTheConfigListWithActiveSelectors()
     {
         await using var host = await PostHost.StartAsync();
-        await using var demand = Open(host, new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        await using var demand = Open(host, new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         (await demand.WantedAsync()).Should().Equal(Pairs("listing:real-estate"), "no selector wants anything yet");
 
         await SubscribeAsync(host, "beauty-less", new SubscriptionSelector
         {
-            EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }],
+            SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }],
             Topics = ["textile"], ExcludeDomains = ["sports"],
         });
         host.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -188,7 +188,7 @@ public sealed class SelectorDemandTests
     [Fact]
     public async Task ConfiguredPair_ShouldStillQueueExtraction_InEveryContainer()
     {
-        await using var host = await StartExtractingAsync(new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
@@ -217,7 +217,7 @@ public sealed class SelectorDemandTests
         await TagFlatsAsync(host, 3);
         // The configured pair arrives after the tags, so every container's flat is wanted and none is queued yet.
         host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted
-            .Add(new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+            .Add(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
 
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
@@ -310,7 +310,7 @@ public sealed class SelectorDemandTests
 
     /// <summary>Pairs a selector following <paramref name="containerId"/> adds.</summary>
     private static PostExtractionWant[] In(Guid? containerId, params string[] pairs) =>
-        [.. pairs.Select(pair => pair.Split(':')).Select(parts => new PostExtractionWant { EntityType = parts[0], Domain = parts[1], ContainerId = containerId })];
+        [.. pairs.Select(pair => pair.Split(':')).Select(parts => new PostExtractionWant { SubjectType = parts[0], Domain = parts[1], ContainerId = containerId })];
 
     /// <summary>Registers a tenant with a private container of its own and one source in it.</summary>
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
@@ -346,7 +346,7 @@ public sealed class SelectorDemandTests
     private static async Task TagFlatsAsync(TagsHost host, int count)
     {
         for (int i = 0; i < count; i++)
-            host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing", domains: [new { node = "real-estate", primary = true }])));
+            host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(count);
     }
 

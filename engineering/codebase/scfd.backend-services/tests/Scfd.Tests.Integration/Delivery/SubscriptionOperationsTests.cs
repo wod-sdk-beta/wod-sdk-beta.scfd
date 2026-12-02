@@ -29,14 +29,14 @@ public sealed class SubscriptionOperationsTests
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion", "topic:fashion-week"];
     private static readonly string[] SportsTags = ["type:event", "domain:sports", "topic:marathon"];
 
-    private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
 
     /// <summary>Ocharo's selector in miniature: events under style-fashion except beauty, or under the apparel industry, or on a
     /// clothing topic.</summary>
     private static SubscriptionSelector OcharoLike(Guid sourceId) => new()
     {
-        EntityTypes = ["event"],
+        SubjectTypes = ["event"],
         Domains =
         [
             new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
@@ -85,7 +85,7 @@ public sealed class SubscriptionOperationsTests
         caex.Clauses.Should().Equal("no-subject");
         caex.Title.Should().Be("Build & Co");
         caex.Source.Should().Be("site/mstar.uz");
-        caex.EntityType.Should().Be("event");
+        caex.SubjectType.Should().Be("event");
         caex.Domains.Should().Equal("business-and-finance");
         caex.Topics.Should().Equal("building-materials");
         caex.Timeframe.Should().BeNull();
@@ -209,7 +209,7 @@ public sealed class SubscriptionOperationsTests
         held.Verdict.Should().Be(SelectorVerdict.Match);
         held.Clauses.Should().Equal("type:event", "domain:style-fashion");
         held.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition" });
-        held.EntityType.Should().Be("event");
+        held.SubjectType.Should().Be("event");
         held.Domains.Should().Equal("style-fashion/high-fashion");
         held.Topics.Should().Equal("fashion-week");
 
@@ -232,7 +232,7 @@ public sealed class SubscriptionOperationsTests
 
         (pending.Held, pending.Verdict).Should().Be(("none", SelectorVerdict.Pending));
         pending.Clauses.Should().Equal("untagged");
-        pending.EntityType.Should().BeNull();
+        pending.SubjectType.Should().BeNull();
         pending.Domains.Should().BeEmpty();
 
         var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));

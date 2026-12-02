@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Holds the names the Layer 2 extraction shares with hosts, prompts and the entity layer.</summary>
+/// <summary>Holds the names the Layer 2 extraction shares with hosts, prompts and the subject layer.</summary>
 public static class PostExtractionConstants
 {
     /// <summary>The versioned AI use case that parses an event post; also its post work kind.</summary>
@@ -9,10 +9,10 @@ public static class PostExtractionConstants
     /// <summary>The versioned AI use case that parses a listing post; also its post work kind.</summary>
     public const string ListingUseCase = "extract-listing";
 
-    /// <summary>The entity type <see cref="EventUseCase"/> serves, as <c>post-tags</c> names it.</summary>
+    /// <summary>The subject type <see cref="EventUseCase"/> serves, as <c>post-tags</c> names it.</summary>
     public const string EventType = "event";
 
-    /// <summary>The entity type <see cref="ListingUseCase"/> serves, as <c>post-tags</c> names it.</summary>
+    /// <summary>The subject type <see cref="ListingUseCase"/> serves, as <c>post-tags</c> names it.</summary>
     public const string ListingType = "listing";
 
     /// <summary>The host configuration section of <see cref="PostExtractionOptions"/>.</summary>
@@ -30,9 +30,9 @@ public static class PostExtractionConstants
     /// <summary>Gets both use cases, event first.</summary>
     public static IReadOnlyList<string> UseCases { get; } = [EventUseCase, ListingUseCase];
 
-    /// <summary>Returns the use case that serves an entity type, or null for <c>none</c>, <c>unsure</c> or anything else.</summary>
-    /// <param name="entityType">The entity type, as <c>post-tags</c> names it.</param>
-    public static string? UseCaseFor(string? entityType) => entityType switch
+    /// <summary>Returns the use case that serves a subject type, or null for <c>none</c>, <c>unsure</c> or anything else.</summary>
+    /// <param name="subjectType">The subject type, as <c>post-tags</c> names it.</param>
+    public static string? UseCaseFor(string? subjectType) => subjectType switch
     {
         EventType => EventUseCase,
         ListingType => ListingUseCase,

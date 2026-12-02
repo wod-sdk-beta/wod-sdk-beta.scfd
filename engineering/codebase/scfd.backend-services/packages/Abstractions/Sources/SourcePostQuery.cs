@@ -72,7 +72,7 @@ public sealed record SourcePostPage(IReadOnlyList<SourcePostModel> Items, string
 /// <summary>Stable identifiers of the general filter set shared by the Posts and Processed queries.</summary>
 public static class SourcePostFilterKeys
 {
-    /// <summary>Post kind on Posts, entity type on Processed.</summary>
+    /// <summary>Post kind on Posts, subject type on Processed.</summary>
     public const string Type = "type";
     /// <summary>SCFD section, or the publisher category where the source declares one.</summary>
     public const string Section = "section";

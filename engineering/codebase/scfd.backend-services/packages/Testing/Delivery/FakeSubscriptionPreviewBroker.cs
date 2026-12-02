@@ -177,7 +177,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private static IReadOnlyList<string> ClauseNames(SubscriptionSelector selector)
     {
         var names = new List<string>();
-        if (selector.EntityTypes.Count > 0) names.Add(TypeClause);
+        if (selector.SubjectTypes.Count > 0) names.Add(TypeClause);
         names.AddRange(selector.Domains.Select(domain => DomainPrefix + domain.Key));
         names.AddRange(selector.Topics.Select(topic => TopicPrefix + topic));
         names.AddRange(selector.Domains.SelectMany(domain => domain.Except).Select(except => ExceptPrefix + except));
@@ -191,8 +191,8 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private static Dictionary<string, SubscriptionSelector> Relaxations(SubscriptionSelector selector)
     {
         var relaxations = new Dictionary<string, SubscriptionSelector>(StringComparer.Ordinal);
-        if (selector.EntityTypes.Count > 0)
-            relaxations[TypeClause] = selector with { EntityTypes = [] };
+        if (selector.SubjectTypes.Count > 0)
+            relaxations[TypeClause] = selector with { SubjectTypes = [] };
         foreach (string except in selector.Domains.SelectMany(domain => domain.Except).Distinct(StringComparer.Ordinal))
             relaxations[ExceptPrefix + except] = selector with
             {

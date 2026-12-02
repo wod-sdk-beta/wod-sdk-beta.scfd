@@ -103,8 +103,8 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         AND (@kind IS NULL OR p.kind = @kind OR EXISTS(
             SELECT 1 FROM scfd.post_tags kind_tag
             WHERE kind_tag.container_id = p.container_id AND kind_tag.post_id = p.id
-              AND kind_tag.status = 'done' AND kind_tag.entity_type = @kind))
-        AND (@kind IS NULL OR p.kind = @kind OR t.entity_type = @kind)
+              AND kind_tag.status = 'done' AND kind_tag.subject_type = @kind))
+        AND (@kind IS NULL OR p.kind = @kind OR t.subject_type = @kind)
         AND (@tag IS NULL OR {(content ? "content.tagged" : "p.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag))")})
         """;
 
@@ -113,7 +113,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private const string HitFields = $"""
         p.id, p.revision, link.source_id, link.url,
         CASE WHEN @listingType IS NOT NULL THEN 'listing'
-             WHEN t.entity_type IN ('event', 'listing') THEN t.entity_type ELSE p.kind END,
+             WHEN t.subject_type IN ('event', 'listing') THEN t.subject_type ELSE p.kind END,
         p.base::text, t.about, p.published_at,
         ARRAY(SELECT DISTINCT l.url FROM jsonb_each_text(p.field_prov) f
             JOIN scfd.post_links l ON l.container_id = p.container_id AND l.post_id = p.id AND l.id::text = f.value

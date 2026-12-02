@@ -20,7 +20,7 @@ public static partial class HostConfiguration
         builder.AddPostTagsAi();
         builder.AddPostExtractionAi();
         builder.AddSubscriptionSelectors();
-        builder.AddEntities();
+        builder.AddSubjects();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();
         return builder.Configuration["Scfd:Sources:Audience"] switch

@@ -9,7 +9,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wow-two-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
   version; `check:package` enforces it and fails when one of the three exports is missing.
 - `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its
-  Overview, Posts, Processed, Pipelines, Runs and Settings tabs; Pipelines; Entities and one entity; Subscribers;
+  Overview, Posts, Processed, Pipelines, Runs and Settings tabs; Pipelines; Subjects and one subject; Subscribers;
   Access) inside the fe sdk `AppFrame`. Posts shows the original post. The post page (`/sources/{id}/posts/{postId}`)
   sets the photos and a listing's fact panels (property, building and finish, one per feature group) in a main column
   beside a 22rem side column (offer, place, capture, revisions); its header links the processed post when one exists,
@@ -57,10 +57,10 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   (by hand) and `.../widths-automated.md` (by tests), phone and tablet in both orientations. Wiring:
   `.../responsive/device-class.md`.
 
-## Entity card galleries
+## Subject card galleries
 
-- At the desktop breakpoint `lg`, every entity card gallery uses four columns with the sidebar open and five
-  with the sidebar collapsed to its rail. Use `entityCardGridClass` in `PostGalleryStyles.ts` for the shared rule.
+- At the desktop breakpoint `lg`, every subject card gallery uses four columns with the sidebar open and five
+  with the sidebar collapsed to its rail. Use `subjectCardGridClass` in `PostGalleryStyles.ts` for the shared rule.
   Review tablet and phone column counts separately.
 - Over cover images, use the Ocharo Events glass badge treatment. `CollectionPill` with `tone="glass"` uses the
   SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful

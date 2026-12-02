@@ -41,13 +41,13 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
   named posts, listed sources or every source through the passes' own queue (dry runs priced from the inference log),
   their progress, and eval sets sampled from stored posts. Each source's `ModelProcessingMode` (`off`, `manual`,
   `auto`) gates what reaches a model.
-- `IEntityBroker` — the entity layer over the stored extraction answers, no model call: `AddScfdEntities()` and
-  `AddScfdEntitiesWorker()`; a done answer queues resolution only when `EntityOptions.Enabled` is set. Each post binds
+- `ISubjectBroker` — the subject layer over the stored extraction answers, no model call: `AddScfdSubjects()` and
+  `AddScfdSubjectsWorker()`; a done answer queues resolution only when `SubjectOptions.Enabled` is set. Each post binds
   with a role to one event (occurrences, cadence, a predicted next run) or one listing (offers across authors and
-  sites); weak matches are flagged, never merged. Every entity change appends to the container's entity change feed.
-- `IEntitiesBroker` — the entity reads: search with years, an entity's occurrences by year, its posts per year, the
-  calendar and the change feed on a replaying pull cursor; `AddScfdEntityReads()` (also added by
-  `AddScfdEntities()`), read only.
+  sites); weak matches are flagged, never merged. Every subject change appends to the container's subject change feed.
+- `ISubjectsBroker` — the subject reads: search with years, a subject's occurrences by year, its posts per year, the
+  calendar and the change feed on a replaying pull cursor; `AddScfdSubjectReads()` (also added by
+  `AddScfdSubjects()`), read only.
 - Fetching, readers, extraction, posts, delivery and the engine register explicitly through their `Module.*` namespaces.
 - Direct HTTP obeys host policy and reports refusals. No external transport, challenge solver or model provider is bound; the post-tags and extraction passes reference the AI contract only.
 - `AddScfdApiKeys()` — answers core's `ApiKey` scheme from the key table and the operator key, for a host that serves

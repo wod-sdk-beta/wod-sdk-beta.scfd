@@ -1,0 +1,165 @@
+using System.Security.Cryptography;
+using System.Text;
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Scfd.Tests.Integration.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+
+namespace Scfd.Tests.Integration.Subjects;
+
+/// <summary>The subject-resolve queue under concurrent workers: claims never overlap, a settle touches only the row its own
+/// lease and queue time hold, and a re-run's re-queue during a claim survives it.</summary>
+public sealed class SubjectWorkClaimTests
+{
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
+
+    [Fact]
+    public async Task Claim_ShouldGiveEachRowToOneWorker_WhenSixWorkersClaimAtOnce()
+    {
+        await using var host = await SubjectsHost.StartAsync();
+        var posts = new List<Guid>();
+        for (int i = 0; i < 12; i++)
+            posts.Add(await host.PostAsync($"p{i}", $"Post {i}"));
+        var now = host.Clock.GetUtcNow();
+        for (int i = 0; i < posts.Count; i++)
+            await QueueAsync(host, posts[i], Hash($"c{i}"), now);
+
+        var claims = await RaceAsync(host, workers: 6, now, batch: 3);
+
+        var claimed = claims.Select(claim => claim.PostId).ToList();
+        claimed.Should().HaveCount(12);
+        claimed.Should().OnlyHaveUniqueItems();
+        claimed.Should().BeEquivalentTo(posts);
+        (await host.ScalarAsync<int>("SELECT max(attempts) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Claim_ShouldGiveOneRowToExactlyOneWorker_WhenWorkersRaceForIt()
+    {
+        await using var host = await SubjectsHost.StartAsync();
+        var post = await host.PostAsync("p1", "Post one");
+        var now = host.Clock.GetUtcNow();
+        await QueueAsync(host, post, Hash("v1"), now);
+
+        var claims = await RaceAsync(host, workers: 6, now, batch: 1);
+
+        claims.Should().ContainSingle().Which.PostId.Should().Be(post);
+        (await host.ScalarAsync<int>("SELECT attempts FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'", ("post", post)))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Settle_ShouldKeepARowRequeuedForTheSameContent_WhileItWasClaimed()
+    {
+        await using var host = await SubjectsHost.StartAsync();
+        var post = await host.PostAsync("p1", "Post one");
+        var now = host.Clock.GetUtcNow();
+        var hash = Hash("v1");
+        var run = Guid.NewGuid();
+        await QueueAsync(host, post, hash, now);
+        var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
+
+        (await QueueAsync(host, post, hash, now.AddSeconds(1))).Should().Be(0, "an automatic same-content re-queue changes nothing");
+        (await QueueAsync(host, post, hash, now.AddSeconds(2), run)).Should().Be(1, "a re-run re-arms the claimed row");
+        (await RowAsync(host, post)).Should().Be($"{run}:0:w1:", "the lease stays with its worker");
+
+        await SubjectStore.SettleAsync(Data(host), claim, done: true, null, null, CancellationToken.None);
+
+        (await RowAsync(host, post)).Should().Be($"{run}:0::", "the re-queued row survives the earlier claim's settle, released");
+
+        var next = (await ClaimAsync(host, "w2", now.AddSeconds(3))).Should().ContainSingle().Which;
+        next.PostId.Should().Be(post);
+        await SubjectStore.SettleAsync(Data(host), next, done: true, null, null, CancellationToken.None);
+
+        (await CountAsync(host)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Requeue_ShouldResetAWaitingRowsBackoffAndStampTheRun_ForARerun()
+    {
+        await using var host = await SubjectsHost.StartAsync();
+        var post = await host.PostAsync("p1", "Post one");
+        var now = host.Clock.GetUtcNow();
+        var hash = Hash("v1");
+        var run = Guid.NewGuid();
+        await QueueAsync(host, post, hash, now);
+        var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
+        await SubjectStore.SettleAsync(Data(host), claim, done: false, now.AddDays(1), "Boom", CancellationToken.None);
+
+        (await RowAsync(host, post)).Should().Be(":1::Boom");
+
+        (await QueueAsync(host, post, hash, now.AddMinutes(1), run)).Should().Be(1);
+
+        (await host.ScalarAsync<bool>("""
+            SELECT not_before=@at AND attempts=0 AND last_error IS NULL AND run_id=@run FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'
+            """, ("at", now.AddMinutes(1)), ("run", run), ("post", post))).Should().BeTrue("a re-run's re-queue drops the backoff and stamps the run");
+        (await ClaimAsync(host, "w2", now.AddMinutes(2))).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Settle_ShouldLeaveARowAnotherWorkerReclaimed_AfterTheLeaseRanOut()
+    {
+        await using var host = await SubjectsHost.StartAsync();
+        var post = await host.PostAsync("p1", "Post one");
+        var now = host.Clock.GetUtcNow();
+        await QueueAsync(host, post, Hash("v1"), now);
+        var w1 = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
+        var w2 = (await ClaimAsync(host, "w2", now + Lease + TimeSpan.FromSeconds(1))).Should().ContainSingle().Which;
+        w2.PostId.Should().Be(post);
+
+        await SubjectStore.SettleAsync(Data(host), w1, done: true, null, null, CancellationToken.None);
+
+        (await RowAsync(host, post)).Should().Be(":2:w2:", "the late settle neither deletes nor releases another worker's claim");
+
+        await SubjectStore.SettleAsync(Data(host), w1, done: false, now.AddDays(1), "Late", CancellationToken.None);
+
+        (await RowAsync(host, post)).Should().Be(":2:w2:");
+        (await host.ScalarAsync<bool>("SELECT not_before=@at FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'",
+            ("at", now), ("post", post))).Should().BeTrue("the late failure sets no retry time");
+        (await ClaimAsync(host, "w3", now + Lease + TimeSpan.FromSeconds(2))).Should().BeEmpty("w2 holds the row");
+
+        await SubjectStore.SettleAsync(Data(host), w2, done: true, null, null, CancellationToken.None);
+
+        (await CountAsync(host)).Should().Be(0);
+    }
+
+    private static NpgsqlDataSource Data(TagsHost host) => host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+
+    private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
+
+    private static async Task<int> QueueAsync(TagsHost host, Guid postId, byte[] hash, DateTimeOffset now, Guid? runId = null)
+    {
+        await using var connection = await Data(host).OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        int queued = await SubjectStore.QueueAsync(connection, transaction, host.ContainerId, postId, hash, now, CancellationToken.None, runId);
+        await transaction.CommitAsync();
+        return queued;
+    }
+
+    private static Task<IReadOnlyList<SubjectClaim>> ClaimAsync(TagsHost host, string owner, DateTimeOffset now, int batch = 1) =>
+        SubjectStore.ClaimAsync(Data(host), owner, now, Lease, batch, CancellationToken.None);
+
+    /// <summary>Starts <paramref name="workers"/> claimers behind one gate, releases them at once and returns every claim.</summary>
+    private static async Task<List<SubjectClaim>> RaceAsync(TagsHost host, int workers, DateTimeOffset now, int batch)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var claimers = Enumerable.Range(0, workers).Select(n => Task.Run(async () =>
+        {
+            await gate.Task;
+            return await ClaimAsync(host, $"worker-{n}", now, batch);
+        })).ToArray();
+        gate.SetResult();
+
+        return [.. (await Task.WhenAll(claimers)).SelectMany(claims => claims)];
+    }
+
+    private static Task<string> RowAsync(TagsHost host, Guid postId) => host.ScalarAsync<string>("""
+        SELECT COALESCE(run_id::text,'') || ':' || attempts || ':' || COALESCE(lease_owner,'') || ':' || COALESCE(last_error,'')
+        FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'
+        """, ("post", postId));
+
+    private static Task<long> CountAsync(TagsHost host) =>
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'");
+}

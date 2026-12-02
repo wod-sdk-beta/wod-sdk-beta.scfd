@@ -50,13 +50,13 @@ public sealed class PostTagsValidationTests
     {
         var tags = PostTagsValidation.Validate(Answer() with
         {
-            EntityType = PostEntityType.Unsure, Timeframe = PostTimeframe.Unsure,
-            Flags = [new("entityType", "a job call", "opportunity")],
+            SubjectType = PostSubjectType.Unsure, Timeframe = PostTimeframe.Unsure,
+            Flags = [new("subjectType", "a job call", "opportunity")],
         }, Active);
 
-        tags.EntityType.Should().Be("unsure");
+        tags.SubjectType.Should().Be("unsure");
         tags.Timeframe.Should().Be("unsure");
-        tags.Flags.Should().Equal(new PostTagsFlag("entityType", "a job call", "opportunity"),
+        tags.Flags.Should().Equal(new PostTagsFlag("subjectType", "a job call", "opportunity"),
             new PostTagsFlag("timeframe", "the model chose unsure", null));
     }
 
@@ -76,9 +76,9 @@ public sealed class PostTagsValidationTests
         var schema = JsonNode.Parse(PostTagsDefinition.OutputSchema)!.AsObject();
 
         schema["required"]!.AsArray().Select(node => node!.GetValue<string>()).Should().BeEquivalentTo(
-            "entityType", "domains", "topics", "about", "timeframe", "items", "language", "confidence", "titleEn", "flags");
+            "subjectType", "domains", "topics", "about", "timeframe", "items", "language", "confidence", "titleEn", "flags");
         schema["additionalProperties"]!.GetValue<bool>().Should().BeFalse();
-        schema["properties"]!["entityType"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
+        schema["properties"]!["subjectType"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
             .Should().Equal("event", "listing", "none", "unsure");
         schema["properties"]!["timeframe"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
             .Should().Equal("upcoming", "ongoing", "past", "evergreen", "unsure");
@@ -89,21 +89,21 @@ public sealed class PostTagsValidationTests
     {
         string json = JsonSerializer.Serialize(new
         {
-            entityType = "listing", domains = new[] { new { node = "real-estate", primary = true } }, topics = new[] { "rent" },
+            subjectType = "listing", domains = new[] { new { node = "real-estate", primary = true } }, topics = new[] { "rent" },
             about = "a flat", timeframe = "evergreen", items = 1, language = "ru", confidence = 0.8, titleEn = "Flat for rent",
             flags = Array.Empty<object>(),
         });
 
-        PostTagsDefinition.Parse(json)!.EntityType.Should().Be(PostEntityType.Listing);
+        PostTagsDefinition.Parse(json)!.SubjectType.Should().Be(PostSubjectType.Listing);
         var repaired = PostTagsDefinition.Parse(json.Replace("\"listing\"", "\"job\"").Replace("\"flags\"", "\"extra\":1,\"flags\""))!;
-        repaired.EntityType.Should().Be(PostEntityType.Unsure);
-        repaired.Flags.Should().Equal(new PostTagsFlag("entityType", "value outside the list", "job"),
+        repaired.SubjectType.Should().Be(PostSubjectType.Unsure);
+        repaired.Flags.Should().Equal(new PostTagsFlag("subjectType", "value outside the list", "job"),
             new PostTagsFlag("extra", "unknown field", null));
         PostTagsDefinition.Parse(json.Replace("\"items\":1", "\"items\":\"one\"")).Should().BeNull();
         PostTagsDefinition.Parse(json.Replace("\"topics\":[\"rent\"]", "\"topics\":\"rent\"")).Should().BeNull();
         PostTagsDefinition.Parse("not json").Should().BeNull();
     }
 
-    internal static PostTagsAnswer Answer() => new(PostEntityType.Event, [new("style-fashion", true)], ["fashion-week"], "a fashion week",
+    internal static PostTagsAnswer Answer() => new(PostSubjectType.Event, [new("style-fashion", true)], ["fashion-week"], "a fashion week",
         PostTimeframe.Upcoming, 1, "uz", 0.9, "Tashkent Fashion Week", []);
 }

@@ -13,7 +13,7 @@ pnpm dev:demo
 ```
 
 Demo mode injects an in-memory `ScfdClient` with synthetic sources, editable pipelines, posts, run transitions,
-adapter metadata, resumable delivery, the AI's reading of Afisha.uz's posts and four entities with their years, posts
+adapter metadata, resumable delivery, the AI's reading of Afisha.uz's posts and four subjects with their years, posts
 and calendar (`apps/web/src/integration/demo/DemoAiData.ts`). Changes live in one tab; Reset demo creates a fresh instance. It makes no
 backend, source or provider requests and needs no API key. Demo activation is a build/dev mode, never a URL parameter.
 
@@ -22,7 +22,7 @@ to that local API. An embedding frontend wraps its pages in `ScfdConsoleProvider
 `@wow-two-beta/fe-scfd/admin`, which may take its own `ScfdClient`, and places the page panels
 `@wow-two-beta/fe-scfd/admin` exports (`packages/fe-scfd/src/admin/index.ts`) on its own routes: `HomePanel`,
 `SourcesGallery`, `AvailableSources`, `SourcePanel`, `RunAuditPanel`, `PipelinesPanel`, `PipelinePanel`, `PostPanel`,
-`ProcessedPostPanel`, `EntitiesPanel`, `EntityPanel`, `SubscribersPanel`, `AccessPanel`, `SourceImagePolicyPanel`,
+`ProcessedPostPanel`, `SubjectsPanel`, `SubjectPanel`, `SubscribersPanel`, `AccessPanel`, `SourceImagePolicyPanel`,
 `ScfdConnectPanel`. The optional `connectionManaged` prop leaves connection ownership with that caller. The demo uses it so its
 synthetic client cannot be replaced by an accidental real API connection.
 

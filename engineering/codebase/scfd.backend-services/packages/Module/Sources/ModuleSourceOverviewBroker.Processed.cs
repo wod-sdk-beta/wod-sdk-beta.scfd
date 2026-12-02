@@ -126,7 +126,7 @@ internal sealed partial class ModuleSourceOverviewBroker
     }
 
     /// <summary>Selects the fields the general filter set reads for every processed post of the source, the same posts
-    /// <see cref="ProcessedSql"/> selects, each with the entity type of the tags answer it picks: the done answer about the
+    /// <see cref="ProcessedSql"/> selects, each with the subject type of the tags answer it picks: the done answer about the
     /// current title and text, else the newest done one. The content hash is only worked out for a post with more than one
     /// done answer, the one case where it decides.</summary>
     private static readonly string ProcessedScanSql = $"""
@@ -134,13 +134,13 @@ internal sealed partial class ModuleSourceOverviewBroker
             p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
             CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                 WHERE g.container_id=p.container_id AND g.post_id=p.id AND g.source_id=@source) END,
-            t.entity_type,
+            t.subject_type,
             (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
                 OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
         {SourceLinksStart}
         JOIN LATERAL (
-            SELECT a.entity_type FROM (
-                SELECT t.entity_type,t.content_hash,t.created_at,count(*) OVER () AS answers
+            SELECT a.subject_type FROM (
+                SELECT t.subject_type,t.content_hash,t.created_at,count(*) OVER () AS answers
                 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
             ) a
             ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
@@ -158,7 +158,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         """;
 
     /// <summary>Reads one row of <see cref="ProcessedScanSql"/> as the general filter set sees a processed post: no answer
-    /// beyond the tags' entity type, no image.</summary>
+    /// beyond the tags' subject type, no image.</summary>
     private static SourceProcessedPostModel ReadProcessedFacts(NpgsqlDataReader reader) => new()
     {
         PostId = reader.GetGuid(0),
@@ -175,7 +175,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         Tags = new ProcessedTagsModel
         {
             Status = "done",
-            EntityType = reader.IsDBNull(11) ? null : reader.GetString(11),
+            SubjectType = reader.IsDBNull(11) ? null : reader.GetString(11),
             Answer = new ProcessedAnswerModel { AnsweredAt = DateTimeOffset.MinValue },
         },
     };
@@ -220,7 +220,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             ) fc ON true
             WHERE p.container_id=@container AND p.merged_into IS NULL AND p.id=ANY(@ids)
         ), processed AS (
-            SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.entity_type,
+            SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
                 (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
                         'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
                         'primary',COALESCE((d->>'primary')::boolean,false))
@@ -239,11 +239,11 @@ internal sealed partial class ModuleSourceOverviewBroker
             ) t ON true
             LEFT JOIN LATERAL (
                 SELECT * FROM scfd.post_extractions e WHERE e.post_id=c.id AND e.content_hash=t.content_hash
-                    AND e.use_case=CASE t.entity_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
+                    AND e.use_case=CASE t.subject_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
                 ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
             ) e ON true
         )
-        SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,entity_type,t_domains,
+        SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,subject_type,t_domains,
             topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
             use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
             kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
@@ -263,7 +263,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             Status = reader.GetString(5),
             Error = Text(6),
             Current = reader.GetBoolean(7),
-            EntityType = Text(8),
+            SubjectType = Text(8),
             Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
             Topics = reader.GetFieldValue<string[]>(10),
             About = Text(11),

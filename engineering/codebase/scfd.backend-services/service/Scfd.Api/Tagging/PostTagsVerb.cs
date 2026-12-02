@@ -113,7 +113,7 @@ public static class PostTagsVerb
         }
 
         if (!await VerbArguments.EnsureUseCaseAsync(prompts, PostTagsConstants.UseCase,
-                "Tag every SCFD post: entity type, IAB domains, English topics and routing fields.", PostTagsDefinition.OutputSchema, ct))
+                "Tag every SCFD post: subject type, IAB domains, English topics and routing fields.", PostTagsDefinition.OutputSchema, ct))
         {
             await error.WriteLineAsync("The post-tags use case requires the versioned SCFD prompt contract.");
 

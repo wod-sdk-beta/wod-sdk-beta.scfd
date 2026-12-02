@@ -1,6 +1,6 @@
 using Scfd.Api;
 using Scfd.Api.Configurations;
-using Scfd.Api.Entities;
+using Scfd.Api.Subjects;
 using Scfd.Api.Extraction;
 using Scfd.Api.Marketplace;
 using Scfd.Api.Media;
@@ -29,8 +29,8 @@ public partial class Program
             PostTagsVerb.RunAsync(services, verb.Arguments, Console.OpenStandardInput(), verb.Output, verb.Error, ct))
         .Add(PostExtractionVerb.Name, (services, verb, ct) =>
             PostExtractionVerb.RunAsync(services, verb.Arguments, Console.OpenStandardInput(), verb.Output, verb.Error, ct))
-        .Add(EntitiesVerb.Name, (services, verb, ct) =>
-            EntitiesVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
+        .Add(SubjectsVerb.Name, (services, verb, ct) =>
+            SubjectsVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(ProcessingVerb.Name, (services, verb, ct) =>
             ProcessingVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(SourcesVerb.Name, (services, verb, ct) =>

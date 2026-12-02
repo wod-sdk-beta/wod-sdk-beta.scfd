@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -55,7 +55,7 @@ internal sealed class PostExtractionBroker(
 
         if (await PostExtractionStore.ReadTagsAsync(dataSource, postId, hash, cancellationToken) is not { } tags)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("Tag the post first: its current title and text have no done post-tags answer."));
-        if (PostExtractionConstants.UseCaseFor(tags.EntityType) is not { } useCase)
+        if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
 
         return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, attempts: 1, dryRun, null, cancellationToken));
@@ -152,12 +152,12 @@ internal sealed class PostExtractionBroker(
                     ? await PostExtractionStore.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
 
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
-                // was chosen for its use case already; it needs only tags of the use case's entity type, not the demand.
+                // was chosen for its use case already; it needs only tags of the use case's subject type, not the demand.
                 // Any other row needs a pair wanted in the post's own container or in every one.
                 if (subject is not { Current: true } || !subject.Allows(claim.Explicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
-                        ? PostExtractionDemand.Match(wanted, subject.Post.ContainerId, tags.EntityType, tags.Domains)
-                        : PostExtractionConstants.UseCaseFor(tags.EntityType)) != claim.UseCase)
+                        ? PostExtractionDemand.Match(wanted, subject.Post.ContainerId, tags.SubjectType, tags.Domains)
+                        : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)
                 {
                     await PostExtractionStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
@@ -198,7 +198,7 @@ internal sealed class PostExtractionBroker(
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.ContainerId, post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
             model.CostMicroUsd),
-            queueEntities: services.GetService<EntityGate>()?.Enabled == true, ct);
+            queueSubjects: services.GetService<SubjectGate>()?.Enabled == true, ct);
 
         return model with { Stored = true, NewRevision = revised };
     }

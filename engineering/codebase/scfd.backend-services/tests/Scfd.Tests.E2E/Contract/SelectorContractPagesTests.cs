@@ -76,7 +76,7 @@ public sealed class SelectorContractPagesTests
             context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
             selector = new
             {
-                entityTypes = new[] { "event" },
+                subjectTypes = new[] { "event" },
                 domains = new[] { new { key = "style-fashion" } },
                 sources = new { include = new[] { new { groupId, context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } } } },
             },
@@ -149,7 +149,7 @@ public sealed class SelectorContractPagesTests
         {
             Selector = new SubscriptionSelector
             {
-                EntityTypes = ["event"],
+                SubjectTypes = ["event"],
                 Domains = [new SelectorDomain { Key = "style-fashion" }],
                 ExcludeDomains = ["style-fashion/high-fashion"],
                 Sources = new SelectorSources

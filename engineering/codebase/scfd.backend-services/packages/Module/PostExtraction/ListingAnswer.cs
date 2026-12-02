@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 ///   - a required field with an unstated fact is <c>null</c>, <c>unknown</c>, <c>false</c> or <c>[]</c> as the field says, and
 ///     every pick but <c>invalid</c> and <c>relation.status</c> allows <c>unsure</c>, which the check flags (scfd-entity-model #9)
 ///   - a nullable pick is <c>null</c> when the post says nothing and <c>unsure</c> when it says something the model cannot read
-///   - <c>item</c> keeps today's path for the unit and building facts the entity layer reads (<c>rooms</c>, <c>floor</c>,
+///   - <c>item</c> keeps today's path for the unit and building facts the subject layer reads (<c>rooms</c>, <c>floor</c>,
 ///     <c>floors</c>, <c>building</c>, <c>areaM2</c> now <c>{total, living, kitchen}</c>); <c>brand</c> and <c>model</c> are gone
 ///   - the price, each rental-term claim and each landmark carry a verbatim quote the check keeps or drops
 ///   - <c>rentalTerms</c> stays <c>null</c> but for a rent offer under <c>real-estate</c>; a term's <c>status</c> reads
@@ -29,7 +29,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 /// <param name="Landmarks">Named places the post points to.</param>
 /// <param name="Author">Who offers it, by kind only.</param>
 /// <param name="NoAgents">Whether the post refuses agents; <c>false</c> when it says nothing.</param>
-/// <param name="Relation">The post-to-entity relation.</param>
+/// <param name="Relation">The post-to-subject relation.</param>
 /// <param name="RentalTerms">The rental terms with their quotes, or <c>null</c> outside a real-estate rent.</param>
 /// <param name="AcceptedTenants">The tenants the post welcomes.</param>
 /// <param name="ExcludedTenants">The tenants the post refuses.</param>
@@ -50,7 +50,7 @@ internal sealed record ExtractListingAnswer(
     IReadOnlyList<ListingLandmark> Landmarks,
     ListingAuthor Author,
     bool NoAgents,
-    EntityRelation Relation,
+    SubjectRelation Relation,
     ListingRentalTerms? RentalTerms,
     IReadOnlyList<ListingTenant> AcceptedTenants,
     IReadOnlyList<ListingTenant> ExcludedTenants,

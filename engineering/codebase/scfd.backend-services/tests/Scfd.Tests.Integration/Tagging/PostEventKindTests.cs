@@ -94,9 +94,9 @@ public sealed class PostEventKindTests
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var none = await host.SaveAsync("none", "Opinion", "Fikr.");
         host.Caller.Enqueue(
-            ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "unsure")),
+            ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "unsure")),
             ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "made-up-node", primary = true }])),
-            ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "none")));
+            ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "none")));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(3);
 

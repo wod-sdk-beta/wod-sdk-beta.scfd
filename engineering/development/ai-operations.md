@@ -22,7 +22,7 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 - Every worker reads the mode when it claims a row, not when the row was queued: a row nobody named needs `auto`; a
   row an operator named — by post, or by listing its source — needs any mode but `off`. Switching a source to `manual` or `off` stops its queued automatic
   work; a call already in flight may finish.
-- `post-tags run --post` and `extract run --post` name the post: they run under `manual`, and the extraction or entity
+- `post-tags run --post` and `extract run --post` name the post: they run under `manual`, and the extraction or subject
   resolution that follows them does too.
 - The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
@@ -82,7 +82,7 @@ Both are operator only (`harvest:manage-storage`: `containers:manage` held by th
 - **Filters**: `sinceUtc` (`--since`) keeps posts whose last change is that late; `promptBefore` (`--prompt-before`)
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`
   (`--use-case a,b`) names `post-tags`, `extract-event`, `extract-listing` — none re-runs all three.
-- **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's entity
+- **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's subject
   type, and, over listed or all sources, a pair the demand wants (`Scfd:Processing:Extraction:Wanted`) — named posts
   extract whatever the demand. An extraction in the same run leaves out the posts it re-tags: theirs follows the tags.
 - **Modes**: named posts and listed sources are explicit operator choices and run under `manual`; only a run over all
@@ -98,9 +98,9 @@ Both are operator only (`harvest:manage-storage`: `containers:manage` held by th
   `scfd.post_extractions` per post, content and use case); a failed or unavailable one never replaces it. The AI
   module's inference log keeps every answer (`KeepOutputs`), the history of each re-run.
 - **Downstream**: new tags raise a revision with `post.changed` (`post-tags.md`). When the tags
-  extraction reads (entity type, domains, about, timeframe, English title) changed and the demand wants the pair, or
+  extraction reads (subject type, domains, about, timeframe, English title) changed and the demand wants the pair, or
   the run asked for the tagged type's use case, extraction queues over its done answer, carrying the run. A done
-  extraction resolves the post's kind and estimated dates, then queues entity resolution (`entities.md`) with the run.
+  extraction resolves the post's kind and estimated dates, then queues subject resolution (`subjects.md`) with the run.
   `status` follows all three kinds until the queues hold nothing of the run (`done`).
 - **Records**: `scfd.processing_runs` (`017`) keeps each run's scope, filters, who asked and its counts; never post
   text.
@@ -114,7 +114,7 @@ an SCFD operator holds them all, a tenant key none. Without shared AI the routes
 
 `scfd:post:{id}@{revision}` subjects resolve the inputs of all three use cases exactly as the passes build them:
 `post-tags` its variables and taxonomy, `extract-event` and `extract-listing` the post fields with prices and the done
-tags for that revision's title and text. A subject whose tags name another entity type, or whose source is `off`,
+tags for that revision's title and text. A subject whose tags name another subject type, or whose source is `off`,
 resolves to nothing.
 
 ```sh

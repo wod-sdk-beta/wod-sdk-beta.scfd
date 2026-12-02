@@ -48,6 +48,6 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 ## Boundaries
 
 Text-date rules cover ISO dates and `DD.MM.YYYY`, without inventing a year. Relative dates, natural-language month
-phrases, ambiguous local phone numbers, entity resolution and broader language classification remain consumer or
+phrases, ambiguous local phone numbers, subject resolution and broader language classification remain consumer or
 future extraction work. The event mapper preserves missing fields; it does not imply validation against a
 consumer-provided JSON Schema, whose registration is beyond this slice.

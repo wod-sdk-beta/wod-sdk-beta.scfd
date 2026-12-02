@@ -10,12 +10,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents the tags the source sections of a post imply: the entity type and its taxonomy nodes, primary first.</summary>
-internal sealed record ImpliedTags(string EntityType, IReadOnlyList<string> Nodes)
+/// <summary>Represents the tags the source sections of a post imply: the subject type and its taxonomy nodes, primary first.</summary>
+internal sealed record ImpliedTags(string SubjectType, IReadOnlyList<string> Nodes)
 {
     /// <summary>Gets the row the post store keeps for these tags: no model, prompt version, English title or topics, and a
     /// timeframe of <c>evergreen</c>, as a listing is a standing offer.</summary>
-    internal StoredPostTags ToStored() => new(EntityType, [.. Nodes.Select((node, index) => new PostTagsDomain(node, index == 0))], [], null,
+    internal StoredPostTags ToStored() => new(SubjectType, [.. Nodes.Select((node, index) => new PostTagsDomain(node, index == 0))], [], null,
         null, null, null, "evergreen", PostTagsConstants.SectionRule);
 }
 
@@ -25,9 +25,9 @@ internal sealed record ImpliedTags(string EntityType, IReadOnlyList<string> Node
 ///   - a link's section is the pipeline of the run that made its newest capture, matched to the adapter's catalog by address
 ///     as <see cref="PostSections"/> does; a link with no run, an address no section names, or a section that implies nothing
 ///     leaves the post to the model
-///   - the tags apply only when every link supplying the title and text declares them with one entity type; their nodes are
+///   - the tags apply only when every link supplying the title and text declares them with one subject type; their nodes are
 ///     the sections' nodes, first link first
-///   - a declaration naming an entity type no use case serves, or a node the taxonomy lacks or has switched off, is ignored
+///   - a declaration naming a subject type no use case serves, or a node the taxonomy lacks or has switched off, is ignored
 /// </remarks>
 internal sealed class ImpliedTagResolver(IServiceProvider services)
 {
@@ -79,10 +79,10 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             declared.Add(implied);
         }
 
-        string entityType = declared[0].EntityType.Trim().ToLowerInvariant();
+        string subjectType = declared[0].SubjectType.Trim().ToLowerInvariant();
 
-        if (PostExtractionConstants.UseCaseFor(entityType) is null
-            || declared.Any(implied => implied.EntityType.Trim().ToLowerInvariant() != entityType))
+        if (PostExtractionConstants.UseCaseFor(subjectType) is null
+            || declared.Any(implied => implied.SubjectType.Trim().ToLowerInvariant() != subjectType))
             return null;
 
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
@@ -93,6 +93,6 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));
 
-        return nodes.All(known.Contains) ? new ImpliedTags(entityType, nodes) : null;
+        return nodes.All(known.Contains) ? new ImpliedTags(subjectType, nodes) : null;
     }
 }

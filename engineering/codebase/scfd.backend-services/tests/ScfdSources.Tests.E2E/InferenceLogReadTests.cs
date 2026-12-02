@@ -207,7 +207,7 @@ public sealed class InferenceLogReadTests
         var (sourceId, postId) = await SeedPostAsync(host.Services);
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
-            entityType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
+            subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
             about = "a fashion week", timeframe = "upcoming", items = 1, language = "uz", confidence = 0.9,
             titleEn = "Tashkent Fashion Week", flags = Array.Empty<object>(),
         }), inputTokens: 10_000, outputTokens: 2_000, latencyMs: LatencyMs));

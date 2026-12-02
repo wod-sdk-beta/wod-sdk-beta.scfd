@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
-/// <summary>Refers to the stored post kinds and tagged entity types available in search.</summary>
+/// <summary>Refers to the stored post kinds and tagged subject types available in search.</summary>
 public enum PostSearchKind
 {
     /// <summary>An event.</summary>
@@ -27,6 +27,6 @@ public enum PostSearchKind
     /// <summary>A post tagged as neither an event nor a listing.</summary>
     None,
 
-    /// <summary>A post whose tagged entity type is unsure.</summary>
+    /// <summary>A post whose tagged subject type is unsure.</summary>
     Unsure,
 }

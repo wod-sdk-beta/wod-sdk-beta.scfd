@@ -1,5 +1,5 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -40,7 +40,7 @@ internal static class PostExtractionStore
         byte[] contentHash, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT entity_type,domains::text,about,timeframe,title_en FROM scfd.post_tags
+            SELECT subject_type,domains::text,about,timeframe,title_en FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ("post", postId), ("hash", contentHash));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -124,12 +124,12 @@ internal static class PostExtractionStore
     }
 
     /// <summary>Stores an answer and settles its queue row inside the caller's transaction: a done answer clears the row
-    /// for its content and, with <paramref name="queueEntities"/>, queues the post's entity resolution; any other outcome
+    /// for its content and, with <paramref name="queueSubjects"/>, queues the post's subject resolution; any other outcome
     /// sets the retry time and error. A failed or unavailable answer never replaces a done one.</summary>
     /// <remarks>The post store calls it (<c>ModulePostBroker.WriteExtractionAsync</c>), which then resolves the post again
     /// in the same transaction.</remarks>
     internal static async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
-        DateTimeOffset now, bool queueEntities, CancellationToken ct)
+        DateTimeOffset now, bool queueSubjects, CancellationToken ct)
     {
         bool done = record.Status == "done" && record.Answer is not null;
         await PostSql.ExecuteAsync(connection, transaction, """
@@ -156,8 +156,8 @@ internal static class PostExtractionStore
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
             """, ct, ("post", record.PostId), ("kind", record.UseCase), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
-        if (done && queueEntities)
-            await EntityStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.RunId);
+        if (done && queueSubjects)
+            await SubjectStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, now, ct, record.RunId);
     }
 
     /// <summary>Queues stored posts whose current title and text have done tags matching a pair wanted in the post's
@@ -176,26 +176,26 @@ internal static class PostExtractionStore
 
         return await PostSql.ExecuteAsync(connection, null, $"""
             WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
-                AS w(entity_type,domain,container_id)),
+                AS w(subject_type,domain,container_id)),
             due AS (
-                SELECT p.id,p.container_id,t.content_hash,'extract-' || t.entity_type AS kind FROM scfd.posts p
+                SELECT p.id,p.container_id,t.content_hash,'extract-' || t.subject_type AS kind FROM scfd.posts p
                 JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (CAST(@container AS uuid) IS NULL OR p.container_id=@container)
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   AND {PostTagsStore.AutoSql}
-                  AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.entity_type=t.entity_type
+                  AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
                       AND (w.container_id IS NULL OR w.container_id=p.container_id)
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
-                      AND e.use_case='extract-' || t.entity_type AND e.status='done')
+                      AND e.use_case='extract-' || t.subject_type AND e.status='done')
                 ORDER BY p.last_changed_at DESC,p.id LIMIT @limit)
             INSERT INTO scfd.post_work(post_id,kind,container_id,content_hash,queued_at,not_before)
             SELECT id,kind,container_id,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
-            """, ct, ("types", wanted.Select(want => want.EntityType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
+            """, ct, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
             ("containers", wanted.Select(want => want.ContainerId).ToArray()), ("container", containerId), ("since", since), ("limit", limit),
             ("now", now));
     }

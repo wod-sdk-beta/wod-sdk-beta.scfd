@@ -7,7 +7,7 @@ Run once per taxonomy release; the SQL is committed and the TSV is not:
 
 The source is https://github.com/InteractiveAdvertisingBureau/Taxonomies (Content Taxonomies/Content Taxonomy 3.1.tsv),
 IAB Tech Lab Content Taxonomy 3.1, licensed CC BY 3.0. Tier-1 Events, Genres and Sensitive Topics and their subtrees are
-left out: they are an entity type, media genres and a brand-safety flag, not subjects (scfd-entity-model #6.1).
+left out: they are a subject type, media genres and a brand-safety flag, not subjects (scfd-entity-model #6.1).
 """
 
 import argparse

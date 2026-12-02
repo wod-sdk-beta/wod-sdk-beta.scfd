@@ -58,9 +58,9 @@ public sealed class PostExtractionVerbTests
             [AiEnabledSetting] = "true",
             ["Ai:Providers:groq:Kind"] = "openai",
             ["Ai:Providers:groq:ApiKey"] = "fixture-provider-key",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "event",
+            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
-            [$"{PostExtractionConstants.SectionName}:Wanted:1:EntityType"] = "listing",
+            [$"{PostExtractionConstants.SectionName}:Wanted:1:SubjectType"] = "listing",
             [$"{PostExtractionConstants.SectionName}:Wanted:1:Domain"] = "real-estate",
             [$"{PostExtractionConstants.SectionName}:Models:0"] = "anthropic/claude-sonnet-5-5",
             [$"{PostExtractionConstants.SectionName}:Models:1"] = "Groq/openai/gpt-oss-120b",
@@ -69,15 +69,15 @@ public sealed class PostExtractionVerbTests
 
         var options = host.Services.GetRequiredService<IOptions<PostExtractionOptions>>().Value;
 
-        options.Wanted.Should().Equal(new PostExtractionWant { EntityType = "event", Domain = "style-fashion" },
-            new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        options.Wanted.Should().Equal(new PostExtractionWant { SubjectType = "event", Domain = "style-fashion" },
+            new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         options.Models.Should().Equal("groq/openai/gpt-oss-120b");
         options.PromptVersions.Should().Equal(new Dictionary<string, int> { ["extract-event"] = 3 });
 
         await using var invalid = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "news",
+            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "news",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "politics",
         });
         FluentActions.Invoking(() => invalid.Services.GetRequiredService<IOptions<PostExtractionOptions>>().Value)
@@ -246,7 +246,7 @@ public sealed class PostExtractionVerbTests
             ["DB_CONNECTION"] = database,
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostTagsConstants.SectionName}:Enabled"] = "true",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "event",
+            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
         }, services => services.AddSingleton<IAiModelCaller>(caller));
         await host.ConfigureAsync();
@@ -267,7 +267,7 @@ public sealed class PostExtractionVerbTests
 
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
-            entityType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
+            subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
             about = "a fashion week", timeframe = "upcoming", items = 1, language = "uz", confidence = 0.9,
             titleEn = "Tashkent Fashion Week", flags = Array.Empty<object>(),
         })));
@@ -376,7 +376,7 @@ public sealed class PostExtractionVerbTests
         {
             UseCase = useCase,
             SystemTemplate = PrivateTemplate,
-            UserTemplate = user ?? "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{entityType}}\n{{domains}}\n{{postedAt}}",
+            UserTemplate = user ?? "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{subjectType}}\n{{domains}}\n{{postedAt}}",
             By = "draft-author",
         }));
 

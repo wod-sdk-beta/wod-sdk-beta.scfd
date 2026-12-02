@@ -14,7 +14,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 ///   - <c>post-tags</c>: title, text (phone-scrubbed, cut), the category hint, language, dates, place, publication date and taxonomy
 ///   - <c>extract-event</c> and <c>extract-listing</c>: the post fields with prices, and the done tags for the revision's
 ///     title and text, and for a listing its <c>attributes</c>, <c>section</c> and <c>seller</c>; a subject whose tags name
-///     another entity type, or none yet, resolves to nothing
+///     another subject type, or none yet, resolves to nothing
 ///   - the current post answers its own revision, or a subject with no revision; an older revision answers from a
 ///     delivered snapshot when one exists
 ///   - a post whose sources have model processing <c>off</c> resolves to nothing; <c>manual</c> resolves, as an operator
@@ -58,7 +58,7 @@ internal sealed class PostTagsSubjectSource(
 
         var tags = await PostExtractionStore.ReadTagsAsync(dataSource, postId, PostTagsContent.Hash(envelope), cancellationToken);
 
-        return tags is not null && PostExtractionConstants.UseCaseFor(tags.EntityType) == useCase
+        return tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) == useCase
             ? PostExtractionContent.VariablesFor(useCase, envelope, listingMaps, category, tags, extraction.Value.MaxTextChars, post.Post.FirstSeenAtUtc,
                 useCase == PostExtractionConstants.ListingUseCase ? await sections.NameAsync(post, cancellationToken) : null)
             : null;

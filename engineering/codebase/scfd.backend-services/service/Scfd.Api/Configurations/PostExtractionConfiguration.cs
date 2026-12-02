@@ -7,7 +7,7 @@ internal static class PostExtractionConfiguration
 {
     /// <summary>Composes Layer 2 extraction, its configured demand gate and its worker on a host whose shared AI is on
     /// (<see cref="SharedAiConfiguration.EnabledSetting"/>); <c>Scfd:Processing:Extraction:Wanted</c> then names the
-    /// (entity type, domain) pairs that queue. Routes whose provider has no configured key leave the ready list.</summary>
+    /// (subject type, domain) pairs that queue. Routes whose provider has no configured key leave the ready list.</summary>
     internal static void AddPostExtractionAi(this WebApplicationBuilder builder)
     {
         if (!SharedAiConfiguration.IsEnabled(builder.Configuration))

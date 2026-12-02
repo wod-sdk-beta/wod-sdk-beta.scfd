@@ -15,13 +15,13 @@ internal sealed partial class ModulePostBroker
     /// <remarks>An answer that changes nothing on the post — a listing, the same kind, a stated start — raises no
     /// revision. A failed or unavailable answer, and an answer about content the post has moved past, delivers nothing.</remarks>
     /// <returns>The revision the answer raised, or null.</returns>
-    internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, bool queueEntities, CancellationToken ct)
+    internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, bool queueSubjects, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostSql.LockAsync(connection, transaction, record.ContainerId, ct);
         var now = Now();
-        await PostExtractionStore.WriteAsync(connection, transaction, record, now, queueEntities, ct);
+        await PostExtractionStore.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
         int? revised = null;
         if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await ReadPostAsync(listingMaps, connection, transaction, record.ContainerId, record.PostId, ct) is { MergedInto: null } post
@@ -44,7 +44,7 @@ internal sealed partial class ModulePostBroker
         return revised;
     }
 
-    /// <summary>Queues Layer 2 extraction for a post's content once its tags are done: the use case of the tagged entity
+    /// <summary>Queues Layer 2 extraction for a post's content once its tags are done: the use case of the tagged subject
     /// type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the
     /// content has no done answer for it.</summary>
     /// <remarks>Runs inside the write's transaction; a host without AI or demand, or a container nothing is wanted in,
@@ -62,7 +62,7 @@ internal sealed partial class ModulePostBroker
             || await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
             return;
 
-        if (PostExtractionDemand.Match(wanted, containerId, tags.EntityType, tags.Domains) is { } useCase)
+        if (PostExtractionDemand.Match(wanted, containerId, tags.SubjectType, tags.Domains) is { } useCase)
             await PostExtractionStore.QueueAsync(connection, transaction, containerId, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow);
     }
@@ -71,17 +71,17 @@ internal sealed partial class ModulePostBroker
     /// when the run asked for the tagged type's use case, or when the tags extraction reads changed and the demand wants
     /// the pair in the post's container; otherwise as after any tags.</summary>
     /// <remarks>A run over listed or all sources asks only for what the demand wants; one over named posts for any post
-    /// tagged with the use case's entity type.</remarks>
+    /// tagged with the use case's subject type.</remarks>
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
         bool changed, DateTimeOffset now, CancellationToken ct)
     {
         if (!extraction.Enabled
             || await PostExtractionStore.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
-            || PostExtractionConstants.UseCaseFor(tags.EntityType) is not { } useCase)
+            || PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return;
 
         var wanted = await extraction.WantedAsync(ct);
-        bool demanded = PostExtractionDemand.Match(wanted, record.ContainerId, tags.EntityType, tags.Domains) == useCase;
+        bool demanded = PostExtractionDemand.Match(wanted, record.ContainerId, tags.SubjectType, tags.Domains) == useCase;
         var (asked, named) = await ReprocessingStore.AskedAsync(connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (named || demanded) || changed && demanded)
             await PostExtractionStore.QueueAsync(connection, transaction, record.ContainerId, record.PostId, record.ContentHash, useCase, now, ct,

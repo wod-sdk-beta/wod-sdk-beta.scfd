@@ -329,7 +329,7 @@ public sealed class OcharoSetupVerbTests
         stored.FilterKey.Should().BeNull();
         stored.SelectorVersion.Should().Be(1);
         stored.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
-        stored.Selector!.EntityTypes.Should().Equal("event");
+        stored.Selector!.SubjectTypes.Should().Equal("event");
         stored.Selector.ExcludeTimeframes.Should().Equal("past");
         var include = stored.Selector.Sources.Include;
         include.Select(reference => reference.Context["sourceGroup"]).Should().Equal(SelectorGroups);

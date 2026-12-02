@@ -21,7 +21,7 @@ public static class PostTagsConstants
     /// <summary>The <c>PostEnvelope.Extras</c> namespace the pass writes, holding <c>titleEn</c>.</summary>
     public const string ExtrasNamespace = "postTags";
 
-    /// <summary>The tag prefix of the entity type: <c>type:event</c>, <c>type:listing</c>, <c>type:none</c>.</summary>
+    /// <summary>The tag prefix of the subject type: <c>type:event</c>, <c>type:listing</c>, <c>type:none</c>.</summary>
     public const string TypeTagPrefix = "type:";
 
     /// <summary>The tag prefix of a taxonomy node: <c>domain:style-fashion</c>, <c>domain:style-fashion/womens-fashion</c>.</summary>

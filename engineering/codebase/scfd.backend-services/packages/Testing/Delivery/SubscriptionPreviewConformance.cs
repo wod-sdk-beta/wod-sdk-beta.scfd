@@ -23,7 +23,7 @@ public abstract class SubscriptionPreviewConformance
 
     private static readonly SubscriptionSelector Fashion = new()
     {
-        EntityTypes = ["event"],
+        SubjectTypes = ["event"],
         Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
         Topics = ["fashion-show"],
     };
@@ -111,7 +111,7 @@ public abstract class SubscriptionPreviewConformance
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 51 })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = -1 })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { EntityTypes = ["concert"] }))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = ["concert"] }))).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion with
         {
             Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = Guid.NewGuid() }] },

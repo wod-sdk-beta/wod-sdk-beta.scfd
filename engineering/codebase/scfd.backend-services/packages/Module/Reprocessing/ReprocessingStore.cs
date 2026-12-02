@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 /// every source leaves them out.</summary>
 internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? SourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
 {
-    /// <summary>Gets whether an operator named the posts: extraction then takes any post tagged with its entity type.</summary>
+    /// <summary>Gets whether an operator named the posts: extraction then takes any post tagged with its subject type.</summary>
     internal bool Named => PostIds is { Count: > 0 };
 
     /// <summary>Gets whether an operator named the posts or listed the sources: a <c>manual</c> source's posts run.</summary>
@@ -57,7 +57,7 @@ internal static class ReprocessingStore
     /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
     /// <remarks>
     ///   - the posts: current, with a title or text, inside the scope and the since filter; for extraction, with done tags of
-    ///     the use case's entity type and, outside named posts, a pair the demand wants; with a prompt filter, only posts
+    ///     the use case's subject type and, outside named posts, a pair the demand wants; with a prompt filter, only posts
     ///     whose done answer for the current content came from an older version; an extraction leaves out the posts this
     ///     run queued for tags, as theirs follows the tags
     ///   - a post runs when every source supplying its title and text is <c>auto</c>, or none is <c>off</c> for named posts
@@ -85,9 +85,9 @@ internal static class ReprocessingStore
         }
         else
         {
-            parameters.Add(("entityType", useCase == PostExtractionConstants.EventUseCase
+            parameters.Add(("subjectType", useCase == PostExtractionConstants.EventUseCase
                 ? PostExtractionConstants.EventType : PostExtractionConstants.ListingType));
-            join = $"JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType";
+            join = $"JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.subject_type=@subjectType";
             before = $"""
                 AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id
                     AND e.content_hash={hash} AND e.use_case=@kind AND e.status='done' AND e.prompt_version<CAST(@before AS integer)))
@@ -97,13 +97,13 @@ internal static class ReprocessingStore
                 """;
             if (!scope.Named)
             {
-                parameters.Add(("types", wanted.Select(want => want.EntityType).ToArray()));
+                parameters.Add(("types", wanted.Select(want => want.SubjectType).ToArray()));
                 parameters.Add(("domains", wanted.Select(want => want.Domain).ToArray()));
                 parameters.Add(("containers", wanted.Select(want => want.ContainerId).ToArray()));
                 demand = """
                     AND EXISTS(SELECT 1 FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]),CAST(@containers AS uuid[]))
-                        AS w(entity_type,domain,container_id),
-                        jsonb_array_elements(t.domains) d WHERE w.entity_type=t.entity_type
+                        AS w(subject_type,domain,container_id),
+                        jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
                         AND (w.container_id IS NULL OR w.container_id=p.container_id)
                         AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                     """;
@@ -202,7 +202,7 @@ internal static class ReprocessingStore
     }
 
     /// <summary>Draws a seeded sample of current posts for an eval set: inside the sources and since filter, no source
-    /// <c>off</c>, for extraction tagged with the use case's entity type, and with a done answer when it is to be the
+    /// <c>off</c>, for extraction tagged with the use case's subject type, and with a done answer when it is to be the
     /// expected one. The same seed over the same posts draws the same sample.</summary>
     internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> sourceIds,
         DateTimeOffset? since, int sample, int seed, bool current, CancellationToken ct)
@@ -220,7 +220,7 @@ internal static class ReprocessingStore
             // text comparison matches.
             join = $"LEFT JOIN scfd.post_tags c ON c.post_id=p.id AND c.content_hash={hash} AND c.status='done'";
             expected = """
-                CASE WHEN c.post_id IS NULL THEN NULL ELSE jsonb_build_object('entityType',c.entity_type,'domains',c.domains,
+                CASE WHEN c.post_id IS NULL THEN NULL ELSE jsonb_build_object('subjectType',c.subject_type,'domains',c.domains,
                     'topics',to_jsonb(c.topics),'about',c.about,'timeframe',c.timeframe,'items',c.items,'language',c.language,
                     'confidence',c.confidence::double precision,'titleEn',c.title_en,'flags',c.flags)::text END
                 """;
@@ -228,10 +228,10 @@ internal static class ReprocessingStore
         else
         {
             parameters.Add(("kind", useCase));
-            parameters.Add(("entityType", useCase == PostExtractionConstants.EventUseCase
+            parameters.Add(("subjectType", useCase == PostExtractionConstants.EventUseCase
                 ? PostExtractionConstants.EventType : PostExtractionConstants.ListingType));
             join = $"""
-                JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.entity_type=@entityType
+                JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done' AND t.subject_type=@subjectType
                 LEFT JOIN scfd.post_extractions c ON c.post_id=p.id AND c.content_hash={hash} AND c.use_case=@kind AND c.status='done'
                 """;
             expected = "c.answer::text";

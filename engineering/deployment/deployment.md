@@ -278,7 +278,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   combined with `--model-processing`. The HTTP form takes `allowAi` and `modelProcessing` the same way.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
-  Ocharo's, `Scfd__Processing__Extraction__Wanted__1__EntityType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
+  Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
   `real-estate` (`deploy.yml` declares `:1`; `:0` is Ocharo's `event` + `style-fashion`), register the listing prompt with
   `extract prompt --use-case listing --file …`, then run `marketplace setup --profile haven --model-processing auto`. The three
   OLX searches, Joymee's and BirBir's collection skip `post-tags`: OLX's sections imply `listing` and `real-estate/apartments`,
@@ -364,7 +364,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   stays as the record of the refusal, and
   the next refusal backs off from the first step again. The host is spelled as `pipelines hosts` prints it. The last line
   is `{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}`:
-  `before` holds the old values and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
+  `before` holds the old values (`pauseReason` as the fetch outcome's camelCase wire value, as `pipelines hosts` prints it) and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
   `<lane>.consecutiveFailures`, `hostPausedUntilUtc`, `retryAfterUntilUtc`, `pauseReason`); stderr has one line per
   cleared pause and ends `pause lifted on …; the next claim may proceed`. A host with no pause in force exits `0` with
   `wasPaused` false and `nothing to lift`; a host the engine has planned no work for, or a lane the host lacks, exits `1`.
@@ -581,7 +581,7 @@ object on the last stdout line and its report on stderr; the built-in `migrate` 
 | `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
 | `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |
 | `extract` | `prompt`, `run`, `backfill` · `report` | yes · no | [extraction.md](../development/extraction.md) |
-| `entities` | `resolve`, `backfill`, `merge`, `split` · `show`, `search`, `posts`, `calendar`, `report` | yes · no | [entities.md](../development/entities.md) |
+| `subjects` | `resolve`, `backfill`, `merge`, `split` · `show`, `search`, `posts`, `calendar`, `report` | yes · no | [subjects.md](../development/subjects.md) |
 | `rental-terms` | `prompt` | yes | [olx-ai.md](../development/olx-ai.md) |
 | `assets` | `report` | no | § Private source media |
 | `migrate` | `apply` · `check`, `plan`, `sets` | yes · no | § Wheelhouse |
@@ -679,7 +679,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 ### Running two replicas
 
 - The scheduler queues under one database lock (`scfd:scheduler`), so one replica queues each tick; the engine and the tag,
-  extraction, entity and source media workers claim with row locks, so one item runs on one replica, and a replica that dies
+  extraction, subject and source media workers claim with row locks, so one item runs on one replica, and a replica that dies
   leaves its claims until the lease expires.
 - Give both replicas the same `DataProtection:KeysPath` (§ Browser sign-in) and the same settings; run `migrate apply` once,
   before either starts.
@@ -694,7 +694,7 @@ sign-in), `Scfd:Sources:Audience` (§ Source profiles), `Scfd:Assets:Files` (§ 
 `Scfd:Instagram` (§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
 ([ai-operations.md](../development/ai-operations.md) § Spend guard) and the AI keys
 ([post-tags.md](../development/post-tags.md), [extraction.md](../development/extraction.md), [olx-ai.md](../development/olx-ai.md),
-and [entities.md](../development/entities.md) for `Scfd:Entities:MatchModel`). `Ai:Module` selects no model: it holds the
+and [subjects.md](../development/subjects.md) for `Scfd:Subjects:MatchModel`). `Ai:Module` selects no model: it holds the
 in-process AI module's own settings (`RetriesPerModel` 0–10, `RetryDelay`, `DefaultMaxOutputTokens`, the image limits), an
 unset key keeps the module's default, and its `ConnectionString` is always SCFD's own database, whatever the setting says.
 

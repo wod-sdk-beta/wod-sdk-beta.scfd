@@ -4,12 +4,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Runs Layer 2 extraction: parses a tagged post's fields into one canonical shape per entity type through the
+/// <summary>Runs Layer 2 extraction: parses a tagged post's fields into one canonical shape per subject type through the
 /// shared AI runner, keeps only evidence-backed values and stores each answer per post, content and use case. It never
-/// writes the post; the entity layer reads the stored answers.</summary>
+/// writes the post; the subject layer reads the stored answers.</summary>
 public interface IPostExtractionBroker
 {
-    /// <summary>Extracts one post now with the use case of its tagged entity type, whatever demand or the queue holds; a
+    /// <summary>Extracts one post now with the use case of its tagged subject type, whatever demand or the queue holds; a
     /// dry run calls the model and stores nothing.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="dryRun">Whether to skip storing the answer.</param>
@@ -87,7 +87,7 @@ public sealed record PostExtractionRunModel
     /// <summary>Gets the run's cost in micro-USD over every attempt.</summary>
     public long CostMicroUsd { get; init; }
 
-    /// <summary>Gets the post-to-entity role the answer chose.</summary>
+    /// <summary>Gets the post-to-subject role the answer chose.</summary>
     public string? Role { get; init; }
 
     /// <summary>Gets the validated answer, flags included.</summary>

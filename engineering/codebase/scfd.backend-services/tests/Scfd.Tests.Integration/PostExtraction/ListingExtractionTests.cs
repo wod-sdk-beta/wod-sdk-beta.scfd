@@ -37,7 +37,7 @@ public sealed class ListingExtractionTests
     {
         await using var host = await StartAsync();
         var saved = await SaveAdAsync(host);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing", domains: [new { node = "real-estate", primary = true }])),
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])),
             ScriptedAiModelCaller.Answer(Answer()));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -69,7 +69,7 @@ public sealed class ListingExtractionTests
     {
         await using var host = await StartAsync();
         var saved = await SaveAdAsync(host);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing", domains: [new { node = "real-estate", primary = true }])),
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])),
             ScriptedAiModelCaller.Answer(Answer()));
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();
@@ -97,7 +97,7 @@ public sealed class ListingExtractionTests
     {
         await using var host = await StartAsync(withCatalog: false);
         var saved = await SaveAdAsync(host);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(entityType: "listing", domains: [new { node = "real-estate", primary = true }])),
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])),
             ScriptedAiModelCaller.Answer(Answer()));
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();

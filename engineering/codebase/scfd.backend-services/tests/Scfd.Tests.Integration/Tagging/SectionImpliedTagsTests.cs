@@ -59,7 +59,7 @@ public sealed class SectionImpliedTagsTests
         (await WorkAsync(host, post.Id, "post-tags")).Should().Be(0, "no tagging call is queued");
         (await WorkAsync(host, post.Id, "extract-listing")).Should().Be(1, "extraction is queued on the write");
         (await host.ScalarAsync<string>("""
-            SELECT status || '|' || entity_type || '|' || (domains->0->>'node') || '|' || (domains->0->>'primary') || '|' || timeframe || '|'
+            SELECT status || '|' || subject_type || '|' || (domains->0->>'node') || '|' || (domains->0->>'primary') || '|' || timeframe || '|'
                 || (model IS NULL) || '|' || (prompt_version IS NULL) || '|' || (inference_id IS NULL) || '|' || (title_en IS NULL)
                 || '|' || (topics = '{}') || '|' || prompt_hash || '|' || revision
             FROM scfd.post_tags WHERE post_id=@post
@@ -247,7 +247,7 @@ public sealed class SectionImpliedTagsTests
     }
 
     [Fact]
-    public async Task Selector_ShouldJudgeARuleTaggedAd_AndMatchItByEntityType()
+    public async Task Selector_ShouldJudgeARuleTaggedAd_AndMatchItBySubjectType()
     {
         await using var host = await StartAsync();
         var olx = await OlxAsync(host);
@@ -255,12 +255,12 @@ public sealed class SectionImpliedTagsTests
         var listings = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "haven-listings",
-            Selector = new SubscriptionSelector { EntityTypes = ["listing"] },
+            Selector = new SubscriptionSelector { SubjectTypes = ["listing"] },
         }));
         var events = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, ContainerId = host.ContainerId, Name = "events-only",
-            Selector = new SubscriptionSelector { EntityTypes = ["event"] },
+            Selector = new SubscriptionSelector { SubjectTypes = ["event"] },
         }));
 
         var saved = await olx.SaveAsync(pipeline, "IDslct", Title, Text);
@@ -303,7 +303,7 @@ public sealed class SectionImpliedTagsTests
         var report = PostHost.Value(await host.Tags.ReportAsync(host.Clock.GetUtcNow().AddDays(-1)));
 
         report.Statuses.Should().BeEmpty("a rule's tags are no model answer");
-        report.EntityTypes.Should().BeEmpty();
+        report.SubjectTypes.Should().BeEmpty();
         report.Domains.Should().BeEmpty();
     }
 

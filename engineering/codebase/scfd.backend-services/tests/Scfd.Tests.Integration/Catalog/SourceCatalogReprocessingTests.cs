@@ -3,7 +3,7 @@ using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -65,7 +65,7 @@ public sealed class SourceCatalogReprocessingTests
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         var request = new PostEvalSetRequest
         {
-            Set = "fashion-tags", UseCase = PostTagsConstants.UseCase, Sample = 2, Seed = 7, Expected = "current", ScoreFields = ["entityType"],
+            Set = "fashion-tags", UseCase = PostTagsConstants.UseCase, Sample = 2, Seed = 7, Expected = "current", ScoreFields = ["subjectType"],
         };
 
         var off = (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow();
@@ -90,7 +90,7 @@ public sealed class SourceCatalogReprocessingTests
     private static Task<TagsHost> StartAsync() => TagsHost.StartAsync(configure: services =>
     {
         services.AddScfdPostExtraction();
-        services.AddScfdEntities().Configure(options => options.Enabled = false);
+        services.AddScfdSubjects().Configure(options => options.Enabled = false);
         services.AddScfdPostReprocessing();
     });
 

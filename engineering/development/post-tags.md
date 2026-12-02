@@ -1,6 +1,6 @@
 # Post tags (Layer 1)
 
-The `post-tags` pass tags every post revision whose title or text changed: entity type, IAB domain and subdomain, open
+The `post-tags` pass tags every post revision whose title or text changed: subject type, IAB domain and subdomain, open
 English topics, and routing fields. Done tags become a new post revision that subscriptions receive as `post.changed`.
 Whether a post is relevant is each subscriber's call from the tags and its own filters; SCFD stores and delivers no
 relevance verdict (§ No relevance verdict).
@@ -28,12 +28,12 @@ Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audie
 
 ## Which posts skip it
 
-A source section may declare the tags every ad in it already carries (`SourceSectionDefinition.ImpliedTags`: an entity
+A source section may declare the tags every ad in it already carries (`SourceSectionDefinition.ImpliedTags`: a subject
 type and one taxonomy node). OLX apartments, houses and daily rent declare `listing` with `real-estate/apartments`,
 `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`; the Joymee and BirBir apartment rentals declare
 `listing` with `real-estate/apartments`; no other reader declares any.
 
-- The rule: every source supplying the post's title and text comes from such a section, all of them name the same entity
+- The rule: every source supplying the post's title and text comes from such a section, all of them name the same subject
   type, and each node exists and is active in the taxonomy. A post that fails any part, a post of any other section and a
   post with one plain source among its suppliers keep the model path above, untouched.
 - What the post write does instead: it stores those tags in the same write (tier `Rules`, version `Rule`, no `titleEn`,
@@ -48,9 +48,9 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   revision that only moved the tags (`../architecture/contract.md` § Marketplace sources). An operator naming the post
   (`run --post`) still gets the model's answer, which replaces the rule row.
 - `report` counts model answers only; rule rows are in `scfd.post_tags` (marker `prompt_hash` `rule:section-implied@1`)
-  but not in its answers, entity types or domains.
+  but not in its answers, subject types or domains.
 - A selector subscription's tag clauses read `SmallModel` and `Rules` tags alike (`SelectorRules.IsAnswerTag`;
-  `subscription-selectors.md`), so a rule-tagged ad is judged, not pending: `entityTypes: [listing]` matches it. The
+  `subscription-selectors.md`), so a rule-tagged ad is judged, not pending: `subjectTypes: [listing]` matches it. The
   post's `tags` on `wow2.post.v1` carry them too.
 
 ## Register the prompt
@@ -64,7 +64,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
 - `{{title}}` and `{{text}}` are phone-scrubbed (§ Phone scrub); the text is cut after the scrub.
 - `postedAt` is the publication date as `yyyy-MM-dd`; with no publisher date it reads `unknown; first seen yyyy-MM-dd`,
   the post's first capture, since the post was out by then, else `unknown`. The prompt judges `timeframe` against it.
-- The answer schema is code-owned (`PostTagsDefinition.OutputSchema`): `entityType` (`event` · `listing` · `none` ·
+- The answer schema is code-owned (`PostTagsDefinition.OutputSchema`): `subjectType` (`event` · `listing` · `none` ·
   `unsure`), `domains` (`[{node, primary}]`, taxonomy keys), `topics`, `about`, `timeframe` (`upcoming` · `ongoing` ·
   `past` · `evergreen` · `unsure`), `items`, `language`, `confidence` (0–1), `titleEn`, `flags`
   (`[{field, reason, proposed}]`).
@@ -102,7 +102,7 @@ a number the prompt did not.
 |---|---|
 | `post-tags run --post <id> [--dry-run]` | tags one post now and prints the answer; a dry run stores nothing and raises no revision |
 | `post-tags backfill [--since <date>] [--limit N] [--source <id>]` | queues stored posts whose current title and text have no done answer (default limit 1000) |
-| `post-tags report [--since <date>]` | one JSON line: answers by status, entity type and primary domain, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
+| `post-tags report [--since <date>]` | one JSON line: answers by status, subject type and primary domain, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
 
 Comparing the tags with a delivery filter is not a `post-tags` verb: `subscriptions diff --subscription <id|name> --against
 <filter key>` judges every post of a selector's container with the selector and with the named filter, counts where they
@@ -116,7 +116,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 
 - `scfd.post_tags`, keyed by `(post_id, content_hash)`: prompt version and hash, inference id, model, the validated
   fields and flags, `status` `done` · `failed` · `unavailable`. A failed or unavailable answer never replaces a done one.
-- The post carries the newest done answer: tags tier `SmallModel` with keys `type:{entityType}`, `domain:{node}` and
+- The post carries the newest done answer: tags tier `SmallModel` with keys `type:{subjectType}`, `domain:{node}` and
   each ancestor node, `topic:{slug}`, `timeframe:{value}` (every value, `unsure` included); `extras.postTags.titleEn`. A subscription filter `tag:domain:style-fashion`
   therefore matches a post tagged `style-fashion/womens-fashion`.
 - `wow2.event.v1` projects `extras.postTags.titleEn` as `titles` (`machine: true`, English), so a subscriber reads it

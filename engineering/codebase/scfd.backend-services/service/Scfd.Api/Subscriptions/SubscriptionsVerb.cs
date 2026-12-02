@@ -470,7 +470,7 @@ public static partial class SubscriptionsVerb
                 verdict = model.Verdict,
                 clauses = model.Clauses,
                 context = model.Context,
-                entityType = model.EntityType,
+                subjectType = model.SubjectType,
                 domains = model.Domains,
                 topics = model.Topics,
             });

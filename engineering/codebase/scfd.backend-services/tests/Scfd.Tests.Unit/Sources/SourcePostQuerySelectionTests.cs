@@ -81,7 +81,7 @@ public sealed class SourcePostQuerySelectionTests
     }
 
     [Fact]
-    public void Processed_ShouldFilterByEntityType_AndListTheUnclassifiedTypesAfterTheKinds()
+    public void Processed_ShouldFilterBySubjectType_AndListTheUnclassifiedTypesAfterTheKinds()
     {
         var started = SourceProcessedQuerySelection.Start(Source, new() { Filters = Filters(("type", ["none"])) }, Now, []);
         var selection = ((Result<SourceProcessedQuerySelection>.Success)started).Value;
@@ -129,6 +129,6 @@ public sealed class SourcePostQuerySelectionTests
     {
         PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt, State = post.State,
         Kind = post.Kind, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
-        Tags = new() { Status = "done", EntityType = type, Answer = new() { AnsweredAt = Now } },
+        Tags = new() { Status = "done", SubjectType = type, Answer = new() { AnsweredAt = Now } },
     };
 }

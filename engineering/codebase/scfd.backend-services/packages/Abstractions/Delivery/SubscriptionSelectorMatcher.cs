@@ -52,11 +52,11 @@ public static class SubscriptionSelectorMatcher
             return new(SelectorVerdict.Pending, ["untagged"], context);
 
         string? type = Values(small, TypePrefix).FirstOrDefault();
-        if (selector.EntityTypes.Count > 0)
+        if (selector.SubjectTypes.Count > 0)
         {
             if (type is null)
                 return new(SelectorVerdict.Pending, ["unsure-type"], context);
-            if (!selector.EntityTypes.Contains(type))
+            if (!selector.SubjectTypes.Contains(type))
                 return new(SelectorVerdict.NoMatch, [$"no-type:{type}"], context);
         }
 
@@ -70,7 +70,7 @@ public static class SubscriptionSelectorMatcher
         if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && selector.ExcludeTimeframes.Contains(timeframe))
             return new(SelectorVerdict.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
 
-        string[] typeClause = selector.EntityTypes.Count > 0 ? [TypePrefix + type] : [];
+        string[] typeClause = selector.SubjectTypes.Count > 0 ? [TypePrefix + type] : [];
 
         if (selector.Domains.Count == 0 && selector.Topics.Count == 0)
             return new(SelectorVerdict.Match, typeClause, context);

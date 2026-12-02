@@ -12,7 +12,7 @@ public static class ScfdPostExtractionServiceCollectionExtensions
     /// <summary>Adds <see cref="IPostExtractionBroker"/> and the configured demand gate; starts no work.</summary>
     /// <remarks>
     ///   - a done <c>post-tags</c> answer queues extraction only when the host composes the shared AI module (<c>AddAi</c>)
-    ///     and <see cref="IPostExtractionDemand"/> wants its (entity type, domain) pair
+    ///     and <see cref="IPostExtractionDemand"/> wants its (subject type, domain) pair
     ///   - the default demand reads <see cref="PostExtractionOptions.Wanted"/>; a subscription selector registered before
     ///     this call replaces it
     ///   - <see cref="PostExtractionOptions.Models"/> falls back to <see cref="PostExtractionConstants.DefaultModel"/>; a host
@@ -35,7 +35,7 @@ public static class ScfdPostExtractionServiceCollectionExtensions
                     options.Models = [PostExtractionConstants.DefaultModel];
             })
             .Validate(options => options.Wanted.All(PostExtractionDemand.IsValid),
-                "Scfd:Processing:Extraction:Wanted takes { entityType: event | listing, domain: a taxonomy key } pairs.")
+                "Scfd:Processing:Extraction:Wanted takes { subjectType: event | listing, domain: a taxonomy key } pairs.")
             .Validate(options => options.PromptVersions.All(pin => PostExtractionConstants.UseCases.Contains(pin.Key) && pin.Value > 0),
                 "Scfd:Processing:Extraction:PromptVersions pins a positive version per extract-event or extract-listing.")
             .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Scfd:Processing:Extraction:MaxTextChars must be 200 to 100,000.")

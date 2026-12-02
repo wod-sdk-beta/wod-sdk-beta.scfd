@@ -86,7 +86,7 @@
 | `PUT api/groups/{id}` | `harvest:manage-sources`, as the source rename; body `{ "shortName": string\|null }`, answers `{ "data": <group> }` | nothing: 400 over 40 characters, 404 unknown group, 403 non-operator key, 401 no key |
 | `GET api/sources/overview` · `GET api/sources/groups` · `GET api/sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/sources/{id}/posts` · `POST api/sources/{id}/processed/query` · `GET api/sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
-| `GET api/entities` · `api/entities/{id}` · `api/entities/{id}/posts` · `api/entities/calendar` · `api/entities/events` | `posts:read` (no `entities:read` exists) | entities of the pool and its own tenant's containers; another tenant's container, or an entity of another container, is 404 |
+| `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | subjects of the pool and its own tenant's containers; another tenant's container, or a subject of another container, is 404 |
 | `GET api/sources/available?containerId` | `posts:read` | available registered sources and their groups from one visible container |
 | `GET api/posts/{postId}?containerId` | `posts:read` | the canonical post and its links within a visible container |
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions and containers (a preview names the caller's own tenant); another tenant's subscription or container is 404 |
@@ -140,15 +140,15 @@ the step contract. Every type references the BCL and the kernel only.
 - The schema in the SQL migrations is the shared seam between lanes: `001-baseline`, `002-drop-escalation` (no
   ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (source groups, display
   names, the post revision log), through `011-taxonomy` (the IAB 3.1 category tree), `012-post-tags` (tagging answers
-  and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (entities,
-  occurrences, relations, keep-apart pairs, unsure flags and the `entity-resolve` queue kind) and `015-entity-events`
-  (the entity change feed). Each lane maps the tables its folder's lead doc names.
+  and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (subjects,
+  occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind) and `015-entity-events`
+  (the subject change feed). Each lane maps the tables its folder's lead doc names.
 - `028-group-short-name` adds the nullable `shortName` to source groups. `POST api/sources/groups` accepts an optional `shortName`, set on create or when the stored one is null, and never overwrites a non-null one. `PostSearchSourceGroup(Id, Name)` does not carry `shortName` yet.
 - `Capture.ContentProjection` drives the content hash; a capture row exists only when it changes.
 - Source readers can retain their versioned native field envelope in page metadata's `sourceFields`; extraction
   preserves it under `PostEnvelope.Extras["source"]`. Original publisher labels use `SourceTags`, independently
   of the shared-vocabulary `Tags`. Source snapshots and mapped values are inspectable without executing native HTML.
-- `Tags` also carries the Layer 1 `post-tags` answer, tier `SmallModel`, beside any mapped tags: `type:{entityType}`
+- `Tags` also carries the Layer 1 `post-tags` answer, tier `SmallModel`, beside any mapped tags: `type:{subjectType}`
   (`event` · `listing` · `none`), `domain:{node}` for each IAB 3.1 node and its ancestors (`domain:style-fashion`,
   `domain:style-fashion/womens-fashion`), `topic:{slug}` (open English topics), version `post-tags@{promptVersion}`,
   score = the answer's confidence; `Extras["postTags"].titleEn` holds the English title. The taxonomy is IAB Tech Lab
@@ -236,17 +236,17 @@ the step contract. Every type references the BCL and the kernel only.
   its title and text come from sources that allow AI; a done answer that changes `base` raises the revision and appends
   `post.changed`, and that tag-only revision keeps its content hash, so it queues nothing
 - a done `post-tags` answer about the post's current title and text queues Layer 2 extraction in the same transaction
-  when `IPostExtractionDemand` wants its (entity type, domain) pair; the answer is stored per post, content and use case
+  when `IPostExtractionDemand` wants its (subject type, domain) pair; the answer is stored per post, content and use case
   in `scfd.post_extractions` with verbatim evidence for every date, price and rental term, and is not part of the
-  post or its delivery events until the entity layer reads it, except that a done `extract-listing` answer reaches the
+  post or its delivery events until the subject layer reads it, except that a done `extract-listing` answer reaches the
   subscriptions that hold the post as `post.extracted` (§ Listing delivery); `development/extraction.md`
 - a post whose title and text come only from source sections that declare the tags they imply (OLX's rental catalogs, Joymee's and BirBir's apartment rentals)
   is tagged in code with the write, tier `Rules`, and queues no `post-tags` call: `development/post-tags.md`
-- a done extraction answer queues the post's entity resolution in the same transaction when `Scfd:Entities:Enabled`
+- a done extraction answer queues the post's subject resolution in the same transaction when `Scfd:Subjects:Enabled`
   is set; resolution binds the post with a role (`announcement`, `update`, `report`, `mention`) to one event or listing
-  in `scfd.entity_relations`, keeps edition history in `scfd.entity_occurrences`, flags a weak or ambiguous match
-  instead of binding it, and never writes the post or a delivery event; § Entities reads them;
-  `development/entities.md`
+  in `scfd.subject_relations`, keeps edition history in `scfd.subject_occurrences`, flags a weak or ambiguous match
+  instead of binding it, and never writes the post or a delivery event; § Subjects reads them;
+  `development/subjects.md`
 - delivery stores immutable revision snapshots; `wow2.event.v1` selects the event projection while retaining post identity and provenance
 - a selector subscription follows tags and sources instead of one pipeline: § Subscription selectors
 - a post the subscription holds whose newest revision fails its filter or section arrives once as `post.unmatched`
@@ -271,18 +271,18 @@ route requires `posts:read` and scopes search pages to that category, container 
 ## Subscription selectors
 
 A selector subscription (`SubscriptionKind.Selector`) follows Layer 1 tags and sources over one container instead of one
-pipeline, so a client configures what it needs as data: entity types, taxonomy domains, topics, timeframes and sources.
+pipeline, so a client configures what it needs as data: subject types, taxonomy domains, topics, timeframes and sources.
 It keeps one event log and one cursor, and it keeps no pipeline alive. `SubscriptionSelector`, `SelectorRules` and the
 pure `SubscriptionSelectorMatcher` live in `Abstractions/Delivery`; the module, the fake, the preview and the diff all
 call that one matcher, so a selector means the same everywhere.
 
-- One fixed boolean form: `entityTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧
+- One fixed boolean form: `subjectTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧
   sources`; each domain include carries an `except` list. It expresses AND, OR and NOT without a free expression tree.
 - A selector subscription needs a `name` (`^[a-z0-9][a-z0-9-]{0,63}$`, unique per tenant among non-archived
   subscriptions); it refuses `filterKey` and `pipelineId`. Events binds an intake source to it as `selector:{name}`.
 - Matching reads the delivered revision's own envelope: `Base.Tags` of tier `SmallModel` or `Rules` (`type:`, `domain:`,
   `topic:`, `timeframe:`), never `scfd.post_tags`, so the verdict judges exactly what the event carries. A `Rules` tag is
-  a source section's implied tag (`section-implied@1`), so an OLX rental ad is judged by `entityTypes: [listing]` at once.
+  a source section's implied tag (`section-implied@1`), so an OLX rental ad is judged by `subjectTypes: [listing]` at once.
 - A selector subscription's first event for a post is `post.new`, whatever content write came first; lifecycle events
   of a post it has never seen are withheld.
 - `archived` is terminal; `active` and `suspended` swap. Channel subscriptions are untouched: no data migration.
@@ -293,7 +293,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
 
 ```jsonc
 {
-  "entityTypes": ["event"],                         // ⊆ {event, listing}; empty = no type clause
+  "subjectTypes": ["event"],                         // ⊆ {event, listing}; empty = no type clause
   "domains": [                                       // OR with topics
     { "key": "style-fashion", "except": ["style-fashion/beauty"] },
     { "key": "business-and-finance/industries/apparel-industry" }
@@ -345,15 +345,15 @@ input: selector, post facts (envelope, links [linkId, sourceId, groupId, url], p
 3  context link = primaryLinkId if eligible, else first eligible link (post.Links order)
    context = subscription context, then contexts of include refs matching the context link,
              group refs, then source refs, then section refs, each in list order; later keys win
-4  no tag clause (entityTypes, domains, topics, excludeDomains, excludeTopics, excludeTimeframes all empty) → match [sources]
+4  no tag clause (subjectTypes, domains, topics, excludeDomains, excludeTopics, excludeTimeframes all empty) → match [sources]
 5  small = envelope.Tags where Tier ∈ {SmallModel, Rules}; small empty → pending [untagged]
 6  type = value of the "type:" tag or null
-   entityTypes set: type null → pending [unsure-type]; type ∉ entityTypes → noMatch [no-type:{type}]
+   subjectTypes set: type null → pending [unsure-type]; type ∉ subjectTypes → noMatch [no-type:{type}]
 7  nodes = MostSpecific(values of "domain:" tags); topics = values of "topic:" tags
 8  any node AtOrUnder an excludeDomains key e                   → noMatch [exclude-domain:{e}]
    any topic TokenMatch an excludeTopics term t                 → noMatch [exclude-topic:{t}]
    the "timeframe:" tag value ∈ excludeTimeframes                → noMatch [exclude-timeframe:{t}]  (no tag → no effect)
-9  domains and topics both empty                                 → match [type:{type}] (or [] without entityTypes)
+9  domains and topics both empty                                 → match [type:{type}] (or [] without subjectTypes)
 10 for each domain d: under = nodes AtOrUnder d.key
      some n in under is under none of d.except                   → hit domain:{d.key}
      else each except e covering a node in under                 → blocked except:{e}
@@ -369,7 +369,7 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
   sits on each beauty post and `except` must see the leaf.
 - Topic terms match whole hyphen tokens: `clothing` matches `designer-clothing`; `textile` does not match `textiles`.
   Plurals stay explicit.
-- A post with no `SmallModel` or `Rules` tag, or no `type:` tag while `entityTypes` is set, is **pending**: no event, no
+- A post with no `SmallModel` or `Rules` tag, or no `type:` tag while `subjectTypes` is set, is **pending**: no event, no
   `post.unmatched`. The tags' own `post.changed` re-judges it.
 - A `wow2.event.v1` selector needs `Base.Kind == Event`, else `noMatch` (`no-schema`).
 - `excludeTimeframes` reads a `timeframe:` tag on the envelope; a post without one is never vetoed and never pending.
@@ -447,21 +447,21 @@ Access is as for subscribing: an active tenant, and the pool or the tenant's own
 - Per clause: for each subject term (`domain:{key}`, `topic:{term}`) `adds` counts matched posts that stop matching when
   that term alone is removed; for each exclusion (`except:{key}`, `exclude-domain:{key}`, `exclude-topic:{term}`,
   `exclude-timeframe:{value}`, `type`) `removes` counts posts that match once it alone is removed (for `type`:
-  `entityTypes` cleared).
+  `subjectTypes` cleared).
 - `samples` (0-50): the newest matches, titles from `base.title` and `base.extras.postTags.titleEn`. `nearMisses`: up to
   10 newest `noMatch` posts that one relaxation of the selector admits, `clauses` naming that relaxation.
 
 ### Extraction demand and operations
 
 - Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted`, wanted in every
-  container, united with the (entity type × domain include key) pairs of active selector subscriptions, each wanted only
+  container, united with the (subject type × domain include key) pairs of active selector subscriptions, each wanted only
   in the container its subscription follows (`PostExtractionWant.ContainerId`; `SelectorRules.Pairs`; an empty
-  `entityTypes` means event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
+  `subjectTypes` means event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
   invalidates the cached demand and, when extraction is on, backfills the changed window.
 - `ISubscriptionOperationsBroker` (module; the `subscriptions` host verb calls it):
   - `DiffAsync`: current verdicts of a selector subscription against a registered filter over a window (default 7 days,
     at most 365, at most 10,000 posts); counts for both, each side only and pending, and the disagreeing posts with
-    their clauses, entity type, domains, topics and timeframe. Stateless; writes nothing.
+    their clauses, subject type, domains, topics and timeframe. Stateless; writes nothing.
   - `ExplainAsync`: one post's current-revision verdict, clauses and merged context, and whether the subscription holds
     it (`none`, `held`, `unmatched`).
   - `AdoptAsync`: for a selector subscription of the same tenant and container, writes `post.unmatched` (`resync`) for
@@ -490,39 +490,39 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 ---
 
-## Entities
+## Subjects
 
-`IEntitiesBroker` (`Entities`) — the entities posts are about and their change feed, read-only, inside one container
-(build plan step D, scfd-entity-model #2 and #8). Resolution, merge and split are the module's `IEntityBroker` and the
-`entities` host verb.
+`ISubjectsBroker` (`Subjects`) — the subjects posts are about and their change feed, read-only, inside one container
+(build plan step D, scfd-entity-model #2 and #8). Resolution, merge and split are the module's `ISubjectBroker` and the
+`subjects` host verb.
 
 | Member | Returns | Failures |
 |---|---|---|
-| `SearchAsync(containerId, query?, entityType?, domain?, limit = 20)` | `EntitySummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `EntityYearSummaryModel`: real occurrences, posts, `predicted`), the predicted next start, counts of occurrences, posts and sources | `NotFound` container · `Validation` query over 300, type, domain key, limit outside 1–100 |
-| `GetAsync(containerId, entityId)` | `EntityTimelineModel`: the entity, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `predicted`, status, `place`) and posts | `NotFound` container or an entity the container does not hold |
-| `ListPostsAsync(containerId, entityId, year?, role?, limit = 50, cursor?)` | `CursorPage<EntityPostModel>` newest posted first: post id, role, changes, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another entity |
-| `CalendarAsync(containerId, from, to, domain?, entityType?)` | `EntityCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `NotFound` container · `Validation` `to` before `from`, a window over 366 days, type, domain |
-| `PullEventsAsync(containerId, cursor?, limit = 100, entityType?, domain?)` | `CursorPage<EntityEvent>`: event id, `EntityEventTypes` type, when, the entity's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `changes`, `relatedEntityId`, `replacesOccurrenceId`, the post that caused it | `NotFound` container · `Validation` limit outside 1–500, a malformed cursor or one of another container |
+| `SearchAsync(containerId, query?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `predicted`), the predicted next start, counts of occurrences, posts and sources | `NotFound` container · `Validation` query over 300, type, domain key, limit outside 1–100 |
+| `GetAsync(containerId, subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `predicted`, status, `place`) and posts | `NotFound` container or a subject the container does not hold |
+| `ListPostsAsync(containerId, subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, changes, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
+| `CalendarAsync(containerId, from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `NotFound` container · `Validation` `to` before `from`, a window over 366 days, type, domain |
+| `PullEventsAsync(containerId, cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventTypes` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `changes`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `NotFound` container · `Validation` limit outside 1–500, a malformed cursor or one of another container |
 
 - A post's `year` is its occurrence's start year, else its posted year, else its first-seen year; only surviving posts
-  count. `EntityQueryRules` holds the request rules every form applies; `EntityErrors` the entity errors.
-- The change feed is `scfd.entity_events`, appended in the changing transaction: `entity.created`, `entity.changed`,
-  `entity.merged`, `entity.split`, `occurrence.added`, `occurrence.changed`, `occurrence.confirmed`,
+  count. `SubjectQueryRules` holds the request rules every form applies; `SubjectErrors` the subject errors.
+- The change feed is `scfd.subject_events`, appended in the changing transaction: `subject.created`, `subject.changed`,
+  `subject.merged`, `subject.split`, `occurrence.added`, `occurrence.changed`, `occurrence.confirmed`,
   `occurrence.predicted`, `occurrence.removed`. Its cursor follows the pull rules: `(transaction, row id)` below the
   snapshot horizon, opaque and bound to its container; an older cursor replays, an empty page returns the cursor given.
-- Subscription delivery does not read the feed; per-subscription routing of entity events is a later selector field.
-- Routes: `GET api/entities?containerId&q&type&domain&limit`, `GET api/entities/{id}?containerId`,
-  `GET api/entities/{id}/posts?containerId&year&role&limit&cursor`, `GET api/entities/calendar?containerId&from&to&domain&type`,
-  `GET api/entities/events?containerId&cursor&limit&type&domain` (`EntityRouteConstants`); `{ data }` envelope.
+- Subscription delivery does not read the feed; per-subscription routing of subject events is a later selector field.
+- Routes: `GET api/subjects?containerId&q&type&domain&limit`, `GET api/subjects/{id}?containerId`,
+  `GET api/subjects/{id}/posts?containerId&year&role&limit&cursor`, `GET api/subjects/calendar?containerId&from&to&domain&type`,
+  `GET api/subjects/events?containerId&cursor&limit&type&domain` (`SubjectRouteConstants`); `{ data }` envelope.
 
 | Form | Implementation | Registration |
 |---|---|---|
-| 1 | `ModuleEntitiesBroker` (Module, `Entities/`) | `AddScfdEntityReads()`, which `AddScfdEntities()` and Hosting call |
-| 2/3 | `ApiEntitiesBroker` (Client) | `AddScfdEntityClient()` after `AddScfdClient`; the caller needs `posts:read` |
-| fake | `FakeEntitiesBroker` (Testing) over the registry and post fakes; `Seed` stands in for resolution, `Append` adds a change | constructed |
-| fe | `createEntitiesClient` (`fe-scfd/kit`, also `createScfdClient().entities`) over the same routes; the models in `fe-scfd/contracts` (`EntityModels.ts`) | the console's Entities page |
+| 1 | `ModuleSubjectsBroker` (Module, `Subjects/`) | `AddScfdSubjectReads()`, which `AddScfdSubjects()` and Hosting call |
+| 2/3 | `ApiSubjectsBroker` (Client) | `AddScfdSubjectClient()` after `AddScfdClient`; the caller needs `posts:read` |
+| fake | `FakeSubjectsBroker` (Testing) over the registry and post fakes; `Seed` stands in for resolution, `Append` adds a change | constructed |
+| fe | `createSubjectsClient` (`fe-scfd/kit`, also `createScfdClient().subjects`) over the same routes; the models in `fe-scfd/contracts` (`SubjectModels.ts`) | the console's Subjects page |
 
-- Conformance: `EntitiesBrokerConformance` runs against all three; it seeds through `SeedAsync` (the module's writers
+- Conformance: `SubjectsBrokerConformance` runs against all three; it seeds through `SeedAsync` (the module's writers
   for the module and client, `Seed` for the fake), so the client form always targets the in-process host.
 
 ---
@@ -538,7 +538,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 | `GetSummaryAsync(sourceId)` | `SourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListSourcePostsAsync(sourceId, limit = 200)` | `SourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QuerySourcePostsAsync(sourceId, query)` | `SourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' entity type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (entity type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `QuerySourceProcessedAsync(sourceId, query)` | `SourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `GetSourceProcessedPostAsync(sourceId, postId)` | `SourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `SourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`SourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(containerId, postId)` | `PostRevisionModel` newest first: `revision`, `at`, `changed`; empty for a post from before `006` | `NotFound` post in the container |
 
@@ -648,7 +648,7 @@ wrapper, not SCFD. No relevance filter exists: relevance is a subscriber's call 
 - `search` (200 characters at most) finds text in the title (the link when untitled) or the post text, case-insensitively.
 - `filters` maps a key to a list: values in one key are any-of, keys combine with AND; an empty list or a missing key
   is no filter. Keys (`SourcePostFilterKeys`): `type` (the post kind on Posts: `event`, `listing`, `offer`, `news`,
-  `promo`, `discussion`, `other`; the tags' entity type on Processed, which adds `none` and `unsure`), `section` (the
+  `promo`, `discussion`, `other`; the tags' subject type on Processed, which adds `none` and `unsure`), `section` (the
   Post FollowUp Capture section, or the publisher category where the adapter declares `publisherCategory`), `language`,
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
   ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
@@ -721,7 +721,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 - The top-level `kind` is the event kind: the `format` of a done `extract-event` answer about the post's tagged title and
   text (`runway`, `trade-fair`, `exhibition`, …), null without one or when the answer was unsure. Its home is the
   envelope's own `PostEnvelope.EventKind` (`eventKind` on `wow2.post.v1`, omitted when null), which the extraction
-  overlay writes on every resolve; it used to ride as `classification.kind`, which also fell back to the tags' entity
+  overlay writes on every resolve; it used to ride as `classification.kind`, which also fell back to the tags' subject
   type, so a tags-only revision now reads `kind: null` where it read `event` (golden `11`, `12`). The wire name and
   place of `kind` are unchanged; Events maps an unknown or null kind to its own default.
 - Filter `ocharo-relevance-v1` passes what `ocharo-fashion-v1` passes plus a post the model tagged `type:event` and

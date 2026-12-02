@@ -32,7 +32,7 @@ public sealed class SourceProcessedTests
 
         page.Items.Select(post => post.PostId).Should().Contain(saved.Post.Id).And.NotContain(untagged.Post.Id);
         var tags = page.Items.Single(post => post.PostId == saved.Post.Id).Tags;
-        tags.Should().Match<ProcessedTagsModel>(value => value.Status == "done" && value.Current && value.EntityType == "event"
+        tags.Should().Match<ProcessedTagsModel>(value => value.Status == "done" && value.Current && value.SubjectType == "event"
             && value.TitleEn == "Tashkent Fashion Week");
         tags.Domains.Should().ContainSingle().Which.Should().Be(new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true));
         tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic" && answer.Model == "claude-haiku-5-5"

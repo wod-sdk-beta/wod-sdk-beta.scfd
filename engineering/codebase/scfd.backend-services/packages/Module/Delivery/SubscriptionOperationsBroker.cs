@@ -163,7 +163,7 @@ internal sealed class SubscriptionOperationsBroker(
             PostId = post.Id, Revision = post.Revision,
             Held = newest is null ? "none" : newest == DeliveryEventTypes.PostUnmatched ? "unmatched" : "held",
             Verdict = evaluation.Verdict, Clauses = evaluation.Clauses, Context = evaluation.Context,
-            EntityType = tags.EntityType, Domains = tags.Domains, Topics = tags.Topics,
+            SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics,
         });
     }
 
@@ -275,7 +275,7 @@ internal sealed class SubscriptionOperationsBroker(
         {
             PostId = postId, Source = sources.GetValueOrDefault(contextLink.SourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
             Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", Selector = evaluation.Verdict, Clauses = evaluation.Clauses,
-            EntityType = tags.EntityType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
+            SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
         };
     }
 
@@ -283,8 +283,8 @@ internal sealed class SubscriptionOperationsBroker(
     private static IEnumerable<SelectorDiffItem> InPostOrder(IEnumerable<SelectorDiffItem> items) =>
         items.OrderBy(item => item.PostId.ToString("N"), StringComparer.Ordinal);
 
-    /// <summary>Reads what the envelope's Layer 1 tags say: the entity type, the most specific domain nodes, the topics and the timeframe.</summary>
-    private static (string? EntityType, IReadOnlyList<string> Domains, IReadOnlyList<string> Topics, string? Timeframe) Describe(PostEnvelope envelope)
+    /// <summary>Reads what the envelope's Layer 1 tags say: the subject type, the most specific domain nodes, the topics and the timeframe.</summary>
+    private static (string? SubjectType, IReadOnlyList<string> Domains, IReadOnlyList<string> Topics, string? Timeframe) Describe(PostEnvelope envelope)
     {
         var small = envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
         return (Values(small, PostTagsConstants.TypeTagPrefix).FirstOrDefault(), SelectorRules.MostSpecific(Values(small, PostTagsConstants.DomainTagPrefix)),

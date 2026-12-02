@@ -1,14 +1,14 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents what a selector subscription follows: Layer 1 tags and sources over one container, as one fixed
-/// boolean form, <c>entityTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧ sources</c>.</summary>
+/// boolean form, <c>subjectTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧ sources</c>.</summary>
 /// <remarks>A client edits this, never a regex or a host filter. <see cref="SelectorRules"/> validates and normalizes it;
 /// <see cref="SubscriptionSelectorMatcher"/> judges a post against it; <c>contract.md</c> § Subscription selectors holds the
 /// wire and the evaluation order.</remarks>
 public sealed record SubscriptionSelector
 {
-    /// <summary>Gets the entity types a post must carry (<c>event</c>, <c>listing</c>); empty means no type clause.</summary>
-    public IReadOnlyList<string> EntityTypes { get; init; } = [];
+    /// <summary>Gets the subject types a post must carry (<c>event</c>, <c>listing</c>); empty means no type clause.</summary>
+    public IReadOnlyList<string> SubjectTypes { get; init; } = [];
 
     /// <summary>Gets the domain includes, any of which admits a post (OR with <see cref="Topics"/>).</summary>
     public IReadOnlyList<SelectorDomain> Domains { get; init; } = [];

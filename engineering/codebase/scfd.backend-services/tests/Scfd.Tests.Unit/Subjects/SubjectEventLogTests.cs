@@ -1,0 +1,155 @@
+using System.Text.Json.Nodes;
+using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+
+namespace Scfd.Tests.Unit.Subjects;
+
+/// <summary>The change feed's comparison of a subject before and after a change: which events it appends, in which
+/// order, and what their payloads carry.</summary>
+public sealed class SubjectEventLogTests
+{
+    private static readonly DateTimeOffset At = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Post = Guid.NewGuid();
+
+    [Fact]
+    public void Diff_ShouldCreateTheSubjectThenAddItsRunsEarliestFirst_WhenTheSubjectIsNew()
+    {
+        var subject = Subject();
+        var later = Row(subject, new DateOnly(2026, 10, 19));
+        var earlier = Row(subject, new DateOnly(2025, 10, 20));
+        var predicted = Row(subject, new DateOnly(2027, 10, 18), predicted: true);
+
+        var events = SubjectEventLog.Diff(null, subject, [later, predicted, earlier], Post, At);
+
+        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventTypes.SubjectCreated, (Guid?)null),
+            (SubjectEventTypes.OccurrenceAdded, earlier.Id), (SubjectEventTypes.OccurrenceAdded, later.Id), (SubjectEventTypes.OccurrencePredicted, predicted.Id));
+        events.Should().OnlyContain(row => row.SubjectId == subject.Id && row.ContainerId == subject.ContainerId && row.PostId == Post && row.At == At
+            && row.Domain == "style-fashion" && row.SubjectType == "event");
+        events.Select(row => row.EventId).Should().OnlyHaveUniqueItems();
+        events[0].Payload["name"]!.GetValue<string>().Should().Be("Tashkent Fashion Week");
+        events[1].Payload["occurrence"]!["starts"]!.GetValue<string>().Should().Be("2025-10-20");
+        events[1].Payload["occurrence"]!["place"]!["city"]!.GetValue<string>().Should().Be("Tashkent");
+        events[3].Payload["replacesOccurrenceId"].Should().BeNull("nothing was predicted before");
+    }
+
+    [Fact]
+    public void Diff_ShouldConfirmThePredictedRun_AndPredictTheNextOne()
+    {
+        var subject = Subject();
+        var held = Row(subject, new DateOnly(2025, 10, 20));
+        var predicted = Row(subject, new DateOnly(2026, 10, 19), predicted: true);
+        var before = SubjectEventLog.Take(subject, [held, predicted]);
+        predicted.Predicted = false;
+        predicted.Certainty = "stated";
+        predicted.Starts = new DateOnly(2026, 10, 18);
+        var next = Row(subject, new DateOnly(2027, 10, 18), predicted: true);
+
+        var events = SubjectEventLog.Diff(before, subject, [held, predicted, next], Post, At);
+
+        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventTypes.OccurrenceConfirmed, predicted.Id),
+            (SubjectEventTypes.OccurrencePredicted, next.Id));
+        events[0].Payload["previous"]!["predicted"]!.GetValue<bool>().Should().BeTrue();
+        events[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeFalse();
+        events[0].Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates");
+        events[1].Payload["replacesOccurrenceId"].Should().BeNull("the earlier prediction turned real");
+    }
+
+    [Fact]
+    public void Diff_ShouldReplaceAPrediction_AndRemoveOneWithNoReplacement()
+    {
+        var subject = Subject();
+        var old = Row(subject, new DateOnly(2026, 10, 19), predicted: true);
+        var before = SubjectEventLog.Take(subject, [old]);
+        old.Deleted = true;
+        var moved = Row(subject, new DateOnly(2026, 11, 2), predicted: true);
+
+        var replaced = SubjectEventLog.Diff(before, subject, [old, moved], Post, At);
+        var removed = SubjectEventLog.Diff(before, subject, [old], Post, At);
+
+        replaced.Should().ContainSingle().Which.Type.Should().Be(SubjectEventTypes.OccurrencePredicted);
+        replaced[0].Payload["replacesOccurrenceId"]!.GetValue<string>().Should().Be(old.Id.ToString("D"));
+        removed.Should().ContainSingle().Which.Type.Should().Be(SubjectEventTypes.OccurrenceRemoved);
+        removed[0].OccurrenceId.Should().Be(old.Id);
+        removed[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeTrue("the removed run's last state");
+    }
+
+    [Fact]
+    public void Diff_ShouldNameWhatMoved_WhenARealRunIsPostponedAndMoved()
+    {
+        var subject = Subject();
+        var run = Row(subject, new DateOnly(2026, 10, 19));
+        var before = SubjectEventLog.Take(subject, [run]);
+        run.Starts = new DateOnly(2026, 11, 16);
+        run.Ends = new DateOnly(2026, 11, 20);
+        run.Status = "postponed";
+        run.Place = new JsonObject { ["venue"] = "Humo Arena", ["city"] = "Tashkent", ["country"] = "Uzbekistan" };
+
+        var events = SubjectEventLog.Diff(before, subject, [run], Post, At);
+
+        var changed = events.Should().ContainSingle().Which;
+        changed.Type.Should().Be(SubjectEventTypes.OccurrenceChanged);
+        changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates", "status", "place");
+        changed.Payload["previous"]!["status"]!.GetValue<string>().Should().Be("scheduled");
+        changed.Payload["occurrence"]!["status"]!.GetValue<string>().Should().Be("postponed");
+        changed.Payload["occurrence"]!["place"]!["venue"]!.GetValue<string>().Should().Be("Humo Arena");
+    }
+
+    [Fact]
+    public void Diff_ShouldChangeTheSubject_WhenItsStatusCadenceOrPriceMoves_AndAppendNothingOtherwise()
+    {
+        var listing = Subject("listing");
+        listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 500, ["max"] = 500 });
+        var before = SubjectEventLog.Take(listing, []);
+
+        SubjectEventLog.Diff(before, listing, [], Post, At).Should().BeEmpty();
+
+        listing.Status = "sold";
+        listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 450, ["max"] = 500 });
+        var changed = SubjectEventLog.Diff(before, listing, [], Post, At).Should().ContainSingle().Which;
+        changed.Type.Should().Be(SubjectEventTypes.SubjectChanged);
+        changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("status", "price");
+        changed.Payload["status"]!.GetValue<string>().Should().Be("sold");
+
+        var annual = Subject();
+        var cadence = SubjectEventLog.Take(annual, []);
+        annual.Cadence = "annual";
+        SubjectEventLog.Diff(cadence, annual, [], Post, At).Single().Payload["changes"]!.AsArray().Single()!.GetValue<string>().Should().Be("cadence");
+    }
+
+    [Fact]
+    public void MergedAndSplit_ShouldNameTheOtherSubject_AndNoPost()
+    {
+        var from = Subject();
+        var into = Guid.NewGuid();
+
+        var merged = SubjectEventLog.Merged(from, into, At);
+        var split = SubjectEventLog.Split(from, into, At);
+
+        (merged.Type, merged.PostId, merged.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventTypes.SubjectMerged, (Guid?)null, into.ToString("D")));
+        (split.Type, split.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventTypes.SubjectSplit, into.ToString("D")));
+    }
+
+    [Fact]
+    public void Model_ShouldLeaveAnEmptyPlaceOut()
+    {
+        var subject = Subject();
+        var row = Row(subject, new DateOnly(2026, 1, 1));
+        row.Place = new JsonObject { ["venue"] = null, ["city"] = " ", ["country"] = null };
+
+        SubjectEventLog.Model(row).Place.Should().BeNull();
+    }
+
+    private static SubjectRow Subject(string type = "event") => new()
+    {
+        Id = Guid.NewGuid(), ContainerId = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
+        PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
+    };
+
+    private static OccurrenceRow Row(SubjectRow subject, DateOnly starts, bool predicted = false) => new()
+    {
+        Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
+        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", Predicted = predicted, Status = "scheduled",
+        Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" }, IsNew = true,
+    };
+}

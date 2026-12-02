@@ -130,7 +130,7 @@ public sealed class PostTagsVerbTests
         var postId = await SeedPostAsync(host.Services);
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
-            entityType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
+            subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
             about = "a fashion week", timeframe = "upcoming", items = 1, language = "uz", confidence = 0.9,
             titleEn = "Tashkent Fashion Week", flags = new[] { new { field = "domains", reason = "no node", proposed = "fashion-weeks" } },
         })));
@@ -165,7 +165,7 @@ public sealed class PostTagsVerbTests
         using (var counts = JsonDocument.Parse(report.Output))
         {
             counts.RootElement.GetProperty("statuses").GetProperty("done").GetInt64().Should().Be(1);
-            counts.RootElement.GetProperty("entityTypes").GetProperty("event").GetInt64().Should().Be(1);
+            counts.RootElement.GetProperty("subjectTypes").GetProperty("event").GetInt64().Should().Be(1);
             counts.RootElement.GetProperty("domains").GetProperty("style-fashion").GetInt64().Should().Be(1);
             counts.RootElement.GetProperty("flags")[0].GetProperty("proposed").GetString().Should().Be("fashion-weeks");
             counts.RootElement.GetProperty("attempts").GetInt64().Should().Be(1);

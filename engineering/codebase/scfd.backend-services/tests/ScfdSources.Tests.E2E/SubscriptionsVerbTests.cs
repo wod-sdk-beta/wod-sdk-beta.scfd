@@ -88,7 +88,7 @@ public sealed class SubscriptionsVerbTests
         var shown = Last(byName.Output);
         shown.GetProperty("tenant").GetString().Should().Be("ocharo");
         shown.GetProperty("subscription").GetProperty("id").GetGuid().Should().Be(selector.Id);
-        shown.GetProperty("subscription").GetProperty("selector").GetProperty("entityTypes").EnumerateArray().Select(item => item.GetString()).Should().Equal("event");
+        shown.GetProperty("subscription").GetProperty("selector").GetProperty("subjectTypes").EnumerateArray().Select(item => item.GetString()).Should().Equal("event");
         byId.Exit.Should().Be(0, byId.Error);
         Last(byId.Output).GetProperty("tenant").GetString().Should().Be("other");
         ambiguous.Exit.Should().Be(1);
@@ -271,7 +271,7 @@ public sealed class SubscriptionsVerbTests
         Texts(week.GetProperty("clauses")).Should().Equal("type:event", "domain:style-fashion");
         week.GetProperty("context").EnumerateObject().ToDictionary(pair => pair.Name, pair => pair.Value.GetString())
             .Should().Equal(new Dictionary<string, string?> { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition" });
-        week.GetProperty("entityType").GetString().Should().Be("event");
+        week.GetProperty("subjectType").GetString().Should().Be("event");
         Texts(week.GetProperty("domains")).Should().Equal("style-fashion/high-fashion");
         Texts(week.GetProperty("topics")).Should().Equal("fashion-week");
         held.Error.Should().Contain("is match [type:event, domain:style-fashion], log holds held");
@@ -517,7 +517,7 @@ public sealed class SubscriptionsVerbTests
         /// <summary>Ocharo's selector in miniature, over the Afisha group with the context its events carry.</summary>
         internal SubscriptionSelector OcharoLike() => new()
         {
-            EntityTypes = ["event"],
+            SubjectTypes = ["event"],
             Domains =
             [
                 new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
@@ -564,7 +564,7 @@ public sealed class SubscriptionsVerbTests
             return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
                 TenantId = other.Id, ContainerId = container.Id, Name = "ocharo-events",
-                Selector = new SubscriptionSelector { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] },
+                Selector = new SubscriptionSelector { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] },
             })).ValueOrThrow();
         }
 

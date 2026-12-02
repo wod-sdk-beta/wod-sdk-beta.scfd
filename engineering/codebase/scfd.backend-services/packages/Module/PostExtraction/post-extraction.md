@@ -1,20 +1,20 @@
 # PostExtraction/
 
 Layer 2 extraction (wow-two-ws `ideas/scfd-entity-model.md` build plan step B): a post whose done `post-tags` answer
-matches a wanted (entity type, domain) pair gets its fields parsed into one canonical shape per entity type, with a
-verbatim quote behind every date, price and rental term. The entity layer (step C) reads the stored answers; the post
+matches a wanted (subject type, domain) pair gets its fields parsed into one canonical shape per subject type, with a
+verbatim quote behind every date, price and rental term. The subject layer (step C) reads the stored answers; the post
 takes only an `extract-event` answer's format, as its `eventKind`, and an estimated date.
 
 | Implements | Over |
 |---|---|
-| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (entity type × domain) pairs) | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
+| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (subject type × domain) pairs) | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
 
 - Owns: `scfd.post_extractions` and the `extract-event` / `extract-listing` kinds of `scfd.post_work` (013).
-- Demand: `Scfd:Processing:Extraction:Wanted` lists `{ entityType, domain }` pairs (`event` + `style-fashion`,
-  `listing` + `real-estate`). A post qualifies when its done tags have the pair's entity type and any node at or under
+- Demand: `Scfd:Processing:Extraction:Wanted` lists `{ subjectType, domain }` pairs (`event` + `style-fashion`,
+  `listing` + `real-estate`). A post qualifies when its done tags have the pair's subject type and any node at or under
   the key (`style-fashion/womens-fashion` is under `style-fashion`; `style-fashion-x` is not). A host that composes the
   selectors registers the Delivery lane's `SelectorPostExtractionDemand` in place of `ConfiguredPostExtractionDemand`: it
-  adds each active selector's (entity type × domain) pairs, its required entity types or both, crossed with its domain
+  adds each active selector's (subject type × domain) pairs, its required subject types or both, crossed with its domain
   includes, and the configured list keeps serving pairs no selector names. The selector, not this lane, decides what a
   subscription receives (`subscription-selectors.md`).
 - Queue: the Posts lane queues in the write's transaction — after a done tags answer about the current content, and on
@@ -22,12 +22,12 @@ takes only an `extract-event` answer's format, as its `eventKind`, and an estima
   queues nothing and a changed text queues again once its new tags are done. `extract backfill` queues stored posts for
   pairs added later. Automatic queueing needs every source supplying the title and text in `auto` mode; an explicit row
   (named posts, listed sources, `run --post` tags) also serves `manual`. The worker re-checks the post, its hash, its tags, the mode and
-  the demand before each call; a re-run's row (`run_id`) skips the demand and needs only tags of the use case's entity
+  the demand before each call; a re-run's row (`run_id`) skips the demand and needs only tags of the use case's subject
   type. `QueueAsync(force: true)` queues over a done answer for a re-run, and a done answer passes its run to the
-  entity queue.
+  subject queue.
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema
   (`PostExtractionDefinitions`, the listing types in `ListingAnswer.cs`); variables `title`, `text` (cut to
-  `MaxTextChars`), `sourceCategory`, `language`, `dates`, `place`, `prices`, `postedAt`, and the tags `entityType`,
+  `MaxTextChars`), `sourceCategory`, `language`, `dates`, `place`, `prices`, `postedAt`, and the tags `subjectType`,
   `domains`, `about`, `timeframe`, `titleEn`; `extract-listing` adds `attributes`, `section` and `seller`
   (`PostExtractionContent.VariablesFor`, `PostExtractionDefinitions.VariablesOf`): `attributes` (an OLX or Joymee ad's attribute lines)
   and `seller` (the site's own account type) come from OLX and Joymee ads only and are empty for any other post, while `section` names the section's catalog
@@ -69,8 +69,8 @@ takes only an `extract-event` answer's format, as its `eventKind`, and an estima
   `CostMicroUsd` for that (zero for a cached answer); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
   Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
-- Entities: a done answer queues the post's `entity-resolve` row in the same transaction while `Scfd:Entities:Enabled`
-  is set; the Entities lane (`../Entities/entities.md`) reads the answer, never this lane.
+- Subjects: a done answer queues the post's `subject-resolve` row in the same transaction while `Scfd:Subjects:Enabled`
+  is set; the Subjects lane (`../Subjects/subjects.md`) reads the answer, never this lane.
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the
   post again in the same transaction for a done `extract-event` answer about the current content. The resolve overlays
   `PostExtractionOverlay`: the first occurrence as an `estimated` start (and end) when the readers state none — a stated

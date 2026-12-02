@@ -190,14 +190,14 @@ internal static class PostTagsStore
     /// (<see cref="PostTagsConstants.RuleHashPrefix"/>) are no answer to count against attempts and cost.</summary>
     private const string ModelAnswer = "COALESCE(prompt_hash,'') NOT LIKE 'rule:%'";
 
-    /// <summary>Counts model answers since a time: by status, entity type and primary domain, and flags by field and proposed
+    /// <summary>Counts model answers since a time: by status, subject type and primary domain, and flags by field and proposed
     /// value; never post text. Tags a rule wrote are left out.</summary>
     internal static async Task<PostTagsReportModel> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var statuses = await CountByAsync(connection, $"SELECT status,count(*) FROM scfd.post_tags WHERE created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
         var types = await CountByAsync(connection,
-            $"SELECT entity_type,count(*) FROM scfd.post_tags WHERE status='done' AND created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
+            $"SELECT subject_type,count(*) FROM scfd.post_tags WHERE status='done' AND created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
         var domains = await CountByAsync(connection, """
             SELECT split_part(d->>'node','/',1),count(*) FROM scfd.post_tags t,jsonb_array_elements(t.domains) d
             WHERE t.status='done' AND t.created_at>=@since AND (d->>'primary')::boolean AND COALESCE(t.prompt_hash,'') NOT LIKE 'rule:%' GROUP BY 1
@@ -218,7 +218,7 @@ internal static class PostTagsStore
 
         return new PostTagsReportModel
         {
-            SinceUtc = since, Statuses = statuses, EntityTypes = types, Domains = domains, Flags = flags, Queued = queued,
+            SinceUtc = since, Statuses = statuses, SubjectTypes = types, Domains = domains, Flags = flags, Queued = queued,
         };
     }
 

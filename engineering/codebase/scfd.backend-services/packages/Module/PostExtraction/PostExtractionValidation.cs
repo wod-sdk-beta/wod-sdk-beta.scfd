@@ -469,7 +469,7 @@ internal static partial class PostExtractionValidation
         return null;
     }
 
-    private static EntityRelation Relation(EntityRelation? relation, List<PostTagsFlag> flags)
+    private static SubjectRelation Relation(SubjectRelation? relation, List<PostTagsFlag> flags)
     {
         relation ??= new(RelationRole.Unsure, [], null);
         Unsure(relation.Role == RelationRole.Unsure, "relation.role", flags);

@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 /// module, and only for posts whose title and text come from sources that allow AI.</remarks>
 public sealed class PostExtractionOptions
 {
-    /// <summary>Gets or sets the (entity type, domain) pairs a subscriber wants extracted, until the subscription selector
+    /// <summary>Gets or sets the (subject type, domain) pairs a subscriber wants extracted, until the subscription selector
     /// supplies demand; empty queues nothing.</summary>
     public List<PostExtractionWant> Wanted { get; set; } = [];
 

@@ -133,10 +133,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Builds a schema-valid answer.</summary>
-    internal static string Answer(string entityType = "event", object[]? domains = null, string[]? topics = null, object[]? flags = null,
+    internal static string Answer(string subjectType = "event", object[]? domains = null, string[]? topics = null, object[]? flags = null,
         string timeframe = "upcoming") => JsonSerializer.Serialize(new
         {
-            entityType,
+            subjectType,
             domains = domains ?? [new { node = "style-fashion", primary = true }],
             topics = topics ?? ["fashion-week"],
             about = "a fashion week",

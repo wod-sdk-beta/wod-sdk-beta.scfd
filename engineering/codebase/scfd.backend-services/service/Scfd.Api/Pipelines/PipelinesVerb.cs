@@ -52,7 +52,8 @@ namespace Scfd.Api.Pipelines;
 ///     as its fetch outcome's camelCase wire value (<c>rateLimited</c>); stderr names each pause and why
 ///   - <c>pipelines unpause-host &lt;host&gt; [--lane &lt;lane&gt;]</c> lifts a host's pause as the operator, under the scheduler
 ///     lock (<see cref="ScfdEngine.UnpauseHostAsync"/>): it clears the lanes' pause and failures in a row (every lane, or the one
-///     <c>--lane</c> names) and the host's pause, Retry-After and reason; the last line is
+///     <c>--lane</c> names) and the host's pause, Retry-After and reason (<c>pauseReason</c> in the camelCase wire value, as in
+///     <c>hosts</c>); the last line is
 ///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}</c>,
 ///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
 ///     engine has planned no work for, or a lane it lacks, is refused
@@ -431,10 +432,11 @@ public static partial class PipelinesVerb
             cleared.Add("retryAfterUntilUtc");
             await error.WriteLineAsync($"{before.HostKey}: cleared the host's Retry-After until {Utc(retry)}{(retry > now ? "" : " (already over)")}");
         }
-        if (before.PauseReason is { } reason)
+        string? pauseReason = before.PauseReason is { } stored ? HostPauseReason(stored) : null;
+        if (pauseReason is not null)
         {
             cleared.Add("pauseReason");
-            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause reason ({reason})");
+            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause reason ({pauseReason})");
         }
 
         await error.WriteLineAsync(before.WasPaused
@@ -458,7 +460,7 @@ public static partial class PipelinesVerb
                 }).ToArray(),
                 hostPausedUntilUtc = before.HostPausedUntilUtc,
                 retryAfterUntilUtc = before.RetryAfterUntilUtc,
-                pauseReason = before.PauseReason,
+                pauseReason,
             },
             cleared,
         };

@@ -409,13 +409,13 @@ public sealed class FakeSourceOverviewBroker(
         ImageUrl = post.ImageUrl,
         Tags = new ProcessedTagsModel
         {
-            Status = seed.Status, Error = seed.Error, Current = true, EntityType = seed.EntityType,
+            Status = seed.Status, Error = seed.Error, Current = true, SubjectType = seed.SubjectType,
             Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
             Topics = seed.Topics, About = seed.About, Timeframe = seed.Timeframe, TitleEn = seed.TitleEn,
             Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
         },
         Extraction = seed.Extraction is { } extraction
-            && extraction.UseCase == (seed.EntityType == "event" ? "extract-event" : seed.EntityType == "listing" ? "extract-listing" : null)
+            && extraction.UseCase == (seed.SubjectType == "event" ? "extract-event" : seed.SubjectType == "listing" ? "extract-listing" : null)
             ? new ProcessedExtractionModel
             {
                 UseCase = extraction.UseCase, Status = extraction.Status, Role = extraction.Role,

@@ -30,8 +30,8 @@ public sealed class SelectorDeliveryTests
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion", "topic:fashion-week"];
     private static readonly string[] SportsTags = ["type:event", "domain:sports", "topic:marathon"];
 
-    private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
 
     [Fact]
     public async Task Subscribe_ShouldBackfillTaggedMatches_AndSkipPendingPosts()
@@ -106,7 +106,7 @@ public sealed class SelectorDeliveryTests
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "with-pipeline", PipelineId = host.PipelineId }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "with-filter", FilterKey = "tag:concert" }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "bad-since", Backfill = BackfillMode.Since }, AppErrorType.Validation);
-        await ExpectFailureAsync(host, Declaration(host, Fashion with { EntityTypes = ["movie"] }) with { Name = "bad-type" }, AppErrorType.Validation);
+        await ExpectFailureAsync(host, Declaration(host, Fashion with { SubjectTypes = ["movie"] }) with { Name = "bad-type" }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "foreign-container", ContainerId = foreign.Id }, AppErrorType.NotFound);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "foreign-tenant", TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
         await ExpectFailureAsync(host, new SubscriptionDeclaration
@@ -304,7 +304,7 @@ public sealed class SelectorDeliveryTests
 
         var same = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
         {
-            Selector = new SubscriptionSelector { EntityTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
+            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
         }));
 
         same.Changed.Should().BeFalse();

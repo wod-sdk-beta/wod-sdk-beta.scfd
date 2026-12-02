@@ -28,7 +28,7 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   capture stating the day as `starts.certainty=stated`. Every `starts` and `ends` carries `certainty` since S17.
 - `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice; case
   11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
-  left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the entity type
+  left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the subject type
   (`11`, `12`). Events reads the record's own `kind` and its filter, never a verdict.
 - `13-image-copied` is a `post.new` whose post carries two images, the first already copied into Files: `media[0].fileRef` is
   the copy's file id and `media[1].fileRef` stays `null`; each `url` stays the source link. Every other page's media shows
@@ -71,7 +71,7 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 `wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
 - 2026-11-30: the relevance verdict left SCFD (`b6a68dc`). `classification` is gone from every page; a tags-only
-  revision reads `kind: null` where it read the entity type; `06-classification` became `06-event-kind`. Breaking.
+  revision reads `kind: null` where it read the subject type; `06-classification` became `06-event-kind`. Breaking.
 - 2026-11-30: the code path became `scfd.backend-services` (`7bcf762`); the bytes did not change.
 - 2026-11-20: `media[].fileRef`, `null` on every page until then, carries a copied image's file id;
   `13-image-copied` added (`7145e76`). Additive.
@@ -99,7 +99,7 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 - Writer and check: `Scfd.Tests.E2E/Contract/SelectorContractPagesTests`, run beside the channel pages by
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
-- The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `entityTypes [event]`,
+- The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
   `domains [style-fashion]`, one include ref to the container's source group with context `{"defaultKind":"exhibition"}`;
   one container, one group, one source.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as

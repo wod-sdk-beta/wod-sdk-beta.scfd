@@ -121,7 +121,7 @@ public sealed class SubscriptionPreviewTests
         await host.SeedAsync(host.SourceId, "upcoming-show", "An upcoming show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:upcoming"]);
         var selector = new SubscriptionSelector
         {
-            EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }],
+            SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }],
             ExcludeDomains = [Beauty], ExcludeTopics = ["marathon"], ExcludeTimeframes = ["past"],
         };
 
@@ -192,7 +192,7 @@ public sealed class SubscriptionPreviewTests
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddMinutes(1) }), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = 51 }), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = -1 }), AppErrorType.Validation);
-        Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { EntityTypes = ["concert"] })), AppErrorType.Validation);
+        Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { SubjectTypes = ["concert"] })), AppErrorType.Validation);
 
         PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays) }))
             .Considered.Should().Be(0);
@@ -307,7 +307,7 @@ public sealed class SubscriptionPreviewTests
 
     private static SubscriptionSelector Fashion() => new()
     {
-        EntityTypes = ["event"],
+        SubjectTypes = ["event"],
         Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
         Topics = ["fashion-show"],
     };

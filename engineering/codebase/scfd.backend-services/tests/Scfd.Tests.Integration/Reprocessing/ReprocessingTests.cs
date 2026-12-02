@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using Scfd.Tests.Integration.Entities;
+using Scfd.Tests.Integration.Subjects;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Tagging;
@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Containers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -29,7 +29,7 @@ public sealed class ReprocessingTests
     private const string Title = "Tashkent Fashion Week";
     private const string Text = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi. Kirish 50 000 so'm. "
         + "Dizaynerlar uchun ro'yxatdan o'tish 1 dekabrgacha davom etadi.";
-    private const string ExtractUser = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{entityType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
+    private const string ExtractUser = "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{subjectType}}\n{{domains}}\n{{timeframe}}\n{{titleEn}}";
     private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
@@ -201,15 +201,15 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldReplaceTheTags_ThenTheExtractionItsEventKindAndEntitiesShouldFollow()
+    public async Task Rerun_ShouldReplaceTheTags_ThenTheExtractionItsEventKindAndSubjectsShouldFollow()
     {
-        await using var host = await StartAsync(entities: true, PostExtractionTests.Want("event", "style-fashion"));
+        await using var host = await StartAsync(subjects: true, PostExtractionTests.Want("event", "style-fashion"));
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
         await host.Tags.ProcessDueAsync();
 
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
-        (await Entities(host).ProcessDueAsync()).Should().Be(1);
+        (await Subjects(host).ProcessDueAsync()).Should().Be(1);
 
         var before = PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id));
 
@@ -244,16 +244,16 @@ public sealed class ReprocessingTests
         (await host.ScalarAsync<string>("SELECT answer->>'format' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Base.EventKind.Should().Be("festival");
-        (await WorkAsync(host, saved.Post.Id, EntityConstants.WorkKind)).Should().Be(1);
-        (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(EntityConstants.WorkKind);
+        (await WorkAsync(host, saved.Post.Id, SubjectConstants.WorkKind)).Should().Be(1);
+        (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(SubjectConstants.WorkKind);
 
-        (await Entities(host).ProcessDueAsync()).Should().Be(1);
+        (await Subjects(host).ProcessDueAsync()).Should().Be(1);
 
         var done = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
 
         done.Done.Should().BeTrue();
         done.Remaining.Should().BeEmpty();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.entity_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public sealed class ReprocessingTests
     [Fact]
     public async Task SubjectSource_ShouldResolveTheExtractionInputsExactlyAsThePassBuildsThem()
     {
-        await using var host = await StartAsync(entities: false, PostExtractionTests.Want("event", "style-fashion"));
+        await using var host = await StartAsync(subjects: false, PostExtractionTests.Want("event", "style-fashion"));
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
         await host.Tags.ProcessDueAsync();
@@ -340,7 +340,7 @@ public sealed class ReprocessingTests
 
         resolved.Should().NotBeNull();
         Render(ExtractUser, resolved!).Should().Be(sent);
-        resolved!["entityType"].Should().Be("event");
+        resolved!["subjectType"].Should().Be("event");
         resolved.Keys.Should().BeEquivalentTo([.. PostExtractionDefinitions.Variables, "eventFormats"]);
         resolved["eventFormats"].Should().Be(PostExtractionDefinitions.EventFormatDefinitions);
         (await source.ResolveAsync(PostExtractionConstants.ListingUseCase, $"scfd:post:{saved.Post.Id:D}"))
@@ -368,7 +368,7 @@ public sealed class ReprocessingTests
         (await host.Tags.ProcessDueAsync()).Should().Be(3);
         var request = new PostEvalSetRequest
         {
-            Set = "fashion-tags", UseCase = PostTagsConstants.UseCase, Sample = 2, Seed = 7, Expected = "current", ScoreFields = ["entityType"],
+            Set = "fashion-tags", UseCase = PostTagsConstants.UseCase, Sample = 2, Seed = 7, Expected = "current", ScoreFields = ["subjectType"],
         };
 
         var built = (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow();
@@ -377,7 +377,7 @@ public sealed class ReprocessingTests
         built.Sampled.Should().Be(2);
         built.Added.Should().Be(2);
         var evals = host.Scoped.GetRequiredService<IEvalsBroker>();
-        (await evals.GetSetAsync("fashion-tags")).ValueOrThrow().ScoreFields.Should().Equal("entityType");
+        (await evals.GetSetAsync("fashion-tags")).ValueOrThrow().ScoreFields.Should().Equal("subjectType");
 
         var items = (await evals.ListItemsAsync("fashion-tags")).ValueOrThrow();
 
@@ -385,7 +385,7 @@ public sealed class ReprocessingTests
             && item.Subject!.StartsWith("scfd:post:", StringComparison.Ordinal) && item.Input.ContainsKey("taxonomy"));
         using (var expected = JsonDocument.Parse(items[0].Expected))
         {
-            expected.RootElement.GetProperty("entityType").GetString().Should().Be("event");
+            expected.RootElement.GetProperty("subjectType").GetString().Should().Be("event");
             expected.RootElement.GetProperty("confidence").GetRawText().Should().Be("0.9", "the model writes 0.9, never 0.900");
         }
 
@@ -404,14 +404,14 @@ public sealed class ReprocessingTests
             .Should().BeOfType<Result<PostEvalSetModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 
-    private static async Task<TagsHost> StartAsync(bool entities = false, params PostExtractionWant[] wanted) =>
-        await StartAsync(enabled: true, entities, wanted);
+    private static async Task<TagsHost> StartAsync(bool subjects = false, params PostExtractionWant[] wanted) =>
+        await StartAsync(enabled: true, subjects, wanted);
 
-    private static async Task<TagsHost> StartAsync(bool enabled, bool entities = false, params PostExtractionWant[] wanted) =>
+    private static async Task<TagsHost> StartAsync(bool enabled, bool subjects = false, params PostExtractionWant[] wanted) =>
         await RegisterExtractionAsync(await TagsHost.StartAsync(enabled, configure: services =>
         {
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted]);
-            services.AddScfdEntities().Configure(options => options.Enabled = entities);
+            services.AddScfdSubjects().Configure(options => options.Enabled = subjects);
             services.AddScfdPostReprocessing();
         }));
 
@@ -420,7 +420,7 @@ public sealed class ReprocessingTests
         {
             services.AddSingleton(demand);
             services.AddScfdPostExtraction();
-            services.AddScfdEntities().Configure(options => options.Enabled = false);
+            services.AddScfdSubjects().Configure(options => options.Enabled = false);
             services.AddScfdPostReprocessing();
         }));
 
@@ -451,7 +451,7 @@ public sealed class ReprocessingTests
 
     private static IPostExtractionBroker Extraction(TagsHost host) => host.Scoped.GetRequiredService<IPostExtractionBroker>();
 
-    private static IEntityBroker Entities(TagsHost host) => host.Scoped.GetRequiredService<IEntityBroker>();
+    private static ISubjectBroker Subjects(TagsHost host) => host.Scoped.GetRequiredService<ISubjectBroker>();
 
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
 

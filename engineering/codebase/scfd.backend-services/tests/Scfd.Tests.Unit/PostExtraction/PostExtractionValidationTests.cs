@@ -879,7 +879,7 @@ public sealed class PostExtractionValidationTests
     private static ExtractEventAnswer Event() => new(new EventName("Tashkent Fashion Week", "Toshkent moda haftaligi"), "2026", [],
         new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormat.Runway, EventAccess.Ticketed, [],
         new EventRegistration(null, null, null), [EventParticipation.Visitor], EventStatus.Scheduled,
-        new EntityRelation(RelationRole.Announcement, [], null), null, []);
+        new SubjectRelation(RelationRole.Announcement, [], null), null, []);
 
     private static ListingAsk Ask(decimal amount, string quote, ListingCurrency currency = ListingCurrency.Usd) =>
         new(amount, currency, ListingAskPeriod.Month, false, quote);
@@ -899,5 +899,5 @@ public sealed class PostExtractionValidationTests
     private static ExtractListingAnswer Listing() => new("2-room flat", ["Недвижимость", "Аренда"], ListingKind.Apartment, null, ListingOfferType.Rent,
         null, new ListingItem(null, null, null, 2, null, new ListingAreas(54m, null, null), 3, 9, null, new ListingBathrooms(null, null), null, null),
         ListingFurnished.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorKind.Owner), false,
-        new EntityRelation(RelationRole.Announcement, [], null), null, [], [], false, []);
+        new SubjectRelation(RelationRole.Announcement, [], null), null, [], [], false, []);
 }

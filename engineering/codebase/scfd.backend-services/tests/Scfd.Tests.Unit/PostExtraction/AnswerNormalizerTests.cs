@@ -332,21 +332,21 @@ public sealed class AnswerNormalizerTests
     {
         string tags = JsonSerializer.Serialize(new
         {
-            entityType = "job", domains = new[] { new { node = "real-estate", primary = true } }, topics = new[] { "rent" },
+            subjectType = "job", domains = new[] { new { node = "real-estate", primary = true } }, topics = new[] { "rent" },
             about = "a flat", timeframe = "Evergreen", items = 1, language = "ru", confidence = 0.8, titleEn = "Flat",
             flags = Array.Empty<object>(), extra = 1,
         });
 
         var parsed = PostTagsDefinition.Parse(tags)!;
 
-        parsed.EntityType.Should().Be(PostEntityType.Unsure);
+        parsed.SubjectType.Should().Be(PostSubjectType.Unsure);
         parsed.Timeframe.Should().Be(PostTimeframe.Evergreen);
         parsed.Flags.Should().BeEquivalentTo(
         [
-            new PostTagsFlag("entityType", AnswerNormalizer.OutsideList, "job"),
+            new PostTagsFlag("subjectType", AnswerNormalizer.OutsideList, "job"),
             new PostTagsFlag("extra", AnswerNormalizer.UnknownField, null),
         ]);
-        PostTagsValidation.Validate(parsed, new HashSet<string> { "real-estate" }).Flags.Count(flag => flag.Field == "entityType").Should().Be(1);
+        PostTagsValidation.Validate(parsed, new HashSet<string> { "real-estate" }).Flags.Count(flag => flag.Field == "subjectType").Should().Be(1);
     }
 
     private static string EventJson(Action<JsonObject> change)

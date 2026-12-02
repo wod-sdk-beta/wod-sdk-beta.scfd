@@ -50,7 +50,7 @@ public sealed class EventContractPagesTests
         {
             ["Scfd:Processing:Ai:Enabled"] = "true",
             ["Ai:Module:RetriesPerModel"] = "0",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:EntityType"] = "event",
+            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
         }, services => services.AddSingleton<IAiModelCaller>(caller));
         using var client = host.CreateClient();
@@ -404,7 +404,7 @@ public sealed class EventContractPagesTests
     private static string TagsAnswer(string domain = "style-fashion", string topic = "fashion-week", string titleEn = "Tashkent Fashion Week") =>
         JsonSerializer.Serialize(new
         {
-            entityType = "event", domains = new[] { new { node = domain, primary = true } }, topics = new[] { topic },
+            subjectType = "event", domains = new[] { new { node = domain, primary = true } }, topics = new[] { topic },
             about = "a fashion week", timeframe = "upcoming", items = 1, language = "ru", confidence = 0.9, titleEn,
             flags = Array.Empty<object>(),
         });

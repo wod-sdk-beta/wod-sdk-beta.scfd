@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 /// <summary>Represents an answer checked against the active taxonomy: every stored node exists, topics are normalized
 /// English slugs, and whatever did not fit is a flag (scfd-entity-model #9).</summary>
 internal sealed record ValidatedPostTags(
-    string EntityType,
+    string SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
     IReadOnlyList<string> Topics,
     string? About,
@@ -72,16 +72,16 @@ internal static partial class PostTagsValidation
                 topics.Add(topic);
         }
 
-        string entityType = answer.EntityType.ToString().ToLowerInvariant();
+        string subjectType = answer.SubjectType.ToString().ToLowerInvariant();
         string timeframe = answer.Timeframe.ToString().ToLowerInvariant();
-        if (answer.EntityType == PostEntityType.Unsure && !flags.Any(flag => flag.Field == "entityType"))
-            flags.Add(new("entityType", "the model chose unsure", null));
+        if (answer.SubjectType == PostSubjectType.Unsure && !flags.Any(flag => flag.Field == "subjectType"))
+            flags.Add(new("subjectType", "the model chose unsure", null));
         if (answer.Timeframe == PostTimeframe.Unsure && !flags.Any(flag => flag.Field == "timeframe"))
             flags.Add(new("timeframe", "the model chose unsure", null));
 
         string? language = answer.Language?.Trim().ToLowerInvariant();
         decimal confidence = double.IsFinite(answer.Confidence) ? Math.Round((decimal)Math.Clamp(answer.Confidence, 0, 1), 3) : 0;
-        return new(entityType, domains, topics, Clip(answer.About?.Trim(), 200), timeframe, Math.Clamp(answer.Items, 0, 1000),
+        return new(subjectType, domains, topics, Clip(answer.About?.Trim(), 200), timeframe, Math.Clamp(answer.Items, 0, 1000),
             language is not null && Language().IsMatch(language) ? language : null, confidence,
             Clip(answer.TitleEn?.Trim(), 300), [.. flags.Take(MaxFlags)]);
     }

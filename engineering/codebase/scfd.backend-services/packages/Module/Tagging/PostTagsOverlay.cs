@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 /// such a row has no model, prompt version, English title or topics, and its tags carry tier
 /// <see cref="ExtractionTier.Rules"/>.</remarks>
 internal sealed record StoredPostTags(
-    string EntityType,
+    string SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
     IReadOnlyList<string> Topics,
     string? TitleEn,
@@ -27,7 +27,7 @@ internal static class PostTagsOverlay
     /// <summary>Returns <paramref name="resolved"/> with the answer's tags (tier <see cref="ExtractionTier.SmallModel"/>, or
     /// <see cref="ExtractionTier.Rules"/> for tags a rule wrote) after the mapped ones, and <c>extras.postTags.titleEn</c>.</summary>
     /// <remarks>
-    ///   - <c>type:{entityType}</c>, except for <c>unsure</c>, which only flags
+    ///   - <c>type:{subjectType}</c>, except for <c>unsure</c>, which only flags
     ///   - <c>domain:{node}</c> for each node, primary first, and each node's ancestors, so a tier-1 tag filter matches a
     ///     post tagged deeper
     ///   - <c>topic:{slug}</c> per topic
@@ -42,8 +42,8 @@ internal static class PostTagsOverlay
         string? version = rule ? stored.Rule : stored.PromptVersion is { } prompt ? $"{PostTagsConstants.UseCase}@{prompt}" : null;
         double? score = stored.Confidence is { } confidence ? (double)confidence : null;
         var keys = new List<string>();
-        if (stored.EntityType != "unsure")
-            keys.Add(PostTagsConstants.TypeTagPrefix + stored.EntityType);
+        if (stored.SubjectType != "unsure")
+            keys.Add(PostTagsConstants.TypeTagPrefix + stored.SubjectType);
         foreach (var domain in stored.Domains.OrderByDescending(domain => domain.Primary))
             foreach (var node in Lineage(domain.Node))
                 keys.Add(PostTagsConstants.DomainTagPrefix + node);

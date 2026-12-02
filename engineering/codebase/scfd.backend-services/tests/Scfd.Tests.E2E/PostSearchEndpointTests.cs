@@ -273,7 +273,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 SELECT p.id, p.container_id, CASE WHEN p.id = @staleAnswer THEN sha256('older content'::bytea) ELSE {{hash}} END,
                     'extract-listing', p.revision, 'announcement', 'done', a.answer::jsonb, now(), now()
                 FROM scfd.posts p JOIN unnest(@answered, @answers) AS a(post, answer) ON a.post = p.id;
-                INSERT INTO scfd.post_tags (post_id, container_id, content_hash, revision, entity_type, timeframe, status, created_at)
+                INSERT INTO scfd.post_tags (post_id, container_id, content_hash, revision, subject_type, timeframe, status, created_at)
                 SELECT p.id, p.container_id, CASE WHEN p.id = @staleTag THEN sha256('older content'::bytea) ELSE {{hash}} END,
                     p.revision, 'listing', 'evergreen', 'done', now()
                 FROM scfd.posts p WHERE p.id = ANY(@tagged);

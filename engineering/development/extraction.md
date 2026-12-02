@@ -1,11 +1,11 @@
 # Extraction (Layer 2)
 
-Layer 2 extraction parses a tagged post's fields into one canonical shape per entity type: `extract-event` for events,
-`extract-listing` for listings. It runs only for the (entity type, domain) pairs a subscriber wants, keeps a verbatim
+Layer 2 extraction parses a tagged post's fields into one canonical shape per subject type: `extract-event` for events,
+`extract-listing` for listings. It runs only for the (subject type, domain) pairs a subscriber wants, keeps a verbatim
 quote behind every date, price and rental term, and stores each answer beside the post. The post takes two things from
 an `extract-event` answer: its format as the post's `eventKind` (`wow2.event.v1`'s top-level `kind`), and an estimated
 date when the post states none.
-The entity layer (build plan step C) turns the answers into event and listing entities.
+The subject layer (build plan step C) turns the answers into event and listing subjects.
 Design: wow-two-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
 Code: `packages/Module/PostExtraction/` (lead doc `post-extraction.md`).
 
@@ -16,17 +16,17 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Scfd__Processing__Extraction__Wanted__0__EntityType` · `__Domain` | none | a wanted pair: `event` or `listing`, and a taxonomy key; empty queues nothing |
+| `Scfd__Processing__Extraction__Wanted__0__SubjectType` · `__Domain` | none | a wanted pair: `event` or `listing`, and a taxonomy key; empty queues nothing |
 | `Scfd__Processing__Extraction__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list. Haiku matched Sonnet on the extraction evals at about 1/20 of the cost |
 | `Scfd__Processing__Extraction__PromptVersions__extract-event` · `__extract-listing` | none | pins a version; none takes the `production` label, else the newest |
 | `Scfd__Processing__Extraction__MaxTextChars` | `6000` | characters of text the prompt receives, and the window quotes must fall in |
 | `Scfd__Processing__Extraction__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
 
 - Ocharo's pair: `event` + `style-fashion`. Haven's: `listing` + `real-estate`.
-- A post qualifies when its done tags have the pair's entity type and any taxonomy node at or under the key, and the
+- A post qualifies when its done tags have the pair's subject type and any taxonomy node at or under the key, and the
   pair applies to the post's container.
-- Each active selector subscription adds its (entity type × domain) pairs beside these, wanted only in the container its
-  subscription follows: its required entity types, or both when it names none, crossed with its domain includes
+- Each active selector subscription adds its (subject type × domain) pairs beside these, wanted only in the container its
+  subscription follows: its required subject types, or both when it names none, crossed with its domain includes
   (`subscription-selectors.md` § What the selector needs); the setting names no container, so its pairs apply in every
   container and keep serving pairs no selector names, such as Haven's.
 - **Model processing** is a mode per source (`ai-operations.md`): automatic extraction needs every source supplying the
@@ -36,14 +36,14 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 
 ## When it runs
 
-- After tagging: a done `post-tags` answer about the post's current title and text queues the use case of its entity
+- After tagging: a done `post-tags` answer about the post's current title and text queues the use case of its subject
   type, in the same transaction, when a wanted pair matches and that content has no done answer.
 - Section-implied (the listing route): when every source supplying the post's title and text comes from a section that
   declares implied tags (`SourceSectionDefinition.ImpliedTags`: OLX apartments, houses and daily rent declare `listing`
   with `real-estate/apartments`, `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, and the Joymee and
   BirBir apartment rentals declare `listing` with `real-estate/apartments`), the post write
   stores those tags itself (tier `Rules`, version `Rule`, classifier `rule:section-implied@1`, no `titleEn`) and queues
-  no `post-tags` call (`post-tags.md` § Which posts skip it). It then queues the use case of the entity type, in the same
+  no `post-tags` call (`post-tags.md` § Which posts skip it). It then queues the use case of the subject type, in the same
   transaction, when a wanted pair matches (`Wanted:1` is Haven's `listing` + `real-estate`) and the source mode allows it:
   `auto` queues on write, `manual` only a named re-run or `run --post`, `off` nothing. The tags land in the write that
   stores the post, so there is no extra revision. A stored tag naming a taxonomy node that is missing or inactive is
@@ -63,7 +63,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
 `note`.
 
 - Variables, both use cases: `{{title}}`, `{{text}}`, `{{sourceCategory}}`, `{{language}}`, `{{dates}}`, `{{place}}`,
-  `{{prices}}`, `{{postedAt}}`, and the post's tags `{{entityType}}`, `{{domains}}` (nodes, primary first), `{{about}}`,
+  `{{prices}}`, `{{postedAt}}`, and the post's tags `{{subjectType}}`, `{{domains}}` (nodes, primary first), `{{about}}`,
   `{{timeframe}}`, `{{titleEn}}`. Any other placeholder is refused; `{{text}}` belongs in `userTemplate`.
 - `extract-listing` only: `{{attributes}}`, `{{section}}`, `{{seller}}` (an `extract-event` prompt naming one is refused).
   `{{attributes}}` and `{{seller}}` come from OLX (`olx.ad.v1`, `olx.md`) and Joymee (`joymee.ad.v1`) ads only;
@@ -95,7 +95,7 @@ printing only use case, version, content hash and ID. It refuses a draft for the
 variable the use case does not take, and an existing use case in another prompt mode or without `KeepOutputs`. A stored
 use case whose schema is an older code schema is brought to the current one in place (route and description kept), so a
 schema change such as `extract-listing@2` needs no new use case key: the SQL checks of `scfd.post_extractions`
-and the entity tables name `extract-listing`, and earlier versions of the prompt keep their stored outputs.
+and the subject tables name `extract-listing`, and earlier versions of the prompt keep their stored outputs.
 
 ## Answers
 
@@ -150,7 +150,7 @@ readable. Register an updated event prompt through the command above to start as
 - `relation.role`: `announcement` · `update` · `report` · `mention` (#3.1). `changes` applies to an `update` only:
   `dates` · `place` · `price` · `program` · `registration` · `deadline` · `results` · `status`, and `status` names the new
   one: `cancelled` · `postponed` · `sold-out` · `withdrawn`. Whether a later ad is the same author's update is the
-  entity layer's call; the model reads the post alone.
+  subject layer's call; the model reads the post alone.
 - `flags`: `[{field, reason, proposed}]`, the model's own plus the check's.
 - Normalizing (`AnswerNormalizer`, before the strict read; both passes run with `AiRunRequest.CheckEnums` false, so the
   AI runner checks the answer's shape and types but leaves every out-of-list value, top-level ones such as `format`
@@ -207,7 +207,7 @@ readable. Register an updated event prompt through the command above to start as
 | Verb | Does |
 |---|---|
 | `extract prompt --use-case <event\|listing> --file <draft \| -> [--by <actor>]` | registers a prompt version |
-| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its entity type's use case, whatever the demand, and prints the checked answer; a dry run stores nothing |
+| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its subject type's use case, whatever the demand, and prints the checked answer; a dry run stores nothing |
 | `extract backfill [--since <date>] [--limit N]` | queues stored posts whose current tags match a wanted pair and have no done answer (default limit 1000) |
 | `extract report [--since <date>]` | one JSON line per use case: answers by status and relation role, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
 
@@ -241,5 +241,5 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
 - Prompts never read an estimate as the post's own: the `dates` variable of both passes leaves estimated dates out.
 - The dedup number signature stays the readers' own dates and prices.
 - Eval subjects: `scfd:post:{id}@{revision}` resolves both use cases' variables exactly as the pass builds them, from
-  the done tags for that revision's title and text; a subject tagged with the other entity type resolves to nothing
+  the done tags for that revision's title and text; a subject tagged with the other subject type resolves to nothing
   (`ai-operations.md` § Evals from stored posts).

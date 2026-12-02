@@ -20,7 +20,7 @@ public sealed class SourceCatalogExtractedAndAdoptTests
 {
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion", "topic:fashion-week"];
     private static readonly string[] SportsTags = ["type:event", "domain:sports", "topic:marathon"];
-    private static readonly SubscriptionSelector Fashion = new() { EntityTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
 
     [Fact]
     public async Task Extracted_ShouldWriteNoEventForAnOffSource_ToAChannelOrASelectorSubscription_AndWriteAgainWhenItsEntryIsOn()

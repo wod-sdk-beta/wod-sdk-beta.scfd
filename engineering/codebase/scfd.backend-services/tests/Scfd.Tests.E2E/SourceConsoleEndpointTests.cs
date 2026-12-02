@@ -233,7 +233,7 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         await using var connection = new NpgsqlConnection(configuration["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
         await using (var tags = new NpgsqlCommand($$"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,entity_type,domains,topics,about,
+            INSERT INTO scfd.post_tags(post_id,content_hash,container_id,revision,prompt_version,model,subject_type,domains,topics,about,
                 timeframe,confidence,title_en,flags,status,created_at)
             SELECT p.id,{{hash}},p.container_id,p.revision,1,'anthropic/claude-haiku-5-5','event',
                 '[{"node":"style-fashion/womens-fashion","primary":true}]'::jsonb,ARRAY['fashion-week']::text[],'a fashion week',

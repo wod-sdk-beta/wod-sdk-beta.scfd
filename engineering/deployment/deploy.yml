@@ -70,7 +70,7 @@ services:
         Scfd:Instagram:ApiVersion: {}
         Scfd:Instagram:BaseAddress: { type: url, default: "https://graph.facebook.com/" }
         Scfd:Instagram:RequestsPerHour: { type: number, default: 120 }
-        # AI processing, all off by default (development/post-tags.md, extraction.md, entities.md); the provider key is
+        # AI processing, all off by default (development/post-tags.md, extraction.md, subjects.md); the provider key is
         # entered privately, and a route without a key leaves the list. Tags:Models:0 and :1 are routes tried in order.
         Scfd:Processing:Ai:Enabled: { type: boolean, default: false }
         Ai:Providers:anthropic:Kind: { default: anthropic }
@@ -79,9 +79,9 @@ services:
         Scfd:Processing:Tags:Models:0: {}
         Scfd:Processing:Tags:Models:1: {}
         # Wanted pairs: :0 is Ocharo's (event + style-fashion), :1 Haven's (listing + real-estate).
-        Scfd:Processing:Extraction:Wanted:0:EntityType: {}
+        Scfd:Processing:Extraction:Wanted:0:SubjectType: {}
         Scfd:Processing:Extraction:Wanted:0:Domain: {}
-        Scfd:Processing:Extraction:Wanted:1:EntityType: {}
+        Scfd:Processing:Extraction:Wanted:1:SubjectType: {}
         Scfd:Processing:Extraction:Wanted:1:Domain: {}
         Scfd:Processing:Extraction:Models:0: {}
         # The AI spend guard (development/ai-operations.md § Spend guard): unset LimitUsd leaves it off. SoftShare defaults to
@@ -90,7 +90,7 @@ services:
         Scfd:Processing:Budget:SoftShare: { type: number }
         Scfd:Processing:Budget:CycleStartDay: { type: number }
         Scfd:Processing:Budget:SinceUtc: {}
-        Scfd:Entities:Enabled: { type: boolean, default: false }
+        Scfd:Subjects:Enabled: { type: boolean, default: false }
         # Console sign-in through the environment's Identity issuer (deployment.md § Browser sign-in), off until the
         # issuer registers the console's confidential client with callback `{app site URL}/api/identity/callback`.
         # Operators are exact Identity subjects. Each client organization binds to its SCFD tenant under an owner key

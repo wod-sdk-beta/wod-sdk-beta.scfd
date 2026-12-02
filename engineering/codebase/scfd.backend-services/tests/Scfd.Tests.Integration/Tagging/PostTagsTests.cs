@@ -50,7 +50,7 @@ public sealed class PostTagsTests
             SELECT string_agg(type || ':' || revision, ',' ORDER BY event_id) FROM scfd.subscription_event WHERE subscription_id=@subscription
             """, ("subscription", subscription.Id))).Should().Be("post.changed:2", "only the tagged revision passes the domain tag filter");
         (await host.ScalarAsync<string>("""
-            SELECT status || '|' || entity_type || '|' || model || '|' || prompt_version || '|' || (inference_id IS NOT NULL) || '|' || revision
+            SELECT status || '|' || subject_type || '|' || model || '|' || prompt_version || '|' || (inference_id IS NOT NULL) || '|' || revision
             FROM scfd.post_tags WHERE post_id=@post
             """, ("post", post.Id))).Should().Be("done|event|anthropic/claude-haiku-5-5|1|true|1");
         (await host.ScalarAsync<long>(WorkCount, ("post", post.Id))).Should().Be(0, "the tag-only revision kept its content hash");
@@ -139,7 +139,7 @@ public sealed class PostTagsTests
 
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
-        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (entity_type IS NULL) FROM scfd.post_tags WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (subject_type IS NULL) FROM scfd.post_tags WHERE post_id=@post",
             ("post", post.Id))).Should().Be("failed|rateLimited|true");
         (await host.ScalarAsync<string>("""
             SELECT last_error || '|' || attempts || '|' || (not_before > @now) || '|' || (lease_owner IS NULL)
@@ -208,7 +208,7 @@ public sealed class PostTagsTests
 
         dry.Status.Should().Be("done");
         dry.Stored.Should().BeFalse();
-        dry.Answer!.Value.GetProperty("entityType").GetString().Should().Be("event");
+        dry.Answer!.Value.GetProperty("subjectType").GetString().Should().Be("event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
         PostHost.Value(await host.Posts.GetPostAsync(host.ContainerId, saved.Post.Id)).Revision.Should().Be(1);
 

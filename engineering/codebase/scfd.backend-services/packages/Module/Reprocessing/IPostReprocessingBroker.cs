@@ -117,7 +117,7 @@ public sealed record PostRerunCounts
     public long InFlight { get; init; }
 
     /// <summary>Gets the named posts the use case cannot take: missing, merged, purged, empty, or (extraction) without done
-    /// tags of the use case's entity type.</summary>
+    /// tags of the use case's subject type.</summary>
     public long NotEligible { get; init; }
 
     /// <summary>Gets the posts refused because a source supplying their title or text is <c>off</c>.</summary>
@@ -165,7 +165,7 @@ public sealed record PostRerunStatusModel
     /// <summary>Gets the counts the run queued with, by use case.</summary>
     public required IReadOnlyDictionary<string, PostRerunCounts> Requested { get; init; }
 
-    /// <summary>Gets the queue rows the run still has, by work kind — its own use cases and the extraction and entity
+    /// <summary>Gets the queue rows the run still has, by work kind — its own use cases and the extraction and subject
     /// resolution that followed them.</summary>
     public required IReadOnlyDictionary<string, PostRerunProgress> Remaining { get; init; }
 

@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The demand gate's matching: a post qualifies when its tags have a wanted entity type and a node at or under
+/// <summary>The demand gate's matching: a post qualifies when its tags have a wanted subject type and a node at or under
 /// the wanted key, and the pair names no container or the post's own.</summary>
 public sealed class PostExtractionDemandTests
 {
@@ -14,18 +14,18 @@ public sealed class PostExtractionDemandTests
 
     private static readonly IReadOnlyList<PostExtractionWant> Wanted = PostExtractionDemand.Normalize(
     [
-        new() { EntityType = "Event", Domain = " Style-Fashion " },
-        new() { EntityType = "listing", Domain = "real-estate" },
-        new() { EntityType = "event", Domain = "style-fashion" },
-        new() { EntityType = "opportunity", Domain = "careers" },
-        new() { EntityType = "event", Domain = "Style & Fashion" },
+        new() { SubjectType = "Event", Domain = " Style-Fashion " },
+        new() { SubjectType = "listing", Domain = "real-estate" },
+        new() { SubjectType = "event", Domain = "style-fashion" },
+        new() { SubjectType = "opportunity", Domain = "careers" },
+        new() { SubjectType = "event", Domain = "Style & Fashion" },
     ]);
 
     [Fact]
     public void Normalize_ShouldLowercaseTrimDeduplicate_AndDropMalformedPairs()
     {
-        Wanted.Should().Equal(new PostExtractionWant { EntityType = "event", Domain = "style-fashion" },
-            new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        Wanted.Should().Equal(new PostExtractionWant { SubjectType = "event", Domain = "style-fashion" },
+            new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
     }
 
     [Fact]
@@ -33,23 +33,23 @@ public sealed class PostExtractionDemandTests
     {
         var wanted = PostExtractionDemand.Normalize(
         [
-            new() { EntityType = "listing", Domain = "real-estate" },
-            new() { EntityType = "Listing", Domain = "real-estate", ContainerId = TenantA },
-            new() { EntityType = "event", Domain = "sports", ContainerId = TenantA },
-            new() { EntityType = "event", Domain = "sports", ContainerId = TenantA },
-            new() { EntityType = "event", Domain = "sports", ContainerId = TenantB },
+            new() { SubjectType = "listing", Domain = "real-estate" },
+            new() { SubjectType = "Listing", Domain = "real-estate", ContainerId = TenantA },
+            new() { SubjectType = "event", Domain = "sports", ContainerId = TenantA },
+            new() { SubjectType = "event", Domain = "sports", ContainerId = TenantA },
+            new() { SubjectType = "event", Domain = "sports", ContainerId = TenantB },
         ]);
 
-        wanted.Should().Equal(new PostExtractionWant { EntityType = "listing", Domain = "real-estate" },
-            new PostExtractionWant { EntityType = "event", Domain = "sports", ContainerId = TenantA },
-            new PostExtractionWant { EntityType = "event", Domain = "sports", ContainerId = TenantB });
+        wanted.Should().Equal(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" },
+            new PostExtractionWant { SubjectType = "event", Domain = "sports", ContainerId = TenantA },
+            new PostExtractionWant { SubjectType = "event", Domain = "sports", ContainerId = TenantB });
     }
 
     [Fact]
     public void Everywhere_ShouldDropAContainerAConfiguredPairNames()
     {
-        PostExtractionDemand.Everywhere([new PostExtractionWant { EntityType = "listing", Domain = "real-estate", ContainerId = TenantA }])
-            .Should().Equal(new PostExtractionWant { EntityType = "listing", Domain = "real-estate" });
+        PostExtractionDemand.Everywhere([new PostExtractionWant { SubjectType = "listing", Domain = "real-estate", ContainerId = TenantA }])
+            .Should().Equal(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
     }
 
     [Theory]
@@ -62,9 +62,9 @@ public sealed class PostExtractionDemandTests
     [InlineData("listing", "style-fashion", null)]
     [InlineData("none", "style-fashion", null)]
     [InlineData("unsure", "style-fashion", null)]
-    public void Match_ShouldWantTheTypeWithANodeAtOrUnderTheKey(string entityType, string node, string? expected)
+    public void Match_ShouldWantTheTypeWithANodeAtOrUnderTheKey(string subjectType, string node, string? expected)
     {
-        PostExtractionDemand.Match(Wanted, Pool, entityType, [new PostTagsDomain(node, true)]).Should().Be(expected);
+        PostExtractionDemand.Match(Wanted, Pool, subjectType, [new PostTagsDomain(node, true)]).Should().Be(expected);
     }
 
     [Fact]
@@ -82,8 +82,8 @@ public sealed class PostExtractionDemandTests
     {
         IReadOnlyList<PostExtractionWant> wanted =
         [
-            new() { EntityType = "listing", Domain = "real-estate", ContainerId = TenantA },
-            new() { EntityType = "event", Domain = "style-fashion" },
+            new() { SubjectType = "listing", Domain = "real-estate", ContainerId = TenantA },
+            new() { SubjectType = "event", Domain = "style-fashion" },
         ];
         PostTagsDomain[] flat = [new("real-estate/apartments", true)];
         PostTagsDomain[] fashion = [new("style-fashion", true)];
@@ -98,9 +98,9 @@ public sealed class PostExtractionDemandTests
     [Fact]
     public void IsValid_ShouldTakeOnlyEventOrListingWithATaxonomyKey()
     {
-        PostExtractionDemand.IsValid(new() { EntityType = "listing", Domain = "real-estate/apartments" }).Should().BeTrue();
-        PostExtractionDemand.IsValid(new() { EntityType = "listing", Domain = "" }).Should().BeFalse();
-        PostExtractionDemand.IsValid(new() { EntityType = "none", Domain = "real-estate" }).Should().BeFalse();
-        PostExtractionDemand.IsValid(new() { EntityType = "event", Domain = "style-fashion/" }).Should().BeFalse();
+        PostExtractionDemand.IsValid(new() { SubjectType = "listing", Domain = "real-estate/apartments" }).Should().BeTrue();
+        PostExtractionDemand.IsValid(new() { SubjectType = "listing", Domain = "" }).Should().BeFalse();
+        PostExtractionDemand.IsValid(new() { SubjectType = "none", Domain = "real-estate" }).Should().BeFalse();
+        PostExtractionDemand.IsValid(new() { SubjectType = "event", Domain = "style-fashion/" }).Should().BeFalse();
     }
 }

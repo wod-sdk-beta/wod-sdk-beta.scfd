@@ -1,0 +1,58 @@
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
+
+namespace Scfd.Tests.Conformance.Subjects;
+
+/// <summary>Writes a seeded subject into a PostgreSQL store through the subject layer's own writers, as resolution leaves
+/// it: the subject, its occurrences, its relations and the creation events of its change feed.</summary>
+internal static class SubjectSeedWriter
+{
+    internal static async Task WriteAsync(string connectionString, SubjectSeed seed)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        var subject = new SubjectRow
+        {
+            Id = seed.Id, ContainerId = seed.ContainerId, SubjectType = seed.SubjectType, Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
+            PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = seed.Cadence, CadenceConfidence = seed.Cadence == "unknown" ? 0 : 0.8m,
+            FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc, IsNew = true,
+        };
+        foreach (var alias in seed.Aliases)
+            subject.AddAlias(alias);
+        var rows = seed.Occurrences.Select(occurrence => new OccurrenceRow
+        {
+            Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
+            Precision = occurrence.Precision, Certainty = occurrence.Certainty, Predicted = occurrence.Predicted, Status = occurrence.Status,
+            Place = occurrence.Place is { } place
+                ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
+            IsNew = true,
+        }).ToList();
+        await SubjectStore.SaveSubjectAsync(connection, transaction, subject, seed.SeenAtUtc, CancellationToken.None);
+        await SubjectStore.SaveOccurrencesAsync(connection, transaction, rows, seed.SeenAtUtc, CancellationToken.None);
+        foreach (var relation in seed.Relations)
+        {
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO scfd.subject_relations(post_id,subject_id,container_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
+                    updated_at)
+                VALUES(@post,@subject,@container,@hash,@useCase,@occurrence,@role,@changes,1,@at,@at)
+                """, connection, transaction);
+            command.Parameters.AddWithValue("post", relation.PostId);
+            command.Parameters.AddWithValue("subject", seed.Id);
+            command.Parameters.AddWithValue("container", seed.ContainerId);
+            command.Parameters.AddWithValue("hash", RandomNumberGenerator.GetBytes(32));
+            command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectTypes.Event ? "extract-event" : "extract-listing");
+            command.Parameters.AddWithValue("occurrence", relation.OccurrenceId is { } id ? id : DBNull.Value);
+            command.Parameters.AddWithValue("role", relation.Role);
+            command.Parameters.AddWithValue("changes", relation.Changes.ToArray());
+            command.Parameters.AddWithValue("at", relation.BoundAtUtc);
+            await command.ExecuteNonQueryAsync();
+        }
+        await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(null, subject, rows, null, seed.SeenAtUtc), CancellationToken.None);
+        await transaction.CommitAsync();
+    }
+}
