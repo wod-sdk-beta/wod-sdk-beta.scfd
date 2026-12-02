@@ -7,6 +7,7 @@ import type { ConsolePlace, ScfdConsole } from '../src/admin';
 import type { RunModel } from '../src/contracts';
 import type { PipelineStageKind, PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
+import { FetchOutcome } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -68,7 +69,14 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
           scope: {},
           schedules: [],
           ...(autoOff
-            ? { autoOff: { atUtc: '2026-11-10T08:12:04Z', runId: 'run-1', failures: 3, reason: 'rate_limited' } }
+            ? {
+                autoOff: {
+                  atUtc: '2026-11-10T08:12:04Z',
+                  runId: 'run-1',
+                  failures: 3,
+                  reason: FetchOutcome.RateLimited,
+                },
+              }
             : {}),
         },
       ]);

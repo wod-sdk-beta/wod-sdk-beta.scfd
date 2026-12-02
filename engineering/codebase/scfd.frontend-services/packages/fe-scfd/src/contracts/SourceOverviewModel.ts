@@ -1,6 +1,6 @@
 import type { PostDuplicateModel, PostState, RunTrigger } from './EngineModels';
 import type { SourceListingSummary } from './ListingModels';
-import type { PostKind } from './WireVocabularies';
+import type { FetchOutcome, PostKind, RunReason } from './WireVocabularies';
 import type { ModelProcessingMode, SourcePermission, SourceFamily, SourceState, WorkKind } from './RegistrationEnums';
 
 /** Defines how a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
@@ -63,8 +63,8 @@ export interface SourcePostFollowUpCaptureModel {
   /** `finishedAt`, else `queuedAt` (UTC ISO-8601). */
   readonly at: string;
   readonly status: SourcePostFollowUpCaptureStatus;
-  /** The run's `RunReason`, snake_case as stored, such as `page_limit`. */
-  readonly reason?: string;
+  /** Why the run stopped, such as `pageLimit`. */
+  readonly reason?: RunReason;
   /** Posts first seen in the run (`run.captured`). */
   readonly newPosts: number;
   /** Links the run found (`run.discovered`). */
@@ -99,7 +99,7 @@ export interface SourceSectionOverviewModel {
 /** Mirrors the newest refusal or challenge a source's host answered. */
 export interface SourceRefusalModel {
   readonly at: string;
-  readonly outcome: string;
+  readonly outcome: FetchOutcome;
   readonly message?: string;
 }
 
@@ -109,7 +109,7 @@ export interface SourceHealthModel {
   /** The gap between two page reads, in milliseconds. */
   readonly minDelayMs: number;
   readonly pausedUntil?: string;
-  readonly pauseReason?: string;
+  readonly pauseReason?: FetchOutcome;
   readonly consecutiveFailures: number;
   readonly lastRefusal?: SourceRefusalModel;
 }

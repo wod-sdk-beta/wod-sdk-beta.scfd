@@ -50,7 +50,7 @@ export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
 }
 
 /** The words of a call's outcome. */
-export const OutcomeWords: Record<string, string> = {
+export const OutcomeWords: Record<CallOutcome, string> = {
   [CallOutcome.Succeeded]: 'succeeded',
   [CallOutcome.Failed]: 'failed',
   [CallOutcome.Refused]: 'refused',

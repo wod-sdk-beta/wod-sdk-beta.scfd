@@ -120,7 +120,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
               :variant="attempt.outcome === CallOutcome.Succeeded ? InertPillVariant.Success : InertPillVariant.Warning"
               class="w-fit"
             >
-              {{ OutcomeWords[attempt.outcome] ?? attempt.outcome }}
+              {{ OutcomeWords[attempt.outcome] }}
             </InertPill>
             <span class="min-w-0 break-words text-muted-foreground">{{ attemptDetail(attempt) }}</span>
             <span class="whitespace-nowrap tabular-nums">

@@ -1,5 +1,6 @@
 import type { AiMode, PipelinePauseReason, PipelineState, ScheduleMode, WorkKind } from './RegistrationEnums';
 import type { PipelineStageOptions } from './PipelineStagesModel';
+import type { FetchOutcome } from './WireVocabularies';
 
 /** Mirrors `ScheduleModel`: one cadence row; durations travel as ISO 8601 (`PT1H`), times of day as `HH:mm:ss`. */
 export interface ScheduleModel {
@@ -41,8 +42,8 @@ export interface PipelineAutoOffModel {
   readonly runId: string;
   /** The failed runs in a row it took. */
   readonly failures: number;
-  /** That run's fetch outcome (`blocked`, `challenge`, `rate_limited`, `network_error`, ...), else its status. */
-  readonly reason: string;
+  /** That run's fetch outcome (`blocked`, `challenge`, `rateLimited`, `networkError`, ...) when it had one. */
+  readonly reason?: FetchOutcome;
 }
 
 /** Mirrors `PipelineModel`: a standing collection of a source, identified by container, source and scope key. */

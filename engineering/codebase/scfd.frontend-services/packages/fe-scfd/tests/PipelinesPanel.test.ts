@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, RunModel } from '../src/contracts';
 import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
+import { FetchOutcome, RunReason } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -77,13 +78,13 @@ describe('needs attention', () => {
         pipelineOf('stage', { name: 'Stage' }),
         pipelineOf('off', {
           name: 'Off',
-          autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: 'blocked' },
+          autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: FetchOutcome.Blocked },
         }),
         pipelineOf('quiet', { name: 'Quiet' }),
       ],
       [
-        runOf('limit', { status: 'partial', completionReason: 'page_limit', failed: 2 }),
-        runOf('partial', { status: 'partial', completionReason: 'blocked' }),
+        runOf('limit', { status: 'partial', completionReason: RunReason.PageLimit, failed: 2 }),
+        runOf('partial', { status: 'partial', completionReason: RunReason.SourceOutcome }),
         runOf('stage', { kind: 'postPreviewCapture', queuedAtUtc: '2026-11-30T09:00:00Z' }),
         runOf('stage', { kind: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:30:00Z' }),
         runOf('quiet', { status: 'paused', failed: 1 }),
@@ -97,7 +98,7 @@ describe('needs attention', () => {
   it("takes the server's own verdict when the run carries one", () => {
     const { wrapper } = show(
       [pipelineOf('p1')],
-      [runOf('p1', { status: 'partial', completionReason: 'blocked', needsAttention: false })],
+      [runOf('p1', { status: 'partial', completionReason: RunReason.SourceOutcome, needsAttention: false })],
     );
     expect(filterNamed(wrapper, 'attention').attributes('aria-label')).toBe('Needs attention 0');
   });
@@ -184,7 +185,7 @@ describe('auto-off and state', () => {
   it('shows the auto-off reason at every width and links its run', () => {
     const { wrapper } = show([
       pipelineOf('p1', {
-        autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: 'rate_limited' },
+        autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: FetchOutcome.RateLimited },
       }),
     ]);
     const autoOff = rowOf(wrapper, 'p1').get('[data-auto-off]');

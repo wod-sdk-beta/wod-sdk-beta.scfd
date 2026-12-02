@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
+import { RunReason } from '@wow-two-beta/fe-scfd/contracts';
 
 describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
@@ -178,7 +179,7 @@ describe('standalone demo client', () => {
 
     expect(whole.counts.all).toBe(whole.totalCount);
     expect(whole.counts.pipelines.reduce((sum, pipeline) => sum + pipeline.all, 0)).toBe(whole.counts.all);
-    expect(whole.items.find((run) => run.completionReason === 'page_limit')?.needsAttention).toBe(false);
+    expect(whole.items.find((run) => run.completionReason === RunReason.PageLimit)?.needsAttention).toBe(false);
     const attention = await read({ needsAttention: true });
     expect(attention.items.length).toBeGreaterThan(0);
     expect(attention.items.every((run) => run.needsAttention && run.status === 'failed')).toBe(true);

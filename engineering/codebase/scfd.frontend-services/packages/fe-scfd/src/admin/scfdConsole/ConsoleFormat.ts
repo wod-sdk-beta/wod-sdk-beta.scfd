@@ -1,4 +1,4 @@
-import { type RunModel, RunStatus } from '../../contracts';
+import { type RunModel, RunReason, RunStatus } from '../../contracts';
 
 /** Whether a run is still waiting or working. */
 export function isActiveRun(run: RunModel) {
@@ -6,7 +6,7 @@ export function isActiveRun(run: RunModel) {
 }
 
 /** The partial endings that are a run's own budget running out, not something going wrong. */
-const normalStops = new Set(['page_limit', 'item_limit']);
+const normalStops = new Set<RunReason>([RunReason.PageLimit, RunReason.ItemLimit]);
 
 /**
  * Whether a run needs an operator's eye: it failed, was interrupted, or ended partial for a reason other than its page
@@ -14,6 +14,7 @@ const normalStops = new Set(['page_limit', 'item_limit']);
  */
 export function isFailedRun(run: RunModel) {
   if (run.needsAttention !== undefined) return run.needsAttention;
-  if (run.status === RunStatus.Partial) return !normalStops.has(run.completionReason ?? '');
+  if (run.status === RunStatus.Partial)
+    return run.completionReason === undefined || !normalStops.has(run.completionReason);
   return run.status === RunStatus.Failed || run.status === RunStatus.Interrupted;
 }

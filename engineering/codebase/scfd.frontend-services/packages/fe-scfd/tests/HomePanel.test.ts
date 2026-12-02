@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from 'vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
 import type { PipelineModel, RunModel, SourceOverviewModel, SubscriptionModel } from '../src/contracts';
+import { FetchOutcome } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -59,7 +60,7 @@ const troubled: SourceOverviewModel = {
     minDelayMs: 5000,
     consecutiveFailures: 3,
     pausedUntil: new Date(Date.now() + 3_600_000).toISOString(),
-    pauseReason: 'rate_limited',
+    pauseReason: FetchOutcome.RateLimited,
   },
 };
 

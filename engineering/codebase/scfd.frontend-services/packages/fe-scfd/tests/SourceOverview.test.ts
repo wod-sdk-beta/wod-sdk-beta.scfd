@@ -16,6 +16,7 @@ import type {
   SourceSummarySectionModel,
 } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
+import { FetchOutcome, RunReason } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -33,7 +34,7 @@ afterEach(() => {
 });
 
 /** A run of a stage, `minutesAgo` before the pinned clock. */
-function runOf(status: string, minutesAgo: number, reason?: string): SourcePostFollowUpCaptureModel {
+function runOf(status: string, minutesAgo: number, reason?: RunReason): SourcePostFollowUpCaptureModel {
   return {
     runId: `run-${status}-${minutesAgo}`,
     pipelineId: 'concerts',
@@ -75,9 +76,9 @@ describe('attention', () => {
       pipelineId: 'concerts',
       stageKind: 'postPreviewCapture',
       at: runOf('failed', 35).at,
-      reason: 'rate_limited',
+      reason: FetchOutcome.RateLimited,
     },
-    { kind: 'hostPaused', severity: 'warning', reason: 'rateLimited' },
+    { kind: 'hostPaused', severity: 'warning', reason: FetchOutcome.RateLimited },
     { kind: 'consecutiveFailures', severity: 'danger', count: 3 },
     { kind: 'runsNeedAttention', severity: 'warning', count: 1, at: runOf('failed', 35).at },
     {
@@ -106,7 +107,7 @@ describe('attention', () => {
           mode: 'scheduled',
           every: 'PT15M',
           overdue: false,
-          lastRun: runOf('failed', 35, 'rate_limited'),
+          lastRun: runOf('failed', 35, RunReason.SourceOutcome),
         },
         {
           ...quiet('postFollowUpCapture'),
@@ -154,7 +155,13 @@ describe('attention', () => {
     const named: SourceSummaryModel = {
       ...summary,
       attention: [
-        { kind: 'refusal', severity: 'danger', pipelineId: 'concerts', at: runOf('failed', 1).at, reason: 'challenge' },
+        {
+          kind: 'refusal',
+          severity: 'danger',
+          pipelineId: 'concerts',
+          at: runOf('failed', 1).at,
+          reason: FetchOutcome.Challenge,
+        },
         { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 12 },
       ],
     };
@@ -301,9 +308,9 @@ describe('layout', () => {
 describe('reasons', () => {
   it('shows a reason only when it says more than the status', () => {
     expect(distinctReasonWords('cancelled', 'cancelled')).toBeUndefined();
-    expect(distinctReasonWords('partial', 'page_limit')).toBe('page limit');
+    expect(distinctReasonWords('partial', RunReason.PageLimit)).toBe('page limit');
     expect(distinctReasonWords('completed', 'exhausted')).toBeUndefined();
-    expect(distinctReasonWords('failed', 'rate_limited')).toBe('rate limited');
+    expect(distinctReasonWords('failed', RunReason.TimeLimit)).toBe('time limit');
     expect(
       attentionFact(
         {
@@ -311,11 +318,11 @@ describe('reasons', () => {
           severity: 'danger',
           pipelineId: 'concerts',
           stageKind: 'postContentProcessing',
-          reason: 'failed',
+          reason: FetchOutcome.FetchTimeout,
         },
         { stage: 'Post Content Processing' },
       ),
-    ).toBe('Post Content Processing failed');
+    ).toBe('Post Content Processing failed · timed out');
   });
 });
 

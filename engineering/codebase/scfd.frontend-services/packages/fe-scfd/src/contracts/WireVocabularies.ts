@@ -242,19 +242,99 @@ export const SubscriptionMode = {
 
 export type SubscriptionMode = (typeof SubscriptionMode)[keyof typeof SubscriptionMode];
 
-/** Defines why a run stopped. */
-export const CompletionReason = {
-  /** Refers to the page_limit reason. */
-  PageLimit: 'page_limit',
-  /** Refers to the exhausted reason. */
-  Exhausted: 'exhausted',
-  /** Refers to the completed reason. */
-  Completed: 'completed',
-  /** Refers to the item limit reason. */
-  ItemLimit: 'item_limit',
+/** Defines how a source read ended, mirroring the backend `FetchOutcome`. */
+export const FetchOutcome = {
+  /** Refers to a read that succeeded. */
+  Ok: 'ok',
+  /** Refers to a page that no longer exists. */
+  Gone: 'gone',
+  /** Refers to a page the host's robots.txt disallows. */
+  RobotsDisallowed: 'robotsDisallowed',
+  /** Refers to a page the host restricts. */
+  Restricted: 'restricted',
+  /** Refers to a bot check in place of the content. */
+  Challenge: 'challenge',
+  /** Refers to a waiting room in front of the content. */
+  WaitingRoom: 'waitingRoom',
+  /** Refers to a read the host blocked. */
+  Blocked: 'blocked',
+  /** Refers to a read the host rate limited. */
+  RateLimited: 'rateLimited',
+  /** Refers to a page that needs a browser to render. */
+  RenderRequired: 'renderRequired',
+  /** Refers to a read that failed on the network. */
+  NetworkError: 'networkError',
+  /** Refers to a read that timed out. */
+  FetchTimeout: 'fetchTimeout',
+  /** Refers to a read the host answered with an error status. */
+  HttpError: 'httpError',
+  /** Refers to an answer that is not the content expected. */
+  UnexpectedContent: 'unexpectedContent',
+  /** Refers to an answer over the size limit. */
+  ResponseTooLarge: 'responseTooLarge',
+  /** Refers to a redirect the reader refuses to follow. */
+  InvalidRedirect: 'invalidRedirect',
+  /** Refers to a page the reader did not recognize. */
+  Unrecognized: 'unrecognized',
+  /** Refers to a read the source's approval does not allow. */
+  NotApproved: 'notApproved',
+  /** Refers to a provider that failed the read. */
+  ProviderFailed: 'providerFailed',
+  /** Refers to a provider quota that ran out. */
+  QuotaExhausted: 'quotaExhausted',
+  /** Refers to a spending budget that ran out. */
+  BudgetExceeded: 'budgetExceeded',
+  /** Refers to a capability the host does not offer. */
+  CapabilityUnavailable: 'capabilityUnavailable',
+  /** Refers to a page behind a login. */
+  LoginRequired: 'loginRequired',
+  /** Refers to an answer that could not be decoded. */
+  DecodeError: 'decodeError',
 } as const;
 
-export type CompletionReason = (typeof CompletionReason)[keyof typeof CompletionReason];
+export type FetchOutcome = (typeof FetchOutcome)[keyof typeof FetchOutcome];
+
+/** Defines why a run stopped, mirroring the backend `RunReason`. */
+export const RunReason = {
+  /** Refers to a source read to its end. */
+  Exhausted: 'exhausted',
+  /** Refers to a read that found no items. */
+  NoItems: 'noItems',
+  /** Refers to the page limit. */
+  PageLimit: 'pageLimit',
+  /** Refers to the item limit. */
+  ItemLimit: 'itemLimit',
+  /** Refers to the request limit. */
+  RequestLimit: 'requestLimit',
+  /** Refers to the byte limit. */
+  ByteLimit: 'byteLimit',
+  /** Refers to the time limit. */
+  TimeLimit: 'timeLimit',
+  /** Refers to a page the read saw twice. */
+  RepeatedPage: 'repeatedPage',
+  /** Refers to a page of items the read already had. */
+  RepeatedItems: 'repeatedItems',
+  /** Refers to too many failed detail reads. */
+  DetailFailures: 'detailFailures',
+  /** Refers to the hard spending budget. */
+  BudgetHard: 'budgetHard',
+  /** Refers to a provider quota that ran out. */
+  QuotaExhausted: 'quotaExhausted',
+  /** Refers to a time window that closed. */
+  WindowClosed: 'windowClosed',
+  /** Refers to a run an operator cancelled. */
+  Cancelled: 'cancelled',
+  /** Refers to a run cut off before it finished. */
+  Interrupted: 'interrupted',
+  /** Refers to a run whose lease expired. */
+  LeaseExpired: 'leaseExpired',
+  /** Refers to a run that failed to execute. */
+  ExecutionFailed: 'executionFailed',
+  /** Refers to a stop that the source's fetch outcome explains. */
+  SourceOutcome: 'sourceOutcome',
+} as const;
+
+export type RunReason = (typeof RunReason)[keyof typeof RunReason];
 
 /** Defines where a subscription stands. */
 export const SubscriptionState = {

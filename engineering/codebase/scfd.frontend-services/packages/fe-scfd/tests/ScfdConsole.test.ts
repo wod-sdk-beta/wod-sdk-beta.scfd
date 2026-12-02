@@ -32,6 +32,7 @@ import { continuationSize } from '@wow-two-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
 import { statusWords } from '../src/admin/scfdConsole/SourceWords';
+import { FetchOutcome, RunReason } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 /** The fixture's collections are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
@@ -67,7 +68,7 @@ const collected = {
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
-    reason: 'page_limit',
+    reason: RunReason.PageLimit,
     newPosts: 4,
     found: 23,
   },
@@ -76,7 +77,7 @@ const collected = {
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
-    reason: 'page_limit',
+    reason: RunReason.PageLimit,
     newPosts: 4,
     found: 23,
   },
@@ -99,7 +100,7 @@ const collected = {
         kind: 'capture',
         at: '2026-11-10T08:12:00Z',
         status: 'partial',
-        reason: 'page_limit',
+        reason: RunReason.PageLimit,
         newPosts: 4,
         found: 23,
       },
@@ -146,7 +147,7 @@ const summary = {
             pipelineId: 'pipeline-1',
             at: '2026-11-10T08:12:00Z',
             status: 'partial',
-            reason: 'page_limit',
+            reason: RunReason.PageLimit,
             newPosts: 4,
             found: 23,
           },
@@ -295,7 +296,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           unchanged: 0,
                           discovered: 0,
                           failed: 1,
-                          fetchOutcome: 'timeout',
+                          fetchOutcome: FetchOutcome.FetchTimeout,
                           message: 'the host did not answer within 30 seconds',
                           queuedAtUtc: '2026-11-10T08:00:00Z',
                         },
@@ -1858,7 +1859,7 @@ describe('access and home', () => {
 });
 
 /** One run of the fixture's Fashion pipeline, as the service lists it. */
-function runOf(id: string, status: RunModel['status'], completionReason?: string): RunModel {
+function runOf(id: string, status: RunModel['status'], completionReason?: RunReason): RunModel {
   return {
     id,
     pipelineId: 'pipeline-1',
@@ -1892,12 +1893,12 @@ function healthValue(wrapper: ReturnType<typeof mount>, label: string) {
 
 /** Afisha's five-page collections end `partial` at their limit every time; only the other endings need attention. */
 const mixedRuns = [
-  runOf('run-failed', 'failed', 'source_outcome'),
-  runOf('run-challenge', 'partial', 'source_outcome'),
-  runOf('run-time-limit', 'partial', 'time_limit'),
+  runOf('run-failed', 'failed', RunReason.SourceOutcome),
+  runOf('run-challenge', 'partial', RunReason.SourceOutcome),
+  runOf('run-time-limit', 'partial', RunReason.TimeLimit),
   runOf('run-interrupted', 'interrupted'),
-  runOf('run-page-limit', 'partial', 'page_limit'),
-  runOf('run-item-limit', 'partial', 'item_limit'),
+  runOf('run-page-limit', 'partial', RunReason.PageLimit),
+  runOf('run-item-limit', 'partial', RunReason.ItemLimit),
   runOf('run-done', 'completed', 'exhausted'),
 ];
 
@@ -1966,7 +1967,10 @@ describe('runs that need attention', () => {
     const wrapper = mountConsole({
       options: {
         client: createScfdClient({
-          fetch: fetchWithRuns([runOf('run-page-limit', 'partial', 'page_limit'), runOf('run-done', 'completed')]),
+          fetch: fetchWithRuns([
+            runOf('run-page-limit', 'partial', RunReason.PageLimit),
+            runOf('run-done', 'completed'),
+          ]),
         }),
       },
       panels: () => h(HomePanel),
@@ -2008,7 +2012,7 @@ describe('runs that need attention', () => {
     expect(wrapper.find('[data-count-stand-in]').exists()).toBe(false);
     expect(shown()).toContain(statusWords('running'));
     const heads = pages.length;
-    runs[0] = runOf('run-live', 'failed', 'source_outcome');
+    runs[0] = runOf('run-live', 'failed', RunReason.SourceOutcome);
     await session.refresh();
     await flushPromises();
     expect(pages.length).toBeGreaterThan(heads);

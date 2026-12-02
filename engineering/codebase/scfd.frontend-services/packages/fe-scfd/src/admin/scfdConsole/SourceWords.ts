@@ -9,7 +9,8 @@ import {
   RunStatus,
   SourceFamily,
   AttentionKind,
-  CompletionReason,
+  FetchOutcome,
+  RunReason,
 } from '../../contracts';
 
 import {
@@ -454,16 +455,16 @@ export function paceWords(minDelayMs: number) {
   return `a page every ${seconds} s`;
 }
 
-/** Turns an engine code (`page_limit`, `rateLimited`) into plain words. @internal */
+/** Turns an engine code (`pageLimit`, `rateLimited`) into plain words. @internal */
 function codeWords(code: string) {
   return code.replace(CamelCaseBoundary, '$1 $2').replace(WordSeparators, ' ').trim().toLowerCase();
 }
 
 /** Why a run stopped, in words: `5-page limit`. */
-export function reasonWords(reason?: string, maxPages?: number) {
+export function reasonWords(reason?: RunReason, maxPages?: number) {
   if (!reason) return undefined;
-  if (reason === CompletionReason.PageLimit) return maxPages ? `${maxPages}-page limit` : 'page limit';
-  if (reason === CompletionReason.Exhausted || reason === CompletionReason.Completed) return undefined;
+  if (reason === RunReason.PageLimit) return maxPages ? `${maxPages}-page limit` : 'page limit';
+  if (reason === RunReason.Exhausted) return undefined;
   return codeWords(reason);
 }
 
@@ -540,22 +541,16 @@ export const ReadMethodWords: Record<ReadMethod, string> = {
 };
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */
-const OutcomeWords: Readonly<Record<string, string>> = {
-  timeout: 'timed out',
-  challenge: 'bot check',
-  captcha: 'captcha',
-  refused: 'refused',
-  blocked: 'blocked',
-  rateLimited: 'rate limited',
-  rate_limited: 'rate limited',
-  notFound: 'not found',
-  not_found: 'not found',
-  httpError: 'site error',
-  http_error: 'site error',
+const OutcomeWords: Readonly<Partial<Record<FetchOutcome, string>>> = {
+  [FetchOutcome.FetchTimeout]: 'timed out',
+  [FetchOutcome.Challenge]: 'bot check',
+  [FetchOutcome.Blocked]: 'blocked',
+  [FetchOutcome.RateLimited]: 'rate limited',
+  [FetchOutcome.HttpError]: 'site error',
 };
 
-/** A failure's kind as a short label: `timeout` gives `timed out`. */
-export function outcomeWords(outcome: string) {
+/** A failure's kind as a short label: `fetchTimeout` gives `timed out`. */
+export function outcomeWords(outcome: FetchOutcome) {
   return OutcomeWords[outcome] ?? codeWords(outcome);
 }
 
@@ -704,9 +699,9 @@ export function dueInWords(value?: string, now = new Date()) {
 
 /**
  * Why a run stopped, only when that says more than its status: a `cancelled` run's `cancelled` reason is dropped, and
- * a `partial` run's `page_limit` reads `page limit`.
+ * a `partial` run's `pageLimit` reads `page limit`.
  */
-export function distinctReasonWords(status: SourcePostFollowUpCaptureStatus | RunModel['status'], reason?: string) {
+export function distinctReasonWords(status: SourcePostFollowUpCaptureStatus | RunModel['status'], reason?: RunReason) {
   const words = reasonWords(reason);
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
 }
@@ -732,7 +727,7 @@ export function attentionFact(row: SourceAttentionModel, names: AttentionNames =
   const count = row.count ?? 1;
   switch (row.kind) {
     case AttentionKind.StageFailed:
-      return `${stage} failed${why(distinctReasonWords('failed', row.reason))}`;
+      return `${stage} failed${why(row.reason && outcomeWords(row.reason))}`;
     case AttentionKind.Backlog: {
       const failed = names.failed ?? 0;
       return `${names.stage ?? 'Post FollowUp Capture'} backlog · ${names.pending ?? row.count ?? 0} queued${failed > 0 ? ` · ${failed} failed` : ''}`;

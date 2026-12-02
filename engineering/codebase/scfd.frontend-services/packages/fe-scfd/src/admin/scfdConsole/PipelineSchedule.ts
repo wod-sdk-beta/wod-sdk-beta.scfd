@@ -7,7 +7,7 @@ import {
   ScheduleMode,
 } from '../../contracts';
 import { latencyText } from './ProcessedWords';
-import { clockOf, plural } from './SourceWords';
+import { clockOf, outcomeWords, plural } from './SourceWords';
 import { ScheduleRepeat } from './ScheduleRepeat';
 import {
   DaysPerWeek,
@@ -214,7 +214,7 @@ export function isAutomaticSchedule(schedule: ScheduleModel) {
 export function autoOffWords(autoOff: PipelineAutoOffModel) {
   return {
     words: `Turned off after ${plural(autoOff.failures, 'failed run')}`,
-    detail: `Last run ended ${autoOff.reason.replaceAll('_', ' ')} · ${clockOf(autoOff.atUtc)}`,
+    detail: `Last run ended${autoOff.reason ? ` ${outcomeWords(autoOff.reason)}` : ''} · ${clockOf(autoOff.atUtc)}`,
   };
 }
 

@@ -1,5 +1,6 @@
 import type { PipelineStageKind } from './PipelineStagesModel';
 import type { SourcePostFollowUpCaptureModel } from './SourceOverviewModel';
+import type { FetchOutcome } from './WireVocabularies';
 
 /** Mirrors `SourceSummaryModel`: what a source's Overview reads — its sections' stages, what needs the operator, its days. */
 export interface SourceSummaryModel {
@@ -94,7 +95,7 @@ export interface SourceAttentionModel {
   /** When the problem happened or was last seen. */
   readonly at?: string;
   readonly count?: number;
-  readonly reason?: string;
+  readonly reason?: FetchOutcome;
 }
 
 /** Mirrors `SourceDayActivityModel`: one UTC day's runs and new posts. */

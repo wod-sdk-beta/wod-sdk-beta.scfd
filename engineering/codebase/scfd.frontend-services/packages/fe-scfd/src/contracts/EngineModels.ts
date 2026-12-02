@@ -1,5 +1,5 @@
 import type { WorkKind } from './RegistrationEnums';
-import { DatePrecision } from './WireVocabularies';
+import { DatePrecision, type FetchOutcome, type RunReason } from './WireVocabularies';
 import type {
   ContactKind,
   DateRole,
@@ -87,12 +87,12 @@ export interface RunModel {
   readonly pages: number;
   readonly requests: number;
   readonly bytes: number;
-  readonly fetchOutcome?: string;
-  readonly completionReason?: string;
+  readonly fetchOutcome?: FetchOutcome;
+  readonly completionReason?: RunReason;
   readonly message?: string;
   /**
    * Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`): failed, interrupted, or partial for a reason other than
-   * `page_limit` / `item_limit`. A server that predates the field leaves it out.
+   * `pageLimit` / `itemLimit`. A server that predates the field leaves it out.
    */
   readonly needsAttention?: boolean;
 }

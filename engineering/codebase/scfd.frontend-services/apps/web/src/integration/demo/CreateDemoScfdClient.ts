@@ -30,7 +30,8 @@ import {
   PipelineState,
   SubscriptionState,
   CatalogSourceState,
-  CompletionReason,
+  FetchOutcome,
+  RunReason,
   SourcePostFilterKey,
   MentionKind,
   MediaKind,
@@ -457,12 +458,12 @@ export function createDemoScfdClient(): ScfdClient {
     ...counts,
   });
   const runs: RunModel[] = [
-    run(fashion, 48, 'partial', { captured: 4, discovered: 23, pages: 5, completionReason: 'page_limit' }),
+    run(fashion, 48, 'partial', { captured: 4, discovered: 23, pages: 5, completionReason: RunReason.PageLimit }),
     run(exhibitions, 48, 'completed', { captured: 4, discovered: 26, unchanged: 22, pages: 3 }),
     run(fashion, 49, 'completed', { kind: 'refresh', captured: 1, unchanged: 3, pages: 1 }),
     run(exhibitions, 60 * 6 + 48, 'failed', {
       failed: 1,
-      fetchOutcome: 'timeout',
+      fetchOutcome: FetchOutcome.FetchTimeout,
       message: 'the site did not answer within 30 seconds',
     }),
     run(fashion, 8 * 60 + 40, 'completed', { captured: 4, discovered: 4, pages: 1 }),
@@ -747,8 +748,8 @@ export function createDemoScfdClient(): ScfdClient {
   const refused = {
     kind: 'postPreviewCapture' as const,
     failed: 1,
-    fetchOutcome: 'rateLimited',
-    completionReason: 'rate_limited',
+    fetchOutcome: FetchOutcome.RateLimited,
+    completionReason: RunReason.SourceOutcome,
     message: 'the host answered 429 Too Many Requests',
   };
   /** The run the demo keeps in progress: it never advances, so the Overview always has a running stage to show. */
@@ -761,15 +762,19 @@ export function createDemoScfdClient(): ScfdClient {
     run(concerts, 35, 'failed', refused),
     run(concerts, 50, 'failed', refused),
     run(concerts, 65, 'failed', refused),
-    run(concerts, 120, 'cancelled', { kind: 'postContentProcessing', completionReason: 'cancelled', captured: 2 }),
+    run(concerts, 120, 'cancelled', {
+      kind: 'postContentProcessing',
+      completionReason: RunReason.Cancelled,
+      captured: 2,
+    }),
     processing,
     run(anonsExhibitions, 7, 'completed', { kind: 'postContentProcessing', captured: 5, unchanged: 1 }),
     run(anonsExhibitions, 60 * 24 * 3 + 60 * 6, 'completed', { kind: 'postPreviewCapture', discovered: 18, pages: 2 }),
     run(halls, 25, 'failed', {
       kind: 'postPreviewCapture',
       failed: 1,
-      fetchOutcome: 'timeout',
-      completionReason: 'timeout',
+      fetchOutcome: FetchOutcome.FetchTimeout,
+      completionReason: RunReason.SourceOutcome,
       message: 'the site did not answer within 30 seconds',
     }),
     run(halls, 145, 'completed', { kind: 'postPreviewCapture', discovered: 9, pages: 1 }),
@@ -838,8 +843,8 @@ export function createDemoScfdClient(): ScfdClient {
         bytes: 2048,
         ...(failed
           ? {
-              fetchOutcome: 'timeout',
-              completionReason: 'timeout',
+              fetchOutcome: FetchOutcome.FetchTimeout,
+              completionReason: RunReason.SourceOutcome,
               message: 'the site did not answer within 30 seconds',
             }
           : {}),
@@ -849,9 +854,13 @@ export function createDemoScfdClient(): ScfdClient {
   health.set(anons.id, {
     ...health.get(anons.id)!,
     pausedUntil: ago(-100),
-    pauseReason: 'rateLimited',
+    pauseReason: FetchOutcome.RateLimited,
     consecutiveFailures: 3,
-    lastRefusal: { at: ago(35), outcome: 'rateLimited', message: 'The host answered 429 Too Many Requests.' },
+    lastRefusal: {
+      at: ago(35),
+      outcome: FetchOutcome.RateLimited,
+      message: 'The host answered 429 Too Many Requests.',
+    },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
   /** Found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts them: queued and failed apart. */
@@ -864,8 +873,8 @@ export function createDemoScfdClient(): ScfdClient {
     row.status === RunStatus.Failed ||
     row.status === RunStatus.Interrupted ||
     (row.status === RunStatus.Partial &&
-      row.completionReason !== CompletionReason.PageLimit &&
-      row.completionReason !== CompletionReason.ItemLimit);
+      row.completionReason !== RunReason.PageLimit &&
+      row.completionReason !== RunReason.ItemLimit);
   /** Writes the opaque token after a run: base64url of its queue time and id, as the service's keyset tokens are. */
   const runToken = (row: RunModel) =>
     btoa(JSON.stringify([row.queuedAtUtc, row.id]))
@@ -1088,6 +1097,11 @@ export function createDemoScfdClient(): ScfdClient {
     return new Date(base + Math.max(1, Math.ceil((Date.now() - base) / every)) * every).toISOString();
   };
   const SeverityOrder = { danger: 0, warning: 1 } as const;
+  /** The failed run's fetch outcome as an attention row's reason, when the run had one. */
+  const outcomeReason = (runId: string) => {
+    const reason = runs.find((row) => row.id === runId)?.fetchOutcome;
+    return reason ? { reason } : {};
+  };
 
   /**
    * Builds `GET api/sources/{id}/summary` from the demo's own runs, schedules, backlog and host health, as the service
@@ -1140,7 +1154,7 @@ export function createDemoScfdClient(): ScfdClient {
             severity: 'danger',
             ...where,
             at: last.at,
-            ...(last.reason ? { reason: last.reason } : {}),
+            ...outcomeReason(last.runId),
           });
         // The backlog item counts the queued and the failed items together, as the service does.
         const waiting = (stage.pending ?? 0) + (stage.failed ?? 0);

@@ -19,6 +19,7 @@ import {
   tookWords,
 } from '../src/admin/scfdConsole/SourceWords';
 import type { RunModel, SourceAttentionModel, SourcePostFollowUpCaptureModel } from '../src/contracts';
+import { FetchOutcome, RunReason } from '../src/contracts';
 
 const run = (change: Partial<RunModel>): RunModel => ({
   id: 'r',
@@ -47,11 +48,15 @@ describe('source words', () => {
   });
 
   it('splits a run problem into a short label and its own sentence', () => {
-    expect(runProblem(run({ status: 'failed', fetchOutcome: 'timeout', message: 'the host did not answer' }))).toEqual({
+    expect(
+      runProblem(
+        run({ status: 'failed', fetchOutcome: FetchOutcome.FetchTimeout, message: 'the host did not answer' }),
+      ),
+    ).toEqual({
       label: 'timed out',
       sentence: 'The host did not answer.',
     });
-    expect(runProblem(run({ status: 'partial', fetchOutcome: 'challenge' }))).toEqual({
+    expect(runProblem(run({ status: 'partial', fetchOutcome: FetchOutcome.Challenge }))).toEqual({
       label: 'bot check',
       sentence: '',
     });
@@ -76,7 +81,7 @@ describe('source words', () => {
 
   it('counts a run by its stage, its failed items marked, then why it stopped when that says more', () => {
     expect(
-      runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: 'page_limit' }), true),
+      runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: RunReason.PageLimit }), true),
     ).toBe('5 pages · 23 found · page limit');
     expect(
       runCountParts(
@@ -85,14 +90,17 @@ describe('source words', () => {
       ),
     ).toEqual([{ text: '3 captured' }, { text: '2 unchanged' }, { text: '4 failed', isFailure: true }]);
     expect(
-      runCounts(run({ kind: 'postContentProcessing', captured: 6, unchanged: 1, completionReason: 'exhausted' }), true),
+      runCounts(
+        run({ kind: 'postContentProcessing', captured: 6, unchanged: 1, completionReason: RunReason.Exhausted }),
+        true,
+      ),
     ).toBe('6 processed · 1 unchanged');
-    expect(runCounts(run({ newPosts: 2, status: 'cancelled', completionReason: 'cancelled' }), true)).toBe(
+    expect(runCounts(run({ newPosts: 2, status: 'cancelled', completionReason: RunReason.Cancelled }), true)).toBe(
       '2 new of 23 found · 2 updated',
     );
-    expect(runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: 'page_limit' }))).toBe(
-      '5 pages · 23 found',
-    );
+    expect(
+      runCounts(run({ kind: 'postPreviewCapture', status: 'partial', completionReason: RunReason.PageLimit })),
+    ).toBe('5 pages · 23 found');
   });
 
   it("names a stage in full words for a sentence and by its pipeline's initials where compact", () => {
@@ -127,10 +135,10 @@ describe('source words', () => {
       'Post FollowUp Capture backlog · 12 queued',
     );
     expect(attentionFact(backlog)).toBe('Post FollowUp Capture backlog · 12 queued');
-    expect(attentionFact({ kind: 'hostPaused', severity: 'warning', reason: 'rateLimited' })).toBe(
+    expect(attentionFact({ kind: 'hostPaused', severity: 'warning', reason: FetchOutcome.RateLimited })).toBe(
       'Reading is paused · rate limited',
     );
-    expect(attentionFact({ kind: 'refusal', severity: 'danger', reason: 'challenge' })).toBe(
+    expect(attentionFact({ kind: 'refusal', severity: 'danger', reason: FetchOutcome.Challenge })).toBe(
       'The site refused a read · bot check',
     );
   });
@@ -208,12 +216,16 @@ describe('source words', () => {
     expect(lastPostFollowUpCaptureText(collection({ status: 'failed' }), now)).toBe(
       '3 hours ago · +4 new · 23 found · failed',
     );
-    expect(lastPostFollowUpCaptureNote(collection({ status: 'partial', reason: 'page_limit' }))).toBe(
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'partial', reason: RunReason.PageLimit }))).toBe(
       'partial · page limit',
     );
     expect(lastPostFollowUpCaptureNote(collection({}))).toBe('');
-    expect(lastPostFollowUpCaptureNote(collection({ status: 'cancelled', reason: 'Cancelled' }))).toBe('cancelled');
-    expect(lastPostFollowUpCaptureNote(collection({ status: 'failed', reason: 'timeout' }))).toBe('failed · timeout');
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'cancelled', reason: RunReason.Cancelled }))).toBe(
+      'cancelled',
+    );
+    expect(lastPostFollowUpCaptureNote(collection({ status: 'failed', reason: RunReason.TimeLimit }))).toBe(
+      'failed · time limit',
+    );
     expect(lastPostFollowUpCaptureText(collection({ status: 'running' }), now)).toBe('collecting now');
   });
 

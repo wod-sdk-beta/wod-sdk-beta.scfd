@@ -3,7 +3,7 @@ import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
 import type { PostKind } from './WireVocabularies';
-import { DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
+import { type CallOutcome, DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
 export const ProcessedSubjectType = {
@@ -210,7 +210,7 @@ export interface ProcessedAttemptModel {
   /** The call's number within its run, from 1, when the AI module retried it. */
   readonly attempt: number;
   /** `succeeded`, `failed`, `refused` or `schemaInvalid`. */
-  readonly outcome: string;
+  readonly outcome: CallOutcome;
   /** The error's kind for a call that did not succeed, such as `rateLimited` or `timeout`. */
   readonly errorKind?: string;
   readonly error?: string;
