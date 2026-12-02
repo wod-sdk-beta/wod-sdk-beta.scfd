@@ -62,8 +62,8 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - Every post card gallery (Posts, Processed) fills auto columns at `postGalleryMinColumnWidth` from
   `PostGalleryStyles.ts`, so the sidebar open or collapsed to its rail changes the count (four to five at 1440).
   Review tablet and phone column counts separately.
-- Over cover images, use the Ocharo Events glass badge treatment. `InertPill` in its glass variant uses the
-  SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful
+- Over cover images, use the Ocharo Events glass badge treatment. `InertPill` with `InertPillVariant.Tint`
+  uses the SDK tint surface, a dark translucent wash, and white icon and text; `Frost` sits on an already blurred panel. Keep labels short and provide a meaningful
   accessible name for each icon-only pill.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
   the original title available as the card link's accessible name and on the detail page. Flag conflicting
