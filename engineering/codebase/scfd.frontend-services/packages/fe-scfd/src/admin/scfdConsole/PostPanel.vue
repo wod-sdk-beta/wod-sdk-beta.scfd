@@ -234,7 +234,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes('source_warning:pho
                   v-if="timestamp.label === 'First seen' && updatedAt"
                   :at="updatedAt"
                   kind="updated"
-                  tone="outline"
+                  variant="outline"
                 />
               </template>
             </div>

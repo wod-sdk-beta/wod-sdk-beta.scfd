@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { DollarSign, Euro, House, MapPin, RussianRuble } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
+import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { SourceListingSummary } from '../../contracts';
-import CollectionPill from './CollectionPill.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
 import {
   cardPriceOf,
@@ -23,12 +23,17 @@ import SomIcon from './SomIcon.vue';
  * A row shows the category beside the price; the grid card shows it on its photo instead. A `processed` card keeps the
  * offer, the district and city and the map links, and adds the parsed property facts.
  *
- * A shrinkable pill holds its words in one label span, where a bare icon would sit on a line of its own; each icon pill
- * holds its icon and words in one row (`data-pill-row`) so the icon stays on the words' line and the words truncate,
- * with the full value in the pill's `title`.
+ * Every fact is the SDK pill at `md` in the `variant` the caller picks. Every icon, the price's currency glyph or code
+ * included, sits in the pill's leading slot at the SDK's icon size; the label holds only words. The price keeps its
+ * amount and `/ per` in one row (`data-pill-row`) so each part truncates, with the full value in the pill's `title`.
  */
 defineOptions({ name: 'ListingCardFacts' });
-const props = defineProps<{ listing: SourceListingSummary; onImage?: boolean; processed?: boolean }>();
+const props = defineProps<{
+  listing: SourceListingSummary;
+  variant: InertPillVariant;
+  onImage?: boolean;
+  processed?: boolean;
+}>();
 
 /** The glyph in front of an amount, by ISO code; a code without one shows itself. @internal */
 const CurrencyIcons: Readonly<Record<string, IconAdapter>> = {
@@ -43,8 +48,6 @@ const currencyIcon = computed(() => (price.value?.kind === 'amount' ? CurrencyIc
 const facts = computed(() => (props.processed ? factsOf(props.listing) : []));
 const places = computed(() => (props.processed ? placePillsOf(props.listing) : []));
 const mapQuery = computed(() => (props.processed ? placeOfListing(props.listing) : ''));
-/** `onImage` facts rest on a card's blurred panel, so they take its `frost` tint. */
-const tone = computed(() => (props.onImage ? 'frost' : 'outline'));
 const rowOffer = computed(() => !props.onImage && props.processed && listingOfferOf(props.listing.transaction));
 const rowCategory = computed(() => !props.onImage && !props.processed);
 </script>
@@ -57,50 +60,57 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
     v-bind="{ 'data-listing-preview': '' }"
   >
     <div v-if="price || rowOffer || rowCategory" class="flex min-w-0 flex-wrap items-center gap-1.5">
-      <CollectionPill
+      <InertPill
         v-if="price"
-        :tone="tone"
-        :size="props.onImage ? 'md' : 'sm'"
-        shrinkable
+        :variant="props.variant"
+        size="md"
+        is-shrinkable
         v-bind="{ title: price.title, 'data-listing-price': price.kind }"
       >
-        <span v-if="price.kind === 'amount'" class="flex min-w-0 items-center gap-1" v-bind="{ 'data-pill-row': '' }">
+        <template v-if="price.kind === 'amount'" #leading>
           <Icon
             v-if="currencyIcon"
             :icon="currencyIcon"
-            :size="props.onImage ? 14 : 12"
             :aria-label="currencyNameOf(price.currency)"
-            class="shrink-0"
             v-bind="{ 'data-currency': price.currency }"
           />
           <span v-else class="shrink-0" v-bind="{ 'data-currency': price.currency }">{{ price.currency }}</span>
-          <span class="min-w-0 truncate font-bold tabular-nums" :class="{ 'text-sm': props.onImage }">
-            {{ price.amount }}
-          </span>
+        </template>
+        <span v-if="price.kind === 'amount'" class="flex min-w-0 items-center gap-1" v-bind="{ 'data-pill-row': '' }">
+          <span class="min-w-0 truncate font-bold tabular-nums">{{ price.amount }}</span>
           <span v-if="price.per" class="min-w-0 shrink-[2] truncate">/ {{ price.per }}</span>
         </span>
-        <span v-else class="truncate">{{ price.title }}</span>
-      </CollectionPill>
-      <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transaction" :tone="tone" />
-      <CollectionPill v-if="rowCategory" :tone="tone" v-bind="{ 'data-listing-category': '' }">
-        <template #icon><House :size="12" class="shrink-0" aria-hidden="true" /></template>
+        <template v-else>{{ price.title }}</template>
+      </InertPill>
+      <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transaction" :variant="props.variant" />
+      <InertPill
+        v-if="rowCategory"
+        :variant="props.variant"
+        size="md"
+        class="shrink-0"
+        v-bind="{ 'data-listing-category': '' }"
+      >
+        <template #leading><Icon :icon="House" /></template>
         {{ ListingCategoryWord }}
-      </CollectionPill>
+      </InertPill>
     </div>
     <ul v-if="facts.length" class="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Property facts">
-      <li v-for="fact in facts" :key="fact" class="min-w-0">
-        <CollectionPill :tone="tone" shrinkable v-bind="{ title: fact }">
-          <span class="truncate">{{ fact }}</span>
-        </CollectionPill>
+      <li v-for="fact in facts" :key="fact" class="flex min-w-0">
+        <InertPill :variant="props.variant" size="md" is-shrinkable v-bind="{ title: fact }">{{ fact }}</InertPill>
       </li>
     </ul>
     <div v-if="places.length" class="flex min-w-0 items-center gap-1.5">
       <ul class="flex min-w-0 items-center gap-1.5" aria-label="Place">
-        <li v-for="(place, index) in places" :key="place.key" class="min-w-0">
-          <CollectionPill :tone="tone" shrinkable v-bind="{ title: place.title, 'data-listing-place': place.key }">
-            <template v-if="index === 0" #icon><MapPin :size="12" class="shrink-0" aria-hidden="true" /></template>
+        <li v-for="(place, index) in places" :key="place.key" class="flex min-w-0">
+          <InertPill
+            :variant="props.variant"
+            size="md"
+            is-shrinkable
+            v-bind="{ title: place.title, 'data-listing-place': place.key }"
+          >
+            <template v-if="index === 0" #leading><Icon :icon="MapPin" /></template>
             {{ place.text }}
-          </CollectionPill>
+          </InertPill>
         </li>
       </ul>
       <MapLinks v-if="mapQuery" :query="mapQuery" class="relative z-10 shrink-0" />

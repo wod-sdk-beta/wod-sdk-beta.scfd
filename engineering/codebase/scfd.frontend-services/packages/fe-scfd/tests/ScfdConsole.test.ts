@@ -1655,7 +1655,8 @@ describe('post page and cards', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
-    const cardPills = () => wrapper.findAll('ul[aria-label="Posts"] > li [data-tone]').map((pill) => pill.text());
+    const cardPills = () =>
+      wrapper.findAll('ul[aria-label="Posts"] > li :is([data-tone], .rounded-full.h-6)').map((pill) => pill.text());
     expect(cardPills()).not.toContain('event');
     expect(cardPills()).not.toContain('article');
     const events = wrapper.get('[data-filter-option="event"]');
@@ -1768,10 +1769,10 @@ describe('post page and cards', () => {
     });
     await flushPromises();
     for (const card of wrapper.findAll('ul[aria-label="Posts"] > li')) {
-      const pills = card.findAll('[data-tone]');
+      const pills = card.findAll('[data-tone], .rounded-full.h-6');
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect(pill.attributes('data-tone')).toBe('frost');
+        expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-tint-20', 'border-tint-40']));
         expect(pill.text()).toBe(pill.text().toLowerCase());
       }
       expect(card.text()).not.toContain('seen');

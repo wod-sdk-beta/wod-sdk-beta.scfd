@@ -3,10 +3,10 @@ import { computed } from 'vue';
 import { Calendar, MapPin } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { InertPill } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import type { GlyphName } from './PostGlyphs';
@@ -73,16 +73,23 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
   >
     <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" :listing="listing">
       <template v-if="listing" #listingStatus>
-        <li v-if="extraction && extraction.status !== 'done'">
+        <li v-if="extraction && extraction.status !== 'done'" class="flex">
           <Tooltip :content="extraction.error ?? extraction.status" :open-delay="150">
-            <CollectionPill tone="glass" v-bind="{ tabindex: 0 }">{{ extraction.status }}</CollectionPill>
+            <InertPill variant="glass" size="md" class="shrink-0" v-bind="{ tabindex: 0 }">
+              {{ extraction.status }}
+            </InertPill>
           </Tooltip>
         </li>
-        <li v-else-if="flags.length">
+        <li v-else-if="flags.length" class="flex">
           <Tooltip :content="flagNames" :open-delay="150">
-            <CollectionPill tone="glass" v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }">
+            <InertPill
+              variant="glass"
+              size="md"
+              class="shrink-0"
+              v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }"
+            >
               ? {{ flags.length }}
-            </CollectionPill>
+            </InertPill>
           </Tooltip>
         </li>
       </template>
@@ -101,17 +108,21 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
       >
         <span v-if="extraction.role">{{ extraction.role }}</span>
         <template v-if="extraction.status !== 'done'">
-          <CollectionPill tone="warning">{{ extraction.status.toLowerCase() }}</CollectionPill>
+          <InertPill variant="warning" size="md" is-outlined class="shrink-0">
+            {{ extraction.status.toLowerCase() }}
+          </InertPill>
           <span v-if="extraction.error" class="font-normal">{{ extraction.error }}</span>
         </template>
         <Tooltip v-if="flags.length" :open-delay="150" placement="top-end">
-          <CollectionPill
-            tone="warning"
-            class="relative z-10 ms-auto"
+          <InertPill
+            variant="warning"
+            size="md"
+            is-outlined
+            class="relative z-10 ms-auto shrink-0"
             v-bind="{ tabindex: 0, role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
           >
             ? {{ flags.length }} unsure
-          </CollectionPill>
+          </InertPill>
           <template #content>
             <span class="grid max-w-72 gap-1 text-xs leading-4">
               <span v-for="flag in flags" :key="flag.field" class="grid">
@@ -131,11 +142,7 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
         class="flex min-w-0 items-center gap-1.5"
         v-bind="{ 'data-line': line.key }"
       >
-        <component
-          :is="extraction.listing ? CollectionPill : 'span'"
-          class="inline-flex min-w-0 items-center gap-1.5"
-          v-bind="extraction.listing ? { tone: 'outline', shrinkable: true, title: line.text } : {}"
-        >
+        <span class="inline-flex min-w-0 items-center gap-1.5">
           <Icon
             v-if="line.key === 'terms' && formatIcon"
             :icon="formatIcon"
@@ -161,7 +168,7 @@ const LineGlyphs: Record<string, GlyphName | 'place'> = {
           >
             {{ line.text }}
           </span>
-        </component>
+        </span>
         <MapLinks v-if="line.key === 'place'" :query="line.text" class="shrink-0" />
       </p>
     </section>

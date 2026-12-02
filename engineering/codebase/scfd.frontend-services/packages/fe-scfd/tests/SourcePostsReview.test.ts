@@ -447,7 +447,7 @@ describe('post list review refinements', () => {
     expect(several.findAll('ul[aria-label="Posts"] [data-post-language]')).toHaveLength(2);
     await several.get('[data-filter-summary-filters]').trigger('click');
     await flushPromises();
-    const language = several.getComponent({ name: 'ChipSelect' });
+    const language = several.getComponent({ name: 'PillSelect' });
     expect(language.props('label')).toBe('Language');
     expect(language.props('options')).toHaveLength(2);
   });
@@ -607,7 +607,7 @@ describe('post list review refinements', () => {
     const row = wrapper.get('[role="rowgroup"] > [role="row"]');
     const category = row.get('[data-listing-preview] [data-listing-category]');
     expect(category.text()).toBe('real estate');
-    expect(category.attributes('data-tone')).toBe('outline');
+    expect(category.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'border-border']));
     expect(row.find('[data-listing-offer]').exists()).toBe(false);
     expect(row.find('[data-listing-place]').exists()).toBe(false);
     expect(row.text()).not.toMatch(/Chilonzor|Toshkent|for rent/);
@@ -634,16 +634,17 @@ describe('post list review refinements', () => {
     const category = cards[0]!.get('[data-media-card-top="start"] [data-listing-category]');
     expect(category.attributes('data-tone')).toBe('glass');
     expect(category.classes()).toEqual(
-      expect.arrayContaining(['border-white/20', 'bg-black/45', 'text-white', 'backdrop-blur-md']),
+      expect.arrayContaining(['border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md']),
     );
-    expect(category.classes()).not.toContain('bg-black/60');
+    expect(category.classes()).not.toContain('bg-black/45');
     for (const card of cards) {
       const panel = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
-      const pills = [...panel.querySelectorAll('[data-tone]')];
+      const pills = [...panel.querySelectorAll('[data-tone], .rounded-full.h-6')];
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect(pill.getAttribute('data-tone')).toBe('frost');
-        expect([...pill.classList]).toEqual(expect.arrayContaining(['border-white/15', 'bg-white/10', 'text-white']));
+        expect([...pill.classList]).toEqual(
+          expect.arrayContaining(['h-6', 'px-2.5', 'border-tint-40', 'bg-tint-20', 'text-white']),
+        );
         expect([...pill.classList].some((name) => name.startsWith('backdrop-blur'))).toBe(false);
       }
     }
@@ -659,8 +660,8 @@ describe('post list review refinements', () => {
     const row = card.get('[data-media-card-top="start"] [data-card-top-pills]');
     const category = row.findAll('[data-tone]').find((pill) => pill.text() === 'fashion')!;
     expect(category.attributes('data-tone')).toBe('glass');
-    expect(category.find('[data-badge-leading] svg').exists()).toBe(true);
-    expect(category.find('[data-badge-label] svg').exists()).toBe(false);
+    expect(category.find('[data-pill-leading] svg').exists()).toBe(true);
+    expect(category.find('[data-pill-label] svg').exists()).toBe(false);
     expect(card.get('[data-media-card-panel]').find('[data-card-top-pills]').exists()).toBe(false);
   });
 

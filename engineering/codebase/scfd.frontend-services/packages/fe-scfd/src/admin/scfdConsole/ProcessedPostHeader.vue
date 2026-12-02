@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { StringExtensions } from '@wow-two-beta/fe/foundation/formatters';
+import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import type { SourceListingSummary, SourceOverviewModel, SourceProcessedPostModel } from '../../contracts';
 import type { ConsolePlace } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
 import { listingOfferOf } from './ListingWords';
@@ -71,10 +72,12 @@ const entityLabel = computed(() =>
 );
 const removed = computed(() => props.post.state === 'gone');
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
-const cover = computed(() => !!props.to && !!image.value);
-const tone = computed(() => (cover.value ? 'glass' : 'outline'));
-/** The dates and `removed` rest on the cover's blurred panel, so they take its `frost` tint. */
-const panelTone = computed(() => (cover.value ? 'frost' : 'outline'));
+/**
+ * The card's badge row sits over the photo or the source tile in `glass`; the detail header's in `outline`. The card
+ * always draws its dark panel, so the panel's pills stay `frost` with or without a photo.
+ */
+const variant = computed<InertPillVariant>(() => (props.to ? 'glass' : 'outline'));
+const panelVariant = computed<InertPillVariant>(() => (props.to ? 'frost' : 'outline'));
 const offer = computed(() => listingOfferOf(props.listing?.transaction));
 </script>
 
@@ -82,40 +85,39 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
   <header
     class="relative isolate flex min-w-0 flex-col gap-3 p-4"
     :class="[
-      props.to ? [postCardAspectClass, 'shrink-0 justify-between'] : 'min-h-32',
-      cover
-        ? 'bg-muted text-white'
-        : !props.to && photos.length
-          ? 'bg-card'
-          : 'bg-gradient-to-br from-primary-soft to-muted',
+      props.to ? [postCardAspectClass, 'shrink-0 justify-between text-white'] : 'min-h-32',
+      (props.to ? image : photos.length)
+        ? props.to
+          ? 'bg-muted'
+          : 'bg-card'
+        : 'bg-gradient-to-br from-primary-soft to-muted',
     ]"
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
       :aria-label="props.to ? 'Processed post badges' : 'Entity type and processing method'"
     >
-      <li v-if="offer">
-        <ListingOfferPill :transaction="props.listing?.transaction" :tone="tone" />
+      <li v-if="offer" class="flex">
+        <ListingOfferPill :transaction="props.listing?.transaction" :variant="variant" />
       </li>
-      <li v-else class="min-w-0">
+      <li v-else class="flex min-w-0">
         <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
-          <CollectionPill :tone="tone" class="max-w-full" v-bind="{ tabindex: entityHelp ? 0 : undefined }">
-            <template #icon><PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" class="shrink-0" /></template>
-            {{ entityLabel.toLowerCase() }}
-          </CollectionPill>
+          <InertPill :variant="variant" size="md" is-shrinkable v-bind="{ tabindex: entityHelp ? 0 : undefined }">
+            <template #leading><PillIcon :name="kindGlyphOf(tags.entityType ?? 'other')" /></template>
+            {{ StringExtensions.toLowerLabel(entityLabel) }}
+          </InertPill>
         </Tooltip>
       </li>
-      <li v-if="props.to && postLanguage && !props.listing" class="shrink-0">
-        <PostLanguagePill :language="postLanguage" :tone="tone" compact />
+      <li v-if="props.to && postLanguage && !props.listing" class="flex shrink-0">
+        <PostLanguagePill :language="postLanguage" :variant="variant" compact />
       </li>
-      <li class="shrink-0">
+      <li class="flex shrink-0">
         <ProviderMark
           :provider="answer.provider"
           :model="answer.model"
           :rule="answer.rule"
           :lines="lines"
-          :on-image="cover"
-          pill
+          :variant="variant"
           placement="bottom-start"
         />
       </li>
@@ -140,7 +142,6 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
     </div>
     <div v-if="props.to" class="relative isolate grid min-w-0 gap-2">
       <div
-        v-if="cover"
         class="pointer-events-none absolute -inset-x-4 -top-8 -bottom-4 -z-10 bg-gradient-to-t from-black/80 via-black/45 to-transparent backdrop-blur-xl [-webkit-mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)] [mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]"
         aria-hidden="true"
       ></div>
@@ -155,7 +156,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       >
         <template v-if="!props.listing">{{ processedTitle }}</template>
       </ConsoleLink>
-      <ListingCardFacts v-if="props.listing" :listing="props.listing" on-image processed />
+      <ListingCardFacts v-if="props.listing" :listing="props.listing" :variant="panelVariant" on-image processed />
       <div
         class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
         v-bind="{ 'data-post-metadata': '' }"
@@ -164,12 +165,18 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
           :posted-at="props.post.postedAt"
           :collected-at="props.post.firstSeenAt"
           :listing="props.listing"
-          :tone="panelTone"
+          :variant="panelVariant"
         />
-        <CollectionPill v-if="removed" :tone="panelTone" v-bind="{ 'data-post-removed': '' }">
-          <template #icon><PillIcon name="deleted" /></template>
+        <InertPill
+          v-if="removed"
+          :variant="panelVariant"
+          size="md"
+          class="shrink-0"
+          v-bind="{ 'data-post-removed': '' }"
+        >
+          <template #leading><PillIcon name="deleted" /></template>
           removed
-        </CollectionPill>
+        </InertPill>
       </div>
     </div>
     <OpenOriginalButton

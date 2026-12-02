@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
 import { TextInput } from '@wow-two-beta/fe/presentation/forms';
 import type { SubscriptionModel } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
@@ -123,9 +123,9 @@ function create() {
                 {{ tenant.slug }} · since {{ dateOf(tenant.createdAtUtc) }}
               </p>
             </div>
-            <Badge>
+            <InertPill>
               {{ tenant.state }}
-            </Badge>
+            </InertPill>
           </li>
         </ul>
         <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
@@ -183,9 +183,9 @@ function create() {
                 {{ dateOf(subscription.createdAtUtc) }}
               </p>
             </div>
-            <Badge>
+            <InertPill>
               {{ subscription.state }}
-            </Badge>
+            </InertPill>
           </li>
         </ul>
         <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">

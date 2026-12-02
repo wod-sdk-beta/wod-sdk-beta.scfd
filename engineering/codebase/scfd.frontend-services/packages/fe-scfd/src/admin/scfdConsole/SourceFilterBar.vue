@@ -10,7 +10,7 @@ import {
   CollapsibleGroupTrigger,
 } from '@wow-two-beta/fe/presentation/display';
 import {
-  ChipSelect,
+  PillSelect,
   FilterSummary,
   FilterSummaryFiltersButton,
   SearchInput,
@@ -170,7 +170,7 @@ function clearAll() {
         />
       </div>
       <template v-if="typeItems.length">
-        <ChipSelect
+        <PillSelect
           v-if="compactTypes"
           is-multiple
           :label="facetLabels.type"
@@ -232,7 +232,7 @@ function clearAll() {
       <div class="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border border-border bg-muted/30 p-4">
         <div v-for="key in advancedKeys" :key="key" class="grid min-w-0 gap-1.5">
           <span class="text-xs font-medium text-muted-foreground">{{ facetLabels[key] }}</span>
-          <ChipSelect
+          <PillSelect
             v-if="key === 'language'"
             is-multiple
             :label="facetLabels.language"

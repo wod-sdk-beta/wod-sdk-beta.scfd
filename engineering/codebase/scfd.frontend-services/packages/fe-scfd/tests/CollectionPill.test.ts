@@ -7,19 +7,32 @@ import type { PillTone } from '../src/admin/scfdConsole/SourceWords';
 const classesOf = (tone: PillTone) => mount(CollectionPill, { props: { tone }, slots: { default: 'x' } }).classes();
 
 describe('collection pill overlay tones', () => {
-  it('draws `glass`, a pill on a card’s photo, in the 45% black wash, a step darker than the photo buttons, with its own blur', () => {
+  it('draws `glass` as the SDK’s glass pill at its 24px `md` size, with no SCFD tint, border or height', () => {
     const glass = classesOf('glass');
     expect(glass).toEqual(
-      expect.arrayContaining(['border-white/20', 'bg-black/45', 'text-white', 'backdrop-blur-md', 'min-h-7']),
+      expect.arrayContaining(['border', 'border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md', 'h-6']),
     );
-    expect(glass).not.toContain('bg-black/60');
+    for (const name of ['bg-black/45', 'border-white/20', 'min-h-7', 'h-auto', 'px-3'])
+      expect(glass).not.toContain(name);
   });
 
-  it('draws `frost`, a pill on a card’s blurred panel, almost clear with no blur of its own', () => {
+  it('draws `frost` as the SDK’s frost pill at its 24px `md` size, with no blur of its own', () => {
     const frost = classesOf('frost');
-    expect(frost).toEqual(expect.arrayContaining(['border-white/15', 'bg-white/10', 'text-white', 'min-h-7']));
+    expect(frost).toEqual(expect.arrayContaining(['border', 'border-tint-40', 'bg-tint-20', 'text-white', 'h-6']));
     expect(frost.some((name) => name.startsWith('backdrop-blur'))).toBe(false);
-    expect(frost.some((name) => name.startsWith('bg-black') || name === 'bg-muted')).toBe(false);
+    for (const name of ['bg-white/10', 'border-white/15', 'min-h-7', 'h-auto', 'bg-muted'])
+      expect(frost).not.toContain(name);
+  });
+
+  it('keeps `glassSuccess` in the SDK’s success colours at the same size', () => {
+    const glassSuccess = classesOf('glassSuccess');
+    expect(glassSuccess).toEqual(expect.arrayContaining(['bg-success-900/60', 'text-success-50', 'h-6']));
+    expect(glassSuccess).not.toContain('min-h-7');
+  });
+
+  it('lets a wrapping over-media pill grow past one line', () => {
+    const pill = mount(CollectionPill, { props: { tone: 'frost', wrap: true }, slots: { default: 'x' } });
+    expect(pill.classes()).toEqual(expect.arrayContaining(['h-auto', 'py-0.5', 'whitespace-normal', 'bg-tint-20']));
   });
 });
 
@@ -29,9 +42,9 @@ describe('collection pill icon', () => {
       props: { shrinkable: true },
       slots: { icon: '<svg data-icon></svg>', default: 'fashion' },
     });
-    expect(pill.find('[data-badge-leading] [data-icon]').exists()).toBe(true);
-    expect(pill.find('[data-badge-label] [data-icon]').exists()).toBe(false);
-    expect(pill.find('[data-badge-label]').text()).toBe('fashion');
+    expect(pill.find('[data-pill-leading] [data-icon]').exists()).toBe(true);
+    expect(pill.find('[data-pill-label] [data-icon]').exists()).toBe(false);
+    expect(pill.find('[data-pill-label]').text()).toBe('fashion');
   });
 
   it('keeps the icon inline before the text of a wrapping pill', () => {
@@ -39,7 +52,7 @@ describe('collection pill icon', () => {
       props: { wrap: true },
       slots: { icon: '<svg data-icon></svg>', default: 'x' },
     });
-    expect(pill.find('[data-badge-leading]').exists()).toBe(false);
+    expect(pill.find('[data-pill-leading]').exists()).toBe(false);
     expect(pill.find('[data-icon]').exists()).toBe(true);
   });
 });

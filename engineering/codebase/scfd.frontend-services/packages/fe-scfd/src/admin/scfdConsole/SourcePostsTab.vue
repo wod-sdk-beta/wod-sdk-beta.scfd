@@ -258,7 +258,7 @@ function sectionOf(post: SourcePostModel) {
                 >
                   {{ post.title ?? 'Untitled post' }}
                 </ConsoleLink>
-                <ListingCardFacts v-if="post.listing" :listing="post.listing" />
+                <ListingCardFacts v-if="post.listing" :listing="post.listing" variant="outline" />
                 <template v-else>
                   <span v-if="startOf(post)" class="block text-xs text-muted-foreground">{{ startOf(post) }}</span>
                   <MetaInlineItem
@@ -344,7 +344,7 @@ function sectionOf(post: SourcePostModel) {
                 </ConsoleLink>
               </CardLink>
               <CollectionPill v-if="post.duplicate" tone="frost" class="w-fit">duplicate</CollectionPill>
-              <ListingCardFacts v-if="post.listing" :listing="post.listing" on-image />
+              <ListingCardFacts v-if="post.listing" :listing="post.listing" variant="frost" on-image />
               <p v-else-if="post.venue || post.city" class="flex items-center gap-1.5 text-xs text-white/80">
                 <Icon :icon="MapPin" :size="12" />
                 {{ sourcePostPlace(post.venue, post.city) }}
@@ -354,7 +354,7 @@ function sectionOf(post: SourcePostModel) {
                 :collected-at="post.firstSeenAt"
                 :changed-at="post.lastChangedAt"
                 :listing="post.listing"
-                tone="frost"
+                variant="frost"
               />
               <template v-if="hasTopPills(post)" #topStart>
                 <CollectionPill v-if="post.listing" tone="glass" v-bind="{ 'data-listing-category': '' }">

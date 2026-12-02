@@ -2,14 +2,14 @@
 import { computed } from 'vue';
 import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { badgeVariants, BadgeVariant } from '@wow-two-beta/fe/presentation/display';
-import { imagePillTintClass } from './PostGalleryStyles';
+import { inertPillVariants, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import PillIcon from './PillIcon.vue';
 import { markLabel } from './ProcessedWords';
 
 /**
  * Shows the answering AI brand or the rule that tagged the post. Its tooltip shows the recorded passes and metrics.
- * `onImage` uses the glass style and `pill` matches the other cards' badges.
+ * Given a `variant`, it is a pill in a card's pill row: the SDK pill's tint at its `md` height, drawn square (24px), as
+ * the SDK pill has no icon-only shape. Without one it is the 32px mark of the pipeline and processing rows.
  */
 defineOptions({ name: 'ProviderMark' });
 const props = withDefaults(
@@ -18,39 +18,31 @@ const props = withDefaults(
     model?: string;
     rule?: string;
     lines: readonly string[];
-    onImage?: boolean;
-    pill?: boolean;
+    variant?: InertPillVariant;
     placement?: 'top-end' | 'bottom-start';
   }>(),
-  { provider: undefined, model: undefined, rule: undefined, onImage: false, pill: false, placement: 'top-end' },
+  { provider: undefined, model: undefined, rule: undefined, variant: undefined, placement: 'top-end' },
 );
 const label = computed(() => markLabel(props.provider, props.model, props.rule));
-const glassPill = badgeVariants({
-  variant: BadgeVariant.Glass,
-  isOutlined: true,
-  class: `inline-grid size-7 place-items-center px-0 ${imagePillTintClass}`,
-});
+const boxClass = computed(() =>
+  props.variant
+    ? inertPillVariants({ variant: props.variant, size: 'md', class: 'size-6 justify-center px-0' })
+    : 'inline-grid size-8 place-items-center rounded-full border border-border bg-card text-foreground backdrop-blur-md',
+);
 </script>
 
 <template>
   <Tooltip :open-delay="150" :placement="props.placement">
     <span
-      class="inline-grid shrink-0 place-items-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="[
-        props.pill ? 'size-7' : 'size-8 backdrop-blur-md',
-        props.onImage
-          ? props.pill
-            ? glassPill
-            : 'border-white/20 bg-black/35 text-white'
-          : 'border-border bg-card text-foreground',
-      ]"
+      class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      :class="boxClass"
       tabindex="0"
       role="img"
       :aria-label="label"
-      v-bind="props.pill ? { 'data-provider-pill': '' } : {}"
+      v-bind="props.variant ? { 'data-provider-pill': '' } : {}"
     >
-      <PillIcon v-if="props.rule" name="branch" :size="props.pill ? 14 : 18" />
-      <AiBrandMark v-else :provider="props.provider" :model="props.model" :size="props.pill ? 14 : 18" />
+      <PillIcon v-if="props.rule" name="branch" :size="props.variant ? 14 : 18" />
+      <AiBrandMark v-else :provider="props.provider" :model="props.model" :size="props.variant ? 14 : 18" />
     </span>
     <template #content>
       <span class="grid gap-0.5 font-mono text-xs whitespace-nowrap">

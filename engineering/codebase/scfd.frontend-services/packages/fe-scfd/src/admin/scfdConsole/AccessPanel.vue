@@ -16,7 +16,7 @@ export const PermissionWords: readonly { readonly scope: string; readonly words:
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
 import { useScfdConsole } from './ScfdConsole';
 
 /**
@@ -107,7 +107,7 @@ function workspaceName(item: (typeof containers.value)[number]) {
             <p class="truncate text-sm font-medium">{{ workspaceName(item) }}</p>
             <p class="mt-1 text-xs text-muted-foreground">{{ item.kind === 'pool' ? 'Shared pool' : 'Private' }}</p>
           </div>
-          <Badge v-if="item.id === containerId">open</Badge>
+          <InertPill v-if="item.id === containerId">open</InertPill>
         </li>
       </ul>
       <p v-else class="mt-4 text-sm text-muted-foreground">No workspaces yet.</p>

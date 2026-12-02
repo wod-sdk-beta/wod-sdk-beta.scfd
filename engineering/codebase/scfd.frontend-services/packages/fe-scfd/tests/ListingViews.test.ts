@@ -16,17 +16,18 @@ describe('apartment listing views', () => {
       transaction: 'rent',
       price: { amount: 400, currency: 'USD' },
     };
-    const card = mount(ListingCardFacts, { props: { listing, onImage: true } });
-    const pills = card.findAll('[data-tone="frost"]');
+    const card = mount(ListingCardFacts, { props: { variant: 'frost', listing, onImage: true } });
+    const pills = card.findAll('.bg-tint-20');
     expect(pills.map((pill) => pill.attributes('title'))).toEqual(['400 USD']);
-    expect(pills.every((pill) => pill.classes().includes('min-h-7'))).toBe(true);
+    for (const pill of pills)
+      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-tint-20', 'border-tint-40']));
     expect(card.text()).not.toMatch(/rooms|m²|Floor/);
     expect(card.find('[aria-label="Property facts"]').exists()).toBe(false);
     expect(card.find('[data-listing-place]').exists()).toBe(false);
     expect(card.find('[data-listing-offer]').exists()).toBe(false);
     // The grid card's category rests on its photo, not on the panel.
     expect(card.find('[data-listing-category]').exists()).toBe(false);
-    const processed = mount(ListingCardFacts, { props: { listing, onImage: true, processed: true } });
+    const processed = mount(ListingCardFacts, { props: { variant: 'frost', listing, onImage: true, processed: true } });
     expect(processed.findAll('[data-listing-place]').map((pill) => pill.attributes('title'))).toEqual([
       'Chilonzor tumani',
       'Toshkent shahri',
@@ -58,21 +59,27 @@ describe('apartment listing views', () => {
 
   it('links the place to both maps on a processed card only, and shows none without a place', () => {
     const listing = { rooms: 2, city: 'Tashkent', district: 'Chilonzor' };
-    expect(mount(ListingCardFacts, { props: { listing } }).find('[data-map-provider]').exists()).toBe(false);
-    const processed = mount(ListingCardFacts, { props: { listing, processed: true } });
+    expect(
+      mount(ListingCardFacts, { props: { variant: 'outline', listing } })
+        .find('[data-map-provider]')
+        .exists(),
+    ).toBe(false);
+    const processed = mount(ListingCardFacts, { props: { variant: 'outline', listing, processed: true } });
     const links = processed.findAll('a[data-map-provider]');
     expect(links).toHaveLength(2);
     for (const link of links) expect(link.attributes('href')).toContain(encodeURIComponent('Chilonzor · Tashkent'));
     expect(
-      mount(ListingCardFacts, { props: { listing: { rooms: 2 }, processed: true } })
+      mount(ListingCardFacts, { props: { variant: 'outline', listing: { rooms: 2 }, processed: true } })
         .find('[data-map-provider]')
         .exists(),
     ).toBe(false);
   });
 
-  it('puts the currency glyph left of the exact amount, and says Negotiable with no glyph for a price with no number', () => {
+  it('puts the currency glyph in the pill’s leading slot before the exact amount, and says Negotiable with no glyph for a price with no number', () => {
     const priceOf = (price: { amount?: number; currency?: string; raw?: string }, period?: string) =>
-      mount(ListingCardFacts, { props: { listing: { price, period } } }).get('[data-listing-price]');
+      mount(ListingCardFacts, { props: { variant: 'outline', listing: { price, period } } }).get(
+        '[data-listing-price]',
+      );
     for (const [currency, glyph] of [
       ['USD', 'dollar-sign'],
       ['UYE', 'dollar-sign'],
@@ -80,13 +87,13 @@ describe('apartment listing views', () => {
       ['RUB', 'russian-ruble'],
     ] as const) {
       const pill = priceOf({ amount: 12500, currency }, 'month');
-      const icon = pill.get('svg[data-currency]');
+      const icon = pill.get('[data-pill-leading] > svg[data-currency]');
       expect(icon.classes()).toContain(`lucide-${glyph}-icon`);
       expect(icon.attributes('role')).toBe('img');
       expect(icon.attributes('aria-label')).toBeTruthy();
-      const parts = [...icon.element.parentElement!.children];
-      expect(parts[0]).toBe(icon.element);
-      expect(parts.slice(1).map((part) => part.textContent)).toEqual(['12,500', '/ month']);
+      expect(pill.find('[data-pill-label] svg').exists()).toBe(false);
+      const parts = [...pill.get('[data-pill-row]').element.children];
+      expect(parts.map((part) => part.textContent)).toEqual(['12,500', '/ month']);
     }
     const som = priceOf({ amount: 3300000, currency: 'UZS' });
     expect(som.get('svg[data-currency="UZS"]').attributes('data-som-glyph')).toBe('');
@@ -95,14 +102,15 @@ describe('apartment listing views', () => {
     expect(som.attributes('title')).toBe('3,300,000 UZS');
     const priceRow = som.get('[data-pill-row]');
     expect(priceRow.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'min-w-0']));
-    expect(priceRow.element.children[0]).toBe(som.get('svg[data-currency]').element);
-    expect(priceRow.element.children[1]!.classList.contains('truncate')).toBe(true);
+    expect(som.find('[data-pill-leading] > svg[data-currency]').exists()).toBe(true);
+    expect(priceRow.find('[data-currency]').exists()).toBe(false);
+    expect(priceRow.element.children[0]!.classList.contains('truncate')).toBe(true);
     const negotiable = priceOf({ raw: 'Договорная' }, 'month');
     expect(negotiable.text()).toBe('Negotiable');
     expect(negotiable.attributes('data-listing-price')).toBe('negotiable');
     expect(negotiable.find('svg').exists()).toBe(false);
     expect(
-      mount(ListingCardFacts, { props: { listing: { rooms: 2 } } })
+      mount(ListingCardFacts, { props: { variant: 'outline', listing: { rooms: 2 } } })
         .find('[data-listing-price]')
         .exists(),
     ).toBe(false);
@@ -115,20 +123,20 @@ describe('apartment listing views', () => {
       transaction: 'sale',
       price: { amount: 400, currency: 'USD' },
     };
-    const row = mount(ListingCardFacts, { props: { listing } });
+    const row = mount(ListingCardFacts, { props: { variant: 'outline', listing } });
     expect(row.find('[data-listing-place]').exists()).toBe(false);
     expect(row.find('[data-listing-offer]').exists()).toBe(false);
     const category = row.get('[data-listing-category]');
     expect(category.text()).toBe('real estate');
-    expect(category.attributes('data-tone')).toBe('outline');
+    expect(category.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'border-border']));
     expect(category.get('svg').classes()).toContain('lucide-house-icon');
     expect(category.element.previousElementSibling).toBe(row.get('[data-listing-price]').element);
     expect(
-      mount(ListingCardFacts, { props: { listing: {} } })
+      mount(ListingCardFacts, { props: { variant: 'outline', listing: {} } })
         .get('[data-listing-category]')
         .text(),
     ).toBe('real estate');
-    const processed = mount(ListingCardFacts, { props: { listing, processed: true } });
+    const processed = mount(ListingCardFacts, { props: { variant: 'outline', listing, processed: true } });
     expect(processed.find('[data-listing-category]').exists()).toBe(false);
     expect(processed.get('[data-listing-offer]').text()).toBe('for sale');
     expect(processed.findAll('[data-listing-place]')).toHaveLength(2);
@@ -136,20 +144,35 @@ describe('apartment listing views', () => {
 
   it('shows the district and the city as two pills that truncate apart, each with its full name', () => {
     const card = mount(ListingCardFacts, {
-      props: { listing: { district: 'Мирзо-Улугбекский район', city: 'Ташкент' }, onImage: true, processed: true },
+      props: {
+        variant: 'frost',
+        listing: { district: 'Мирзо-Улугбекский район', city: 'Ташкент' },
+        onImage: true,
+        processed: true,
+      },
     });
     const [district, city] = card.findAll('[data-listing-place]');
     expect(district!.attributes('data-listing-place')).toBe('district');
     expect(district!.attributes('title')).toBe('Мирзо-Улугбекский район');
-    expect(district!.get('[data-badge-label]').text()).toBe('Мирзо-Улугбекский');
-    expect(district!.find('[data-badge-leading] svg').exists()).toBe(true);
-    expect(district!.find('[data-badge-label] svg').exists()).toBe(false);
+    expect(district!.get('[data-pill-label]').text()).toBe('Мирзо-Улугбекский');
+    expect(district!.find('[data-pill-leading] svg').exists()).toBe(true);
+    expect(district!.find('[data-pill-label] svg').exists()).toBe(false);
     expect(city!.attributes('title')).toBe('Ташкент');
-    expect(city!.get('[data-badge-label]').text()).toBe('Ташкент');
+    expect(city!.get('[data-pill-label]').text()).toBe('Ташкент');
     expect(city!.find('svg').exists()).toBe(false);
-    expect(district!.get('[data-badge-label]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
+    expect(district!.get('[data-pill-label]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
     for (const pill of [district!, city!]) expect(pill.element.parentElement!.classList.contains('min-w-0')).toBe(true);
-    const cityOnly = mount(ListingCardFacts, { props: { listing: { city: 'Ташкент' }, processed: true } });
+    // The pill is a flex item of its <li>, so the row is exactly the pill's height.
+    for (const pill of [district!, city!]) expect(pill.element.parentElement!.classList.contains('flex')).toBe(true);
+    const withFacts = mount(ListingCardFacts, {
+      props: { variant: 'frost', listing: { rooms: 2, city: 'Ташкент' }, processed: true },
+    });
+    const factItems = withFacts.findAll('[aria-label="Property facts"] > li');
+    expect(factItems.length).toBeGreaterThan(0);
+    for (const item of factItems) expect(item.classes()).toContain('flex');
+    const cityOnly = mount(ListingCardFacts, {
+      props: { variant: 'outline', listing: { city: 'Ташкент' }, processed: true },
+    });
     expect(cityOnly.findAll('[data-listing-place]').map((pill) => pill.attributes('data-listing-place'))).toEqual([
       'city',
     ]);

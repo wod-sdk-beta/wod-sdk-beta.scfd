@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -7,6 +8,9 @@ import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf } from './PostGlyphs';
 import type { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
 import { readMethodOf, type PillTone } from './SourceWords';
+
+/** A tone both pills draw: CollectionPill by name, PostLanguagePill as the SDK variant of the same name. */
+type SharedTone = PillTone & InertPillVariant;
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
@@ -29,7 +33,7 @@ const props = withDefaults(
     /** Labels to leave out because the list's filter already states them. */
     hidden?: ReadonlySet<PostLabel>;
     onImage?: boolean;
-    tone?: PillTone;
+    tone?: SharedTone;
     compact?: boolean;
     wrap?: boolean;
   }>(),
@@ -65,7 +69,7 @@ const language = computed(() => {
 });
 const removed = computed(() => props.removed && shows('removed'));
 const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
-const tone = computed<PillTone>(() => props.tone ?? (props.onImage ? 'frost' : 'outline'));
+const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? 'frost' : 'outline'));
 </script>
 
 <template>
@@ -82,7 +86,7 @@ const tone = computed<PillTone>(() => props.tone ?? (props.onImage ? 'frost' : '
       <template #icon><PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" /></template>
       {{ category.toLowerCase() }}
     </CollectionPill>
-    <PostLanguagePill v-if="language" :language="language" :tone="tone" :compact="props.compact" />
+    <PostLanguagePill v-if="language" :language="language" :variant="tone" :compact="props.compact" />
     <CollectionPill v-if="sourceLabel" :tone="tone" shrinkable>
       <template #icon><PillIcon :name="sourceGlyph" /></template>
       {{ sourceLabel.toLowerCase() }}

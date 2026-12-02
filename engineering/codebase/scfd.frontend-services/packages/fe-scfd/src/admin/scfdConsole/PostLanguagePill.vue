@@ -1,27 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { languageName } from './SourceSections';
-import type { PillTone } from './SourceWords';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 
+/** A post's language as the SDK pill at `md`, its full name in the tooltip; the caller picks the variant. */
 defineOptions({ name: 'PostLanguagePill' });
-const props = defineProps<{ language: string; tone: PillTone; compact?: boolean }>();
+const props = defineProps<{ language: string; variant: InertPillVariant; compact?: boolean }>();
 const name = computed(() => languageName(props.language));
 </script>
 
 <template>
   <Tooltip :content="name" :open-delay="200">
-    <CollectionPill
-      :tone="props.tone"
-      class="relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    <InertPill
+      :variant="props.variant"
+      size="md"
+      class="relative z-10 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       :class="CoarseHitArea.After"
       v-bind="{ tabindex: 0, 'aria-label': name, 'data-post-language': '' }"
     >
-      <template #icon><PillIcon name="language" /></template>
+      <template #leading><PillIcon name="language" /></template>
       {{ (props.compact ? props.language : name).toLowerCase() }}
-    </CollectionPill>
+    </InertPill>
   </Tooltip>
 </template>

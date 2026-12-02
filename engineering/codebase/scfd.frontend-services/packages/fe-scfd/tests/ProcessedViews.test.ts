@@ -696,9 +696,14 @@ describe('processed card', () => {
     expect(header.classes()).toContain('aspect-[4/5]');
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
     expect(header.get('img').attributes('alt')).toBe('');
-    const pills = header.get('ul[aria-label="Processed post badges"]').findAll('[data-tone="glass"]');
+    const badges = header.get('ul[aria-label="Processed post badges"]');
+    const kind = badges.get('li:first-child [data-pill-label]');
+    expect(kind.text()).toBe('event');
+    expect(badges.get('li:first-child [data-pill-leading]').element.parentElement!.classList).toContain('bg-shade-60');
+    const pills = badges.findAll('.rounded-full.h-6');
     expect(pills.map((pill) => pill.text())).toEqual(['event', 'ru']);
-    for (const pill of pills) expect(pill.classes()).toContain('bg-black/45');
+    for (const pill of pills)
+      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'bg-shade-60', 'border-tint-20']));
     expect(header.find('[data-tone="glassSuccess"]').exists()).toBe(false);
     expect(header.get('a[data-to]').text()).toBe(runway.tags.about);
     expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
@@ -758,18 +763,17 @@ describe('processed card', () => {
     expect(blur.classes()).toEqual(expect.arrayContaining(['from-black/80', 'via-black/45']));
     expect(wrapper.html()).not.toContain('h-3/5');
     const bare = card(essay);
-    expect(bare.find('[class*="backdrop-blur-xl"]').exists()).toBe(false);
+    expect(bare.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
     expect(bare.html()).not.toContain('h-3/5');
   });
 
-  it('falls back to a source-icon tile with quiet pills for a post without an image, or one whose image fails', async () => {
+  it('falls back to a source-icon tile for a post without an image, or one whose image fails', async () => {
     const wrapper = card(essay);
     const header = wrapper.get('header');
-    expect(header.classes()).toContain('aspect-[4/5]');
+    expect(header.classes()).toEqual(expect.arrayContaining(['aspect-[4/5]', 'bg-gradient-to-br', 'text-white']));
     expect(header.find('img').exists()).toBe(false);
     expect(header.find('[data-read-method="site"]').exists()).toBe(true);
-    expect(header.find('[data-tone="glass"]').exists()).toBe(false);
-    expect(header.get('[data-tone="outline"]').text()).toBe('other post');
+    expect(header.get('ul[aria-label="Processed post badges"] li:first-child').text()).toBe('other post');
     expect(header.get('[data-processed-link]').text()).toBe('Untitled processed post');
     expect(header.get('[data-processed-link]').text()).not.toBe(essay.title);
 
@@ -835,19 +839,20 @@ describe('processed card', () => {
     expect(mark.attributes('aria-label')).toBe('Claude Haiku 5.5');
     expect(mark.classes()).toEqual(
       expect.arrayContaining([
-        'size-7',
+        'size-6',
         'rounded-full',
-        'border-white/20',
-        'bg-black/45',
+        'border-tint-20',
+        'bg-shade-60',
         'text-white',
         'backdrop-blur-md',
       ]),
     );
+    expect(mark.classes()).not.toContain('size-7');
     expect(mark.get('[data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
     expect(wrapper.findAll('[role="img"][aria-label="Claude Haiku 5.5"]')).toHaveLength(1);
     expect(wrapper.get('header').find('.end-3').exists()).toBe(false);
     expect(card(essay).get('[data-provider-pill]').classes()).toEqual(
-      expect.arrayContaining(['border-border', 'bg-card']),
+      expect.arrayContaining(['size-6', 'border-tint-20', 'bg-shade-60']),
     );
     expect(row.findAll('li')).toHaveLength(3);
   });
@@ -874,7 +879,7 @@ describe('processed card', () => {
     expect(facts.text()).toContain('Floor 3 of 9');
     expect(listing.get('[data-post-age="available"] time').attributes('datetime')).toBe('2026-12-01');
     const failed = card(showroom).get('[aria-label="Event extraction"] p');
-    expect(failed.get('[data-tone="warning"]').text()).toBe('failed');
+    expect(failed.get('.bg-warning-soft').text()).toBe('failed');
     expect(failed.text()).toContain('no date found');
     expect(failed.text()).not.toMatch(/Event|done/);
     const bare = card({
@@ -888,21 +893,53 @@ describe('processed card', () => {
   it('tints a listing cover’s pills by where they sit: glass on the photo, frost on the blurred panel', () => {
     const header = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' }).get('header');
     const offer = header.get('ul[aria-label="Processed post badges"] [data-listing-offer]');
-    expect(offer.attributes('data-tone')).toBe('glass');
     expect(offer.classes()).toEqual(
-      expect.arrayContaining(['border-white/20', 'bg-black/45', 'text-white', 'backdrop-blur-md']),
+      expect.arrayContaining(['border-tint-20', 'bg-shade-60', 'text-white', 'backdrop-blur-md', 'h-6', 'px-2.5']),
     );
-    const facts = header.get('[data-listing-preview]').findAll('[data-tone]');
+    const facts = header.get('[data-listing-preview]').findAll('.rounded-full.h-6');
     expect(facts.map((pill) => pill.attributes('title'))).toContain('500 USD / month');
-    const metadata = header.get('[data-post-metadata]').findAll('[data-tone]');
+    const metadata = header.get('[data-post-metadata]').findAll('.rounded-full.h-6');
     expect(metadata.map((pill) => pill.attributes('data-post-age') ?? pill.text())).toEqual([
       'collected',
       'available',
       'removed',
     ]);
     for (const pill of [...facts, ...metadata]) {
-      expect(pill.attributes('data-tone')).toBe('frost');
-      expect(pill.classes()).toEqual(expect.arrayContaining(['border-white/15', 'bg-white/10', 'text-white']));
+      expect(pill.classes()).toEqual(
+        expect.arrayContaining(['border-tint-40', 'bg-tint-20', 'text-white', 'h-6', 'px-2.5']),
+      );
+    }
+  });
+
+  it('keeps the dark panel and frost date pills on a card whose image is missing or fails to load', async () => {
+    const failing = card(runway);
+    await failing.get('header img').trigger('error');
+    for (const wrapper of [card(essay), failing]) {
+      const header = wrapper.get('header');
+      expect(header.find('[data-post-image]').exists()).toBe(false);
+      expect(header.get('[class*="backdrop-blur-xl"]').classes()).toEqual(
+        expect.arrayContaining(['from-black/80', 'via-black/45']),
+      );
+      const ages = header.get('[data-post-metadata]').findAll('[data-post-age]');
+      expect(ages.length).toBeGreaterThan(0);
+      for (const pill of ages) {
+        expect(pill.classes()).toEqual(
+          expect.arrayContaining(['h-6', 'px-2.5', 'border-tint-40', 'bg-tint-20', 'text-white']),
+        );
+      }
+    }
+  });
+
+  it('draws every pill on a processed card at the SDK md size, with no height, padding or text size of its own', () => {
+    const listing = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' });
+    for (const wrapper of [card(runway), card(essay), card(mystery), card(showroom), listing]) {
+      const pills = wrapper.findAll('[data-pill-label], [data-provider-pill]').map((label) => label.element);
+      const boxes = wrapper.findAll('.rounded-full.h-6').map((pill) => pill.element);
+      expect(boxes.length).toBeGreaterThan(0);
+      for (const pill of new Set([...boxes, ...pills.map((label) => label.closest('.rounded-full')!)])) {
+        const classes = [pill, ...pill.querySelectorAll('*')].flatMap((element) => [...element.classList]);
+        expect(classes.filter((name) => /^min-h-|^px-3$|^text-sm$/.test(name))).toEqual([]);
+      }
     }
   });
 
@@ -996,7 +1033,7 @@ describe('processed card', () => {
 
   it('puts a tagging failure in the media pills and an extraction failure in the body', async () => {
     const failed = card(mystery);
-    const pill = failed.get('header [data-tone="outline"][tabindex="0"]');
+    const pill = failed.get('header li:first-child [tabindex="0"]');
     expect(pill.text()).toBe('tagging failed');
     await pill.trigger('focus');
     await vi.waitFor(() => {
@@ -1005,13 +1042,13 @@ describe('processed card', () => {
     expect(failed.element.children).toHaveLength(1);
     const wrapper = card(showroom);
     const panel = wrapper.get('[aria-label="Event extraction"]');
-    expect(panel.get('[data-tone="warning"]').text()).toBe('failed');
+    expect(panel.get('.bg-warning-soft').text()).toBe('failed');
     expect(panel.text()).toContain('no date found');
     expect(panel.find('[data-line]').exists()).toBe(false);
   });
 
   it('explains other posts and shows each unsure field with its reason and proposal', async () => {
-    const other = card(essay).get('header [data-tone="outline"][tabindex="0"]');
+    const other = card(essay).get('header li:first-child [tabindex="0"]');
     await other.trigger('focus');
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('The tagging pass found no event or listing in this post.');

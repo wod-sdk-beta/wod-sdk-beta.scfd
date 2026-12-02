@@ -119,7 +119,7 @@ const LinkClass =
           class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
           v-bind="{ 'data-post-metadata': '' }"
         >
-          <PostCardDates :posted-at="post.postedAt" :collected-at="post.firstSeenAt" tone="outline" />
+          <PostCardDates :posted-at="post.postedAt" :collected-at="post.firstSeenAt" variant="outline" />
           <span v-if="postLanguage" class="inline-flex items-center gap-1" v-bind="{ 'data-post-language': '' }">
             <PillIcon name="language" />
             Post language · {{ languageName(postLanguage) }}
@@ -202,7 +202,7 @@ const LinkClass =
                 <dt :class="TermClass">Other domains</dt>
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Other domains">
-                    <li v-for="domain in otherDomains" :key="domain.key">
+                    <li v-for="domain in otherDomains" :key="domain.key" class="flex">
                       <CollectionPill shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</CollectionPill>
                     </li>
                   </ul>
@@ -212,7 +212,7 @@ const LinkClass =
                 <dt :class="TermClass">Topics</dt>
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Topics">
-                    <li v-for="topic in tags.topics" :key="topic">
+                    <li v-for="topic in tags.topics" :key="topic" class="flex">
                       <CollectionPill tone="dashed" shrinkable>#{{ topic }}</CollectionPill>
                     </li>
                   </ul>

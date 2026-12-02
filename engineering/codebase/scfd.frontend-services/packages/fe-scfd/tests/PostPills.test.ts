@@ -20,7 +20,8 @@ function mountPills(props: InstanceType<typeof PostPills>['$props'] = {}, sectio
 }
 
 /** The text of every pill the row draws, left to right. */
-const pillsOf = (wrapper: ReturnType<typeof mountPills>) => wrapper.findAll('[data-tone]').map((pill) => pill.text());
+const pillsOf = (wrapper: ReturnType<typeof mountPills>) =>
+  wrapper.findAll('[data-tone], [data-post-language]').map((pill) => pill.text());
 
 describe('post pills', () => {
   it('draws the kind, section, language and source, in that order', () => {
