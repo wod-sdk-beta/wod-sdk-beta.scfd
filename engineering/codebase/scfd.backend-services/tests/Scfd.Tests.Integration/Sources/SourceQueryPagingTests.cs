@@ -192,7 +192,7 @@ public sealed class SourceQueryPagingTests
                 status,error,created_at)
             SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.container_id,p.revision,
                 1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,
-                @status,CASE WHEN @status='done' THEN NULL ELSE 'rate-limited' END,@at
+                @status,CASE WHEN @status='done' THEN NULL ELSE 'rateLimited' END,@at
             FROM scfd.posts p WHERE p.id=@post
             """, ("post", post), ("current", current), ("type", type ?? ""), ("domains", domains), ("status", status), ("at", at));
 

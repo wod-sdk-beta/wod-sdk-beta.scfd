@@ -151,12 +151,15 @@ internal static class PostTagsStore
         return claims;
     }
 
-    /// <summary>Removes a post's queued tagging: the post is gone, merged, empty or its source's mode refuses the row.</summary>
-    internal static async Task DropAsync(NpgsqlDataSource dataSource, Guid postId, CancellationToken ct)
+    /// <summary>Removes a claimed queue row that no longer applies: the post is gone, merged, empty or its source's mode
+    /// refuses the row. A row re-queued for newer content stays, its lease released so the newer content runs next.</summary>
+    internal static async Task DropAsync(NpgsqlDataSource dataSource, PostTagsClaim claim, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await PostSql.ExecuteAsync(connection, null, "DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ct,
-            ("post", postId), ("kind", PostTagsConstants.WorkKind));
+        await PostSql.ExecuteAsync(connection, null, """
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
+            """, ct, ("post", claim.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", claim.ContentHash));
     }
 
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>

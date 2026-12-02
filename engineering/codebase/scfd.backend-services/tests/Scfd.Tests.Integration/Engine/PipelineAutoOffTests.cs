@@ -59,7 +59,7 @@ public sealed class PipelineAutoOffTests
         pipeline.AutoOff!.AtUtc.Should().Be(host.Clock.GetUtcNow());
         pipeline.AutoOff.RunId.Should().Be(tenth.Id);
         pipeline.AutoOff.Failures.Should().Be(10);
-        pipeline.AutoOff.Reason.Should().Be("blocked");
+        pipeline.AutoOff.Reason.Should().Be(FetchOutcome.Blocked);
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(10, true, 10, pipeline.AutoOff));
         var warning = logs.Warnings.Should().ContainSingle().Which;
         warning.Should().Contain(registration.PipelineId.ToString()).And.Contain("blocked").And.NotContain("http");
@@ -244,7 +244,7 @@ public sealed class PipelineAutoOffTests
 
         state.Off.Should().NotBeNull();
         state.Off!.Failures.Should().Be(3);
-        state.Off.Reason.Should().Be("capability_unavailable");
+        state.Off.Reason.Should().Be(FetchOutcome.CapabilityUnavailable);
         logs.Warnings.Should().ContainSingle();
 
         var runCount = await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId));

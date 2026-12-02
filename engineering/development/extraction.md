@@ -157,7 +157,7 @@ readable. Register an updated event prompt through the command above to start as
   included, to this repair): a value outside its enum becomes the enum's `unsure` member,
   else its `unknown` one, else `null` for a nullable field (`relation.status`, `invalid`), plus a flag
   `{field: <json path>, reason: "value outside the list", proposed: <the value, 40 characters>}` -- a required enum with
-  none of these, a wrong JSON type and a missing field still reject the answer (`failed`, `answer-invalid`). In a list
+  none of these, a wrong JSON type and a missing field still reject the answer (`failed`, `answerInvalid`). In a list
   (`participation`, `fashion.segments`, `exhibitorProfile`, `relation.changes`, `apartmentAmenities`, `nearbyAmenities`,
   `acceptedTenants`, `excludedTenants`) an item outside the enum is dropped, with
   the flag at `field[index]`, and duplicates go. Case, `-`, `_` and spaces do not matter (`trade fair` reads as

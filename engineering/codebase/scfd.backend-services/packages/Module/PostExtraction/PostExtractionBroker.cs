@@ -206,22 +206,22 @@ internal sealed class PostExtractionBroker(
     private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
-            return CallResult.Unavailable("ai-unavailable");
+            return CallResult.Unavailable(AiFailureReason.AiUnavailable);
 
         var settings = options.Value;
 
         if (settings.Models.Length == 0)
-            return CallResult.Unavailable("no-model");
+            return CallResult.Unavailable(AiFailureReason.NoModel);
 
         // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
         var spend = await budget.ReadAsync(ct);
 
         if (spend.State == BudgetState.Hard)
-            return CallResult.Unavailable(ProcessingBudgetConstants.ExhaustedReason);
+            return CallResult.Unavailable(AiFailureReason.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(useCase, ct) is not Result<UseCaseModel>.Success { Value: var registered })
-            return CallResult.Unavailable("use-case-missing");
+            return CallResult.Unavailable(AiFailureReason.UseCaseMissing);
         if (!Compatible(registered))
-            return CallResult.Unavailable("use-case-incompatible");
+            return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
 
         var post = subject.Post;
         var response = await runner.RunAsync(new AiRunRequest
@@ -237,9 +237,13 @@ internal sealed class PostExtractionBroker(
         }, ct);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return CallResult.Unavailable("prompt-unavailable");
+            return CallResult.Unavailable(AiFailureReason.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
-            return new(LastError(run) is AiErrorKind.NotConfigured or AiErrorKind.Unauthorized ? "unavailable" : "failed", Reason(run), run, null);
+        {
+            var reason = AiFailureReasons.Of(run);
+            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? "unavailable" : "failed",
+                AiFailureReasons.Text(reason), run, null);
+        }
 
         var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
         ValidatedExtraction? answer = useCase == PostExtractionConstants.EventUseCase
@@ -247,7 +251,7 @@ internal sealed class PostExtractionBroker(
                 ? PostExtractionValidation.ValidateEvent(parsedEvent, corpus, tags) : null
             : PostExtractionDefinitions.Parse<ExtractListingAnswer>(run.Output) is { } parsedListing
                 ? PostExtractionValidation.ValidateListing(parsedListing, corpus, tags) : null;
-        return answer is null ? new("failed", "answer-invalid", run, null) : new("done", null, run, answer);
+        return answer is null ? new("failed", AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null) : new("done", null, run, answer);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
@@ -302,27 +306,8 @@ internal sealed class PostExtractionBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private static string Reason(AiRunModel run) => run.Outcome switch
-    {
-        AiOutcome.SchemaInvalid => "schema-invalid",
-        AiOutcome.Refused => "refused",
-        _ => LastError(run) switch
-        {
-            AiErrorKind.NotConfigured => "not-configured",
-            AiErrorKind.Unauthorized => "unauthorized",
-            AiErrorKind.RateLimited => "rate-limited",
-            AiErrorKind.Timeout => "timeout",
-            AiErrorKind.Network => "network",
-            AiErrorKind.Unavailable => "provider-unavailable",
-            AiErrorKind.BadRequest => "bad-request",
-            _ => "provider-failed",
-        },
-    };
-
-    private static AiErrorKind? LastError(AiRunModel run) => run.Attempts.Count > 0 ? run.Final.ErrorKind : null;
-
     private sealed record CallResult(string Status, string? Reason, AiRunModel? Run, ValidatedExtraction? Answer)
     {
-        internal static CallResult Unavailable(string reason) => new("unavailable", reason, null, null);
+        internal static CallResult Unavailable(AiFailureReason reason) => new("unavailable", AiFailureReasons.Text(reason), null, null);
     }
 }

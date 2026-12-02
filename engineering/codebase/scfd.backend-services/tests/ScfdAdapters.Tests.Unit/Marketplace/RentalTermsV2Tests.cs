@@ -381,7 +381,7 @@ public sealed class RentalTermsV2Tests
         result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         result.Output.Should().BeNull();
         result.Retryable.Should().BeTrue("the next window allows it");
-        result.StepResult.Message.Should().StartWith("budget-exhausted: The AI spend limit for this window is reached (")
+        result.StepResult.Message.Should().StartWith("budgetExhausted: The AI spend limit for this window is reached (")
             .And.Contain("raise Scfd:Processing:Budget:LimitUsd");
         trace.Operations.Should().Equal("resolve-model", "resolve-prompt", "call-model");
     }

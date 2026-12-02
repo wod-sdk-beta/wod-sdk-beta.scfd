@@ -2,6 +2,7 @@ using System.Globalization;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Ai.Evals;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -100,6 +101,32 @@ public sealed class PostTagsTests
     }
 
     [Fact]
+    public async Task Drop_ShouldKeepAQueueRowRequeuedForNewerContent_AndRemoveOneForTheClaimedContent()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("requeued", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
+        await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
+        var claim = (await PostTagsStore.ClaimAsync(dataSource, "owner", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None))
+            .Should().ContainSingle().Subject;
+        var newer = Enumerable.Repeat((byte)0xab, 32).ToArray();
+
+        // The post's content changes while the claim runs: the write re-queues the same row under the newer hash.
+        (await host.ScalarAsync<long>("""
+            WITH moved AS (UPDATE scfd.post_work SET content_hash=@hash WHERE post_id=@post AND kind='post-tags' RETURNING 1) SELECT count(*) FROM moved
+            """, ("hash", newer), ("post", saved.Post.Id))).Should().Be(1);
+
+        await PostTagsStore.DropAsync(dataSource, claim, CancellationToken.None);
+
+        (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1, "the newer content still waits for its answer");
+        (await host.ScalarAsync<bool>("SELECT lease_owner IS NULL AND lease_until IS NULL FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'",
+            ("post", saved.Post.Id))).Should().BeTrue("the claim's lease is released so the newer content runs next");
+
+        await PostTagsStore.DropAsync(dataSource, claim with { ContentHash = newer }, CancellationToken.None);
+
+        (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0, "a drop for the row's own content removes it");
+    }
+
+    [Fact]
     public async Task Process_ShouldStoreTheFailureAndWriteNoTags_WhenTheModelFails()
     {
         await using var host = await TagsHost.StartAsync();
@@ -113,11 +140,11 @@ public sealed class PostTagsTests
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
         (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (entity_type IS NULL) FROM scfd.post_tags WHERE post_id=@post",
-            ("post", post.Id))).Should().Be("failed|rate-limited|true");
+            ("post", post.Id))).Should().Be("failed|rateLimited|true");
         (await host.ScalarAsync<string>("""
             SELECT last_error || '|' || attempts || '|' || (not_before > @now) || '|' || (lease_owner IS NULL)
             FROM scfd.post_work WHERE post_id=@post
-            """, ("post", post.Id), ("now", host.Clock.GetUtcNow()))).Should().Be("rate-limited|1|true|true");
+            """, ("post", post.Id), ("now", host.Clock.GetUtcNow()))).Should().Be("rateLimited|1|true|true");
         (await host.Tags.ProcessDueAsync()).Should().Be(0, "the retry waits for its delay");
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
@@ -137,7 +164,7 @@ public sealed class PostTagsTests
 
         host.Caller.Requests.Should().BeEmpty();
         (await host.ScalarAsync<string>("SELECT status || '|' || error FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
-            .Should().Be("unavailable|use-case-missing");
+            .Should().Be("unavailable|useCaseMissing");
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1, "it retries once a prompt exists");
     }
 

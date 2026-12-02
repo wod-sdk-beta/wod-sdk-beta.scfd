@@ -59,7 +59,7 @@ takes only an `extract-event` answer's format, as its `eventKind`, and an estima
   is removed with a `contacts` flag; the listing author keeps its kind only; the listing's unit and building facts sit in
   `item` (an area above the total is dropped, a floor above the floors is flagged), and every closed list drops an
   unknown value with a flag.
-- Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schema-invalid, provider errors, an
+- Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schemaInvalid, provider errors, an
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
   provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
   never replaces a done answer.

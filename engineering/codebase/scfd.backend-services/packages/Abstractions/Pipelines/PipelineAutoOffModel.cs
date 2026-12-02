@@ -12,6 +12,6 @@ public sealed record PipelineAutoOffModel
     /// <summary>Gets the failed runs in a row it took.</summary>
     public required int Failures { get; init; }
 
-    /// <summary>Gets that run's fetch outcome (<c>blocked</c>, <c>challenge</c>, <c>rate_limited</c>, <c>network_error</c>, ...), else its status.</summary>
-    public required string Reason { get; init; }
+    /// <summary>Gets that run's fetch outcome; null when the run failed without one.</summary>
+    public FetchOutcome? Reason { get; init; }
 }

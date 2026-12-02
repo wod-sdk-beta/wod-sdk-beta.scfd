@@ -15,8 +15,8 @@ internal static class EngineSql
 
     /// <summary>Holds <see cref="RunAttention.Matches"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
     /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
-    internal const string RunNeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
-        + "coalesce(completion_reason,'') NOT IN ('page_limit','item_limit')))";
+    internal static readonly string RunNeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
+        + $"coalesce(completion_reason,'') NOT IN ('{SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)}','{SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)}')))";
 
     internal static NpgsqlCommand Command(
         NpgsqlConnection connection,

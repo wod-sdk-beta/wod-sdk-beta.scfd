@@ -101,7 +101,7 @@ internal sealed class ModuleRunBroker(
     /// <summary>Counts a source's runs that finished in <c>[@from, @to)</c> under the page's pipeline and attention filters:
     /// a ranged page's total. <c>ix_runs_pipeline_finished</c> answers it, its included status and reason deciding
     /// attention.</summary>
-    internal const string SourceRunRangeCountSql = $"""
+    internal static readonly string SourceRunRangeCountSql = $"""
         SELECT coalesce(sum(c.n), 0)::int
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -129,7 +129,7 @@ internal sealed class ModuleRunBroker(
         """;
 
     /// <summary>Holds the source's runs counted per pipeline over the whole history; a pipeline without runs counts zero.</summary>
-    internal const string SourceRunCountsSql = $"""
+    internal static readonly string SourceRunCountsSql = $"""
         SELECT p.id, c.total, c.attention
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (

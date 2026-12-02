@@ -171,7 +171,7 @@ public static class SourceSummaryRules
             found.Add(new SourceAttentionModel
             {
                 Kind = SourceAttentionKind.Refusal, Severity = SourceAttentionSeverity.Danger, At = refusal.At,
-                Reason = JsonNamingPolicy.CamelCase.ConvertName(refusal.Outcome.ToString()),
+                Reason = refusal.Outcome,
             });
         if (runsNeedingAttention > 0)
             found.Add(new SourceAttentionModel

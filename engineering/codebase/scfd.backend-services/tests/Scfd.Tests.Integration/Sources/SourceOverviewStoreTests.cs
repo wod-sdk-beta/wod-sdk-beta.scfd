@@ -67,7 +67,7 @@ public sealed class SourceOverviewStoreTests
             && value.Handle == Handle && value.GroupId == group.Id && value.State == SourceCollectionState.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
-            RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = "page_limit", NewPosts = 4, Found = 23,
+            RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = RunReason.PageLimit, NewPosts = 4, Found = 23,
         });
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(overview.LastPostFollowUpCapture, "a partial run still stored posts");
         overview.NewPostsDaily.Should().Equal(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1);
@@ -79,7 +79,7 @@ public sealed class SourceOverviewStoreTests
             CaptureEvery = TimeSpan.FromHours(6), CheckEvery = TimeSpan.FromDays(1), MaxPages = 5,
             LastRun = new SourceSectionRunModel
             {
-                RunId = capture, Kind = WorkKind.Capture, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = "page_limit", NewPosts = 4, Found = 23,
+                RunId = capture, Kind = WorkKind.Capture, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = RunReason.PageLimit, NewPosts = 4, Found = 23,
             },
             NextDueAt = due, Posts = 2, Subscribers = 1,
         });
@@ -89,13 +89,13 @@ public sealed class SourceOverviewStoreTests
             CaptureEvery = null, CheckEvery = TimeSpan.FromDays(1), MaxPages = null,
             LastRun = new SourceSectionRunModel
             {
-                RunId = check, Kind = WorkKind.Check, At = now.AddMinutes(-49), Status = RunStatus.Partial, Reason = "source_outcome", NewPosts = 0, Found = 0,
+                RunId = check, Kind = WorkKind.Check, At = now.AddMinutes(-49), Status = RunStatus.Partial, Reason = RunReason.SourceOutcome, NewPosts = 0, Found = 0,
             },
             NextDueAt = null, Posts = 0, Subscribers = 0,
         });
         overview.Health.Should().BeEquivalentTo(new SourceHealthModel
         {
-            HostKey = Handle, MinDelayMs = 5000, PausedUntil = now.AddMinutes(30), PauseReason = "captcha", ConsecutiveFailures = 3,
+            HostKey = Handle, MinDelayMs = 5000, PausedUntil = now.AddMinutes(30), PauseReason = FetchOutcome.Challenge, ConsecutiveFailures = 3,
             LastRefusal = new SourceRefusalModel { At = now.AddMinutes(-49), Outcome = FetchOutcome.Challenge, Message = "captcha wall" },
         });
 
@@ -129,7 +129,7 @@ public sealed class SourceOverviewStoreTests
         overview.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
-            RunId = completed, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Completed, Reason = "exhausted",
+            RunId = completed, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Completed, Reason = RunReason.Exhausted,
             NewPosts = 3, Found = 12,
         });
     }
@@ -156,7 +156,7 @@ public sealed class SourceOverviewStoreTests
         collected.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
             RunId = postFollowUpCapture, PipelineId = fashion.Id, Kind = WorkKind.PostFollowUpCapture, At = DayOne.AddHours(3).AddMinutes(1),
-            Status = RunStatus.Completed, Reason = "no_items", NewPosts = 0, Found = 0,
+            Status = RunStatus.Completed, Reason = RunReason.NoItems, NewPosts = 0, Found = 0,
         }, "a Post FollowUp Capture that found no new post still covered the pending posts");
         collected.LastPostFollowUpCapture.Should().BeEquivalentTo(collected.LastSuccessfulPostFollowUpCapture);
         collected.State.Should().Be(SourceCollectionState.Healthy);

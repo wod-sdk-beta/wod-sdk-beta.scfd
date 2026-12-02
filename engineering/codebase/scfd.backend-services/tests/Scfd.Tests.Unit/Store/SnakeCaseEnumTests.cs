@@ -40,4 +40,20 @@ public sealed class SnakeCaseEnumTests
 
         parse.Should().Throw<InvalidOperationException>();
     }
+
+    [Theory]
+    [InlineData("rate_limited", FetchOutcome.RateLimited)]
+    [InlineData("RateLimited", FetchOutcome.RateLimited)]
+    [InlineData("response_too_large", FetchOutcome.ResponseTooLarge)]
+    [InlineData("Challenge", FetchOutcome.Challenge)]
+    public void ReadStored_ShouldReadTheSnakeCaseText_AndTheMemberNameAnOlderWriterLeft(string stored, FetchOutcome expected) =>
+        SnakeCaseEnum<FetchOutcome>.ReadStored(stored).Should().Be(expected);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("failed")]
+    [InlineData("captcha")]
+    [InlineData("3")]
+    public void ReadStored_ShouldReadNoValue_WhenTheTextNamesNone(string? stored) =>
+        SnakeCaseEnum<FetchOutcome>.ReadStored(stored).Should().BeNull();
 }

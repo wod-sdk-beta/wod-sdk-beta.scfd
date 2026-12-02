@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -85,11 +86,11 @@ internal static class SourceOverviewRules
     internal static SourceHealthModel Health(string hostKey, HostState? host, SourceRefusalModel? refusal, DateTimeOffset now)
     {
         DateTimeOffset? pausedUntil = null;
-        string? reason = null;
+        FetchOutcome? reason = null;
         if (host?.PausedUntil is { } hostUntil && hostUntil > now)
-            (pausedUntil, reason) = (hostUntil, host.PauseReason ?? host.LaneReason);
+            (pausedUntil, reason) = (hostUntil, HostOutcome(host) ?? LaneOutcome(host));
         if (host?.LanePausedUntil is { } laneUntil && laneUntil > now && (pausedUntil is null || laneUntil > pausedUntil))
-            (pausedUntil, reason) = (laneUntil, host.LaneReason ?? host.PauseReason);
+            (pausedUntil, reason) = (laneUntil, LaneOutcome(host) ?? HostOutcome(host));
 
         return new SourceHealthModel
         {
@@ -101,6 +102,13 @@ internal static class SourceOverviewRules
             LastRefusal = refusal,
         };
     }
+
+    /// <summary>Reads the fetch outcome a host stored as its pause reason, in the snake_case form or in the member name an older
+    /// writer left; null when none is stored or the text names no outcome.</summary>
+    private static FetchOutcome? HostOutcome(HostState host) => SnakeCaseEnum<FetchOutcome>.ReadStored(host.PauseReason);
+
+    /// <summary>Reads a lane's pause as the outcome that caused it: a lane backs off only for a challenge it recorded.</summary>
+    private static FetchOutcome? LaneOutcome(HostState host) => host.LaneReason is null ? null : FetchOutcome.Challenge;
 
     /// <summary>Represents a host's stored pace, pause and failures, with the worst of its lanes.</summary>
     /// <param name="MinDelayMs">The least gap between requests.</param>

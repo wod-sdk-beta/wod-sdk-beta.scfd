@@ -24,5 +24,5 @@ public sealed record SourceAttentionModel
     public int? Count { get; init; }
 
     /// <summary>Gets why: the host's pause reason, or the refusal's fetch outcome.</summary>
-    public string? Reason { get; init; }
+    public FetchOutcome? Reason { get; init; }
 }

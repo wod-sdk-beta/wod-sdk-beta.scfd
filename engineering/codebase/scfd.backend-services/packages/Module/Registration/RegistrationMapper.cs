@@ -102,7 +102,7 @@ internal static class RegistrationMapper
         Steps = StoreJson.Read<IReadOnlyDictionary<string, StepOverride>>(row.StepOverrides, new Dictionary<string, StepOverride>()),
         Schedules = [.. schedules.OrderBy(schedule => schedule.Kind).Select(ToModel)],
         AutoOff = row.AutoOffAt is { } at && row.AutoOffRunId is { } runId
-            ? new PipelineAutoOffModel { AtUtc = at, RunId = runId, Failures = row.AutoOffFailures ?? 0, Reason = row.AutoOffReason ?? "failed" }
+            ? new PipelineAutoOffModel { AtUtc = at, RunId = runId, Failures = row.AutoOffFailures ?? 0, Reason = row.AutoOffReason is { } stored ? SnakeCaseEnum<FetchOutcome>.ReadStored(stored) : null }
             : null,
         CreatedAtUtc = row.CreatedAt,
     };

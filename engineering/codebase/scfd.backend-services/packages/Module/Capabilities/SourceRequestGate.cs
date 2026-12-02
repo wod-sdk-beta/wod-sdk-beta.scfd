@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -22,7 +23,8 @@ internal static class SourceRequestGate
 
             if (until > now)
             {
-                var outcome = Enum.TryParse<FetchOutcome>(state.PauseReason, out var previous)
+                // The stored text is snake_case; a host row an older fetch handler wrote holds the member name.
+                var outcome = SnakeCaseEnum<FetchOutcome>.ReadStored(state.PauseReason) is { } previous
                     && previous is not (FetchOutcome.Ok or FetchOutcome.Gone) ? previous : FetchOutcome.RateLimited;
                 return new RequestLease(lease, clock, TimeSpan.Zero, outcome, until - now);
             }
@@ -78,7 +80,7 @@ internal static class SourceRequestGate
                 var until = now + delay;
                 if (lease.State.RetryAfterUntil is null || lease.State.RetryAfterUntil < until)
                     lease.State.RetryAfterUntil = until;
-                lease.State.PauseReason = nameof(FetchOutcome.RateLimited);
+                lease.State.PauseReason = SnakeCaseEnum<FetchOutcome>.ToText(FetchOutcome.RateLimited);
             }
             lease.State.NextAllowedAt = now + gap;
             await lease.SaveAsync(cancellationToken);

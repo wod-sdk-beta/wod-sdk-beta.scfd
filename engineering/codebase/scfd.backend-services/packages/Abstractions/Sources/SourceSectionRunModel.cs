@@ -21,8 +21,8 @@ public sealed record SourceSectionRunModel
     /// <summary>Gets where the run stands.</summary>
     public required RunStatus Status { get; init; }
 
-    /// <summary>Gets why the run stopped, as the store names a <see cref="RunReason"/> (<c>page_limit</c>).</summary>
-    public string? Reason { get; init; }
+    /// <summary>Gets why the run stopped.</summary>
+    public RunReason? Reason { get; init; }
 
     /// <summary>Gets the captures the run changed or created.</summary>
     public required int NewPosts { get; init; }

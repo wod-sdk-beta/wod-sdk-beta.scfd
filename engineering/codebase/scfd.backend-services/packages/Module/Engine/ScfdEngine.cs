@@ -537,11 +537,12 @@ public sealed class ScfdEngine(
             $"""
             UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
                 WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
-              completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN 'exhausted' ELSE 'detail_failures' END),
+              completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
               started_at=coalesce(started_at,@now),finished_at=@now
             WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
             RETURNING {PipelineAutoOff.Verdict}
-            """, ("run", runId), ("now", now));
+            """, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReason>.ToText(RunReason.Exhausted)),
+            ("detailFailures", SnakeCaseEnum<RunReason>.ToText(RunReason.DetailFailures)));
 
         return await finish.ExecuteScalarAsync(ct) as string;
     }
@@ -653,8 +654,8 @@ public sealed class ScfdEngine(
             discovered = found;
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
-                    ct, ("id", claim.Item.RunId));
+                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,@reason),enumeration_complete=false WHERE id=@id",
+                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
         else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.PostFollowUpCapture)
         {
@@ -671,8 +672,8 @@ public sealed class ScfdEngine(
                 if (existing >= max)
                 {
                     await EngineSql.ExecuteAsync(connection, transaction,
-                        "UPDATE scfd.runs SET completion_reason='item_limit',enumeration_complete=false WHERE id=@id", ct,
-                        ("id", claim.Item.RunId));
+                        "UPDATE scfd.runs SET completion_reason=@reason,enumeration_complete=false WHERE id=@id", ct,
+                        ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)));
                     break;
                 }
 
@@ -687,8 +688,8 @@ public sealed class ScfdEngine(
             }
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,'page_limit'),enumeration_complete=false WHERE id=@id",
-                    ct, ("id", claim.Item.RunId));
+                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,@reason),enumeration_complete=false WHERE id=@id",
+                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
 
         bool ok = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone;
@@ -797,10 +798,11 @@ public sealed class ScfdEngine(
                 $"""
                 UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
                     WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
-                  completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN 'exhausted' ELSE 'detail_failures' END),finished_at=@now
+                  completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),finished_at=@now
                 WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
                 RETURNING {PipelineAutoOff.Verdict}
-                """, ("run", claim.Item.RunId), ("now", now));
+                """, ("run", claim.Item.RunId), ("now", now), ("exhausted", SnakeCaseEnum<RunReason>.ToText(RunReason.Exhausted)),
+                ("detailFailures", SnakeCaseEnum<RunReason>.ToText(RunReason.DetailFailures)));
             verdict = await finish.ExecuteScalarAsync(ct) as string;
         }
         await transaction.CommitAsync(ct);

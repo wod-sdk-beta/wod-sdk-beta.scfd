@@ -155,7 +155,17 @@ public sealed class SourceOverviewRulesTests
         var health = SourceOverviewRules.Health("www.afisha.uz", host, null, Now);
 
         health.Should().Match<SourceHealthModel>(value => value.HostKey == "www.afisha.uz" && value.MinDelayMs == 5000
-            && value.PausedUntil == Now.AddMinutes(30) && value.PauseReason == "CaptchaRecaptcha" && value.ConsecutiveFailures == 4);
+            && value.PausedUntil == Now.AddMinutes(30) && value.PauseReason == FetchOutcome.Challenge && value.ConsecutiveFailures == 4);
+    }
+
+    [Theory]
+    [InlineData("rate_limited")]
+    [InlineData("RateLimited")]
+    public void Health_ShouldReadTheHostsPauseOutcome_InTheStoredOrTheOlderForm(string stored)
+    {
+        var host = new SourceOverviewRules.HostState(5000, Now.AddMinutes(5), stored, 1, null, null, 0);
+
+        SourceOverviewRules.Health("www.afisha.uz", host, null, Now).PauseReason.Should().Be(FetchOutcome.RateLimited);
     }
 
     [Fact]

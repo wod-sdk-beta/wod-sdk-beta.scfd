@@ -127,13 +127,13 @@ internal sealed class PostTagsBroker(
                 // any mode but off.
                 if (subject is null || !subject.Current || !subject.Allows(claim.Explicit) || !PostTagsContent.HasContent(subject.Post.Base))
                 {
-                    await PostTagsStore.DropAsync(dataSource, claim.PostId, cancellationToken);
+                    await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
                 // A post whose source sections imply its tags gets them in code, not from a model, unless an operator named it.
                 if (!claim.Explicit && await posts.ApplyImpliedTagsAsync(claim.ContainerId, claim.PostId, cancellationToken))
                 {
-                    await PostTagsStore.DropAsync(dataSource, claim.PostId, cancellationToken);
+                    await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
 
@@ -179,22 +179,22 @@ internal sealed class PostTagsBroker(
     private async Task<CallResult> CallAsync(PostTagsSubject subject, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
-            return CallResult.Unavailable("ai-unavailable");
+            return CallResult.Unavailable(AiFailureReason.AiUnavailable);
 
         var settings = options.Value;
 
         if (settings.Models.Length == 0)
-            return CallResult.Unavailable("no-model");
+            return CallResult.Unavailable(AiFailureReason.NoModel);
 
         // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
         var spend = await budget.ReadAsync(ct);
 
         if (spend.State == BudgetState.Hard)
-            return CallResult.Unavailable(ProcessingBudgetConstants.ExhaustedReason);
+            return CallResult.Unavailable(AiFailureReason.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase, ct) is not Result<UseCaseModel>.Success { Value: var useCase })
-            return CallResult.Unavailable("use-case-missing");
+            return CallResult.Unavailable(AiFailureReason.UseCaseMissing);
         if (!Compatible(useCase))
-            return CallResult.Unavailable("use-case-incompatible");
+            return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
 
         taxonomy ??= await PostTagsStore.ReadTaxonomyAsync(dataSource, ct);
         var post = subject.Post;
@@ -211,13 +211,17 @@ internal sealed class PostTagsBroker(
         }, ct);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return CallResult.Unavailable("prompt-unavailable");
+            return CallResult.Unavailable(AiFailureReason.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
-            return new(LastError(run) is AiErrorKind.NotConfigured or AiErrorKind.Unauthorized ? "unavailable" : "failed", Reason(run), run, null);
+        {
+            var reason = AiFailureReasons.Of(run);
+            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? "unavailable" : "failed",
+                AiFailureReasons.Text(reason), run, null);
+        }
 
         return PostTagsDefinition.Parse(run.Output) is { } answer
             ? new("done", null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
-            : new("failed", "answer-invalid", run, null);
+            : new("failed", AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
@@ -239,27 +243,8 @@ internal sealed class PostTagsBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private static string Reason(AiRunModel run) => run.Outcome switch
-    {
-        AiOutcome.SchemaInvalid => "schema-invalid",
-        AiOutcome.Refused => "refused",
-        _ => LastError(run) switch
-        {
-            AiErrorKind.NotConfigured => "not-configured",
-            AiErrorKind.Unauthorized => "unauthorized",
-            AiErrorKind.RateLimited => "rate-limited",
-            AiErrorKind.Timeout => "timeout",
-            AiErrorKind.Network => "network",
-            AiErrorKind.Unavailable => "provider-unavailable",
-            AiErrorKind.BadRequest => "bad-request",
-            _ => "provider-failed",
-        },
-    };
-
-    private static AiErrorKind? LastError(AiRunModel run) => run.Attempts.Count > 0 ? run.Final.ErrorKind : null;
-
     private sealed record CallResult(string Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags)
     {
-        internal static CallResult Unavailable(string reason) => new("unavailable", reason, null, null);
+        internal static CallResult Unavailable(AiFailureReason reason) => new("unavailable", AiFailureReasons.Text(reason), null, null);
     }
 }

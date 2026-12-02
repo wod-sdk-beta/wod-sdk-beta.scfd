@@ -421,7 +421,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     private static RunRow ReadRun(NpgsqlDataReader reader, int offset) => new(
         reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkKind>.Parse(reader.GetString(offset + 2)),
         SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)), reader.GetFieldValue<DateTimeOffset>(offset + 4),
-        reader.IsDBNull(offset + 5) ? null : reader.GetString(offset + 5), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
+        reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
         SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
@@ -573,6 +573,6 @@ internal sealed partial class ModuleSourceOverviewBroker(
         return counts;
     }
 
-    private sealed record RunRow(Guid Id, Guid PipelineId, WorkKind Kind, RunStatus Status, DateTimeOffset At, string? Reason, int Captured, int Discovered,
+    private sealed record RunRow(Guid Id, Guid PipelineId, WorkKind Kind, RunStatus Status, DateTimeOffset At, RunReason? Reason, int Captured, int Discovered,
         RunTrigger Trigger);
 }

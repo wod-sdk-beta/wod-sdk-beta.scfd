@@ -101,7 +101,7 @@ public sealed class SpendGuardTests
 
         host.Caller.Requests.Should().ContainSingle();
         (await host.ScalarAsync<string>("SELECT string_agg(status || ':' || coalesce(error, ''), ',' ORDER BY status) FROM scfd.post_tags"))
-            .Should().Be("done:,unavailable:budget-exhausted");
+            .Should().Be("done:,unavailable:budgetExhausted");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='post-tags'")).Should().Be(1,
             "the unavailable row retries once the window allows it");
     }

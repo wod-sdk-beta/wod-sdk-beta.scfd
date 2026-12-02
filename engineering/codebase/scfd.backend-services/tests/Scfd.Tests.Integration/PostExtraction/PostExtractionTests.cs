@@ -310,7 +310,7 @@ public sealed class PostExtractionTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         (await host.ScalarAsync<string>("SELECT status || '|' || error || '|' || (answer IS NULL) FROM scfd.post_extractions WHERE post_id=@post",
-            ("post", saved.Post.Id))).Should().Be("failed|rate-limited|true");
+            ("post", saved.Post.Id))).Should().Be("failed|rateLimited|true");
         (await Extraction(host).ProcessDueAsync()).Should().Be(0, "the retry waits for its delay");
         host.Clock.Advance(TimeSpan.FromMinutes(16));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));

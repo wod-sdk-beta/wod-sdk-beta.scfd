@@ -19,7 +19,7 @@ public sealed class ScheduleProvisioningTests
     {
         var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false), Row(WorkKind.Check, enabled: false)) with
         {
-            AutoOff = new() { AtUtc = DateTimeOffset.UtcNow, RunId = Guid.NewGuid(), Failures = 10, Reason = "blocked" },
+            AutoOff = new() { AtUtc = DateTimeOffset.UtcNow, RunId = Guid.NewGuid(), Failures = 10, Reason = FetchOutcome.Blocked },
         };
 
         ScheduleProvisioning.EnabledCadence(pipeline, Defaults).Should().BeNull("the setup leaves a turned-off pipeline as it is");

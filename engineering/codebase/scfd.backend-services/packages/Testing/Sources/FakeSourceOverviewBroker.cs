@@ -316,7 +316,7 @@ public sealed class FakeSourceOverviewBroker(
         }
 
         if (hostPaused && pausedUntil > now)
-            health = health with { PausedUntil = pausedUntil, PauseReason = "Challenge" };
+            health = health with { PausedUntil = pausedUntil, PauseReason = FetchOutcome.Challenge };
 
         return health with { ConsecutiveFailures = failed };
     }
@@ -515,7 +515,7 @@ public sealed class FakeSourceOverviewBroker(
             LastRun = last is null ? null : new SourceSectionRunModel
             {
                 RunId = last.Id, Kind = last.Kind, Trigger = last.Trigger, At = last.FinishedAtUtc ?? last.QueuedAtUtc, Status = last.Status,
-                Reason = Reason(last.CompletionReason), NewPosts = last.Captured, Found = last.Discovered,
+                Reason = last.CompletionReason, NewPosts = last.Captured, Found = last.Discovered,
             },
             NextDueAt = next?.NextDueAtUtc,
             Posts = firstPipelines.Count(pair => pair.Key.Source == source.Id && pair.Value == pipeline.Id),
@@ -543,11 +543,6 @@ public sealed class FakeSourceOverviewBroker(
     {
         RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger,
         At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,
-        Reason = Reason(run.CompletionReason), NewPosts = run.Captured, Found = run.Discovered,
+        Reason = run.CompletionReason, NewPosts = run.Captured, Found = run.Discovered,
     };
-
-    /// <summary>Names a run reason as the store does: snake_case.</summary>
-    private static string? Reason(RunReason? reason) => reason is { } value
-        ? string.Concat(value.ToString().Select((letter, index) => index > 0 && char.IsUpper(letter) ? "_" + char.ToLowerInvariant(letter) : char.ToLowerInvariant(letter).ToString()))
-        : null;
 }

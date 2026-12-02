@@ -148,7 +148,7 @@ public abstract class SourceOverviewBrokerConformance
 
         cancelled.State.Should().Be(SourceCollectionState.Healthy);
         cancelled.LastPostFollowUpCapture!.Status.Should().Be(RunStatus.Cancelled);
-        cancelled.LastPostFollowUpCapture.Reason.Should().Be("cancelled");
+        cancelled.LastPostFollowUpCapture.Reason.Should().Be(RunReason.Cancelled);
         cancelled.LastSuccessfulPostFollowUpCapture.Should().BeNull();
 
         Value(await Runs.SetPausedAsync(pipeline.Id, true));
@@ -568,7 +568,7 @@ public abstract class SourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(context.Container, other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rate-limited", EntityType = null, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rateLimited", EntityType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var overviews = Value(await Overview.ListOverviewAsync(context.Container));
@@ -948,7 +948,7 @@ public abstract class SourceOverviewBrokerConformance
         var refused = Value(await Overview.GetSummaryAsync(context.Source.Id));
 
         var refusal = refused.Attention.Should().ContainSingle(item => item.Kind == SourceAttentionKind.Refusal).Subject;
-        refusal.Should().Match<SourceAttentionModel>(item => item.Severity == SourceAttentionSeverity.Danger && item.Reason == "challenge"
+        refusal.Should().Match<SourceAttentionModel>(item => item.Severity == SourceAttentionSeverity.Danger && item.Reason == FetchOutcome.Challenge
             && item.PipelineId == null && item.StageKind == null);
         refusal.At.Should().BeCloseTo(refusedAt, TimeSpan.FromMilliseconds(1));
 

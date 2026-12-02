@@ -30,7 +30,7 @@ public sealed class SourceRequestGateTests
         store.Lease.State.MinimumDelayMilliseconds = 5000;
         store.Lease.State.ConsecutiveFailures = 3;
         store.Lease.State.PausedUntil = Now.AddSeconds(-1);
-        store.Lease.State.PauseReason = nameof(FetchOutcome.LoginRequired);
+        store.Lease.State.PauseReason = "login_required";
 
         await using var reservation = await SourceRequestGate.AcquireAsync(store, "www.instagram.com", new FixedClock(), default);
 
@@ -74,7 +74,7 @@ public sealed class SourceRequestGateTests
         var store = new Store();
         store.Lease.State.PausedUntil = Now.AddMinutes(1);
         store.Lease.State.RetryAfterUntil = Now.AddMinutes(2);
-        store.Lease.State.PauseReason = nameof(FetchOutcome.RateLimited);
+        store.Lease.State.PauseReason = "rate_limited";
 
         await using var reservation = await SourceRequestGate.AcquireAsync(store, "shared.example", new FixedClock(), default);
 

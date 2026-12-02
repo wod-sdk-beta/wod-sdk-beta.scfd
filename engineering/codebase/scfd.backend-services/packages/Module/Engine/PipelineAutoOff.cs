@@ -4,8 +4,10 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -28,12 +30,12 @@ public sealed class PipelineAutoOff(
 
     /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: <c>failed</c> when it saved nothing and was
     /// refused, errored or failed at queue time, <c>reset</c> when it saved anything or completed, <c>skip</c> when it says nothing.</summary>
-    internal const string Verdict =
-        """
+    internal static readonly string Verdict =
+        $"""
         CASE
           WHEN r.kind NOT IN ('capture','check','refresh','post_preview_capture','post_follow_up_capture')
             OR r.status NOT IN ('completed','partial','failed')
-            OR (r.status = 'completed' AND r.completion_reason = 'no_items') THEN 'skip'
+            OR (r.status = 'completed' AND r.completion_reason = '{SnakeCaseEnum<RunReason>.ToText(RunReason.NoItems)}') THEN 'skip'
           WHEN r.status = 'completed'
             OR r.captured + r.unchanged + CASE WHEN r.kind = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
           WHEN r.status = 'failed' OR r.failed > 0 THEN 'failed'
@@ -79,11 +81,11 @@ public sealed class PipelineAutoOff(
             return false;
 
         Guid newest = Guid.Empty;
-        string reason = "";
+        string? reason = null;
         int seen = 0;
         await using (NpgsqlCommand runs = EngineSql.Command(connection, transaction,
             $"""
-            SELECT v.id,v.verdict,COALESCE(v.fetch_outcome,v.status) FROM (
+            SELECT v.id,v.verdict,v.fetch_outcome FROM (
                 SELECT r.id,r.queued_at,r.fetch_outcome,r.status,{Verdict} AS verdict
                 FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
             ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT @after
@@ -98,7 +100,7 @@ public sealed class PipelineAutoOff(
                 if (seen++ == 0)
                 {
                     newest = reader.GetGuid(0);
-                    reason = reader.GetString(2);
+                    reason = reader.IsDBNull(2) ? null : reader.GetString(2);
                 }
             }
         }
@@ -188,7 +190,8 @@ public sealed class PipelineAutoOff(
                 record = new PipelineAutoOffModel
                 {
                     AtUtc = reader.GetFieldValue<DateTimeOffset>(2), RunId = reader.GetGuid(3),
-                    Failures = reader.IsDBNull(4) ? 0 : reader.GetInt32(4), Reason = reader.IsDBNull(5) ? "failed" : reader.GetString(5),
+                    Failures = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
+                    Reason = reader.IsDBNull(5) ? null : SnakeCaseEnum<FetchOutcome>.ReadStored(reader.GetString(5)),
                 };
         }
 

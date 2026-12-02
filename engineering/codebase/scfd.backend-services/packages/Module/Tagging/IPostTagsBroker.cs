@@ -57,7 +57,7 @@ public sealed record PostTagsRunModel
     /// <summary>Gets how the run ended: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
     public required string Status { get; init; }
 
-    /// <summary>Gets why a run failed or was unavailable, as a short code such as <c>schema-invalid</c>.</summary>
+    /// <summary>Gets why a run failed or was unavailable, as a camelCase code such as <c>schemaInvalid</c>.</summary>
     public string? Reason { get; init; }
 
     /// <summary>Gets whether the answer was stored.</summary>

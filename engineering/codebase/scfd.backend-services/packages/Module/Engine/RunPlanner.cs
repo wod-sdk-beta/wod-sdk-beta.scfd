@@ -205,9 +205,9 @@ internal static class RunPlanner
 
         await EngineSql.ExecuteAsync(connection, transaction,
             """
-            UPDATE scfd.runs SET status='completed',completion_reason='no_items',finished_at=@now
+            UPDATE scfd.runs SET status='completed',completion_reason=@reason,finished_at=@now
             WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
-            """, ct, ("id", runId), ("now", now));
+            """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.NoItems)));
 
         return Result<Guid>.Ok(runId);
     }
