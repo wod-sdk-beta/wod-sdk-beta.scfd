@@ -1,9 +1,252 @@
 # SCFD — Backlog
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-03*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
+
+## v0.4 — carried from v0.2
+
+### Iteration 3 — Marketplace setup
+
+- [ ] Ability to compare live BirBir and OLX captures on Haven's feed
+  - [ ] Keep the current apartment rental category
+- [ ] Ability to measure AI rental terms on labeled listings
+  - [ ] Compare accuracy, cost and latency against rules only
+- [ ] Ability to read BirBir fields with refined enums and bounds
+
+### Iteration 10 — AI tagging
+
+- [ ] Ability to measure `post-tags` on a labeled dev sample
+
+### Iteration 11 — AI extraction
+
+- [ ] Ability to measure both extraction prompts on a labeled dev sample
+
+### Iteration 12 — Entities
+
+- [ ] Ability to review `entities report` and its flags on dev
+
+### Iteration 14 — AI evals
+
+- Native structured output for the extraction schemas is listed in [Engine](#engine)
+
+### Iteration 16 — Evidence checks
+
+- [ ] Ability to read utilities inclusion words and partial cues
+
+### Iteration 26 — Generic routes
+
+- [ ] Ability to drop each channel's fashion filter subscription after SL9
+
+### Iteration 27 — Sonnet tagging
+
+- [ ] Ability to report `post-tags` cost per model
+- [ ] Fix `--since` to read a date within the current day
+  - `--since 2026-11-21` exited 1 with no output
+
+### Iteration 28 — Listing extraction v2
+
+- [ ] Ability to run the new listing prompt on harvest-dev
+  - register a prompt version with `extract prompt` and read a model answer back
+
+### Iteration 29 — Listing route
+
+- [ ] Ability to run the listing route on harvest-dev
+  - apply `Wanted__1__*` and `marketplace setup --model-processing auto`; read one OLX ad's `post.extracted` back
+
+### Iteration 30 — Spend guard
+
+- [ ] Ability to read the spend guard on harvest-dev
+  - run `processing budget` with `LimitUsd` set
+
+### Iteration 33 — Pipeline verbs
+
+- [ ] Ability to run Haven's OLX searches on harvest-prod at a 15 s pace
+  - `pipelines pace --source site/www.olx.uz --tenant haven --ms 15000` through Wheelhouse Run
+
+### Iteration 34 — Haven listing evals
+
+- [ ] Ability to reach 0.90 on author kind
+  - v7 holds 0.600 strict, 0.713 rule 12 and 0.850 coarse; the next prompt round reads harvest-prod's volume answers
+
+### Iteration 38 — Seller-published phones
+
+- [ ] Ability to read the share of OLX posts with a seller phone
+  - on a release at or after `b42f8de`, once OLX's outgoing route (D1) is decided
+  - 29 of 180 stored OLX posts carried one on 2026-11-21, 27 of them in the seller's display name
+
+### Iteration 40 — Catalog walks from the host verb
+
+- [ ] Ability to walk Joymee's whole catalog on harvest-prod
+  - capture off, discover every 1h, harvest every 30m, through Wheelhouse Run
+
+### Iteration 41 — Joymee attributes and account type
+
+- [ ] Ability to score v10 against v7 on OLX volume
+  - once OLX collects from harvest-prod again
+
+### Iteration 42 — Ocharo Wave 5: unranked publishers
+
+- [ ] Ability to provision Wave 5 on harvest-dev
+  - run `ocharo setup --model-processing auto --schedules --selector --selector-reset`
+  - then `ocharo status` and `post-tags report`
+- [ ] Ability to read a dated, AI-classified post per Wave 5 source
+  - at least 1 from each of the 21 sources in a bounded run
+
+### Iteration 43 — Auto-off after failed runs in a row
+
+- [ ] Ability to read each harvest-prod pipeline's `autoOff`
+  - `pipelines show` through Wheelhouse Run after the release
+
+### Iteration 44 — Stage tuning per pipeline
+
+- [ ] Ability to run Haven's OLX sections on harvest-prod, tuned
+  - discover every 5m with `--walk full` or `--walk new`, the developer's pick
+  - harvest every 15s with `--batch 50 --gap-ms 250 --parallel 4`, through Wheelhouse Run
+
+### Iteration 45 — No-loss byte savings on proxied fetches
+
+- [ ] Ability to see wire vs decoded bytes per OLX run on harvest-prod
+  - once the IP server is configured
+
+### Iteration 47 — Phone console
+
+- [ ] Ability to read every console page and view well on phone and tablet
+- [ ] Ability to read a redesigned source card
+- [ ] Ability to read post and processed cards tuned to an event's type
+- [ ] Ability to read post and processed cards tuned to a listing's type
+
+### Iteration 48 — Source page pass
+
+- [ ] Rebuild both lanes on a re-packed local fe
+  - check both bugs and the source page at 320, 375, 425, 767, 768, 1023, 1024, 1440
+- [ ] Apply the new names to the live lanes
+  - source `PUT` and group `shortName`; setup fills a null group `shortName` but keeps existing source names
+- [ ] SDK vector pass over three components
+  - [ ] Scroll `TabsGroupList` with edge cues
+  - [ ] Fix the `Tooltip` enter flash
+  - [ ] Fix the `SourcesGallery` snap-back on a late URL echo
+- [ ] Discuss the long source names
+  - the unprovisioned Ocharo registry groups, for example "Hunarmand and Craftfair", 24 characters
+- [ ] Carry `shortName` into `PostSearchSourceGroup`
+- [ ] Source page pass, rest of the page top to bottom
+  - Overview cards, Posts, Processed, Pipelines, Activity, Settings at all checkpoint widths, then the Sources list
+
+### Iteration 49 — Overview refinement
+
+- [ ] Ability to read Attention and Categories side by side
+  - Attention left, Categories right; stacked on phone
+- [ ] Ability to pick a category from label tiles that apply on tap
+  - at most 2 columns; built locally, extracted to the SDK once approved
+- [ ] Ability to read an activity-grid day card, one line per figure
+- [ ] Ability to open a grid day in the Runs tab from its card on touch
+  - built locally first, extracted to the SDK later
+- [ ] Fix the sticky filter bar spacing on Posts and Processed
+  - 12 px above and below, held while pinned
+  - no band under the tabs when nothing sticky follows
+- [ ] Ability to tap the whole row on phone
+- [ ] Fix the header's "4 days" and "due" labels
+- [ ] Ability to start the activity grid at the first activity
+- [ ] Ability to open posts with issues in Processed from an Overview stat
+  - needs a backend count and a capture-flag filter
+- [ ] Move the refresh button into the `FilterSummary` actions slot
+
+### Iteration 50 — Terminology
+
+- [ ] Ability to read the glossary's terms across UI, contracts and docs
+- [ ] Ability to list queued and running runs across sources on a new page
+  - an Activity page in the menu bar
+
+### Iteration 51 — Pipeline merge
+
+- [ ] Ability to walk each enabled category in one Post Preview Capture
+- [ ] Ability to read a failed category in Post Preview Capture history
+- [ ] Ability to scale a Post Preview Capture's request limit per category
+- [ ] Ability to run Post FollowUp Capture and Post Content Processing
+  - as one pipeline per source
+- [ ] Add `captures.pipeline_id` before the merge
+- [ ] Decide the category record (D2)
+- [ ] Ability to read an Attention row naming the pipeline or one category
+  - e.g. "Post Preview Capture failed · Apartments"
+
+### Iteration 52 — Close-out
+
+- [ ] Review this doc once the Overview is refined, before other tabs
+- [ ] Add any missing iterations to this doc
+- [ ] Decide whether v0.2 closes now
+  - if it closes, the next two tasks follow
+- [ ] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
+- [ ] Deploy to Wheelhouse dev, then prod
+- [ ] Move on to the other tabs and filters
+
+### Verification
+
+- [ ] Run Haven's `marketplace status` on dev → each search holds events.
+  - failed 2026-11-18: OLX blocks dev fetches for houses and daily-rent
+  - needs the developer's call: an outgoing server, or move to the next Feature version
+- [ ] Run a BirBir collection locally → listings carry the declared fields.
+  - blocked 2026-11-18: BirBir answers the identified reader with a JavaScript challenge, so the host pauses
+  - the reader's fixture tests pass; needs the developer's call
+- [ ] Process an OLX capture on `rental-terms@2` → quoted evidence shows.
+- [ ] Capture Teplo Fest locally → posts saved, images served from Files.
+- [ ] Read a tagged post on dev → it carries no relevance verdict.
+  - reworded 2026-12-03: `b6a68dc` removed the verdict and `037-drop-post-verdict` strips stored ones
+- [ ] Run Afisha's capture on dev for a day → runs admit new posts.
+  - while the listing holds any new post
+  - dev 2026-11-21: 20 runs over two sections read 0 new except 3 and 6 on 11-20
+  - no read shows whether the listing held unseen details, so it stays open
+- [ ] Run ANONS 6 pages, 30 s pace, a day on dev → no 403s, on schedule.
+  - dev 2026-11-21: no 403, but all 11 runs since 11-18 meet a challenge page and end `partial/source_outcome`
+  - held, never bypassed
+- [ ] Open a source paused behind a queued run → it reads Needs attention.
+  - dev 2026-11-21: paused craftfair.uz and hunarmandlar.uz read Needs attention
+  - none was paused behind a queued run, so that case stays open
+- [ ] Filter dev Processed posts → a `{n} of {total}` pill leads the row.
+- [ ] Pull a selector page locally → events carry `match` and `context`.
+- [ ] Drop a held post by selector → one `post.unmatched` with `resync`.
+  - on the old cursor
+- [ ] Tag a pending post locally → its first selector event is `post.new`.
+- [ ] Explain CAEx Build & Co and a marathon on dev → `noMatch`.
+  - dev 2026-11-20: CAEx Build & Co `noMatch` on `no-subject`
+  - no marathon post exists in Ocharo's container (157 posts); that half rests on SL7's golden case
+- [ ] Judge a beauty expo with and without clothing → `match`, `noMatch`.
+  - the exclusion is `except:style-fashion/beauty`
+  - dev 2026-11-20: Beautyworld Tashkent 2026 `noMatch` on it; no dev beauty post carries a clothing topic
+  - the `match` half rests on SL7's golden case
+- [ ] Run `subscriptions diff` on dev daily → each line is recorded.
+  - in `selector-shadow.md`
+- [ ] Change a selector, extraction on → `extract-event` queues new pairs.
+- [ ] Run Events' `intake check` after cutover → `ocharo-events` is `ok`.
+- [ ] Open Ocharo dev after cutover → Visa Fashion Week, TFT Expo list.
+  - Texworld (past), CAEx Build & Co and marathons stay absent
+- [ ] List Ocharo's subscriptions after SL9 → one active, `ocharo-events`.
+- [ ] Read a dev Processed card → no stats footer; hover lists each pass.
+  - the provider mark's hover lists each pass; a language pill with its icon sits in the top pills
+- [ ] Read dev cards with a long title → the blur starts 2rem above text.
+  - on a Posts card and a Processed card; nothing of the blur shows higher
+- [ ] Click a dev Processed card's body → its post page opens.
+  - the ↗ button, the provider hover and the unsure pill still work
+- [ ] Open a dev post with no extraction → no Extraction section.
+- [ ] Narrow a dev post page to phone width → sections stack, no overflow.
+- [ ] Read a dev processed post's API with a tenant key → 200, 404 or 403.
+  - `api/sources/{id}/processed/{postId}`: own source 200, another tenant's 404, a key without `posts:read` 403
+- [ ] Click a dev place's Yandex and Google icons → each opens its map.
+  - each searches the place text; the card does not open
+- [ ] Narrow the console to phone width → bottom bar and More sheet show.
+  - no drawer
+- [ ] Open a page on a phone → the top bar holds mark, title, profile.
+- [ ] Start both local lanes from one image → each answers healthy.
+- [ ] Open a source's Overview → Attention and Categories lead it.
+- [ ] Tap a grid day on a phone → its card opens the Runs tab.
+- [ ] Pin the Posts filter bar → 12 px above and below it.
+- [ ] Run a multi-category Post Preview Capture → each category recorded.
+- [ ] Run `pipelines unpause-host` on a paused host → its pause lifts.
+- [ ] Read sources with a tenant key → unshared pool sources stay hidden.
+- [ ] Call the AI API with a tenant key → it is refused.
+- [ ] Run `pipelines` run control and cron on dev → each verb answers.
+- [ ] Open a dev source's header → its next run reads due or late.
+- [ ] Open the console pages on dev → pills render on `InertPill` variants.
 
 ## Console
 
@@ -118,7 +361,7 @@ its posts per year from every source, the calendar) and the entity change feed `
 | Entity change feed retention | engineering | `scfd.entity_events` keeps every row; decide a retention window with the subscription log's and prune old rows, keeping cursors within retention replayable |
 | Split AI processing per entity type | engineering | after the AI layer is reliable and refined to what Ocharo needs: close this lane, write a prompt for a separate chat, and that chat moves AI processing out as separate tasks, or into separate SCFD versions per entity type (events, listings, news) (developer, 2026-11-19: "once we are make ai integration reliable, refine as much as ocharo needs - we'll close it, prep a prompt for a separate chat, and it will work on extracting ai processing as separate tasks or just completely separate versions of scfd - one for events, one for listings, one for news etc"). Gate: Ocharo's shadow week read and its subscription selector serving; starts from `development/ai-operations.md` and the entity-type architecture row |
 | AI evals and stats console pages | feature | console pages for eval sets, runs and reports (`api/ai/evals/*`), and for AI stats: answers by status, entity type and domain, flags, cost and latency over time, per use case and model, from `post-tags report`, `extract report` and the inference log. Built by a separate SCFD orchestrator, not under the Ocharo one (developer, 2026-11-19: "we'll need evals and stats pages in scfd next - since we are working under ocharo orchestrator chat, that will be build with separate scfd orchestrator"). Starts from `development/ai-operations.md` and v0.2 iteration 20's console pages |
-| Native structured output for the extraction schemas | engineering | `extract-event` and `extract-listing` schemas exceed Anthropic's structured-output grammar ("compiled grammar is too large"), so AI `10.0.4-beta`+ sends them in the instructions and SCFD repairs out-of-list values (`AnswerNormalizer`, `CheckEnums` false). It works, at a few extra tokens per call and with no provider-enforced enums. Fix: fewer nullable union fields or a split schema, until the provider takes it natively; then measure answer validity against the fallback (developer, 2026-11-19: "add this to the backlog, we'll try to fix later"). Not blocking Ocharo |
+| Native structured output for the extraction schemas | engineering | `extract-event` and `extract-listing` schemas exceed Anthropic's structured-output grammar ("compiled grammar is too large"), so AI `10.0.4-beta`+ sends them in the instructions and SCFD repairs out-of-list values (`AnswerNormalizer`, `CheckEnums` false). It works, at a few extra tokens per call and with no provider-enforced enums. Fix: fewer nullable union fields or a split schema, until the provider takes it natively; then measure answer validity against the fallback (developer, 2026-11-19: "add this to the backlog, we'll try to fix later"). Not blocking Ocharo · v0.2's task "Ability to run both extraction schemas as native structured output" waits in the [v0.4 group](#v04--carried-from-v02) |
 | Resumable historical backfill for feed sources | feature | deferred; shared policy for Instagram and later Telegram, persisted per feed in tables. The admin explicitly enables backfill and chooses the oldest post publication date; initialize it to three calendar months before activation and persist that fixed cutoff. No hardcoded two-year or other history-duration ceiling. Save captured posts and continuation checkpoints durably across runs/restarts; batch budgets preserve unfinished progress. A separate service prioritizes feeds and dispatches small background batches under shared quotas, backoff and pause controls, independently of recent collection. Report cutoff reached, provider history exhausted and interrupted/incomplete coverage distinctly. AI owns event-date extraction and recurrence. |
 | Adaptive scheduling and batch sizing | feature | tune each stage from content volume, queue age, yield and refusals. Respect operator bounds and shared host budgets. Store each decision in the run audit. Current adaptive schedules use their minimum interval. |
 | Full-sweep absence inference | feature | current deletion evidence comes from direct known-link checks |
