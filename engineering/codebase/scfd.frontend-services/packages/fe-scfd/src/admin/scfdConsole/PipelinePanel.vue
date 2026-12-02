@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
   type RunModel,
@@ -11,24 +11,31 @@ import {
   SourceFamily,
   WorkKind,
 } from '../../contracts';
+
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
-import CollectionPill from './CollectionPill.vue';
+
 import { activeRun, inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
+
 import { autoOffWords } from './PipelineSchedule';
+
 import PipelineDiscoveries from './PipelineDiscoveries.vue';
 import PipelineStageCard from './PipelineStageCard.vue';
 import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
 import SourcePipelinesTab from './SourcePipelinesTab.vue';
-import { statusWords, PillTone } from './SourceWords';
-import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { statusWords } from './SourceWords';
+import { CoarseHitArea, Padding, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
+
 import { PipelineTab } from './PipelineTab';
+
 import { ReadState } from './ReadState';
+
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
 
 /** The run filter that keeps every stage's runs. @internal */
@@ -174,8 +181,8 @@ async function togglePipeline() {
           {{ autoOff.detail }} ·
           <ConsoleLink
             :to="{ kind: PlaceKind.Pipeline, id: pipeline.id, run: pipeline.autoOff.runId }"
-            class="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            :class="['relative', CoarseHitArea.After]"
+            class="rounded-sm font-medium text-primary underline-offset-4 hover:underline"
+            :class="['relative', CoarseHitArea.After, FocusRing.Default]"
             v-bind="{ 'aria-label': 'Open the run that turned the schedules off' }"
           >
             the run
@@ -183,12 +190,12 @@ async function togglePipeline() {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <CollectionPill v-if="pipeline.state !== PipelineState.Active" :tone="PillTone.Warning">
+        <InertPill v-if="pipeline.state !== PipelineState.Active" :variant="InertPillVariant.Warning">
           {{ pipeline.state === PipelineState.PendingApproval ? 'pending approval' : pipeline.state.toLowerCase() }}
-        </CollectionPill>
-        <CollectionPill v-if="autoOff" :tone="PillTone.Warning">
+        </InertPill>
+        <InertPill v-if="autoOff" :variant="InertPillVariant.Warning">
           {{ autoOff.words }}
-        </CollectionPill>
+        </InertPill>
         <Button
           v-if="!stage && canPause"
           :size="Size.Sm"
@@ -287,7 +294,7 @@ async function togglePipeline() {
             >
               Follow live
             </ConsoleLink>
-            <CollectionPill v-else :tone="PillTone.Outline">following live</CollectionPill>
+            <InertPill v-else :variant="InertPillVariant.Outline">following live</InertPill>
           </div>
           <RunAuditPanel
             v-if="selectedId"
@@ -316,13 +323,13 @@ async function togglePipeline() {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-semibold">Run history</h2>
-              <CollectionPill
+              <InertPill
                 v-if="runState === ReadState.Stale"
-                :tone="PillTone.Warning"
+                :variant="InertPillVariant.Warning"
                 v-bind="{ 'data-runs-stale': '' }"
               >
                 stale
-              </CollectionPill>
+              </InertPill>
             </div>
             <div v-if="!stage && kinds.length" class="w-36">
               <ChoicePicker v-model="kind" :choices="historyChoices" label="Filter history by stage" />
@@ -355,8 +362,8 @@ async function togglePipeline() {
               <ConsoleLink
                 :to="{ ...place, run: run.id }"
                 v-bind="{ 'aria-current': run.id === selectedId ? 'true' : undefined }"
-                class="grid gap-1 rounded-lg px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary"
-                :class="{ 'bg-primary/10': run.id === selectedId }"
+                class="grid gap-1 rounded-lg px-3 py-2.5 hover:bg-muted/50"
+                :class="[{ 'bg-primary/10': run.id === selectedId }, FocusRing.Flush]"
               >
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <Tooltip :content="workLabel(run.kind)" :open-delay="200">
@@ -368,9 +375,9 @@ async function togglePipeline() {
                       <template v-else>{{ workLabel(run.kind) }}</template>
                     </span>
                   </Tooltip>
-                  <CollectionPill :tone="RunTones[run.status]">
+                  <InertPill :variant="RunTones[run.status]">
                     {{ statusWords(run.status) }}
-                  </CollectionPill>
+                  </InertPill>
                 </div>
                 <RunFacts :run="run" compact />
               </ConsoleLink>

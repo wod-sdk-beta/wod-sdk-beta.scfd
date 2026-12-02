@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { RunModel } from '../../contracts/EngineModels';
+
 import type { PipelineStageKind, RunAttemptModel } from '../../contracts/PipelineStagesModel';
+
 import { useScfdConsole } from './ScfdConsole';
+
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
-import CollectionPill from './CollectionPill.vue';
 import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
+
 import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
+
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, webUrlOf, PillTone } from './SourceWords';
+import { agoOf, dateTimeOf, statusWords, webUrlOf } from './SourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
-import { Size, Padding } from '@wow-two-beta/fe/foundation/styles';
+
+import { Size, Padding, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
 
 /** The query key of a fetched page's URL that carries its page number. @internal */
@@ -179,11 +185,11 @@ function outcomeWords(value?: string) {
 }
 
 /** An attempt's pill tint: running, a clean fetch, a stop nobody needs to read, or one to look at. */
-function outcomeTone(value?: string): PillTone {
-  if (!value) return PillTone.Info;
-  if (SuccessOutcome.test(value)) return PillTone.Success;
-  if (NeutralOutcome.test(value)) return PillTone.Neutral;
-  return PillTone.Warning;
+function outcomeTone(value?: string): InertPillVariant {
+  if (!value) return InertPillVariant.Info;
+  if (SuccessOutcome.test(value)) return InertPillVariant.Success;
+  if (NeutralOutcome.test(value)) return InertPillVariant.Neutral;
+  return InertPillVariant.Warning;
 }
 
 /** The figures under an attempt: its step, when it started and for how long, the answer, finds and the next try. */
@@ -241,9 +247,9 @@ function movePage(delta: number) {
           >
             {{ WorkLabels[run.kind] }} run
           </component>
-          <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
+          <InertPill :variant="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
             {{ statusWords(run.status) }}
-          </CollectionPill>
+          </InertPill>
         </div>
         <div aria-live="polite"><RunFacts :run="run" /></div>
         <p v-if="run.completionReason || run.message" class="text-sm wrap-anywhere text-muted-foreground">
@@ -271,23 +277,24 @@ function movePage(delta: number) {
                 <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
                   <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="text-sm font-semibold wrap-anywhere">{{ targetLabel(group.final.target) }}</span>
-                    <CollectionPill :tone="outcomeTone(group.final.outcome)">
+                    <InertPill :variant="outcomeTone(group.final.outcome)">
                       {{ outcomeWords(group.final.outcome) }}
-                    </CollectionPill>
-                    <CollectionPill
+                    </InertPill>
+                    <InertPill
                       v-if="group.previous.length"
-                      :tone="PillTone.Outline"
+                      :variant="InertPillVariant.Outline"
                       v-bind="{ 'data-final-attempt': '' }"
                     >
                       final attempt {{ group.final.attempt }}
-                    </CollectionPill>
+                    </InertPill>
                   </div>
                   <a
                     v-if="webUrlOf(group.final.target)"
                     :href="webUrlOf(group.final.target)"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="w-fit rounded-sm text-xs wrap-anywhere text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="w-fit rounded-sm text-xs wrap-anywhere text-muted-foreground hover:text-foreground hover:underline"
+                    :class="FocusRing.Default"
                   >
                     {{ group.final.target }}
                   </a>
@@ -327,7 +334,8 @@ function movePage(delta: number) {
               </p>
               <details v-if="group.previous.length" class="text-xs" v-bind="{ 'data-previous-attempts': '' }">
                 <summary
-                  class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
+                  :class="FocusRing.Default"
                 >
                   Previous attempts · {{ group.previous.length }}
                 </summary>
@@ -344,9 +352,9 @@ function movePage(delta: number) {
                         {{ dateTimeOf(earlier.startedAtUtc) }}
                       </time>
                     </span>
-                    <CollectionPill :tone="outcomeTone(earlier.outcome)" class="w-fit">
+                    <InertPill :variant="outcomeTone(earlier.outcome)" class="w-fit">
                       {{ outcomeWords(earlier.outcome) }}
-                    </CollectionPill>
+                    </InertPill>
                     <span class="min-w-0 break-words text-muted-foreground">{{ previousLine(earlier) }}</span>
                     <span class="flex flex-wrap items-center gap-2 tabular-nums">
                       {{ durationWords(earlier.startedAtUtc, earlier.finishedAtUtc) }}

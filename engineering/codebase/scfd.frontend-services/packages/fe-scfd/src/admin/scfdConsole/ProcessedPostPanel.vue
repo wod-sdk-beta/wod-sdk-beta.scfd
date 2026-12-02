@@ -3,8 +3,9 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presentation/display';
 import {
   type SourcePostModel,
   type SourceProcessedPostDetailsModel,
@@ -12,22 +13,30 @@ import {
   ExtractionStatus,
   ExtractionUseCase,
 } from '../../contracts';
+
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
-import CollectionPill from './CollectionPill.vue';
+
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
+
 import { certaintyTone, entityTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
+
 import { languageName, UndeterminedLanguage } from './SourceSections';
-import { webUrlOf, PillTone } from './SourceWords';
+
+import { webUrlOf } from './SourceWords';
 import { ReadState } from './ReadState';
+
 import { Glyph } from './PostGlyphs';
+
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
+
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 
 /**
@@ -105,8 +114,7 @@ const postLanguage = computed(() => (post.value?.language !== UndeterminedLangua
 
 const SectionClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const TermClass = 'text-xs text-muted-foreground';
-const LinkClass =
-  'inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted ${FocusRing.Default}`;
 </script>
 
 <template>
@@ -139,10 +147,10 @@ const LinkClass =
             <PillIcon :name="Glyph.Language" />
             Post language · {{ languageName(postLanguage) }}
           </span>
-          <CollectionPill v-if="removed" :tone="PillTone.Outline" v-bind="{ 'data-post-removed': '' }">
-            <template #icon><PillIcon :name="Glyph.Deleted" /></template>
+          <InertPill v-if="removed" :variant="InertPillVariant.Outline" v-bind="{ 'data-post-removed': '' }">
+            <template #leading><PillIcon :name="Glyph.Deleted" /></template>
             removed
-          </CollectionPill>
+          </InertPill>
         </div>
       </div>
     </header>
@@ -194,13 +202,13 @@ const LinkClass =
                 <div>
                   <dt :class="TermClass">Entity type</dt>
                   <dd class="mt-1">
-                    <CollectionPill :tone="PillTone.Info">{{ entityTypeWords(tags.entityType) }}</CollectionPill>
+                    <InertPill :variant="InertPillVariant.Info">{{ entityTypeWords(tags.entityType) }}</InertPill>
                   </dd>
                 </div>
                 <div v-if="tags.timeframe">
                   <dt :class="TermClass">Timeframe</dt>
                   <dd class="mt-1">
-                    <CollectionPill :tone="PillTone.Dashed">{{ tags.timeframe }}</CollectionPill>
+                    <InertPill :variant="InertPillVariant.Dashed">{{ tags.timeframe }}</InertPill>
                   </dd>
                 </div>
                 <div v-if="typeof tags.confidence === 'number'">
@@ -211,7 +219,7 @@ const LinkClass =
               <div v-if="primary">
                 <dt :class="TermClass">Primary domain</dt>
                 <dd class="mt-1 grid min-w-0 justify-items-start gap-1">
-                  <CollectionPill :tone="PillTone.Outline" shrinkable>{{ primary.label }}</CollectionPill>
+                  <InertPill :variant="InertPillVariant.Outline" is-shrinkable>{{ primary.label }}</InertPill>
                   <span class="font-mono text-xs break-all text-muted-foreground">{{ primary.key }}</span>
                 </dd>
               </div>
@@ -220,7 +228,7 @@ const LinkClass =
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Other domains">
                     <li v-for="domain in otherDomains" :key="domain.key" class="flex">
-                      <CollectionPill shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</CollectionPill>
+                      <InertPill is-shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</InertPill>
                     </li>
                   </ul>
                 </dd>
@@ -230,7 +238,7 @@ const LinkClass =
                 <dd class="mt-1">
                   <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Topics">
                     <li v-for="topic in tags.topics" :key="topic" class="flex">
-                      <CollectionPill :tone="PillTone.Dashed" shrinkable>#{{ topic }}</CollectionPill>
+                      <InertPill :variant="InertPillVariant.Dashed" is-shrinkable>#{{ topic }}</InertPill>
                     </li>
                   </ul>
                 </dd>
@@ -241,11 +249,11 @@ const LinkClass =
               </div>
             </dl>
             <p v-if="!tags.current" class="mt-3">
-              <CollectionPill :tone="PillTone.Warning">tags from an earlier text</CollectionPill>
+              <InertPill :variant="InertPillVariant.Warning">tags from an earlier text</InertPill>
             </p>
             <ul v-if="tags.flags.length" class="mt-3 grid gap-2" aria-label="Unsure tags">
               <li v-for="flag in tags.flags" :key="flag.field" class="grid justify-items-start gap-1 text-xs">
-                <CollectionPill :tone="PillTone.Warning">? {{ tagFlagLabel(flag.field) }}</CollectionPill>
+                <InertPill :variant="InertPillVariant.Warning">? {{ tagFlagLabel(flag.field) }}</InertPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -276,13 +284,13 @@ const LinkClass =
         <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold">Extraction</h2>
-            <CollectionPill v-if="extraction.role" :tone="PillTone.Neutral" v-bind="{ 'data-role': '' }">
+            <InertPill v-if="extraction.role" :variant="InertPillVariant.Neutral" v-bind="{ 'data-role': '' }">
               {{ extraction.role }}
-            </CollectionPill>
+            </InertPill>
             <template v-if="extraction.status !== ExtractionStatus.Done">
-              <CollectionPill :tone="PillTone.Warning" v-bind="{ 'data-status': '' }">
+              <InertPill :variant="InertPillVariant.Warning" v-bind="{ 'data-status': '' }">
                 {{ extraction.status }}
-              </CollectionPill>
+              </InertPill>
               <span v-if="extraction.error" class="text-sm text-muted-foreground">{{ extraction.error }}</span>
             </template>
           </div>
@@ -307,13 +315,13 @@ const LinkClass =
                     v-if="row.key === ExtractionFieldKey.Place || row.key === ExtractionFieldKey.Location"
                     :query="row.value"
                   />
-                  <CollectionPill
+                  <InertPill
                     v-if="row.certainty"
-                    :tone="certaintyTone(row.certainty)"
+                    :variant="certaintyTone(row.certainty)"
                     v-bind="{ 'data-certainty': '' }"
                   >
                     {{ row.certainty }}
-                  </CollectionPill>
+                  </InertPill>
                 </p>
                 <p
                   v-for="flag in row.flags"
@@ -321,7 +329,7 @@ const LinkClass =
                   class="flex flex-wrap items-center gap-2 text-xs"
                   v-bind="{ 'data-flag': flag.field }"
                 >
-                  <CollectionPill :tone="PillTone.Warning">? unsure</CollectionPill>
+                  <InertPill :variant="InertPillVariant.Warning">? unsure</InertPill>
                   <span class="min-w-0 break-words">
                     {{ flag.reason }}
                     <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
@@ -349,7 +357,7 @@ const LinkClass =
                 :key="flag.field"
                 class="grid justify-items-start gap-1 @lg/main:col-span-2 @lg/main:grid-cols-subgrid @lg/main:items-start"
               >
-                <CollectionPill :tone="PillTone.Warning" shrinkable>? {{ flag.field }}</CollectionPill>
+                <InertPill :variant="InertPillVariant.Warning" is-shrinkable>? {{ flag.field }}</InertPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
                   <template v-if="flag.proposed">→ {{ flag.proposed }}</template>

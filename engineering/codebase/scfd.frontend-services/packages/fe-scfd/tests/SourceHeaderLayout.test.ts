@@ -79,7 +79,7 @@ describe('source header layout', () => {
     const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
     expect(wrapper.find('[data-source-metadata]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Collection timing"]').exists()).toBe(false);
-    expect(wrapper.find('[data-tone]').exists()).toBe(false);
+    expect(wrapper.find('[data-variant]').exists()).toBe(false);
     expect(strip(wrapper).text()).not.toContain('Website');
     expect(wrapper.get('[data-source-state] .sr-only').text()).toBe('Website ·');
   });
@@ -253,7 +253,7 @@ describe('source header layout', () => {
     expect(heading.attributes('title')).toBe('Afisha.uz');
     expect(heading.text()).toBe('Afisha.uz');
     expect(heading.classes()).toEqual(expect.arrayContaining(['truncate', 'text-lg', 'leading-6', 'font-semibold']));
-    expect(heading.find('[data-tone]').exists()).toBe(false);
+    expect(heading.find('[data-variant]').exists()).toBe(false);
     const state = wrapper.get('[data-source-state]');
     expect(state.text()).toBe('Website · Idle');
     expect(state.classes()).toEqual(expect.arrayContaining(['truncate', 'text-muted-foreground']));

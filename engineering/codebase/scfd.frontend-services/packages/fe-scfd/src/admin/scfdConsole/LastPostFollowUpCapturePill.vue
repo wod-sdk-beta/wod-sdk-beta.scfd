@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { type SourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
+
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import {
   ageOf,
@@ -13,9 +14,8 @@ import {
   statusWords,
   tipText,
   type TipLine,
-  PillTone,
 } from './SourceWords';
-import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 /** Compact last-collection age and result, with exact timing and an audit link for incomplete runs. */
@@ -58,31 +58,31 @@ const hint = computed<TipLine[]>(() => {
     <ConsoleLink
       v-if="incomplete && props.sourceId && props.collection"
       :to="{ kind: PlaceKind.Source, id: props.sourceId, run: props.collection.runId }"
-      class="relative z-10 max-w-full rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="CoarseHitArea.After"
+      class="relative z-10 max-w-full rounded-full"
+      :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"
     >
-      <CollectionPill
-        :tone="props.collection.status === RunStatus.Failed ? PillTone.Danger : PillTone.Warning"
+      <InertPill
+        :variant="props.collection.status === RunStatus.Failed ? InertPillVariant.Danger : InertPillVariant.Warning"
         :size="props.size"
-        wrap
+        is-wrapping
         v-bind="{ 'data-pill': 'last-collection' }"
       >
-        <template #icon><LastPostFollowUpCaptureIcon :status="props.collection.status" /></template>
+        <template #leading><LastPostFollowUpCaptureIcon :status="props.collection.status" /></template>
         <span>{{ text }}</span>
-      </CollectionPill>
+      </InertPill>
     </ConsoleLink>
-    <CollectionPill
+    <InertPill
       v-else
-      :tone="lastPostFollowUpCaptureTone(props.collection)"
+      :variant="lastPostFollowUpCaptureTone(props.collection)"
       :size="props.size"
-      wrap
-      class="relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="CoarseHitArea.After"
+      is-wrapping
+      class="relative z-10"
+      :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ 'data-pill': 'last-collection', tabindex: 0 }"
     >
-      <template #icon><LastPostFollowUpCaptureIcon :status="props.collection?.status" /></template>
+      <template #leading><LastPostFollowUpCaptureIcon :status="props.collection?.status" /></template>
       <span>{{ text }}</span>
-    </CollectionPill>
+    </InertPill>
   </Tooltip>
 </template>

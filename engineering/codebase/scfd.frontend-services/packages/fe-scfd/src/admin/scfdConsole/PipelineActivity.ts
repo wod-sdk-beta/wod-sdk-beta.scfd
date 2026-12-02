@@ -1,5 +1,6 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind, RunStatus, WorkKind } from '../../contracts';
-import { PillTone } from './SourceWords';
+
 import { distinctReasonWords, plural } from './SourceWords';
 
 export const WorkLabels: Record<WorkKind, string> = {
@@ -47,15 +48,15 @@ export function runKindWords(kind: WorkKind, compact = false) {
 }
 
 export const RunTones = {
-  queued: PillTone.Info,
-  running: PillTone.Info,
-  completed: PillTone.Success,
-  partial: PillTone.Warning,
-  failed: PillTone.Danger,
-  cancelled: PillTone.Neutral,
-  interrupted: PillTone.Warning,
-  paused: PillTone.Warning,
-} as const satisfies Record<RunModel['status'], PillTone>;
+  queued: InertPillVariant.Info,
+  running: InertPillVariant.Info,
+  completed: InertPillVariant.Success,
+  partial: InertPillVariant.Warning,
+  failed: InertPillVariant.Danger,
+  cancelled: InertPillVariant.Neutral,
+  interrupted: InertPillVariant.Warning,
+  paused: InertPillVariant.Warning,
+} as const satisfies Record<RunModel['status'], InertPillVariant>;
 
 /** Prefer work already started over a newer run waiting in the queue. */
 export function activeRun(runs: readonly RunModel[]) {

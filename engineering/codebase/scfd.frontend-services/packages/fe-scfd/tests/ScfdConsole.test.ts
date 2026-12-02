@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createFeedbackBus, NoticeTone } from '@wow-two-beta/fe/feedback';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef, type VNodeChild } from 'vue';
@@ -874,14 +874,14 @@ describe('Sources gallery', () => {
     const card = wrapper.get('article[aria-label="Afisha.uz"]');
     expect(card.get('[data-pill="last-collection"]').text()).toContain('3 h · 4 new');
     expect(card.get('[data-pill="last-collection"]').text()).toContain('partial');
-    expect(card.get('[data-pill="last-collection"]').attributes('data-tone')).toBe('warning');
+    expect(card.get('[data-pill="last-collection"]').attributes('data-variant')).toBe('warning');
     expect(card.text()).not.toContain('next');
     expect(card.text()).toContain('idle');
     expect(card.text()).toContain('Website');
 
     const never = wrapper.get('article[aria-label="Afisha Telegram"]');
     expect(never.get('[data-pill="last-collection"]').text()).toBe('no collection yet');
-    expect(never.get('[data-pill="last-collection"]').attributes('data-tone')).toBe('dashed');
+    expect(never.get('[data-pill="last-collection"]').attributes('data-variant')).toBe('dashed');
     expect(never.get('[data-read-method]').attributes('data-read-method')).toBe('telegram');
   });
 
@@ -1293,7 +1293,7 @@ describe('a source', () => {
     const last = header.get('[data-source-reading]');
     const next = header.get('[data-source-run]');
     expect(header.get('[data-source-state] .sr-only').text()).toBe('Website ·');
-    expect(header.findAll('[data-tone="outline"]').some((pill) => pill.text() === 'Website')).toBe(false);
+    expect(header.findAll('[data-variant="outline"]').some((pill) => pill.text() === 'Website')).toBe(false);
     expect(last?.text()).toMatch(/3 h$/);
     expect(next?.text()).toMatch(/2 h 12 min$/);
     last.element.parentElement!.dispatchEvent(new PointerEvent('pointerenter'));
@@ -1656,8 +1656,7 @@ describe('post page and cards', () => {
       panels: () => h(SourcePanel, { sourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
-    const cardPills = () =>
-      wrapper.findAll('ul[aria-label="Posts"] > li :is([data-tone], .rounded-full.h-6)').map((pill) => pill.text());
+    const cardPills = () => wrapper.findAll('ul[aria-label="Posts"] > li [data-variant]').map((pill) => pill.text());
     expect(cardPills()).not.toContain('event');
     expect(cardPills()).not.toContain('article');
     const events = wrapper.get('[data-filter-option="event"]');
@@ -1770,10 +1769,10 @@ describe('post page and cards', () => {
     });
     await flushPromises();
     for (const card of wrapper.findAll('ul[aria-label="Posts"] > li')) {
-      const pills = card.findAll('[data-tone], .rounded-full.h-6');
+      const pills = card.findAll('[data-variant]');
       expect(pills.length).toBeGreaterThan(0);
       for (const pill of pills) {
-        expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
+        expect(pill.attributes('data-variant')).toBe(InertPillVariant.Frost);
         expect(pill.text()).toBe(pill.text().toLowerCase());
       }
       expect(card.text()).not.toContain('seen');

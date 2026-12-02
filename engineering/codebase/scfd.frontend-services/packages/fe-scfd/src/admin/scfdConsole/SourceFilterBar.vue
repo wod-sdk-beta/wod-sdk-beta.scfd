@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
-import { X } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import {
   CollapsibleGroup,
   CollapsibleGroupContent,
   CollapsibleGroupTrigger,
+  Tag,
+  TagShape,
 } from '@wow-two-beta/fe/presentation/display';
 import {
   PillSelect,
@@ -15,6 +14,7 @@ import {
   FilterSummaryFiltersButton,
   SearchInput,
   type FilterSummaryLabels,
+  SearchInputShape,
 } from '@wow-two-beta/fe/presentation/forms';
 import {
   SourcePostSearchMaxLength,
@@ -34,7 +34,7 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
  *
  * Row: search · `type` pills · the sort pills (Posted · Collected · Deleted) · the tab's `#actions` (Refresh) ·
  * FilterSummary. The summary's filters button opens the advanced panel under the row — `section` pills, a `language`
- * dropdown with pills inside, `availability` pills — and applied advanced values show as removable chips. Clear empties
+ * dropdown with pills inside, `availability` pills — and applied advanced values show as removable pills. Clear empties
  * the search and every filter; the sort stays. The search, filters and sort are kept in the address (`q`, `type`,
  * `section`, `language`, `availability`, `sort`), and no other key is touched.
  *
@@ -130,8 +130,8 @@ const compactTypes = computed(
 );
 
 const advancedOpen = ref(false);
-/** The applied advanced values, one removable chip each. */
-const advancedChips = computed(() =>
+/** The applied advanced values, one removable pill each. */
+const advancedPills = computed(() =>
   advancedKeys.flatMap((key) =>
     chosen(key).map((value) => ({
       key,
@@ -140,7 +140,7 @@ const advancedChips = computed(() =>
     })),
   ),
 );
-const advancedCount = computed(() => advancedChips.value.length);
+const advancedCount = computed(() => advancedPills.value.length);
 const isFiltered = computed(
   () => search.value.trim() !== '' || Object.values(filters.value).some((values) => (values?.length ?? 0) > 0),
 );
@@ -165,9 +165,9 @@ function clearAll() {
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
+          :shape="SearchInputShape.Pill"
           :placeholder="searchPlaceholder"
           v-bind="{ 'aria-label': searchLabel, maxlength: SourcePostSearchMaxLength }"
-          class="[&>input]:rounded-full [&>button]:rounded-full"
           is-clearable
         />
       </div>
@@ -215,19 +215,17 @@ function clearAll() {
       </div>
     </div>
 
-    <div v-if="advancedChips.length" class="flex min-h-7 flex-wrap items-center gap-2">
-      <Button
-        v-for="chip in advancedChips"
-        :key="`${chip.key}:${chip.value}`"
-        :variant="ButtonVariant.Outline"
-        :size="Size.Sm"
-        class="min-h-7 rounded-full px-2.5 text-xs"
-        :aria-label="`Remove ${chip.label} filter`"
-        @click="remove(chip.key, chip.value)"
+    <div v-if="advancedPills.length" class="flex min-h-7 flex-wrap items-center gap-2">
+      <Tag
+        v-for="pill in advancedPills"
+        :key="`${pill.key}:${pill.value}`"
+        :size="Size.Md"
+        :shape="TagShape.Pill"
+        :close-label="`Remove ${pill.label} filter`"
+        @close="remove(pill.key, pill.value)"
       >
-        {{ chip.label }}
-        <Icon :icon="X" :size="12" />
-      </Button>
+        {{ pill.label }}
+      </Tag>
     </div>
 
     <CollapsibleGroupContent>

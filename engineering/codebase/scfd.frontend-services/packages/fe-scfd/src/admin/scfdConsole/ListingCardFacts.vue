@@ -72,12 +72,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
         v-bind="{ title: price.title, 'data-listing-price': price.kind }"
       >
         <template v-if="price.kind === CardPriceKind.Amount" #leading>
-          <Icon
-            v-if="currencyIcon"
-            :icon="currencyIcon"
-            :aria-label="currencyNameOf(price.currency)"
-            v-bind="{ 'data-currency': price.currency }"
-          />
+          <Icon v-if="currencyIcon" :icon="currencyIcon" v-bind="{ 'data-currency': price.currency }" />
           <span v-else class="shrink-0" v-bind="{ 'data-currency': price.currency }">{{ price.currency }}</span>
         </template>
         <span
@@ -85,6 +80,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
           class="flex min-w-0 items-center gap-1"
           v-bind="{ 'data-pill-row': '' }"
         >
+          <span v-if="currencyIcon" class="sr-only">{{ currencyNameOf(price.currency) }}</span>
           <span class="min-w-0 truncate font-bold tabular-nums">{{ price.amount }}</span>
           <span v-if="price.per" class="min-w-0 shrink-[2] truncate">/ {{ price.per }}</span>
         </span>

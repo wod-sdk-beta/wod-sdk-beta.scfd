@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import {
   Modal,
   ModalBody,
@@ -271,12 +271,13 @@ async function save() {
       <Button
         :size="Size.Xs"
         :variant="ButtonVariant.Outline"
-        class="min-h-7 max-w-full rounded-full px-3 text-left"
+        :shape="ButtonShape.Pill"
+        is-multiline
         :is-disabled="isDisabled"
         :aria-label="`Schedule for ${name}`"
       >
         <PillIcon :name="Glyph.Clock" />
-        <span class="min-w-0 whitespace-normal">{{ scheduleWords(stage.schedule) }}</span>
+        {{ scheduleWords(stage.schedule) }}
       </Button>
     </ModalTrigger>
     <ModalContent :size="ModalSize.Lg">

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { SurfaceStyle } from '@wow-two-beta/fe/foundation/styles';
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import ListingCardFacts from '../src/admin/scfdConsole/ListingCardFacts.vue';
 import ListingPostFacts from '../src/admin/scfdConsole/ListingPostFacts.vue';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';
@@ -18,10 +18,9 @@ describe('apartment listing views', () => {
       price: { amount: 400, currency: 'USD' },
     };
     const card = mount(ListingCardFacts, { props: { variant: 'frost', listing, onImage: true } });
-    const pills = card.findAll(`.${SurfaceStyle.Frost}`);
+    const pills = card.findAll(`[data-variant="${InertPillVariant.Frost}"]`);
     expect(pills.map((pill) => pill.attributes('title'))).toEqual(['400 USD']);
-    for (const pill of pills)
-      expect(pill.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', SurfaceStyle.Frost]));
+    for (const pill of pills) expect(pill.attributes('data-variant')).toBe(InertPillVariant.Frost);
     expect(card.text()).not.toMatch(/rooms|m²|Floor/);
     expect(card.find('[aria-label="Property facts"]').exists()).toBe(false);
     expect(card.find('[data-listing-place]').exists()).toBe(false);
@@ -90,22 +89,27 @@ describe('apartment listing views', () => {
       const pill = priceOf({ amount: 12500, currency }, 'month');
       const icon = pill.get('[data-pill-leading] > svg[data-currency]');
       expect(icon.classes()).toContain(`lucide-${glyph}-icon`);
-      expect(icon.attributes('role')).toBe('img');
-      expect(icon.attributes('aria-label')).toBeTruthy();
+      expect(icon.attributes('aria-label')).toBeUndefined();
+      expect(icon.attributes('aria-hidden')).toBe('true');
+      expect(pill.get('[data-pill-row] .sr-only').text()).toBeTruthy();
       expect(pill.find('[data-pill-label] svg').exists()).toBe(false);
-      const parts = [...pill.get('[data-pill-row]').element.children];
+      const parts = [...pill.get('[data-pill-row]').element.children].filter(
+        (part) => !part.classList.contains('sr-only'),
+      );
       expect(parts.map((part) => part.textContent)).toEqual(['12,500', '/ month']);
     }
     const som = priceOf({ amount: 3300000, currency: 'UZS' });
     expect(som.get('svg[data-currency="UZS"]').attributes('data-som-glyph')).toBe('');
-    expect(som.get('svg[data-currency="UZS"]').attributes('aria-label')).toBeTruthy();
-    expect(som.text()).toBe('3,300,000');
+    const currencyName = som.get('[data-pill-row] .sr-only').text();
+    expect(currencyName).toBeTruthy();
+    expect(som.get('svg[data-currency="UZS"]').attributes('aria-label')).toBeUndefined();
+    expect(som.text()).toBe(`${currencyName}3,300,000`);
     expect(som.attributes('title')).toBe('3,300,000 UZS');
     const priceRow = som.get('[data-pill-row]');
     expect(priceRow.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'min-w-0']));
     expect(som.find('[data-pill-leading] > svg[data-currency]').exists()).toBe(true);
     expect(priceRow.find('[data-currency]').exists()).toBe(false);
-    expect(priceRow.element.children[0]!.classList.contains('truncate')).toBe(true);
+    expect(priceRow.get('.tabular-nums').classes()).toContain('truncate');
     const negotiable = priceOf({ raw: 'Договорная' }, 'month');
     expect(negotiable.text()).toBe('Negotiable');
     expect(negotiable.attributes('data-listing-price')).toBe('negotiable');
@@ -129,7 +133,7 @@ describe('apartment listing views', () => {
     expect(row.find('[data-listing-offer]').exists()).toBe(false);
     const category = row.get('[data-listing-category]');
     expect(category.text()).toBe('real estate');
-    expect(category.classes()).toEqual(expect.arrayContaining(['h-6', 'px-2.5', 'border-border']));
+    expect(category.attributes('data-variant')).toBe(InertPillVariant.Outline);
     expect(category.get('svg').classes()).toContain('lucide-house-icon');
     expect(category.element.previousElementSibling).toBe(row.get('[data-listing-price]').element);
     expect(

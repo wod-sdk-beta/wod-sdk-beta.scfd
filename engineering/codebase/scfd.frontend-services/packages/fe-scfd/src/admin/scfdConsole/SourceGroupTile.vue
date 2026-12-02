@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { InertPill } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import CollectionPill from './CollectionPill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
 import PillIcon from './PillIcon.vue';
 import { sourceTypeLabel } from './SourcePresentation';
-import { groupFamiliesOf, groupCollectionPill, groupTrendOf, type GalleryGroup } from './SourceGroups';
+import { groupFamiliesOf, groupCollectionState, groupTrendOf, type GalleryGroup } from './SourceGroups';
 import { plural } from './SourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
@@ -19,7 +19,7 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
 defineOptions({ name: 'SourceGroupTile' });
 const props = defineProps<{ group: GalleryGroup; matchingCount?: number }>();
 const emit = defineEmits<{ open: [] }>();
-const pill = computed(() => groupCollectionPill(props.group.sources));
+const pill = computed(() => groupCollectionState(props.group.sources));
 const trend = computed(() => groupTrendOf(props.group.sources));
 </script>
 
@@ -64,7 +64,7 @@ const trend = computed(() => groupTrendOf(props.group.sources));
       </li>
     </ul>
     <div class="mt-auto flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1">
-      <CollectionPill :tone="pill.tone" v-bind="{ 'data-pill': 'group-collection' }">{{ pill.text }}</CollectionPill>
+      <InertPill :variant="pill.tone" v-bind="{ 'data-pill': 'group-collection' }">{{ pill.text }}</InertPill>
       <span class="ms-auto flex min-w-12 max-w-36 flex-1 justify-end">
         <NewPostsBars :values="trend" fill />
       </span>

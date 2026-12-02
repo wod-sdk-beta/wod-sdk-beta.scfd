@@ -2,7 +2,12 @@
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { cursorPaging, LoadMoreState, useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
+import {
+  cursorPaging,
+  useLoadMore,
+  LoadMorePhase,
+  LoadMoreStateExtensions,
+} from '@wow-two-beta/fe/foundation/virtualization';
 import {
   Button,
   LoadMoreButton,
@@ -28,7 +33,6 @@ import SourceFilterBar from './SourceFilterBar.vue';
 import { SourceFilterBarAttribute, sourceFilterBarClass, sourceNewItemsClass } from './SourceHeadStyles';
 import { sameFilters, withoutEmptyFilters } from './UseSourcePostPages';
 import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
-import { LoadMorePhase } from './LoadMorePhase';
 
 /**
  * What the AI passes made of a source's posts, one card per tagged post, under the shared `SourceFilterBar` the Posts
@@ -113,10 +117,7 @@ async function refresh() {
 }
 
 /** The count is pending until the first page of a search or filter lands, and after a failed read. */
-const counting = computed(
-  () =>
-    !facts.value || loader.state.value === LoadMoreState.FirstLoad || loader.state.value === LoadMoreState.Unavailable,
-);
+const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettled(loader.state.value));
 </script>
 
 <template>

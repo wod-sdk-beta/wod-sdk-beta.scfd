@@ -1,3 +1,4 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { differenceInMonths } from '@wow-two-beta/fe/foundation/datetime';
 import {
   type RunModel,
@@ -10,6 +11,7 @@ import {
   AttentionKind,
   CompletionReason,
 } from '../../contracts';
+
 import {
   HoursPerDay,
   MaxDayOfMonth,
@@ -22,6 +24,7 @@ import {
   MonthsPerYear,
   SecondsPerMinute,
 } from './TimeUnits';
+
 import { CheckChoice } from './CheckChoice';
 
 /** Defines the tone of a tooltip line. */
@@ -104,35 +107,6 @@ const SocialFamilies: readonly string[] = [
  * The words the Sources area speaks: source, group, section, collection, subscriber. Every engine term — pipeline, host
  * lane, tenant, container, scope names — is turned into one of these before it reaches the screen.
  */
-
-/**
- * Defines the tint of a pill or badge. On a card it follows where the pill sits: `tint` and `glassSuccess` on the photo,
- * `frost` on the blurred panel.
- */
-export const PillTone = {
-  /** Refers to the success tone. */
-  Success: 'success',
-  /** Refers to the warning tone. */
-  Warning: 'warning',
-  /** Refers to the danger tone. */
-  Danger: 'danger',
-  /** Refers to the info tone. */
-  Info: 'info',
-  /** Refers to the neutral tone. */
-  Neutral: 'neutral',
-  /** Refers to the dashed tone. */
-  Dashed: 'dashed',
-  /** Refers to the outline tone. */
-  Outline: 'outline',
-  /** Refers to the tint tone. */
-  Tint: 'tint',
-  /** Refers to the glass success tone. */
-  GlassSuccess: 'glassSuccess',
-  /** Refers to the frost tone. */
-  Frost: 'frost',
-} as const;
-
-export type PillTone = (typeof PillTone)[keyof typeof PillTone];
 
 /** Defines how a source is read, as its icon shows it. */
 export const ReadMethod = {
@@ -543,8 +517,8 @@ export function lastPostFollowUpCaptureNote(collection?: SourcePostFollowUpCaptu
 }
 
 /** The last-collection pill uses a dashed border when nothing was collected yet. */
-export function lastPostFollowUpCaptureTone(collection?: SourcePostFollowUpCaptureModel): PillTone {
-  return collection ? PillTone.Outline : PillTone.Dashed;
+export function lastPostFollowUpCaptureTone(collection?: SourcePostFollowUpCaptureModel): InertPillVariant {
+  return collection ? InertPillVariant.Outline : InertPillVariant.Dashed;
 }
 
 /** How a source family is read, as its icon shows it. */

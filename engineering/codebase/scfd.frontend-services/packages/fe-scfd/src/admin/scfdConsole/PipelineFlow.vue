@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import {
   Braces,
@@ -23,10 +25,11 @@ import {
 import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
-import CollectionPill from './CollectionPill.vue';
+
 import { modelLabel } from './ProcessedWords';
+
 import { OperationState } from './OperationState';
-import { PillTone } from './SourceWords';
+
 import { MillisecondsPerSecond } from './TimeUnits';
 
 /** The dashes and underscores a step key joins words with. @internal */
@@ -62,13 +65,13 @@ const operationAppearance: Readonly<Partial<Record<string, { label: string; icon
   'save-result': { label: 'Save result', icon: Save, color: 'text-success' },
 };
 const tones = {
-  [OperationState.Planned]: PillTone.Neutral,
-  [OperationState.Pending]: PillTone.Neutral,
-  [OperationState.Running]: PillTone.Info,
-  [OperationState.Completed]: PillTone.Success,
-  [OperationState.Failed]: PillTone.Danger,
-  [OperationState.Skipped]: PillTone.Neutral,
-  [OperationState.Interrupted]: PillTone.Warning,
+  [OperationState.Planned]: InertPillVariant.Neutral,
+  [OperationState.Pending]: InertPillVariant.Neutral,
+  [OperationState.Running]: InertPillVariant.Info,
+  [OperationState.Completed]: InertPillVariant.Success,
+  [OperationState.Failed]: InertPillVariant.Danger,
+  [OperationState.Skipped]: InertPillVariant.Neutral,
+  [OperationState.Interrupted]: InertPillVariant.Warning,
 } as const;
 const stateAppearance: Record<keyof typeof tones, { border: string; icon?: LucideIcon; color?: string }> = {
   [OperationState.Planned]: { border: 'border-border-strong' },
@@ -164,7 +167,8 @@ function elapsed(operation?: RunOperationModel) {
             ></span>
             <button
               type="button"
-              class="group relative grid w-full min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              class="group relative grid w-full min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3 rounded-lg text-left"
+              :class="FocusRing.Roomy"
               :aria-pressed="step === selected"
               v-bind="{ 'data-operation': step.key, 'data-state': step.state }"
               @click="selectedId = step.id"
@@ -222,7 +226,7 @@ function elapsed(operation?: RunOperationModel) {
       >
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <h3 class="text-sm font-semibold wrap-anywhere">{{ selected.label }}</h3>
-          <CollectionPill :tone="tones[selected.state]">{{ selected.state.toLowerCase() }}</CollectionPill>
+          <InertPill :variant="tones[selected.state]">{{ selected.state.toLowerCase() }}</InertPill>
         </div>
         <dl v-if="hasDetails" class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
           <template v-if="selectedModel">

@@ -18,7 +18,7 @@ const ColumnClass = { 1: 'grid-cols-1', 2: 'grid-cols-2' } as const;
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Spinner } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * An on/off set of short labels as a grid of outlined tiles, one or two columns and never more. Each tile is a
@@ -82,13 +82,15 @@ function press(option: ToggleTileOption) {
       v-for="option in props.options"
       :key="option.value"
       type="button"
-      class="relative flex min-h-10 w-full min-w-0 touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-sm font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+      class="relative flex min-h-10 w-full min-w-0 touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-sm font-medium transition-colors select-none disabled:cursor-not-allowed"
       :class="[
         CoarseHitArea.After,
         isOn(option)
           ? 'border-primary bg-primary/12 text-primary-soft-foreground ring-1 ring-primary enabled:hover:bg-primary/18'
           : 'border-border bg-card text-foreground enabled:hover:bg-muted/50',
         isStopped(option) && !isPending(option) && 'opacity-50',
+        ,
+        FocusRing.Default,
       ]"
       :disabled="isStopped(option) || isPending(option)"
       :aria-pressed="isOn(option)"

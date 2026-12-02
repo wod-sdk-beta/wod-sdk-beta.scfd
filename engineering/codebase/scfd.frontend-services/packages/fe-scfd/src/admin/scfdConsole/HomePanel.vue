@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, EmptyState, StatCard } from '@wow-two-beta/fe/presentation/display';
+import { Card, EmptyState, StatCard, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import {
   type SourceHealthModel,
@@ -12,17 +12,23 @@ import {
   SourceState,
   SubscriptionState,
 } from '../../contracts';
+
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { isActiveRun, isFailedRun } from './ConsoleFormat';
+
 import { runCounts, RunTones } from './PipelineActivity';
+
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
+
 import { sourceStateLabel } from './SourcePresentation';
-import { outcomeWords, plural, statusWords, whenOf, PillTone } from './SourceWords';
+
+import { outcomeWords, plural, statusWords, whenOf } from './SourceWords';
 import { ReadState } from './ReadState';
+
 import { PlaceKind } from './PlaceKind';
+
 import { AttentionReasonKey } from './AttentionReasonKey';
 
 /**
@@ -59,7 +65,7 @@ const Unknown = '—';
 interface AttentionReason {
   readonly key: AttentionReasonKey;
   readonly text: string;
-  readonly tone: PillTone;
+  readonly tone: InertPillVariant;
 }
 
 const SubscribersPlace: ConsolePlace = { kind: PlaceKind.Subscribers };
@@ -116,19 +122,19 @@ function reasonsOf(source: SourceOverviewModel): AttentionReason[] {
     reasons.push({
       key: AttentionReasonKey.State,
       text: sourceStateLabel(source).toLowerCase(),
-      tone: PillTone.Danger,
+      tone: InertPillVariant.Danger,
     });
   if (pausedUntil && Date.parse(pausedUntil) > Date.now())
     reasons.push({
       key: AttentionReasonKey.Paused,
       text: ['reading paused', pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),
-      tone: PillTone.Warning,
+      tone: InertPillVariant.Warning,
     });
   if (consecutiveFailures > 0)
     reasons.push({
       key: AttentionReasonKey.Failures,
       text: `${plural(consecutiveFailures, 'failure')} in a row`,
-      tone: PillTone.Danger,
+      tone: InertPillVariant.Danger,
     });
   return reasons;
 }
@@ -287,7 +293,7 @@ const subscribersLink = computed(() => {
                 class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
                 v-bind="{ 'data-run': run.id }"
               >
-                <CollectionPill :tone="RunTones[run.status]">{{ statusWords(run.status) }}</CollectionPill>
+                <InertPill :variant="RunTones[run.status]">{{ statusWords(run.status) }}</InertPill>
                 <ConsoleLink
                   v-if="session.pipelineOf(run.pipelineId)"
                   :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.sourceId, run: run.id }"
@@ -336,14 +342,14 @@ const subscribersLink = computed(() => {
                   :collection="source.lastPostFollowUpCapture"
                   :source-id="source.sourceId"
                 />
-                <CollectionPill
+                <InertPill
                   v-for="reason in reasonsOf(source)"
                   :key="reason.key"
-                  :tone="reason.tone"
+                  :variant="reason.tone"
                   v-bind="{ 'data-attention-reason': reason.key }"
                 >
                   {{ reason.text }}
-                </CollectionPill>
+                </InertPill>
               </div>
             </li>
           </ul>

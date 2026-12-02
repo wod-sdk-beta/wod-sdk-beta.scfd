@@ -1,23 +1,32 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed, ref } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { FilterSummary, SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { type RunModel, PipelineState } from '../../contracts';
+
 import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
 import { useScfdConsole } from './ScfdConsole';
-import CollectionPill from './CollectionPill.vue';
+
 import SourceFilterPills from './SourceFilterPills.vue';
 import { isFailedRun } from './ConsoleFormat';
+
 import { activeRun, runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
+
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
+
 import { sourceFilterSummaryLabels } from './SourceHeadStyles';
-import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords, PillTone } from './SourceWords';
+
+import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './SourceWords';
 import { ReadState } from './ReadState';
+
 import { Glyph } from './PostGlyphs';
+
 import { PipelinesFilter } from './PipelinesFilter';
+
 import { PlaceKind } from './PlaceKind';
 
 /**
@@ -159,9 +168,9 @@ async function retry(pipelineId: string) {
         <div class="min-w-[min(100%,12rem)] flex-1">
           <SearchInput
             v-model="search"
+            :shape="SearchInputShape.Pill"
             placeholder="Search sources and sections"
             v-bind="{ 'aria-label': 'Search pipelines' }"
-            class="[&>input]:rounded-full [&>button]:rounded-full"
             is-clearable
           />
         </div>
@@ -215,10 +224,13 @@ async function retry(pipelineId: string) {
                       class="inline-flex max-w-full rounded-full hover:opacity-80"
                       :class="['relative', CoarseHitArea.After]"
                     >
-                      <CollectionPill :tone="stage.run ? RunTones[stage.run.status] : PillTone.Dashed" wrap>
+                      <InertPill
+                        :variant="stage.run ? RunTones[stage.run.status] : InertPillVariant.Dashed"
+                        is-wrapping
+                      >
                         {{ runKindWords(stage.kind, true) }}
                         <span v-if="stage.at" class="font-normal">· {{ shortAgeOf(stage.at) }}</span>
-                      </CollectionPill>
+                      </InertPill>
                     </ConsoleLink>
                   </Tooltip>
                 </div>
@@ -226,26 +238,26 @@ async function retry(pipelineId: string) {
               <td class="px-4 py-3 sm:px-5">
                 <div class="grid min-w-0 gap-1.5">
                   <div v-if="row.state || row.read === ReadState.Stale" class="flex flex-wrap gap-1.5">
-                    <CollectionPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.state }">
+                    <InertPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.state }">
                       {{ row.state }}
-                    </CollectionPill>
-                    <CollectionPill
+                    </InertPill>
+                    <InertPill
                       v-if="row.read === ReadState.Stale"
-                      :tone="PillTone.Warning"
+                      :variant="InertPillVariant.Warning"
                       v-bind="{
                         title: 'The latest read of these runs failed; the last ones read stay.',
                         'data-runs-stale': '',
                       }"
                     >
                       stale
-                    </CollectionPill>
+                    </InertPill>
                   </div>
                   <div v-if="row.active">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Tooltip :content="WorkLabels[row.active.kind]" :open-delay="200">
                         <span
-                          class="relative rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          :class="CoarseHitArea.After"
+                          class="relative rounded font-medium"
+                          :class="[CoarseHitArea.After, FocusRing.Default]"
                           v-bind="{
                             tabindex: 0,
                             'data-run-stage': row.active.kind,
@@ -258,9 +270,9 @@ async function retry(pipelineId: string) {
                           <template v-else>{{ WorkLabels[row.active.kind] }}</template>
                         </span>
                       </Tooltip>
-                      <CollectionPill :tone="RunTones[row.active.status]">
+                      <InertPill :variant="RunTones[row.active.status]">
                         {{ statusWords(row.active.status) }}
-                      </CollectionPill>
+                      </InertPill>
                     </div>
                     <RunFacts
                       class="mt-1"
@@ -316,8 +328,8 @@ async function retry(pipelineId: string) {
                 <div v-if="row.next" class="font-medium">
                   <Tooltip :content="WorkLabels[row.next.kind]" :open-delay="200">
                     <span
-                      class="relative rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      :class="CoarseHitArea.After"
+                      class="relative rounded"
+                      :class="[CoarseHitArea.After, FocusRing.Default]"
                       v-bind="{
                         tabindex: 0,
                         'data-next-stage': row.next.kind,

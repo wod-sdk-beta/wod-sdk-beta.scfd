@@ -194,7 +194,7 @@ describe('Home rows', () => {
     const row = wrapper.get('[aria-label="Sources needing attention"] [data-attention-source="afisha"]');
     expect(row.get('a').text()).toBe('Afisha.uz');
     const last = row.get('[data-pill="last-collection"]');
-    expect(last.attributes('data-tone')).toBe('danger');
+    expect(last.attributes('data-variant')).toBe('danger');
     // A failed last collection opens its run.
     expect(row.find('a[href="/sources/afisha/runs/run-failed"]').exists()).toBe(true);
     expect(row.get('[data-attention-reason="paused"]').text()).toBe('reading paused · rate limited');
@@ -218,7 +218,11 @@ describe('Home rows', () => {
       runs: [runOf('run-1', 'failed', { failed: 2 }), runOf('run-2', 'completed'), runOf('run-3', 'queued')],
     });
     const rows = wrapper.findAll('[aria-label="Latest collections"] li');
-    expect(rows.map((row) => row.get('[data-tone]').attributes('data-tone'))).toEqual(['danger', 'success', 'info']);
+    expect(rows.map((row) => row.get('[data-variant]').attributes('data-variant'))).toEqual([
+      'danger',
+      'success',
+      'info',
+    ]);
     expect(rows[0]!.text()).toContain('5 pages · 23 found · 2 failed');
     expect(rows[2]!.text()).toContain('waiting to start');
     await rows[0]!.get('a').trigger('click');

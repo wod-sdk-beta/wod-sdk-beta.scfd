@@ -1,24 +1,32 @@
 <script setup lang="ts">
 import { computed, shallowRef, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind } from '../../contracts';
+
 import type { ScheduleModel } from '../../contracts/PipelineModel';
+
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
+
 import ConsoleLink from './ConsoleLink.vue';
 import { failureText } from './FailureText';
+
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
-import CollectionPill from './CollectionPill.vue';
+
 import PillIcon from './PillIcon.vue';
 import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
+
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
+
 import PipelineStageSettings from './PipelineStageSettings.vue';
 import { modelLabel } from './ProcessedWords';
+
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
-import { clockOf, statusWords, PillTone } from './SourceWords';
+import { clockOf, statusWords } from './SourceWords';
 import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
+
 import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 import { PlaceKind } from './PlaceKind';
 
@@ -209,10 +217,10 @@ async function run() {
             </ConsoleLink>
             <template v-else>{{ name }}</template>
           </h2>
-          <CollectionPill v-if="latest" :tone="RunTones[latest.status]">
+          <InertPill v-if="latest" :variant="RunTones[latest.status]">
             {{ statusWords(latest.status) }}
-          </CollectionPill>
-          <CollectionPill v-if="!enabled" :tone="PillTone.Neutral">disabled</CollectionPill>
+          </InertPill>
+          <InertPill v-if="!enabled" :variant="InertPillVariant.Neutral">disabled</InertPill>
         </div>
         <RunFacts v-if="latest" :run="latest" compact v-bind="latestPlace ? { to: latestPlace } : {}" />
         <p v-else class="text-xs text-muted-foreground">No runs yet.</p>
@@ -224,15 +232,15 @@ async function run() {
       >
         <ProviderMark v-if="model" :model="model" :lines="markLines" />
         <span v-if="model" class="min-w-0 text-sm font-medium wrap-anywhere">{{ modelLabel(model) }}</span>
-        <CollectionPill
+        <InertPill
           v-if="processor"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
           v-bind="{ 'data-stage-processor': '' }"
         >
-          <template #icon><PillIcon :name="Glyph.Other" /></template>
+          <template #leading><PillIcon :name="Glyph.Other" /></template>
           {{ processor.toLowerCase() }}
-        </CollectionPill>
+        </InertPill>
       </div>
       <div class="flex min-w-0 flex-col items-start gap-2">
         <form
@@ -240,8 +248,8 @@ async function run() {
           class="flex flex-wrap items-center gap-1.5"
           @submit.prevent="saveBatch"
         >
-          <CollectionPill :tone="PillTone.Outline" :size="Size.Md" class="tabular-nums focus-within:border-ring">
-            <template #icon><PillIcon :name="Glyph.All" /></template>
+          <InertPill :variant="InertPillVariant.Outline" :size="Size.Lg" class="tabular-nums focus-within:border-ring">
+            <template #leading><PillIcon :name="Glyph.All" /></template>
             <input
               type="number"
               inputmode="numeric"
@@ -258,7 +266,7 @@ async function run() {
               @keydown.esc.stop="editedBatch = undefined"
             />
             <span>posts per run</span>
-          </CollectionPill>
+          </InertPill>
           <span :id="batchHint" class="sr-only">1–{{ batchLimit }} posts per run. Press Enter to save.</span>
           <Button
             v-if="batchChanged"
@@ -270,15 +278,15 @@ async function run() {
             Apply
           </Button>
         </form>
-        <CollectionPill
+        <InertPill
           v-else-if="batchLimit !== undefined"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
           class="tabular-nums"
         >
-          <template #icon><PillIcon :name="Glyph.All" /></template>
+          <template #leading><PillIcon :name="Glyph.All" /></template>
           {{ savedBatch }} posts per run
-        </CollectionPill>
+        </InertPill>
         <PipelineStageSettings
           v-if="canEdit"
           :stage="stageForSettings"
@@ -286,54 +294,54 @@ async function run() {
           :is-disabled="busy"
           @saved="batchSaved"
         />
-        <CollectionPill v-else :tone="PillTone.Outline" :size="Size.Md" wrap>
-          <template #icon><PillIcon :name="Glyph.Clock" /></template>
+        <InertPill v-else :variant="InertPillVariant.Outline" :size="Size.Lg" is-wrapping>
+          <template #leading><PillIcon :name="Glyph.Clock" /></template>
           {{ scheduleWords(schedule) }}
-        </CollectionPill>
-        <CollectionPill
+        </InertPill>
+        <InertPill
           v-if="stage.kind === PipelineStageKind.PostPreviewCapture"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
         >
-          <template #icon><PillIcon :name="Glyph.Section" /></template>
+          <template #leading><PillIcon :name="Glyph.Section" /></template>
           {{ walkWords(stage.options.walk) }}
-        </CollectionPill>
-        <CollectionPill
+        </InertPill>
+        <InertPill
           v-if="stage.kind !== PipelineStageKind.PostContentProcessing"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
           class="tabular-nums"
         >
-          <template #icon><PillIcon :name="Glyph.Clock" /></template>
+          <template #leading><PillIcon :name="Glyph.Clock" /></template>
           {{ gapWords(stage.options.gapMs) }}
-        </CollectionPill>
-        <CollectionPill
+        </InertPill>
+        <InertPill
           v-if="stage.kind === PipelineStageKind.PostFollowUpCapture && (stage.options.parallel ?? 1) > 1"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
           class="tabular-nums"
         >
-          <template #icon><PillIcon :name="Glyph.All" /></template>
+          <template #leading><PillIcon :name="Glyph.All" /></template>
           {{ parallelWords(stage.options.parallel ?? 1) }}
-        </CollectionPill>
-        <CollectionPill
+        </InertPill>
+        <InertPill
           v-if="queueWords"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
           class="tabular-nums"
           v-bind="{ 'data-stage-queue': '' }"
         >
-          <template #icon><PillIcon :name="Glyph.Section" /></template>
+          <template #leading><PillIcon :name="Glyph.Section" /></template>
           {{ queueWords }}
-        </CollectionPill>
-        <CollectionPill
+        </InertPill>
+        <InertPill
           v-if="stage.available && enabled && schedule?.enabled && schedule.nextDueAtUtc"
-          :tone="PillTone.Outline"
-          :size="Size.Md"
+          :variant="InertPillVariant.Outline"
+          :size="Size.Lg"
         >
-          <template #icon><PillIcon :name="Glyph.History" /></template>
+          <template #leading><PillIcon :name="Glyph.History" /></template>
           next {{ clockOf(schedule.nextDueAtUtc) }}
-        </CollectionPill>
+        </InertPill>
       </div>
       <p v-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
       <p v-else-if="!stage.available" class="text-sm text-muted-foreground">

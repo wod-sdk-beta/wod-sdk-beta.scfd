@@ -1,3 +1,4 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import {
   type EntityPostModel,
   type EntitySummaryModel,
@@ -9,7 +10,8 @@ import {
   OccurrenceStatus,
   EntityType,
 } from '../../contracts';
-import { eventDatesOf, PillTone } from './SourceWords';
+
+import { eventDatesOf } from './SourceWords';
 import { TimeFieldWidth } from './TimeUnits';
 
 /** Every dash. @internal */
@@ -59,12 +61,12 @@ export function occurrenceDates(occurrence: Pick<OccurrenceModel, 'starts' | 'en
 }
 
 /** The tone of an occurrence's status. */
-export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>): PillTone {
-  if (occurrence.predicted) return PillTone.Dashed;
-  if (occurrence.status === RunStatus.Cancelled) return PillTone.Danger;
-  if (occurrence.status === OccurrenceStatus.Postponed) return PillTone.Warning;
-  if (occurrence.status === OccurrenceStatus.Held) return PillTone.Neutral;
-  return PillTone.Success;
+export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>): InertPillVariant {
+  if (occurrence.predicted) return InertPillVariant.Dashed;
+  if (occurrence.status === RunStatus.Cancelled) return InertPillVariant.Danger;
+  if (occurrence.status === OccurrenceStatus.Postponed) return InertPillVariant.Warning;
+  if (occurrence.status === OccurrenceStatus.Held) return InertPillVariant.Neutral;
+  return InertPillVariant.Success;
 }
 
 /** An occurrence's status in words; a predicted one reads `predicted`. */
@@ -84,11 +86,11 @@ export function roleWords(post: Pick<EntityPostModel, 'role' | 'changes'>) {
 }
 
 /** A role's pill tone. */
-export function roleTone(role: EntityRole): PillTone {
-  if (role === EntityRole.Announcement) return PillTone.Info;
-  if (role === EntityRole.Update) return PillTone.Warning;
-  if (role === EntityRole.Report) return PillTone.Success;
-  return PillTone.Neutral;
+export function roleTone(role: EntityRole): InertPillVariant {
+  if (role === EntityRole.Announcement) return InertPillVariant.Info;
+  if (role === EntityRole.Update) return InertPillVariant.Warning;
+  if (role === EntityRole.Report) return InertPillVariant.Success;
+  return InertPillVariant.Neutral;
 }
 
 /** Groups posts by the year they are about, newest year first, keeping each year's order. */

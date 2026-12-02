@@ -1,3 +1,4 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
 import {
   type ProcessedAnswerModel,
@@ -15,11 +16,16 @@ import {
   OfferType,
   ProcessedEntityType,
 } from '../../contracts';
+
 import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
+
 import { languageName } from './SourceSections';
-import { agoOf, eventDatesOf, PillTone } from './SourceWords';
+
+import { agoOf, eventDatesOf } from './SourceWords';
 import { MillisecondsPerSecond } from './TimeUnits';
+
 import { LineKey } from './LineKey';
+
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 
 /** The id of the stored rule that a section implies. @internal */
@@ -58,6 +64,11 @@ export function markLabel(provider?: string, model?: string, rule?: string) {
   const label = modelLabel(model);
   if (!label) return brand;
   return label.toLowerCase().startsWith(brand.toLowerCase()) ? label : `${brand} ${label}`;
+}
+
+/** A mark's reading: an image named by its label. The SDK pill declares neither attribute, so both pass as attributes. */
+export function markAttrsOf(label: string): Record<string, string> {
+  return { role: 'img', 'aria-label': label };
 }
 
 /** A model id without the family prefix a tooltip has no room for: `claude-haiku-5-5` reads `haiku-5-5`. */
@@ -371,10 +382,10 @@ export function tagFlagLabel(field: string) {
 }
 
 /** The class of a certainty's pill: a date the post states reads calm, an estimate or a conflict warns. */
-export function certaintyTone(certainty?: string): PillTone {
-  if (certainty === Certainty.Estimated || certainty === Certainty.Conflict) return PillTone.Warning;
-  if (certainty === Certainty.Stated || certainty === Certainty.Present) return PillTone.Success;
-  return PillTone.Neutral;
+export function certaintyTone(certainty?: string): InertPillVariant {
+  if (certainty === Certainty.Estimated || certainty === Certainty.Conflict) return InertPillVariant.Warning;
+  if (certainty === Certainty.Stated || certainty === Certainty.Present) return InertPillVariant.Success;
+  return InertPillVariant.Neutral;
 }
 
 /** A run id short enough for a row: the inference id's first group, the whole id on hover. */

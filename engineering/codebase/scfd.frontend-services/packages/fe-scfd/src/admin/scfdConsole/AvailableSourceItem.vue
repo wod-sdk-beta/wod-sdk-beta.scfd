@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { type CatalogSourceModel, CatalogSourceState } from '../../contracts';
+
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableSourceWords';
+
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import { useScfdConsole } from './ScfdConsole';
+
 import SourceIcon from './SourceIcon.vue';
-import { PillTone, GalleryView } from './SourceWords';
+import { GalleryView } from './SourceWords';
 import { PlaceKind } from './PlaceKind';
 
 /**
@@ -56,8 +60,8 @@ async function turnOn() {
     <div class="flex min-w-0 flex-col gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
-        <CollectionPill>{{ kind }}</CollectionPill>
-        <CollectionPill v-if="isOff" :tone="PillTone.Warning">{{ catalogOffText(props.entry) }}</CollectionPill>
+        <InertPill>{{ kind }}</InertPill>
+        <InertPill v-if="isOff" :variant="InertPillVariant.Warning">{{ catalogOffText(props.entry) }}</InertPill>
       </div>
       <p v-if="props.entry.description" class="line-clamp-2 text-sm text-muted-foreground">
         {{ props.entry.description }}
@@ -92,7 +96,8 @@ async function turnOn() {
       >
         <span
           :tabindex="canTurnOn ? undefined : 0"
-          class="max-sm:w-full phone:[&>button]:min-h-11 max-sm:[&>button]:w-full rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+          class="max-sm:w-full phone:[&>button]:min-h-11 max-sm:[&>button]:w-full rounded-md"
+          :class="FocusRing.Flush"
         >
           <Button
             v-bind="{ 'aria-label': `Turn on ${props.entry.name}` }"

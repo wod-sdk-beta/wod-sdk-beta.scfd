@@ -3,19 +3,21 @@ import { computed, shallowRef, watch } from 'vue';
 import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import ListingOfferPanel from './ListingOfferPanel.vue';
 import ListingPostFacts from './ListingPostFacts.vue';
 import { listingOf, placeOfListing } from './ListingWords';
+
 import PhotoGallery from './PhotoGallery.vue';
 import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
+
 import { type SourcePostModel, CaptureFlag, PostState, LinkRole, MediaKind } from '../../contracts';
+
 import {
   ageOf,
   changedWords,
@@ -25,13 +27,16 @@ import {
   updatedAtOf,
   webUrlOf,
   whenOf,
-  PillTone,
 } from './SourceWords';
 import { ReadState } from './ReadState';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+
+import { Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
+
 import { PostDateKind } from './PostDateKind';
+
 import { PostTimestampKey } from './PostTimestampKey';
 
 /**
@@ -235,15 +240,15 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.key">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
-                  <CollectionPill
-                    :tone="PillTone.Outline"
-                    :size="Size.Md"
+                  <InertPill
+                    :variant="InertPillVariant.Outline"
+                    :size="Size.Lg"
                     v-bind="{ tabindex: 0 }"
-                    class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    :class="FocusRing.Default"
                   >
                     <span class="text-muted-foreground">{{ timestamp.label }}</span>
                     <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
-                  </CollectionPill>
+                  </InertPill>
                 </Tooltip>
                 <PostAgePill
                   v-if="timestamp.key === PostTimestampKey.FirstSeen && updatedAt"
@@ -254,17 +259,18 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
               </template>
             </div>
             <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
-              <CollectionPill v-if="photoIssue" :tone="PillTone.Warning">{{ photoIssue }}</CollectionPill>
-              <CollectionPill v-if="photoCopyFailed" :tone="PillTone.Warning">photo copy failed</CollectionPill>
-              <CollectionPill v-if="phoneNeedsReveal" :tone="PillTone.Warning">
+              <InertPill v-if="photoIssue" :variant="InertPillVariant.Warning">{{ photoIssue }}</InertPill>
+              <InertPill v-if="photoCopyFailed" :variant="InertPillVariant.Warning">photo copy failed</InertPill>
+              <InertPill v-if="phoneNeedsReveal" :variant="InertPillVariant.Warning">
                 phone needs manual reveal
-              </CollectionPill>
+              </InertPill>
               <a
                 v-if="phoneNeedsReveal && original && !gone"
                 :href="original"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
+                :class="FocusRing.Default"
               >
                 View phone on OLX
               </a>

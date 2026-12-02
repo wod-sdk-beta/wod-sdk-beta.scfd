@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { runCounts } from './PipelineActivity';
@@ -41,8 +41,8 @@ const figures = computed(() =>
         <ConsoleLink
           v-if="to"
           :to="to"
-          class="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          :class="['relative', CoarseHitArea.After]"
+          class="rounded-sm text-primary underline-offset-4 hover:underline"
+          :class="['relative', CoarseHitArea.After, FocusRing.Default]"
           v-bind="{ 'aria-label': `Open the run · ${atLabel.toLowerCase()} ${dateTimeOf(at)}` }"
         >
           <time :datetime="at" :title="agoOf(at)">{{ dateTimeOf(at) }}</time>

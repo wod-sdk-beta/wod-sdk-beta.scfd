@@ -14,6 +14,8 @@ import {
   LoadMoreState,
   useLoadMore,
   type LoadMoreSnapshot,
+  LoadMorePhase,
+  LoadMoreStateExtensions,
 } from '@wow-two-beta/fe/foundation/virtualization';
 import {
   type SourceOverviewModel,
@@ -23,7 +25,6 @@ import {
   SourcePostSort,
 } from '../../contracts';
 import { useScfdConsole, type ScfdConsole } from './ScfdConsole';
-import { LoadMorePhase } from './LoadMorePhase';
 
 /** The smallest page the list asks for when the server names none (posts). @internal */
 const DefaultMinimumPageSize = 30;
@@ -228,7 +229,7 @@ export function useSourcePostPages(
   function remember() {
     if (!store || !key) return;
     const state = loader.state.value;
-    const settled = state !== LoadMoreState.FirstLoad && state !== LoadMoreState.Unavailable;
+    const settled = LoadMoreStateExtensions.isSettled(state);
     store.set(key, {
       search: search.value,
       ...selected.value,

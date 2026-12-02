@@ -263,7 +263,7 @@ describe('Available sources', () => {
     const off = wrapper.get('article[aria-label="Kultura"]');
     expect(off.text()).toContain('events');
     expect(off.text()).toContain('2 channels');
-    expect(off.get('[data-tone="warning"]').text()).toBe('turned off 8 Nov 2026');
+    expect(off.get('[data-variant="warning"]').text()).toBe('turned off 8 Nov 2026');
     expect(off.get('a').text()).toBe('Kultura.uz');
     expect(off.get('a').attributes('href')).toBe('/#source');
   });

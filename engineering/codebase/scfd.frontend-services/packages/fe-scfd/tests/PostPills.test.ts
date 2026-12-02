@@ -21,7 +21,7 @@ function mountPills(props: InstanceType<typeof PostPills>['$props'] = {}, sectio
 
 /** The text of every pill the row draws, left to right. */
 const pillsOf = (wrapper: ReturnType<typeof mountPills>) =>
-  wrapper.findAll('[data-tone], [data-post-language]').map((pill) => pill.text());
+  wrapper.findAll('[data-variant], [data-post-language]').map((pill) => pill.text());
 
 describe('post pills', () => {
   it('draws the kind, section, language and source, in that order', () => {
@@ -41,6 +41,6 @@ describe('post pills', () => {
 
   it('draws nothing at all when every label is blank', () => {
     const wrapper = mountPills({ kind: undefined, language: 'und', sourceName: '' }, '');
-    expect(wrapper.find('[data-tone]').exists()).toBe(false);
+    expect(wrapper.find('[data-variant]').exists()).toBe(false);
   });
 });

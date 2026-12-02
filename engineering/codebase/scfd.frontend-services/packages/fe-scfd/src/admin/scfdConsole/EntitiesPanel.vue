@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
 import { type EntityCalendarEntryModel, type EntitySummaryModel, EntityType } from '../../contracts';
+
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { kindGlyphOf } from './PostGlyphs';
+
 import {
   cadenceWords,
   countsText,
@@ -20,12 +22,17 @@ import {
   occurrenceTone,
   yearsOf,
 } from './EntityWords';
-import { dateOf, PillTone } from './SourceWords';
+
+import { dateOf } from './SourceWords';
 import { useScfdConsole } from './ScfdConsole';
+
 import { ReadState } from './ReadState';
+
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { EntitiesView } from './EntitiesView';
+
 import { PlaceKind } from './PlaceKind';
+
 import { DaysPerYear, IsoYearMonthLength } from './TimeUnits';
 
 /** How long typing waits before the search runs (ms). @internal */
@@ -140,9 +147,9 @@ function placeOf(entityId: string) {
       <div v-if="view === EntitiesView.List" class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
+          :shape="SearchInputShape.Pill"
           placeholder="Search entities by name"
           v-bind="{ 'aria-label': 'Search entities', maxlength: 300 }"
-          class="[&>input]:rounded-full [&>button]:rounded-full"
           is-clearable
         />
       </div>
@@ -158,7 +165,7 @@ function placeOf(entityId: string) {
           :key="option"
           :size="Size.Sm"
           :variant="view === option ? ButtonVariant.Solid : ButtonVariant.Ghost"
-          class="rounded-full"
+          :shape="ButtonShape.Pill"
           :aria-pressed="view === option"
           @click="view = option"
         >
@@ -191,28 +198,28 @@ function placeOf(entityId: string) {
             <ConsoleLink :to="placeOf(entity.id)" :class="[RowLinkClass, 'text-sm']">
               {{ entity.name }}
             </ConsoleLink>
-            <CollectionPill :tone="PillTone.Info">
-              <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
+            <InertPill :variant="InertPillVariant.Info">
+              <template #leading><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
               {{ entityKindWords(entity.entityType) }}
-            </CollectionPill>
-            <CollectionPill
+            </InertPill>
+            <InertPill
               v-if="entity.primaryDomain"
-              :tone="PillTone.Outline"
+              :variant="InertPillVariant.Outline"
               v-bind="{ title: entity.primaryDomain }"
             >
               {{ domainWords(entity.primaryDomain) }}
-            </CollectionPill>
+            </InertPill>
             <span class="text-xs text-muted-foreground">{{ cadenceWords(entity.cadence) }}</span>
           </div>
           <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <CollectionPill
+            <InertPill
               v-for="row in entity.years"
               :key="row.year"
-              :tone="row.predicted && !row.occurrences ? PillTone.Dashed : PillTone.Neutral"
+              :variant="row.predicted && !row.occurrences ? InertPillVariant.Dashed : InertPillVariant.Neutral"
               v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.predicted ? ' · predicted' : ''}` }"
             >
               {{ row.year }}
-            </CollectionPill>
+            </InertPill>
             <span v-if="entity.predicted">· next {{ dateOf(entity.predicted) }}</span>
             <span>· {{ countsText(entity) }}</span>
           </div>
@@ -239,9 +246,9 @@ function placeOf(entityId: string) {
             <span v-if="entry.occurrence.place?.city" class="text-xs text-muted-foreground">
               {{ entry.occurrence.place.city }}
             </span>
-            <CollectionPill :tone="occurrenceTone(entry.occurrence)">
+            <InertPill :variant="occurrenceTone(entry.occurrence)">
               {{ occurrenceStatusWords(entry.occurrence) }}
-            </CollectionPill>
+            </InertPill>
           </li>
         </ul>
       </section>

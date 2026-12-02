@@ -1,18 +1,14 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
-import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf, Glyph } from './PostGlyphs';
 import { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
-import { readMethodOf, PillTone } from './SourceWords';
+import { readMethodOf } from './SourceWords';
 import { SourceFamily } from '../../contracts';
 import { UndeterminedLanguage } from './SourceSections';
-
-/** A tone both pills draw: CollectionPill by name, PostLanguagePill as the SDK variant of the same name. */
-type SharedTone = PillTone & InertPillVariant;
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
@@ -35,7 +31,7 @@ const props = withDefaults(
     /** Labels to leave out because the list's filter already states them. */
     hidden?: ReadonlySet<PostLabel>;
     onImage?: boolean;
-    tone?: SharedTone;
+    tone?: InertPillVariant;
     compact?: boolean;
     wrap?: boolean;
   }>(),
@@ -71,7 +67,9 @@ const language = computed(() => {
 });
 const removed = computed(() => props.removed && shows(PostLabel.Removed));
 const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
-const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? PillTone.Frost : PillTone.Outline));
+const tone = computed<InertPillVariant>(
+  () => props.tone ?? (props.onImage ? InertPillVariant.Frost : InertPillVariant.Outline),
+);
 </script>
 
 <template>
@@ -80,22 +78,24 @@ const tone = computed<SharedTone>(() => props.tone ?? (props.onImage ? PillTone.
     class="flex min-h-6 min-w-0 items-center gap-1.5"
     :class="props.wrap ? 'flex-wrap' : 'flex-nowrap'"
   >
-    <CollectionPill v-if="kind" :tone="tone">
-      <template #icon><PillIcon :name="kindGlyphOf(kind)" /></template>
+    <InertPill v-if="kind" :variant="tone">
+      <template #leading><PillIcon :name="kindGlyphOf(kind)" /></template>
       {{ kind.toLowerCase() }}
-    </CollectionPill>
-    <CollectionPill v-if="category" :tone="tone" shrinkable>
-      <template #icon><PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" /></template>
+    </InertPill>
+    <InertPill v-if="category" :variant="tone" is-shrinkable>
+      <template #leading>
+        <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" />
+      </template>
       {{ category.toLowerCase() }}
-    </CollectionPill>
+    </InertPill>
     <PostLanguagePill v-if="language" :language="language" :variant="tone" :compact="props.compact" />
-    <CollectionPill v-if="sourceLabel" :tone="tone" shrinkable>
-      <template #icon><PillIcon :name="sourceGlyph" /></template>
+    <InertPill v-if="sourceLabel" :variant="tone" is-shrinkable>
+      <template #leading><PillIcon :name="sourceGlyph" /></template>
       {{ sourceLabel.toLowerCase() }}
-    </CollectionPill>
-    <CollectionPill v-if="removed" :tone="tone">
-      <template #icon><PillIcon :name="Glyph.Deleted" /></template>
+    </InertPill>
+    <InertPill v-if="removed" :variant="tone">
+      <template #leading><PillIcon :name="Glyph.Deleted" /></template>
       removed
-    </CollectionPill>
+    </InertPill>
   </div>
 </template>

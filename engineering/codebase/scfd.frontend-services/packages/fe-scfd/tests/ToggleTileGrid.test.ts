@@ -1,5 +1,6 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import ToggleTileGrid, { type ToggleTileOption } from '../src/admin/scfdConsole/ToggleTileGrid.vue';
 
 const wrappers: VueWrapper[] = [];
@@ -89,7 +90,12 @@ describe('ToggleTileGrid', () => {
     (alpha.element as HTMLButtonElement).focus();
     expect(document.activeElement).toBe(alpha.element);
     expect(alpha.classes()).toEqual(
-      expect.arrayContaining(['relative', 'min-h-10', 'pointer-coarse:after:absolute', 'focus-visible:outline-2']),
+      expect.arrayContaining([
+        'relative',
+        'min-h-10',
+        'pointer-coarse:after:absolute',
+        ...FocusRing.Default.split(' '),
+      ]),
     );
     expect(alpha.classes().some((name) => name.includes('min-h-[min(44px'))).toBe(true);
   });

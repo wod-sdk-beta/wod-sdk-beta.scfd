@@ -1,6 +1,9 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { SourceGroupModel, SourceOverviewModel } from '../../contracts';
+
 import { groupLabel } from './GroupLabel';
-import { statusWords, PillTone } from './SourceWords';
+
+import { statusWords } from './SourceWords';
 
 /** The fewest days a group trend draws (days). @internal */
 const MinTrendDays = 14;
@@ -74,13 +77,16 @@ export function groupFamiliesOf(sources: readonly SourceOverviewModel[]) {
 const GroupStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'running', 'queued'] as const;
 
 /** A group's collection count and latest outcome. */
-export function groupCollectionPill(sources: readonly SourceOverviewModel[]): { text: string; tone: PillTone } {
+export function groupCollectionState(sources: readonly SourceOverviewModel[]): {
+  text: string;
+  tone: InertPillVariant;
+} {
   const collected = sources.flatMap((source) =>
     source.lastPostFollowUpCapture ? [source.lastPostFollowUpCapture] : [],
   );
-  if (!collected.length) return { text: 'no collection yet', tone: PillTone.Dashed };
+  if (!collected.length) return { text: 'no collection yet', tone: InertPillVariant.Dashed };
   const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
   const count = fresh ? `+${fresh} new` : 'nothing new';
   const status = GroupStatuses.find((status) => collected.some((collection) => collection.status === status));
-  return { text: status ? `${count} · ${statusWords(status)}` : count, tone: PillTone.Outline };
+  return { text: status ? `${count} · ${statusWords(status)}` : count, tone: InertPillVariant.Outline };
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { trendDayOf } from './SourceWords';
 
@@ -119,8 +120,8 @@ function clear() {
       {{ readout }}
     </div>
     <div
-      class="relative flex min-w-0 touch-pan-y items-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-      :class="hitArea.class"
+      class="relative flex min-w-0 touch-pan-y items-end rounded-sm"
+      :class="[hitArea.class, FocusRing.Snug]"
       :style="hitArea.style"
       role="slider"
       tabindex="0"

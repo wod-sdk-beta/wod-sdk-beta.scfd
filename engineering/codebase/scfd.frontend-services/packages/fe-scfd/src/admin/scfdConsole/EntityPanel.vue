@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, EmptyState } from '@wow-two-beta/fe/presentation/display';
+import { Card, EmptyState, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { type EntityPostModel, type EntityTimelineModel, Certainty, EntityStatus } from '../../contracts';
+
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import { kindGlyphOf } from './PostGlyphs';
+
 import {
   cadenceWords,
   domainWords,
@@ -19,13 +20,19 @@ import {
   roleTone,
   roleWords,
 } from './EntityWords';
+
 import { placeText } from './ProcessedWords';
-import { dateOf, PillTone } from './SourceWords';
+
+import { dateOf } from './SourceWords';
 import { useScfdConsole } from './ScfdConsole';
+
 import { ReadState } from './ReadState';
+
 import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+
 import { HttpStatus } from './HttpStatus';
+
 import { SourceTab } from './SourceTab';
 
 /**
@@ -150,16 +157,20 @@ function postPlace(post: EntityPostModel) {
 
     <header class="flex min-w-0 flex-wrap items-center gap-2">
       <h1 class="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">{{ title }}</h1>
-      <CollectionPill :tone="PillTone.Info">
-        <template #icon><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
+      <InertPill :variant="InertPillVariant.Info">
+        <template #leading><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
         {{ entityKindWords(entity.entityType) }}
-      </CollectionPill>
-      <CollectionPill v-if="entity.primaryDomain" :tone="PillTone.Outline" v-bind="{ title: entity.primaryDomain }">
+      </InertPill>
+      <InertPill
+        v-if="entity.primaryDomain"
+        :variant="InertPillVariant.Outline"
+        v-bind="{ title: entity.primaryDomain }"
+      >
         {{ domainWords(entity.primaryDomain) }}
-      </CollectionPill>
-      <CollectionPill v-if="entity.status !== EntityStatus.Active" :tone="PillTone.Warning">
+      </InertPill>
+      <InertPill v-if="entity.status !== EntityStatus.Active" :variant="InertPillVariant.Warning">
         {{ entity.status }}
-      </CollectionPill>
+      </InertPill>
     </header>
     <p v-if="entity.requestedId" class="text-sm text-muted-foreground" role="status">
       The entity asked for was merged into this one.
@@ -232,9 +243,9 @@ function postPlace(post: EntityPostModel) {
                 >
                   <span class="font-semibold">{{ occurrence.label }}</span>
                   <span class="tabular-nums">{{ occurrenceDates(occurrence) }}</span>
-                  <CollectionPill :tone="occurrenceTone(occurrence)">
+                  <InertPill :variant="occurrenceTone(occurrence)">
                     {{ occurrenceStatusWords(occurrence) }}
-                  </CollectionPill>
+                  </InertPill>
                   <span
                     v-if="occurrence.certainty === Certainty.Estimated && !occurrence.predicted"
                     class="text-muted-foreground"
@@ -252,7 +263,7 @@ function postPlace(post: EntityPostModel) {
                   :key="post.postId"
                   class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                 >
-                  <CollectionPill :tone="roleTone(post.role)">{{ roleWords(post) }}</CollectionPill>
+                  <InertPill :variant="roleTone(post.role)">{{ roleWords(post) }}</InertPill>
                   <ConsoleLink
                     v-if="postPlace(post)"
                     :to="postPlace(post)!"

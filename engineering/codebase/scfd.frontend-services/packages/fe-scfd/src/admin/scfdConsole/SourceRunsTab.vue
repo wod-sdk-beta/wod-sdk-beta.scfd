@@ -4,8 +4,9 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   cursorPaging,
   LoadMorePageExtensions,
-  LoadMoreState,
   useLoadMore,
+  LoadMorePhase,
+  LoadMoreStateExtensions,
 } from '@wow-two-beta/fe/foundation/virtualization';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import {
@@ -15,7 +16,7 @@ import {
   ButtonShape,
   ButtonVariant,
 } from '@wow-two-beta/fe/presentation/actions';
-import { Tag, TagVariant } from '@wow-two-beta/fe/presentation/display';
+import { Tag, TagShape, TagVariant, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
 import { FilterSummary } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
@@ -28,26 +29,32 @@ import {
   type SourceRunQuery,
   RunStatus,
 } from '../../contracts';
-import CollectionPill from './CollectionPill.vue';
+
 import PillIcon from './PillIcon.vue';
 import SourceFilterPills from './SourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useScfdConsole } from './ScfdConsole';
+
 import { sectionGlyphOf, Glyph } from './PostGlyphs';
+
 import { activityDayRangeOf } from './SourceActivityCells';
+
 import {
   SourceFilterBarAttribute,
   sourceFilterBarClass,
   sourceFilterSummaryLabels,
   sourceNewItemsClass,
 } from './SourceHeadStyles';
+
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
-import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf, PillTone } from './SourceWords';
-import { CoarseHitArea, Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+
+import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './SourceWords';
+import { CoarseHitArea, Size, Tone, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
+
 import { RunsFilter } from './RunsFilter';
-import { LoadMorePhase } from './LoadMorePhase';
 
 /**
  * A source's runs, newest first: when (its tooltip adds how long the run took), which section with its stage's
@@ -232,11 +239,7 @@ const matchedRuns = computed(() => loader.total.value ?? 0);
 const allRuns = computed(() => Math.max(counts.value?.all ?? matchedRuns.value, matchedRuns.value));
 /** The count is pending until both counts land, while a chip's first page loads, and after a failed read. */
 const countingRuns = computed(
-  () =>
-    loader.total.value === undefined ||
-    !counts.value ||
-    loader.state.value === LoadMoreState.FirstLoad ||
-    loader.state.value === LoadMoreState.Unavailable,
+  () => loader.total.value === undefined || !counts.value || !LoadMoreStateExtensions.isSettled(loader.state.value),
 );
 </script>
 
@@ -256,7 +259,9 @@ const countingRuns = computed(
         <Tag
           v-if="dayRange"
           :variant="TagVariant.Brand"
-          class="h-8 shrink-0 rounded-full px-3 text-sm"
+          :size="Size.Lg"
+          :shape="TagShape.Pill"
+          class="shrink-0"
           :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
           v-bind="{ 'data-activity-day': props.day }"
           @close="clearDay"
@@ -357,11 +362,11 @@ const countingRuns = computed(
                       :class="denseHitArea"
                       v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
                     >
-                      <CollectionPill :tone="PillTone.Outline">
+                      <InertPill :variant="InertPillVariant.Outline">
                         <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
                           {{ ageOf(run.finishedAtUtc ?? run.queuedAtUtc, undefined, true) }}
                         </time>
-                      </CollectionPill>
+                      </InertPill>
                     </ConsoleLink>
                   </Tooltip>
                 </td>
@@ -380,8 +385,8 @@ const countingRuns = computed(
                   </Tooltip>
                   <Tooltip :content="WorkLabels[run.kind]" :open-delay="200">
                     <span
-                      class="relative block w-fit max-w-full truncate rounded text-xs text-muted-foreground [--coarse-hit-gap-y:0px] focus-visible:outline-2 focus-visible:outline-ring"
-                      :class="CoarseHitArea.After"
+                      class="relative block w-fit max-w-full truncate rounded text-xs text-muted-foreground [--coarse-hit-gap-y:0px]"
+                      :class="[CoarseHitArea.After, FocusRing.Flush]"
                       v-bind="{ tabindex: 0, 'data-run-stage': run.kind }"
                     >
                       <template v-if="WorkInitials[run.kind]">
@@ -393,9 +398,9 @@ const countingRuns = computed(
                   </Tooltip>
                 </td>
                 <td class="@min-[46rem]:px-3 @max-[46rem]:order-2 @max-[46rem]:justify-self-end" role="cell">
-                  <CollectionPill :tone="RunTones[run.status]" v-bind="{ 'data-run-status': run.status }">
+                  <InertPill :variant="RunTones[run.status]" v-bind="{ 'data-run-status': run.status }">
                     {{ statusWords(run.status) }}
-                  </CollectionPill>
+                  </InertPill>
                 </td>
                 <td
                   class="min-w-0 @min-[46rem]:px-3 @min-[46rem]:pe-5 @max-[46rem]:order-5 @max-[46rem]:col-span-full"
@@ -420,8 +425,8 @@ const countingRuns = computed(
                     <Tooltip :content="foundText" :open-delay="200">
                       <span
                         tabindex="0"
-                        class="block min-w-0 flex-1 rounded focus-visible:outline-2 focus-visible:outline-ring"
-                        :class="denseHitArea"
+                        class="block min-w-0 flex-1 rounded"
+                        :class="[denseHitArea, FocusRing.Flush]"
                         v-bind="{ 'data-run-found': '' }"
                       >
                         <span class="block truncate">

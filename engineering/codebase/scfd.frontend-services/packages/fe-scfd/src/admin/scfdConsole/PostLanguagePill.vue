@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
@@ -18,8 +18,8 @@ const name = computed(() => languageName(props.language));
     <InertPill
       :variant="props.variant"
       :size="Size.Md"
-      class="relative z-10 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="CoarseHitArea.After"
+      class="relative z-10 shrink-0"
+      :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ tabindex: 0, 'aria-label': name, 'data-post-language': '' }"
     >
       <template #leading><PillIcon :name="Glyph.Language" /></template>

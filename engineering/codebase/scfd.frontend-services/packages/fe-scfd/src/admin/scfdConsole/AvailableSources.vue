@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState } from '@wow-two-beta/fe/presentation/display';
-import { FilterSummary, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { FilterSummary, SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import AvailableSourceItem from './AvailableSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableSourceWords';
@@ -70,9 +70,9 @@ onMounted(() => void session.loadCatalog());
         <div class="min-w-[min(100%,15rem)] flex-1">
           <SearchInput
             v-model="search"
+            :shape="SearchInputShape.Pill"
             :placeholder="`Search ${available.length} sources`"
             v-bind="{ 'aria-label': 'Search available sources' }"
-            class="[&>input]:rounded-full [&>button]:rounded-full"
             is-clearable
           />
         </div>

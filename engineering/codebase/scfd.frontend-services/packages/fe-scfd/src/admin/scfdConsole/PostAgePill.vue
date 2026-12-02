@@ -2,7 +2,7 @@
 import { computed, type Component } from 'vue';
 import { CalendarCheck, FilePlus, FolderDown, FolderSync } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { ageOf, agoOf, eventDatesOf } from './SourceWords';
@@ -34,8 +34,8 @@ const age = computed(() => {
     <InertPill
       :variant="props.variant"
       :size="Size.Md"
-      class="relative z-10 shrink-0 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="CoarseHitArea.After"
+      class="relative z-10 shrink-0 tabular-nums"
+      :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ tabindex: 0, 'aria-label': age.hint, 'data-post-age': props.kind }"
     >
       <template #leading><Icon :icon="presentation.icon" /></template>

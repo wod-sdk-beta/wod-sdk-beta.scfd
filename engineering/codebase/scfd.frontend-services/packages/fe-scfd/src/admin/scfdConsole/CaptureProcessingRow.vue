@@ -1,16 +1,21 @@
 <script setup lang="ts">
+import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing, Size } from '@wow-two-beta/fe/foundation/styles';
 import type { PostProcessingModel } from '../../contracts';
+
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
-import { markLabel, shortRunId } from './ProcessedWords';
+import { markAttrsOf, markLabel, shortRunId } from './ProcessedWords';
+
 import { processorOf } from './ProcessingPassWords';
-import { agoOf, dateTimeOf, PillTone } from './SourceWords';
+
+import { agoOf, dateTimeOf } from './SourceWords';
 import { Glyph } from './PostGlyphs';
+
 import { PlaceKind } from './PlaceKind';
+
 import { SourceTab } from './SourceTab';
 
 /** The boundary between a lower-case and an upper-case letter. @internal */
@@ -104,25 +109,28 @@ const markLines = computed(() =>
         :model="processor.model"
         :lines="markLines"
       />
-      <span
+      <InertPill
         v-else
-        class="inline-grid size-8 place-items-center rounded-full border border-border bg-card text-foreground"
-        role="img"
-        :aria-label="label"
+        :variant="InertPillVariant.Surface"
+        :size="Size.Xl"
+        :shape="InertPillShape.Circle"
+        is-outlined
+        is-focusable
+        v-bind="markAttrsOf(label)"
       >
-        <PillIcon :name="Glyph.Posted" :size="16" />
-      </span>
+        <PillIcon :name="Glyph.Posted" :size="18" />
+      </InertPill>
     </span>
     <div class="grid min-w-0 flex-1 gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold break-all">{{ processor.schema }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <CollectionPill :tone="PillTone.Outline">
+        <InertPill :variant="InertPillVariant.Outline">
           {{ props.result.isCurrent ? 'current capture' : 'older capture' }}
-        </CollectionPill>
-        <CollectionPill :tone="props.result.output == null ? PillTone.Warning : PillTone.Outline">
+        </InertPill>
+        <InertPill :variant="props.result.output == null ? InertPillVariant.Warning : InertPillVariant.Outline">
           {{ status }}
-        </CollectionPill>
+        </InertPill>
       </div>
       <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
         <div v-if="props.result.processedAtUtc" class="flex gap-1.5">
@@ -157,7 +165,8 @@ const markLines = computed(() =>
       </p>
       <details v-else class="text-xs" v-bind="{ 'data-processor-output': '' }">
         <summary
-          class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
+          :class="FocusRing.Default"
         >
           Output{{ fields.length ? ` · ${fields.length} fields` : '' }}
         </summary>

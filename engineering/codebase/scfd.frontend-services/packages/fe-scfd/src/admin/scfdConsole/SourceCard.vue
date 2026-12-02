@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { type SourceOverviewModel, SourceOverviewState } from '../../contracts';
+
 import ConsoleLink from './ConsoleLink.vue';
-import CollectionPill from './CollectionPill.vue';
 import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceMethodIcon from './SourceMethodIcon.vue';
 import { sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
-import { readMethodOf, PillTone } from './SourceWords';
+
+import { readMethodOf } from './SourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
@@ -36,11 +38,15 @@ const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
           {{ props.source.name }}
         </ConsoleLink>
       </Tooltip>
-      <CollectionPill
-        :tone="props.source.state === SourceOverviewState.NeedsAttention ? PillTone.Warning : PillTone.Neutral"
+      <InertPill
+        :variant="
+          props.source.state === SourceOverviewState.NeedsAttention
+            ? InertPillVariant.Warning
+            : InertPillVariant.Neutral
+        "
       >
         {{ sourceStateLabel(props.source).toLowerCase() }}
-      </CollectionPill>
+      </InertPill>
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">

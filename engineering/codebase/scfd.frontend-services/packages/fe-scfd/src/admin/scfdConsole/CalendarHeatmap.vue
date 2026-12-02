@@ -135,7 +135,7 @@ import { useLocale, useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n
 import { AnchoredPositioner, Direction, Portal, useDirection } from '@wow-two-beta/fe/foundation/primitives';
 import { useEscape } from '@wow-two-beta/fe/foundation/shortcuts';
 import { useControlled } from '@wow-two-beta/fe/foundation/state';
-import { CoarseHitArea, cn } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, cn, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Renders per-day activity as week columns over weekday rows, month labels above, one button per day.
@@ -499,11 +499,13 @@ defineExpose({ el });
           :aria-label="day.label"
           :aria-pressed="day.key === selectedKey"
           :aria-current="day.key === todayKey ? 'date' : undefined"
-          class="relative flex size-(--heatmap-cell) items-center justify-center rounded-[3px] transition-[outline-color] forced-colors:forced-color-adjust-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+          class="relative flex size-(--heatmap-cell) items-center justify-center rounded-[3px] transition-[outline-color] forced-colors:forced-color-adjust-none"
           :class="[
             day.fill,
             day.key === selectedKey && 'ring-2 ring-primary ring-offset-1 ring-offset-card',
             CoarseHitArea.After,
+            ,
+            FocusRing.Snug,
           ]"
           :style="{ gridColumn: day.column + 2, gridRow: day.row + 2 }"
           @pointerenter="enter($event, day)"

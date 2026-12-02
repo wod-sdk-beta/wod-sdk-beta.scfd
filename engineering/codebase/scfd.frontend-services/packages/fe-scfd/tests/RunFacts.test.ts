@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../src/contracts';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import RunFacts from '../src/admin/scfdConsole/RunFacts.vue';
@@ -74,7 +75,7 @@ describe('run facts', () => {
     const link = fact(wrapper, 'ran').get('a');
     expect(link.attributes('href')).toBe('/#/pipeline');
     expect(link.attributes('aria-label')).toContain('Open the run');
-    expect(link.classes()).toContain('focus-visible:outline-2');
+    expect(link.classes()).toEqual(expect.arrayContaining(FocusRing.Default.split(' ')));
     expect(fact(wrapper, 'requests').exists()).toBe(false);
   });
 });

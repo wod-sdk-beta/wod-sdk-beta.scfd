@@ -2,16 +2,16 @@
 import { computed } from 'vue';
 import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { inertPillVariants, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import PillIcon from './PillIcon.vue';
-import { markLabel } from './ProcessedWords';
+import { markAttrsOf, markLabel } from './ProcessedWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
  * Shows the answering AI brand or the rule that tagged the post. Its tooltip shows the recorded passes and metrics.
- * Given a `variant`, it is a pill in a card's pill row: the SDK pill's tint at its `md` height, drawn square (24px), as
- * the SDK pill has no icon-only shape. Without one it is the 32px mark of the pipeline and processing rows.
+ * Given a `variant`, it is a pill in a card's pill row: the SDK pill's tint at its `md` height, as a circle. Without
+ * one it is the `xl` circle of the pipeline and processing rows: a card fill and an edge.
  */
 defineOptions({ name: 'ProviderMark' });
 const props = withDefaults(
@@ -26,26 +26,21 @@ const props = withDefaults(
   { provider: undefined, model: undefined, rule: undefined, variant: undefined, placement: 'top-end' },
 );
 const label = computed(() => markLabel(props.provider, props.model, props.rule));
-const boxClass = computed(() =>
-  props.variant
-    ? inertPillVariants({ variant: props.variant, size: Size.Md, class: 'size-6 justify-center px-0' })
-    : 'inline-grid size-8 place-items-center rounded-full border border-border bg-card text-foreground backdrop-blur-md',
-);
 </script>
 
 <template>
   <Tooltip :open-delay="150" :placement="props.placement">
-    <span
-      class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="boxClass"
-      tabindex="0"
-      role="img"
-      :aria-label="label"
-      v-bind="props.variant ? { 'data-provider-pill': '' } : {}"
+    <InertPill
+      :variant="props.variant ?? InertPillVariant.Surface"
+      :size="props.variant ? Size.Md : Size.Xl"
+      :shape="InertPillShape.Circle"
+      :is-outlined="!props.variant"
+      is-focusable
+      v-bind="props.variant ? { ...markAttrsOf(label), 'data-provider-pill': '' } : markAttrsOf(label)"
     >
       <PillIcon v-if="props.rule" :name="Glyph.Branch" :size="props.variant ? 14 : 18" />
       <AiBrandMark v-else :provider="props.provider" :model="props.model" :size="props.variant ? 14 : 18" />
-    </span>
+    </InertPill>
     <template #content>
       <span class="grid gap-0.5 font-mono text-xs whitespace-nowrap">
         <span class="font-semibold">{{ label }}</span>

@@ -9,16 +9,21 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  InertPill,
+  InertPillVariant,
 } from '@wow-two-beta/fe/presentation/display';
 import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
+
 import ChoicePicker from './ChoicePicker.vue';
-import CollectionPill from './CollectionPill.vue';
 import { useScfdConsole } from './ScfdConsole';
+
 import ConsoleLink from './ConsoleLink.vue';
-import { agoOf, clockOf, dateTimeOf, webUrlOf, PillTone } from './SourceWords';
+import { agoOf, clockOf, dateTimeOf, webUrlOf } from './SourceWords';
 import { DiscoveryState } from '../../contracts';
+
 import { Padding, Radius, Size } from '@wow-two-beta/fe/foundation/styles';
 import { DiscoveryFilter } from './DiscoveryFilter';
+
 import { PlaceKind } from './PlaceKind';
 
 /**
@@ -46,11 +51,11 @@ const states = [
   { value: DiscoveryFilter.Gone, label: 'Gone' },
 ] as const;
 /** Each state's pill tone. @internal */
-const StateTones: Readonly<Record<DiscoveryState, PillTone>> = {
-  [DiscoveryState.Pending]: PillTone.Info,
-  [DiscoveryState.Captured]: PillTone.Success,
-  [DiscoveryState.Failed]: PillTone.Danger,
-  [DiscoveryState.Gone]: PillTone.Neutral,
+const StateTones: Readonly<Record<DiscoveryState, InertPillVariant>> = {
+  [DiscoveryState.Pending]: InertPillVariant.Info,
+  [DiscoveryState.Captured]: InertPillVariant.Success,
+  [DiscoveryState.Failed]: InertPillVariant.Danger,
+  [DiscoveryState.Gone]: InertPillVariant.Neutral,
 };
 
 function filterBy(value: DiscoveryFilter) {
@@ -157,9 +162,9 @@ watch(
             </TableCell>
             <TableCell>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <CollectionPill :tone="StateTones[item.state]" v-bind="{ 'data-discovery-state': item.state }">
+                <InertPill :variant="StateTones[item.state]" v-bind="{ 'data-discovery-state': item.state }">
                   {{ item.state }}
-                </CollectionPill>
+                </InertPill>
                 <span v-if="item.state === DiscoveryState.Pending" class="text-xs text-muted-foreground">
                   next capture {{ clockOf(item.nextDetailAtUtc) }}
                 </span>

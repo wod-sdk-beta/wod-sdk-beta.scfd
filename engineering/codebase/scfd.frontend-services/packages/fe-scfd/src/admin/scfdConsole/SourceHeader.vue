@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Plug, Square } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
@@ -14,18 +15,25 @@ import {
   SourceState,
   RunTrigger,
 } from '../../contracts';
+
 import { groupLabel } from './GroupLabel';
+
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import { WorkLabels } from './PipelineActivity';
+
 import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
+
 import PillIcon from './PillIcon.vue';
 import SlashedPlugIcon from './SlashedPlugIcon.vue';
 import SourceAvatar from './SourceAvatar.vue';
 import { sourcePauseReason, sourceStateLabel, sourceTypeLabel } from './SourcePresentation';
+
 import { useScfdConsole } from './ScfdConsole';
+
 import { sourceProfileSchema } from './SourceProfileSchema';
+
 import {
   SourceControlLabels,
   ageOf,
@@ -42,18 +50,23 @@ import {
   webUrlOf,
   whenOf,
   type TipLine,
-  PillTone,
   TipTone,
   ReadMethod,
   NextRunTiming,
 } from './SourceWords';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
+
 import { ReadingControlState } from './ReadingControlState';
+
 import { RunControlState } from './RunControlState';
+
 import { RunPhase } from './RunPhase';
+
 import { KnobSide } from './KnobSide';
+
 import { KnobTone } from './KnobTone';
+
 import { KnobTrackTone } from './KnobTrackTone';
 
 /**
@@ -163,7 +176,7 @@ const live = computed(() => last.value?.status === RunStatus.Running || last.val
 /** The newest completed or partial run: the knob's age, when the source last gave posts. */
 const success = computed(() => props.source.lastSuccessfulPostFollowUpCapture);
 const lastFailed = computed(
-  () => last.value?.status === RunStatus.Failed || lastPostFollowUpCaptureTone(last.value) === PillTone.Danger,
+  () => last.value?.status === RunStatus.Failed || lastPostFollowUpCaptureTone(last.value) === InertPillVariant.Danger,
 );
 const lastText = computed(() => {
   if (last.value?.status === RunStatus.Running) return SourceControlLabels.Running;
@@ -512,7 +525,8 @@ function pressRun() {
             target="_blank"
             rel="noopener noreferrer"
             :aria-label="openLabel"
-            class="group/avatar relative inline-flex shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:-inset-1 after:content-['']"
+            class="group/avatar relative inline-flex shrink-0 rounded-xl after:absolute after:-inset-1 after:content-['']"
+            :class="FocusRing.Default"
             v-bind="{ 'data-source-home': '' }"
           >
             <SourceAvatar
@@ -555,8 +569,8 @@ function pressRun() {
               </span>
             </template>
             <p
-              class="truncate text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              :class="needsAttention ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
+              class="truncate text-xs font-medium"
+              :class="[needsAttention ? 'text-warning-soft-foreground' : 'text-muted-foreground', FocusRing.Default]"
               v-bind="{
                 'data-source-state': '',
                 'data-source-health': healthTip.length ? '' : undefined,
@@ -598,7 +612,8 @@ function pressRun() {
           <span
             :tabindex="readingWhy ? 0 : undefined"
             :aria-label="readingWhy || undefined"
-            class="flex min-w-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[48rem]/source:w-40"
+            class="flex min-w-0 rounded-full @min-[48rem]/source:w-40"
+            :class="FocusRing.Default"
           >
             <KnobButton
               :knob-side="readingActive ? KnobSide.End : KnobSide.Start"
@@ -650,7 +665,8 @@ function pressRun() {
           <span
             :tabindex="runWhy ? 0 : undefined"
             :aria-label="runWhy || undefined"
-            class="flex min-w-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[48rem]/source:w-40"
+            class="flex min-w-0 rounded-full @min-[48rem]/source:w-40"
+            :class="FocusRing.Default"
           >
             <KnobButton
               :knob-side="runLook.side"

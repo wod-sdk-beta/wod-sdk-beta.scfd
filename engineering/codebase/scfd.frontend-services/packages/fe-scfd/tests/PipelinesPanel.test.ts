@@ -115,9 +115,9 @@ describe('stage chips', () => {
     );
     const chip = (kind: string) => rowOf(wrapper, 'p1').get(`[data-stage-chip="${kind}"]`);
 
-    expect(chip('postPreviewCapture').get('[data-tone]').attributes('data-tone')).toBe('success');
-    expect(chip('postContentProcessing').get('[data-tone]').attributes('data-tone')).toBe('danger');
-    expect(chip('postFollowUpCapture').get('[data-tone]').attributes('data-tone')).toBe('dashed');
+    expect(chip('postPreviewCapture').get('[data-variant]').attributes('data-variant')).toBe('success');
+    expect(chip('postContentProcessing').get('[data-variant]').attributes('data-variant')).toBe('danger');
+    expect(chip('postFollowUpCapture').get('[data-variant]').attributes('data-variant')).toBe('dashed');
     expect(chip('postPreviewCapture').text()).toMatch(/^PPC/);
     expect(chip('postFollowUpCapture').text()).toBe('PFC');
     expect(chip('postContentProcessing').text()).toMatch(/^PCP/);
@@ -222,7 +222,7 @@ describe('run history reads', () => {
     const { wrapper } = show([pipelineOf('p1')], [runOf('p1', { status: 'completed' })], { p1: 'stale' });
     const row = rowOf(wrapper, 'p1');
     expect(row.get('[data-runs-stale]').text()).toBe('stale');
-    expect(row.get('[data-stage-chip="postPreviewCapture"] [data-tone]').attributes('data-tone')).toBe('success');
+    expect(row.get('[data-stage-chip="postPreviewCapture"] [data-variant]').attributes('data-variant')).toBe('success');
   });
 });
 

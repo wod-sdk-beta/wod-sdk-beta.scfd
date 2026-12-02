@@ -106,10 +106,10 @@ describe('discoveries', () => {
       discoveryOf('gone', { state: 'gone' }),
     ]);
     const pill = (id: string) => rowOf(wrapper, id).get('[data-discovery-state]');
-    expect(pill('wait').attributes('data-tone')).toBe('info');
-    expect(pill('done').attributes('data-tone')).toBe('success');
-    expect(pill('bad').attributes('data-tone')).toBe('danger');
-    expect(pill('gone').attributes('data-tone')).toBe('neutral');
+    expect(pill('wait').attributes('data-variant')).toBe('info');
+    expect(pill('done').attributes('data-variant')).toBe('success');
+    expect(pill('bad').attributes('data-variant')).toBe('danger');
+    expect(pill('gone').attributes('data-variant')).toBe('neutral');
     expect(pill('done').text()).toBe('captured');
     expect(rowOf(wrapper, 'wait').text()).toContain(`next capture ${clockOf('2026-11-30T12:00:00Z')}`);
     expect(rowOf(wrapper, 'done').text()).not.toContain('next capture');

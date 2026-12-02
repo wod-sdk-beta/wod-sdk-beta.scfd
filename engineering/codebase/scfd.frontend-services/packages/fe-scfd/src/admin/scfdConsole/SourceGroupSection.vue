@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import type { SourceOverviewModel } from '../../contracts';
 import SourceCard from './SourceCard.vue';
 import SourceRow from './SourceRow.vue';
@@ -35,8 +35,8 @@ const emit = defineEmits<{ toggle: [] }>();
     <header v-if="!props.isBare" class="mb-3 flex min-w-0 items-center gap-2">
       <button
         type="button"
-        class="relative -ms-1.5 inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
-        :class="CoarseHitArea.After"
+        class="relative -ms-1.5 inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-start hover:bg-muted/60"
+        :class="[CoarseHitArea.After, FocusRing.Flush]"
         :aria-expanded="props.isExpanded"
         :aria-controls="`${props.group.elementId}-list`"
         @click="emit('toggle')"

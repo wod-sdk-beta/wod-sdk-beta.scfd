@@ -20,7 +20,6 @@ export {
   runProblem,
   StateWords,
   GalleryView,
-  PillTone,
   ReadMethod,
 } from './scfdConsole/SourceWords';
 export { OtherGroupKey, groupElementId, type GalleryGroup } from './scfdConsole/SourceGroups';
@@ -33,7 +32,6 @@ export { default as ScfdConnectPanel } from './scfdConsole/ScfdConnectPanel.vue'
 export { default as ContainerSwitch } from './scfdConsole/ContainerSwitch.vue';
 export { default as ConsoleNotices } from './scfdConsole/ConsoleNotices.vue';
 export { default as ConsoleLink } from './scfdConsole/ConsoleLink.vue';
-export { default as CollectionPill } from './scfdConsole/CollectionPill.vue';
 export { default as SourceIcon } from './scfdConsole/SourceIcon.vue';
 export { default as PillIcon } from './scfdConsole/PillIcon.vue';
 export { default as NewPostsBars } from './scfdConsole/NewPostsBars.vue';

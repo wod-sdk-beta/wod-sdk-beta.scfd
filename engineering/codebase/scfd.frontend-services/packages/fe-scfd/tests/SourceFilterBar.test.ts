@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
+import { Tag } from '@wow-two-beta/fe/presentation/display';
 import type { SourcePostFacet, SourcePostFilters, SourcePostSort } from '../src/contracts';
 import SourceFilterBar from '../src/admin/scfdConsole/SourceFilterBar.vue';
 
@@ -127,15 +128,16 @@ describe('SourceFilterBar', () => {
     expect(new URLSearchParams(window.location.search).has('sort')).toBe(false);
   });
 
-  it('shows applied advanced filters as removable chips, and clear keeps the sort', async () => {
+  it('shows applied advanced filters as removable pills, and clear keeps the sort', async () => {
     const { wrapper, search, filters, sort } = render({
       search: 'show',
       filters: { type: ['event'], section: ['s1'], availability: ['gone'] },
       sort: 'collected',
     });
-    const chips = wrapper.findAll('button[aria-label^="Remove "]');
-    expect(chips.map((chip) => chip.text())).toEqual(['Section: Fashion', 'Availability: Gone']);
-    await chips[0]!.trigger('click');
+    const pills = wrapper.findAllComponents(Tag);
+    expect(pills.map((pill) => pill.text())).toEqual(['Section: Fashion', 'Availability: Gone']);
+    expect(pills.map((pill) => pill.props('shape'))).toEqual(['pill', 'pill']);
+    await pills[0]!.get('button[aria-label="Remove Section: Fashion filter"]').trigger('click');
     expect(filters.value).toEqual({ type: ['event'], section: [], availability: ['gone'] });
     await wrapper.get('[data-filter-summary-clear]').trigger('click');
     expect(search.value).toBe('');

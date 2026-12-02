@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { computed, useAttrs, useId } from 'vue';
 import { LoaderCircle } from 'lucide-vue-next';
 import { KnobSide } from './KnobSide';
@@ -81,11 +82,13 @@ function press(event: MouseEvent) {
   <component
     :is="props.readonly ? 'div' : 'button'"
     v-bind="{ ...attrs, ...ownAttrs }"
-    class="relative inline-flex h-[42px] w-full min-w-0 items-center rounded-full border text-xs font-semibold whitespace-nowrap transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
+    class="relative inline-flex h-[42px] w-full min-w-0 items-center rounded-full border text-xs font-semibold whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
     :class="[
       TrackClass[props.tone],
       props.isDisabled && 'opacity-35 grayscale',
       !props.readonly && TrackHoverClass[props.tone],
+      ,
+      FocusRing.Default,
     ]"
     @click="press"
   >

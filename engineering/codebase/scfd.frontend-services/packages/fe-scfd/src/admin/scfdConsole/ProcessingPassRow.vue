@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { FocusRing, Size } from '@wow-two-beta/fe/foundation/styles';
 import { computed } from 'vue';
 import { type ProcessedAttemptModel, type ProcessedPassModel, CallOutcome, ExtractionStatus } from '../../contracts';
-import CollectionPill from './CollectionPill.vue';
+
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
-import { costText, latencyText, markLabel, PassWords, shortRunId, tokensDetail } from './ProcessedWords';
+import { costText, latencyText, markAttrsOf, markLabel, PassWords, shortRunId, tokensDetail } from './ProcessedWords';
+
 import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostText } from './ProcessingPassWords';
-import { agoOf, dateTimeOf, PillTone } from './SourceWords';
+
+import { agoOf, dateTimeOf } from './SourceWords';
 import { Glyph } from './PostGlyphs';
 
 /**
@@ -59,30 +63,33 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
 <template>
   <li class="flex min-w-0 items-start gap-3 py-4" v-bind="{ 'data-pass': props.pass.pass }">
     <span class="shrink-0" v-bind="{ 'data-pass-brand': '' }">
-      <span
+      <InertPill
         v-if="answer.rule"
-        class="inline-grid size-8 place-items-center rounded-full border border-border bg-card text-foreground"
-        role="img"
-        :aria-label="label"
+        :variant="InertPillVariant.Surface"
+        :size="Size.Xl"
+        :shape="InertPillShape.Circle"
+        is-outlined
+        is-focusable
+        v-bind="markAttrsOf(label)"
       >
-        <PillIcon :name="Glyph.Section" :size="16" />
-      </span>
+        <PillIcon :name="Glyph.Section" :size="18" />
+      </InertPill>
       <ProviderMark v-else :provider="answer.provider" :model="answer.model" :lines="markLines" />
     </span>
     <div class="grid min-w-0 flex-1 gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-sm font-semibold">{{ PassWords[props.pass.pass] ?? props.pass.pass }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
-        <CollectionPill
+        <InertPill
           v-if="props.pass.status !== ExtractionStatus.Done"
-          :tone="PillTone.Warning"
+          :variant="InertPillVariant.Warning"
           v-bind="{ 'data-pass-status': '' }"
         >
           {{ props.pass.status }}
-        </CollectionPill>
-        <CollectionPill v-if="calls.total > 1" :tone="PillTone.Outline" v-bind="{ 'data-final-attempt': '' }">
+        </InertPill>
+        <InertPill v-if="calls.total > 1" :variant="InertPillVariant.Outline" v-bind="{ 'data-final-attempt': '' }">
           final attempt {{ calls.number }} of {{ calls.total }}
-        </CollectionPill>
+        </InertPill>
       </div>
       <p v-if="props.pass.error" class="text-sm break-words text-muted-foreground">{{ props.pass.error }}</p>
       <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
@@ -93,7 +100,8 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
       </dl>
       <details v-if="calls.others.length" class="group text-xs" v-bind="{ 'data-other-attempts': '' }">
         <summary
-          class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
+          :class="FocusRing.Default"
         >
           {{ calls.othersBefore ? 'Previous attempts' : 'Other attempts' }} · {{ calls.others.length }}
           <template v-if="othersCost">· {{ othersCost }}</template>
@@ -108,12 +116,12 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
             <time :datetime="attempt.atUtc" class="font-medium whitespace-nowrap" :title="agoOf(attempt.atUtc)">
               {{ dateTimeOf(attempt.atUtc) }}
             </time>
-            <CollectionPill
-              :tone="attempt.outcome === CallOutcome.Succeeded ? PillTone.Success : PillTone.Warning"
+            <InertPill
+              :variant="attempt.outcome === CallOutcome.Succeeded ? InertPillVariant.Success : InertPillVariant.Warning"
               class="w-fit"
             >
               {{ OutcomeWords[attempt.outcome] ?? attempt.outcome }}
-            </CollectionPill>
+            </InertPill>
             <span class="min-w-0 break-words text-muted-foreground">{{ attemptDetail(attempt) }}</span>
             <span class="whitespace-nowrap tabular-nums">
               {{ latencyText(attempt.latencyMs) }} · {{ attemptCostText(attempt) }}
