@@ -39,7 +39,7 @@ import {
   SourceReadiness,
 } from '@wow-two-beta/fe-scfd/contracts';
 import { SourceRunLimits, SourceScopeSchemaId } from '@wow-two-beta/fe-scfd/contracts';
-import { demoEntities, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
+import { demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
 
 /** Milliseconds in one day. @internal */
@@ -1415,9 +1415,9 @@ export function createDemoScfdClient(): ScfdClient {
     );
   }
 
-  /** The AI's synthetic reading of Afisha.uz and the entities it found, built on first use. */
-  let entities: ReturnType<typeof demoEntities> | undefined;
-  const entitiesOf = () => (entities ??= demoEntities(afisha.id, sourcePosts(afisha.id), fixed));
+  /** The AI's synthetic reading of Afisha.uz and the subjects it found, built on first use. */
+  let subjects: ReturnType<typeof demoSubjects> | undefined;
+  const subjectsOf = () => (subjects ??= demoSubjects(afisha.id, sourcePosts(afisha.id), fixed));
 
   /** Every media size the policy can hold, in the order Media lists them. */
   const imagePresets: readonly SourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
@@ -1457,9 +1457,9 @@ export function createDemoScfdClient(): ScfdClient {
         const source = sources.find((row) => row.id === itemId);
         return source ? reply(summaryOf(source)) : missing();
       }
-      if (resource === DemoResource.Entities) {
+      if (resource === DemoResource.Subjects) {
         if (!inContainer) return missing();
-        const data = entitiesOf();
+        const data = subjectsOf();
         if (itemId === DemoItem.Calendar) return reply(data.calendar(url.searchParams));
         if (itemId === DemoItem.Events)
           return reply({ data: [], next: url.searchParams.get('cursor') ?? '0', hasMore: false });
@@ -1468,10 +1468,10 @@ export function createDemoScfdClient(): ScfdClient {
           return page ? reply(page) : missing();
         }
         if (itemId) {
-          const entity = data.get(itemId);
-          return entity ? reply({ ...entity, containerId }) : missing();
+          const subject = data.get(itemId);
+          return subject ? reply({ ...subject, containerId }) : missing();
         }
-        return reply(data.search(url.searchParams).map((entity) => ({ ...entity, containerId })));
+        return reply(data.search(url.searchParams).map((subject) => ({ ...subject, containerId })));
       }
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Capabilities) {
         const demo = demoOf(itemId);

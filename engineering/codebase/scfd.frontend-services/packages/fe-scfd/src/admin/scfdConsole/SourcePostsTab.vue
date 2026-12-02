@@ -33,7 +33,7 @@ import {
   type SourceOverviewModel,
   type SourcePostModel,
   PostState,
-  EntityType,
+  SubjectType,
   EventTiming,
   SourcePostFilterKey,
 } from '../../contracts';
@@ -166,7 +166,7 @@ function hasTopPills(post: SourcePostModel) {
   return !!post.listing || post.state === PostState.Gone || !!post.publisherCategory?.trim() || !!post.language;
 }
 function isListingCard(post: SourcePostModel) {
-  return post.kind === EntityType.Listing || !!post.listing;
+  return post.kind === SubjectType.Listing || !!post.listing;
 }
 /** Which image each card's carousel shows, by post. */
 const imageIndexes = ref<Record<string, number>>({});

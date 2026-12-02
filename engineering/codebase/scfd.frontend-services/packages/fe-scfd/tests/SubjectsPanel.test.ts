@@ -3,9 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { EntityCalendarEntryModel, EntitySummaryModel } from '../src/contracts';
+import type { SubjectCalendarEntryModel, SubjectSummaryModel } from '../src/contracts';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
-import EntitiesPanel from '../src/admin/scfdConsole/EntitiesPanel.vue';
+import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -22,11 +22,11 @@ const LinkStub = defineComponent({
   },
 });
 
-const entityOf = (id: string, year: number): EntitySummaryModel => ({
+const subjectOf = (id: string, year: number): SubjectSummaryModel => ({
   id,
   containerId: 'pool',
-  entityType: 'event',
-  name: `Entity ${id}`,
+  subjectType: 'event',
+  name: `Subject ${id}`,
   aliases: [],
   status: 'active',
   cadence: 'annual',
@@ -36,9 +36,9 @@ const entityOf = (id: string, year: number): EntitySummaryModel => ({
   sources: 1,
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 });
-const entry: EntityCalendarEntryModel = {
-  entityId: 'week',
-  entityType: 'event',
+const entry: SubjectCalendarEntryModel = {
+  subjectId: 'week',
+  subjectType: 'event',
   name: 'Tashkent Fashion Week',
   cadence: 'annual',
   posts: 1,
@@ -52,51 +52,51 @@ const entry: EntityCalendarEntryModel = {
   },
 };
 
-async function show(found: readonly EntitySummaryModel[]) {
+async function show(found: readonly SubjectSummaryModel[]) {
   session = {
     containerId: ref('pool'),
-    searchEntities: vi.fn(async () => ResultExtensions.ok(found)),
-    readEntityCalendar: vi.fn(async () => ResultExtensions.ok([entry])),
+    searchSubjects: vi.fn(async () => ResultExtensions.ok(found)),
+    readSubjectCalendar: vi.fn(async () => ResultExtensions.ok([entry])),
   } as unknown as ScfdConsole;
-  const wrapper = mount(EntitiesPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
+  const wrapper = mount(SubjectsPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
   wrappers.push(wrapper);
   await flushPromises();
   return wrapper;
 }
-const countOf = (wrapper: Awaited<ReturnType<typeof show>>) => wrapper.get('[data-entities-count]').text();
+const countOf = (wrapper: Awaited<ReturnType<typeof show>>) => wrapper.get('[data-subjects-count]').text();
 
-describe('entities list count', () => {
-  it('says how many entities it found, and how many the year filter leaves', async () => {
-    const wrapper = await show([entityOf('a', 2026), entityOf('b', 2025)]);
-    expect(countOf(wrapper)).toBe('2 entities');
+describe('subjects list count', () => {
+  it('says how many subjects it found, and how many the year filter leaves', async () => {
+    const wrapper = await show([subjectOf('a', 2026), subjectOf('b', 2025)]);
+    expect(countOf(wrapper)).toBe('2 subjects');
     expect(countOf(wrapper)).not.toContain('Narrow the search');
 
     const [, year] = wrapper.findAllComponents(ChoicePicker);
     year!.vm.$emit('update:modelValue', '2025');
     await flushPromises();
-    expect(countOf(wrapper)).toBe('1 of 2 entities');
+    expect(countOf(wrapper)).toBe('1 of 2 subjects');
   });
 
   it('says the list is only the first 100 when the search returns its limit', async () => {
-    const wrapper = await show(Array.from({ length: 100 }, (_, index) => entityOf(`e${index}`, 2026)));
-    expect(countOf(wrapper)).toContain('100 entities');
+    const wrapper = await show(Array.from({ length: 100 }, (_, index) => subjectOf(`e${index}`, 2026)));
+    expect(countOf(wrapper)).toContain('100 subjects');
     expect(countOf(wrapper)).toContain('First 100 only. Narrow the search to see the rest.');
 
     const [, year] = wrapper.findAllComponents(ChoicePicker);
     year!.vm.$emit('update:modelValue', '2024');
     await flushPromises();
-    expect(countOf(wrapper)).toContain('0 of 100 entities');
+    expect(countOf(wrapper)).toContain('0 of 100 subjects');
     expect(countOf(wrapper)).toContain('Narrow the search');
-    expect(wrapper.text()).toContain('No entity matches.');
+    expect(wrapper.text()).toContain('No subject matches.');
   });
 
   it('shows no count when nothing was found', async () => {
     const wrapper = await show([]);
-    expect(wrapper.find('[data-entities-count]').exists()).toBe(false);
+    expect(wrapper.find('[data-subjects-count]').exists()).toBe(false);
   });
 });
 
-describe('entities row links', () => {
+describe('subjects row links', () => {
   const ring = [
     'focus-visible:after:outline-2',
     'focus-visible:after:-outline-offset-2',
@@ -104,8 +104,8 @@ describe('entities row links', () => {
   ];
 
   it('keep a visible focus ring over the whole row in the list', async () => {
-    const wrapper = await show([entityOf('a', 2026)]);
-    const link = wrapper.get('[aria-label="Entities"] a[data-to]');
+    const wrapper = await show([subjectOf('a', 2026)]);
+    const link = wrapper.get('[aria-label="Subjects"] a[data-to]');
     expect(link.classes()).toEqual(expect.arrayContaining(ring));
     expect(link.classes()).toContain('after:inset-0');
   });

@@ -57,10 +57,10 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   (by hand) and `.../widths-automated.md` (by tests), phone and tablet in both orientations. Wiring:
   `.../responsive/device-class.md`.
 
-## Subject card galleries
+## Post card galleries
 
-- At the desktop breakpoint `lg`, every subject card gallery uses four columns with the sidebar open and five
-  with the sidebar collapsed to its rail. Use `subjectCardGridClass` in `PostGalleryStyles.ts` for the shared rule.
+- Every post card gallery (Posts, Processed) fills auto columns at `postGalleryMinColumnWidth` from
+  `PostGalleryStyles.ts`, so the sidebar open or collapsed to its rail changes the count (four to five at 1440).
   Review tablet and phone column counts separately.
 - Over cover images, use the Ocharo Events glass badge treatment. `CollectionPill` with `tone="glass"` uses the
   SDK glass badge, a dark translucent tint, and white icon and text. Keep labels short and provide a meaningful

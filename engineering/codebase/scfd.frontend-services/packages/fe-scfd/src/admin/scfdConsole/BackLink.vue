@@ -7,7 +7,7 @@ import type { ConsolePlace } from './ScfdConsole';
 
 /**
  * The one back link of a detail page: a chevron and the name of the place it returns to ("Posts of Afisha.uz", "All
- * entities"), muted above the page header, with a visible focus ring for the keyboard.
+ * subjects"), muted above the page header, with a visible focus ring for the keyboard.
  */
 defineOptions({ name: 'BackLink' });
 defineProps<{

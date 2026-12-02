@@ -2,11 +2,11 @@ import {
   PostState,
   type PostKind,
   type Cadence,
-  type EntityCalendarEntryModel,
-  type EntityPostModel,
-  type EntitySummaryModel,
-  type EntityTimelineModel,
-  type EntityType,
+  type SubjectCalendarEntryModel,
+  type SubjectPostModel,
+  type SubjectSummaryModel,
+  type SubjectTimelineModel,
+  type SubjectType,
   type OccurrenceModel,
   type ProcessedAnswerModel,
   type ProcessedAttemptModel,
@@ -113,7 +113,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
-          entityType: 'event',
+          subjectType: 'event',
           domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true }, fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
@@ -146,7 +146,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.AutumnShowroom:
       return {
         tags: tags({
-          entityType: 'event',
+          subjectType: 'event',
           domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', primary: true }, fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
@@ -176,7 +176,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.SeasonFabrics:
       return {
         tags: tags({
-          entityType: 'none',
+          subjectType: 'none',
           domains: [fashion],
           topics: post.title === DemoPostTitle.FiveDesigners ? ['designers', 'local-brands'] : ['fabrics', 'textiles'],
           about:
@@ -191,7 +191,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.RishtanCeramics:
       return {
         tags: tags({
-          entityType: 'event',
+          subjectType: 'event',
           domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', primary: true }],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
@@ -204,14 +204,14 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.TwoYearExhibition:
       return {
         tags: tags({
-          entityType: 'unsure',
+          subjectType: 'unsure',
           domains: [],
           topics: ['exhibition'],
           about: 'an exhibition across two years',
           timeframe: 'unsure',
           confidence: 0.42,
           flags: [
-            { field: 'entityType', reason: 'unsure', proposed: 'event' },
+            { field: 'subjectType', reason: 'unsure', proposed: 'event' },
             { field: 'domains', reason: 'unknown node', proposed: 'fine-art/installations' },
           ],
           answer: answer(Haiku, 290, 1730, 2, at, [1080, 158]),
@@ -225,7 +225,7 @@ function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'ext
     case DemoPostTitle.MuseumThisMonth:
       return {
         tags: tags({
-          entityType: 'none',
+          subjectType: 'none',
           domains: [{ key: 'fine-art/photography', label: 'Photography', primary: true }],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
@@ -275,13 +275,13 @@ export function demoProcessedPage(
   params: URLSearchParams,
 ): Pick<SourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
   const items = processedPostsOf(posts);
-  const type = params.get('entityType');
+  const type = params.get('subjectType');
   const extracted = params.get('extracted');
   const hasExtraction = (post: SourceProcessedPostModel) =>
     (post.extraction as ProcessedExtractionModel | undefined)?.status === ExtractionStatus.Done;
   const matches = items.filter(
     (post) =>
-      (!type || post.tags.entityType === type) && (!extracted || hasExtraction(post) === (extracted === TrueParam)),
+      (!type || post.tags.subjectType === type) && (!extracted || hasExtraction(post) === (extracted === TrueParam)),
   );
   const offset = Number(params.get('cursor') ?? 0);
   const limit = Number(params.get('limit') ?? DefaultPageLimit);
@@ -405,21 +405,21 @@ export function demoProcessedPost(
   return { post, evidence: post.extraction?.status === ExtractionStatus.Done ? evidenceOf(post) : [], passes };
 }
 
-/** One synthetic entity with its occurrences and posts, the years and counts derived. @internal */
-interface DemoEntity {
+/** One synthetic subject with its occurrences and posts, the years and counts derived. @internal */
+interface DemoSubject {
   readonly id: string;
-  readonly entityType: EntityType;
+  readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain: string;
   readonly cadence: Cadence;
   readonly cadenceConfidence: number;
   readonly occurrences: readonly OccurrenceModel[];
-  readonly posts: readonly EntityPostModel[];
+  readonly posts: readonly SubjectPostModel[];
 }
 
-/** The demo's entities, dated around today so the calendar always has a next run to show. */
-export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed: (n: number) => string) {
+/** The demo's subjects, dated around today so the calendar always has a next run to show. */
+export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed: (n: number) => string) {
   const telegram = fixed(201);
   const uzexpo = fixed(205);
   const byTitle = (title: string) => posts.find((post) => post.title === title);
@@ -439,14 +439,14 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
   });
   const post = (
     n: number,
-    role: EntityPostModel['role'],
+    role: SubjectPostModel['role'],
     year: number,
     title: string,
     sourceId: string,
     source: string,
     postedAt: string,
-    more: Partial<EntityPostModel> = {},
-  ): EntityPostModel => ({
+    more: Partial<SubjectPostModel> = {},
+  ): SubjectPostModel => ({
     postId: fixed(n),
     role,
     changes: [],
@@ -464,10 +464,10 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
   const showroom = byTitle('Autumn collections at a Tashkent showroom');
   const ceramics = byTitle('Ceramics of Rishtan: a retrospective');
   const thisRun = day(2);
-  const entities: DemoEntity[] = [
+  const subjects: DemoSubject[] = [
     {
       id: fixed(900),
-      entityType: 'event',
+      subjectType: 'event',
       name: 'Tashkent Fashion Week',
       aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
       primaryDomain: 'style-fashion/womens-fashion',
@@ -538,7 +538,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     },
     {
       id: fixed(901),
-      entityType: 'event',
+      subjectType: 'event',
       name: 'Uzbekistan Textile Expo',
       aliases: ['Textile Expo Uzbekistan', 'Текстиль Экспо'],
       primaryDomain: 'style-fashion/textiles',
@@ -593,7 +593,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     },
     {
       id: fixed(902),
-      entityType: 'event',
+      subjectType: 'event',
       name: 'Rishtan Ceramics Festival',
       aliases: ['Риштанский фестиваль керамики'],
       primaryDomain: 'hobbies-interests/arts-and-crafts',
@@ -623,7 +623,7 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     },
     {
       id: fixed(903),
-      entityType: 'listing',
+      subjectType: 'listing',
       name: '2-room flat, Chilonzor 9',
       aliases: ['2 xonali kvartira, Chilonzor 9-kvartal'],
       primaryDomain: 'real-estate/apartments',
@@ -639,37 +639,37 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
     },
   ];
 
-  const yearOf = (post: EntityPostModel) => post.year;
-  function summary(entity: DemoEntity, score?: number): EntitySummaryModel {
+  const yearOf = (post: SubjectPostModel) => post.year;
+  function summary(subject: DemoSubject, score?: number): SubjectSummaryModel {
     const years = [
       ...new Set([
-        ...entity.occurrences.map((row) => Number(row.starts.slice(0, YearLength))),
-        ...entity.posts.map(yearOf),
+        ...subject.occurrences.map((row) => Number(row.starts.slice(0, YearLength))),
+        ...subject.posts.map(yearOf),
       ]),
     ].sort();
-    const predicted = entity.occurrences.find((row) => row.predicted);
+    const predicted = subject.occurrences.find((row) => row.predicted);
     return {
-      id: entity.id,
+      id: subject.id,
       containerId: '',
-      entityType: entity.entityType,
-      name: entity.name,
-      aliases: entity.aliases,
-      primaryDomain: entity.primaryDomain,
+      subjectType: subject.subjectType,
+      name: subject.name,
+      aliases: subject.aliases,
+      primaryDomain: subject.primaryDomain,
       status: 'active',
-      cadence: entity.cadence,
+      cadence: subject.cadence,
       ...(score !== undefined ? { score } : {}),
       years: years.map((value) => ({
         year: value,
-        occurrences: entity.occurrences.filter((row) => !row.predicted && row.starts.startsWith(String(value))).length,
-        predicted: entity.occurrences.some((row) => row.predicted && row.starts.startsWith(String(value))),
-        posts: entity.posts.filter((row) => row.year === value).length,
+        occurrences: subject.occurrences.filter((row) => !row.predicted && row.starts.startsWith(String(value))).length,
+        predicted: subject.occurrences.some((row) => row.predicted && row.starts.startsWith(String(value))),
+        posts: subject.posts.filter((row) => row.year === value).length,
       })),
       ...(predicted ? { predicted: predicted.starts } : {}),
-      occurrences: entity.occurrences.filter((row) => !row.predicted).length,
-      posts: entity.posts.length,
-      sources: new Set(entity.posts.map((row) => row.sourceId)).size,
+      occurrences: subject.occurrences.filter((row) => !row.predicted).length,
+      posts: subject.posts.length,
+      sources: new Set(subject.posts.map((row) => row.sourceId)).size,
       lastSeenAtUtc:
-        entity.posts
+        subject.posts
           .map((row) => row.boundAtUtc)
           .sort()
           .at(-1) ?? new Date().toISOString(),
@@ -677,49 +677,51 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
   }
 
   return {
-    search(params: URLSearchParams): EntitySummaryModel[] {
+    search(params: URLSearchParams): SubjectSummaryModel[] {
       const q = params.get('q')?.trim().toLowerCase();
       const type = params.get('type');
       const domain = params.get('domain');
-      return entities
-        .filter((entity) => !type || entity.entityType === type)
-        .filter((entity) => !domain || entity.primaryDomain === domain || entity.primaryDomain.startsWith(`${domain}/`))
-        .flatMap((entity) => {
-          if (!q) return [summary(entity)];
-          const hit = [entity.name, ...entity.aliases].some((name) => name.toLowerCase().includes(q));
-          return hit ? [summary(entity, 0.82)] : [];
+      return subjects
+        .filter((subject) => !type || subject.subjectType === type)
+        .filter(
+          (subject) => !domain || subject.primaryDomain === domain || subject.primaryDomain.startsWith(`${domain}/`),
+        )
+        .flatMap((subject) => {
+          if (!q) return [summary(subject)];
+          const hit = [subject.name, ...subject.aliases].some((name) => name.toLowerCase().includes(q));
+          return hit ? [summary(subject, 0.82)] : [];
         });
     },
-    get(entityId: string): EntityTimelineModel | undefined {
-      const entity = entities.find((row) => row.id === entityId);
-      if (!entity) return undefined;
-      const head = summary(entity);
+    get(subjectId: string): SubjectTimelineModel | undefined {
+      const subject = subjects.find((row) => row.id === subjectId);
+      if (!subject) return undefined;
+      const head = summary(subject);
       return {
-        id: entity.id,
+        id: subject.id,
         containerId: '',
-        entityType: entity.entityType,
-        name: entity.name,
-        aliases: entity.aliases,
-        primaryDomain: entity.primaryDomain,
+        subjectType: subject.subjectType,
+        name: subject.name,
+        aliases: subject.aliases,
+        primaryDomain: subject.primaryDomain,
         status: 'active',
-        cadence: entity.cadence,
-        cadenceConfidence: entity.cadenceConfidence,
-        firstSeenAtUtc: entity.posts.map((row) => row.boundAtUtc).sort()[0] ?? head.lastSeenAtUtc,
+        cadence: subject.cadence,
+        cadenceConfidence: subject.cadenceConfidence,
+        firstSeenAtUtc: subject.posts.map((row) => row.boundAtUtc).sort()[0] ?? head.lastSeenAtUtc,
         lastSeenAtUtc: head.lastSeenAtUtc,
         posts: head.posts,
         sources: head.sources,
         years: head.years.map((row) => ({
           year: row.year,
-          occurrences: entity.occurrences.filter((item) => item.starts.startsWith(String(row.year))),
+          occurrences: subject.occurrences.filter((item) => item.starts.startsWith(String(row.year))),
           posts: row.posts,
         })),
       };
     },
-    posts(entityId: string, params: URLSearchParams) {
-      const entity = entities.find((row) => row.id === entityId);
-      if (!entity) return undefined;
+    posts(subjectId: string, params: URLSearchParams) {
+      const subject = subjects.find((row) => row.id === subjectId);
+      if (!subject) return undefined;
       const year = params.get('year');
-      const rows = [...entity.posts]
+      const rows = [...subject.posts]
         .filter((row) => !year || String(row.year) === year)
         .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
       const offset = Number(params.get('cursor') || 0);
@@ -730,23 +732,23 @@ export function demoEntities(afishaId: string, posts: readonly DemoPost[], fixed
         hasMore: offset + limit < rows.length,
       };
     },
-    calendar(params: URLSearchParams): EntityCalendarEntryModel[] {
+    calendar(params: URLSearchParams): SubjectCalendarEntryModel[] {
       const from = params.get('from') ?? day(0);
       const to = params.get('to') ?? day(365);
       const type = params.get('type');
-      return entities
-        .filter((entity) => !type || entity.entityType === type)
-        .flatMap((entity) =>
-          entity.occurrences
+      return subjects
+        .filter((subject) => !type || subject.subjectType === type)
+        .flatMap((subject) =>
+          subject.occurrences
             .filter((row) => (row.ends ?? row.starts) >= from && row.starts <= to)
             .map((row) => ({
-              entityId: entity.id,
-              entityType: entity.entityType,
-              name: entity.name,
-              primaryDomain: entity.primaryDomain,
-              cadence: entity.cadence,
+              subjectId: subject.id,
+              subjectType: subject.subjectType,
+              name: subject.name,
+              primaryDomain: subject.primaryDomain,
+              cadence: subject.cadence,
               occurrence: row,
-              posts: entity.posts.filter((item) => item.occurrenceId === row.id).length,
+              posts: subject.posts.filter((item) => item.occurrenceId === row.id).length,
             })),
         )
         .sort((a, b) => a.occurrence.starts.localeCompare(b.occurrence.starts));

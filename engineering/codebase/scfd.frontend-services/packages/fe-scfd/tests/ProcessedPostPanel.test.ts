@@ -42,7 +42,7 @@ const runway: SourceProcessedPostModel = {
   tags: {
     status: 'done',
     current: true,
-    entityType: 'event',
+    subjectType: 'event',
     domains: [
       { key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true },
       { key: 'style-fashion', label: 'Style & Fashion', primary: false },
@@ -111,7 +111,7 @@ const runwayDetails: SourceProcessedPostDetailsModel = {
   ],
 };
 
-/** A post the AI tagged as no entity: no extraction, no url and no pass past the tags. */
+/** A post the AI tagged as no subject: no extraction, no url and no pass past the tags. */
 const bare: SourceProcessedPostDetailsModel = {
   post: {
     postId: 'essay',
@@ -122,7 +122,7 @@ const bare: SourceProcessedPostDetailsModel = {
     tags: {
       status: 'done',
       current: true,
-      entityType: 'none',
+      subjectType: 'none',
       domains: [],
       topics: [],
       flags: [],
@@ -176,7 +176,7 @@ describe('processed post page', () => {
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
     expect(header.get('img').classes()).toContain('object-contain');
     expect(header.getComponent(PhotoGallery).props('fixedHeight')).toBe(true);
-    expect(header.get('ul[aria-label="Entity type and processing method"]').text()).toBe('event');
+    expect(header.get('ul[aria-label="Subject type and processing method"]').text()).toBe('event');
     expect(header.find('p').exists()).toBe(false);
     expect(header.find('[data-post-metadata]').exists()).toBe(false);
     expect(header.get('a[target="_blank"]').attributes('href')).toBe('https://www.afisha.uz/ru/fashion/1');

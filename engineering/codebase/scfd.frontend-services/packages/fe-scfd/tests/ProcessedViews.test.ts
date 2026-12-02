@@ -81,7 +81,7 @@ const runway: SourceProcessedPostModel = {
   tags: {
     status: 'done',
     current: true,
-    entityType: 'event',
+    subjectType: 'event',
     domains: [
       { key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true },
       { key: 'style-fashion', label: 'Style & Fashion', primary: false },
@@ -140,7 +140,7 @@ const essay: SourceProcessedPostModel = {
   tags: {
     status: 'done',
     current: true,
-    entityType: 'none',
+    subjectType: 'none',
     domains: [],
     topics: [],
     flags: [],
@@ -158,7 +158,7 @@ const showroom: SourceProcessedPostModel = {
   tags: {
     status: 'done',
     current: false,
-    entityType: 'event',
+    subjectType: 'event',
     domains: [
       { key: 'style-fashion/designer-clothing', label: 'Designer Clothing', primary: true },
       { key: 'a', label: 'Style & Fashion', primary: false },
@@ -211,7 +211,7 @@ const flat: SourceProcessedPostModel = {
   tags: {
     status: 'done',
     current: true,
-    entityType: 'listing',
+    subjectType: 'listing',
     domains: [{ key: 'real-estate', label: 'Real estate', primary: true }],
     topics: ['rent'],
     flags: [],
@@ -716,7 +716,7 @@ describe('processed card', () => {
       title: 'Two-room Tashkent apartment',
       tags: {
         ...runway.tags,
-        entityType: 'listing',
+        subjectType: 'listing',
         about: undefined,
         titleEn: undefined,
         flags: [],
@@ -1158,8 +1158,8 @@ describe('processed post kind icons', () => {
   });
 });
 
-describe('processed and entity routes', () => {
-  it('posts the processed query as its body, and reads every entity route with its query string', async () => {
+describe('processed and subject routes', () => {
+  it('posts the processed query as its body, and reads every subject route with its query string', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
       const path = new URL(String(input), 'https://console.example/').pathname;
       const data = path.endsWith('/processed/query')
@@ -1168,7 +1168,7 @@ describe('processed and entity routes', () => {
           ? { data: [], next: 'n', hasMore: false }
           : path.endsWith('/calendar')
             ? []
-            : path === '/api/entities'
+            : path === '/api/subjects'
               ? [{ id: 'e' }]
               : { id: 'e', name: 'Tashkent Fashion Week', years: [] };
       return Response.json({ data });
@@ -1178,30 +1178,30 @@ describe('processed and entity routes', () => {
     const page = await api.querySourceProcessed!('s', query);
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
     expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);
-    const entities = api.entities!;
-    expect((await entities.search('c', { q: ' visa ', type: 'event', limit: 100 })).ok).toBe(true);
-    expect((await entities.get('c', 'e')).ok).toBe(true);
-    expect((await entities.posts('c', 'e', { year: 2025, limit: 200, cursor: 'x' })).ok).toBe(true);
-    expect((await entities.calendar('c', { from: '2026-11-19', to: '2027-11-19', type: 'event' })).ok).toBe(true);
-    expect((await entities.events('c', { limit: 10 })).ok).toBe(true);
+    const subjects = api.subjects!;
+    expect((await subjects.search('c', { q: ' visa ', type: 'event', limit: 100 })).ok).toBe(true);
+    expect((await subjects.get('c', 'e')).ok).toBe(true);
+    expect((await subjects.posts('c', 'e', { year: 2025, limit: 200, cursor: 'x' })).ok).toBe(true);
+    expect((await subjects.calendar('c', { from: '2026-11-19', to: '2027-11-19', type: 'event' })).ok).toBe(true);
+    expect((await subjects.events('c', { limit: 10 })).ok).toBe(true);
     const calls = fetch.mock.calls.map(([url]) => {
       const address = new URL(String(url), 'https://console.example/');
       return `${address.pathname}${address.search}`;
     });
     expect(calls).toEqual([
       '/api/sources/s/processed/query',
-      '/api/entities?containerId=c&q=visa&type=event&limit=100',
-      '/api/entities/e?containerId=c',
-      '/api/entities/e/posts?containerId=c&year=2025&limit=200&cursor=x',
-      '/api/entities/calendar?containerId=c&from=2026-11-19&to=2027-11-19&type=event',
-      '/api/entities/events?containerId=c&limit=10',
+      '/api/subjects?containerId=c&q=visa&type=event&limit=100',
+      '/api/subjects/e?containerId=c',
+      '/api/subjects/e/posts?containerId=c&year=2025&limit=200&cursor=x',
+      '/api/subjects/calendar?containerId=c&from=2026-11-19&to=2027-11-19&type=event',
+      '/api/subjects/events?containerId=c&limit=10',
     ]);
     const [, init] = fetch.mock.calls[0]!;
     expect(init?.method).toBe('POST');
     expect(JSON.parse(String(init?.body))).toEqual(query);
   });
 
-  it('rejects a processed page without its tags, and an entity page without its cursor', async () => {
+  it('rejects a processed page without its tags, and a subject page without its cursor', async () => {
     const api = createScfdClient({
       fetch: async (input) =>
         Response.json({
@@ -1212,7 +1212,7 @@ describe('processed and entity routes', () => {
     });
     const page = await api.querySourceProcessed!('s', {});
     expect(!page.ok && page.failure.code).toBe('protocol');
-    const posts = await api.entities!.posts('c', 'e');
+    const posts = await api.subjects!.posts('c', 'e');
     expect(!posts.ok && posts.failure.code).toBe('protocol');
   });
 });

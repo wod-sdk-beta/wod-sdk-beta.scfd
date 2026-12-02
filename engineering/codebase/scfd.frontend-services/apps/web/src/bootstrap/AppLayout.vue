@@ -113,11 +113,11 @@ const crumbs = computed<TrailItem[]>(() => {
       ...(detail ? [{ label: detail }] : []),
     ];
   }
-  // The entity's own name once its page has read it (`pageTitle`); 'Entity' while it loads.
-  if (routeName.value === RouteName.Entity)
+  // The subject's own name once its page has read it (`pageTitle`); 'Subject' while it loads.
+  if (routeName.value === RouteName.Subject)
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
-      { label: session.pageTitle.value ?? 'Entity' },
+      { label: session.pageTitle.value ?? 'Subject' },
     ];
   if (!isSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
@@ -223,7 +223,7 @@ watch(
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
       <RoutePageHeader
-        v-if="!isSource && !isPipeline && routeName !== RouteName.Entity"
+        v-if="!isSource && !isPipeline && routeName !== RouteName.Subject"
         :size="SectionHeadingSize.Xl"
       />
       <slot></slot>

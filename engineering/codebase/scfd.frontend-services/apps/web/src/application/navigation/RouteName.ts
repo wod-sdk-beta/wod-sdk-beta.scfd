@@ -44,10 +44,10 @@ export const RouteName = {
   PipelineStageDiscoveries: 'pipeline-stage-discoveries',
   /** Refers to the pipeline stage run route. */
   PipelineStageRun: 'pipeline-stage-run',
-  /** Refers to the entities route. */
-  Entities: 'entities',
-  /** Refers to the entity route. */
-  Entity: 'entity',
+  /** Refers to the subjects route. */
+  Subjects: 'subjects',
+  /** Refers to the subject route. */
+  Subject: 'subject',
   /** Refers to the subscribers route. */
   Subscribers: 'subscribers',
   /** Refers to the access route. */

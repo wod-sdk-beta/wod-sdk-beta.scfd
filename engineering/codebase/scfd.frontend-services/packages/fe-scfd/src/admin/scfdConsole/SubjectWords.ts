@@ -1,14 +1,14 @@
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import {
-  type EntityPostModel,
-  type EntitySummaryModel,
+  type SubjectPostModel,
+  type SubjectSummaryModel,
   type OccurrenceModel,
   type Cadence,
-  EntityRole,
+  SubjectRole,
   RunStatus,
   DatePrecision,
   OccurrenceStatus,
-  EntityType,
+  SubjectType,
 } from '../../contracts';
 
 import { eventDatesOf } from './SourceWords';
@@ -19,7 +19,7 @@ const Dashes = /-/g;
 
 const Months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** How often an entity runs, in words. */
+/** How often a subject runs, in words. */
 export function cadenceWords(cadence: Cadence) {
   const words: Record<string, string> = {
     annual: 'Every year',
@@ -40,9 +40,9 @@ export function domainWords(key?: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** An entity type in words. */
-export function entityKindWords(type: EntityType) {
-  return type === EntityType.Event ? 'event' : type === EntityType.Listing ? 'listing' : type;
+/** A subject type in words. */
+export function subjectKindWords(type: SubjectType) {
+  return type === SubjectType.Event ? 'event' : type === SubjectType.Listing ? 'listing' : type;
 }
 
 /** A `yyyy-MM-dd` day at a precision: `Nov 2026` for a month, `2026` for a year, else the day's dates. */
@@ -74,35 +74,37 @@ export function occurrenceStatusWords(occurrence: Pick<OccurrenceModel, 'status'
   return occurrence.predicted ? 'predicted' : occurrence.status;
 }
 
-/** An entity's counts in one line: `3 runs · 5 posts · 2 sources`. */
-export function countsText(entity: Pick<EntitySummaryModel, 'occurrences' | 'posts' | 'sources'>) {
+/** A subject's counts in one line: `3 runs · 5 posts · 2 sources`. */
+export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'posts' | 'sources'>) {
   const count = (value: number, word: string) => `${value} ${value === 1 ? word : `${word}s`}`;
-  return [count(entity.occurrences, 'run'), count(entity.posts, 'post'), count(entity.sources, 'source')].join(' · ');
+  return [count(subject.occurrences, 'run'), count(subject.posts, 'post'), count(subject.sources, 'source')].join(
+    ' · ',
+  );
 }
 
 /** A post's role in words, with what an update changed: `update: dates, place`. */
-export function roleWords(post: Pick<EntityPostModel, 'role' | 'changes'>) {
-  return post.role === EntityRole.Update && post.changes.length ? `update: ${post.changes.join(', ')}` : post.role;
+export function roleWords(post: Pick<SubjectPostModel, 'role' | 'changes'>) {
+  return post.role === SubjectRole.Update && post.changes.length ? `update: ${post.changes.join(', ')}` : post.role;
 }
 
 /** A role's pill tone. */
-export function roleTone(role: EntityRole): InertPillVariant {
-  if (role === EntityRole.Announcement) return InertPillVariant.Info;
-  if (role === EntityRole.Update) return InertPillVariant.Warning;
-  if (role === EntityRole.Report) return InertPillVariant.Success;
+export function roleTone(role: SubjectRole): InertPillVariant {
+  if (role === SubjectRole.Announcement) return InertPillVariant.Info;
+  if (role === SubjectRole.Update) return InertPillVariant.Warning;
+  if (role === SubjectRole.Report) return InertPillVariant.Success;
   return InertPillVariant.Neutral;
 }
 
 /** Groups posts by the year they are about, newest year first, keeping each year's order. */
-export function postsByYear(posts: readonly EntityPostModel[]) {
-  const years = new Map<number, EntityPostModel[]>();
+export function postsByYear(posts: readonly SubjectPostModel[]) {
+  const years = new Map<number, SubjectPostModel[]>();
   for (const post of posts) years.set(post.year, [...(years.get(post.year) ?? []), post]);
   return years;
 }
 
-/** The years a list of entities covers, newest first. */
-export function yearsOf(entities: readonly Pick<EntitySummaryModel, 'years'>[]) {
-  return [...new Set(entities.flatMap((entity) => entity.years.map((year) => year.year)))].sort((a, b) => b - a);
+/** The years a list of subjects covers, newest first. */
+export function yearsOf(subjects: readonly Pick<SubjectSummaryModel, 'years'>[]) {
+  return [...new Set(subjects.flatMap((subject) => subject.years.map((year) => year.year)))].sort((a, b) => b - a);
 }
 
 /** The month a `yyyy-MM-dd` day falls in, as a heading: `November 2026`. */

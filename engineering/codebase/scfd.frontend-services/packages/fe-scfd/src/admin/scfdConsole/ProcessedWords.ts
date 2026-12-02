@@ -14,7 +14,7 @@ import {
   ExtractionStatus,
   ExtractionUseCase,
   OfferType,
-  ProcessedEntityType,
+  ProcessedSubjectType,
 } from '../../contracts';
 
 import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
@@ -149,7 +149,7 @@ export function provenanceLines(tags: ProcessedTagsModel, extraction?: Processed
   const lines = [`tags ${answerLine(tags.answer)}`];
   if (extraction)
     lines.push(
-      `${entityTypeWords(extraction.useCase === ExtractionUseCase.ExtractListing ? ProcessedEntityType.Listing : ProcessedEntityType.Event)} ${answerLine(extraction.answer)}`,
+      `${subjectTypeWords(extraction.useCase === ExtractionUseCase.ExtractListing ? ProcessedSubjectType.Listing : ProcessedSubjectType.Event)} ${answerLine(extraction.answer)}`,
     );
   const answered = answeredAt(tags, extraction);
   if (answered) lines.push(`answered ${agoOf(answered, now)}`);
@@ -163,17 +163,17 @@ export function cardAnswer(tags: ProcessedTagsModel, extraction?: ProcessedExtra
   return extracted?.provider || extracted?.model ? extracted : tags.answer;
 }
 
-/** The words of each entity type a tags answer names. @internal */
-const EntityTypeWords: Record<string, string> = {
-  [ProcessedEntityType.Event]: 'event',
-  [ProcessedEntityType.Listing]: 'listing',
-  [ProcessedEntityType.None]: 'other post',
-  [ProcessedEntityType.Unsure]: 'unsure',
+/** The words of each subject type a tags answer names. @internal */
+const SubjectTypeWords: Record<string, string> = {
+  [ProcessedSubjectType.Event]: 'event',
+  [ProcessedSubjectType.Listing]: 'listing',
+  [ProcessedSubjectType.None]: 'other post',
+  [ProcessedSubjectType.Unsure]: 'unsure',
 };
 
-/** The words of a tags answer's entity type. */
-export function entityTypeWords(type?: ProcessedEntityType) {
-  return type ? (EntityTypeWords[type] ?? type) : 'no type';
+/** The words of a tags answer's subject type. */
+export function subjectTypeWords(type?: ProcessedSubjectType) {
+  return type ? (SubjectTypeWords[type] ?? type) : 'no type';
 }
 
 /** The fields the model or the checks were unsure of, each once: tags first, then extraction. */
@@ -368,7 +368,7 @@ export function extractionRows(
 
 /** The words that name each field of a tags answer. @internal */
 const TagFieldWords: Record<string, string> = {
-  entityType: 'Entity type',
+  subjectType: 'Subject type',
   domains: 'Domains',
   topics: 'Topics',
   timeframe: 'Timeframe',

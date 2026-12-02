@@ -62,7 +62,7 @@ export const DateCertainty = {
 
 export type DateCertainty = (typeof DateCertainty)[keyof typeof DateCertainty];
 
-/** Defines how often an event runs, as the be entity module's `EntityConstants.Cadences` names it. */
+/** Defines how often an event runs, as the be subject module's `SubjectConstants.Cadences` names it. */
 export const Cadence = {
   /** Refers to an event that runs once a year. */
   Annual: 'annual',
@@ -174,13 +174,13 @@ export const OccurrenceStatus = {
 
 export type OccurrenceStatus = (typeof OccurrenceStatus)[keyof typeof OccurrenceStatus];
 
-/** Defines where an entity stands. */
-export const EntityStatus = {
+/** Defines where a subject stands. */
+export const SubjectStatus = {
   /** Refers to the active status. */
   Active: 'active',
 } as const;
 
-export type EntityStatus = (typeof EntityStatus)[keyof typeof EntityStatus];
+export type SubjectStatus = (typeof SubjectStatus)[keyof typeof SubjectStatus];
 
 /** Defines what a post link is for. */
 export const LinkRole = {
@@ -430,16 +430,16 @@ export const DeliveryEventType = {
 
 export type DeliveryEventType = (typeof DeliveryEventType)[keyof typeof DeliveryEventType];
 
-/** Defines the type of an entity change feed event, mirroring `EntityEventTypes`. */
-export const EntityEventType = {
-  /** Refers to a new entity. */
-  EntityCreated: 'entity.created',
-  /** Refers to a change to the entity itself. */
-  EntityChanged: 'entity.changed',
-  /** Refers to an entity folded into another. */
-  EntityMerged: 'entity.merged',
-  /** Refers to two entities kept apart. */
-  EntitySplit: 'entity.split',
+/** Defines the type of a subject change feed event, mirroring `SubjectEventTypes`. */
+export const SubjectEventType = {
+  /** Refers to a new subject. */
+  SubjectCreated: 'subject.created',
+  /** Refers to a change to the subject itself. */
+  SubjectChanged: 'subject.changed',
+  /** Refers to a subject folded into another. */
+  SubjectMerged: 'subject.merged',
+  /** Refers to two subjects kept apart. */
+  SubjectSplit: 'subject.split',
   /** Refers to a new real occurrence. */
   OccurrenceAdded: 'occurrence.added',
   /** Refers to a real occurrence that changed. */
@@ -452,4 +452,4 @@ export const EntityEventType = {
   OccurrenceRemoved: 'occurrence.removed',
 } as const;
 
-export type EntityEventType = (typeof EntityEventType)[keyof typeof EntityEventType];
+export type SubjectEventType = (typeof SubjectEventType)[keyof typeof SubjectEventType];

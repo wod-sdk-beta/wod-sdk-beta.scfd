@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card, EmptyState, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { type EntityPostModel, type EntityTimelineModel, Certainty, EntityStatus } from '../../contracts';
+import { type SubjectPostModel, type SubjectTimelineModel, Certainty, SubjectStatus } from '../../contracts';
 
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -12,14 +12,14 @@ import { kindGlyphOf } from './PostGlyphs';
 import {
   cadenceWords,
   domainWords,
-  entityKindWords,
+  subjectKindWords,
   occurrenceDates,
   occurrenceStatusWords,
   occurrenceTone,
   postsByYear,
   roleTone,
   roleWords,
-} from './EntityWords';
+} from './SubjectWords';
 
 import { placeText } from './ProcessedWords';
 
@@ -36,19 +36,19 @@ import { HttpStatus } from './HttpStatus';
 import { SourceTab } from './SourceTab';
 
 /**
- * One entity: its name above the page, then on a wide page the years it ran in a main column, newest first — the
+ * One subject: its name above the page, then on a wide page the years it ran in a main column, newest first — the
  * occurrences that year with their dates, status and place, and the posts about that year from every source with their
  * roles, each linking to its post page — beside a 22rem side column with its cadence, predicted next run, post counts,
  * dates seen and other names. On a narrow page the facts come first, then the years. It names what failed to load and
  * offers a retry.
  */
-defineOptions({ name: 'EntityPanel' });
-const props = defineProps<{ entityId: string }>();
+defineOptions({ name: 'SubjectPanel' });
+const props = defineProps<{ subjectId: string }>();
 const session = useScfdConsole();
 
 const PostsPage = 200;
-const entity = shallowRef<EntityTimelineModel>();
-const posts = shallowRef<readonly EntityPostModel[]>([]);
+const subject = shallowRef<SubjectTimelineModel>();
+const posts = shallowRef<readonly SubjectPostModel[]>([]);
 const next = ref<string>();
 const state = ref<ReadState>(ReadState.Loading);
 const postsFailed = ref(false);
@@ -57,14 +57,14 @@ const appending = ref(false);
 const moreFailed = ref(false);
 let read: AbortController | undefined;
 
-/** The entity's own name; the generic word only when the model carries none. */
-const title = computed(() => entity.value?.name.trim() || 'Entity');
+/** The subject's own name; the generic word only when the model carries none. */
+const title = computed(() => subject.value?.name.trim() || 'Subject');
 const predicted = computed(() =>
-  entity.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.predicted),
+  subject.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.predicted),
 );
 const byYear = computed(() => postsByYear(posts.value));
 const years = computed(() => {
-  const value = entity.value;
+  const value = subject.value;
   if (!value) return [];
   const known = new Map(value.years.map((year) => [year.year, year]));
   const all = [...new Set([...known.keys(), ...byYear.value.keys()])].sort((a, b) => b - a);
@@ -83,20 +83,20 @@ async function load() {
   state.value = ReadState.Loading;
   postsFailed.value = false;
   moreFailed.value = false;
-  entity.value = undefined;
+  subject.value = undefined;
   posts.value = [];
   next.value = undefined;
   session.pageTitle.value = undefined;
   const [timeline, page] = await Promise.all([
-    session.readEntity(props.entityId, controller.signal),
-    session.readEntityPosts(props.entityId, { limit: PostsPage }, controller.signal),
+    session.readSubject(props.subjectId, controller.signal),
+    session.readSubjectPosts(props.subjectId, { limit: PostsPage }, controller.signal),
   ]);
   if (controller.signal.aborted) return;
   if (!timeline.ok) {
     state.value = timeline.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
     return;
   }
-  entity.value = timeline.value;
+  subject.value = timeline.value;
   session.pageTitle.value = timeline.value.name.trim() || undefined;
   if (page.ok) {
     posts.value = page.value.data;
@@ -105,12 +105,12 @@ async function load() {
   state.value = ReadState.Ready;
 }
 
-/** Reads the first page of posts again after it failed; the entity itself is already shown. */
+/** Reads the first page of posts again after it failed; the subject itself is already shown. */
 async function retryPosts() {
   const controller = read;
   if (!controller || retrying.value) return;
   retrying.value = true;
-  const page = await session.readEntityPosts(props.entityId, { limit: PostsPage }, controller.signal);
+  const page = await session.readSubjectPosts(props.subjectId, { limit: PostsPage }, controller.signal);
   retrying.value = false;
   if (controller.signal.aborted || !page.ok) return;
   postsFailed.value = false;
@@ -123,8 +123,8 @@ async function more() {
   const controller = read ?? new AbortController();
   appending.value = true;
   moreFailed.value = false;
-  const page = await session.readEntityPosts(
-    props.entityId,
+  const page = await session.readSubjectPosts(
+    props.subjectId,
     { limit: PostsPage, cursor: next.value },
     controller.signal,
   );
@@ -138,13 +138,13 @@ async function more() {
   next.value = page.value.hasMore ? page.value.next : undefined;
 }
 
-watch([() => props.entityId, session.containerId], load, { immediate: true });
+watch([() => props.subjectId, session.containerId], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   session.pageTitle.value = undefined;
 });
 
-function postPlace(post: EntityPostModel) {
+function postPlace(post: SubjectPostModel) {
   return post.sourceId
     ? ({ kind: PlaceKind.Source, id: post.sourceId, tab: SourceTab.Posts, post: post.postId } as const)
     : undefined;
@@ -152,44 +152,44 @@ function postPlace(post: EntityPostModel) {
 </script>
 
 <template>
-  <div v-if="entity" class="@container flex min-w-0 flex-col gap-5">
-    <BackLink :to="{ kind: PlaceKind.Entities }" label="All entities" />
+  <div v-if="subject" class="@container flex min-w-0 flex-col gap-5">
+    <BackLink :to="{ kind: PlaceKind.Subjects }" label="All subjects" />
 
     <header class="flex min-w-0 flex-wrap items-center gap-2">
       <h1 class="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">{{ title }}</h1>
       <InertPill :variant="InertPillVariant.Info">
-        <template #leading><PillIcon :name="kindGlyphOf(entity.entityType)" /></template>
-        {{ entityKindWords(entity.entityType) }}
+        <template #leading><PillIcon :name="kindGlyphOf(subject.subjectType)" /></template>
+        {{ subjectKindWords(subject.subjectType) }}
       </InertPill>
       <InertPill
-        v-if="entity.primaryDomain"
+        v-if="subject.primaryDomain"
         :variant="InertPillVariant.Outline"
-        v-bind="{ title: entity.primaryDomain }"
+        v-bind="{ title: subject.primaryDomain }"
       >
-        {{ domainWords(entity.primaryDomain) }}
+        {{ domainWords(subject.primaryDomain) }}
       </InertPill>
-      <InertPill v-if="entity.status !== EntityStatus.Active" :variant="InertPillVariant.Warning">
-        {{ entity.status }}
+      <InertPill v-if="subject.status !== SubjectStatus.Active" :variant="InertPillVariant.Warning">
+        {{ subject.status }}
       </InertPill>
     </header>
-    <p v-if="entity.requestedId" class="text-sm text-muted-foreground" role="status">
-      The entity asked for was merged into this one.
+    <p v-if="subject.requestedId" class="text-sm text-muted-foreground" role="status">
+      The subject asked for was merged into this one.
     </p>
 
     <!--
       Wide: the years in the main column beside a 22rem side column of facts. Narrow: one column, the facts first.
     -->
     <div class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <aside aria-label="Entity facts" class="min-w-0 @5xl:col-start-2 @5xl:row-start-1">
+      <aside aria-label="Subject facts" class="min-w-0 @5xl:col-start-2 @5xl:row-start-1">
         <Card :padding="Padding.Xl" class="min-w-0">
           <h2 class="text-lg font-semibold">Facts</h2>
           <dl class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3 text-sm">
             <div>
               <dt class="text-muted-foreground">Cadence</dt>
               <dd class="font-semibold">
-                {{ cadenceWords(entity.cadence) }}
-                <span v-if="entity.cadenceConfidence" class="font-normal text-muted-foreground">
-                  · {{ Math.round(entity.cadenceConfidence * 100) }}% sure
+                {{ cadenceWords(subject.cadence) }}
+                <span v-if="subject.cadenceConfidence" class="font-normal text-muted-foreground">
+                  · {{ Math.round(subject.cadenceConfidence * 100) }}% sure
                 </span>
               </dd>
             </div>
@@ -200,16 +200,16 @@ function postPlace(post: EntityPostModel) {
             <div>
               <dt class="text-muted-foreground">Posts</dt>
               <dd class="font-semibold">
-                {{ entity.posts }} from {{ entity.sources }} {{ entity.sources === 1 ? 'source' : 'sources' }}
+                {{ subject.posts }} from {{ subject.sources }} {{ subject.sources === 1 ? 'source' : 'sources' }}
               </dd>
             </div>
             <div>
               <dt class="text-muted-foreground">Seen</dt>
-              <dd class="font-semibold">{{ dateOf(entity.firstSeenAtUtc) }} – {{ dateOf(entity.lastSeenAtUtc) }}</dd>
+              <dd class="font-semibold">{{ dateOf(subject.firstSeenAtUtc) }} – {{ dateOf(subject.lastSeenAtUtc) }}</dd>
             </div>
-            <div v-if="entity.aliases.length" class="col-span-full">
+            <div v-if="subject.aliases.length" class="col-span-full">
               <dt class="text-muted-foreground">Also known as</dt>
-              <dd class="break-words">{{ entity.aliases.join(' · ') }}</dd>
+              <dd class="break-words">{{ subject.aliases.join(' · ') }}</dd>
             </div>
           </dl>
         </Card>
@@ -222,7 +222,7 @@ function postPlace(post: EntityPostModel) {
             class="col-span-full flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
             v-bind="{ 'data-posts-failed': '' }"
           >
-            <span role="status">Could not load this entity's posts.</span>
+            <span role="status">Could not load this subject's posts.</span>
             <Button :variant="ButtonVariant.Outline" :size="Size.Sm" :is-disabled="retrying" @click="retryPosts">
               Retry
             </Button>
@@ -300,16 +300,18 @@ function postPlace(post: EntityPostModel) {
       </div>
     </div>
   </div>
-  <p v-else-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading the entity…</p>
+  <p v-else-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+    Loading the subject…
+  </p>
   <Card v-else-if="state === ReadState.Unavailable" :padding="Padding.Lg" v-bind="{ role: 'status' }">
-    <p class="mb-3 text-sm">Could not load this entity.</p>
+    <p class="mb-3 text-sm">Could not load this subject.</p>
     <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
   </Card>
   <Card v-else :padding="Padding.Sm">
-    <EmptyState title="Entity not found" description="This entity is not in the workspace you have open.">
+    <EmptyState title="Subject not found" description="This subject is not in the workspace you have open.">
       <template #actions>
-        <ConsoleLink :to="{ kind: PlaceKind.Entities }" class="text-sm text-primary hover:underline">
-          All entities
+        <ConsoleLink :to="{ kind: PlaceKind.Subjects }" class="text-sm text-primary hover:underline">
+          All subjects
         </ConsoleLink>
       </template>
     </EmptyState>

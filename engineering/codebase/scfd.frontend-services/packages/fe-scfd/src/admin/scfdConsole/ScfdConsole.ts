@@ -20,9 +20,9 @@ import {
   type ContainerModel,
   type CursorPage,
   type DeliveryEvent,
-  type EntityCalendarQuery,
-  type EntityPostsQuery,
-  type EntitySearchQuery,
+  type SubjectCalendarQuery,
+  type SubjectPostsQuery,
+  type SubjectSearchQuery,
   type PipelineModel,
   type PipelineUpdate,
   type PostModel,
@@ -108,8 +108,8 @@ export type ConsolePlace =
       readonly tab?: PipelineTab;
       readonly run?: string;
     }
-  | { readonly kind: typeof PlaceKind.Entities }
-  | { readonly kind: typeof PlaceKind.Entity; readonly id: string }
+  | { readonly kind: typeof PlaceKind.Subjects }
+  | { readonly kind: typeof PlaceKind.Subject; readonly id: string }
   | { readonly kind: typeof PlaceKind.Subscribers; readonly section?: string }
   | { readonly kind: typeof PlaceKind.Access };
 
@@ -229,8 +229,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const canReadProcessed = computed(() => typeof client.value?.querySourceProcessed === 'function');
   /** What the open page names its last crumb, such as a processed post's title; the host's trail reads it. */
   const pageTitle = shallowRef<string>();
-  /** Whether the client reads entities; an older client hides the Entities page. */
-  const canReadEntities = computed(() => client.value?.entities !== undefined);
+  /** Whether the client reads subjects; an older client hides the Subjects page. */
+  const canReadSubjects = computed(() => client.value?.subjects !== undefined);
   const connecting = ref(client.value !== null);
   /** Whether the last connect failed for a reason other than access, keeping the client so `retryConnect` can retry. */
   const connectFailed = ref(false);
@@ -1197,35 +1197,35 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Searches the open container's entities. */
-  function searchEntities(query: EntitySearchQuery, signal?: AbortSignal) {
-    const entities = client.value?.entities;
-    return entities
-      ? entities.search(containerId.value, query, signal)
+  /** Searches the open container's subjects. */
+  function searchSubjects(query: SubjectSearchQuery, signal?: AbortSignal) {
+    const subjects = client.value?.subjects;
+    return subjects
+      ? subjects.search(containerId.value, query, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Reads one entity of the open container with its occurrences by year. */
-  function readEntity(entityId: string, signal?: AbortSignal) {
-    const entities = client.value?.entities;
-    return entities
-      ? entities.get(containerId.value, entityId, signal)
+  /** Reads one subject of the open container with its occurrences by year. */
+  function readSubject(subjectId: string, signal?: AbortSignal) {
+    const subjects = client.value?.subjects;
+    return subjects
+      ? subjects.get(containerId.value, subjectId, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  /** Reads one page of an entity's posts. */
-  function readEntityPosts(entityId: string, query: EntityPostsQuery, signal?: AbortSignal) {
-    const entities = client.value?.entities;
-    return entities
-      ? entities.posts(containerId.value, entityId, query, signal)
+  /** Reads one page of a subject's posts. */
+  function readSubjectPosts(subjectId: string, query: SubjectPostsQuery, signal?: AbortSignal) {
+    const subjects = client.value?.subjects;
+    return subjects
+      ? subjects.posts(containerId.value, subjectId, query, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
   /** Reads the open container's occurrences in a window. */
-  function readEntityCalendar(query: EntityCalendarQuery, signal?: AbortSignal) {
-    const entities = client.value?.entities;
-    return entities
-      ? entities.calendar(containerId.value, query, signal)
+  function readSubjectCalendar(query: SubjectCalendarQuery, signal?: AbortSignal) {
+    const subjects = client.value?.subjects;
+    return subjects
+      ? subjects.calendar(containerId.value, query, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
@@ -1414,11 +1414,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     querySourceProcessed,
     readSourceProcessedPost,
     pageTitle,
-    canReadEntities,
-    searchEntities,
-    readEntity,
-    readEntityPosts,
-    readEntityCalendar,
+    canReadSubjects,
+    searchSubjects,
+    readSubject,
+    readSubjectPosts,
+    readSubjectCalendar,
   };
 }
 

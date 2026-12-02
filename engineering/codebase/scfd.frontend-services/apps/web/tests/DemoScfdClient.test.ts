@@ -218,7 +218,7 @@ describe('standalone demo client', () => {
     expect((await first.listContainers(controller.signal)).ok).toBe(false);
   });
 
-  it('serves the AI views: processed posts with their provenance, and entities with their years, posts and calendar', async () => {
+  it('serves the AI views: processed posts with their provenance, and subjects with their years, posts and calendar', async () => {
     const api = createDemoScfdClient();
     const containers = await api.listContainers();
     if (!containers.ok) throw new Error('Demo container missing');
@@ -272,22 +272,22 @@ describe('standalone demo client', () => {
     expect(bare.ok && bare.value.passes.map((pass) => pass.pass)).toEqual(['post-tags']);
     expect((await api.getSourceProcessedPost!(afisha, 'unknown-post')).ok).toBe(false);
 
-    const entities = api.entities!;
-    const found = await entities.search(container, { q: 'fashion week' });
-    if (!found.ok) throw new Error('Demo entities missing');
+    const subjects = api.subjects!;
+    const found = await subjects.search(container, { q: 'fashion week' });
+    if (!found.ok) throw new Error('Demo subjects missing');
     const week = found.value[0]!;
     expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadence: 'annual', containerId: container });
     expect(week.years.some((year) => year.predicted)).toBe(true);
-    const timeline = await entities.get(container, week.id);
+    const timeline = await subjects.get(container, week.id);
     expect(timeline.ok && timeline.value.years.length).toBeGreaterThan(2);
-    const posts = await entities.posts(container, week.id, { limit: 200 });
+    const posts = await subjects.posts(container, week.id, { limit: 200 });
     expect(posts.ok && posts.value.data.map((post) => post.role)).toContain('update');
     const today = new Date();
     const next = new Date(today);
     next.setDate(next.getDate() + 365);
     const iso = (date: Date) => date.toISOString().slice(0, 10);
-    const calendar = await entities.calendar(container, { from: iso(today), to: iso(next) });
+    const calendar = await subjects.calendar(container, { from: iso(today), to: iso(next) });
     expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.predicted)).toBe(true);
-    expect((await entities.get('another-container', week.id)).ok).toBe(false);
+    expect((await subjects.get('another-container', week.id)).ok).toBe(false);
   });
 });

@@ -42,7 +42,7 @@ async function sidebarAt(id: string) {
   const page = { render: () => null };
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['home', 'sources', 'source', 'available', 'pipelines', 'subscribers', 'entities', 'access'].map(
+    routes: ['home', 'sources', 'source', 'available', 'pipelines', 'subscribers', 'subjects', 'access'].map(
       (name) => ({
         path: name === 'source' ? '/sources/:id' : `/${name}`,
         name,

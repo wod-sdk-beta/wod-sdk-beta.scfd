@@ -63,8 +63,8 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
           ...(place.run ? { runId: place.run } : {}),
         },
       };
-    case PlaceKind.Entity:
-      return { name: RouteName.Entity, params: { id: place.id } };
+    case PlaceKind.Subject:
+      return { name: RouteName.Subject, params: { id: place.id } };
     case PlaceKind.Subscribers:
       return { name: RouteName.Subscribers, query: place.section ? { section: place.section } : {} };
     default:

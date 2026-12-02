@@ -9,7 +9,7 @@ import {
   type SourceListingSummary,
   type SourceOverviewModel,
   type SourceProcessedPostModel,
-  EntityType,
+  SubjectType,
   ExtractionStatus,
   ExtractionUseCase,
 } from '../../contracts';
@@ -40,7 +40,7 @@ const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
 const listing = computed<SourceListingSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
-  if (!value && tags.value.entityType !== EntityType.Listing && props.post.kind !== EntityType.Listing)
+  if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.kind !== SubjectType.Listing)
     return undefined;
   return {
     propertyKind: value?.propertyKind,

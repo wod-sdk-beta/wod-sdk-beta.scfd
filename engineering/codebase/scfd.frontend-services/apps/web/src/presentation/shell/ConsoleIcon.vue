@@ -20,7 +20,7 @@ const Icons = {
   sources: Layers2,
   available: ListPlus,
   pipelines: Workflow,
-  entities: Shapes,
+  subjects: Shapes,
   group: Layers,
   subscribers: UsersRound,
   access: ShieldCheck,

@@ -2,8 +2,8 @@
 export const DemoResource = {
   /** Refers to the containers resource. */
   Containers: 'containers',
-  /** Refers to the entities resource. */
-  Entities: 'entities',
+  /** Refers to the subjects resource. */
+  Subjects: 'subjects',
   /** Refers to the hosts resource. */
   Hosts: 'hosts',
   /** Refers to the pipelines resource. */

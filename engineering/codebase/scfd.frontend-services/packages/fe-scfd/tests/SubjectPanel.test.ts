@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { EntityPostModel, EntityTimelineModel } from '../src/contracts';
+import type { SubjectPostModel, SubjectTimelineModel } from '../src/contracts';
 import BackLink from '../src/admin/scfdConsole/BackLink.vue';
-import EntityPanel from '../src/admin/scfdConsole/EntityPanel.vue';
+import SubjectPanel from '../src/admin/scfdConsole/SubjectPanel.vue';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -23,10 +23,10 @@ const LinkStub = defineComponent({
   },
 });
 
-const timeline: EntityTimelineModel = {
+const timeline: SubjectTimelineModel = {
   id: 'week',
   containerId: 'pool',
-  entityType: 'event',
+  subjectType: 'event',
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
   primaryDomain: 'style-fashion/womens-fashion',
@@ -71,7 +71,7 @@ const timeline: EntityTimelineModel = {
     },
   ],
 };
-const post = (postId: string, year: number, title: string): EntityPostModel => ({
+const post = (postId: string, year: number, title: string): SubjectPostModel => ({
   postId,
   role: 'report',
   changes: [],
@@ -85,55 +85,55 @@ const post = (postId: string, year: number, title: string): EntityPostModel => (
 });
 const failure = () => ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 500 })));
 
-type Read = ScfdConsole['readEntity'];
-type Page = ScfdConsole['readEntityPosts'];
+type Read = ScfdConsole['readSubject'];
+type Page = ScfdConsole['readSubjectPosts'];
 
 async function show(read: Read, page: Page) {
   session = {
     containerId: ref('pool'),
     pageTitle: shallowRef<string>(),
-    readEntity: read,
-    readEntityPosts: page,
+    readSubject: read,
+    readSubjectPosts: page,
   } as unknown as ScfdConsole;
-  const wrapper = mount(EntityPanel, { props: { entityId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
+  const wrapper = mount(SubjectPanel, { props: { subjectId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
   wrappers.push(wrapper);
   await flushPromises();
   return wrapper;
 }
-const readOk = (value: EntityTimelineModel = timeline) =>
+const readOk = (value: SubjectTimelineModel = timeline) =>
   vi.fn(async () => ResultExtensions.ok(value)) as unknown as Read;
-const pageOk = (data: EntityPostModel[] = [], hasMore = false) =>
+const pageOk = (data: SubjectPostModel[] = [], hasMore = false) =>
   vi.fn(async () => ResultExtensions.ok({ data, next: 'n', hasMore })) as unknown as Page;
 const buttonNamed = (wrapper: Awaited<ReturnType<typeof show>>, name: string) =>
   wrapper.findAll('button').find((button) => button.text() === name);
 
-describe('entity page header', () => {
-  it("titles the page with the entity's own name and links back through the shared back link", async () => {
+describe('subject page header', () => {
+  it("titles the page with the subject's own name and links back through the shared back link", async () => {
     const wrapper = await show(readOk(), pageOk());
     expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
     expect(session.pageTitle.value).toBe('Tashkent Fashion Week');
-    expect(wrapper.findComponent(BackLink).props()).toEqual({ to: { kind: 'entities' }, label: 'All entities' });
+    expect(wrapper.findComponent(BackLink).props()).toEqual({ to: { kind: 'subjects' }, label: 'All subjects' });
     const back = wrapper.findComponent(BackLink).get('a[data-to]');
-    expect(back.text()).toBe('All entities');
-    expect(JSON.parse(back.attributes('data-to')!)).toEqual({ kind: 'entities' });
+    expect(back.text()).toBe('All subjects');
+    expect(JSON.parse(back.attributes('data-to')!)).toEqual({ kind: 'subjects' });
 
     wrapper.unmount();
     wrappers.splice(0);
     expect(session.pageTitle.value).toBeUndefined();
   });
 
-  it('keeps the generic word when the entity carries no name', async () => {
+  it('keeps the generic word when the subject carries no name', async () => {
     const wrapper = await show(readOk({ ...timeline, name: '  ' }), pageOk());
-    expect(wrapper.get('h1').text()).toBe('Entity');
+    expect(wrapper.get('h1').text()).toBe('Subject');
     expect(session.pageTitle.value).toBeUndefined();
   });
 });
 
-describe('entity page layout', () => {
+describe('subject page layout', () => {
   it('puts the facts in a 22rem side column beside the years, the facts first on a narrow page', async () => {
     const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
     expect(wrapper.classes()).toContain('@container');
-    const aside = wrapper.get('aside[aria-label="Entity facts"]');
+    const aside = wrapper.get('aside[aria-label="Subject facts"]');
     const grid = aside.element.parentElement!;
     expect([...grid.classList]).toContain('@5xl:grid-cols-[minmax(0,1fr)_22rem]');
     expect(aside.classes()).toEqual(expect.arrayContaining(['@5xl:col-start-2', '@5xl:row-start-1']));
@@ -160,7 +160,7 @@ describe('entity page layout', () => {
   it('pads every card through the SDK card and keeps heading levels in order', async () => {
     const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
     const cards = [
-      wrapper.get('aside[aria-label="Entity facts"] > div'),
+      wrapper.get('aside[aria-label="Subject facts"] > div'),
       wrapper.get('section[aria-label="2025"] > div'),
     ];
     for (const card of cards) {
@@ -177,7 +177,7 @@ describe('entity page layout', () => {
   });
 });
 
-describe('entity page partial posts', () => {
+describe('subject page partial posts', () => {
   it('says the posts failed and reads them again on Retry', async () => {
     const page = vi
       .fn()
@@ -186,7 +186,7 @@ describe('entity page partial posts', () => {
         ResultExtensions.ok({ data: [post('p1', 2025, 'Collections')], next: '', hasMore: false }),
       );
     const wrapper = await show(readOk(), page as unknown as Page);
-    expect(wrapper.get('[data-posts-failed]').text()).toContain("Could not load this entity's posts.");
+    expect(wrapper.get('[data-posts-failed]').text()).toContain("Could not load this subject's posts.");
 
     await buttonNamed(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
@@ -217,11 +217,11 @@ describe('entity page partial posts', () => {
   });
 });
 
-describe('entity page states', () => {
-  it('offers a retry when the entity could not be read', async () => {
+describe('subject page states', () => {
+  it('offers a retry when the subject could not be read', async () => {
     const read = vi.fn().mockResolvedValueOnce(failure()).mockResolvedValueOnce(ResultExtensions.ok(timeline));
     const wrapper = await show(read as unknown as Read, pageOk());
-    expect(wrapper.text()).toContain('Could not load this entity.');
+    expect(wrapper.text()).toContain('Could not load this subject.');
     expect(wrapper.classes()).toContain('p-4');
 
     await buttonNamed(wrapper, 'Retry')!.trigger('click');
@@ -229,12 +229,12 @@ describe('entity page states', () => {
     expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
   });
 
-  it('says an entity another workspace holds is not found and sets no page title', async () => {
+  it('says a subject another workspace holds is not found and sets no page title', async () => {
     const read = vi.fn(async () =>
       ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
     );
     const wrapper = await show(read as unknown as Read, pageOk());
-    expect(wrapper.text()).toContain('Entity not found');
+    expect(wrapper.text()).toContain('Subject not found');
     expect(session.pageTitle.value).toBeUndefined();
   });
 });

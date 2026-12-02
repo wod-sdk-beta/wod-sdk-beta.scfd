@@ -21,7 +21,7 @@ afterEach(() => {
 /** The demo's Afisha.uz, the one collected source. */
 const Afisha = '/sources/00000000-0000-4000-8000-000000000200';
 const FashionPipeline = '/pipelines/00000000-0000-4000-8000-000000000005';
-/** The demo's Tashkent Fashion Week entity. */
+/** The demo's Tashkent Fashion Week subject. */
 const FashionWeek = '00000000-0000-4000-8000-000000000900';
 const FashionShowTitle = 'Показ мод The Fashion Show Line 2026';
 const FashionShowSummary = 'a runway show of Tashkent designers’ autumn collections';
@@ -48,8 +48,8 @@ const places = [
   [`${Afisha}/settings`, 'Afisha.uz', 'Afisha.uz', 'Reading', 'Website'],
   ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
   [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines', 'Fashion'],
-  ['/entities', 'Entities', 'Entities', 'Entities', 'Entities'],
-  [`/entities/${FashionWeek}`, 'Tashkent Fashion Week', 'Entities', 'Entity facts', 'Entities'],
+  ['/subjects', 'Subjects', 'Subjects', 'Subjects', 'Subjects'],
+  [`/subjects/${FashionWeek}`, 'Tashkent Fashion Week', 'Subjects', 'Subject facts', 'Subjects'],
   ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
   ['/access', 'Access', 'Access', 'This session', 'Access'],
   ['/settings/media', 'Media', 'Media', 'Post image sizes', 'Media'],
@@ -81,10 +81,10 @@ describe('console routes', () => {
     expect(router.currentRoute.value.query['day']).toBe('2026-11-27');
   });
 
-  it("names an entity's crumb after the entity once its page has read it", async () => {
-    const { wrapper } = await renderAt(`/entities/${FashionWeek}`);
+  it("names a subject's crumb after the subject once its page has read it", async () => {
+    const { wrapper } = await renderAt(`/subjects/${FashionWeek}`);
     await vi.waitFor(() => expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Tashkent Fashion Week'));
-    expect(wrapper.get('[data-app-frame-bar]').text()).not.toContain('Entity ');
+    expect(wrapper.get('[data-app-frame-bar]').text()).not.toContain('Subject ');
   });
 
   it('names the operator menu in its own words and shows a source under its group', async () => {
@@ -97,7 +97,7 @@ describe('console routes', () => {
       'Sources',
       'Available',
       'Pipelines',
-      'Entities',
+      'Subjects',
       'Deliver',
       'Subscribers',
       'System',
@@ -111,7 +111,7 @@ describe('console routes', () => {
     expect(wrapper.find('[aria-label="Workspace"]').exists()).toBe(false);
   });
 
-  it('shows what the AI made of a post, and links an entity post to its post page', async () => {
+  it('shows what the AI made of a post, and links a subject post to its post page', async () => {
     const { router, wrapper } = await renderAt(`${Afisha}/processed`);
     const showCard = () =>
       wrapper.findAll('article').find((card) => {
@@ -129,8 +129,8 @@ describe('console routes', () => {
     const href = show.get('a[data-processed-link]').attributes('href')!;
     expect(href).toMatch(new RegExp(`^${Afisha}/processed/`));
 
-    await router.push(`/entities/${FashionWeek}`);
-    await vi.waitFor(() => expect(wrapper.find('[aria-label="Entity facts"]').exists()).toBe(true));
+    await router.push(`/subjects/${FashionWeek}`);
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Subject facts"]').exists()).toBe(true));
     const postHref = href.replace('/processed/', '/posts/');
     expect(wrapper.get(`a[href="${postHref}"]`).text()).toContain(FashionShowTitle);
   });

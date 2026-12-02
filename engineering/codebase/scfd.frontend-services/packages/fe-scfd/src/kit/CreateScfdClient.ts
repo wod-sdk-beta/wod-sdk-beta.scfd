@@ -42,7 +42,7 @@ import {
   AttentionSeverity,
   SourceReadiness,
 } from '../contracts';
-import { createEntitiesClient, type EntitiesClient } from './CreateEntitiesClient';
+import { createSubjectsClient, type SubjectsClient } from './CreateSubjectsClient';
 import {
   createRegistryClient,
   hasPipelineShape,
@@ -123,8 +123,8 @@ export interface PipelineStagesClient {
 /** Exposes console operations under the same contract for an embedded or remote SCFD. */
 export interface ScfdClient extends RegistryClient {
   readonly pipelineStages?: PipelineStagesClient;
-  /** Reads the entities posts are about; absent on a client that predates the entity reads. */
-  readonly entities?: EntitiesClient;
+  /** Reads the subjects posts are about; absent on a client that predates the subject reads. */
+  readonly subjects?: SubjectsClient;
   /** Reads private source bytes with the same credentials and session lifetime as other API calls. */
   getSourceAsset?(
     sourceId: string,
@@ -554,7 +554,7 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
     ...createRegistryClient(options),
-    entities: createEntitiesClient(options),
+    subjects: createSubjectsClient(options),
     getSourceAsset: (sourceId, assetId, signal, preset) =>
       api.get(ScfdRoute.sourcesAssetsItem(sourceId, assetId), {
         ...signalOf(signal),

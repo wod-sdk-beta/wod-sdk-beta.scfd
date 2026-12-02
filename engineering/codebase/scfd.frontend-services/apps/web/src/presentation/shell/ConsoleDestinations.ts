@@ -55,7 +55,7 @@ export const ConsoleSections: readonly ConsoleSection[] = [
       { label: 'Sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: SourceRoutes },
       { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
       { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
-      { label: 'Entities', route: RouteName.Entities, icon: ConsoleIconKey.Entities, within: [RouteName.Entity] },
+      { label: 'Subjects', route: RouteName.Subjects, icon: ConsoleIconKey.Subjects, within: [RouteName.Subject] },
     ],
   },
   {
@@ -76,7 +76,7 @@ export const PhoneDestinationRoutes = [
   RouteName.Home,
   RouteName.Sources,
   RouteName.Pipelines,
-  RouteName.Entities,
+  RouteName.Subjects,
 ] as const;
 
 /** Finds the section and destination a route belongs to. */

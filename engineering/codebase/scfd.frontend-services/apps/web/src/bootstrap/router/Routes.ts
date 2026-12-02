@@ -150,21 +150,21 @@ export const routes: RouteConfig = [
       ),
       pipelinePage(`${StagePath}/runs/:runId`, RouteName.PipelineStageRun, 'Run audit', PipelineTab.Logs),
       {
-        path: 'entities',
-        id: RouteName.Entities,
+        path: 'subjects',
+        id: RouteName.Subjects,
         handle: {
-          title: 'Entities',
+          title: 'Subjects',
           description: 'The events and listings posts are about, each across its years and sources.',
         },
-        lazy: lazyRoute(() => import('../../presentation/console/pages/EntitiesPage.vue')),
+        lazy: lazyRoute(() => import('../../presentation/console/pages/SubjectsPage.vue')),
       },
       {
-        path: 'entities/:id',
-        id: RouteName.Entity,
-        handle: { title: 'Entity' },
+        path: 'subjects/:id',
+        id: RouteName.Subject,
+        handle: { title: 'Subject' },
         lazy: lazyPage(
-          () => import('../../presentation/console/pages/EntityPage.vue'),
-          (route) => ({ entityId: String(route.params['id'] ?? '') }),
+          () => import('../../presentation/console/pages/SubjectPage.vue'),
+          (route) => ({ subjectId: String(route.params['id'] ?? '') }),
         ),
       },
       {

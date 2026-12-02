@@ -14,7 +14,7 @@ afterEach(() => {
 
 function show(navigation?: ConsoleNavigation) {
   session = { navigation: shallowRef(navigation) } as unknown as ScfdConsole;
-  const wrapper = mount(BackLink, { props: { to: { kind: 'entities' }, label: 'All entities' } });
+  const wrapper = mount(BackLink, { props: { to: { kind: 'subjects' }, label: 'All subjects' } });
   wrappers.push(wrapper);
   return wrapper;
 }
@@ -23,8 +23,8 @@ describe('back link', () => {
   it('links to the place it names, with a decorative chevron and the label as its name', () => {
     const wrapper = show({ href: (place) => `/#/${place.kind}`, go: vi.fn() });
     const link = wrapper.get('a');
-    expect(link.attributes('href')).toBe('/#/entities');
-    expect(link.text()).toBe('All entities');
+    expect(link.attributes('href')).toBe('/#/subjects');
+    expect(link.text()).toBe('All subjects');
     expect(link.get('svg').attributes('aria-hidden')).toBe('true');
   });
 
@@ -40,12 +40,12 @@ describe('back link', () => {
     await link.trigger('click', { ctrlKey: true });
     expect(go).not.toHaveBeenCalled();
     await link.trigger('click');
-    expect(go).toHaveBeenCalledWith({ kind: 'entities' });
+    expect(go).toHaveBeenCalledWith({ kind: 'subjects' });
   });
 
   it('shows its label alone when the host app gives no navigation', () => {
     const wrapper = show();
     expect(wrapper.find('a').exists()).toBe(false);
-    expect(wrapper.text()).toBe('All entities');
+    expect(wrapper.text()).toBe('All subjects');
   });
 });

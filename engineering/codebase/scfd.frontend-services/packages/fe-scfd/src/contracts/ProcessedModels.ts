@@ -1,12 +1,12 @@
-import type { EntityRole } from './EntityModels';
+import type { SubjectRole } from './SubjectModels';
 import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
 import type { PostKind } from './WireVocabularies';
 import { DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
 
-/** Defines the entity types a `post-tags` answer names. */
-export const ProcessedEntityType = {
+/** Defines the subject types a `post-tags` answer names. */
+export const ProcessedSubjectType = {
   /** Refers to the event type. */
   Event: 'event',
   /** Refers to the listing type. */
@@ -17,7 +17,7 @@ export const ProcessedEntityType = {
   Unsure: 'unsure',
 } as const;
 
-export type ProcessedEntityType = (typeof ProcessedEntityType)[keyof typeof ProcessedEntityType];
+export type ProcessedSubjectType = (typeof ProcessedSubjectType)[keyof typeof ProcessedSubjectType];
 
 /** Mirrors `ProcessedAnswerModel`: who answered, with which prompt, at what cost, how fast and with how many tokens. */
 export interface ProcessedAnswerModel {
@@ -62,7 +62,7 @@ export interface ProcessedTagsModel {
   readonly error?: string;
   /** Whether the answer is about the post's current title and text. */
   readonly current: boolean;
-  readonly entityType?: ProcessedEntityType;
+  readonly subjectType?: ProcessedSubjectType;
   /** The nodes the answer kept, the primary one first. */
   readonly domains: readonly ProcessedDomainModel[];
   readonly topics: readonly string[];
@@ -135,7 +135,7 @@ export interface ProcessedExtractionModel {
   readonly status: string;
   readonly error?: string;
   /** `announcement`, `update`, `report`, `mention` or `unsure`. */
-  readonly role?: EntityRole;
+  readonly role?: SubjectRole;
   readonly event?: ProcessedEventSummary;
   readonly listing?: ProcessedListingSummary;
   readonly flags: readonly ProcessedFlagModel[];

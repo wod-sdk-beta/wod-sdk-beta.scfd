@@ -10,8 +10,8 @@ export const ConsoleIconKey = {
   Available: 'available',
   /** Refers to the pipelines icon. */
   Pipelines: 'pipelines',
-  /** Refers to the entities icon. */
-  Entities: 'entities',
+  /** Refers to the subjects icon. */
+  Subjects: 'subjects',
   /** Refers to the group icon. */
   Group: 'group',
   /** Refers to the subscribers icon. */

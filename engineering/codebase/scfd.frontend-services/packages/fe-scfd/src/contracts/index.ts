@@ -46,7 +46,7 @@ export {
 } from './PipelineStagesModel';
 export * from './ProcessedModels';
 export { SourceProcessedLimits } from './ProcessedModels';
-export * from './EntityModels';
-export { EntityRouteConstants } from './EntityModels';
+export * from './SubjectModels';
+export { SubjectRouteConstants } from './SubjectModels';
 export type * from './SourceRunModels';
 export { SourceRunLimits } from './SourceRunModels';

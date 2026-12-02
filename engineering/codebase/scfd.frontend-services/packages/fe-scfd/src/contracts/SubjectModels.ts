@@ -1,18 +1,18 @@
-import type { EntityEventType } from './WireVocabularies';
+import type { SubjectEventType } from './WireVocabularies';
 import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
 
-/** Defines the entity types, mirroring `EntityTypes`. */
-export const EntityType = {
+/** Defines the subject types, mirroring `SubjectTypes`. */
+export const SubjectType = {
   /** Refers to the event type. */
   Event: 'event',
   /** Refers to the listing type. */
   Listing: 'listing',
 } as const;
 
-export type EntityType = (typeof EntityType)[keyof typeof EntityType];
+export type SubjectType = (typeof SubjectType)[keyof typeof SubjectType];
 
-/** Defines what a post does for its entity, mirroring `EntityRoles`. */
-export const EntityRole = {
+/** Defines what a post does for its subject, mirroring `SubjectRoles`. */
+export const SubjectRole = {
   /** Refers to the announcement role. */
   Announcement: 'announcement',
   /** Refers to the update role. */
@@ -25,7 +25,7 @@ export const EntityRole = {
   Unsure: 'unsure',
 } as const;
 
-export type EntityRole = (typeof EntityRole)[keyof typeof EntityRole];
+export type SubjectRole = (typeof SubjectRole)[keyof typeof SubjectRole];
 
 /** Mirrors `OccurrencePlaceModel`. */
 export interface OccurrencePlaceModel {
@@ -53,19 +53,19 @@ export interface OccurrenceModel {
   readonly place?: OccurrencePlaceModel;
 }
 
-/** Mirrors `EntityYearSummaryModel`. */
-export interface EntityYearSummaryModel {
+/** Mirrors `SubjectYearSummaryModel`. */
+export interface SubjectYearSummaryModel {
   readonly year: number;
   readonly occurrences: number;
   readonly predicted?: boolean;
   readonly posts: number;
 }
 
-/** Mirrors `EntitySummaryModel`: one entity a search finds. */
-export interface EntitySummaryModel {
+/** Mirrors `SubjectSummaryModel`: one subject a search finds. */
+export interface SubjectSummaryModel {
   readonly id: string;
   readonly containerId: string;
-  readonly entityType: EntityType;
+  readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
@@ -73,7 +73,7 @@ export interface EntitySummaryModel {
   /** `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`. */
   readonly cadence: Cadence;
   readonly score?: number;
-  readonly years: readonly EntityYearSummaryModel[];
+  readonly years: readonly SubjectYearSummaryModel[];
   /** `yyyy-MM-dd`, when the cadence predicts a next start. */
   readonly predicted?: string;
   readonly occurrences: number;
@@ -82,20 +82,20 @@ export interface EntitySummaryModel {
   readonly lastSeenAtUtc: string;
 }
 
-/** Mirrors `EntityTimelineYearModel`. */
-export interface EntityTimelineYearModel {
+/** Mirrors `SubjectTimelineYearModel`. */
+export interface SubjectTimelineYearModel {
   readonly year: number;
   readonly occurrences: readonly OccurrenceModel[];
   readonly posts: number;
 }
 
-/** Mirrors `EntityTimelineModel`: an entity with its occurrences by year. */
-export interface EntityTimelineModel {
+/** Mirrors `SubjectTimelineModel`: a subject with its occurrences by year. */
+export interface SubjectTimelineModel {
   readonly id: string;
-  /** The entity asked for when it was merged into this one. */
+  /** The subject asked for when it was merged into this one. */
   readonly requestedId?: string;
   readonly containerId: string;
-  readonly entityType: EntityType;
+  readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
@@ -106,13 +106,13 @@ export interface EntityTimelineModel {
   readonly lastSeenAtUtc: string;
   readonly posts: number;
   readonly sources: number;
-  readonly years: readonly EntityTimelineYearModel[];
+  readonly years: readonly SubjectTimelineYearModel[];
 }
 
-/** Mirrors `EntityPostModel`: one post bound to an entity; its title and link, never its text. */
-export interface EntityPostModel {
+/** Mirrors `SubjectPostModel`: one post bound to a subject; its title and link, never its text. */
+export interface SubjectPostModel {
   readonly postId: string;
-  readonly role: EntityRole;
+  readonly role: SubjectRole;
   readonly changes: readonly string[];
   readonly occurrenceId?: string;
   readonly year: number;
@@ -125,10 +125,10 @@ export interface EntityPostModel {
   readonly boundAtUtc: string;
 }
 
-/** Mirrors `EntityCalendarEntryModel`: one occurrence on a calendar with its event. */
-export interface EntityCalendarEntryModel {
-  readonly entityId: string;
-  readonly entityType: EntityType;
+/** Mirrors `SubjectCalendarEntryModel`: one occurrence on a calendar with its event. */
+export interface SubjectCalendarEntryModel {
+  readonly subjectId: string;
+  readonly subjectType: SubjectType;
   readonly name: string;
   readonly primaryDomain?: string;
   readonly cadence: Cadence;
@@ -136,15 +136,15 @@ export interface EntityCalendarEntryModel {
   readonly posts: number;
 }
 
-/** Mirrors `EntityEvent`: one change of the entity change feed. */
-export interface EntityEventModel {
+/** Mirrors `SubjectEvent`: one change of the subject change feed. */
+export interface SubjectEventModel {
   readonly eventId: string;
-  /** `entity.created`, `occurrence.added` and the other `EntityEventTypes`. */
-  readonly type: EntityEventType;
+  /** `subject.created`, `occurrence.added` and the other `SubjectEventTypes`. */
+  readonly type: SubjectEventType;
   readonly occurredAtUtc: string;
   readonly containerId: string;
-  readonly entityId: string;
-  readonly entityType: EntityType;
+  readonly subjectId: string;
+  readonly subjectType: SubjectType;
   readonly name: string;
   readonly primaryDomain?: string;
   readonly status: string;
@@ -153,52 +153,52 @@ export interface EntityEventModel {
   readonly occurrence?: OccurrenceModel;
   readonly previous?: OccurrenceModel;
   readonly changes: readonly string[];
-  readonly relatedEntityId?: string;
+  readonly relatedSubjectId?: string;
   readonly replacesOccurrenceId?: string;
   readonly postId?: string;
 }
 
-/** The filters of an entity search. */
-export interface EntitySearchQuery {
+/** The filters of a subject search. */
+export interface SubjectSearchQuery {
   /** The name to search for; blank lists by filters only, newest first. */
   readonly q?: string;
-  readonly type?: EntityType;
+  readonly type?: SubjectType;
   /** The taxonomy key the primary domain equals or sits under. */
   readonly domain?: string;
   /** 1 to 100; the server's default is 20. */
   readonly limit?: number;
 }
 
-/** The filters and page of an entity's posts. */
-export interface EntityPostsQuery {
+/** The filters and page of a subject's posts. */
+export interface SubjectPostsQuery {
   readonly year?: number;
-  readonly role?: EntityRole;
+  readonly role?: SubjectRole;
   /** 1 to 200; the server's default is 50. */
   readonly limit?: number;
   readonly cursor?: string;
 }
 
-/** The window of an entity calendar, at most 366 days. */
-export interface EntityCalendarQuery {
+/** The window of a subject calendar, at most 366 days. */
+export interface SubjectCalendarQuery {
   /** `yyyy-MM-dd`. */
   readonly from: string;
   /** `yyyy-MM-dd`. */
   readonly to: string;
   readonly domain?: string;
-  readonly type?: EntityType;
+  readonly type?: SubjectType;
 }
 
-/** The filters and page of the entity change feed. */
-export interface EntityEventsQuery {
+/** The filters and page of the subject change feed. */
+export interface SubjectEventsQuery {
   readonly cursor?: string;
   readonly limit?: number;
-  readonly type?: EntityType;
+  readonly type?: SubjectType;
   readonly domain?: string;
 }
 
-/** Mirrors `EntityRouteConstants`: the routes, under `api/entities`, and their limits. */
-export const EntityRouteConstants = {
-  entities: 'api/entities',
+/** Mirrors `SubjectRouteConstants`: the routes, under `api/subjects`, and their limits. */
+export const SubjectRouteConstants = {
+  subjects: 'api/subjects',
   posts: 'posts',
   calendar: 'calendar',
   events: 'events',

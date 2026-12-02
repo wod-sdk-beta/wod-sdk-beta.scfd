@@ -121,7 +121,7 @@ export const Glyphs = {
 
 export type GlyphName = Glyph;
 
-/** Defines the kind a post or an entity reports; adapters spell one kind more than one way. */
+/** Defines the kind a post or a subject reports; adapters spell one kind more than one way. */
 export const ReportedKind = {
   /** Refers to a dated event. */
   Event: 'event',

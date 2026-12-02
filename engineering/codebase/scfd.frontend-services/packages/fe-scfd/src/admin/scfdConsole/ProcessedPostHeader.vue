@@ -8,7 +8,7 @@ import {
   type SourceOverviewModel,
   type SourceProcessedPostModel,
   PostState,
-  ProcessedEntityType,
+  ProcessedSubjectType,
   ExtractionStatus,
 } from '../../contracts';
 import type { ConsolePlace } from './ScfdConsole';
@@ -26,7 +26,7 @@ import ProviderMark from './ProviderMark.vue';
 import SourceIcon from './SourceIcon.vue';
 import SourceImage from './SourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
-import { cardAnswer, entityTypeWords, provenanceLines } from './ProcessedWords';
+import { cardAnswer, subjectTypeWords, provenanceLines } from './ProcessedWords';
 import { imageSrcOf, webUrlOf } from './SourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { UndeterminedLanguage } from './SourceSections';
@@ -72,17 +72,17 @@ const processedTitle = computed(
     'Untitled processed post',
 );
 const postLanguage = computed(() => (props.post.language !== UndeterminedLanguage ? props.post.language : undefined));
-const entityHelp = computed(() => {
+const subjectHelp = computed(() => {
   if (tags.value.status !== ExtractionStatus.Done)
     return [`Tagging ${tags.value.status}`, tags.value.error].filter(Boolean).join(' · ');
-  return tags.value.entityType === ProcessedEntityType.None
+  return tags.value.subjectType === ProcessedSubjectType.None
     ? 'The tagging pass found no event or listing in this post.'
     : undefined;
 });
-const entityLabel = computed(() =>
+const subjectLabel = computed(() =>
   props.to && tags.value.status !== ExtractionStatus.Done
     ? `Tagging ${tags.value.status}`
-    : entityTypeWords(tags.value.entityType),
+    : subjectTypeWords(tags.value.subjectType),
 );
 const removed = computed(() => props.post.state === PostState.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
@@ -109,16 +109,21 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
-      :aria-label="props.to ? 'Processed post badges' : 'Entity type and processing method'"
+      :aria-label="props.to ? 'Processed post badges' : 'Subject type and processing method'"
     >
       <li v-if="offer" class="flex">
         <ListingOfferPill :transaction="props.listing?.transaction" :variant="variant" />
       </li>
       <li v-else class="flex min-w-0">
-        <Tooltip :content="entityHelp" :is-disabled="!entityHelp" :open-delay="150">
-          <InertPill :variant="variant" :size="Size.Md" is-shrinkable v-bind="{ tabindex: entityHelp ? 0 : undefined }">
-            <template #leading><PillIcon :name="kindGlyphOf(tags.entityType ?? ReportedKind.Other)" /></template>
-            {{ StringExtensions.toLowerCase(entityLabel) }}
+        <Tooltip :content="subjectHelp" :is-disabled="!subjectHelp" :open-delay="150">
+          <InertPill
+            :variant="variant"
+            :size="Size.Md"
+            is-shrinkable
+            v-bind="{ tabindex: subjectHelp ? 0 : undefined }"
+          >
+            <template #leading><PillIcon :name="kindGlyphOf(tags.subjectType ?? ReportedKind.Other)" /></template>
+            {{ StringExtensions.toLowerCase(subjectLabel) }}
           </InertPill>
         </Tooltip>
       </li>

@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { EntityPostModel, EntitySummaryModel, EntityTimelineModel } from '../src/contracts';
+import type { SubjectPostModel, SubjectSummaryModel, SubjectTimelineModel } from '../src/contracts';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
-import EntitiesPanel from '../src/admin/scfdConsole/EntitiesPanel.vue';
-import EntityPanel from '../src/admin/scfdConsole/EntityPanel.vue';
-import { cadenceWords, domainWords, occurrenceDates, roleWords } from '../src/admin/scfdConsole/EntityWords';
+import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
+import SubjectPanel from '../src/admin/scfdConsole/SubjectPanel.vue';
+import { cadenceWords, domainWords, occurrenceDates, roleWords } from '../src/admin/scfdConsole/SubjectWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -24,10 +24,10 @@ const LinkStub = defineComponent({
   },
 });
 
-const week: EntitySummaryModel = {
+const week: SubjectSummaryModel = {
   id: 'week',
   containerId: 'pool',
-  entityType: 'event',
+  subjectType: 'event',
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды'],
   primaryDomain: 'style-fashion/womens-fashion',
@@ -44,10 +44,10 @@ const week: EntitySummaryModel = {
   sources: 2,
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 };
-const flatSummary: EntitySummaryModel = {
+const flatSummary: SubjectSummaryModel = {
   id: 'flat',
   containerId: 'pool',
-  entityType: 'listing',
+  subjectType: 'listing',
   name: '2-room flat, Chilonzor 9',
   aliases: [],
   primaryDomain: 'real-estate/apartments',
@@ -60,7 +60,7 @@ const flatSummary: EntitySummaryModel = {
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 };
 
-describe('entity words', () => {
+describe('subject words', () => {
   it('writes dates at their precision, cadence, domain and roles', () => {
     expect(occurrenceDates({ starts: '2026-10-01', precision: 'month' })).toBe('Oct 2026');
     expect(occurrenceDates({ starts: '2027-01-01', precision: 'year' })).toBe('2027');
@@ -73,14 +73,14 @@ describe('entity words', () => {
   });
 });
 
-describe('entities page', () => {
+describe('subjects page', () => {
   function show() {
     const search = vi.fn(async () => ResultExtensions.ok([week, flatSummary]));
     const calendar = vi.fn(async () =>
       ResultExtensions.ok([
         {
-          entityId: 'week',
-          entityType: 'event',
+          subjectId: 'week',
+          subjectType: 'event',
           name: 'Tashkent Fashion Week',
           cadence: 'annual',
           posts: 1,
@@ -96,8 +96,8 @@ describe('entities page', () => {
           },
         },
         {
-          entityId: 'week',
-          entityType: 'event',
+          subjectId: 'week',
+          subjectType: 'event',
           name: 'Tashkent Fashion Week',
           cadence: 'annual',
           posts: 0,
@@ -115,32 +115,32 @@ describe('entities page', () => {
     );
     session = {
       containerId: ref('pool'),
-      searchEntities: search,
-      readEntityCalendar: calendar,
+      searchSubjects: search,
+      readSubjectCalendar: calendar,
     } as unknown as ScfdConsole;
-    const wrapper = mount(EntitiesPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(SubjectsPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     return { wrapper, search, calendar };
   }
 
-  it('lists the entities with their years, next run and counts, and filters by type and year', async () => {
+  it('lists the subjects with their years, next run and counts, and filters by type and year', async () => {
     vi.useFakeTimers();
     const { wrapper, search } = show();
     await flushPromises();
     expect(search).toHaveBeenCalledWith({ limit: 100 }, expect.any(AbortSignal));
-    const rows = wrapper.findAll('[aria-label="Entities"] > li');
+    const rows = wrapper.findAll('[aria-label="Subjects"] > li');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.text()).toContain('Tashkent Fashion Week');
     expect(rows[0]!.text()).toContain('Every year');
     expect(rows[0]!.text()).toContain('Womens fashion');
     expect(rows[0]!.text()).toContain('2 runs · 3 posts · 2 sources');
     expect(rows[0]!.text()).toMatch(/next 21 Nov 2027/);
-    expect(JSON.parse(rows[0]!.get('a[data-to]').attributes('data-to')!)).toEqual({ kind: 'entity', id: 'week' });
+    expect(JSON.parse(rows[0]!.get('a[data-to]').attributes('data-to')!)).toEqual({ kind: 'subject', id: 'week' });
 
     const [type, year] = wrapper.findAllComponents(ChoicePicker);
     year!.vm.$emit('update:modelValue', '2024');
     await flushPromises();
-    expect(wrapper.findAll('[aria-label="Entities"] > li').map((row) => row.find('a').text())).toEqual([
+    expect(wrapper.findAll('[aria-label="Subjects"] > li').map((row) => row.find('a').text())).toEqual([
       '2-room flat, Chilonzor 9',
     ]);
     type!.vm.$emit('update:modelValue', 'event');
@@ -172,11 +172,11 @@ describe('entities page', () => {
   });
 });
 
-describe('entity page', () => {
-  const timeline: EntityTimelineModel = {
+describe('subject page', () => {
+  const timeline: SubjectTimelineModel = {
     id: 'week',
     containerId: 'pool',
-    entityType: 'event',
+    subjectType: 'event',
     name: 'Tashkent Fashion Week',
     aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
     primaryDomain: 'style-fashion/womens-fashion',
@@ -221,7 +221,7 @@ describe('entity page', () => {
       },
     ],
   };
-  const posts: EntityPostModel[] = [
+  const posts: SubjectPostModel[] = [
     {
       postId: 'p1',
       role: 'update',
@@ -254,17 +254,17 @@ describe('entity page', () => {
     session = {
       containerId: ref('pool'),
       pageTitle: shallowRef(),
-      readEntity: read,
-      readEntityPosts: page,
+      readSubject: read,
+      readSubjectPosts: page,
     } as unknown as ScfdConsole;
-    const wrapper = mount(EntityPanel, { props: { entityId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(SubjectPanel, { props: { subjectId: 'week' }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
 
     expect(read).toHaveBeenCalledWith('week', expect.any(AbortSignal));
     expect(page).toHaveBeenCalledWith('week', { limit: 200 }, expect.any(AbortSignal));
     expect(wrapper.get('h1').text()).toBe('Tashkent Fashion Week');
-    const facts = wrapper.get('aside[aria-label="Entity facts"]');
+    const facts = wrapper.get('aside[aria-label="Subject facts"]');
     expect(facts.text()).toContain('Ташкентская неделя моды · Toshkent moda haftaligi');
     expect(facts.text()).toContain('Every year');
     expect(facts.text()).toContain('86% sure');
@@ -290,18 +290,18 @@ describe('entity page', () => {
     });
   });
 
-  it('says an entity another workspace holds is not found', async () => {
+  it('says a subject another workspace holds is not found', async () => {
     session = {
       containerId: ref('pool'),
       pageTitle: shallowRef(),
-      readEntity: vi.fn(async () =>
+      readSubject: vi.fn(async () =>
         ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
       ),
-      readEntityPosts: vi.fn(async () => ResultExtensions.ok({ data: [], next: '', hasMore: false })),
+      readSubjectPosts: vi.fn(async () => ResultExtensions.ok({ data: [], next: '', hasMore: false })),
     } as unknown as ScfdConsole;
-    const wrapper = mount(EntityPanel, { props: { entityId: 'gone' }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(SubjectPanel, { props: { subjectId: 'gone' }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
-    expect(wrapper.text()).toContain('Entity not found');
+    expect(wrapper.text()).toContain('Subject not found');
   });
 });

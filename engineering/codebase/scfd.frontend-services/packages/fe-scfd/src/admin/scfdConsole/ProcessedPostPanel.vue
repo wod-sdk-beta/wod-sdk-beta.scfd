@@ -24,7 +24,7 @@ import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
 
-import { certaintyTone, entityTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
+import { certaintyTone, subjectTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
 
 import { languageName, UndeterminedLanguage } from './SourceSections';
 
@@ -200,9 +200,9 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
             <dl class="mt-3 grid gap-3 text-sm">
               <div class="flex flex-wrap gap-x-8 gap-y-3">
                 <div>
-                  <dt :class="TermClass">Entity type</dt>
+                  <dt :class="TermClass">Subject type</dt>
                   <dd class="mt-1">
-                    <InertPill :variant="InertPillVariant.Info">{{ entityTypeWords(tags.entityType) }}</InertPill>
+                    <InertPill :variant="InertPillVariant.Info">{{ subjectTypeWords(tags.subjectType) }}</InertPill>
                   </dd>
                 </div>
                 <div v-if="tags.timeframe">

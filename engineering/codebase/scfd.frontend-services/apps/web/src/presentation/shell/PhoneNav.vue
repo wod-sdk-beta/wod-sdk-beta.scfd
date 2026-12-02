@@ -10,7 +10,7 @@ import { NavbarVariant } from '@wow-two-beta/fe/presentation/layout';
 import { Side } from '@wow-two-beta/fe/foundation/styles';
 
 /**
- * The phone's navigation: a bottom bar with Home, Sources, Pipelines and Entities, and a More tab that opens a bottom
+ * The phone's navigation: a bottom bar with Home, Sources, Pipelines and Subjects, and a More tab that opens a bottom
  * sheet holding the full sidebar so every other page stays reachable. The frame places the bar below the scrolling
  * region and, with it, drops the sidebar toggle and drawer on phones.
  */

@@ -2,17 +2,17 @@ import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wow-two-be
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
 import {
   ApiKeyConstants,
-  EntityRouteConstants,
+  SubjectRouteConstants,
   type CursorPage,
-  type EntityCalendarEntryModel,
-  type EntityCalendarQuery,
-  type EntityEventModel,
-  type EntityEventsQuery,
-  type EntityPostModel,
-  type EntityPostsQuery,
-  type EntitySearchQuery,
-  type EntitySummaryModel,
-  type EntityTimelineModel,
+  type SubjectCalendarEntryModel,
+  type SubjectCalendarQuery,
+  type SubjectEventModel,
+  type SubjectEventsQuery,
+  type SubjectPostModel,
+  type SubjectPostsQuery,
+  type SubjectSearchQuery,
+  type SubjectSummaryModel,
+  type SubjectTimelineModel,
 } from '../contracts';
 import type { RegistryClientOptions } from './CreateRegistryClient';
 
@@ -20,38 +20,38 @@ import type { RegistryClientOptions } from './CreateRegistryClient';
 const TrailingSlashes = /\/+$/;
 
 /**
- * Reads the entities posts are about — `IEntitiesBroker` over `api/entities` — inside one container: search, an entity
+ * Reads the subjects posts are about — `ISubjectsBroker` over `api/subjects` — inside one container: search, a subject
  * with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed. Every read
- * needs `posts:read`; another tenant's container, or an entity of another container, answers 404.
+ * needs `posts:read`; another tenant's container, or a subject of another container, answers 404.
  */
-export interface EntitiesClient {
-  /** Finds entities by name or alias, best first; newest first without `q`. */
+export interface SubjectsClient {
+  /** Finds subjects by name or alias, best first; newest first without `q`. */
   search(
     containerId: string,
-    query?: EntitySearchQuery,
+    query?: SubjectSearchQuery,
     signal?: AbortSignal,
-  ): Promise<Result<readonly EntitySummaryModel[], ApiFailure>>;
-  /** Reads an entity with its occurrences by year; a merged id reads as the entity it went into. */
-  get(containerId: string, entityId: string, signal?: AbortSignal): Promise<Result<EntityTimelineModel, ApiFailure>>;
-  /** Reads one page of an entity's posts from every source, newest posted first. */
+  ): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
+  /** Reads a subject with its occurrences by year; a merged id reads as the subject it went into. */
+  get(containerId: string, subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
+  /** Reads one page of a subject's posts from every source, newest posted first. */
   posts(
     containerId: string,
-    entityId: string,
-    query?: EntityPostsQuery,
+    subjectId: string,
+    query?: SubjectPostsQuery,
     signal?: AbortSignal,
-  ): Promise<Result<CursorPage<EntityPostModel>, ApiFailure>>;
+  ): Promise<Result<CursorPage<SubjectPostModel>, ApiFailure>>;
   /** Reads the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked. */
   calendar(
     containerId: string,
-    query: EntityCalendarQuery,
+    query: SubjectCalendarQuery,
     signal?: AbortSignal,
-  ): Promise<Result<readonly EntityCalendarEntryModel[], ApiFailure>>;
-  /** Reads one page of the container's entity change feed. */
+  ): Promise<Result<readonly SubjectCalendarEntryModel[], ApiFailure>>;
+  /** Reads one page of the container's subject change feed. */
   events(
     containerId: string,
-    query?: EntityEventsQuery,
+    query?: SubjectEventsQuery,
     signal?: AbortSignal,
-  ): Promise<Result<CursorPage<EntityEventModel>, ApiFailure>>;
+  ): Promise<Result<CursorPage<SubjectEventModel>, ApiFailure>>;
 }
 
 /** Accepts a list whose items carry the string field `key`. @internal */
@@ -79,15 +79,15 @@ function cursorPage<T>(key: string) {
   };
 }
 
-/** Accepts an entity timeline with its years. @internal */
-function timeline(value: unknown): Result<EntityTimelineModel, ApiFailure> {
-  const row = value as Partial<EntityTimelineModel> | null;
+/** Accepts a subject timeline with its years. @internal */
+function timeline(value: unknown): Result<SubjectTimelineModel, ApiFailure> {
+  const row = value as Partial<SubjectTimelineModel> | null;
   return row !== null &&
     typeof row === 'object' &&
     typeof row.id === 'string' &&
     typeof row.name === 'string' &&
     Array.isArray(row.years)
-    ? ResultExtensions.ok(row as EntityTimelineModel)
+    ? ResultExtensions.ok(row as SubjectTimelineModel)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
@@ -100,8 +100,8 @@ function compact(values: Readonly<Record<string, string | number | undefined>>):
   );
 }
 
-/** Creates the entity reads client for the API at `baseUrl` (same origin by default). */
-export function createEntitiesClient(options: RegistryClientOptions = {}): EntitiesClient {
+/** Creates the subject reads client for the API at `baseUrl` (same origin by default). */
+export function createSubjectsClient(options: RegistryClientOptions = {}): SubjectsClient {
   const api = createApiClient({
     baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
     ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
@@ -112,35 +112,35 @@ export function createEntitiesClient(options: RegistryClientOptions = {}): Entit
     ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),
     retry: false,
   });
-  const root = `/${EntityRouteConstants.entities}`;
+  const root = `/${SubjectRouteConstants.subjects}`;
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
     search: (containerId, query = {}, signal) =>
       api.get(root, {
         query: compact({ containerId, q: query.q?.trim(), type: query.type, domain: query.domain, limit: query.limit }),
         ...signalOf(signal),
-        decode: keyedList<EntitySummaryModel>('id'),
+        decode: keyedList<SubjectSummaryModel>('id'),
       }),
-    get: (containerId, entityId, signal) =>
-      api.get(`${root}/${encodeURIComponent(entityId)}`, {
+    get: (containerId, subjectId, signal) =>
+      api.get(`${root}/${encodeURIComponent(subjectId)}`, {
         query: { containerId },
         ...signalOf(signal),
         decode: timeline,
       }),
-    posts: (containerId, entityId, query = {}, signal) =>
-      api.get(`${root}/${encodeURIComponent(entityId)}/${EntityRouteConstants.posts}`, {
+    posts: (containerId, subjectId, query = {}, signal) =>
+      api.get(`${root}/${encodeURIComponent(subjectId)}/${SubjectRouteConstants.posts}`, {
         query: compact({ containerId, year: query.year, role: query.role, limit: query.limit, cursor: query.cursor }),
         ...signalOf(signal),
-        decode: cursorPage<EntityPostModel>('postId'),
+        decode: cursorPage<SubjectPostModel>('postId'),
       }),
     calendar: (containerId, query, signal) =>
-      api.get(`${root}/${EntityRouteConstants.calendar}`, {
+      api.get(`${root}/${SubjectRouteConstants.calendar}`, {
         query: compact({ containerId, from: query.from, to: query.to, domain: query.domain, type: query.type }),
         ...signalOf(signal),
-        decode: keyedList<EntityCalendarEntryModel>('entityId'),
+        decode: keyedList<SubjectCalendarEntryModel>('subjectId'),
       }),
     events: (containerId, query = {}, signal) =>
-      api.get(`${root}/${EntityRouteConstants.events}`, {
+      api.get(`${root}/${SubjectRouteConstants.events}`, {
         query: compact({
           containerId,
           cursor: query.cursor,
@@ -149,7 +149,7 @@ export function createEntitiesClient(options: RegistryClientOptions = {}): Entit
           domain: query.domain,
         }),
         ...signalOf(signal),
-        decode: cursorPage<EntityEventModel>('eventId'),
+        decode: cursorPage<SubjectEventModel>('eventId'),
       }),
   };
 }

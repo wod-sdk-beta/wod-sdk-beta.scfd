@@ -47,14 +47,14 @@ function current(wrapper: Awaited<ReturnType<typeof renderAt>>) {
 }
 
 describe('phone navigation', () => {
-  it('lists Home, Sources, Pipelines, Entities and More in order', async () => {
+  it('lists Home, Sources, Pipelines, Subjects and More in order', async () => {
     const wrapper = await renderAt('home');
     expect(wrapper.find('[aria-label="Console"]').exists()).toBe(true);
     expect(wrapper.findAll('li').map((item) => item.text())).toEqual([
       'Home',
       'Sources',
       'Pipelines',
-      'Entities',
+      'Subjects',
       'More',
     ]);
     expect(current(wrapper)).toEqual(['Home']);
