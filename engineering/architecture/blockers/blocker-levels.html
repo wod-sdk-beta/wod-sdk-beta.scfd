@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1e1e1e; background: #fff; width: 1960px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .sub { font-size: 17px; color: #555; margin-bottom: 14px; max-width: 1500px; }
+  .legend { display: flex; gap: 16px; font-size: 16px; margin-bottom: 10px; }
+  .chip { padding: 4px 12px; border: 2px solid; border-radius: 6px; }
+  .content { border-color: #1971c2; background: #e7f5ff; }
+  .network { border-color: #495057; background: #f1f3f5; }
+  .ours { border-color: #2f9e44; background: #ebfbee; }
+  .stage { position: relative; width: 1880px; height: 1060px; }
+  .colhead { position: absolute; top: 0; width: 520px; text-align: center; font-size: 20px; font-weight: 700; color: #444; }
+  .box { position: absolute; width: 520px; height: 150px; border: 2px solid; border-radius: 10px; padding: 14px 18px; }
+  .box .t { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .box .d { font-size: 16px; color: #333; margin-bottom: 6px; }
+  .box .e { font-size: 15px; color: #666; font-style: italic; }
+  svg { position: absolute; left: 0; top: 0; }
+  .lbl { font-family: Menlo, monospace; font-size: 15px; fill: #1e1e1e; }
+</style>
+</head>
+<body>
+<h1>Where a blocker can hit: the levels</h1>
+<div class="sub">Two trees meet at the source: content (publisher → source → category) and network (host → host as seen from one egress). Our side adds the instance, egress, provider accounts and pipelines.</div>
+<div class="legend">
+  <span class="chip content">content: theirs</span>
+  <span class="chip network">network: theirs</span>
+  <span class="chip ours">ours</span>
+</div>
+
+<div class="stage">
+  <div class="colhead" style="left:60px">Content</div>
+  <div class="colhead" style="left:680px">Network</div>
+  <div class="colhead" style="left:1300px">Ours</div>
+
+  <svg width="1880" height="1060" viewBox="0 0 1880 1060">
+    <defs>
+      <marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#1e1e1e"/></marker>
+      <marker id="s" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto"><path d="M12,0 L0,6 L12,12 z" fill="#1e1e1e"/></marker>
+    </defs>
+    <!-- publisher -> source -->
+    <line x1="320" y1="200" x2="320" y2="288" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="334" y="250">1 → n</text>
+    <!-- source -> category -->
+    <line x1="320" y1="450" x2="320" y2="538" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="334" y="500">1 → n</text>
+    <!-- source <-> host -->
+    <line x1="584" y1="375" x2="676" y2="375" stroke="#1e1e1e" stroke-width="2" marker-start="url(#s)" marker-end="url(#a)"/>
+    <text class="lbl" x="600" y="352">n ↔ n</text>
+    <!-- host -> host x egress -->
+    <line x1="940" y1="450" x2="940" y2="538" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="954" y="500">1 → n</text>
+    <!-- egress -> host x egress -->
+    <polyline points="1400,452 1400,625 1206,625" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="1414" y="560">1 → n</text>
+    <!-- instance -> egress -->
+    <line x1="1560" y1="200" x2="1560" y2="288" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="1574" y="250">1 → n</text>
+    <!-- instance -> provider account -->
+    <polyline points="1822,125 1856,125 1856,857 1826,857" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="1780" y="760">1 → n</text>
+    <!-- pipeline -> category -->
+    <line x1="320" y1="772" x2="320" y2="694" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
+    <text class="lbl" x="334" y="740">collects</text>
+    <!-- pipeline -> egress (fetches through) -->
+    <polyline points="500,782 500,740 1640,740 1640,456" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#a)"/>
+    <text class="lbl" x="700" y="730">fetches through</text>
+  </svg>
+
+  <div class="box content" style="left:60px; top:50px">
+    <div class="t">Publisher</div>
+    <div class="d">Who owns the content</div>
+    <div class="e">OLX Uz · Afisha Uz</div>
+  </div>
+  <div class="box content" style="left:60px; top:300px">
+    <div class="t">Source</div>
+    <div class="d">One way a publisher's posts reach us</div>
+    <div class="e">the OLX site · an OLX Telegram channel · an RSS feed</div>
+  </div>
+  <div class="box content" style="left:60px; top:550px">
+    <div class="t">Category / path</div>
+    <div class="d">A slice of a source</div>
+    <div class="e">apartments for rent · a section's URL path</div>
+  </div>
+
+  <div class="box network" style="left:680px; top:300px">
+    <div class="t">Host</div>
+    <div class="d">A network name a source is fetched from</div>
+    <div class="e">olx.uz · its image host · t.me, shared by every channel</div>
+  </div>
+  <div class="box network" style="left:680px; top:550px">
+    <div class="t">Host × egress</div>
+    <div class="d">One host as seen from one of our egresses</div>
+    <div class="e">olx.uz from the server IP · olx.uz through proxy B</div>
+  </div>
+
+  <div class="box ours" style="left:1300px; top:50px">
+    <div class="t">Instance</div>
+    <div class="d">This SCFD deployment and what it has switched on</div>
+    <div class="e">proxy · browser · CAPTCHA solver</div>
+  </div>
+  <div class="box ours" style="left:1300px; top:300px">
+    <div class="t">Egress</div>
+    <div class="d">Where our requests leave from</div>
+    <div class="e">the server IP · a proxy lease · a region</div>
+  </div>
+  <div class="box ours" style="left:1300px; top:782px">
+    <div class="t">Provider account</div>
+    <div class="d">A credential an API source reads through</div>
+    <div class="e">the Instagram API app · a supplied login session</div>
+  </div>
+  <div class="box ours" style="left:60px; top:782px">
+    <div class="t">Pipeline</div>
+    <div class="d">Collects one source's categories on a schedule</div>
+    <div class="e">OLX rentals every 30 minutes</div>
+  </div>
+</div>
+</body>
+</html>
