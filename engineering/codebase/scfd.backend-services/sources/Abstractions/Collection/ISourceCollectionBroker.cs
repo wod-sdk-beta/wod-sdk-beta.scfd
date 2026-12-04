@@ -26,3 +26,18 @@ public interface ISourceCollectionBroker
     /// <returns>The ad's capture with its categories; a <see cref="SourceCollectionErrors"/> failure otherwise.</returns>
     Task<Result<SourceCollectionItem>> GetByIdAsync(SourceGetByIdRequest request, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Reads one registry with that registry's own request: what a product injects for one registry, such as
+/// <c>ISourceCollectionBroker&lt;OlxGetAllRequest&gt;</c>.</summary>
+/// <typeparam name="TRequest">The registry's catalog request; it picks the registry.</typeparam>
+/// <remarks>Only the implementation names the provider. A broker never saves: it returns what it read, and the caller
+/// stores it. Registered, it is the same instance as the registry's keyed <see cref="ISourceCollectionBroker"/>.</remarks>
+public interface ISourceCollectionBroker<TRequest> : ISourceCollectionBroker
+    where TRequest : SourceGetAllRequest
+{
+    /// <summary>Reads one catalog page by the registry's request: one category or saved URL, one route, one page.</summary>
+    /// <param name="request">The registry's category or URL and filters and, after the first page, the cursor of the previous one.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The page's items and the cursor of the next page; a <see cref="SourceCollectionErrors"/> failure otherwise.</returns>
+    Task<Result<SourceCollectionPage>> GetAllAsync(TRequest request, CancellationToken cancellationToken = default);
+}

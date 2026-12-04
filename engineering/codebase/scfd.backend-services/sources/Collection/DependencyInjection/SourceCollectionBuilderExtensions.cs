@@ -12,13 +12,16 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
 public static class SourceCollectionBuilderExtensions
 {
     /// <summary>Registers a registry's broker as a singleton, keyed <see cref="ISourceCollectionBroker"/> under
-    /// <paramref name="key"/> and in the enumerable of every broker.</summary>
+    /// <paramref name="key"/>, in the enumerable of every broker and as each
+    /// <see cref="ISourceCollectionBroker{TRequest}"/> it implements.</summary>
     /// <typeparam name="TBroker">The registry's static or browser-rendered broker.</typeparam>
     /// <param name="builder">The Sources registration.</param>
     /// <param name="key">The registry's key, equal to the broker's <see cref="ISourceCollectionBroker.SourceKey"/>.</param>
     /// <returns>The same builder.</returns>
     /// <remarks>A browser-rendered broker also registers <see cref="RenderedPageCollector"/>, which needs an <c>IBrowserRenderer</c>:
-    /// without one the container fails validation. A second registration of a key adds nothing.</remarks>
+    /// without one the container fails validation. A second registration of a key adds nothing. Each typed interface
+    /// resolves to the same singleton as the key and is added only while the container has none for its request type, so the
+    /// first broker of a request type wins; a later one stays reachable by its key.</remarks>
     public static SourceCollectionBuilder AddSourceCollectionBroker<TBroker>(this SourceCollectionBuilder builder, string key)
         where TBroker : class, ISourceCollectionBroker
     {
@@ -34,6 +37,9 @@ public static class SourceCollectionBuilderExtensions
             services.TryAddSingleton<RenderedPageCollector>();
         services.AddKeyedSingleton<ISourceCollectionBroker>(key, (provider, _) => provider.GetRequiredService<TBroker>());
         services.AddSingleton<ISourceCollectionBroker>(provider => provider.GetRequiredService<TBroker>());
+        foreach (var typed in typeof(TBroker).GetInterfaces().Where(contract =>
+            contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(ISourceCollectionBroker<>)))
+            services.TryAddSingleton(typed, provider => provider.GetRequiredService<TBroker>());
         return builder;
     }
 
