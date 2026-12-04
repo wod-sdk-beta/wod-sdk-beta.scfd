@@ -24,7 +24,7 @@
 </head>
 <body>
 <h1>Where a blocker can hit: the levels</h1>
-<div class="sub">Two trees meet at the source: content (publisher → source → category) and network (host → host as seen from one egress). Our side adds the instance, egress, provider accounts and pipelines.</div>
+<div class="sub">Two trees meet at the source: content (publisher → source → category) and network (host → host as seen from one egress). Our side adds capabilities, egresses, provider accounts and pipelines.</div>
 <div class="legend">
   <span class="chip content">content: theirs</span>
   <span class="chip network">network: theirs</span>
@@ -56,10 +56,10 @@
     <!-- egress -> host x egress -->
     <polyline points="1400,452 1400,625 1206,625" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
     <text class="lbl" x="1414" y="560">1 → n</text>
-    <!-- instance -> egress -->
+    <!-- capability -> egress -->
     <line x1="1560" y1="200" x2="1560" y2="288" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
     <text class="lbl" x="1574" y="250">1 → n</text>
-    <!-- instance -> provider account -->
+    <!-- capability -> provider account -->
     <polyline points="1822,125 1856,125 1856,857 1826,857" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#a)"/>
     <text class="lbl" x="1780" y="760">1 → n</text>
     <!-- pipeline -> category -->
@@ -98,9 +98,9 @@
   </div>
 
   <div class="box ours" style="left:1300px; top:50px">
-    <div class="t">Instance</div>
-    <div class="d">This SCFD deployment and what it has switched on</div>
-    <div class="e">proxy · browser · CAPTCHA solver</div>
+    <div class="t">Capability</div>
+    <div class="d">A fetch capability this deployment switched on</div>
+    <div class="e">proxy · browser renderer · CAPTCHA solver</div>
   </div>
   <div class="box ours" style="left:1300px; top:300px">
     <div class="t">Egress</div>

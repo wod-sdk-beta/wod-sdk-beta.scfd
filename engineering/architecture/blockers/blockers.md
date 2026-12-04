@@ -1,6 +1,6 @@
 # blockers/
 
-*Last updated: 2026-12-03*
+*Last updated: 2026-12-04*
 
 > What can stop collection, and the level each blocker hits.
 > Purpose — one map to store, retry and explain blockers against.
@@ -21,7 +21,7 @@ Two trees meet at the source — content and network — and SCFD's own side add
 | Category / path | content | a slice of a source | apartments for rent |
 | Host | network | a network name a source is fetched from; shared across sources | `olx.uz`, `t.me` |
 | Host × egress | network | one host as seen from one egress | `olx.uz` from the server IP |
-| Instance | ours | this deployment and the capabilities it switched on | proxy, browser, CAPTCHA solver |
+| Capability | ours | a fetch capability this deployment switched on | proxy, browser renderer, CAPTCHA solver |
 | Egress | ours | where a request leaves from | the server IP, a proxy lease, a region |
 | Provider account | ours | a credential an API source reads through | the Instagram API app |
 | Pipeline | ours | collects one source's categories on a schedule | OLX rentals every 30 minutes |
