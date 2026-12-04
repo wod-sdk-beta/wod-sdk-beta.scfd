@@ -113,6 +113,16 @@ public sealed class OlxSourceCollectionBrokerTests
         item.Deal.Should().BeNull();
     }
 
+    [Fact]
+    public async Task GetById_ShouldLeaveTheAdUnplaced_WhenItsPagePublishesNoRealEstateCategory()
+    {
+        pages.Page(OlxPages.Ad, OlxPages.AdPage("/elektronika/telefony/"));
+
+        var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
+
+        item.ExternalCategory.Should().BeNull();
+    }
+
     [Theory]
     [InlineData("<div data-testid='ad-inactive'></div>")]
     [InlineData("<h1>Объявление больше недоступно</h1>")]

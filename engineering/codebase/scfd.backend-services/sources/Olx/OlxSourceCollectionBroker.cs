@@ -12,8 +12,9 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
 /// <summary>Integrates OLX.uz: reads a catalog page or one ad on demand with a direct, paced fetch, saving
 /// nothing.</summary>
 /// <remarks>A catalog is read by a category of OLX.uz's own tree, newest first, or by a saved URL. An ad is read by URL
-/// only: an OLX ad id alone names no page, so a request by id fails validation. An ad is placed in the external category
-/// its page publishes, when it publishes one; it gets no internal category and no deal.</remarks>
+/// only: an OLX ad id alone names no page, so a request by id fails validation. Only a real-estate ad is placed in an
+/// external category, from the category path its page publishes; every other ad has none, because the reader publishes a
+/// path for real estate only. No ad gets an internal category or a deal.</remarks>
 public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBroker, ISourceCollectionBroker<OlxGetAllRequest>
 {
     private const string Origin = "https://www.olx.uz";
@@ -89,7 +90,8 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     private static Result<IReadOnlyList<Uri>> Invalid(string message) =>
         Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest(message));
 
-    /// <summary>Finds the category of the path the ad's page publishes; a path of any other shape places nothing.</summary>
+    /// <summary>Finds the category of the real-estate path the reader took from the ad's page; without one, or with a path
+    /// of any other shape, places nothing.</summary>
     private static OlxExternalCategory? Place(Capture capture)
     {
         if (PublishedPath(capture) is not { } path)
