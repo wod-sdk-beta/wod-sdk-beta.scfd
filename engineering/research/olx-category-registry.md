@@ -1,6 +1,6 @@
 # OLX.uz category registry
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-12-05*
 
 The [data file](../codebase/scfd.backend-services/sources/Olx/olx-uz.categories.json) holds OLX.uz's whole category
 tree: 917 categories at depths 1-4. The OLX adapter ships it embedded as its `ISourceCategoryCatalog`, so an OLX change
@@ -23,10 +23,13 @@ is an edit to that file, never to code. The tables below the marker are generate
 - read the list again from both pages into rows `[id, parentId, level, displayOrder, normalizedName, nameUz, nameRu,
   isAdding]`.
 - run `python3 -I tools/olx-categories.py <raw.json> [--slugs <slugs.json>] --read YYYY-MM-DD` in
-  `scfd.backend-services`; it rewrites the data file and the tables below the marker.
+  `scfd.backend-services`; it rewrites the data file, the `OlxExternalCategories` constants
+  (`sources/Olx/OlxExternalCategories.g.cs`) and the tables below the marker.
 - a category already in the file keeps its key, matched by OLX id; a new one needs its English segment in
   `--slugs` (Russian name to segment), and the run lists the names that lack one.
-- after a hand edit of the data file, `--registry-only` rewrites the tables alone.
+- a constant's member name is its key's last segment in PascalCase; the run stops when a segment starts with a digit or
+  a name clashes.
+- after a hand edit of the data file, `--registry-only` rewrites the constants and the tables, never the data file.
 - `HarvestAdapters.Tests.Unit` loads the file: counts, unique keys, ids and routes, every parent present.
 
 ## Cross-checks against the picker UI, 2026-11-29

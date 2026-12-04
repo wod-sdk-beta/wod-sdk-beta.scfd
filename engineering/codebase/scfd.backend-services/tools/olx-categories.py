@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the OLX adapter's category data file and the category registry doc from a fresh read of OLX.uz.
+"""Generate OLX's category data file, `OlxExternalCategories` constants and registry doc from a fresh read of OLX.uz.
 
-Run after each new read of OLX's category list; the data file and the doc are committed, the read is not:
+Run after each new read of OLX's category list; the data file, the constants and the doc are committed, the read is not:
 
     python3 -I tools/olx-categories.py <raw.json> [--slugs <slugs.json>] [--read YYYY-MM-DD]
     python3 -I tools/olx-categories.py --registry-only
@@ -16,8 +16,15 @@ key segment (matched by OLX id), and a new one takes its segment from `--slugs`,
 kebab-case English segment. A sibling that would repeat a segment gets `-{code}` appended, underscores as hyphens. The run
 stops, listing the names, when a new category has no segment or a key breaks the kebab rule.
 
-Labels are OLX's names with runs of whitespace collapsed. `--registry-only` rewrites only the generated part of the
-registry doc from the data file, after a hand edit of the data file.
+Labels are OLX's names with runs of whitespace collapsed.
+
+The constants file (`sources/Olx/OlxExternalCategories.g.cs`) holds one constant per category of the data file
+(`sources/Olx/olx-uz.categories.json`): the member is the key's last segment in PascalCase, and a category with children
+is its own class, named by its full key path in PascalCase plus `Node`. The run stops, listing the keys, when a segment
+starts with a digit or a name clashes with another or with an inherited member.
+
+`--registry-only` reads no fresh list: after a hand edit of the data file it rewrites the constants and the generated
+part of the registry doc from the data file.
 """
 
 import argparse
@@ -27,10 +34,17 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "sources" / "Olx" / "olx-uz.categories.json"
 REGISTRY = ROOT.parent.parent / "research" / "olx-category-registry.md"
+CONSTANTS = ROOT / "sources" / "Olx" / "OlxExternalCategories.g.cs"
+CONSTANTS_CLASS = "OlxExternalCategories"
+CONSTANT_TYPE = "OlxExternalCategory"
+# The members a constant inherits from SourceCategoryRef and object; a category member may not take their names.
+INHERITED = ("Source", "Layer", "Key", "Equals", "GetHashCode", "ToString", "GetType", "ReferenceEquals",
+             "MemberwiseClone", "Finalize")
 BASE_URL = "https://www.olx.uz"
 MAX_DEPTH = 6
 KEY = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*")
@@ -106,6 +120,7 @@ def build_entries(nodes, known, names):
         values = [entry[field] for entry in entries]
         if len(set(values)) != len(values):
             raise SystemExit(f"the {field} values repeat: {Counter(values).most_common(1)[0][0]}")
+    check_names(entries)
     return entries
 
 
@@ -116,6 +131,101 @@ def write_data(path, entries, read_on):
     lines += [f"    {json.dumps(entry, ensure_ascii=False)}," for entry in entries]
     lines[-1] = lines[-1].rstrip(",")
     lines += ["  ]", "}"]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def pascal(segment):
+    return "".join(part[:1].upper() + part[1:] for part in segment.split("-"))
+
+
+def parent_of(key):
+    return key.rsplit("/", 1)[0] if "/" in key else ""
+
+
+def member_name(key):
+    return pascal(key.rsplit("/", 1)[-1])
+
+
+def node_class(key):
+    return "".join(pascal(segment) for segment in key.split("/")) + "Node"
+
+
+def check_names(entries):
+    """Stops when the constants cannot name a category: a bad or orphan key, or a name C# would reject."""
+    keys = {entry["key"] for entry in entries}
+    broken = [key for key in keys if not KEY.fullmatch(key) or (parent_of(key) and parent_of(key) not in keys)]
+    if broken:
+        raise SystemExit("keys break the kebab rule or name a missing parent:\n" + "\n".join(sorted(broken)))
+
+    parents = [entry["key"] for entry in entries if any(parent_of(key) == entry["key"] for key in keys)]
+    classes = Counter(node_class(key) for key in parents)
+    members = Counter((parent_of(entry["key"]), member_name(entry["key"])) for entry in entries)
+
+    problems = [f"{key}: the class name {node_class(key)} repeats" for key in parents if classes[node_class(key)] > 1]
+    for entry in entries:
+        key = entry["key"]
+        parent, name = parent_of(key), member_name(key)
+        if name[0].isdigit():
+            problems.append(f"{key}: the member name {name} starts with a digit")
+        if name in INHERITED:
+            problems.append(f"{key}: the member name {name} is an inherited member")
+        if members[(parent, name)] > 1:
+            problems.append(f"{key}: the member name {name} repeats among its siblings")
+        if name == (node_class(parent) if parent else CONSTANTS_CLASS):
+            problems.append(f"{key}: the member name {name} is its enclosing class's name")
+        if not parent and name in classes:
+            problems.append(f"{key}: the member name {name} is also a class name")
+    if problems:
+        raise SystemExit("the constants cannot take these names:\n" + "\n".join(problems))
+
+
+def summary(entry, tail=""):
+    label = xml_escape(clean(entry["labels"]["ru"]))
+    return f"/// <summary>{label}: <c>{xml_escape(entry['route'])}</c>{tail}.</summary>"
+
+
+def write_constants(path, data_path):
+    entries = json.loads(data_path.read_text(encoding="utf-8"))["categories"]
+    check_names(entries)
+    children = {}
+    for entry in entries:
+        children.setdefault(parent_of(entry["key"]), []).append(entry)
+
+    def constant(entry, indent, modifier):
+        key, name = entry["key"], member_name(entry["key"])
+        kind, value = (node_class(key), "new()") if key in children else (CONSTANT_TYPE, f'new("{key}")')
+        return ["", f"{indent}{summary(entry)}", f"{indent}public {modifier}{kind} {name} {{ get; }} = {value};"]
+
+    lines = ["// <auto-generated>",
+             "// Generated by tools/olx-categories.py from sources/Olx/olx-uz.categories.json; do not edit by hand.",
+             "// </auto-generated>",
+             "#nullable enable",
+             "",
+             "namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;",
+             "",
+             "/// <summary>Holds one constant per category of OLX.uz's own tree, nested as the tree nests, such as",
+             f"/// <c>{CONSTANTS_CLASS}.RealEstate.Apartments.Sale</c>.</summary>",
+             f"public static class {CONSTANTS_CLASS}",
+             "{"]
+    body = []
+    for entry in children.get("", []):
+        body += constant(entry, "    ", "static ")
+    for entry in entries:
+        key = entry["key"]
+        if key not in children:
+            continue
+        body += ["",
+                 f"    {summary(entry, ', with its child categories')}",
+                 f"    public sealed class {node_class(key)} : {CONSTANT_TYPE}",
+                 "    {",
+                 f"        internal {node_class(key)}()",
+                 f'            : base("{key}")',
+                 "        {",
+                 "        }"]
+        for child in children[key]:
+            body += constant(child, "        ", "")
+        body += ["    }"]
+    lines += body[1:] + ["}"]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -159,7 +269,9 @@ def main():
     parser.add_argument("--read", default=datetime.date.today().isoformat(), help="the read's date, YYYY-MM-DD")
     parser.add_argument("--data", type=Path, default=DATA, help="the data file to update")
     parser.add_argument("--registry", type=Path, default=REGISTRY, help="the registry doc to update")
-    parser.add_argument("--registry-only", action="store_true", help="rewrite only the registry from the data file")
+    parser.add_argument("--constants", type=Path, default=CONSTANTS, help="the C# constants file to write")
+    parser.add_argument("--registry-only", action="store_true",
+                        help="rewrite only the constants and the registry from the data file")
     arguments = parser.parse_args()
 
     if not arguments.registry_only:
@@ -173,6 +285,8 @@ def main():
         write_data(arguments.data, entries, arguments.read)
         print(f"{arguments.data}: {len(entries)} categories", file=sys.stderr)
 
+    write_constants(arguments.constants, arguments.data)
+    print(f"{arguments.constants}: regenerated", file=sys.stderr)
     write_registry(arguments.registry, arguments.data)
     print(f"{arguments.registry}: regenerated", file=sys.stderr)
 
