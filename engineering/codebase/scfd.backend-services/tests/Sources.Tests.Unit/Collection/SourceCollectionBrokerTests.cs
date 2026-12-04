@@ -2,8 +2,10 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Testing;
 
 namespace Sources.Tests.Unit.Collection;
@@ -109,6 +111,78 @@ public sealed class SourceCollectionBrokerTests
         item.Deal.Should().BeNull();
         item.Usage.Requests.Should().Be(1);
         pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Failure_ShouldCarryTheChallengeWaitAndEvidence_WhenTheHostChallengesEitherRead()
+    {
+        var answered = new Uri("https://www.test.uz/check");
+        var broker = new TestStaticBroker(new StaticPageCollector(new AnsweringFetcher(new FetchResponse
+        {
+            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
+            Message = "A check stood in the way.",
+            Document = new FetchedDocument
+            {
+                RequestUrl = TestRegistry.Catalog, FinalUrl = answered, StatusCode = 403, Body = ReadOnlyMemory<byte>.Empty,
+                FetchedAtUtc = DateTimeOffset.UnixEpoch,
+            },
+        })));
+        var expected = new SourceFailure
+        {
+            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
+            Evidence = new SourceFailureEvidence { HttpStatus = 403, FinalUrl = answered, Message = "A check stood in the way." },
+        };
+
+        var catalog = Error(await broker.GetAllAsync(new SourceGetAllRequest { Url = TestRegistry.Catalog }));
+        var ad = Error(await broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" }));
+
+        SourceCollectionErrors.Failure(catalog).Should().Be(expected);
+        SourceCollectionErrors.Failure(ad).Should().Be(expected);
+        expected.Group.Should().Be(SourceFailureGroup.Blocker);
+    }
+
+    [Fact]
+    public async Task Failure_ShouldCarryTheStatusAndUrlOfTheAnswer_WhenThePageAnswersAnErrorStatus()
+    {
+        pages.Page(TestRegistry.Ad("1"), "down", statusCode: 500);
+
+        var failure = SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })));
+
+        failure.Should().Be(new SourceFailure
+        {
+            Outcome = FetchOutcome.HttpError,
+            Evidence = new SourceFailureEvidence { HttpStatus = 500, FinalUrl = TestRegistry.Ad("1") },
+        });
+        failure!.Group.Should().Be(SourceFailureGroup.Network);
+    }
+
+    [Fact]
+    public async Task Failure_ShouldCarryTheEvidenceOfThePage_WhenItHoldsNoAd()
+    {
+        pages.Page(TestRegistry.Ad("1"), $"item {TestRegistry.Ad("2")}");
+
+        var failure = SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })));
+
+        failure.Should().Be(new SourceFailure
+        {
+            Outcome = FetchOutcome.Unrecognized,
+            Evidence = new SourceFailureEvidence
+            {
+                HttpStatus = 200, FinalUrl = TestRegistry.Ad("1"), Message = "The page holds no ad the reader recognized.",
+            },
+        });
+    }
+
+    [Fact]
+    public async Task Failure_ShouldBeNone_WhenTheRequestFailsValidation()
+    {
+        SourceCollectionErrors.Failure(Error(await Broker.GetAllAsync(new SourceGetAllRequest()))).Should().BeNull();
+        SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest()))).Should().BeNull();
+    }
+
+    private sealed class AnsweringFetcher(FetchResponse response) : IPageFetcher
+    {
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => Task.FromResult(response);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull

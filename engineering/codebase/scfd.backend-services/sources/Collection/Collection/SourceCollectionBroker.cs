@@ -1,4 +1,5 @@
 using System.Globalization;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
@@ -62,7 +63,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             Url = page, Readers = Readers, Listing = true, MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.Outcome != FetchOutcome.Ok)
-            return Result<SourceCollectionPage>.Fail(SourceCollectionErrors.FromOutcome(collected.Outcome, collected.RetryAfter, collected.Message));
+            return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.Outcome, collected.Message));
 
         var read = collected.Read ?? new CaptureReadResult();
         var items = read.Discovered.Where(item => !item.IsListing && IsOnHost(item.Url))
@@ -99,12 +100,12 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             Url = url, Readers = Readers, ExternalKey = request.Id ?? ExternalKeyForUrl(url), MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.Outcome != FetchOutcome.Ok)
-            return Result<SourceCollectionItem>.Fail(SourceCollectionErrors.FromOutcome(collected.Outcome, collected.RetryAfter, collected.Message));
+            return Result<SourceCollectionItem>.Fail(ReadError(collected, collected.Outcome, collected.Message));
 
         var captures = collected.Read?.Captures ?? [];
         var capture = captures.FirstOrDefault(candidate => candidate.Role == LinkRole.Primary) ?? captures.FirstOrDefault();
         return capture is null
-            ? Result<SourceCollectionItem>.Fail(SourceCollectionErrors.FromOutcome(FetchOutcome.Unrecognized, message: "The page holds no ad the reader recognized."))
+            ? Result<SourceCollectionItem>.Fail(ReadError(collected, FetchOutcome.Unrecognized, "The page holds no ad the reader recognized."))
             : Result<SourceCollectionItem>.Ok(Describe(capture, collected.Usage));
     }
 
@@ -182,4 +183,10 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     }
 
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
+
+    private static AppError ReadError(CollectedPage collected, FetchOutcome outcome, string? message) =>
+        SourceCollectionErrors.FromOutcome(outcome, collected.RetryAfter, message, collected.Challenge, new SourceFailureEvidence
+        {
+            HttpStatus = collected.Document?.StatusCode, FinalUrl = collected.Document?.FinalUrl, Message = message,
+        });
 }

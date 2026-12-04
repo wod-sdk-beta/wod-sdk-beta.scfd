@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
@@ -49,12 +50,27 @@ public sealed class SourceCollectionErrorsTests
     }
 
     [Fact]
-    public void InvalidRequest_ShouldBeAValidationErrorWithoutAnOutcome()
+    public void FromOutcome_ShouldPutOneTypedFailureIntoTheMetadata()
+    {
+        var evidence = new SourceFailureEvidence { HttpStatus = 403, FinalUrl = TestRegistry.Ad("1"), Message = "Stopped." };
+
+        var error = SourceCollectionErrors.FromOutcome(FetchOutcome.Challenge, challenge: ChallengeKind.CaptchaTurnstile, evidence: evidence);
+
+        error.Metadata!.Keys.Should().BeEquivalentTo(SourceCollectionErrors.CodeKey, SourceCollectionErrors.FailureKey);
+        SourceCollectionErrors.Failure(error).Should().Be(new SourceFailure
+        {
+            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Evidence = evidence,
+        });
+    }
+
+    [Fact]
+    public void InvalidRequest_ShouldBeAValidationErrorWithoutAFailure()
     {
         var error = SourceCollectionErrors.InvalidRequest("Both.");
 
         error.Type.Should().Be(AppErrorType.Validation);
         SourceCollectionErrors.Code(error).Should().Be(SourceCollectionErrors.InvalidRequestCode);
+        SourceCollectionErrors.Failure(error).Should().BeNull();
         SourceCollectionErrors.Outcome(error).Should().BeNull();
     }
 }

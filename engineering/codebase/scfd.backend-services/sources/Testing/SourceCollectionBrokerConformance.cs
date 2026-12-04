@@ -112,24 +112,28 @@ public abstract partial class SourceCollectionBrokerConformance
         Error(await Broker.GetByIdAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A refused or failed read maps to the kernel error type, with the outcome as its metadata.</summary>
+    /// <summary>A refused or failed read maps to the kernel error type, with a typed <see cref="SourceFailure"/>.</summary>
     /// <param name="outcome">The outcome every read answers.</param>
     /// <param name="type">The error type it maps to.</param>
+    /// <param name="group">The group of the typed failure.</param>
     [Theory]
-    [InlineData(FetchOutcome.Gone, AppErrorType.NotFound)]
-    [InlineData(FetchOutcome.RobotsDisallowed, AppErrorType.Forbidden)]
-    [InlineData(FetchOutcome.RateLimited, AppErrorType.ExternalUnavailable)]
-    [InlineData(FetchOutcome.HttpError, AppErrorType.ExternalUnavailable)]
-    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(FetchOutcome outcome, AppErrorType type)
+    [InlineData(FetchOutcome.Gone, AppErrorType.NotFound, SourceFailureGroup.Content)]
+    [InlineData(FetchOutcome.RobotsDisallowed, AppErrorType.Forbidden, SourceFailureGroup.Blocker)]
+    [InlineData(FetchOutcome.RateLimited, AppErrorType.ExternalUnavailable, SourceFailureGroup.Blocker)]
+    [InlineData(FetchOutcome.HttpError, AppErrorType.ExternalUnavailable, SourceFailureGroup.Network)]
+    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(FetchOutcome outcome, AppErrorType type, SourceFailureGroup group)
     {
         AnswerEveryRead(outcome, outcome == FetchOutcome.RateLimited ? TimeSpan.FromMinutes(2) : null);
 
         var error = Error(await Broker.GetByIdAsync(ItemRequest));
 
         error.Type.Should().Be(type);
-        SourceCollectionErrors.Outcome(error).Should().Be(outcome);
+        var failure = SourceCollectionErrors.Failure(error);
+        failure.Should().NotBeNull();
+        failure!.Outcome.Should().Be(outcome);
+        failure.Group.Should().Be(group);
         if (outcome == FetchOutcome.RateLimited)
-            SourceCollectionErrors.RetryAfter(error).Should().BeGreaterThan(TimeSpan.Zero);
+            failure.RetryAfter.Should().BeGreaterThan(TimeSpan.Zero);
     }
 
     /// <summary>A gone ad named by its URL is not found, as one named by its id is.</summary>
