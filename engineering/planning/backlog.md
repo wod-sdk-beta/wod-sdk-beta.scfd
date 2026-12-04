@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-03*
+*Last updated: 2026-12-04*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -175,6 +175,16 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 - [ ] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
 - [ ] Deploy to Wheelhouse dev, then prod
 - [ ] Move on to the other tabs and filters
+
+### Iteration 53 — Blocker resolvers
+
+- [ ] Ability to record each blocker at its level in one blocker table
+  - [ ] Merge `host_state`, `host_lane` and `host_policies` into one host row
+- [ ] Ability to resolve a blocker through its kind's resolvers, opt-in per source
+  - [ ] Wire the CAPTCHA solver, the browser renderer, egress switching and account sessions
+- [ ] Add a real browser renderer behind `IBrowserRenderer`
+- [ ] Ability to prove each resolver against a fake origin that raises its blocker
+- [ ] Ability to pause only the blocked level and read why in the console
 
 ### Verification
 
