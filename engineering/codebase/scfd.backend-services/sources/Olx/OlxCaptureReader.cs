@@ -9,12 +9,11 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
-/// <summary>Ports ListingShelf's OLX extraction into pure SCFD reading and source-aware availability evidence.</summary>
+/// <summary>Ports ListingShelf's OLX extraction into pure reading and source-aware availability evidence.</summary>
 public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy, IChallengeDetector
 {
     private const string ParserVersion = "olx-html@2";
@@ -280,8 +279,8 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
                 fields["price"] = match.Groups["amount"].Value.Replace(" ", string.Empty, StringComparison.Ordinal)
                     .Replace("\u00a0", string.Empty, StringComparison.Ordinal).Replace(',', '.');
                 string unit = match.Groups["currency"].Value;
-                // The shared listing map reads codes, signs and conventional units; any other OLX unit is a som spelling.
-                if (unit.Length > 0) fields["priceCurrency"] = WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(unit) ?? "UZS";
+                // The shared currency rule reads codes, signs and conventional units; any other OLX unit is a som spelling.
+                if (unit.Length > 0) fields["priceCurrency"] = SourceCurrencies.Read(unit) ?? "UZS";
             }
         }
         bool explicitlyNotFree = native is { } known && known.TryGetProperty("price", out JsonElement nativePrice)

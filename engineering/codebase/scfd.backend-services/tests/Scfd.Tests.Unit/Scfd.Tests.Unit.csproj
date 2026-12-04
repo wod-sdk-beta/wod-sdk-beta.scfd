@@ -20,12 +20,13 @@
     <ProjectReference Include="..\..\sources\BirBir\WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
     <ProjectReference Include="..\..\sources\Hata\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
     <ProjectReference Include="..\..\sources\Joymee\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
-    <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\..\sources\OlxAdapter\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <ProjectReference Include="..\..\sources\SalomUy\WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Olx" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-05*
 
 > Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -16,16 +16,18 @@
 | `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` only | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` | test kit (Sources family) | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Sources.Tests.Unit`, test projects |
+| `WoW2.Sdk.Beta.Be.Sources.Olx` | edge (Sources family) | Sources.Abstractions, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
-The Sources family (`sources/{Abstractions,Collection,Testing}`) releases on the same `be-v*` line; its rules:
+The Sources family (`sources/{Abstractions,Collection,Olx,Testing}`) releases on the same `be-v*` line; its rules:
 `engineering/development/sources-family.md`.
 
 ## Source readers
 
 Not packable (`Directory.Build.props` packs only the `Sources.*` projects under `sources/`; the readers get XML docs
 and warnings as errors, no package); project IDs keep the
-`WoW.Two.Sdk.Beta.Be.ScfdAdapters.*` names and namespaces. `service/Scfd.Api` is their only consumer.
+`WoW.Two.Sdk.Beta.Be.ScfdAdapters.*` names and namespaces. `service/Scfd.Api` is their only consumer. OLX is split:
+its reader ships as the packable `Sources.Olx`, and `sources/OlxAdapter` holds the adapter alone.
 
 | Project | Responsibility | References |
 |---|---|---|
@@ -34,7 +36,7 @@ and warnings as errors, no package); project IDs keep the
 | `ScfdAdapters.Caex` | bounded public venue calendar, date and organizer evidence | Abstractions, AngleSharp |
 | `ScfdAdapters.Craftfair` | artisan events, application deadline/status evidence | Abstractions, AngleSharp |
 | `ScfdAdapters.Uzexpocentre` | printed-year calendar rows and carried table cells | Abstractions, AngleSharp |
-| `ScfdAdapters.Olx` | saved-filter catalogs, stable ad identities, listing fields and availability evidence | Abstractions, AngleSharp |
+| `ScfdAdapters.Olx` | the adapter only: sections, configuration and listing field maps | `Sources.Olx`, Abstractions |
 | `ScfdAdapters.BirBir` | apartment rental discovery, stable ad identity and typed listing fields | Abstractions, AngleSharp |
 | `ScfdAdapters.Joymee` | rental catalog discovery, JSON detail captures and typed listing fields | Abstractions |
 | `ScfdAdapters.Hata` | Tashkent apartment rental discovery and public HTML listing facts | Abstractions, AngleSharp |

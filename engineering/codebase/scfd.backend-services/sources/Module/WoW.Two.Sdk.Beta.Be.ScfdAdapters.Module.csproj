@@ -22,7 +22,7 @@
     <ProjectReference Include="..\Uzexpocentre\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
     <ProjectReference Include="..\Integrations\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.csproj" />
     <ProjectReference Include="..\Instagram\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram.csproj" />
-    <ProjectReference Include="..\Olx\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\OlxAdapter\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <ProjectReference Include="..\Domtut\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut.csproj" />
     <ProjectReference Include="..\Hata\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
     <ProjectReference Include="..\Realting\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting.csproj" />

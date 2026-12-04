@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-05*
 
 `WoW2.Sdk.Beta.Be.Sources.*` is the registry-neutral package family: the seams and captures a registry reader needs,
 with no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -18,8 +18,10 @@ Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Sources.Abstractions`, name
 | `WoW2.Sdk.Beta.Be.Sources.Abstractions` | `sources/Abstractions` | contract | the kernel `WoW2.Sdk.Beta.Be.Abstractions` | `Readers` (captures, `ICaptureReader`, link observations) · `Fetching` (`IPageFetcher`, transports, `FetchOutcome`, `FetchUsage`, `RobotsPolicy`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeed`) · `Categories` |
 | `WoW2.Sdk.Beta.Be.Sources.Collection` | `sources/Collection` | edge | Sources.Abstractions, core `WoW2.Sdk.Beta.Be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host store) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` | `sources/Testing` | test kit | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
+| `WoW2.Sdk.Beta.Be.Sources.Olx` | `sources/Olx` | edge | Sources.Abstractions, AngleSharp | OLX Uzbekistan: `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategoryTrees` |
 
-- Planned, each in `sources/{Name}`: `Sources.Playwright`, one `Sources.{Registry}` per registry.
+- Planned, each in `sources/{Name}`: `Sources.Playwright`, one `Sources.{Registry}` per registry still inside its
+  `ScfdAdapters.*` project.
 - `Scfd.Module` and `ScfdAdapters.Integrations` reference `Sources.Collection`.
 - `Scfd.Abstractions` references `Sources.Abstractions`; every SCFD-side project gets the five Sources
   namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the moved types unqualified.
@@ -45,7 +47,7 @@ Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Sources.Abstractions`, name
 ## Release
 
 - `B/Directory.Build.props` packs `sources/` projects named `WoW.Two.Sdk.Beta.Be.Sources.*`; the other `sources/`
-  projects (the `ScfdAdapters.*` readers, until they split) stay image-only.
+  projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
 - `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
   `Sources.Tests.Unit` in the package gate and releases on a change under `sources/`.
 - A new `Sources.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first

@@ -1,12 +1,15 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
 /// <summary>Restricts OLX navigation to public routes and preserves the exact saved search across pagination.</summary>
-internal static partial class OlxUrls
+public static partial class OlxUrls
 {
-    internal static bool IsHost(string host)
+    /// <summary>Answers whether a host is OLX Uzbekistan's, <c>olx.uz</c> or <c>www.olx.uz</c>, ignoring case.</summary>
+    /// <param name="host">The host name, with no scheme, port or path.</param>
+    /// <returns>True for an OLX Uzbekistan host.</returns>
+    public static bool IsHost(string host)
     {
         return host.Equals("olx.uz", StringComparison.OrdinalIgnoreCase)
             || host.Equals("www.olx.uz", StringComparison.OrdinalIgnoreCase);

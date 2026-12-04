@@ -1,13 +1,16 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
 /// <summary>Describes the visible OLX fields and selected provider JSON retained by the reader.</summary>
-internal static class OlxSourceFields
+public static class OlxSourceFields
 {
-    internal const string Schema = "olx.ad.v1";
+    /// <summary>The name of the native field schema the reader records on each capture.</summary>
+    public const string Schema = "olx.ad.v1";
 
-    internal static JsonElement JsonSchema { get; } = JsonSerializer.Deserialize<JsonElement>($$"""
+    /// <summary>Gets the JSON Schema (draft 2020-12) of the <c>olx.ad.v1</c> value: schema name, parser version and
+    /// fields.</summary>
+    public static JsonElement JsonSchema { get; } = JsonSerializer.Deserialize<JsonElement>($$"""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",

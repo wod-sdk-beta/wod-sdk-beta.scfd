@@ -10,6 +10,7 @@
   <Folder Name="/Sources/">
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <Project Path="sources/Olx/WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
@@ -28,7 +29,7 @@
     <Project Path="sources/Instagram/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram.csproj" />
     <Project Path="sources/Integrations/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.csproj" />
     <Project Path="sources/Module/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
-    <Project Path="sources/Olx/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <Project Path="sources/OlxAdapter/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <Project Path="sources/Telegram/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram.csproj" />
     <Project Path="sources/Uzexpocentre/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
   </Folder>

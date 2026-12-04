@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+using WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 

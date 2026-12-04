@@ -444,20 +444,7 @@ public sealed partial class ListingFieldInput
     /// dollars; a trailing dot is ignored.</summary>
     /// <param name="raw">The native currency.</param>
     /// <returns>The code, or null when unknown.</returns>
-    public static string? Currency(string? raw)
-    {
-        string key = AliasKey(raw).TrimEnd('.');
-
-        return key switch
-        {
-            "usd" or "$" => "USD",
-            "uzs" or "so'm" or "som" or "сум" or "сўм" => "UZS",
-            "eur" or "€" => "EUR",
-            "rub" or "₽" => "RUB",
-            "kzt" or "₸" => "KZT",
-            _ => ConventionalUnits().IsMatch(key) ? "USD" : null,
-        };
-    }
+    public static string? Currency(string? raw) => SourceCurrencies.Read(raw);
 
     /// <summary>Reads a yes-or-no value in English, Russian or Uzbek.</summary>
     /// <param name="value">The native value.</param>
@@ -473,8 +460,7 @@ public sealed partial class ListingFieldInput
     /// apostrophe as <c>'</c>.</summary>
     /// <param name="value">The label.</param>
     /// <returns>The normalized label; empty for null.</returns>
-    public static string AliasKey(string? value) => Whitespace().Replace((value ?? string.Empty).Trim().ToLowerInvariant(), " ")
-        .Replace('ё', 'е').Replace('’', '\'').Replace('‘', '\'').Replace('ʻ', '\'').Replace('ʼ', '\'');
+    public static string AliasKey(string? value) => SourceLabels.Key(value);
 
     /// <summary>Builds a table of labels and their values, keyed by <see cref="AliasKey"/>.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -553,7 +539,4 @@ public sealed partial class ListingFieldInput
 
     [GeneratedRegex(@"^(?:(?<before>старше|до)\s+)?(?<from>\d{4})(?:\s*[-–—]\s*(?<to>\d{4}))?$", RegexOptions.CultureInvariant)]
     private static partial Regex Years();
-
-    [GeneratedRegex(@"^(?:[уyu]\.?\s?[еe]|uye)$", RegexOptions.CultureInvariant)]
-    private static partial Regex ConventionalUnits();
 }

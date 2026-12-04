@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+using WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 

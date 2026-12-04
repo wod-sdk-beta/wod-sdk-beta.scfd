@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Sources.Olx;
 using static WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
