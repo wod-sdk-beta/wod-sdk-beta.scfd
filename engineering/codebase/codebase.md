@@ -24,7 +24,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `ApiOperations/` (the mediator handlers behind the HTTP API), each with its lead doc (`Store/` and `ApiKeys/` are
   named in `Persistence/persistence.md`). `Client/Entities/`,
   `Hosting/Entities/` and `Testing/Entities/` hold the entity reads' HTTP form, routes, fake and conformance suite.
-- `sources/` holds the packable Sources family `Abstractions`, `Collection` and `Testing`
+- `sources/` holds the packable Sources family `Abstractions`, `Collection`, `Olx` and `Testing`
   (`WoW2.Sdk.Beta.Be.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,

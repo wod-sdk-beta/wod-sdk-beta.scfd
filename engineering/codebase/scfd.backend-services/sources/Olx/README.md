@@ -1,7 +1,35 @@
 # WoW2.Sdk.Beta.Be.Sources.Olx
 
-OLX Uzbekistan for the Sources family: the capture reader, the URL rules and the category tree. It references no SCFD
-package and performs no network I/O; the caller fetches each page and hands it over.
+OLX Uzbekistan for the Sources family: the collection broker, the capture reader, the URL rules and the category tree.
+It references no SCFD package. A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a
+collector, never through its own HttpClient.
+
+## Collection broker
+
+```csharp
+services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://example.org/bot)")
+    .AddOlxSourceCollectionBroker();
+
+// in a product's own class
+public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
+{
+    public Task<Result<SourceCollectionPage>> ReadAsync(string? cursor, CancellationToken cancellationToken) =>
+        olx.GetAllAsync(new OlxGetAllRequest
+        {
+            Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = "tashkent", Cursor = cursor,
+        }, cancellationToken);
+
+    public Task<Result<SourceCollectionItem>> ReadAdAsync(Uri url, CancellationToken cancellationToken) =>
+        olx.GetByIdAsync(new SourceGetByIdRequest { Url = url }, cancellationToken);
+}
+```
+
+- A catalog is read by a category of OLX.uz's own tree, newest first, with an optional region slug, or by a saved URL,
+  which carries its own filters. `Query`, `Deals` and internal categories are refused.
+- An ad is read by URL only; a request by id fails validation. A gone ad fails `NotFound`.
+- Requests to the host are at least 2 seconds apart, and the broker saves nothing.
+
+## Reader
 
 ```csharp
 var reader = new OlxCaptureReader();

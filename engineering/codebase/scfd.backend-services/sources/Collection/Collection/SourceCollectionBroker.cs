@@ -8,8 +8,9 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
 /// <summary>The request checks, cursor walk and outcome mapping both broker modes share; a registry derives from
 /// <see cref="StaticSourceCollectionBroker"/> or <see cref="BrowserRenderedSourceCollectionBroker"/>, never from this class.</summary>
 /// <remarks>By default a registry reads a catalog by URL and an ad by URL; a registry with a category tree overrides
-/// <see cref="RoutesFor"/>, one with ad ids <see cref="UrlForId"/>, and one with categories <see cref="Describe"/>. The cursor
-/// walks the pages of one route, then the next route; it is valid only with the request that produced it.</remarks>
+/// <see cref="RoutesFor"/>, one with ad ids <see cref="UrlForId"/>, one with categories <see cref="Describe"/>, and one whose
+/// reader tells a missing ad by its id <see cref="ExternalKeyForUrl"/>. The cursor walks the pages of one route, then the next
+/// route; it is valid only with the request that produced it.</remarks>
 public abstract class SourceCollectionBroker : ISourceCollectionBroker
 {
     private const char CursorSeparator = '|';
@@ -95,7 +96,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
         var collected = await CollectAsync(new PageCollectionRequest
         {
-            Url = url, Readers = Readers, ExternalKey = request.Id, MinDelay = MinDelay,
+            Url = url, Readers = Readers, ExternalKey = request.Id ?? ExternalKeyForUrl(url), MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.Outcome != FetchOutcome.Ok)
             return Result<SourceCollectionItem>.Fail(SourceCollectionErrors.FromOutcome(collected.Outcome, collected.RetryAfter, collected.Message));
@@ -131,6 +132,14 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             ? Result<Uri>.Ok(url)
             : Result<Uri>.Fail(SourceCollectionErrors.InvalidRequest($"{SourceKey} reads an ad by URL only."));
     }
+
+    /// <summary>Gets the registry's ad id in an ad's URL, so a missing ad read by URL can be matched by the reader's
+    /// availability check; by default none.</summary>
+    /// <param name="url">The ad's URL, on a registry host.</param>
+    /// <returns>The ad id; <see langword="null"/> when the URL holds none, and the read is then keyed by the URL.</returns>
+    /// <remarks><see cref="GetByIdAsync"/> asks only for a request by URL; a request by id is keyed by that id. A reader that
+    /// checks availability by ad id ends a missing ad without one as <see cref="FetchOutcome.Unrecognized"/>.</remarks>
+    protected virtual string? ExternalKeyForUrl(Uri url) => null;
 
     /// <summary>Gets the next page of the route being walked; by default the first listing URL the reader found that is not the
     /// page itself.</summary>

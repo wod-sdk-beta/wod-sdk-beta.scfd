@@ -4,15 +4,16 @@ Defer to wow-two-ws/conventions/development/backend/ and the domain repo shape i
 wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). `sources/{Abstractions,Collection,Testing}` are the packable Sources family
+  by path in `Directory.Build.props`). `sources/{Abstractions,Collection,Olx,Testing}` are the packable Sources family
   (`WoW2.Sdk.Beta.Be.Sources.*`, [sources-family.md](sources-family.md)); the `ScfdAdapters.*` projects under
   `sources/` get XML docs and warnings as errors but are not packable and ship only inside the image; `service/` and
   `tests/` are not packable.
 - A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its
   namespaces root at `WoW.Two.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
 - A new source is a `sources/{Source}/WoW.Two.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
-  `packages/Abstractions` and its parser only, with an adapter and a capture reader that make no network call and
-  execute no page script. `sources/Module` registers it (`AddScfdWebBroker<TAdapter,TReader>`); its lead doc
+  `packages/Abstractions` and its parser only, with an adapter and a capture reader that execute no page script. A
+  reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
+  own HttpClient. `sources/Module` registers it (`AddScfdWebBroker<TAdapter,TReader>`); its lead doc
   `{source}.md` states its discovery scope and evidence limits, and its row joins package-registry § Source readers.
 - Runtime, store and API changes belong in `packages/`; a source needing one fixes the package rather than working
   around it. Source readers add no schema.

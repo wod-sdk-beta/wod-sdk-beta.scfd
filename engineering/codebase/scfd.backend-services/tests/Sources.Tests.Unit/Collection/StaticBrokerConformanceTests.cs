@@ -19,5 +19,7 @@ public sealed class StaticBrokerConformanceTests : SourceCollectionBrokerConform
 
     protected override SourceGetByIdRequest ItemRequest => new() { Id = "1" };
 
+    protected override Uri ItemUrl => TestRegistry.Ad("1");
+
     protected override void AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null) => pages.AnswerEveryRead(outcome, retryAfter);
 }

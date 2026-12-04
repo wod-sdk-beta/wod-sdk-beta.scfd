@@ -20,6 +20,8 @@ public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConfo
 
     protected override SourceGetByIdRequest ItemRequest => new() { Id = "1" };
 
+    protected override Uri ItemUrl => TestRegistry.Ad("1");
+
     protected override void AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null)
     {
         switch (outcome)

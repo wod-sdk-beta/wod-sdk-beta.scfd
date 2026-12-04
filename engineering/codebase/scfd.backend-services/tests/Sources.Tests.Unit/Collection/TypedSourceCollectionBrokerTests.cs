@@ -49,6 +49,20 @@ public sealed class TypedSourceCollectionBrokerTests
         page.Complete.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task AddSourceCollectionBroker_ShouldKeepTheFirstBrokerOfARequestType()
+    {
+        var services = Services();
+        services.AddSourceCollection()
+            .AddSourceCollectionBroker<TestTypedBroker>(TestRegistry.Key)
+            .AddSourceCollectionBroker<LaterTypedBroker>(LaterTypedBroker.Key);
+        await using var provider = Build(services);
+
+        provider.GetServices<ISourceCollectionBroker<TestGetAllRequest>>()
+            .Should().ContainSingle().Which.Should().BeSameAs(provider.GetRequiredKeyedService<ISourceCollectionBroker>(TestRegistry.Key));
+        provider.GetRequiredKeyedService<ISourceCollectionBroker>(LaterTypedBroker.Key).Should().BeOfType<LaterTypedBroker>();
+    }
+
     private ServiceCollection Services()
     {
         var services = new ServiceCollection();
@@ -61,7 +75,7 @@ public sealed class TypedSourceCollectionBrokerTests
 
     private sealed record TestGetAllRequest : SourceGetAllRequest;
 
-    private sealed class TestTypedBroker(StaticPageCollector collector)
+    private class TestTypedBroker(StaticPageCollector collector)
         : StaticSourceCollectionBroker(collector), ISourceCollectionBroker<TestGetAllRequest>
     {
         public override string SourceKey => TestRegistry.Key;
@@ -72,5 +86,12 @@ public sealed class TypedSourceCollectionBrokerTests
 
         public Task<Result<SourceCollectionPage>> GetAllAsync(TestGetAllRequest request, CancellationToken cancellationToken = default) =>
             base.GetAllAsync(request, cancellationToken);
+    }
+
+    private sealed class LaterTypedBroker(StaticPageCollector collector) : TestTypedBroker(collector)
+    {
+        internal const string Key = "later-registry";
+
+        public override string SourceKey => Key;
     }
 }

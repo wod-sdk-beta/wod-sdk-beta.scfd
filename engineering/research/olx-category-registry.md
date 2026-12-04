@@ -30,7 +30,8 @@ is an edit to that file, never to code. The tables below the marker are generate
 - a constant's member name is its key's last segment in PascalCase; the run stops when a segment starts with a digit or
   a name clashes.
 - after a hand edit of the data file, `--registry-only` rewrites the constants and the tables, never the data file.
-- `HarvestAdapters.Tests.Unit` loads the file: counts, unique keys, ids and routes, every parent present.
+- `ScfdAdapters.Tests.Unit` (`OlxCategoryTreeTests`) loads the file: counts, unique keys, ids and routes, every parent
+  present.
 
 ## Cross-checks against the picker UI, 2026-11-29
 

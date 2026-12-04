@@ -14,9 +14,9 @@
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
 | `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` only | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
-| `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` | test kit (Sources family) | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Sources.Tests.Unit`, test projects |
-| `WoW2.Sdk.Beta.Be.Sources.Olx` | edge (Sources family) | Sources.Abstractions, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Olx` | edge (Sources family) | Sources.Abstractions, Sources.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
 The Sources family (`sources/{Abstractions,Collection,Olx,Testing}`) releases on the same `be-v*` line; its rules:
@@ -27,7 +27,10 @@ The Sources family (`sources/{Abstractions,Collection,Olx,Testing}`) releases on
 Not packable (`Directory.Build.props` packs only the `Sources.*` projects under `sources/`; the readers get XML docs
 and warnings as errors, no package); project IDs keep the
 `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*` names and namespaces. `service/Scfd.Api` is their only consumer. OLX is split:
-its reader ships as the packable `Sources.Olx`, and `sources/OlxAdapter` holds the adapter alone.
+its reader and collection broker ship as the packable `Sources.Olx`, and `sources/OlxAdapter` holds the adapter alone.
+
+A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
+own HttpClient.
 
 | Project | Responsibility | References |
 |---|---|---|

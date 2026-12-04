@@ -1,9 +1,11 @@
 # Sources.Olx
 
-OLX Uzbekistan reader of the Sources family (`engineering/development/sources-family.md`), with no SCFD type. This
-package performs no network I/O itself: `ICaptureReader` parses fetched HTML and `ILinkAvailabilityReader` supplies
-source-aware checks over what the caller fetched; SCFD fetches through its paced, robots-aware fetcher. The SCFD adapter
-over it: [olx-adapter.md](../OlxAdapter/olx-adapter.md).
+OLX Uzbekistan reader and collection broker of the Sources family (`engineering/development/sources-family.md`), with no
+SCFD type. A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never
+through its own HttpClient. `ICaptureReader` parses fetched HTML and `ILinkAvailabilityReader` supplies source-aware
+checks over what was fetched; SCFD fetches through its paced, robots-aware fetcher. `OlxSourceCollectionBroker` reads a
+catalog page or one ad on demand through the static page collector and saves nothing. The SCFD adapter over the reader:
+[olx-adapter.md](../OlxAdapter/olx-adapter.md).
 
 Supports public Russian/Uzbek category and search URLs, saved query filters, forward pagination, stable ad IDs,
 description, seller, source attributes, explicit prices/currency, publication time, photos and native field snapshots.

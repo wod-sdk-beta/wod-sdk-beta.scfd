@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    OLX Uzbekistan for the Sources family: the capture reader, the URL rules and the category tree. It references the
-    Sources contract and the HTML parser alone, never an SCFD project (engineering/development/sources-family.md).
+    OLX Uzbekistan for the Sources family: the collection broker, the capture reader, the URL rules and the category tree.
+    It references the Sources contract, the Sources collection edge and the HTML parser alone, never an SCFD project
+    (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources.Olx</RootNamespace>
-    <Description>OLX Uzbekistan for the Sources family: capture reader, URL rules, category tree; no SCFD type.</Description>
+    <Description>OLX Uzbekistan for the Sources family: collection broker, capture reader, URL rules, category tree; no SCFD type.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
   </ItemGroup>
 
   <ItemGroup>

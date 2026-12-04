@@ -10,7 +10,7 @@ var pages = new FakePageFetcher()
 
 public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 {
-    // supply Broker, CatalogRequest, ItemRequest and AnswerEveryRead over the fakes
+    // supply Broker, CatalogRequest, ItemRequest, ItemUrl and AnswerEveryRead over the fakes
 }
 ```
 
@@ -18,3 +18,4 @@ public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 - `FakeBrowserRenderer` answers each registered URL with its rendered HTML, or every render with one failure.
 - `SourceCollectionBrokerConformance` checks the key, the request validation, a catalog page, an ad, and the mapping of
   `Gone`, `RobotsDisallowed`, `RateLimited` and `HttpError` to the kernel's error types.
+- `ItemUrl` is the URL of the ad the fixtures answer: a gone ad named by that URL must fail `NotFound`, outcome `Gone`.

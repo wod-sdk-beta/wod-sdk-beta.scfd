@@ -3,8 +3,9 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 /// <summary>Reads one format of fetched document — RSS, ICS, JSON-LD, a sitemap, a link card — into captures.</summary>
-/// <remarks>Generic family readers stay public in SCFD; named-source brokers compose them. A reader does no I/O of
-/// its own: the step fetches, the reader parses.</remarks>
+/// <remarks>Generic family readers stay public in SCFD; named-source brokers compose them. A reader only parses; a
+/// broker does I/O only through <c>IPageFetcher</c>, <c>IFetchHostGate</c> or a collector, never through its own
+/// HttpClient.</remarks>
 public interface ICaptureReader
 {
     /// <summary>Gets the reader's stable key, such as <c>rss</c> or <c>jsonld-event</c>.</summary>

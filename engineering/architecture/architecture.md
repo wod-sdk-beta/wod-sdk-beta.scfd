@@ -1,6 +1,6 @@
 # SCFD architecture
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-05*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
@@ -31,8 +31,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
 | `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
 | `packages/Testing` | registry, run, post, delivery and subject-read fakes and their shared conformance suites |
-| `sources/{Abstractions,Collection,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching over core `Http/Safety` and its test kit |
-| `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; no network I/O |
+| `sources/{Abstractions,Collection,Olx,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching over core `Http/Safety`, OLX's reader and collection broker, and the test kit |
+| `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; a reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its own HttpClient |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
 | `sources/Module` | composition over `packages/Module`: the Ocharo registry, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace sites and their profiles |
 | `service/Scfd.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
@@ -74,8 +74,9 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 
 - `Scfd.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
   readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine, which
-  reads that adapter's pages with its own reader alone: a page the reader cannot read gets no generic fallback. No
-  reader makes network calls or executes page scripts.
+  reads that adapter's pages with its own reader alone: a page the reader cannot read gets no generic fallback. A
+  reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
+  own HttpClient. No reader executes page scripts.
 - `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
 - `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,

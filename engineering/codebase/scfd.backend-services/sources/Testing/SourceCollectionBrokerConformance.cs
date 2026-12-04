@@ -24,6 +24,9 @@ public abstract partial class SourceCollectionBrokerConformance
     /// <summary>Gets an ad request the fixtures answer.</summary>
     protected abstract SourceGetByIdRequest ItemRequest { get; }
 
+    /// <summary>Gets the URL of the ad the fixtures answer.</summary>
+    protected abstract Uri ItemUrl { get; }
+
     /// <summary>Makes every later read of the broker answer one outcome.</summary>
     /// <param name="outcome">The outcome, one of <see cref="FetchOutcome.Gone"/>, <see cref="FetchOutcome.RobotsDisallowed"/>,
     /// <see cref="FetchOutcome.RateLimited"/> or <see cref="FetchOutcome.HttpError"/>.</param>
@@ -127,6 +130,18 @@ public abstract partial class SourceCollectionBrokerConformance
         SourceCollectionErrors.Outcome(error).Should().Be(outcome);
         if (outcome == FetchOutcome.RateLimited)
             SourceCollectionErrors.RetryAfter(error).Should().BeGreaterThan(TimeSpan.Zero);
+    }
+
+    /// <summary>A gone ad named by its URL is not found, as one named by its id is.</summary>
+    [Fact]
+    public async Task GetById_ShouldFailNotFound_WhenTheAdNamedByUrlIsGone()
+    {
+        AnswerEveryRead(FetchOutcome.Gone);
+
+        var error = Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = ItemUrl }));
+
+        error.Type.Should().Be(AppErrorType.NotFound);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.Gone);
     }
 
     /// <summary>Reads a success.</summary>
