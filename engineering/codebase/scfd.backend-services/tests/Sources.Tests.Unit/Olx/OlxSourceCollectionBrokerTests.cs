@@ -113,6 +113,31 @@ public sealed class OlxSourceCollectionBrokerTests
         item.Deal.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData("<div data-testid='ad-inactive'></div>")]
+    [InlineData("<h1>Объявление больше недоступно</h1>")]
+    public async Task GetById_ShouldReportGone_WhenA200PageSaysTheAdWasRemoved(string body)
+    {
+        pages.Page(OlxPages.Ad, "<html lang='ru'>" + body + "</html>");
+
+        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+
+        var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
+        error.Type.Should().Be(AppErrorType.NotFound);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.Gone);
+    }
+
+    [Fact]
+    public async Task GetById_ShouldReportUnexpectedContent_WhenA200PageIsNotRecognized()
+    {
+        pages.Page(OlxPages.Ad, "<html lang='ru'><h1>Something else</h1></html>");
+
+        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+
+        var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.UnexpectedContent);
+    }
+
     [Fact]
     public async Task AddOlxSourceCollectionBroker_ShouldResolveTheTypedInterfaceToTheKeyedInstance_AndAddOlxsDetector()
     {

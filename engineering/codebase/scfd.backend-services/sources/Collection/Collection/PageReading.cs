@@ -4,7 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
 
-/// <summary>Turns a fetched or rendered page into a collected page: availability evidence, the reader, the shell check.</summary>
+/// <summary>Turns a fetched or rendered page into a collected page: availability evidence, the reader, the shell check. An
+/// ad page the reader refuses is gone when the availability evidence says it was removed.</summary>
 internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
@@ -57,11 +58,18 @@ internal static class PageReading
             return new() { Outcome = FetchOutcome.Unrecognized, Document = document, Usage = usage, Message = "No reader understood the response." };
         var read = await reader.ReadAsync(document, cancellationToken);
         if (read is not Result<CaptureReadResult>.Success parsed)
+        {
+            // A source that marks the item removed answers 200 with a page its reader refuses; that ad is gone.
+            if (!request.Listing && availability is not null
+                && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { Signal: LinkSignal.StrongNegative } removed)
+                return new() { Outcome = FetchOutcome.Gone, Document = document, Usage = usage, Link = removed };
+
             return new()
             {
                 Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage,
                 Message = ParseFailure((read as Result<CaptureReadResult>.Failure)?.Error.Message),
             };
+        }
         if (parsed.Value.Captures.Any(capture => capture.Warnings.Contains(RenderRequiredWarning)))
             return rendered
                 ? new() { Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage, Message = "The rendered page still shows only a JavaScript shell." }
