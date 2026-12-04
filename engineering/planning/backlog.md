@@ -180,6 +180,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 - [ ] Ability to record each blocker at its level in one blocker table
   - [ ] Merge `host_state`, `host_lane` and `host_policies` into one host row
+  - [ ] Move `permission`, `robots_policy` and `posture` off sources: pipeline runs record blockers
 - [ ] Ability to resolve a blocker through its kind's resolvers, opt-in per source
   - [ ] Wire the CAPTCHA solver, the browser renderer, egress switching and account sessions
 - [ ] Add a real browser renderer behind `IBrowserRenderer`
