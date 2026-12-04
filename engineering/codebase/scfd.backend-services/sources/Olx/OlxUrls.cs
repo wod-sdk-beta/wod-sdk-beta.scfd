@@ -99,7 +99,7 @@ public static partial class OlxUrls
     [GeneratedRegex(@"^/(?:oz/|ru/)?d/(?:oz/|ru/)?(?:obyavlenie|elon)/[^/]*-ID(?<id>[a-zA-Z0-9]+)\.html$", RegexOptions.CultureInvariant)]
     private static partial Regex AdPath();
 
-    [GeneratedRegex(@"^/(?:oz/|ru/)?(?:$|(?:nedvizhimost|transport|elektronika|rabota|uslugi|dom-i-sad|detskiy-mir|moda-i-stil|hobbi-otdyh-i-sport|zhivotnye|otdam-darom|obmen-darom|biznes-i-uslugi|list|obyavleniya)(?:/.*)?$|q-[^/]+/?$)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^/(?:oz/|ru/)?(?:$|(?:nedvizhimost|transport|elektronika|rabota|uslugi|dom-i-sad|detskiy-mir|moda-i-stil|hobbi-otdyh-i-sport|zhivotnye|otdam-darom|obmen-barter|biznes-i-uslugi|list|obyavleniya)(?:/.*)?$|q-[^/]+/?$)", RegexOptions.CultureInvariant)]
     private static partial Regex CatalogPath();
 
     [GeneratedRegex(@"^/(?:oz/|ru/)?nedvizhimost(?:/|$)", RegexOptions.CultureInvariant)]
