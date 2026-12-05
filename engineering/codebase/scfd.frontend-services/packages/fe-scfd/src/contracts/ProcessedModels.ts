@@ -3,7 +3,17 @@ import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
 import type { PostKind } from './WireVocabularies';
-import { type AiFailureReason, type CallErrorKind, type CallOutcome, DateCertainty, DatePrecision, type ExtractionStatus, ExtractionUseCase, type PostTimeframe, type ProcessingPass } from './WireVocabularies';
+import {
+  type AiFailureReason,
+  type CallErrorKind,
+  type CallOutcome,
+  DateCertainty,
+  DatePrecision,
+  type ExtractionStatus,
+  ExtractionUseCase,
+  type PostTimeframe,
+  type ProcessingPass,
+} from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
 export const ProcessedSubjectType = {

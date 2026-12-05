@@ -227,7 +227,11 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       };
     case DemoPostTitle.LastYearExhibition:
       return {
-        tags: tags({ status: ExtractionStatus.Failed, error: AiFailureReason.RateLimited, answer: answer(Haiku, 0, 30000, 2, at) }),
+        tags: tags({
+          status: ExtractionStatus.Failed,
+          error: AiFailureReason.RateLimited,
+          answer: answer(Haiku, 0, 30000, 2, at),
+        }),
       };
     case DemoPostTitle.PhotographyHall:
     case DemoPostTitle.MuseumThisMonth:
