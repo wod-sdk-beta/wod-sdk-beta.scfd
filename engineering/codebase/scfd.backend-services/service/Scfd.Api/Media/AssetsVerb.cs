@@ -44,16 +44,16 @@ public static class AssetsVerb
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private const string SourcesSql = """
-        SELECT s.id,s.handle,s.family FROM scfd.sources s
+        SELECT s.id,s.handle,s.family FROM scfd.post_sources s
         WHERE s.state='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
-            AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.source_id=s.id)
-                OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.source_id=s.id))
+            AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
+                OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))
         ORDER BY s.family,s.handle,s.id
         """;
 
-    // A source_id of NULL is the row over every listed source.
+    // A post_source_id of NULL is the row over every listed source.
     private const string ImagesSql = """
-        SELECT a.source_id,
+        SELECT a.post_source_id,
             count(*) FILTER (WHERE a.kind='image'),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at<=now()),
@@ -65,35 +65,35 @@ public static class AssetsVerb
             percentile_disc(0.5) WITHIN GROUP (ORDER BY a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             max(a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             bool_or(a.file_id IS NOT NULL) FILTER (WHERE a.kind='favicon')
-        FROM scfd.source_assets a WHERE a.source_id=ANY(@sources)
-        GROUP BY GROUPING SETS ((a.source_id),())
+        FROM scfd.source_assets a WHERE a.post_source_id=ANY(@sources)
+        GROUP BY GROUPING SETS ((a.post_source_id),())
         """;
 
     private const string OutcomesSql = """
-        SELECT o.source_id,o.outcome,count(*)
-        FROM (SELECT a.source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM scfd.source_assets a
-            WHERE a.kind='image' AND a.source_id=ANY(@sources)) o
-        GROUP BY GROUPING SETS ((o.source_id,o.outcome),(o.outcome))
+        SELECT o.post_source_id,o.outcome,count(*)
+        FROM (SELECT a.post_source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM scfd.source_assets a
+            WHERE a.kind='image' AND a.post_source_id=ANY(@sources)) o
+        GROUP BY GROUPING SETS ((o.post_source_id,o.outcome),(o.outcome))
         """;
 
     private const string PostsSql = """
         WITH live AS (
-            SELECT l.source_id,p.id AS post_id,
+            SELECT l.post_source_id,p.id AS post_id,
                 CASE WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts' ELSE '[]'::jsonb END AS contacts
             FROM scfd.post_links l JOIN scfd.posts p ON p.id=l.post_id
-            WHERE l.source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
+            WHERE l.post_source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
         ), flags AS (
-            SELECT v.source_id,v.post_id,
+            SELECT v.post_source_id,v.post_id,
                 jsonb_array_length(v.contacts)>0 AS any_contact,
                 EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'kind'='phone') AS phone,
                 EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'kind'='email') AS email
             FROM live v
         )
-        SELECT f.source_id,count(DISTINCT f.post_id),
+        SELECT f.post_source_id,count(DISTINCT f.post_id),
             count(DISTINCT f.post_id) FILTER (WHERE f.any_contact),
             count(DISTINCT f.post_id) FILTER (WHERE f.phone),
             count(DISTINCT f.post_id) FILTER (WHERE f.email)
-        FROM flags f GROUP BY GROUPING SETS ((f.source_id),())
+        FROM flags f GROUP BY GROUPING SETS ((f.post_source_id),())
         """;
 
     /// <summary>Runs the verb against the built internal host's services.</summary>

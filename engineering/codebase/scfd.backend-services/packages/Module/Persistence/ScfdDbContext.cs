@@ -67,6 +67,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var pipeline = modelBuilder.Entity<PipelineRow>().ToTable(PipelineRow.TableName);
         pipeline.HasKey(row => row.Id);
+        pipeline.Property(row => row.SourceId).HasColumnName("post_source_id");
         pipeline.HasOne<SourceRow>().WithMany().HasForeignKey(row => row.SourceId);
         pipeline.Property(row => row.State).HasConversion(Text<PipelineState>());
         pipeline.Property(row => row.PauseReason).HasConversion(Text<PipelinePauseReason>());

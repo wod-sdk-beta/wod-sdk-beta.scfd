@@ -64,9 +64,9 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         FROM scfd.posts p
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
         JOIN LATERAL (
-            SELECT l.id, l.source_id, l.url
+            SELECT l.id, l.post_source_id, l.url
             FROM scfd.post_links l
-            JOIN scfd.sources s ON s.id = l.source_id
+            JOIN scfd.post_sources s ON s.id = l.post_source_id
             WHERE l.post_id = p.id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
@@ -93,7 +93,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND NOT EXISTS(
                   SELECT 1 FROM scfd.post_links l
-                  JOIN scfd.sources s ON s.id = l.source_id
+                  JOIN scfd.post_sources s ON s.id = l.post_source_id
                   WHERE l.post_id = p.id
                     AND l.id::text = f.value AND ({LinkAllowed})
               )
@@ -109,7 +109,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private const string SearchText = "scfd.search_text(p.base, t.about)";
     private const string ContentHash = $"sha256(convert_to({SearchText}, 'UTF8'))";
     private const string HitFields = $"""
-        p.id, p.revision, link.source_id, link.url,
+        p.id, p.revision, link.post_source_id, link.url,
         CASE WHEN @listingType IS NOT NULL THEN 'listing'
              WHEN t.subject_type IN ('event', 'listing') THEN t.subject_type ELSE p.kind END,
         p.base::text, t.about, p.published_at,

@@ -109,7 +109,7 @@ internal sealed class ModuleRunBroker(
             FROM scfd.runs
             WHERE pipeline_id = p.id AND {RunRangeSql}
               AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)) c
-        WHERE p.source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
     private static string SourceRunPage(bool ranged) => $"""
@@ -123,7 +123,7 @@ internal sealed class ModuleRunBroker(
               AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
             ORDER BY queued_at DESC, id DESC
             LIMIT @take) r
-        WHERE p.source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         ORDER BY r.queued_at DESC, r.id DESC
         LIMIT @take
         """;
@@ -135,7 +135,7 @@ internal sealed class ModuleRunBroker(
         CROSS JOIN LATERAL (
             SELECT count(*)::int AS total, (count(*) FILTER (WHERE {EngineSql.RunNeedsAttention}))::int AS attention
             FROM scfd.runs WHERE pipeline_id = p.id) c
-        WHERE p.source_id = @source
+        WHERE p.post_source_id = @source
         ORDER BY p.id
         """;
 
@@ -233,7 +233,7 @@ internal sealed class ModuleRunBroker(
         int changed = await EngineSql.ExecuteAsync(connection, null,
             $"""
             UPDATE scfd.pipelines p SET state=@state,pause_reason=@reason,state_since=@now
-            FROM scfd.sources s WHERE p.id=@id AND s.id=p.source_id
+            FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
               AND (p.state='active' OR (p.state='paused' AND p.pause_reason='operator'))
               AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.SourceOff}))
             """, cancellationToken, ("id", pipelineId), ("paused", paused), ("state", paused ? "paused" : "active"),

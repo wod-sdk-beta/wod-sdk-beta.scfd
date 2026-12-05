@@ -133,7 +133,7 @@ internal sealed partial class ModuleSourceOverviewBroker
         SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.state,
             p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
             CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                WHERE g.post_id=p.id AND g.source_id=@source) END,
+                WHERE g.post_id=p.id AND g.post_source_id=@source) END,
             t.subject_type,
             (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
                 OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
@@ -150,7 +150,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             SELECT r.pipeline_id FROM scfd.post_links l
             JOIN scfd.captures c ON c.link_id=l.id
             LEFT JOIN scfd.runs r ON r.id=c.run_id
-            WHERE l.post_id=p.id AND l.source_id=@source
+            WHERE l.post_id=p.id AND l.post_source_id=@source
             ORDER BY c.captured_at,c.id LIMIT 1
         ) fc ON true
         WHERE p.merged_into IS NULL
@@ -202,20 +202,20 @@ internal sealed partial class ModuleSourceOverviewBroker
                 (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
                      WITH ORDINALITY m(value,position)
-                 LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                 LEFT JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                  WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
                 CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.post_id=p.id AND g.source_id=@source) END AS gone_at
+                    WHERE g.post_id=p.id AND g.post_source_id=@source) END AS gone_at
             FROM scfd.posts p
             JOIN LATERAL (
-                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.post_id=p.id AND l.source_id=@source
+                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.post_id=p.id AND l.post_source_id=@source
                 ORDER BY l.first_seen_at,l.id LIMIT 1
             ) fl ON true
             LEFT JOIN LATERAL (
                 SELECT r.pipeline_id FROM scfd.post_links l
                 JOIN scfd.captures c ON c.link_id=l.id
                 LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.post_id=p.id AND l.source_id=@source
+                WHERE l.post_id=p.id AND l.post_source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
             WHERE p.merged_into IS NULL AND p.id=ANY(@ids)

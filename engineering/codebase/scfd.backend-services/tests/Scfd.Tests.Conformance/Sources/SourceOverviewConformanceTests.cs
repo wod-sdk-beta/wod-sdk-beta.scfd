@@ -151,7 +151,7 @@ internal static class DetailsBacklog
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
             WITH saved AS (
-                INSERT INTO scfd.discoveries(id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                INSERT INTO scfd.discoveries(id,post_source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
                 SELECT gen_random_uuid(),@source,'backlog-'||n,'https://example.test/backlog/'||n,now(),now(),
                     CASE WHEN n<=@pending THEN 'pending' WHEN n<=@pending+@failed THEN 'failed' WHEN n=@pending+@failed+1 THEN 'captured' ELSE 'gone' END,
                     CASE WHEN n=@pending+1 AND @failed>0 THEN 'infinity'::timestamptz ELSE now() END

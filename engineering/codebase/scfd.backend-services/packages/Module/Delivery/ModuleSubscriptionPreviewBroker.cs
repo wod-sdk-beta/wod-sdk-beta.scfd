@@ -239,7 +239,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         foreach (var (label, ids, table) in new[]
                  {
                      ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.post_publishers"),
-                     ("source", Ids(refs, reference => reference.SourceId), "scfd.sources"),
+                     ("source", Ids(refs, reference => reference.SourceId), "scfd.post_sources"),
                      ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })
         {
@@ -270,7 +270,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (ids.Length == 0) return sections;
 
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
+            "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
             ("ids", ids));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -286,7 +286,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     {
         var sources = new Dictionary<Guid, SourceRow>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT id,post_publisher_id,display_name FROM scfd.sources
+            SELECT id,post_publisher_id,display_name FROM scfd.post_sources
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -337,7 +337,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (posts.Count == 0) return links;
 
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT post_id,id,source_id,url FROM scfd.post_links
+            SELECT post_id,id,post_source_id,url FROM scfd.post_links
             WHERE post_id = ANY(@ids) AND retired_at IS NULL
             ORDER BY post_id,first_seen_at,id
             """, ("ids", posts.Select(post => post.Id).ToArray()));

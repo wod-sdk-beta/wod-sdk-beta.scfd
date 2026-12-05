@@ -126,7 +126,7 @@ public sealed partial class SourceAssetsTests
 
         await fixture.CaptureAsync(lane, CdnImage);
         await fixture.ExecuteAsync("""
-            UPDATE scfd.post_links SET first_seen_at = now() - interval '1 day' WHERE source_id = @source
+            UPDATE scfd.post_links SET first_seen_at = now() - interval '1 day' WHERE post_source_id = @source
             """, ("source", Guid.Parse(lane.Source)));
         await fixture.CaptureAsync(lane, SecondImage);
         var saved = await DataAsync(await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "s3", "s1" } }));
@@ -189,7 +189,7 @@ public sealed partial class SourceAssetsTests
 
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
 
-        await fixture.ExecuteAsync("UPDATE scfd.sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.Source)));
         await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
@@ -199,11 +199,11 @@ public sealed partial class SourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
         await fixture.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
-        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.Source)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
         await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) ",
             ("fresh", SecondImage));
@@ -277,9 +277,9 @@ public sealed partial class SourceAssetsTests
             family = "instagram", handle = "onpublisher", posture = "official",
         }));
         await fixture.ExecuteAsync("""
-            INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
             SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
-            FROM scfd.post_links WHERE source_id=@off
+            FROM scfd.post_links WHERE post_source_id=@off
             """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.Source)));
         await fixture.TurnOffAsync(off);
         await fixture.QueueAssetsAsync();
@@ -474,8 +474,8 @@ public sealed partial class SourceAssetsTests
         (await rules.ListAsync(default)).Select(rule => rule.SourceId).Should().BeEquivalentTo([Guid.Parse(shop.Source), Guid.Parse(late.Source)]);
 
         // A paused source or a denied one holds no rule.
-        await fixture.ExecuteAsync("UPDATE scfd.sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(late.Source)));
-        await fixture.ExecuteAsync("UPDATE scfd.sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(late.Source)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.Source)));
         clock.Advance(TimeSpan.FromMinutes(2));
         (await rules.ListAsync(default)).Should().BeEmpty();
     }
@@ -576,7 +576,7 @@ public sealed partial class SourceAssetsTests
 
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
         public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
-            UPDATE scfd.sources SET catalog_key=@key WHERE id=@source;
+            UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@source;
             INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET turned_on=false
             """, ("key", OffKey), ("source", Guid.Parse(lane.Source)));
 

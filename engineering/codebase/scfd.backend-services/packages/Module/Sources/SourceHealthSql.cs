@@ -51,10 +51,10 @@ internal static class SourceHealthSql
     {
         var refusals = new Dictionary<Guid, SourceRefusalModel>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT DISTINCT ON (p.source_id) p.source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome,r.message
+            SELECT DISTINCT ON (p.post_source_id) p.post_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome,r.message
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE p.source_id=ANY(@sources) AND r.fetch_outcome=ANY(@outcomes)
-            ORDER BY p.source_id,r.queued_at DESC,r.id DESC
+            WHERE p.post_source_id=ANY(@sources) AND r.fetch_outcome=ANY(@outcomes)
+            ORDER BY p.post_source_id,r.queued_at DESC,r.id DESC
             """, ("sources", sources.ToArray()),
             ("outcomes", SourceOverviewRules.Refusals.Select(SnakeCaseEnum<FetchOutcome>.ToText).ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);

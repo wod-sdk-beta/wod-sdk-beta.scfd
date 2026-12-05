@@ -47,7 +47,7 @@ public sealed class PipelineStageBacklogTests
         foreach (var (state, parked) in rows)
             await host.ExecuteAsync("""
                 WITH saved AS (
-                    INSERT INTO scfd.discoveries(id,source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                    INSERT INTO scfd.discoveries(id,post_source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
                     VALUES (gen_random_uuid(),@source,@key,'https://mstar.uz/events/'||@key,now(),now(),@state,
                         CASE WHEN @parked THEN 'infinity'::timestamptz ELSE now() END)
                     RETURNING id)

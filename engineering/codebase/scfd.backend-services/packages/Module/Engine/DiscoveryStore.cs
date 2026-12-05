@@ -142,19 +142,19 @@ internal static class DiscoveryStore
         await using var command = EngineSql.Command(connection, transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
-                WHERE source_id=@source AND external_key=@external
+                WHERE post_source_id=@source AND external_key=@external
                   AND retired_at IS NULL AND latest_capture_id IS NOT NULL
             ), prior AS (
                 SELECT detail_state FROM scfd.discoveries
-                WHERE source_id=@source AND external_key=@external
+                WHERE post_source_id=@source AND external_key=@external
             ), recorded AS (
                 INSERT INTO scfd.discoveries AS saved
-                    (id,source_id,external_key,url,title,published_at,source_modified_at,native_fields,
+                    (id,post_source_id,external_key,url,title,published_at,source_modified_at,native_fields,
                      first_seen_at,last_seen_at,next_detail_at,detail_state,link_id)
                 VALUES (@id,@source,@external,@url,@title,@published,@modified,@native::jsonb,
                     @now,@now,@now,CASE WHEN EXISTS(SELECT 1 FROM known) THEN 'captured' ELSE 'pending' END,
                     (SELECT id FROM known))
-                ON CONFLICT (source_id,external_key) DO UPDATE
+                ON CONFLICT (post_source_id,external_key) DO UPDATE
                     SET url=excluded.url,
                         title=COALESCE(excluded.title,saved.title),
                         published_at=COALESCE(excluded.published_at,saved.published_at),
@@ -191,7 +191,7 @@ internal static class DiscoveryStore
         await using (var command = EngineSql.Command(connection, transaction, """
             SELECT d.id,d.url,d.external_key,d.revision FROM scfd.discoveries d
             JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
-            WHERE d.source_id=@source AND d.detail_state IN ('pending','failed')
+            WHERE d.post_source_id=@source AND d.detail_state IN ('pending','failed')
               AND d.next_detail_at<=@now AND NOT EXISTS (
                 SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
             ORDER BY d.next_detail_at,d.id LIMIT @batch FOR UPDATE OF d SKIP LOCKED
@@ -225,7 +225,7 @@ internal static class DiscoveryStore
             SELECT EXISTS (
                 SELECT 1 FROM scfd.discoveries d
                 JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
-                WHERE d.source_id=@source AND d.detail_state IN ('pending','failed')
+                WHERE d.post_source_id=@source AND d.detail_state IN ('pending','failed')
                   AND d.next_detail_at<=@now AND NOT EXISTS (
                     SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
             """, ("pipeline", pipeline.Id), ("source", source.Id), ("now", now));
@@ -262,7 +262,7 @@ internal static class DiscoveryStore
                     WHEN detail_attempts+1>=@limit THEN 'infinity'::timestamptz
                     ELSE GREATEST(@retry::timestamptz,@now+(@retries::interval[])[detail_attempts+1]) END,
                 reserved_run_id=NULL
-            WHERE id=@id AND source_id=@source AND reserved_run_id=@run
+            WHERE id=@id AND post_source_id=@source AND reserved_run_id=@run
             """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("retry", retry), ("now", now),
             ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
             ("id", id), ("source", item.SourceId), ("run", item.RunId));

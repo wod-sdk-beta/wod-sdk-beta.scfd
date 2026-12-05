@@ -197,7 +197,7 @@ public sealed class SourceOverviewStoreTests
         var created = SourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, listing));
         var query = new SourcePostQuery { PostId = created.Post.Id, Limit = 1 };
         await host.ExecuteAsync("""
-            INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,outcome)
+            INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,outcome)
             VALUES(@id,@source,'image',@url,'fetch_gone')
             """, ("id", Guid.NewGuid()), ("source", source), ("url", image.Url));
 

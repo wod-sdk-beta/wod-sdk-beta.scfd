@@ -31,7 +31,7 @@ internal sealed class ModulePostProcessingBroker(
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT result.capture_id,link.source_id,result.link_id,result.run_id,result.processor,
+            SELECT result.capture_id,link.post_source_id,result.link_id,result.run_id,result.processor,
                    COALESCE(reading.capture_id=result.capture_id,false),result.processed_at,run.status,result.result::text,
                    result.result IS NULL AND result.next_ready_at='infinity'::timestamptz
             FROM scfd.processing_results result
@@ -39,7 +39,7 @@ internal sealed class ModulePostProcessingBroker(
             JOIN scfd.runs run ON run.id=result.run_id
             LEFT JOIN scfd.link_readings reading ON reading.link_id=link.id
             WHERE link.post_id=@post AND link.retired_at IS NULL
-              AND (@source::uuid IS NULL OR link.source_id=@source)
+              AND (@source::uuid IS NULL OR link.post_source_id=@source)
             ORDER BY COALESCE(result.processed_at,run.queued_at) DESC,result.capture_id,result.processor
             LIMIT @limit
             """, ("post", postId), ("limit", limit), ("source", sourceId));

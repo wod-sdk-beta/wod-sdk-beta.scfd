@@ -313,7 +313,7 @@ internal sealed class SubscriptionOperationsBroker(
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = PostSql.Command(connection, transaction, "SELECT id,family,handle FROM scfd.sources ");
+        await using var command = PostSql.Command(connection, transaction, "SELECT id,family,handle FROM scfd.post_sources ");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
@@ -327,7 +327,7 @@ internal sealed class SubscriptionOperationsBroker(
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT l.post_id,l.id,l.source_id,l.url FROM scfd.post_links l
+            SELECT l.post_id,l.id,l.post_source_id,l.url FROM scfd.post_links l
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_changed_at>=@since
             ORDER BY l.post_id,l.first_seen_at,l.id

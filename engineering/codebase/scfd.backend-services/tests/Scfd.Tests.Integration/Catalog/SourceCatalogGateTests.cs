@@ -159,7 +159,7 @@ public sealed class SourceCatalogGateTests
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
-        await host.ExecuteAsync("UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
+        await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
         var broker = scope.ServiceProvider.GetRequiredService<SourceCatalogBroker>();
 
@@ -194,7 +194,7 @@ public sealed class SourceCatalogGateTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(pipelineId));
         var source = EngineHost.Data(await registry.GetSourceAsync(sourceId));
         string counts = await host.ScalarAsync<string>("""
-            SELECT (SELECT count(*) FROM scfd.sources) || ',' || (SELECT count(*) FROM scfd.pipelines) || ',' || (SELECT count(*) FROM scfd.posts)
+            SELECT (SELECT count(*) FROM scfd.post_sources) || ',' || (SELECT count(*) FROM scfd.pipelines) || ',' || (SELECT count(*) FROM scfd.posts)
                 || ',' || (SELECT count(*) FROM scfd.runs) || ',' || (SELECT count(*) FROM scfd.schedules)
             """);
 

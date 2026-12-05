@@ -27,13 +27,13 @@ internal sealed partial class ModulePostBroker
 
         if (link is null) return Missing<PostModel>("Link not found in the source and container.");
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.source_id=@source", cancellationToken,
+                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
                 ("run", runId), ("source", sourceId)) is null)
             return Invalid<PostModel>("The observation's run must belong to its source and container.");
 
         var now = Now();
         var checkable = await PostSql.ScalarAsync(connection, transaction, """
-            SELECT 1 FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+            SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.state='active' AND s.permission IN ('open','granted')
             """, cancellationToken, ("link", link.Id)) is not null;
 

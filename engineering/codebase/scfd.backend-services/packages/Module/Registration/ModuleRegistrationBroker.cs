@@ -283,7 +283,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (update.Paused is not null || mode is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
-        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM scfd.sources WHERE id = {sourceId} FOR UPDATE")
+        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM scfd.post_sources WHERE id = {sourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
         if (row is null)

@@ -472,7 +472,7 @@ public sealed class EventContractPagesTests
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
+        command.CommandText = "INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("source", source);
         command.Parameters.AddWithValue("url", url);

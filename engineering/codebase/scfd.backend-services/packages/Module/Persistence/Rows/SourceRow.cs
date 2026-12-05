@@ -2,10 +2,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
-/// <summary>Maps a row of <c>scfd.sources</c>.</summary>
+/// <summary>Maps a row of <c>scfd.post_sources</c>.</summary>
 internal sealed class SourceRow
 {
-    public const string TableName = "sources";
+    public const string TableName = "post_sources";
 
     public required Guid Id { get; set; }
 

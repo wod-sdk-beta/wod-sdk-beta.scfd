@@ -911,7 +911,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                     jsonb_build_object('title', link_id::text, 'text', link_id::text)
                 FROM sample RETURNING id
             )
-            INSERT INTO scfd.post_links (id, source_id, post_id, external_key, url, url_key,
+            INSERT INTO scfd.post_links (id, post_source_id, post_id, external_key, url, url_key,
                 state_since, first_seen_at, last_changed_at)
             SELECT link_id, @source, post_id, url, url, decode(md5(url), 'hex'), now(), now(), now()
             FROM sample JOIN posts ON id = post_id

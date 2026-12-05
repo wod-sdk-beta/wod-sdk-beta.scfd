@@ -25,7 +25,7 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 - A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
   starts collecting anywhere by itself.
 - A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
-- A source row links to its entry through `scfd.sources.catalog_key`. A source with no key, registered by hand through
+- A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key, registered by hand through
   `POST api/sources`, stays outside the catalog and is listed and run as before.
 
 ## Every source has a publisher
@@ -68,7 +68,7 @@ Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint re
 
 - `scfd.catalog_sources`: `key text primary key`, `turned_on boolean not null`, `changed_at timestamptz not null`,
   `changed_by text not null` (an Identity subject, `operator-key`, `setup` or `existing`)
-- `scfd.sources.catalog_key text null`, indexed
+- `scfd.post_sources.catalog_key text null`, indexed
 - the rollback drops both
 
 The record belongs to the instance, not to a tenant: Haven's instance and Ocharo's `harvest-dev` each keep

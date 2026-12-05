@@ -100,7 +100,7 @@ internal static class SelectorStore
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var publishers = new Dictionary<Guid, Guid?>();
-        await using (var command = PostSql.Command(connection, transaction, "SELECT id,post_publisher_id FROM scfd.sources"))
+        await using (var command = PostSql.Command(connection, transaction, "SELECT id,post_publisher_id FROM scfd.post_sources"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 publishers[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
@@ -111,7 +111,7 @@ internal static class SelectorStore
         if (pipelines.Length > 0)
         {
             await using var command = PostSql.Command(connection, transaction,
-                "SELECT id,source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
+                "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
                 ("ids", pipelines));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -163,7 +163,7 @@ internal static class SelectorStore
         foreach (var (table, label, ids) in new[]
                  {
                      ("scfd.post_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
-                     ("scfd.sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
+                     ("scfd.post_sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
                      ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })
         {

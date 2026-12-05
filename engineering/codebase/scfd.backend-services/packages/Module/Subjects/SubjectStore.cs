@@ -34,14 +34,14 @@ internal static class SubjectStore
     {
         await using var command = PostSql.Command(connection, transaction, $"""
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
-                p.last_changed_at,p.base->'postedAt'->>'value',l.source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
+                p.last_changed_at,p.base->'postedAt'->>'value',l.post_source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
                     NULLIF(btrim(p.base->'author'->>'name'),''))
             FROM scfd.posts p
-            LEFT JOIN LATERAL (SELECT l.source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
+            LEFT JOIN LATERAL (SELECT l.post_source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
-            LEFT JOIN scfd.sources s ON s.id=l.source_id
+            LEFT JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -399,7 +399,7 @@ internal static class SubjectStore
         var relations = new List<SubjectRelationModel>();
         await using var command = PostSql.Command(connection, null, """
             SELECT r.post_id,r.role,r.changes,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
-                (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+                (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
             FROM scfd.subject_relations r WHERE r.subject_id=@subject ORDER BY r.created_at,r.post_id
             """, ("subject", subjectId));

@@ -46,7 +46,7 @@ internal sealed partial class ModulePostBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, cancellationToken);
         var available = await PostSql.ScalarAsync(connection, transaction,
-            $"SELECT NOT {CatalogGate.SourceOff} FROM scfd.sources s WHERE s.id=@source", cancellationToken,
+            $"SELECT NOT {CatalogGate.SourceOff} FROM scfd.post_sources s WHERE s.id=@source", cancellationToken,
             ("source", sourceId));
 
         if (available is null)
@@ -54,7 +54,7 @@ internal sealed partial class ModulePostBroker(
         if (available is false)
             return Result<CaptureSaveResult>.Fail(SourceCatalogConstants.TurnedOff());
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
-                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.source_id=@source", cancellationToken,
+                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
                 ("run", runId), ("source", sourceId)) is null)
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
 
@@ -78,10 +78,10 @@ internal sealed partial class ModulePostBroker(
             }
             var linkId = Guid.CreateVersion7(now);
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_changed_at,check_capability)
+                INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_changed_at,check_capability)
                 SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                     CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
-                FROM scfd.sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
+                FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
                 """, cancellationToken, ("id", linkId), ("source", sourceId),
                 ("post", postId.Value), ("external", capture.ExternalKey), ("url", capture.Url),
                 ("key", MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)))),
@@ -108,12 +108,12 @@ internal sealed partial class ModulePostBroker(
         {
             captureId = Guid.CreateVersion7(now);
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.captures(id,source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
+                INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
                     raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
                 SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',s.posture,
                     @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                     CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
-                FROM scfd.sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
+                FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
                 """, cancellationToken, ("id", captureId), ("source", sourceId), ("link", link.Id),
                 ("run", runId), ("at", capture.CapturedAtUtc), ("request", capture.RequestUrl), ("final", capture.FinalUrl),
                 ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
@@ -182,7 +182,7 @@ internal sealed partial class ModulePostBroker(
     private static async Task<LinkRow?> FindLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sourceId, string externalKey, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction,
-            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE source_id=@source AND external_key=@key",
+            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
             ("source", sourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 

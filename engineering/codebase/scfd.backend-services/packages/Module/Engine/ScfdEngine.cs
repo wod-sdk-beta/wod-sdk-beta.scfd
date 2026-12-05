@@ -74,7 +74,7 @@ public sealed class ScfdEngine(
         await using (NpgsqlCommand query = EngineSql.Command(connection, transaction,
             $"""
             SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
-            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.sources src ON src.id=p.source_id
+            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
             WHERE s.enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
               AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
               AND (s.kind<>'capture' OR NOT EXISTS (
@@ -414,7 +414,7 @@ public sealed class ScfdEngine(
               (SELECT count(*)::int FROM scfd.step_attempts ga
                WHERE ga.work_item_id=w.id AND ga.outcome='rate_limited' AND ga.http_status IS NULL)
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.sources s ON s.id=p.source_id
+            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.post_sources s ON s.id=p.post_source_id
             JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
             JOIN scfd.host_state hs ON hs.host_key=w.host_key
             WHERE (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))

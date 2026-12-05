@@ -66,7 +66,7 @@ internal sealed class ModuleDeliveryBroker(
             var posts = new SortedSet<Guid>();
             await using (var command = PostSql.Command(connection, transaction, """
                              SELECT DISTINCT p.id,l.url FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                             JOIN scfd.pipelines q ON q.source_id=l.source_id
+                             JOIN scfd.pipelines q ON q.post_source_id=l.post_source_id
                              WHERE q.id=@pipeline AND p.merged_into IS NULL AND p.state='live'
                                AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
                              ORDER BY p.id

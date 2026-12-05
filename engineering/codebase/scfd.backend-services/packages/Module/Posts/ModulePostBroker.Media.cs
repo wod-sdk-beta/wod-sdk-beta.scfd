@@ -41,7 +41,7 @@ internal sealed partial class ModulePostBroker
 
             WITH candidate AS (
                 SELECT l.id,r.fields->'media' AS media
-                FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+                FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                 JOIN scfd.link_readings r ON r.link_id=l.id
                 WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
                     AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb

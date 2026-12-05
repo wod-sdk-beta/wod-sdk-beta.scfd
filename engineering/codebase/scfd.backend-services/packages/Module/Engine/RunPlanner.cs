@@ -177,7 +177,7 @@ internal static class RunPlanner
             await using (NpgsqlCommand known = EngineSql.Command(connection, transaction,
                 """
                 SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-                WHERE l.source_id=@source AND l.retired_at IS NULL
+                WHERE l.post_source_id=@source AND l.retired_at IS NULL
                   AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
                   AND l.check_capability <> 'none'
                 ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @limit
@@ -442,7 +442,7 @@ internal static class RunPlanner
             """
             SELECT l.external_key,l.url,l.url_key,l.state,s.last_seen_at
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-            WHERE l.source_id=@source
+            WHERE l.post_source_id=@source
               AND (l.external_key=ANY(@addresses) OR l.url_key=ANY(@keys))
             """, ("source", frozen.Source.Id), ("addresses", addresses),
             ("keys", byKey.Keys.Select(Convert.FromHexString).ToArray()));

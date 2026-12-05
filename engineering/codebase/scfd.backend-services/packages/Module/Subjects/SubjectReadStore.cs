@@ -116,7 +116,7 @@ internal static class SubjectReadStore
                 (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.predicted),
                 (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.predicted),
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.subject_id=e.id),
-                (SELECT count(DISTINCT l.source_id) FROM scfd.subject_relations r {LivePost}
+                (SELECT count(DISTINCT l.post_source_id) FROM scfd.subject_relations r {LivePost}
                     JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.subject_id=e.id)
             FROM unnest(CAST(@ids AS uuid[])) e(id)
             """, ("ids", ids.ToArray()));
@@ -136,16 +136,16 @@ internal static class SubjectReadStore
         var posts = new List<(SubjectPostModel, string)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT * FROM (
-                SELECT r.post_id,r.role,r.changes,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.source_id,
+                SELECT r.post_id,r.role,r.changes,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
                     COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
                 FROM scfd.subject_relations r {LivePost}
                 LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
-                LEFT JOIN LATERAL (SELECT l.source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
+                LEFT JOIN LATERAL (SELECT l.post_source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                     ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,
                         l.first_seen_at,l.id LIMIT 1) l ON true
-                LEFT JOIN scfd.sources s ON s.id=l.source_id
+                LEFT JOIN scfd.post_sources s ON s.id=l.post_source_id
                 WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role=@role)) x
             WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))

@@ -74,7 +74,7 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
   irregular — with a confidence; one `predicted` occurrence follows the last real one, on or after today: when the next
   run's date passes without a post, the prediction moves one period on, and an event two runs overdue predicts nothing.
   The worker re-checks predictions once a day; a real run replaces the prediction.
-- **Listings**: the same post or the same `(source_id, external_key)` is an `update`. Otherwise item identity scores the
+- **Listings**: the same post or the same `(post_source_id, external_key)` is an `update`. Otherwise item identity scores the
   ad — offer type, category path, city, district, and from the answer's `item` the rooms, `areaM2.total` within 5%,
   floor, floors, building and `yearBuilt`, then the price band — and the same author adds to it (`ListingIdentity`;
   `extract-listing@2` has no brand, model or year, `extraction.md`); the listing's stored facts keep the same `item`

@@ -184,7 +184,7 @@ internal sealed partial class ModuleSourceOverviewBroker
             UNION ALL
             SELECT CAST(l.first_seen_at AT TIME ZONE 'UTC' AS date),NULL,0,0,count(*)::int
             FROM scfd.post_links l
-            WHERE l.source_id=@source AND l.first_seen_at>=@from AND l.first_seen_at<@to
+            WHERE l.post_source_id=@source AND l.first_seen_at>=@from AND l.first_seen_at<@to
             GROUP BY 1
             """, ("pipelines", pipelines), ("kinds", StageKindsText), ("source", source.Id), ("from", from), ("to", from.AddDays(SourceSummaryRules.Days)));
         await using var reader = await command.ExecuteReaderAsync(ct);

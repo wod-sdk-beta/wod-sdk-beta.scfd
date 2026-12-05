@@ -12,7 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <param name="ChangedBy">Who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c> or <c>existing</c>.</param>
 public sealed record CatalogRecord(string Key, bool TurnedOn, DateTimeOffset ChangedAtUtc, string ChangedBy);
 
-/// <summary>Reads and writes <c>scfd.catalog_sources</c> and the <c>catalog_key</c> of <c>scfd.sources</c>: the instance's choice
+/// <summary>Reads and writes <c>scfd.catalog_sources</c> and the <c>catalog_key</c> of <c>scfd.post_sources</c>: the instance's choice
 /// of which registered sources it uses.</summary>
 /// <remarks>Every write that turns an entry on or off takes the scheduler's advisory lock, the one a source's master pause takes, so a
 /// switch cannot race a run being queued.</remarks>
@@ -45,7 +45,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = PostSql.Command(connection, null, """
             SELECT s.catalog_key,s.id,COALESCE(s.display_name,s.handle)
-            FROM scfd.sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
+            FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
@@ -86,7 +86,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
             return;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
+        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
             cancellationToken, ("key", key), ("ids", sourceIds.ToArray()));
     }
 
@@ -99,7 +99,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
 
         return await PostSql.ExecuteAsync(connection, null, """
             INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by)
-            SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.sources s WHERE s.catalog_key IS NOT NULL
+            SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL
             ON CONFLICT(key) DO NOTHING
             """, cancellationToken, ("now", clock.GetUtcNow()), ("by", SourceCatalogConstants.ChangedByExisting));
     }
@@ -124,7 +124,7 @@ public sealed class SourceCatalogStore([FromKeyedServices(ScfdModuleConstants.Se
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
         if (sourceIds.Count > 0)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
+            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
                 cancellationToken, ("key", entryKey), ("ids", sourceIds.ToArray()));
         await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,true,@now,@by)

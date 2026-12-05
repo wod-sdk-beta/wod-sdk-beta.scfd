@@ -29,7 +29,7 @@ internal sealed class SourceSectionRegistration(ScfdDbContext db, IEnumerable<IS
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             SourceRow? current = await RelationalQueryableExtensions.FromSql(db.Sources,
-                $"SELECT * FROM scfd.sources WHERE id = {row.Id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
+                $"SELECT * FROM scfd.post_sources WHERE id = {row.Id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
             if (current is { State: SourceState.Active })
                 await StageAsync(current.ToModel(null), ct);
             await db.SaveChangesAsync(ct);

@@ -216,7 +216,7 @@ public sealed class PullDeliveryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "INSERT INTO scfd.source_assets(id,source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
+            "INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("source", sourceId);
         command.Parameters.AddWithValue("kind", kind);

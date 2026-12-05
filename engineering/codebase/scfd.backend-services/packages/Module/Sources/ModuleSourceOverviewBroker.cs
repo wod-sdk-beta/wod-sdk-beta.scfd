@@ -209,16 +209,16 @@ internal sealed partial class ModuleSourceOverviewBroker(
 
     /// <summary>Keeps the first link of each post among the source's links, for <see cref="SourceLinksStart"/>.</summary>
     private const string SourceLinksFilter = """
-        AND fl.source_id=@source
+        AND fl.post_source_id=@source
         AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
-            AND e.source_id=fl.source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
+            AND e.post_source_id=fl.post_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
         """;
 
     /// <summary>Starts from the container's posts, each with its first link of the source.</summary>
     private const string PostsStart = """
         FROM scfd.posts p
         JOIN LATERAL (
-            SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.post_id=p.id AND l.source_id=@source
+            SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.post_id=p.id AND l.post_source_id=@source
             ORDER BY l.first_seen_at,l.id LIMIT 1
         ) fl ON true
         """;
@@ -251,7 +251,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
                         ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                         THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
-                    LEFT JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                    LEFT JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                     WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL
                     ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END)) ELSE ARRAY[]::text[] END,
                 coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
@@ -274,7 +274,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                     WHERE EXISTS (
                         SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) m
-                        JOIN scfd.source_assets a ON a.source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
+                        JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
                         WHERE m->>'kind'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
                 ) ELSE ARRAY[]::text[] END,
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
@@ -282,10 +282,10 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
                     '$.location.mentions[*] ? (@.kind == "city").text') #>> '{}' END,
                 CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.post_id=p.id AND g.source_id=@source) END,
+                    WHERE g.post_id=p.id AND g.post_source_id=@source) END,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
                     OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
-                dr.source_id
+                dr.post_source_id
             {{start}}
             LEFT JOIN scfd.link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
                 AND reading.link_id=fl.id
@@ -296,7 +296,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 SELECT r.pipeline_id FROM scfd.post_links l
                 JOIN scfd.captures c ON c.link_id=l.id
                 LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.post_id=p.id AND l.source_id=@source
+                WHERE l.post_id=p.id AND l.post_source_id=@source
                 ORDER BY c.captured_at,c.id LIMIT 1
             ) fc ON true
             WHERE p.merged_into IS NULL AND p.first_seen_at<=@as_of
@@ -352,7 +352,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var icons = new Dictionary<Guid, Guid>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT a.source_id,a.id FROM scfd.source_assets a JOIN scfd.sources s ON s.id=a.source_id
+            SELECT a.post_source_id,a.id FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
             WHERE a.kind='favicon' AND a.file_id IS NOT NULL
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -452,11 +452,11 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var collects = new Dictionary<Guid, SourcePostFollowUpCaptureModel>();
         await using var command = PostSql.Command(connection, null, $"""
-            SELECT DISTINCT ON (p.source_id) p.source_id,{RunColumns}
+            SELECT DISTINCT ON (p.post_source_id) p.post_source_id,{RunColumns}
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.kind=ANY(@kinds)
               AND (NOT @successful OR r.status IN ('completed','partial'))
-            ORDER BY p.source_id,r.queued_at DESC,r.id DESC
+            ORDER BY p.post_source_id,r.queued_at DESC,r.id DESC
             """, ("kinds", kinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()), ("successful", successful));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -477,7 +477,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
     {
         var sources = new HashSet<Guid>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT DISTINCT p.source_id FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
+            SELECT DISTINCT p.post_source_id FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.status IN ('queued','running','paused')
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -493,7 +493,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
         var start = SourceOverviewRules.SeriesStart(now);
         var counts = new Dictionary<Guid, Dictionary<DateOnly, int>>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM scfd.post_links
+            SELECT post_source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM scfd.post_links
             WHERE first_seen_at>=@from AND first_seen_at<@to
             GROUP BY 1,2
             """, ("from", start), ("to", start.AddDays(SourceConstants.OverviewDays)));
@@ -514,15 +514,15 @@ internal sealed partial class ModuleSourceOverviewBroker(
         NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, null, """
-            SELECT f.source_id,r.pipeline_id,count(*)::int FROM (
-                SELECT DISTINCT ON (l.post_id,l.source_id) l.post_id,l.source_id,c.run_id
+            SELECT f.post_source_id,r.pipeline_id,count(*)::int FROM (
+                SELECT DISTINCT ON (l.post_id,l.post_source_id) l.post_id,l.post_source_id,c.run_id
                 FROM scfd.post_links l LEFT JOIN scfd.captures c ON c.link_id=l.id
                 
-                ORDER BY l.post_id,l.source_id,c.captured_at,c.id
+                ORDER BY l.post_id,l.post_source_id,c.captured_at,c.id
             ) f
             LEFT JOIN scfd.runs r ON r.id=f.run_id
             JOIN scfd.posts p ON p.id=f.post_id AND p.merged_into IS NULL
-            GROUP BY GROUPING SETS ((f.source_id),(r.pipeline_id))
+            GROUP BY GROUPING SETS ((f.post_source_id),(r.pipeline_id))
             """);
         var sources = new Dictionary<Guid, int>();
         var sections = new Dictionary<Guid, int>();
@@ -541,11 +541,11 @@ internal sealed partial class ModuleSourceOverviewBroker(
     private static async Task<Dictionary<Guid, int>> ProcessedCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, null, """
-            SELECT l.source_id,count(DISTINCT l.post_id)::int
+            SELECT l.post_source_id,count(DISTINCT l.post_id)::int
             FROM scfd.post_links l
             JOIN scfd.posts p ON p.id=l.post_id AND p.merged_into IS NULL
             WHERE EXISTS (SELECT 1 FROM scfd.post_tags t WHERE t.post_id=l.post_id AND t.status='done')
-            GROUP BY l.source_id
+            GROUP BY l.post_source_id
             """);
 
         return await CountsAsync(command, ct);

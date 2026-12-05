@@ -88,7 +88,7 @@ public sealed class SourceCatalogDeliveryTests
         await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1);
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.SourceId);
         await CatalogSql.ExecuteAsync(host.ConnectionString, """
-            INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
             SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
             FROM scfd.post_links WHERE post_id=@post
             """, ("other", other), ("post", saved.Post.Id));

@@ -22,7 +22,7 @@ internal static class DeliveryEventWriter
         var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid SourceId, PipelineScope Scope, string? Received)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
-                             p.source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
+                             p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
@@ -32,7 +32,7 @@ internal static class DeliveryEventWriter
                          WHERE s.state='active' AND (
                              (CAST(@run AS uuid) IS NOT NULL AND p.id=(SELECT pipeline_id FROM scfd.runs WHERE id=@run))
                              OR (CAST(@run AS uuid) IS NULL AND EXISTS(SELECT 1 FROM scfd.post_links l WHERE
-                                 (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.source_id=p.source_id AND l.retired_at IS NULL))
+                                 (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.post_source_id=p.post_source_id AND l.retired_at IS NULL))
                              OR previous.id IS NOT NULL)
                          """, ("run", runId), ("post", post.Id), ("merged", post.MergedInto),
                          ("changed", type == DeliveryEventTypes.PostChanged)))
@@ -83,7 +83,7 @@ internal static class DeliveryEventWriter
         };
         var holders = new List<(Guid Id, string? FilterKey, Guid SourceId, PipelineScope Scope)>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT s.id,s.filter_key,p.source_id,p.scope::text
+                         SELECT s.id,s.filter_key,p.post_source_id,p.scope::text
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          WHERE s.state='active' AND EXISTS(
                              SELECT 1 FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post

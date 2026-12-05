@@ -94,10 +94,10 @@ internal sealed partial class ModulePostBroker
     /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
     /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
     private const string LinkColumns = """
-        SELECT l.id,l.source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
+        SELECT l.id,l.post_source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
             c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
-            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.source_id
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.post_source_id
         FROM scfd.post_links l
         LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
         LEFT JOIN scfd.link_readings n ON n.link_id=l.id
@@ -190,7 +190,7 @@ internal sealed partial class ModulePostBroker
     {
         var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+                         SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                          JOIN scfd.link_readings r ON r.link_id=l.id
                          WHERE l.post_id=@post AND l.retired_at IS NULL
                          ORDER BY CASE WHEN l.state IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id

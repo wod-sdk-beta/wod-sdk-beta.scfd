@@ -38,7 +38,7 @@ never writes the post and never calls a model.
   and none once both have passed. A real run replaces it. Resolution and merge recompute it, and the worker re-checks
   stored predictions once a UTC day (`SubjectBroker.RollPredictionsAsync`), appending `occurrence.predicted` or
   `occurrence.removed`.
-- Listings: the same post or the same `(source_id, external_key)` is an `update` on its listing; otherwise
+- Listings: the same post or the same `(post_source_id, external_key)` is an `update` on its listing; otherwise
   `ListingIdentity` scores item identity, the same author (a hash of the post's author url, handle or name on its
   source) adding 0.2. The same author's ad is an `update`, another author's an `announcement`; each relation keeps its
   own `offer` (author kind and key, price, link, source, external key, first seen), and `facts.priceSpread` keeps each

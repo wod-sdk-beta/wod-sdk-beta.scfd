@@ -43,7 +43,7 @@ internal static class ReprocessingStore
     internal static Task InsertRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, IReadOnlyList<string> useCases,
         RerunScope scope, string? requestedBy, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.processing_runs(id,use_cases,scope,source_ids,post_ids,since,prompt_before,requested_by,created_at)
+            INSERT INTO scfd.processing_runs(id,use_cases,scope,post_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
             """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.SourceIds ?? []).ToArray()),
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
@@ -115,7 +115,7 @@ internal static class ReprocessingStore
                   AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
                   AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                       WHERE l.post_id=p.id AND l.source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
+                       WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
@@ -243,7 +243,7 @@ internal static class ReprocessingStore
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND {PostTagsStore.ModeSql}<>'off'
               AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                   WHERE l.post_id=p.id AND l.source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
+                   WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
               {(current ? "AND c.post_id IS NOT NULL" : "")}
             ORDER BY md5(@seed || p.id::text),p.id LIMIT @sample

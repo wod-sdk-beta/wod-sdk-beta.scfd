@@ -36,7 +36,7 @@ internal static class PostTagsStore
     /// <c>manual</c> or <c>off</c> mode, or one the instance turned off in its source catalog, keeps its words away from automatic work.</summary>
     internal const string AutoSql = $"""
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
-        AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+        AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
               AND (s.model_processing<>'auto' OR {CatalogGate.SourceOff}))
         """;
@@ -46,7 +46,7 @@ internal static class PostTagsStore
     internal const string ModeSql = $"""
         (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing='off' OR {CatalogGate.SourceOff}) THEN 'off'
                      WHEN bool_or(s.model_processing='manual') THEN 'manual' ELSE 'auto' END
-         FROM scfd.post_links l JOIN scfd.sources s ON s.id=l.source_id
+         FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
          WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         """;
 
@@ -86,10 +86,10 @@ internal static class PostTagsStore
         string? section, sectionUrl;
         Guid? sourceId;
         await using (var command = PostSql.Command(connection, null, $"""
-                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.source_id
+                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.post_source_id
                          FROM scfd.posts p
                          LEFT JOIN LATERAL (
-                             SELECT pl.name,pl.scope->>'url' AS url,l.source_id FROM scfd.post_links l
+                             SELECT pl.name,pl.scope->>'url' AS url,l.post_source_id FROM scfd.post_links l
                              JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                              JOIN scfd.runs r ON r.id=c.run_id
                              JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
@@ -174,7 +174,7 @@ internal static class PostTagsStore
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                   WHERE l.post_id=p.id AND l.source_id=@source AND l.retired_at IS NULL))
+                   WHERE l.post_id=p.id AND l.post_source_id=@source AND l.retired_at IS NULL))
               AND {AutoSql}
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
             ORDER BY p.last_changed_at DESC,p.id LIMIT @limit

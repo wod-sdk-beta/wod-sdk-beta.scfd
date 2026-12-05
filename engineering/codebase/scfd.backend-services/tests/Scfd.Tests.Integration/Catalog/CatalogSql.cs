@@ -23,7 +23,7 @@ internal static class CatalogSql
     /// <summary>Links a source to the entry and records the entry as off.</summary>
     internal static async Task TurnOffAsync(string connectionString, Guid sourceId, string key = Key)
     {
-        await ExecuteAsync(connectionString, "UPDATE scfd.sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", sourceId));
+        await ExecuteAsync(connectionString, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", sourceId));
         await SetAsync(connectionString, key, false);
     }
 

@@ -29,7 +29,7 @@ internal static class ProcessingStore
         JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
         LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
         LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
-        WHERE link.source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
+        WHERE link.post_source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
           AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
             SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
             WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))

@@ -31,10 +31,10 @@ public sealed class ModuleRegistrationStoreTests
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
-        (await host.ScalarAsync<string>($"SELECT family || '|' || posture || '|' || handle FROM scfd.sources WHERE id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT family || '|' || posture || '|' || handle FROM scfd.post_sources WHERE id = '{source.Id}'"))
             .Should().Be("youtube|licensed_provider|wowtwo");
-        (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.sources WHERE id = '{source.Id}'")).Should().Be("30");
-        (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
+        (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.post_sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
             .Should().Be("none");
     }
 

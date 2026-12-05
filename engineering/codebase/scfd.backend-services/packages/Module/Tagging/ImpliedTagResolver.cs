@@ -48,7 +48,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
 
         var addresses = new List<(Guid SourceId, string? Address)>();
         await using (var command = PostSql.Command(connection, transaction, """
-                         SELECT l.source_id,pl.scope->>'url'
+                         SELECT l.post_source_id,pl.scope->>'url'
                          FROM scfd.post_links l
                          JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                          JOIN scfd.runs r ON r.id=c.run_id

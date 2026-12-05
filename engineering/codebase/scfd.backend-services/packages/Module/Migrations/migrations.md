@@ -80,6 +80,10 @@ pair; a change takes the next free number. Source readers add no schema.
   Its Apply takes the `catalog_key` of the publisher's sources without `ocharo.` or `marketplace.` (the key most sources
   carry, then the oldest source's), else a slug of the name (`publisher` when empty), and numbers a taken one `-2` and on:
   catalog keys claim first, by source count, then age. `sources.catalog_key` stays. Its Rollback drops the column.
+- A source is a post source: `051-post-sources` renames `scfd.sources` to `scfd.post_sources`, the `source_id` of
+  `scfd.captures`, `discoveries`, `enumerations`, `pipelines`, `post_links` and `source_assets` to `post_source_id`,
+  `scfd.processing_runs.source_ids` to `post_source_ids`, and their constraints and indexes. `scfd.source_assets` and
+  `scfd.catalog_sources` keep their names, and stored JSON keeps its keys (`sourceId`). Its Rollback restores the old names.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
