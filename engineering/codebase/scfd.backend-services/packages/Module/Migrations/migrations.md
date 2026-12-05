@@ -137,7 +137,10 @@ pair; a change takes the next free number. Source readers add no schema.
 - The scrub has its own index (`064-capture-scrub-index`): `scfd.ix_captures_body_expiry` on `expires_at` holds only
   captures with a body and no scrub. Under `ix_captures_expiry` every batch read each bodyless capture again, since one
   that kept no body is never marked scrubbed. `scfd.captures` is partitioned, so the build cannot be concurrent and
-  holds capture writes while it runs. `ix_captures_expiry` stays; its Rollback drops the new index only.
+  holds capture writes while it runs. `ix_captures_expiry` stays until 065; its Rollback drops the new index only.
+- The first expiry index is gone (`065-drop-capture-expiry-index`): drops `scfd.ix_captures_expiry`, which only the scrub
+  read and no query has used since 064. The drop of a partitioned index cannot be concurrent. Its Rollback builds the
+  index again on `expires_at` where `scrubbed_at IS NULL`, holding capture writes while it runs.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
