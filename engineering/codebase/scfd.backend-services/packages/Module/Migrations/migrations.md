@@ -58,6 +58,8 @@ pair; a change takes the next free number. Source readers add no schema.
 - SCFD holds one shared pool and no containers (v0.4): `042-drop-containers` drops `scfd.containers` and every `container_id` column and rebuilds the keys and indexes
   that named it (`ix_link_events_container` is now `ix_link_events_at`, `ix_subscriptions_selectors` is gone). Its Apply stops when `scfd.containers` holds more than one row;
   its Rollback re-creates one container for the oldest tenant and refills every column (Residency and ExternalRef as NULL, `embeddings_enabled` false).
+- `043-drop-source-scopes` drops `scfd.source_scopes`, which no code read or wrote. Its Rollback re-creates the table
+  empty, with its keys and route index.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
