@@ -1,4 +1,9 @@
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -36,6 +41,43 @@ public sealed class ModuleRegistrationStoreTests
         (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
         (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.post_sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
             .Should().Be("none");
+    }
+
+    [Fact]
+    public async Task UpdatedAt_ShouldBeSet_WhenARowIsUpdatedThroughEfOrSql()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var source = Value(await Broker(host).RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site,
+            Handle = "afisha.uz",
+            Posture = PostSourcePosture.OwnFetch,
+        }));
+        var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
+        var publisherTime = $"SELECT updated_at FROM scfd.post_publishers WHERE id = '{source.PostPublisherId}'";
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        Value(await Broker(host).UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Afisha" }));
+        (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+            (await db.PostPublishers.SingleAsync(row => row.Id == source.PostPublisherId)).Description = "Listings";
+            await db.SaveChangesAsync();
+        }
+        (await host.ScalarAsync<DateTime>(publisherTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        var store = new PostSourceCatalogStore(host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+        await store.StampAsync("test.afisha", [source.Id]);
+        (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await host.ScalarAsync<object?>($"UPDATE scfd.post_sources SET catalog_key = NULL, updated_at = NULL WHERE id = '{source.Id}'");
+        await store.RecordSetUpAsync("test.afisha", [source.Id], overrideOff: false);
+        (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
     }
 
     [Fact]

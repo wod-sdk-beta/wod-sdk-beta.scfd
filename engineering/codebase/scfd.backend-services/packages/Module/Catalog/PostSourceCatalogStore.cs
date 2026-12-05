@@ -86,8 +86,8 @@ public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstant
             return;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
-            cancellationToken, ("key", key), ("ids", postSourceIds.ToArray()));
+        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
+            cancellationToken, ("key", key), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
     }
 
     /// <summary>Writes an <c>on</c> record, changed by <c>existing</c>, for every stamped key that has none; an existing record never changes.</summary>
@@ -124,8 +124,8 @@ public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstant
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
         if (postSourceIds.Count > 0)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=ANY(@ids) AND catalog_key IS NULL",
-                cancellationToken, ("key", entryKey), ("ids", postSourceIds.ToArray()));
+            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
+                cancellationToken, ("key", entryKey), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
         await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.catalog_sources(key,turned_on,changed_at,changed_by) VALUES(@key,true,@now,@by)
             ON CONFLICT(key) DO UPDATE SET turned_on=true,changed_at=EXCLUDED.changed_at,changed_by=EXCLUDED.changed_by

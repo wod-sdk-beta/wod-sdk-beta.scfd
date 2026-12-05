@@ -1,9 +1,10 @@
+using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.post_sources</c>.</summary>
-internal sealed class PostSourceRow
+internal sealed class PostSourceRow : IModificationAuditable
 {
     public const string TableName = "post_sources";
 
@@ -46,4 +47,11 @@ internal sealed class PostSourceRow
     public required DateTimeOffset StateSince { get; set; }
 
     public required DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Gets or sets when the row was last saved; null for a row nothing saved since it got the column (057).</summary>
+    public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <inheritdoc />
+    /// <remarks>The pinned sdk's member is not nullable: a null reads as never stamped, so an insert is stamped too.</remarks>
+    DateTimeOffset IModificationAuditable.UpdatedAt { get => UpdatedAt ?? default; set => UpdatedAt = value; }
 }

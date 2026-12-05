@@ -106,6 +106,10 @@ pair; a change takes the next free number. Source readers add no schema.
 - A writer of a post source states every value (`056-drop-post-source-defaults`): `scfd.post_sources` has no default on
   `permission`, `robots_policy`, `authority`, `retention_class`, `capability_policy`, `state` or `model_processing`, and
   no `created_by`, which no code wrote. Its Rollback restores the defaults and adds the column empty.
+- A publisher and a post source keep their update time (`057-update-times`): `scfd.post_publishers.updated_at` and
+  `scfd.post_sources.updated_at`, nullable, with no trigger and no actor column. The be sdk's `AuditInterceptor` on
+  `ScfdDbContext` stamps it on every save, an insert included, and every SQL UPDATE of the two tables sets it. Its
+  Rollback drops both columns.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

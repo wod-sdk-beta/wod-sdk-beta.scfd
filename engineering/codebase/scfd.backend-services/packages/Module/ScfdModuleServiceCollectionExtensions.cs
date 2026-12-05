@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
+using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore.Audit;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
@@ -42,7 +43,9 @@ public static class ScfdModuleServiceCollectionExtensions
             new DataSourceConnectionFactory(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey)));
         services.AddDbContext<ScfdDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), ScfdEnumMappings.MapOnContext)
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            // Added to this context alone: the sdk's registration would attach it to every context of the host.
+            .AddInterceptors(new AuditInterceptor(provider.GetRequiredService<TimeProvider>())));
         services.AddDatabaseBespokeMigrationSet(ScfdModuleConstants.MigrationSetName, typeof(ScfdModuleAssembly).Assembly, migrations =>
         {
             migrations.Provider = DatabaseProvider.Postgres;

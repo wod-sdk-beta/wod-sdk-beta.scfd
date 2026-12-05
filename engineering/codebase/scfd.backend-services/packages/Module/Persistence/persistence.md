@@ -12,6 +12,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
+- The context runs the be sdk's `AuditInterceptor`: a row that is `IModificationAuditable` (`PostSourceRow`,
+  `PostPublisherRow`) gets `updated_at` on every save, an insert included. `ExecuteUpdate` and SQL skip it, so each
+  sets `updated_at` itself.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.
 - Two small folders beside it:
