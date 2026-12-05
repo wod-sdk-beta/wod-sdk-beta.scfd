@@ -18,6 +18,7 @@ public sealed class InstagramClientTests
     {
         var source = new PostSourceModel
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "instagram.com",
             Posture = PostSourcePosture.Official,
             Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

@@ -323,7 +323,7 @@ internal sealed class SubscriptionOperationsBroker(
 
     /// <summary>Reads the live links of every post the diff window holds, in the order a post lists them.</summary>
     private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        DateTimeOffset since, IReadOnlyDictionary<Guid, Guid?> publishers, CancellationToken ct)
+        DateTimeOffset since, IReadOnlyDictionary<Guid, Guid> publishers, CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = PostSql.Command(connection, transaction, """

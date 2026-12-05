@@ -23,7 +23,7 @@ internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSe
 /// section refs name.</summary>
 /// <param name="PostPublishers">The post publisher of each source of the container, null for a source with none.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
+internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
@@ -99,11 +99,11 @@ internal static class SelectorStore
     /// referenced pipeline names.</summary>
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
-        var publishers = new Dictionary<Guid, Guid?>();
+        var publishers = new Dictionary<Guid, Guid>();
         await using (var command = PostSql.Command(connection, transaction, "SELECT id,post_publisher_id FROM scfd.post_sources"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                publishers[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+                publishers[reader.GetGuid(0)] = reader.GetGuid(1);
 
         var pipelines = selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)
             .Distinct().ToArray();
@@ -124,7 +124,7 @@ internal static class SelectorStore
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and its links in the post's order, each with
     /// the publisher of its source. The context link a selector prefers is the one that supplied the post's title.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
+    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
         Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.PostSourceId, publishers.GetValueOrDefault(link.PostSourceId), link.Url))],

@@ -145,6 +145,7 @@ public sealed class SubscriptionPreviewTests
         var postSourceA = await host.PostSourceAsync("a.example");
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceA, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var postSourceB = await host.PostSourceAsync("b.example");
+        var sitePublisherId = PostHost.Value(await host.Registry.GetPostSourceAsync(postSourceB)).PostPublisherId;
         await host.SeedAsync(postSourceA, "a-fashion", "A fashion fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await host.SeedAsync(postSourceA, "a-untagged", "An untagged fair", PostKind.Event);
@@ -155,7 +156,7 @@ public sealed class SubscriptionPreviewTests
 
         all.PostSources.Should().Equal(
             new PreviewPostSourceCount { PostSourceId = postSourceA, Name = "Source A", PostPublisherId = publisher.Id, Considered = 2, Matched = 1, Pending = 1 },
-            new PreviewPostSourceCount { PostSourceId = postSourceB, Considered = 1, Matched = 1 });
+            new PreviewPostSourceCount { PostSourceId = postSourceB, PostPublisherId = sitePublisherId, Considered = 1, Matched = 1 });
 
         var publisherOnly = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {

@@ -102,7 +102,7 @@ public abstract class PostSourceOverviewBrokerConformance
             && overview.Handle == second.Handle && overview.Family == PostSourceFamily.Site);
         var first = overviews[1];
         first.Name.Should().Be(context.PostSource.Handle);
-        first.PostPublisherId.Should().BeNull();
+        first.PostPublisherId.Should().Be(context.PostSource.PostPublisherId);
         first.State.Should().Be(PostSourceCollectionState.Idle);
         first.LastPostFollowUpCapture.Should().BeNull();
         first.LastSuccessfulPostFollowUpCapture.Should().BeNull();

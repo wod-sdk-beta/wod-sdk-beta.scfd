@@ -142,6 +142,7 @@ public sealed class InstagramPostSourceConfigurationTests
 
     private static PostSourceModel PostSource(string handle = "www.instagram.com") => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = handle,
         Posture = PostSourcePosture.Official,
         Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

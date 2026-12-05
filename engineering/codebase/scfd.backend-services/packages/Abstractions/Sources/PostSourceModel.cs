@@ -16,8 +16,8 @@ public sealed record PostSourceModel
     /// <summary>Gets the display name the console shows; null shows the handle.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the source's publisher in its container; null when it has none.</summary>
-    public Guid? PostPublisherId { get; init; }
+    /// <summary>Gets the source's publisher.</summary>
+    public required Guid PostPublisherId { get; init; }
 
     /// <summary>Gets the route class the source is read through.</summary>
     public required PostSourcePosture Posture { get; init; }

@@ -67,6 +67,7 @@ public sealed partial class OlxCategoryTreeTests
 
     private static PostSourceModel PostSource() => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
         Posture = PostSourcePosture.OwnFetch,
         Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,

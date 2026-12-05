@@ -19,7 +19,7 @@ internal sealed partial class PostSearchService
             .Select(source => new PostSearchSource(source.Id, source.PostPublisherId, source.Name ?? source.Handle, source.Handle, source.Family,
                 source.State, source.ModelProcessing))
             .ToArray();
-        var visiblePublisherIds = sources.Select(source => source.PostPublisherId).OfType<Guid>().ToHashSet();
+        var visiblePublisherIds = sources.Select(source => source.PostPublisherId).ToHashSet();
 
         if (visiblePublisherIds.Count == 0)
             return Result<PostSearchSources>.Ok(new(sources, []));

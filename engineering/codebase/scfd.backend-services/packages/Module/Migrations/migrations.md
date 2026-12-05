@@ -98,6 +98,11 @@ pair; a change takes the next free number. Source readers add no schema.
   constraints went. `Persistence/ScfdEnumMappings` maps them on the module's data source and on EF, and
   `MigrateScfdOnStartupAsync` reloads the data source's types. SQL casts `::text` to read one as a string, to order by
   its label or to compare it with a text parameter. Its Rollback restores `text` and the checks and drops the types.
+- Every post source has a publisher (`055-post-source-publisher-required`): `scfd.post_sources.post_publisher_id` is
+  NOT NULL. Its Apply files a source without one under its site's publisher, name the handle (cut to 200) and key the
+  handle's slug (`mstar.uz` → `mstar-uz`, `tg:anons` → `tg-anons`): the key's holder, else the name's, else a new one; a
+  handle with no a–z or 0–9 takes `publisher`, `publisher-2` and on. It writes the publisher into the runs' frozen
+  settings too. Its Rollback drops NOT NULL and keeps the publishers.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

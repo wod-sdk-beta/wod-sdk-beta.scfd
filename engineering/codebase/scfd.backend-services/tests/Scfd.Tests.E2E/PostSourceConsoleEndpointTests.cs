@@ -121,10 +121,9 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         picturedPost.GetProperty("venue").GetString().Should().Be("Union Hall");
         picturedPost.GetProperty("city").GetString().Should().Be("Tashkent");
 
-        var cleared = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { clearPostPublisher = true }));
+        var kept = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz" }));
 
-        cleared.TryGetProperty("postPublisherId", out _).Should().BeFalse();
-        cleared.GetProperty("name").GetString().Should().Be("Afisha.uz");
+        kept.GetProperty("postPublisherId").GetString().Should().Be(postPublisherId, "an edit that names no publisher keeps it");
     }
 
     [Fact]

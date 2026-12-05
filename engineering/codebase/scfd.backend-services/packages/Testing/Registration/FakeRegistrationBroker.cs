@@ -173,6 +173,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (sources.Any(source => source.Family == registration.Family && source.Handle == handle))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
 
+            // The gate is reentrant, so the site declaration runs inside the duplicate check that holds it.
+            if (registration.PostPublisherId is { } named && !publishers.Exists(publisher => publisher.Id == named))
+                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(named));
+
+            var postPublisherId = registration.PostPublisherId ?? SitePublisherId(handle);
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
@@ -180,6 +185,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 
                 Family = registration.Family,
                 Handle = handle,
+                PostPublisherId = postPublisherId,
                 Posture = registration.Posture,
                 Permission = registration.Permission,
                 ModelProcessing = registration.ModelProcessing,
@@ -219,9 +225,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update.ClearPostPublisher && update.PostPublisherId is not null)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
-
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict || mode is { } requested && !Enum.IsDefined(requested))
@@ -250,10 +253,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 if (publishers.FirstOrDefault(publisher => publisher.Id == postPublisherId) is not { } publisher)
                     return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(postPublisherId));
                 source = source with { PostPublisherId = postPublisherId };
-            }
-            else if (update.ClearPostPublisher)
-            {
-                source = source with { PostPublisherId = null };
             }
 
             if (update.Name is not null)
@@ -494,18 +493,36 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Derives a publisher's key from its name as the module does, numbered past the ones held; the caller holds
-    /// the gate.</summary>
-    private string FreePublisherKey(string name)
+    /// <summary>Returns the publisher of a source that names none, as the module declares it: its site, named by the handle and
+    /// keyed by the handle's slug.</summary>
+    private Guid SitePublisherId(string handle)
+    {
+        var key = Slug(handle);
+        var declared = DeclarePostPublisherAsync(new PostPublisherDeclaration
+        {
+            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
+            Key = key == "publisher" ? null : key,
+        }).GetAwaiter().GetResult();
+
+        return ((Result<PostPublisherModel>.Success)declared).Value.Id;
+    }
+
+    /// <summary>Slugs a name as the module does; <c>publisher</c> when nothing is left.</summary>
+    private static string Slug(string name)
     {
         var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
 
         if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
             slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
-        if (slug.Length == 0)
-            slug = "publisher";
+        return slug.Length == 0 ? "publisher" : slug;
+    }
 
+    /// <summary>Derives a publisher's key from its name as the module does, numbered past the ones held; the caller holds
+    /// the gate.</summary>
+    private string FreePublisherKey(string name)
+    {
+        var slug = Slug(name);
         var candidate = slug;
 
         for (var ordinal = 2; publishers.Exists(publisher => publisher.Key == candidate); ordinal++)

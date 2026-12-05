@@ -43,6 +43,7 @@ public sealed class ModelProcessingModeTests
 
     private static PostSourceModel Manual() => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.Empty, Family = PostSourceFamily.Site, Handle = "a.example",
         Posture = PostSourcePosture.OwnFetch, Permission = PostSourcePermission.Open,
         ModelProcessing = ModelProcessingMode.Manual, RobotsPolicy = RobotsPolicy.Obey,

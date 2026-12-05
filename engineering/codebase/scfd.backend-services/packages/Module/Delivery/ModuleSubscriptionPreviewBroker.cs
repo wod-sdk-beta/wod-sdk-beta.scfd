@@ -290,7 +290,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new PostSourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+            sources[reader.GetGuid(0)] = new PostSourceRow(reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
 
         return sources;
     }
@@ -347,7 +347,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             var postId = reader.GetGuid(0);
             var postSourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, sources.GetValueOrDefault(postSourceId)?.PostPublisherId, reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, sources.GetValueOrDefault(postSourceId)?.PostPublisherId ?? Guid.Empty, reader.GetString(3)));
         }
 
         return links;
@@ -356,7 +356,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
     private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 
-    private sealed record PostSourceRow(Guid? PostPublisherId, string? Name);
+    private sealed record PostSourceRow(Guid PostPublisherId, string? Name);
 
     private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

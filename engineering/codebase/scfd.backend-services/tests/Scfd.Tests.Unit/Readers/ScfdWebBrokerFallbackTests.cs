@@ -144,6 +144,7 @@ public sealed class ScfdWebBrokerFallbackTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "detail", Lane = "default", HostKey = "named.example", Requirements = new() };
         public PostSourceModel PostSource { get; } = new()
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Page, Handle = "named.example",
             Posture = default, Permission = default,
             AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

@@ -172,8 +172,8 @@ export interface PostPublisherDraft {
 /** Updates an operator-managed source. Omitted fields keep their saved values. */
 export interface PostSourceUpdate {
   readonly name?: string;
-  readonly postPublisherId?: string | null;
-  readonly clearPostPublisher?: boolean;
+  /** Moves the source under another publisher; every source keeps one. */
+  readonly postPublisherId?: string;
   /** Pauses the source without changing individual pipeline choices. */
   readonly paused?: boolean;
   /** The older switch: `true` sets `auto`, `false` sets `off`. */

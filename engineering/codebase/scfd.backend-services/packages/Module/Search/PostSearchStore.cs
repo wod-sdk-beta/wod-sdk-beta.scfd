@@ -32,7 +32,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
         AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))
         AND s.id <> ALL(@excludePostSources)
-        AND (s.post_publisher_id IS NULL OR s.post_publisher_id <> ALL(@excludePublishers))
+        AND s.post_publisher_id <> ALL(@excludePublishers)
         """;
 
     // Every expression over p.base fetches and decompresses the stored JSON again, so this reads it once per row:

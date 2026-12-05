@@ -64,27 +64,17 @@ public sealed class OcharoPostPublisherRuleTests
         var publishers = Value(await registry.ListPostPublishersAsync()).Select(publisher => publisher.Id).ToHashSet();
 
         sources.Should().NotBeEmpty();
-        sources.Where(source => source.PostPublisherId is not { } id || !publishers.Contains(id)).Select(Describe)
+        sources.Where(source => !publishers.Contains(source.PostPublisherId)).Select(Describe)
             .Should().BeEmpty("every source setup creates must be in a publisher; these are not");
     }
 
     [Fact]
-    public async Task Setup_files_an_existing_source_under_its_publisher_and_never_replaces_one_it_has()
+    public async Task Setup_never_replaces_the_publisher_a_source_has()
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = Provisioner(registry);
         var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         Guid postSourceId = setup.PostSources[0].PostSourceId;
-        string publisherName = OcharoPostSourceRegistry.Current.PostPublishers.Single(item => item.Id == "afisha").Name;
-        var publisher = Value(await registry.ListPostPublishersAsync()).Single(publisher => publisher.Name == publisherName);
-
-        Value(await registry.UpdatePostSourceAsync(postSourceId, new() { ClearPostPublisher = true }));
-
-        Value(await registry.GetPostSourceAsync(postSourceId)).PostPublisherId.Should().BeNull();
-
-        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
-
-        Value(await registry.GetPostSourceAsync(postSourceId)).PostPublisherId.Should().Be(publisher.Id, "setup fills a null publisher");
 
         var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Name = "Operator's own publisher" }));
         Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));

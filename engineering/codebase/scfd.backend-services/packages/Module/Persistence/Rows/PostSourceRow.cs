@@ -17,8 +17,8 @@ internal sealed class PostSourceRow
     /// <summary>Gets or sets the display name; null shows the handle.</summary>
     public string? DisplayName { get; set; }
 
-    /// <summary>Gets or sets the publisher in the same container.</summary>
-    public Guid? PostPublisherId { get; set; }
+    /// <summary>Gets or sets the publisher the source belongs to.</summary>
+    public required Guid PostPublisherId { get; set; }
 
     public required PostSourcePosture Posture { get; set; }
 

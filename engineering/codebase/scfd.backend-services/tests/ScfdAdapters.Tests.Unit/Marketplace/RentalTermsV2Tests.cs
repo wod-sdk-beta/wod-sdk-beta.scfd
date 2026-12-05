@@ -441,6 +441,7 @@ public sealed class RentalTermsV2Tests
     {
         var source = new PostSourceModel
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
             Posture = PostSourcePosture.OwnFetch,
             Permission = PostSourcePermission.Open, AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,

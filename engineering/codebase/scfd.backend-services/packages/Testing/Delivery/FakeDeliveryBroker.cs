@@ -411,7 +411,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and links in the post's order, each link with
     /// the publisher of its source; the context link a selector prefers is the one that supplied the post's title.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
+    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
         Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.PostSourceId, publishers.GetValueOrDefault(link.PostSourceId), link.Url))],
@@ -421,7 +421,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Reads the publisher of each source and the section each referenced pipeline names.</summary>
     /// <remarks>The caller holds the post store's lock inside a post write, where nothing can await; the fake registry
     /// answers from memory, so these reads complete at once.</remarks>
-    internal static (IReadOnlyDictionary<Guid, Guid?> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
+    internal static (IReadOnlyDictionary<Guid, Guid> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
         IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
     {
         var publishers = registry.ListPostSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<PostSourceModel>>.Success { Value: var sources }

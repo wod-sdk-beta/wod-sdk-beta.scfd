@@ -25,6 +25,9 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
     private const string OperatorPosture =
         "Only an operator registers a source that ignores robots.txt or carries a capability policy.";
 
+    private const string OperatorPublisher =
+        "Only an operator names a source's publisher; omit postPublisherId and the source takes its site's.";
+
     public async ValueTask<AppResult<PostSourceModel>> HandleAsync(UpdatePostSourceCommand message, CancellationToken ct)
     {
         var (postSourceId, update) = message;
@@ -85,6 +88,8 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
             return AppResult<PostSourceModel>.Fail(AppErrorFactory.Unauthorized());
         if (!caller.IsOperator && (registration.RobotsPolicy != RobotsPolicy.Obey || registration.CapabilityPolicy is not null))
             return AppResult<PostSourceModel>.Fail(AppErrorFactory.Forbidden(OperatorPosture));
+        if (!caller.IsOperator && registration.PostPublisherId is not null)
+            return AppResult<PostSourceModel>.Fail(AppErrorFactory.Forbidden(OperatorPublisher));
 
         return (await broker.RegisterPostSourceAsync(registration, ct)).ToAppResult();
     }

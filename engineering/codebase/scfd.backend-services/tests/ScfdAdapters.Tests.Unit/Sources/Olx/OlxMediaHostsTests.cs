@@ -27,6 +27,7 @@ public sealed class OlxMediaHostsTests
 
     private static PostSourceModel PostSource(string handle) => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = handle,
         Posture = PostSourcePosture.OwnFetch,
         Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,

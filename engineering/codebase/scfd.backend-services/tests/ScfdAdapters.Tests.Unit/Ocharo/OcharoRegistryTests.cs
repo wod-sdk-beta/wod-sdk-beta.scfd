@@ -658,6 +658,7 @@ public sealed class OcharoRegistryTests
 
     private static PostSourceModel PostSource(PostSourceFamily family, string handle) => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = family, Handle = handle,
         Posture = PostSourcePosture.OwnFetch,
         Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,

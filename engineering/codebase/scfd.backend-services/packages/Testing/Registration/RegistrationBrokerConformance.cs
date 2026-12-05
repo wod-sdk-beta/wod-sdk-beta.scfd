@@ -630,10 +630,52 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A source takes a display name and a publisher, keeps them when the update omits them, and loses them when
-    /// cleared.</summary>
+    /// <summary>A source that names no publisher takes its site's, one per handle: the handle is the name and its slug the
+    /// key. A named publisher is kept, and an unknown one refused.</summary>
     [Fact]
-    public async Task UpdatePostSource_ShouldSetKeepAndClearTheNameAndPublisher()
+    public async Task RegisterPostSource_ShouldFileItUnderTheNamedPublisher_ElseItsSite()
+    {
+        var host = $"bare-{Guid.NewGuid():N}.example";
+        var site = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = host, Posture = PostSourcePosture.OwnFetch,
+        }));
+        var feed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Feed, Handle = $"https://{host}/rss.xml", Posture = PostSourcePosture.OwnFetch,
+        }));
+
+        feed.PostPublisherId.Should().Be(site.PostPublisherId, "one site is one publisher");
+        Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
+            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host && publisher.Key == host.Replace('.', '-'));
+
+        var channel = "t" + Guid.NewGuid().ToString("N")[..12];
+        var telegram = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Telegram, Handle = channel, Posture = PostSourcePosture.OwnFetch,
+        }));
+        Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == telegram.PostPublisherId)
+            .Should().Match<PostPublisherModel>(publisher => publisher.Name == "tg:" + channel && publisher.Key == "tg-" + channel);
+
+        var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Named " + Guid.NewGuid().ToString("N") }));
+        var filed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Page, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = named.Id,
+        }));
+        filed.PostPublisherId.Should().Be(named.Id);
+        Value(await Broker.GetPostSourceAsync(filed.Id)).PostPublisherId.Should().Be(named.Id);
+
+        Error(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Render, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = Guid.NewGuid(),
+        })).Type.Should().Be(AppErrorType.NotFound);
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Family == PostSourceFamily.Render && source.Handle == host);
+    }
+
+    /// <summary>A source takes a display name and a publisher and keeps them when the update omits them; a blank name clears
+    /// the name, and the publisher stays.</summary>
+    [Fact]
+    public async Task UpdatePostSource_ShouldSetAndKeepTheNameAndPublisher_AndClearOnlyTheName()
     {
         var source = await PostSourceAsync();
         var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher " + Unique() }));
@@ -646,12 +688,9 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(named);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate())).Should().BeEquivalentTo(named);
 
-        var cleared = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ClearPostPublisher = true }));
-
-        cleared.PostPublisherId.Should().BeNull();
-        cleared.Name.Should().Be("Afisha.uz");
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "" })).Name.Should().BeNull();
-        Value(await Broker.ListPostSourcesAsync()).Single(item => item.Id == source.Id).Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == null);
+        Value(await Broker.ListPostSourcesAsync()).Single(item => item.Id == source.Id)
+            .Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == publisher.Id);
     }
 
     /// <summary>The operator switches model access on and off; an update that omits it keeps the stored switch.</summary>
@@ -708,19 +747,17 @@ public abstract class RegistrationBrokerConformance
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
-    /// <summary>An unknown publisher or source, or a publisher set and cleared at once, is refused.</summary>
+    /// <summary>An unknown publisher or source, or a long name, is refused.</summary>
     [Fact]
     public async Task UpdatePostSource_ShouldFail_WhenThePublisherOrPostSourceCannotTakeIt()
     {
         var source = await PostSourceAsync();
-        var own = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Own" }));
 
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { PostPublisherId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { PostPublisherId = own.Id, ClearPostPublisher = true })).Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = new string('n', RegistrationConstants.MaxNameLength + 1) }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePostSourceAsync(Guid.NewGuid(), new PostSourceUpdate { Name = "Lost" })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == null);
+        Value(await Broker.GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == source.PostPublisherId);
     }
 
     /// <summary>The source master pause persists without changing its registered sections or their schedules.</summary>

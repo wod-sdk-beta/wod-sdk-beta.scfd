@@ -82,7 +82,7 @@ public interface IRegistrationBroker
     /// <param name="update">The values to set; an omitted value keeps what is stored.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The source; <c>NotFound</c> for an unknown source or publisher, <c>Validation</c> for a name over 200
-    /// characters, a publisher of another container, or a publisher with <see cref="PostSourceUpdate.ClearPostPublisher"/>.</returns>
+    /// characters or a publisher of another container.</returns>
     Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Declares a publisher of sources in a container; a key or a name the container already holds, the name in

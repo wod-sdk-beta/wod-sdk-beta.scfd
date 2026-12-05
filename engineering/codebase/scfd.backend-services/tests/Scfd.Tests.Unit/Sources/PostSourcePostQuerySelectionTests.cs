@@ -14,6 +14,7 @@ public sealed class PostSourcePostQuerySelectionTests
 
     private static readonly PostSourceModel PostSource = new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "example.uz",
         Posture = default, Permission = default,
         AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,

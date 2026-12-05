@@ -43,6 +43,7 @@ public abstract class SubscriptionPreviewConformance
     {
         var context = await ContextAsync();
         var otherPostSource = await PostSourceAsync(context, "other");
+        var sitePublisherId = Value(await Registry.GetPostSourceAsync(otherPostSource)).PostPublisherId;
         var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
         Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var fashion = await SaveAsync(context, context.PostSource, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
@@ -59,7 +60,7 @@ public abstract class SubscriptionPreviewConformance
         preview.Truncated.Should().BeFalse();
         preview.PostSources.Should().Equal(
             new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisher.Id, Considered = 4, Matched = 2, Pending = 0 },
-            new PreviewPostSourceCount { PostSourceId = otherPostSource, Considered = 2, Matched = 0, Pending = 1 });
+            new PreviewPostSourceCount { PostSourceId = otherPostSource, PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
             new PreviewClauseCount { Clause = "domain:style-fashion", Adds = 1 },

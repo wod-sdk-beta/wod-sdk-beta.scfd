@@ -98,6 +98,7 @@ public sealed class InstagramRegistrationTests
 
     private static PostSourceModel PostSource() => new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "www.instagram.com",
         Posture = PostSourcePosture.Official,
         Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

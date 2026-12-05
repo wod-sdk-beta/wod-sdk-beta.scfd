@@ -6,11 +6,8 @@ public sealed record PostSourceUpdate
     /// <summary>Gets the display name; a blank one clears it, so the source shows its handle again.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the publisher to move the source into; it must belong to the source's container.</summary>
+    /// <summary>Gets the publisher to move the source under; every source keeps one, so none clears it.</summary>
     public Guid? PostPublisherId { get; init; }
-
-    /// <summary>Gets whether to take the source out of its publisher; only with no <see cref="PostPublisherId"/>.</summary>
-    public bool ClearPostPublisher { get; init; }
 
     /// <summary>Gets whether the operator pauses the source, preserving every pipeline's own state and schedules.
     /// Only active or operator-paused sources may change this switch.</summary>

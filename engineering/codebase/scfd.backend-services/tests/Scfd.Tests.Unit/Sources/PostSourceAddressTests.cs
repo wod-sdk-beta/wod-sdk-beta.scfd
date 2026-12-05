@@ -11,6 +11,7 @@ public sealed class PostSourceAddressTests
 {
     private static readonly PostSourceModel Publisher = new()
     {
+        PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "teplofest",
         Posture = default, Permission = default,
         AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

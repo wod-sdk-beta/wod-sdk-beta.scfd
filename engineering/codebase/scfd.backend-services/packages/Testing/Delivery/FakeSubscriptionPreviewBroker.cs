@@ -79,7 +79,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     }
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
-        IReadOnlyList<PostModel> window, bool truncated, IReadOnlyDictionary<Guid, Guid?> publishers,
+        IReadOnlyList<PostModel> window, bool truncated, IReadOnlyDictionary<Guid, Guid> publishers,
         IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PostSourceModel> sources)
     {
         var relaxations = Relaxations(selector);

@@ -14,8 +14,8 @@ export interface PostSourceModel {
   readonly handle: string;
   /** The display name the console shows; omitted, it shows the handle. */
   readonly name?: string;
-  /** The publisher the source belongs to; omitted when it has none. */
-  readonly postPublisherId?: string;
+  /** The publisher the source belongs to. */
+  readonly postPublisherId: string;
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
   /** False while the source's catalog entry is off on this instance; such a source collects, processes and delivers nothing. */

@@ -197,6 +197,26 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (registration.CheckPolicy is not null && checkPolicyId is null)
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{registration.CheckPolicy}' is not seeded."));
 
+        Guid postPublisherId;
+
+        if (registration.PostPublisherId is { } named)
+        {
+            if (!await db.PostPublishers.AnyAsync(publisher => publisher.Id == named, cancellationToken))
+                return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(named));
+
+            postPublisherId = named;
+        }
+        else
+        {
+            // Declared before the source is tracked: a declaration that races another clears the change tracker.
+            var declared = await DeclarePostPublisherAsync(RegistrationRules.SitePublisher(handle!), cancellationToken);
+
+            if (declared is not Result<PostPublisherModel>.Success { Value: var site })
+                return Result<PostSourceModel>.Fail(((Result<PostPublisherModel>.Failure)declared).Error);
+
+            postPublisherId = site.Id;
+        }
+
         var now = Now();
         var row = new PostSourceRow
         {
@@ -204,6 +224,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             
             Family = registration.Family,
             Handle = handle!,
+            PostPublisherId = postPublisherId,
             Posture = registration.Posture,
             Permission = registration.Permission,
             ModelProcessing = registration.ModelProcessing,
@@ -258,9 +279,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update.ClearPostPublisher && update.PostPublisherId is not null)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
-
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict)
@@ -302,10 +320,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
 
             row.PostPublisherId = postPublisherId;
-        }
-        else if (update.ClearPostPublisher)
-        {
-            row.PostPublisherId = null;
         }
 
         if (update.Name is not null)

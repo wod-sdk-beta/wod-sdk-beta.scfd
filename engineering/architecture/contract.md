@@ -19,9 +19,9 @@
 | `IssueApiKeyAsync(tenantId, ApiKeyIssue)` | `IssuedApiKeyModel`: the secret once, `hv_` + 32; only its SHA-256 is kept | `NotFound` tenant · `Validation` name, operator or unknown scope, past expiry |
 | `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
-| `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults | `Validation` handle, authority, retention class, check policy, capability policy · `Conflict` handle |
+| `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults; filed under `postPublisherId`, else under its site's publisher, declared from the handle | `Validation` handle, authority, retention class, check policy, capability policy · `NotFound` publisher · `Conflict` handle |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
-| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearPostPublisher` ungroups | `NotFound` source, group · `Validation` name over 200, a group with `clearPostPublisher`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
+| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `DeclarePostPublisherAsync(PostPublisherDeclaration)` | `PostPublisherModel` with its unique `key`; a taken `key`, or a name taken in any case, returns that publisher unchanged, the key's holder first; without a `key` it is slugged from the name and numbered when taken | `Validation` blank or long name, a `key` that is no slug of 64 or less, description over 1000 |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
@@ -32,7 +32,8 @@
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update. `posture` is required and gates nothing.
-- A source's `postPublisherId` is optional here, but the registries always declare a publisher per source, a lone one included
+- Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. A registration
+  may name one, over HTTP an operator only; without one the source takes its site's publisher
   (`../development/source-catalog.md` § Every source has a publisher).
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on

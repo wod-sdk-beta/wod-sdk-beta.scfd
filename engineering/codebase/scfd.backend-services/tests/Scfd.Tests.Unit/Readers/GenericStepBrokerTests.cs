@@ -456,6 +456,7 @@ public sealed class GenericStepBrokerTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public PostSourceModel PostSource { get; } = new()
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Posture = default, Permission = default,
             AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

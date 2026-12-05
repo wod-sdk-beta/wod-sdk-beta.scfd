@@ -77,12 +77,12 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   crumb always carries a title, never its glyph alone and never the host name. It is the type glyph and the type label
   (`postSourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
   and the glyph and the source's name when the publisher holds two or more of that type, so they can be told apart. A source
-  with no publisher, or an unknown one, keeps the glyph and its name. The crumb's hover `title` is always the
+  whose publisher the list does not return keeps the glyph and its name. The crumb's hover `title` is always the
   source's name. The phone bar's one title stays the source's name, never the type label.
 - A publisher goes by its `name` everywhere: the trail's publisher crumb, the sidebar tree, the publisher tile and
   section heading on Sources, search, the Publishers dialog and the Settings publisher picker.
-- Every source has a publisher: each registry declares one, even for a lone source. The console's `Other` bucket and the
-  trail's no-publisher case are only a safety net for a source filed under none.
+- Every source has a publisher, a lone source included. The console's `Other` bucket and the trail's unknown-publisher
+  case are only a safety net for a publisher the list does not return.
 
 ## Commands
 

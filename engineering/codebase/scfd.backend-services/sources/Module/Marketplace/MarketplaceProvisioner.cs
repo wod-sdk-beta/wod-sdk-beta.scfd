@@ -197,14 +197,20 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
         ModelProcessingMode? requested = site.ImportOnly ? null : modelProcessing;
 
-        source ??= Value(await registry.RegisterPostSourceAsync(new()
+        if (source is null)
+        {
+            var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
+            var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
+                ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher }, cancellationToken));
+            source = Value(await registry.RegisterPostSourceAsync(new()
             {
-                Family = family, Handle = site.Handle,
+                Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,
                 Posture = site.ImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,
                 Permission = site.ImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open,
                 ModelProcessing = requested ?? ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
+        }
 
         if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
@@ -215,21 +221,12 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         bool setsMode = requested is { } mode && source.ModelProcessing != mode
             && (!opensOnly || source.ModelProcessing == ModelProcessingMode.Off);
 
-        if (source.PostPublisherId is not null && source.Name is not null && !setsMode)
+        if (source.Name is not null && !setsMode)
             return source;
-
-        Guid? postPublisherId = null;
-        if (source.PostPublisherId is null)
-        {
-            var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
-            postPublisherId = (publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher }, cancellationToken))).Id;
-        }
 
         return Value(await registry.UpdatePostSourceAsync(source.Id, new()
         {
             Name = source.Name is null ? site.Name : null,
-            PostPublisherId = postPublisherId,
             ModelProcessing = setsMode ? requested : null,
         }, cancellationToken));
     }

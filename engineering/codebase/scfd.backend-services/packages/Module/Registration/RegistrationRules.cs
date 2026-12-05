@@ -286,6 +286,19 @@ internal static partial class RegistrationRules
         return slug.Length == 0 ? "publisher" : slug;
     }
 
+    /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
+    /// keyed by the handle's slug. A handle with no a–z or 0–9 states no key, so it takes a free <c>publisher</c> one.</summary>
+    public static PostPublisherDeclaration SitePublisher(string handle)
+    {
+        var key = DerivePostPublisherKey(handle);
+
+        return new PostPublisherDeclaration
+        {
+            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
+            Key = key == "publisher" ? null : key,
+        };
+    }
+
     /// <summary>Numbers a derived key another publisher holds, <c>{key}-{ordinal}</c> within
     /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
     public static string NumberPostPublisherKey(string key, int ordinal)

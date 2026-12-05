@@ -32,15 +32,17 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 
 Developer, 2026-11-25: every source has a publisher, a lone source included.
 
-- **Rule.** A source a registry or a profile sets up belongs to a post publisher. A publisher's lone source
-  still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
-- **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`; a source with no
-  publisher has no first step in them and falls under `Other`.
+- **Rule.** Every source belongs to a post publisher (`scfd.post_sources.post_publisher_id` is NOT NULL). A publisher's
+  lone source still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
+- **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
   (`ocharo-event-sources.json`: `name` required); a marketplace profile's search names its
   `MarketplaceSite`, and the site's `PostPublisher` is the publisher of the source it sets up. A new registry channel or
-  site declares its publisher in the same record; setup declares the publisher and files the source under it on create,
-  and on an existing source that has none. A source with a publisher keeps it, as it keeps its name.
+  site declares its publisher in the same record; setup declares the publisher and registers the source under it. An
+  existing source keeps its publisher, as it keeps its name.
+- **A registration that names none.** The source takes its site's publisher: name the handle (cut to 200), key the
+  handle's slug (`mstar.uz` → `mstar-uz`, `tg:anons` → `tg-anons`). The key's holder is reused, else the name's, else
+  one is declared; a handle with no a–z or 0–9 takes `publisher`, `publisher-2` and on.
 - **`key`.** A publisher's identity: a slug unique among publishers, at most 64 characters, with no product prefix. Setup
   declares the Ocharo publisher id or the marketplace site key; a request without a key derives it from the name, numbered
   when taken. Setup and selectors match publishers by key, never by name.
@@ -49,10 +51,13 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   registry publisher's name keeps its own key and the Ocharo selector does not bind it.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
-  source with no publisher.
-- **`Other`.** The console's `Other` bucket is only a safety net for sources added at runtime, such as a user's feed or a
-  site registered by hand through `POST api/post-sources`. To file one: `POST api/post-publishers` declares the publisher, then
-  `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator, `ManagePostSources`).
+  source filed under no known publisher.
+- **By hand.** A source added at runtime, such as a user's feed or a site registered through `POST api/post-sources`,
+  stays under the publisher it registered with until moved: `POST api/post-publishers` declares the publisher, then
+  `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator,
+  `ManagePostSources`). Setup never moves it, so a source of a registry site registered by hand under another publisher
+  stays outside the Ocharo selector until moved.
+- **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
 
 ## States
 

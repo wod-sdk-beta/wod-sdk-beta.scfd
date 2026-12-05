@@ -44,33 +44,24 @@ public sealed class MarketplacePostPublisherRuleTests
             var sources = Value(await registry.ListPostSourcesAsync());
             var publishers = Value(await registry.ListPostPublishersAsync()).ToDictionary(publisher => publisher.Id);
 
-            sources.Where(source => source.PostPublisherId is not { } id || !publishers.ContainsKey(id)).Select(Describe)
+            sources.Where(source => !publishers.ContainsKey(source.PostPublisherId)).Select(Describe)
                 .Should().BeEmpty($"every source the {profile.Key} profile sets up must be in a publisher; these are not");
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())
             {
                 var source = sources.Single(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle);
-                publishers[source.PostPublisherId!.Value].Name.Should().Be(site.PostPublisher, site.Key);
-                publishers[source.PostPublisherId!.Value].Key.Should().Be(site.Key);
+                publishers[source.PostPublisherId].Name.Should().Be(site.PostPublisher, site.Key);
+                publishers[source.PostPublisherId].Key.Should().Be(site.Key);
             }
         }
     }
 
     [Fact]
-    public async Task Setup_files_an_existing_source_under_its_publisher_and_never_replaces_one_it_has()
+    public async Task Setup_never_replaces_the_publisher_a_source_has()
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = Provisioner(registry);
-        var setup = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-        var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
-        var brand = Value(await registry.ListPostPublishersAsync()).Single(publisher => publisher.Name == MarketplaceSite.Olx.PostPublisher);
-
-        Value(await registry.UpdatePostSourceAsync(olx.Id, new() { ClearPostPublisher = true }));
-
-        Value(await registry.GetPostSourceAsync(olx.Id)).PostPublisherId.Should().BeNull();
-
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-
-        Value(await registry.GetPostSourceAsync(olx.Id)).PostPublisherId.Should().Be(brand.Id, "setup fills a null publisher");
+        var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
 
         var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Name = "Operator's own publisher" }));
         Value(await registry.UpdatePostSourceAsync(olx.Id, new() { PostPublisherId = operatorPublisher.Id }));

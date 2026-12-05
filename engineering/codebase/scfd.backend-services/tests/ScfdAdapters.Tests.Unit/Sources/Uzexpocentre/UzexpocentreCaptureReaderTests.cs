@@ -217,6 +217,7 @@ public sealed class UzexpocentreCaptureReaderTests
         // Every row's URL is the calendar, so a refresh, link or check plan would re-read the whole calendar once per row.
         AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new PostSourceModel
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.uzexpocentre.uz",
             Posture = PostSourcePosture.OwnFetch,
             Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,

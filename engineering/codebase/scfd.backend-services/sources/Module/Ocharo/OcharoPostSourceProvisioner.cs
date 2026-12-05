@@ -108,11 +108,19 @@ public sealed class OcharoPostSourceProvisioner(IRegistrationBroker registry, ID
                         : "A Telegram registry channel needs the public preview URL of one channel, https://t.me/s/{username}.");
 
                 PostSourceModel? source = sources.SingleOrDefault(item => item.Family == profile.Family && item.Handle == handle);
+                PostPublisherModel? stored = null;
+                if (source is null || source.Name is null)
+                {
+                    publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
+                    stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
+                    if (stored is null)
+                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name }, cancellationToken)));
+                }
                 if (source is null)
                 {
                     source = Value(await registry.RegisterPostSourceAsync(new()
                     {
-                        Family = profile.Family, Handle = handle,
+                        Family = profile.Family, Handle = handle, PostPublisherId = stored!.Id,
                         Posture = instagram ? PostSourcePosture.Official : PostSourcePosture.OwnFetch,
                         ModelProcessing = modelProcessing ?? ModelProcessingMode.Off,
                         RobotsPolicy = RobotsPolicy.Obey, Authority = profile.Authority,
@@ -132,18 +140,12 @@ public sealed class OcharoPostSourceProvisioner(IRegistrationBroker registry, ID
                     source = Value(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessing = mode }, cancellationToken));
                     sources[modeIndex] = source;
                 }
-                if (source.PostPublisherId is null || source.Name is null)
+                if (source.Name is null)
                 {
-                    publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
-                    PostPublisherModel? stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
-                    if (stored is null)
-                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name }, cancellationToken)));
-
                     int index = sources.IndexOf(source);
                     source = Value(await registry.UpdatePostSourceAsync(source.Id, new()
                     {
-                        Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
-                        PostPublisherId = source.PostPublisherId is null ? stored.Id : null,
+                        Name = channel.DisplayName ?? DisplayName(source),
                     }, cancellationToken));
                     sources[index] = source;
                 }

@@ -283,6 +283,7 @@ public sealed class InstagramStepTests
         public string PostSourceHandle { get; init; } = "teplofest";
         public PostSourceModel PostSource => new()
         {
+            PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = PostSourceHandle,
             Posture = PostSourcePosture.Official,
             Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,

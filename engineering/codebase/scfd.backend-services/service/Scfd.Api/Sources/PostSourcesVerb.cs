@@ -199,7 +199,7 @@ public static class PostSourcesVerb
     {
         var publishers = Value(await registry.ListPostPublishersAsync(ct)).ToDictionary(publisher => publisher.Id, publisher => publisher.Name);
         var entries = Value(await registry.ListPostSourcesAsync(ct))
-            .Select(source => new Entry(source, Label(source), source.PostPublisherId is { } id && publishers.TryGetValue(id, out var name) ? name : null));
+            .Select(source => new Entry(source, Label(source), publishers.GetValueOrDefault(source.PostPublisherId)));
 
         return entries.OrderBy(entry => entry.Label, StringComparer.Ordinal).ThenBy(entry => entry.PostSource.Id).ToList();
     }

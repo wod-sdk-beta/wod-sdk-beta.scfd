@@ -34,7 +34,7 @@ describe('SCFD console client', () => {
     expect((await api.listPostRevisions('p')).ok).toBe(true);
     expect((await api.getPost('p')).ok).toBe(true);
     await api.createPostPublisher({ name: 'Afisha' });
-    await api.updatePostSource('s', { postPublisherId: null, clearPostPublisher: true });
+    await api.updatePostSource('s', { postPublisherId: 'g' });
     await api.setPostSourceReading('s', { minDelayMs: 5000 });
     const calls = fetch.mock.calls.map(([url, init]) => {
       const address = new URL(String(url), 'https://console.example/sources/one/posts');
@@ -50,10 +50,7 @@ describe('SCFD console client', () => {
       'PUT /api/post-sources/s',
       'PUT /api/post-sources/s/reading',
     ]);
-    expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({
-      postPublisherId: null,
-      clearPostPublisher: true,
-    });
+    expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({ postPublisherId: 'g' });
   });
 
   describe('shape guards on the fields the console reads', () => {

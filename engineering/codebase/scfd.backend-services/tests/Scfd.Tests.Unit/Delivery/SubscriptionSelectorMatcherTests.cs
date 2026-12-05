@@ -259,7 +259,7 @@ public sealed class SubscriptionSelectorMatcherTests
                 Exclude = [],
             },
         };
-        var links = new[] { new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://a.test/1"), new SelectorLink(OtherLinkId, OtherPostSourceId, null, "https://b.test/1") };
+        var links = new[] { new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://a.test/1"), new SelectorLink(OtherLinkId, OtherPostSourceId, Guid.Empty, "https://b.test/1") };
         var post = Post() with { Links = links };
 
         Judge(selector, post with { PrimaryLinkId = OtherLinkId }).Context["kind"].Should().Be("second");

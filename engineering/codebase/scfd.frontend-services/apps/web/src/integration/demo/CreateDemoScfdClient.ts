@@ -272,6 +272,7 @@ const DemoPublishers: readonly { readonly name: string; readonly description: st
   { name: 'Teplo', description: 'A store with several branches.' },
   { name: 'CAEx', description: 'Exhibition venue calendar.' },
   { name: 'OLX', description: 'Classified listings.' },
+  { name: 'Kultura', description: 'Culture listings.' },
 ];
 
 /**
@@ -314,7 +315,21 @@ export function createDemoScfdClient(): ScfdClient {
     key: demoKeyOf(publisher.name),
     ...publisher,
   }));
-  const postPublisherId = (name: string) => publishers.find((publisher) => publisher.name === name)?.id;
+  /** The id of the publisher of this name, declared on first use, as the service files a set-up source under its site's. */
+  const postPublisherId = (name: string) => {
+    const known = publishers.find((publisher) => publisher.name === name);
+    if (known) return known.id;
+    const row: PostPublisherModel = {
+      id: id(),
+      key: freeDemoKey(
+        demoKeyOf(name),
+        publishers.map((publisher) => publisher.key),
+      ),
+      name,
+    };
+    publishers.push(row);
+    return row.id;
+  };
 
   /** The demo sources, one per entry of `sources`, in the same order: what each is and how it is read. */
   const demoPostSources: DemoPostSource[] = [...DemoPostSources];
@@ -324,7 +339,7 @@ export function createDemoScfdClient(): ScfdClient {
     id: fixed(postSourceSequence++),
     handle: demo.handle,
     name: demo.name,
-    ...(postPublisherId(demo.publisher) ? { postPublisherId: postPublisherId(demo.publisher)! } : {}),
+    postPublisherId: postPublisherId(demo.publisher),
     ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
     turnedOn,
     family: demo.family,
@@ -1065,7 +1080,7 @@ export function createDemoScfdClient(): ScfdClient {
       name: source.name ?? source.handle,
       family: source.family,
       handle: source.handle,
-      ...(source.postPublisherId ? { postPublisherId: source.postPublisherId } : {}),
+      postPublisherId: source.postPublisherId,
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       state,
       postSourceState: source.state,
@@ -1672,8 +1687,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (index < 0) return missing();
       const current = { ...sources[index]! } as { -readonly [K in keyof PostSourceModel]: PostSourceModel[K] };
       if (typeof body.name === 'string' && body.name.trim()) current.name = body.name.trim();
-      if (body.clearPostPublisher) delete current.postPublisherId;
-      else if (typeof body.postPublisherId === 'string') current.postPublisherId = body.postPublisherId;
+      if (typeof body.postPublisherId === 'string') current.postPublisherId = body.postPublisherId;
       if (typeof body.paused === 'boolean') {
         current.state = body.paused ? 'paused' : 'active';
         current.stateSinceUtc = now();

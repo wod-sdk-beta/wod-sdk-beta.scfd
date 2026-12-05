@@ -12,6 +12,10 @@ public sealed record PostSourceRegistration
     /// for Telegram, an account username for Instagram; normalized on save and unique per container and family.</summary>
     public required string Handle { get; init; }
 
+    /// <summary>Gets the publisher the source belongs to; only an operator names one. Omitted, the source's site becomes its
+    /// publisher: declared with the handle as its name and the handle's slug as its key.</summary>
+    public Guid? PostPublisherId { get; init; }
+
     /// <summary>Gets the route class the source is read through; required.</summary>
     public required PostSourcePosture Posture { get; init; }
 

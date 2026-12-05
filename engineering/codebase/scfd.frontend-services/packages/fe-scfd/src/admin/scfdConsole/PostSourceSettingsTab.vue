@@ -58,8 +58,6 @@ const EveryHours = [1, 3, 6, 12, 24];
 const PaceSeconds = [2, 5, 10, 30];
 /** The page limits a section can stop after. @internal */
 const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
-/** The publisher choice that files a source under none. @internal */
-const NoPublisher = 'none';
 
 /**
  * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
@@ -198,21 +196,13 @@ watch(
     name.value = value;
   },
 );
-const publisherChoices = computed(() => [
-  { value: NoPublisher, label: 'No publisher' },
-  ...publishers.value.map((publisher) => ({ value: publisher.id, label: publisher.name })),
-]);
-const publisherValue = computed(() =>
-  props.source.postPublisherId && publishers.value.some((publisher) => publisher.id === props.source.postPublisherId)
-    ? props.source.postPublisherId
-    : NoPublisher,
+const publisherChoices = computed(() =>
+  publishers.value.map((publisher) => ({ value: publisher.id, label: publisher.name })),
 );
+const publisherValue = computed(() => props.source.postPublisherId ?? '');
 
 function fileUnder(value: string) {
-  void session.updatePostSource(
-    props.source.postSourceId,
-    value === NoPublisher ? { postPublisherId: null, clearPostPublisher: true } : { postPublisherId: value },
-  );
+  void session.updatePostSource(props.source.postSourceId, { postPublisherId: value });
 }
 async function createAndFile() {
   const publisher = await session.createPublisher(newPublisher.value);
