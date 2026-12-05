@@ -79,10 +79,8 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   the glyph and the source's name when the group holds two or more of that type, so they can be told apart. A source
   with no group, or one whose group is unknown, keeps the glyph and its name. The crumb's hover `title` is always the
   source's name. The phone bar's one title stays the source's name, never the type label.
-- Compact places print `groupLabel(group)`, the group's short name or else its name: the trail's group crumb, the
-  sidebar tree, the group tile and section heading on Sources. Where it shortens, the full name is the `title` or
-  tooltip. Search matches both names. Places that identify the group authoritatively keep the full name: the accessible
-  names of a group's tile and list, the Groups dialog, the Settings group picker and the group link's tooltip.
+- A group goes by its `name` everywhere: the trail's group crumb, the sidebar tree, the group tile and section heading
+  on Sources, search, the Groups dialog and the Settings group picker.
 - Every source has a group: each registry declares one, even for a lone source. The console's `Other` bucket and the
   trail's no-group case are only a safety net for a source filed under none.
 

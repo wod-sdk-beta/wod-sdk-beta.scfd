@@ -13,9 +13,4 @@ public sealed record SourceGroupModel
 
     /// <summary>Gets what the group is.</summary>
     public string? Description { get; init; }
-
-    /// <summary>Gets the group's short display name for the console, at most
-    /// <see cref="SourceConstants.MaxGroupShortNameLength"/> characters; null shows <see cref="Name"/>. It is a label
-    /// only: setup and selectors identify the group by <see cref="Name"/>.</summary>
-    public string? ShortName { get; init; }
 }

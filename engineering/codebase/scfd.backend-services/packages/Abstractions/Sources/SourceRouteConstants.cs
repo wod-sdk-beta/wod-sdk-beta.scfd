@@ -9,10 +9,6 @@ public static class SourceRouteConstants
     /// <summary>Holds the source groups resource, listed with <c>containerId</c>.</summary>
     public const string Groups = "api/sources/groups";
 
-    /// <summary>Holds one source group, changed with <c>PUT api/groups/{groupId}</c>; the groups are declared and listed at
-    /// <see cref="Groups"/>.</summary>
-    public const string Group = "api/groups";
-
     /// <summary>Holds the instance's source catalog: every registered entry and whether it is turned on; an entry's key follows
     /// the route (<c>api/sources/catalog/{key}</c>).</summary>
     public const string Catalog = "api/sources/catalog";

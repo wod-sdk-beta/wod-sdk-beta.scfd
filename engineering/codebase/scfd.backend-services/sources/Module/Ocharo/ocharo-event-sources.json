@@ -296,7 +296,6 @@
     {
       "id": "afisha",
       "name": "Afisha Uzbekistan",
-      "shortName": "Afisha Uzb",
       "rank": 4,
       "tier": "P1",
       "sourceType": "Media",
@@ -364,7 +363,6 @@
     {
       "id": "anons",
       "name": "ANONS Uzbekistan",
-      "shortName": "ANONS Uzb",
       "rank": 5,
       "tier": "P1",
       "sourceType": "Directory",
@@ -404,7 +402,6 @@
     {
       "id": "caex",
       "name": "CAEx Uzbekistan",
-      "shortName": "CAEx Uzb",
       "rank": 6,
       "tier": "P1",
       "sourceType": "Venue and organizer",

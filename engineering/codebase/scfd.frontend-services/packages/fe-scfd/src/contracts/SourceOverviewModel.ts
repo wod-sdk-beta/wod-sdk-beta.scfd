@@ -150,8 +150,6 @@ export interface SourceOverviewModel {
 export interface SourceGroupModel {
   readonly id: string;
   readonly name: string;
-  /** A short form of the name for tight places such as the trail; omitted or null when the group has none. */
-  readonly shortName?: string | null;
   readonly description?: string;
 }
 

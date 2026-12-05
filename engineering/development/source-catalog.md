@@ -37,13 +37,12 @@ Developer, 2026-11-25: every source has a group, a lone source included.
 - **Why.** The console's trail, the source header and the Sources list are built on `group > source`; a source with no
   group has no first step in them and falls under `Other`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel in a publisher group
-  (`ocharo-event-sources.json`: `name` required, `shortName` optional); a marketplace profile's search names its
+  (`ocharo-event-sources.json`: `name` required); a marketplace profile's search names its
   `MarketplaceSite`, and the site's `Group` is the group of the source it sets up. A new registry channel or site
   declares its group in the same record; setup declares the group and puts the source in it on create, and on an existing
   source whose group is null. A source with a group keeps it, as it keeps its name.
-- **`name` and `shortName`.** The group `name` is the identity key: setup and selectors match groups by it, in any case,
-  and it never changes once declared. `shortName` is the display name only (1-40 characters, null shows `name`); a
-  declaration fills it only while it is null, and `PUT api/groups/{id}` changes it.
+- **`name`.** The group `name` is its identity key and the only name it shows: setup and selectors match groups by it,
+  in any case, and it never changes once declared.
 - **Enforced** by `OcharoSourceGroupRuleTests` and `MarketplaceSourceGroupRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source with no group.

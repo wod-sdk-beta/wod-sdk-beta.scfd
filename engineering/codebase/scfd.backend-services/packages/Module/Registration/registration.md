@@ -14,7 +14,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run; a source update takes it only when the update carries a pause value or a
-  model-processing mode (`ModuleRegistrationBroker.UpdateSourceAsync`), so a pause cannot race a new run; `UPDATE scfd.source_groups SET short_name …`; the group lookup by
+  model-processing mode (`ModuleRegistrationBroker.UpdateSourceAsync`), so a pause cannot race a new run; the group lookup by
   `lower(name)` the unique index uses.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `SourceSectionRegistration` registers an

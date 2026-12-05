@@ -163,7 +163,7 @@ const searched = computed(() =>
   eligible.value.filter((source) => {
     if (!query.value) return true;
     const group = groups.value.find((item) => item.id === source.groupId);
-    const texts = [source.name, source.handle, group?.name ?? '', group?.shortName ?? ''];
+    const texts = [source.name, source.handle, group?.name ?? ''];
     return texts.some((text) => text.toLowerCase().includes(query.value));
   }),
 );

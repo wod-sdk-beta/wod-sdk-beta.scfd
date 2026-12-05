@@ -24,7 +24,6 @@ export {
 } from './scfdConsole/SourceWords';
 export { OtherGroupKey, groupElementId, type GalleryGroup } from './scfdConsole/SourceGroups';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
-export { groupLabel } from './scfdConsole/GroupLabel';
 export { sourceTypeLabel } from './scfdConsole/SourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
 export { default as SourceImagePolicyPanel } from './scfdConsole/SourceImagePolicyPanel.vue';

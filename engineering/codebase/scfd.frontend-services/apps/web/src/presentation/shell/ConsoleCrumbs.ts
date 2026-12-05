@@ -1,24 +1,20 @@
 import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
-import { groupLabel, readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
+import { readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
 import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 
 /**
  * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label
- * shortens: the group's full name, the source's name where the label is its type, or the stage's full name where
- * the label is its initials.
+ * shortens: the source's name where the label is its type, or the stage's full name where the label is its
+ * initials.
  */
 export interface TrailItem extends BreadcrumbItem {
   readonly glyph?: ReadMethod | 'group';
   readonly title?: string;
 }
 
-/**
- * The group's crumb: the group glyph and its short label, the full name as its hover title when the label is shorter.
- * A source with no group has no such crumb.
- */
-export function groupCrumbOf(group: Pick<SourceGroupModel, 'name' | 'shortName'>, href: string): TrailItem {
-  const label = groupLabel(group);
-  return { label, href, glyph: 'group', ...(label === group.name ? {} : { title: group.name }) };
+/** The group's crumb: the group glyph and its name. A source with no group has no such crumb. */
+export function groupCrumbOf(group: Pick<SourceGroupModel, 'name'>, href: string): TrailItem {
+  return { label: group.name, href, glyph: 'group' };
 }
 
 /**

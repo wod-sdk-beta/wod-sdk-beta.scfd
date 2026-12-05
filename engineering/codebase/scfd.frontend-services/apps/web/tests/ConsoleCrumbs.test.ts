@@ -8,7 +8,7 @@ import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
 import { groupCrumbOf, showsNameBesideGlyph, sourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
 
 type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'groupId'>;
-type Group = Pick<SourceGroupModel, 'id' | 'name' | 'shortName'>;
+type Group = Pick<SourceGroupModel, 'id' | 'name'>;
 
 /** The console's sources and groups the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
@@ -45,9 +45,9 @@ const source = (sourceId: string, name: string, family: Overview['family'], grou
 /** Afisha holds one website and one Telegram channel; Teplo two Instagram accounts; Domtut a site and a feed. */
 function seedWorld() {
   world.groups = [
-    { id: 'afisha', name: 'Afisha Media Group', shortName: 'Afisha' },
-    { id: 'teplo', name: 'Teplo Home Bakery', shortName: null },
-    { id: 'domtut', name: 'Domtut Real Estate', shortName: '  ' },
+    { id: 'afisha', name: 'Afisha Media Group' },
+    { id: 'teplo', name: 'Teplo Home Bakery' },
+    { id: 'domtut', name: 'Domtut Real Estate' },
   ];
   world.overviews = [
     source('afisha-site', 'Afisha.uz', 'site', 'afisha'),
@@ -174,16 +174,10 @@ describe('trail crumb rules', () => {
     expect(sourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });
   });
 
-  it('labels a group by its short name, with the full name as its title, else by its name', () => {
-    expect(groupCrumbOf({ name: 'Afisha Media Group', shortName: 'Afisha' }, '/sources#group-afisha')).toEqual({
-      label: 'Afisha',
-      title: 'Afisha Media Group',
-      href: '/sources#group-afisha',
-      glyph: 'group',
-    });
-    expect(groupCrumbOf({ name: 'Teplo Home Bakery', shortName: null }, '/x')).toEqual({
+  it('labels a group by its name, with no title', () => {
+    expect(groupCrumbOf({ name: 'Teplo Home Bakery' }, '/sources#group-teplo')).toEqual({
       label: 'Teplo Home Bakery',
-      href: '/x',
+      href: '/sources#group-teplo',
       glyph: 'group',
     });
   });
@@ -228,14 +222,14 @@ describe('console trail on a tablet or desktop', () => {
     const wrapper = await frameAt('/sources/afisha-site/posts');
     expect(crumbsOf(wrapper)).toEqual([
       { text: 'Sources', glyph: false },
-      { text: 'Afisha', glyph: true, title: 'Afisha Media Group' },
+      { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
       { text: 'Posts', glyph: false },
     ]);
     expect(pathOf(wrapper, 1)).toBe(glyphPath('group'));
     expect(pathOf(wrapper, 2)).toBe(glyphPath('site'));
     expect(wrapper.get('a[href="/sources/afisha-site"]').text()).toBe('Website');
-    expect(wrapper.get('a[href="/sources#group-afisha"]').text()).toBe('Afisha');
+    expect(wrapper.get('a[href="/sources#group-afisha"]').text()).toBe('Afisha Media Group');
     expect(wrapper.find('nav.phone\\:hidden .sr-only').exists()).toBe(false);
     const telegram = await frameAt('/sources/afisha-tg/posts');
     expect(crumbsOf(telegram)[2]).toEqual({ text: 'Telegram', glyph: true, title: 'Afisha on Telegram' });
@@ -298,7 +292,7 @@ describe('console trail on a tablet or desktop', () => {
     const wrapper = await frameAt('/sources/afisha-site');
     expect(crumbsOf(wrapper)).toEqual([
       { text: 'Sources', glyph: false },
-      { text: 'Afisha', glyph: true, title: 'Afisha Media Group' },
+      { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
     ]);
     expect(wrapper.get('nav.phone\\:hidden [aria-current="page"]').text()).toBe('Website');
@@ -309,8 +303,8 @@ describe('console trail on a phone', () => {
   it('shows the group and the source with their glyphs on a source page, never the root or a tab', async () => {
     seedWorld();
     for (const [path, trail] of [
-      ['/sources/afisha-site/posts', ['Afisha', 'Website']],
-      ['/sources/afisha-site', ['Afisha', 'Website']],
+      ['/sources/afisha-site/posts', ['Afisha Media Group', 'Website']],
+      ['/sources/afisha-site', ['Afisha Media Group', 'Website']],
       ['/sources/teplo-cafe/posts', ['Teplo Home Bakery', 'teplo.cafe']],
       ['/sources/haven-wiki/posts', ['Haven Wiki']],
     ] as const) {

@@ -9,10 +9,6 @@ public sealed record OcharoSourceGroup
     /// <summary>The reviewed publisher name. It identifies the group: setup and selectors match groups by it.</summary>
     public required string Name { get; init; }
 
-    /// <summary>The short name the console shows for the group, at most 40 characters; null shows <see cref="Name"/>.
-    /// Setup declares it with the group and fills it only while the stored one is null.</summary>
-    public string? ShortName { get; init; }
-
     /// <summary>The shortlist order for Ocharo, independent of automation readiness.</summary>
     public required int Rank { get; init; }
 

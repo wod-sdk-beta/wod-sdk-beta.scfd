@@ -70,7 +70,6 @@ internal static class RegistrationMapper
         
         Name = row.Name,
         Description = row.Description,
-        ShortName = row.ShortName,
     };
 
     public static PipelineModel ToModel(this PipelineRow row, IEnumerable<ScheduleRow> schedules) => new()

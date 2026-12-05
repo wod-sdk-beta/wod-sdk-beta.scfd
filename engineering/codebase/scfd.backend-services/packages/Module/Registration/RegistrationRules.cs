@@ -271,20 +271,6 @@ internal static partial class RegistrationRules
             : (null, RegistrationErrors.Invalid($"The description must be at most {SourceConstants.MaxGroupDescriptionLength} characters."));
     }
 
-    /// <summary>Normalizes a source group's short name: trimmed, null when blank, within
-    /// <see cref="SourceConstants.MaxGroupShortNameLength"/>.</summary>
-    public static (string? ShortName, AppError? Error) NormalizeGroupShortName(string? shortName)
-    {
-        var trimmed = shortName?.Trim();
-
-        if (string.IsNullOrEmpty(trimmed))
-            return (null, null);
-
-        return trimmed.Length <= SourceConstants.MaxGroupShortNameLength
-            ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The short name must be at most {SourceConstants.MaxGroupShortNameLength} characters."));
-    }
-
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
     /// sorted by name, query-encoded.</summary>
     public static (string? ScopeKey, AppError? Error) CanonicalScopeKey(PipelineScope? scope)

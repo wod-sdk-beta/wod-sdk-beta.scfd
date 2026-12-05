@@ -16,7 +16,6 @@ import {
   RunTrigger,
 } from '../../contracts';
 
-import { groupLabel } from './GroupLabel';
 
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -139,7 +138,7 @@ onUnmounted(() => {
 });
 
 const group = computed(() => session.groupOf(props.source.groupId));
-const groupText = computed(() => (group.value ? groupLabel(group.value) : ''));
+const groupText = computed(() => group.value?.name ?? '');
 /** A group carries no picture of its own: its brand is the stored favicon of a website among its sources. */
 const brandFavicon = computed(() => {
   const groupId = props.source.groupId;

@@ -47,13 +47,8 @@ const emit = defineEmits<{ toggle: [] }>();
           class="text-muted-foreground transition-transform duration-150 motion-reduce:transition-none"
           :class="props.isExpanded ? '' : '-rotate-90'"
         />
-        <h3
-          :id="`${props.group.elementId}-title`"
-          tabindex="-1"
-          class="truncate text-lg font-semibold"
-          :title="props.group.name === props.group.label ? undefined : props.group.name"
-        >
-          {{ props.group.label }}
+        <h3 :id="`${props.group.elementId}-title`" tabindex="-1" class="truncate text-lg font-semibold">
+          {{ props.group.name }}
         </h3>
         <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
           {{ plural(props.sources.length, 'source') }}

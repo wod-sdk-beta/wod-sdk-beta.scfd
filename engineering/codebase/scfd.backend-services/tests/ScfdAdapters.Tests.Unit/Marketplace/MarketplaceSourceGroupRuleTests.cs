@@ -34,7 +34,7 @@ public sealed class MarketplaceSourceGroupRuleTests
     }
 
     [Fact]
-    public async Task Setup_puts_every_site_source_in_a_group_named_after_its_brand_and_declares_no_short_name()
+    public async Task Setup_puts_every_site_source_in_a_group_named_after_its_brand()
     {
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All)
         {
@@ -51,7 +51,6 @@ public sealed class MarketplaceSourceGroupRuleTests
                 var source = sources.Single(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle);
                 groups[source.GroupId!.Value].Name.Should().Be(site.Group, site.Key);
             }
-            groups.Values.Should().OnlyContain(group => group.ShortName == null, "a lone source's group displays its name");
         }
     }
 

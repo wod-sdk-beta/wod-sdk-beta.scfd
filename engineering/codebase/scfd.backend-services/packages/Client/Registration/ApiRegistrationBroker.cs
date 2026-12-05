@@ -66,10 +66,6 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<SourceGroupModel>(HttpMethod.Post, SourceRouteConstants.Groups, declaration, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default) =>
-        SendAsync<SourceGroupModel>(HttpMethod.Put, $"{SourceRouteConstants.Group}/{groupId}", update, cancellationToken);
-
-    /// <inheritdoc />
     public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<SourceGroupModel>>(HttpMethod.Get, SourceRouteConstants.Groups, null, cancellationToken);
 

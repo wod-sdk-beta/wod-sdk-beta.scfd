@@ -196,7 +196,6 @@ public sealed class OcharoSourcesTests
         var groups = Value(await registry.ListSourceGroupsAsync());
 
         groups.Should().ContainSingle().Which.Name.Should().Be(OcharoSourceRegistry.Current.Groups.Single(group => group.Id == "afisha").Name);
-        groups[0].ShortName.Should().Be("Afisha Uzb");
         source.GroupId.Should().Be(groups[0].Id);
         source.Name.Should().Be("Afisha");
 
@@ -208,7 +207,7 @@ public sealed class OcharoSourcesTests
     }
 
     [Fact]
-    public async Task Setup_carries_the_short_names_of_groups_and_the_names_of_sources_and_leaves_every_group_name_as_reviewed()
+    public async Task Setup_names_the_sources_and_leaves_every_group_name_as_reviewed()
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
@@ -217,51 +216,13 @@ public sealed class OcharoSourcesTests
 
         OcharoSetup setup = Value(await provisioner.EnsureAsync(groupIds: ids));
 
-        Value(await registry.ListSourceGroupsAsync()).Select(group => (group.Name, group.ShortName)).Should().Equal(
-            ("Afisha Uzbekistan", "Afisha Uzb"), ("ANONS Uzbekistan", "ANONS Uzb"), ("CAEx Uzbekistan", "CAEx Uzb"), ("Uzexpocentre", null));
+        Value(await registry.ListSourceGroupsAsync()).Select(group => group.Name).Should().Equal(
+            "Afisha Uzbekistan", "ANONS Uzbekistan", "CAEx Uzbekistan", "Uzexpocentre");
         Value(await registry.ListSourcesAsync()).Select(source => (source.Handle, source.Name)).Should().BeEquivalentTo(
         [
             ("www.afisha.uz", "Afisha"), ("anons.uz", "ANONS"), ("caexuzbekistan.com", "CAEx Calendar"),
             ("caex-barakafriday.com", "CAEx Baraka Friday"), ("www.uzexpocentre.uz", "Uzexpocentre"),
         ]);
-        OcharoSourceRegistry.Current.Groups.Where(group => group.ShortName is not null).Select(group => group.Id)
-            .Should().Equal("afisha", "anons", "caex");
-    }
-
-    [Fact]
-    public async Task Setup_fills_a_missing_short_name_and_never_overwrites_one_an_operator_set_or_cleared_by_hand()
-    {
-        var registry = new FakeRegistrationBroker();
-        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoSourceProvisioner(registry, delivery);
-        OcharoSetup setup = Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
-        var group = Value(await registry.ListSourceGroupsAsync()).Single();
-
-        // A group that predates its short name gets it on the next setup, matched by name.
-        Value(await registry.UpdateSourceGroupAsync(group.Id, new() { ShortName = null }));
-        Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
-
-        Value(await registry.ListSourceGroupsAsync()).Should().ContainSingle().Which
-            .Should().Match<SourceGroupModel>(value => value.Id == group.Id && value.Name == "ANONS Uzbekistan" && value.ShortName == "ANONS Uzb");
-
-        Value(await registry.UpdateSourceGroupAsync(group.Id, new() { ShortName = "Anons" }));
-        Value(await provisioner.EnsureAsync(groupIds: ["anons"]));
-
-        Value(await registry.ListSourceGroupsAsync()).Should().ContainSingle().Which.ShortName.Should().Be("Anons");
-    }
-
-    [Fact]
-    public void The_registry_shortens_only_the_groups_it_names_and_keeps_every_short_name_within_the_limit()
-    {
-        OcharoSourceRegistry.Current.Groups.Where(group => group.ShortName is not null)
-            .Should().OnlyContain(group => group.ShortName!.Length <= SourceConstants.MaxGroupShortNameLength && group.ShortName != group.Name);
-        var invalid = OcharoSourceRegistry.Current with
-        {
-            Groups = [.. OcharoSourceRegistry.Current.Groups.Select(group => group.Id == "afisha"
-                ? group with { ShortName = new string('s', SourceConstants.MaxGroupShortNameLength + 1) } : group)],
-        };
-
-        invalid.Invoking(registry => registry.Validate()).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]

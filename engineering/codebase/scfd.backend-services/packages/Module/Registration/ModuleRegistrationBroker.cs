@@ -344,12 +344,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (descriptionError is not null)
             return Result<SourceGroupModel>.Fail(descriptionError);
 
-        var (shortName, shortNameError) = RegistrationRules.NormalizeGroupShortName(declaration.ShortName);
-
-        if (shortNameError is not null)
-            return Result<SourceGroupModel>.Fail(shortNameError);
         if (await FindGroupAsync(name!, cancellationToken) is { } existing)
-            return Result<SourceGroupModel>.Ok((await FillShortNameAsync(existing, shortName, cancellationToken)).ToModel());
+            return Result<SourceGroupModel>.Ok(existing.ToModel());
 
         var now = Now();
         var group = new SourceGroupRow
@@ -358,7 +354,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             
             Name = name!,
             Description = description,
-            ShortName = shortName,
             CreatedAt = now,
         };
         db.SourceGroups.Add(group);
@@ -375,27 +370,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             db.ChangeTracker.Clear();
             var raced = (await FindGroupAsync(name!, cancellationToken))!;
 
-            return Result<SourceGroupModel>.Ok((await FillShortNameAsync(raced, shortName, cancellationToken)).ToModel());
+            return Result<SourceGroupModel>.Ok(raced.ToModel());
         }
-    }
-
-    /// <inheritdoc />
-    public async Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default)
-    {
-        var (shortName, shortNameError) = RegistrationRules.NormalizeGroupShortName(update.ShortName);
-
-        if (shortNameError is not null)
-            return Result<SourceGroupModel>.Fail(shortNameError);
-
-        var changed = await db.Database.ExecuteSqlAsync(
-            $"UPDATE scfd.source_groups SET short_name = {shortName} WHERE id = {groupId}", cancellationToken);
-
-        if (changed == 0)
-            return Result<SourceGroupModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
-
-        var row = await db.SourceGroups.AsNoTracking().SingleAsync(candidate => candidate.Id == groupId, cancellationToken);
-
-        return Result<SourceGroupModel>.Ok(row.ToModel());
     }
 
     /// <inheritdoc />
@@ -635,19 +611,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         RelationalQueryableExtensions.FromSql(db.SourceGroups,
                 $"SELECT * FROM scfd.source_groups WHERE lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-
-    /// <summary>Stores a declared short name on a group that has none, never replacing one, and returns the group as stored.</summary>
-    private async Task<SourceGroupRow> FillShortNameAsync(SourceGroupRow group, string? shortName, CancellationToken cancellationToken)
-    {
-        if (shortName is null || group.ShortName is not null)
-            return group;
-
-        await db.Database.ExecuteSqlAsync(
-            $"UPDATE scfd.source_groups SET short_name = {shortName} WHERE id = {group.Id} AND short_name IS NULL", cancellationToken);
-
-        return await RelationalQueryableExtensions.FromSql(db.SourceGroups, $"SELECT * FROM scfd.source_groups WHERE id = {group.Id}")
-            .AsNoTracking().SingleAsync(cancellationToken);
-    }
 
     /// <summary>Reads the seeded check policies' keys by identifier.</summary>
     private async Task<Dictionary<Guid, string>> CheckPolicyKeysAsync(CancellationToken cancellationToken) =>

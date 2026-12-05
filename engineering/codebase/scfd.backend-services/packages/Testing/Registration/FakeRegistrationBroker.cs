@@ -282,23 +282,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         if (description is { Length: > SourceConstants.MaxGroupDescriptionLength })
             return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The description is too long."));
 
-        var shortName = Optional(declaration.ShortName);
-
-        if (shortName is { Length: > SourceConstants.MaxGroupShortNameLength })
-            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The short name is too long."));
-
         lock (gate)
         {
             var index = groups.FindIndex(group => string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase));
 
             if (index >= 0)
-            {
-                // A declaration fills a missing short name and never replaces a stored one.
-                if (shortName is not null && groups[index].ShortName is null)
-                    groups[index] = groups[index] with { ShortName = shortName };
-
                 return Ok(groups[index]);
-            }
 
             var group = new SourceGroupModel
             {
@@ -306,30 +295,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 
                 Name = name,
                 Description = description,
-                ShortName = shortName,
             };
             groups.Add(group);
             return Ok(group);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default)
-    {
-        var shortName = Optional(update.ShortName);
-
-        if (shortName is { Length: > SourceConstants.MaxGroupShortNameLength })
-            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The short name is too long."));
-
-        lock (gate)
-        {
-            var index = groups.FindIndex(group => group.Id == groupId);
-
-            if (index < 0)
-                return Fail<SourceGroupModel>(RegistrationErrors.SourceGroupNotFound(groupId));
-
-            groups[index] = groups[index] with { ShortName = shortName };
-            return Ok(groups[index]);
         }
     }
 

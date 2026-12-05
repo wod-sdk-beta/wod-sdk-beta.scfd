@@ -24,7 +24,6 @@
 | `UpdateSourceAsync(id, SourceUpdate)` | `SourceModel` with its display `name`, `groupId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearGroup` ungroups | `NotFound` source, group · `Validation` name over 200, a group with `clearGroup`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `DeclareSourceGroupAsync(SourceGroupDeclaration)` | `SourceGroupModel`; a name the pool holds in any case returns that group unchanged | `Validation` blank or long name, description over 1000 |
 | `ListSourceGroupsAsync()` | the pool's groups, by name | |
-| `SourceGroupModel.shortName` | nullable display name, 1-40 characters, omitted when null; the group `name` stays the identity key that setup and selectors match on | `Validation` over 40 characters |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, filtered source without scope, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
@@ -81,7 +80,6 @@
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
 | `POST api/sources/groups` · `PUT api/sources/{id}` · `PUT api/sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
-| `PUT api/groups/{id}` | `harvest:manage-sources`, as the source rename; body `{ "shortName": string\|null }`, answers `{ "data": <group> }` | nothing: 400 over 40 characters, 404 unknown group, 403 non-operator key, 401 no key |
 | `GET api/sources/overview` · `GET api/sources/groups` · `GET api/sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/sources/{id}/posts` · `POST api/sources/{id}/processed/query` · `GET api/sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
@@ -141,7 +139,6 @@ the step contract. Every type references the BCL and the kernel only.
   and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (subjects,
   occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind) and `015-entity-events`
   (the subject change feed). Each lane maps the tables its folder's lead doc names.
-- `028-group-short-name` adds the nullable `shortName` to source groups. `POST api/sources/groups` accepts an optional `shortName`, set on create or when the stored one is null, and never overwrites a non-null one. `PostSearchSourceGroup(Id, Name)` does not carry `shortName` yet.
 - `Capture.ContentProjection` drives the content hash; a capture row exists only when it changes.
 - Source readers can retain their versioned native field envelope in page metadata's `sourceFields`; extraction
   preserves it under `PostEnvelope.Extras["source"]`. Original publisher labels use `SourceTags`, independently

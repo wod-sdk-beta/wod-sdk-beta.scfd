@@ -86,20 +86,12 @@ public interface IRegistrationBroker
     Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Declares a group of sources in a container; a name the container already holds, in any case, returns
-    /// that group, taking the declared short name only when it had none.</summary>
+    /// that group unchanged.</summary>
     /// <param name="declaration">The group to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The group; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name, a
-    /// long description or a long short name.</returns>
+    /// <returns>The group; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name or
+    /// a long description.</returns>
     Task<Result<SourceGroupModel>> DeclareSourceGroupAsync(SourceGroupDeclaration declaration, CancellationToken cancellationToken = default);
-
-    /// <summary>Sets a group's short display name; the group's name, its identity, never changes.</summary>
-    /// <param name="groupId">The group to change.</param>
-    /// <param name="update">The short name to store; blank or null clears it.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The group; <c>NotFound</c> for an unknown group, <c>Validation</c> for a short name over
-    /// <see cref="SourceConstants.MaxGroupShortNameLength"/> characters.</returns>
-    Task<Result<SourceGroupModel>> UpdateSourceGroupAsync(Guid groupId, SourceGroupUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's source groups, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>

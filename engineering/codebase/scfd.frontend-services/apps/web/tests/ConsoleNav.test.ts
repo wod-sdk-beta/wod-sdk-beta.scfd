@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import ConsoleNav from '../src/presentation/shell/ConsoleNav.vue';
 
 type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'groupId' | 'sections'>;
-type Group = Pick<SourceGroupModel, 'id' | 'name' | 'shortName'>;
+type Group = Pick<SourceGroupModel, 'id' | 'name'>;
 
 /** The console's sources and groups the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
@@ -82,15 +82,8 @@ describe('console sidebar sections', () => {
 });
 
 describe('console sidebar tree', () => {
-  it('prints the group by its short name', async () => {
-    world.groups = [{ id: 'afisha', name: 'Afisha Media Group', shortName: 'Afisha' }];
-    world.overviews = [overview('afisha')];
-    const link = (await sidebarAt('afisha-site')).get('a[href="/sources#group-afisha"]');
-    expect(link.text()).toBe('Afisha');
-  });
-
-  it('prints the full name when the group has no short name, and Other for a source with no group', async () => {
-    world.groups = [{ id: 'teplo', name: 'Teplo Home Bakery', shortName: null }];
+  it('prints the group by its name, and Other for a source with no group', async () => {
+    world.groups = [{ id: 'teplo', name: 'Teplo Home Bakery' }];
     world.overviews = [overview('teplo')];
     expect((await sidebarAt('afisha-site')).get('a[href="/sources#group-teplo"]').text()).toBe('Teplo Home Bakery');
     world.overviews = [overview('missing')];

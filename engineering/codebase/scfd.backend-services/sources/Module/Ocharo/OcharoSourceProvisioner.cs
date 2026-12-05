@@ -133,30 +133,20 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     source = Value(await registry.UpdateSourceAsync(source.Id, new() { ModelProcessing = mode }, cancellationToken));
                     sources[modeIndex] = source;
                 }
-                bool namesSource = source.GroupId is null || source.Name is null;
-                if (namesSource || group.ShortName is not null)
+                if (source.GroupId is null || source.Name is null)
                 {
                     groups ??= Value(await registry.ListSourceGroupsAsync(cancellationToken)).ToList();
-                    // The group is matched by its name, never its short name; a declaration only fills a missing short name.
                     SourceGroupModel? publisher = groups.FirstOrDefault(item => string.Equals(item.Name, group.Name, StringComparison.OrdinalIgnoreCase));
-                    if (publisher is null || publisher.ShortName is null && group.ShortName is not null)
+                    if (publisher is null)
+                        groups.Add(publisher = Value(await registry.DeclareSourceGroupAsync(new() { Name = group.Name }, cancellationToken)));
+
+                    int index = sources.IndexOf(source);
+                    source = Value(await registry.UpdateSourceAsync(source.Id, new()
                     {
-                        SourceGroupModel declared = Value(await registry.DeclareSourceGroupAsync(
-                            new() { Name = group.Name, ShortName = group.ShortName }, cancellationToken));
-                        if (publisher is not null)
-                            groups.Remove(publisher);
-                        groups.Add(publisher = declared);
-                    }
-                    if (namesSource)
-                    {
-                        int index = sources.IndexOf(source);
-                        source = Value(await registry.UpdateSourceAsync(source.Id, new()
-                        {
-                            Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
-                            GroupId = source.GroupId is null ? publisher.Id : null,
-                        }, cancellationToken));
-                        sources[index] = source;
-                    }
+                        Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
+                        GroupId = source.GroupId is null ? publisher.Id : null,
+                    }, cancellationToken));
+                    sources[index] = source;
                 }
 
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.SourceId == source.Id && item.Scope.Url == seed);

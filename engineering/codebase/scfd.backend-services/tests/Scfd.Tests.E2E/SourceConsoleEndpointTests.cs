@@ -19,7 +19,6 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
     [InlineData("GET", "/api/sources/overview")]
     [InlineData("GET", "/api/sources/groups")]
     [InlineData("POST", "/api/sources/groups")]
-    [InlineData("PUT", "/api/groups/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "/api/sources/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "/api/sources/00000000-0000-0000-0000-000000000001/reading")]
     [InlineData("GET", "/api/sources/00000000-0000-0000-0000-000000000001/posts")]
@@ -43,33 +42,17 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(admin);
 
-        var group = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "Afisha", description = "Listings", shortName = "Afisha Uzb" })));
-        var again = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "AFISHA", shortName = "Other" })));
+        var group = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "Afisha", description = "Listings" })));
+        var again = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "AFISHA" })));
         var groupId = group.GetProperty("id").GetString();
         again.GetProperty("id").GetString().Should().Be(groupId);
-        again.GetProperty("shortName").GetString().Should().Be("Afisha Uzb", "a declaration never overwrites a stored short name");
-        Keys(group).Should().BeEquivalentTo("id", "name", "description", "shortName");
+        again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a group");
+        Keys(group).Should().BeEquivalentTo("id", "name", "description");
 
         var listed = (await DataAsync(await admin.GetAsync($"/api/sources/groups"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(groupId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == groupId)).Should().BeEquivalentTo("id", "name", "description", "shortName");
-
-        var renamed = await DataAsync(await admin.PutAsJsonAsync($"/api/groups/{groupId}", new { shortName = "  Afisha  " }));
-
-        renamed.GetProperty("shortName").GetString().Should().Be("Afisha");
-        renamed.GetProperty("name").GetString().Should().Be("Afisha");
-
-        var unset = await DataAsync(await admin.PutAsJsonAsync($"/api/groups/{groupId}", new { shortName = (string?)null }));
-
-        unset.TryGetProperty("shortName", out _).Should().BeFalse();
-        Keys(unset).Should().BeEquivalentTo("id", "name", "description");
-
-        await ExpectAsync(admin.PutAsJsonAsync($"/api/groups/{groupId}", new { shortName = new string('x', 41) }), HttpStatusCode.BadRequest);
-        await ExpectAsync(admin.PutAsJsonAsync($"/api/groups/{Guid.NewGuid()}", new { shortName = "Lost" }), HttpStatusCode.NotFound);
-
-        (await DataAsync(await admin.PutAsJsonAsync($"/api/groups/{groupId}", new { shortName = "Afisha Uzb" })))
-            .GetProperty("shortName").GetString().Should().Be("Afisha Uzb");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == groupId)).Should().BeEquivalentTo("id", "name", "description");
 
         var named = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { name = "Afisha.uz", groupId }));
 
@@ -156,7 +139,6 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
 
         await ExpectAsync(client.PostAsync("/api/sources/groups", Json(new { name = "Mine" })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/sources/{own.SourceId}", new { name = "Mine" }), HttpStatusCode.Forbidden);
-        await ExpectAsync(client.PutAsJsonAsync($"/api/groups/{Guid.NewGuid()}", new { shortName = "Mine" }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/sources/{own.SourceId}/reading", new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);

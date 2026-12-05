@@ -98,7 +98,6 @@ public sealed partial record OcharoSourceRegistry
         foreach (OcharoSourceGroup group in Groups)
         {
             if (!Identifier().IsMatch(group.Id) || group.Tier is not ("P1" or "P2" or "P3")
-                || group.ShortName is { } shortName && (shortName.Trim() != shortName || shortName.Length is 0 or > SourceConstants.MaxGroupShortNameLength)
                 || group.Channels.Count(channel => channel.Primary) != 1
                 || group.Channels.Select(channel => channel.Id).Distinct(StringComparer.Ordinal).Count() != group.Channels.Count
                 || group.Aggregates.Any(id => id == group.Id || !groupIds.Contains(id)))

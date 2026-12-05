@@ -1,8 +1,6 @@
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { SourceGroupModel, SourceOverviewModel } from '../../contracts';
 
-import { groupLabel } from './GroupLabel';
-
 import { statusWords } from './SourceWords';
 
 /** The fewest days a group trend draws (days). @internal */
@@ -14,10 +12,8 @@ export interface GalleryGroup {
   readonly key: string;
   /** The element id its section carries, which its tile and the menu scroll to. */
   readonly elementId: string;
-  /** The full name: where the group is identified authoritatively (a tooltip, an accessible name). */
+  /** The group's name, or `Other`. */
   readonly name: string;
-  /** What compact UI prints: the group's short name when it has one, else its name (`groupLabel`). */
-  readonly label: string;
   readonly description?: string;
   readonly group?: SourceGroupModel;
   /** Every source of the group. */
@@ -39,7 +35,6 @@ export function galleryGroupsOf(groups: readonly SourceGroupModel[], sources: re
     key: group.id,
     elementId: groupElementId(group.id),
     name: group.name,
-    label: groupLabel(group),
     ...(group.description ? { description: group.description } : {}),
     group,
     sources: sources.filter((source) => source.groupId === group.id),
@@ -50,7 +45,6 @@ export function galleryGroupsOf(groups: readonly SourceGroupModel[], sources: re
       key: OtherGroupKey,
       elementId: groupElementId(OtherGroupKey),
       name: 'Other',
-      label: 'Other',
       description: 'Sources not filed under a publisher yet.',
       sources: other,
     });

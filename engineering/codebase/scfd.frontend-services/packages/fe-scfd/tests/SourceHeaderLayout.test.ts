@@ -31,7 +31,7 @@ const source = {
 } as unknown as SourceOverviewModel;
 
 function mountHeader({
-  group = { id: 'group-1', name: 'Afisha Uzbekistan' } as { id: string; name: string; shortName?: string | null },
+  group = { id: 'group-1', name: 'Afisha Uzbekistan' } as { id: string; name: string },
   operator = true,
   family = 'site',
   shown = {} as Partial<SourceOverviewModel>,
@@ -69,7 +69,7 @@ function strip(wrapper: ReturnType<typeof mount>) {
 
 describe('source header layout', () => {
   it('shows no group pill: the breadcrumb names the group', () => {
-    const { wrapper } = mountHeader({ group: { id: 'group-1', name: 'Afisha Uzbekistan', shortName: ' Afisha ' } });
+    const { wrapper } = mountHeader();
     expect(wrapper.find('header a:not([data-source-home])').exists()).toBe(false);
     const tooltips = wrapper.findAllComponents(Tooltip).map((tooltip) => tooltip.props('content'));
     expect(tooltips.some((content) => String(content).startsWith('All sources of'))).toBe(false);

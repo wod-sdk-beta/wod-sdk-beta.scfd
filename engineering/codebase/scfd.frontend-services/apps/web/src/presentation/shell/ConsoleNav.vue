@@ -9,7 +9,6 @@ import {
   WorkInitials,
   WorkLabels,
   groupElementId,
-  groupLabel,
   useScfdConsole,
 } from '@wow-two-beta/fe-scfd/admin';
 import { type PipelineStageKind, WorkKind } from '@wow-two-beta/fe-scfd/contracts';
@@ -68,11 +67,7 @@ const trail = computed(() => {
   return {
     id,
     source,
-    group: {
-      key: group?.id ?? OtherGroupKey,
-      name: group?.name ?? 'Other',
-      label: group ? groupLabel(group) : 'Other',
-    },
+    group: { key: group?.id ?? OtherGroupKey, name: group?.name ?? 'Other' },
     pipeline:
       pipelineId && session.can('pipelines:read')
         ? {
@@ -147,7 +142,7 @@ const sections = computed(() =>
                   :to="{ name: RouteName.Sources, hash: `#${groupElementId(trail.group.key)}` }"
                   class="h-8 text-sm"
                 >
-                  <span :class="labelClass">{{ trail.group.label }}</span>
+                  <span :class="labelClass">{{ trail.group.name }}</span>
                 </RouterLink>
               </SidebarMenuItem>
             </Tooltip>

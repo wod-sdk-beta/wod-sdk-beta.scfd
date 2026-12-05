@@ -122,14 +122,13 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 - [ ] Rebuild both lanes on a re-packed local fe
   - check both bugs and the source page at 320, 375, 425, 767, 768, 1023, 1024, 1440
 - [ ] Apply the new names to the live lanes
-  - source `PUT` and group `shortName`; setup fills a null group `shortName` but keeps existing source names
+  - source `PUT`; setup keeps existing source names
 - [ ] SDK vector pass over three components
   - [ ] Scroll `TabsGroupList` with edge cues
   - [ ] Fix the `Tooltip` enter flash
   - [ ] Fix the `SourcesGallery` snap-back on a late URL echo
 - [ ] Discuss the long source names
   - the unprovisioned Ocharo registry groups, for example "Hunarmand and Craftfair", 24 characters
-- [ ] Carry `shortName` into `PostSearchSourceGroup`
 - [ ] Source page pass, rest of the page top to bottom
   - Overview cards, Posts, Processed, Pipelines, Activity, Settings at all checkpoint widths, then the Sources list
 
