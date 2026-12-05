@@ -2,7 +2,7 @@ import type { SubjectEventType } from './WireVocabularies';
 import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
 import type { OccurrenceStatus, SubjectEventChange, SubjectPostChange, SubjectStatus } from './WireVocabularies';
 
-/** Defines the subject types, mirroring `SubjectTypes`. */
+/** Defines the subject types, mirroring `SubjectType`. */
 export const SubjectType = {
   /** Refers to the event type. */
   Event: 'event',
@@ -12,7 +12,7 @@ export const SubjectType = {
 
 export type SubjectType = (typeof SubjectType)[keyof typeof SubjectType];
 
-/** Defines what a post does for its subject, mirroring `SubjectRoles`. */
+/** Defines what a post does for its subject, mirroring `SubjectRole`. */
 export const SubjectRole = {
   /** Refers to the announcement role. */
   Announcement: 'announcement',
