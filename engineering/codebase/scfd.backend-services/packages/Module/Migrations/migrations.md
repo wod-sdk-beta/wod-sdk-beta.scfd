@@ -155,6 +155,15 @@ pair; a change takes the next free number. Source readers add no schema.
   `ix_link_schedule_is_due` named after them; the rows stand. No stored document is keyed by a column name. Contract
   members and their wire names are unchanged apart from `changedBy` → `updatedBy` and `changedAtUtc` → `updatedAtUtc`.
   `last_changed_at` on `scfd.posts` and `scfd.post_links` stays. Its Rollback restores the old names.
+- 041 renamed entities to subjects but left the old name `entityType` in stored tag flags, which split the flag counts in
+  two, and in tagging evals. `068-subject-type-values` writes `subjectType` in `scfd.post_tags.flags[].field` and, for the
+  use case `post-tags` alone, in the AI module's eval records: the `entityType` key and flag fields of an expected or
+  scored answer (`ai.ai_eval_items`, `ai_eval_batch_items`, `ai_eval_scores`) and the score field, severe miss and miss
+  entries (`ai_eval_sets`, `ai_eval_batches`, `ai_eval_scores`). A table or column the AI module has not made is skipped.
+  It first records each value in `scfd.subject_type_rewrites` (`target` table and column, `row_key`, `path`, `old_value`,
+  and a tag row's `created_at` as `row_stamp`). Its Rollback restores only the recorded values, skips a row that is gone,
+  a tag row written again and a value that no longer reads `subjectType`, and drops the table. Eval inputs and
+  `ai.ai_inferences` stay. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
