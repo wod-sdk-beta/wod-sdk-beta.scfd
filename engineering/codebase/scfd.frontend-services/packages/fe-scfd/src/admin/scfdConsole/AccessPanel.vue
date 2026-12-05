@@ -6,7 +6,7 @@ export const PermissionWords: readonly { readonly scope: string; readonly words:
   { scope: 'pipelines:run', words: 'Start and cancel collections' },
   { scope: 'pipelines:manage', words: 'Change which sections are collected and how often' },
   { scope: 'posts:read', words: 'Read collected posts' },
-  { scope: 'sources:manage', words: 'Name sources and file them under groups' },
+  { scope: 'sources:manage', words: 'Name sources and file them under publishers' },
   { scope: 'subscriptions:manage', words: 'Subscribe a subscriber to a section' },
   { scope: 'events:read', words: 'Pull what a subscription delivers' },
   { scope: 'tenants:manage', words: 'Register subscribers' },

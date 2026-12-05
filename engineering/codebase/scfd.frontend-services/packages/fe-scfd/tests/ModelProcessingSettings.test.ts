@@ -43,7 +43,7 @@ beforeEach(() => {
     canOperate: ref(true),
     can: (scope: string) => scope === 'sources:manage' && hasSourceScope.value,
     pending: ref(false),
-    groups: ref([]),
+    publishers: ref([]),
     capabilities: shallowRef({}),
     capabilityErrors: shallowRef({}),
     pipelines: ref([]),

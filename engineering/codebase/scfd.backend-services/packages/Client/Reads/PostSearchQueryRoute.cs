@@ -17,8 +17,8 @@ internal static class PostSearchQueryRoute
         Add(nameof(PostSearchQuery.Mode), WireEnum(query.Mode));
         AddIds(nameof(PostSearchSourceFilter.IncludeSourceIds), query.SourceFilter.IncludeSourceIds);
         AddIds(nameof(PostSearchSourceFilter.ExcludeSourceIds), query.SourceFilter.ExcludeSourceIds);
-        AddIds(nameof(PostSearchSourceFilter.IncludeSourceGroupIds), query.SourceFilter.IncludeSourceGroupIds);
-        AddIds(nameof(PostSearchSourceFilter.ExcludeSourceGroupIds), query.SourceFilter.ExcludeSourceGroupIds);
+        AddIds(nameof(PostSearchSourceFilter.IncludePostPublisherIds), query.SourceFilter.IncludePostPublisherIds);
+        AddIds(nameof(PostSearchSourceFilter.ExcludePostPublisherIds), query.SourceFilter.ExcludePostPublisherIds);
         Add(nameof(RealEstateSearchFilter.Transaction), WireEnum(filter.Transaction));
         Add(nameof(RealEstateSearchFilter.PropertyUse), WireEnum(filter.PropertyUse));
         Add(nameof(PostSearchQuery.Tag), query.Tag);

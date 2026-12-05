@@ -30,9 +30,9 @@ public static class RegistrationErrors
     public static AppError SourceExists(string handle) =>
         AppErrorFactory.Conflict($"The pool already has a source with the handle '{handle}' in this family.");
 
-    /// <summary>Creates the error for an unknown source group.</summary>
-    /// <param name="groupId">The identifier no group has.</param>
-    public static AppError SourceGroupNotFound(Guid groupId) => AppErrorFactory.NotFound($"No source group has the id {groupId}.");
+    /// <summary>Creates the error for an unknown post publisher.</summary>
+    /// <param name="postPublisherId">The identifier no publisher has.</param>
+    public static AppError PostPublisherNotFound(Guid postPublisherId) => AppErrorFactory.NotFound($"No post publisher has the id {postPublisherId}.");
 
     /// <summary>Creates the error for an unknown pipeline.</summary>
     /// <param name="pipelineId">The identifier no pipeline has.</param>

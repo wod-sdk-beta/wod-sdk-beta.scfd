@@ -22,7 +22,7 @@ export {
   GalleryView,
   ReadMethod,
 } from './scfdConsole/SourceWords';
-export { OtherGroupKey, groupElementId, type GalleryGroup } from './scfdConsole/SourceGroups';
+export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/PostPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
 export { sourceTypeLabel } from './scfdConsole/SourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
@@ -38,7 +38,7 @@ export { default as HomePanel } from './scfdConsole/HomePanel.vue';
 export { default as SourcesGallery } from './scfdConsole/SourcesGallery.vue';
 export type { SourcesGalleryState } from './scfdConsole/UseSourcesView';
 export { default as AvailableSources } from './scfdConsole/AvailableSources.vue';
-export { default as SourceGroupsDialog } from './scfdConsole/SourceGroupsDialog.vue';
+export { default as PostPublishersDialog } from './scfdConsole/PostPublishersDialog.vue';
 export { default as SourcePanel } from './scfdConsole/SourcePanel.vue';
 export { default as RunAuditPanel } from './scfdConsole/RunAuditPanel.vue';
 export { default as PipelinesPanel } from './scfdConsole/PipelinesPanel.vue';

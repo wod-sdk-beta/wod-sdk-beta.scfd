@@ -68,8 +68,8 @@ public sealed record PreviewSourceCount
     /// <summary>Gets the source's display name.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the source's group.</summary>
-    public Guid? GroupId { get; init; }
+    /// <summary>Gets the source's publisher.</summary>
+    public Guid? PostPublisherId { get; init; }
 
     /// <summary>Gets how many posts came through this source.</summary>
     public int Considered { get; init; }

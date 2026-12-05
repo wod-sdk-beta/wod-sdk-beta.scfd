@@ -8,7 +8,7 @@ profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its 
 `type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance
 verdict), Ocharo's one
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
-or `followRegistry` for every provisioned publisher, resolved to a container's source groups at setup) and explicit
+or `followRegistry` for every provisioned publisher, resolved to a container's post publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
 `AddScfdListingSources`, `MarketplaceProvisioner`).

@@ -1,6 +1,6 @@
 import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
 import { readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 
 /**
  * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label
@@ -8,30 +8,32 @@ import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scf
  * initials.
  */
 export interface TrailItem extends BreadcrumbItem {
-  readonly glyph?: ReadMethod | 'group';
+  readonly glyph?: ReadMethod | 'publisher';
   readonly title?: string;
 }
 
-/** The group's crumb: the group glyph and its name. A source with no group has no such crumb. */
-export function groupCrumbOf(group: Pick<SourceGroupModel, 'name'>, href: string): TrailItem {
-  return { label: group.name, href, glyph: 'group' };
+/** The publisher's crumb: the publisher glyph and its name. A source with no publisher has no such crumb. */
+export function publisherCrumbOf(publisher: Pick<PostPublisherModel, 'name'>, href: string): TrailItem {
+  return { label: publisher.name, href, glyph: 'publisher' };
 }
 
 /**
- * Whether the source's own name labels its crumb: when it is filed under no group, or when its group holds another
+ * Whether the source's own name labels its crumb: when it is filed under no publisher, or when its publisher holds another
  * source read the same way (two Instagram accounts of one publisher), which the name tells apart. A lone source of its
  * type is labelled by the type.
  */
 export function showsNameBesideGlyph(
-  source: Pick<SourceOverviewModel, 'sourceId' | 'family' | 'groupId'>,
-  group: Pick<SourceGroupModel, 'id'> | undefined,
-  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'groupId'>[],
+  source: Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>,
+  publisher: Pick<PostPublisherModel, 'id'> | undefined,
+  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>[],
 ): boolean {
-  if (!group || !source.groupId) return true;
+  if (!publisher || !source.postPublisherId) return true;
   const method = readMethodOf(source.family);
   return overviews.some(
     (other) =>
-      other.sourceId !== source.sourceId && other.groupId === source.groupId && readMethodOf(other.family) === method,
+      other.sourceId !== source.sourceId &&
+      other.postPublisherId === source.postPublisherId &&
+      readMethodOf(other.family) === method,
   );
 }
 
@@ -40,13 +42,13 @@ export function showsNameBesideGlyph(
  * `showsNameBesideGlyph` says so, else the type's label ("Website", "Instagram"). The hover title is always the name.
  */
 export function sourceCrumbOf(
-  source: Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'groupId'>,
-  group: Pick<SourceGroupModel, 'id'> | undefined,
-  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'groupId'>[],
+  source: Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId'>,
+  publisher: Pick<PostPublisherModel, 'id'> | undefined,
+  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>[],
   href?: string,
 ): TrailItem {
   return {
-    label: showsNameBesideGlyph(source, group, overviews) ? source.name : sourceTypeLabel(source.family),
+    label: showsNameBesideGlyph(source, publisher, overviews) ? source.name : sourceTypeLabel(source.family),
     title: source.name,
     glyph: readMethodOf(source.family),
     ...(href ? { href } : {}),

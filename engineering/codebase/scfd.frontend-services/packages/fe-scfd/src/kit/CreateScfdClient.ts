@@ -14,8 +14,8 @@ import {
   type DeliveryEvent,
   type SourceCapabilitiesModel,
   type SourceOverviewModel,
-  type SourceGroupModel,
-  type SourceGroupDraft,
+  type PostPublisherModel,
+  type PostPublisherDraft,
   type SourceUpdate,
   type SourceReadingUpdate,
   type SourceHealthModel,
@@ -181,10 +181,10 @@ export interface ScfdClient extends RegistryClient {
   pull(id: string, cursor?: string, signal?: AbortSignal): Promise<Result<CursorPage<DeliveryEvent>, ApiFailure>>;
   /** Reads every source of the pool with its sections, last collection, 14-day trend and health. */
   listSourceOverview(signal?: AbortSignal): Promise<Result<readonly SourceOverviewModel[], ApiFailure>>;
-  /** Reads the groups the pool's sources are filed under. */
-  listSourceGroups(signal?: AbortSignal): Promise<Result<readonly SourceGroupModel[], ApiFailure>>;
-  /** Declares a group, idempotent by name. */
-  createSourceGroup(body: SourceGroupDraft, signal?: AbortSignal): Promise<Result<SourceGroupModel, ApiFailure>>;
+  /** Reads the publishers the pool's sources are filed under. */
+  listPostPublishers(signal?: AbortSignal): Promise<Result<readonly PostPublisherModel[], ApiFailure>>;
+  /** Declares a publisher, idempotent by name. */
+  createPostPublisher(body: PostPublisherDraft, signal?: AbortSignal): Promise<Result<PostPublisherModel, ApiFailure>>;
   /** Reads every source the image registers with whether this instance turned it on; operators only. */
   listSourceCatalog(signal?: AbortSignal): Promise<Result<readonly CatalogSourceModel[], ApiFailure>>;
   /** Turns one catalog entry on or off; a `new` entry is set up first. Answers with the updated entry. */
@@ -193,7 +193,7 @@ export interface ScfdClient extends RegistryClient {
     turnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogSourceModel, ApiFailure>>;
-  /** Sets a source's display name and group. */
+  /** Sets a source's display name and publisher. */
   updateSource(sourceId: string, body: SourceUpdate, signal?: AbortSignal): Promise<Result<SourceModel, ApiFailure>>;
   /** Sets the gap between two page reads of a source's host; answers with the source's health. */
   setSourceReading(
@@ -687,16 +687,16 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: sourceOverviews,
       }),
-    listSourceGroups: (signal) =>
-      api.get(RegistrationRouteConstants.sourceGroups, {
+    listPostPublishers: (signal) =>
+      api.get(RegistrationRouteConstants.postPublishers, {
         ...signalOf(signal),
-        decode: list<SourceGroupModel>,
+        decode: list<PostPublisherModel>,
       }),
-    createSourceGroup: (body, signal) =>
-      api.post(RegistrationRouteConstants.sourceGroups, {
+    createPostPublisher: (body, signal) =>
+      api.post(RegistrationRouteConstants.postPublishers, {
         body,
         ...signalOf(signal),
-        decode: object<SourceGroupModel>,
+        decode: object<PostPublisherModel>,
       }),
     listSourceCatalog: (signal) =>
       api.get(RegistrationRouteConstants.sourceCatalog, { ...signalOf(signal), decode: catalogEntries }),

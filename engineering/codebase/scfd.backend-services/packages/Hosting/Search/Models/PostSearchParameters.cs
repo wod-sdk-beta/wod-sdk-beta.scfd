@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
 
-/// <summary>Binds the search query string, including repeated source and group IDs.</summary>
+/// <summary>Binds the search query string, including repeated source and publisher IDs.</summary>
 public class PostSearchParameters
 {
 
@@ -25,11 +25,11 @@ public class PostSearchParameters
     /// <inheritdoc cref="PostSearchSourceFilter.ExcludeSourceIds"/>
     public Guid[] ExcludeSourceIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.IncludeSourceGroupIds"/>
-    public Guid[] IncludeSourceGroupIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.IncludePostPublisherIds"/>
+    public Guid[] IncludePostPublisherIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.ExcludeSourceGroupIds"/>
-    public Guid[] ExcludeSourceGroupIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.ExcludePostPublisherIds"/>
+    public Guid[] ExcludePostPublisherIds { get; set; } = [];
 
     /// <inheritdoc cref="PostSearchQuery.Tag"/>
     public string? Tag { get; set; }
@@ -63,8 +63,8 @@ internal static class PostSearchParametersExtensions
         {
             IncludeSourceIds = parameters.IncludeSourceIds,
             ExcludeSourceIds = parameters.ExcludeSourceIds,
-            IncludeSourceGroupIds = parameters.IncludeSourceGroupIds,
-            ExcludeSourceGroupIds = parameters.ExcludeSourceGroupIds,
+            IncludePostPublisherIds = parameters.IncludePostPublisherIds,
+            ExcludePostPublisherIds = parameters.ExcludePostPublisherIds,
         };
 
         var pageToken = parameters.PageToken ?? PaginationConstants.FirstPageIndex;

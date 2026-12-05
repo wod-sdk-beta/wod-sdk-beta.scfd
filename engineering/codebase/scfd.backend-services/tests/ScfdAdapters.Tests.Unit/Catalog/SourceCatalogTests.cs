@@ -15,18 +15,18 @@ namespace ScfdAdapters.Tests.Unit.Catalog;
 public sealed class SourceCatalogTests
 {
     [Fact]
-    public void OcharoCatalog_ShouldListTheCollectibleGroupsOnly_UnderOcharoKeys()
+    public void OcharoCatalog_ShouldListTheCollectiblePublishersOnly_UnderOcharoKeys()
     {
         var registry = OcharoSourceRegistry.Current;
-        var collectible = registry.Groups.Where(group => group.Channels.Any(channel => channel.Mode is "reader" or "provider")).ToArray();
+        var collectible = registry.PostPublishers.Where(publisher => publisher.Channels.Any(channel => channel.Mode is "reader" or "provider")).ToArray();
 
         var entries = Ocharo().Entries();
 
         entries.Should().HaveCount(67).And.OnlyContain(entry => entry.Key.StartsWith("ocharo.", StringComparison.Ordinal)
             && entry.Catalog == "ocharo" && entry.Kind == CatalogKind.Events && entry.Channels >= 1 && entry.Hosts.Count >= 1);
-        entries.Select(entry => entry.Key).Should().Equal(collectible.OrderBy(group => group.Rank).Select(group => "ocharo." + group.Id));
-        var planned = registry.Groups.Except(collectible).Select(group => "ocharo." + group.Id);
-        planned.Should().NotBeEmpty("the registry holds groups nothing of which could run").And.NotIntersectWith(entries.Select(entry => entry.Key));
+        entries.Select(entry => entry.Key).Should().Equal(collectible.OrderBy(publisher => publisher.Rank).Select(publisher => "ocharo." + publisher.Id));
+        var planned = registry.PostPublishers.Except(collectible).Select(publisher => "ocharo." + publisher.Id);
+        planned.Should().NotBeEmpty("the registry holds publishers nothing of which could run").And.NotIntersectWith(entries.Select(entry => entry.Key));
         var afisha = entries.Single(entry => entry.Key == "ocharo.afisha");
         afisha.Name.Should().Be("Afisha Uzbekistan");
         afisha.Channels.Should().Be(3);
@@ -54,7 +54,7 @@ public sealed class SourceCatalogTests
     }
 
     [Fact]
-    public async Task OcharoSetup_ShouldTurnOnEveryEntryItSetsUp_SkipAnOffEntryWhenItNamesNoGroup_AndTurnItOnWhenItNamesIt()
+    public async Task OcharoSetup_ShouldTurnOnEveryEntryItSetsUp_SkipAnOffEntryWhenItNamesNoPublisher_AndTurnItOnWhenItNamesIt()
     {
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
         var provisioner = Provisioner(records);
@@ -62,18 +62,18 @@ public sealed class SourceCatalogTests
         var bulk = Value(await provisioner.EnsureAsync());
 
         bulk.Skipped.Should().Equal("ocharo.afisha");
-        bulk.Sources.Should().NotContain(row => row.GroupId == "afisha").And.Contain(row => row.GroupId == "anons");
+        bulk.Sources.Should().NotContain(row => row.PostPublisherId == "afisha").And.Contain(row => row.PostPublisherId == "anons");
         records.SetUps.Select(call => call.Key).Should().Contain("ocharo.anons").And.NotContain("ocharo.afisha");
         records.SetUps.Should().OnlyContain(call => !call.OverrideOff && call.Sources.Count >= 1);
         records.SetUps.Select(call => call.Key).Should().OnlyHaveUniqueItems();
 
         records.SetUps.Clear();
-        var named = Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
+        var named = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
         named.Skipped.Should().BeEmpty();
-        named.Sources.Should().OnlyContain(row => row.GroupId == "afisha");
+        named.Sources.Should().OnlyContain(row => row.PostPublisherId == "afisha");
         var call = records.SetUps.Should().ContainSingle().Subject;
-        (call.Key, call.OverrideOff, call.Sources.Count).Should().Be(("ocharo.afisha", true, 1), "naming the group turns it on even when it was off; its two channels share one source");
+        (call.Key, call.OverrideOff, call.Sources.Count).Should().Be(("ocharo.afisha", true, 1), "naming the publisher turns it on even when it was off; its two channels share one source");
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class SourceCatalogTests
     {
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
 
-        var setup = Value(await Provisioner(records).EnsureAsync(groupIds: ["afisha"], recordCatalog: false));
+        var setup = Value(await Provisioner(records).EnsureAsync(postPublisherIds: ["afisha"], recordCatalog: false));
 
         records.SetUps.Should().BeEmpty("the catalog's own set-up stamps and records after every step succeeded");
         setup.Sources.Should().NotBeEmpty();

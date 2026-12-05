@@ -75,11 +75,11 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         bool truncated = window.Count > MaxPosts;
         if (truncated) window.RemoveAt(window.Count - 1);
 
-        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, window, truncated, scope.Groups, scope.Sections, sources));
+        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, window, truncated, scope.PostPublishers, scope.Sections, sources));
     }
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
-        IReadOnlyList<PostModel> window, bool truncated, IReadOnlyDictionary<Guid, Guid?> groups,
+        IReadOnlyList<PostModel> window, bool truncated, IReadOnlyDictionary<Guid, Guid?> publishers,
         IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, SourceModel> sources)
     {
         var relaxations = Relaxations(selector);
@@ -94,7 +94,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
         foreach (var post in window)
         {
-            var facts = FakeDeliveryBroker.Facts(post, groups);
+            var facts = FakeDeliveryBroker.Facts(post, publishers);
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, facts, sections, request.Schema, NoContext);
             if (post.Base.Tags.Any(SelectorRules.IsAnswerTag)) tagged++;
             switch (evaluation.Verdict)
@@ -142,7 +142,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             Sources = [.. perSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewSourceCount
                 {
-                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, GroupId = sources.GetValueOrDefault(pair.Key)?.GroupId,
+                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
                     Considered = pair.Value[0], Matched = pair.Value[1], Pending = pair.Value[2],
                 })],
             Clauses = [.. ClauseNames(selector).Select(clause => new PreviewClauseCount

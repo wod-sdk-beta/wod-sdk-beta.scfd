@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 /// <summary>Holds the limits, validation and tree rules of a <see cref="SubscriptionSelector"/>, shared by every form so a
 /// selector means the same in the module, the fake, the preview and a diff.</summary>
 /// <remarks>The module adds what needs the store: a domain key must be an active taxonomy node, and a source ref must
-/// name a source, group or pipeline of the subscription's container.</remarks>
+/// name a source, publisher or pipeline of the subscription's container.</remarks>
 public static partial class SelectorRules
 {
     /// <summary>Holds the most domain includes a selector names.</summary>
@@ -211,8 +211,8 @@ public static partial class SelectorRules
 
         foreach (var reference in refs)
         {
-            if (reference is null || (reference.GroupId.HasValue ? 1 : 0) + (reference.SourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
-                return "A source ref names exactly one of groupId, sourceId or pipelineId.";
+            if (reference is null || (reference.PostPublisherId.HasValue ? 1 : 0) + (reference.SourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
+                return "A source ref names exactly one of postPublisherId, sourceId or pipelineId.";
 
             var context = reference.Context;
 
@@ -246,7 +246,7 @@ public static partial class SelectorRules
     [
         .. Items(refs).Where(reference => reference is not null)
             .Select(reference => reference with { Context = new Dictionary<string, string>(reference.Context ?? new Dictionary<string, string>(), StringComparer.Ordinal) })
-            .DistinctBy(reference => string.Join('|', reference.GroupId, reference.SourceId, reference.PipelineId,
+            .DistinctBy(reference => string.Join('|', reference.PostPublisherId, reference.SourceId, reference.PipelineId,
                 string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
     ];
 

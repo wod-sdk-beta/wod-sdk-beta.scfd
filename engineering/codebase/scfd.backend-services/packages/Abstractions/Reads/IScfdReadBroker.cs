@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Reads;
 /// <summary>Integrates SCFD's source directory and post reads.</summary>
 public interface IScfdReadBroker
 {
-    /// <summary>Lists the sources and groups available as search filters in the container.</summary>
+    /// <summary>Lists the sources and publishers available as search filters in the container.</summary>
     Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken = default);
 
     /// <summary>Reads one canonical post by its ID in the container.</summary>

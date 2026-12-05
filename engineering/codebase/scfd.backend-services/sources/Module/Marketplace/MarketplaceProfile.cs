@@ -57,10 +57,10 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="Key">The reader's key.</param>
 /// <param name="Handle">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
-/// <param name="Group">The source group the console lists it under.</param>
+/// <param name="PostPublisher">The post publisher the console lists it under.</param>
 /// <param name="CheckPolicy">How known ads are re-checked.</param>
 /// <param name="ImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
-public sealed record MarketplaceSite(string Key, string Handle, string Name, string Group, string CheckPolicy = "web-direct",
+public sealed record MarketplaceSite(string Key, string Handle, string Name, string PostPublisher, string CheckPolicy = "web-direct",
     bool ImportOnly = false)
 {
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>

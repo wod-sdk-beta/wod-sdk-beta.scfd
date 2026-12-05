@@ -67,7 +67,7 @@ Start the lane (`lanes.sh up`), then provision it inside the container, from `/a
 
 ```sh
 docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo setup \
-  --group afisha --group anons --group caex --group uzexpocentre --selector --run
+  --publisher afisha --publisher anons --publisher caex --publisher uzexpocentre --selector --run
 docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo status
 ```
 

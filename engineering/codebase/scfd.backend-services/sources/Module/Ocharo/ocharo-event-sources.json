@@ -1,7 +1,7 @@
 {
   "format": "ocharo.event-sources.v1",
   "reviewedOn": "2026-11-24",
-  "groups": [
+  "postPublishers": [
     {
       "id": "hunarmand",
       "name": "Hunarmand and Craftfair",
@@ -733,7 +733,7 @@
           "checkState": "readable",
           "note": "Uzexpocentre remains a separate venue publisher.",
           "eventFamily": "visa-fw-tashkent",
-          "relatedGroupId": "uzexpocentre"
+          "relatedPostPublisherId": "uzexpocentre"
         },
         {
           "id": "november-venue-listing",
@@ -1051,7 +1051,7 @@
           "checkState": "readable",
           "note": "Separate venue source. Check CAF details with CatExpo.",
           "eventFamily": "central-asia-fashion",
-          "relatedGroupId": "atakent"
+          "relatedPostPublisherId": "atakent"
         }
       ]
     },
@@ -2495,7 +2495,7 @@
     },
     {
       "id": "twig",
-      "name": "Tashkent Women's International Group",
+      "name": "Tashkent Women's International Publisher",
       "rank": 58,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2683,7 +2683,7 @@
     },
     {
       "id": "tfw-dushanbe",
-      "name": "Tajikistan Fashion Week and Fashion Group TZ",
+      "name": "Tajikistan Fashion Week and Fashion Publisher TZ",
       "rank": 63,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -3210,7 +3210,7 @@
       "tier": "P3",
       "sourceType": "Organizer and retailer",
       "coverage": "Tashkent",
-      "rationale": "Occasional fashion presentations. The store and social accounts are one operator group.",
+      "rationale": "Occasional fashion presentations. The store and social accounts are one operator publisher.",
       "eventFamilies": [
         "glamour-avenue-shows"
       ],
@@ -3850,7 +3850,7 @@
       "tier": "P3",
       "sourceType": "Organizer",
       "coverage": "Uzbekistan",
-      "rationale": "Annual design week site with programme and news; the same event as the tashkent-design-week group, read on its own site.",
+      "rationale": "Annual design week site with programme and news; the same event as the tashkent-design-week publisher, read on its own site.",
       "eventFamilies": [],
       "aggregates": [],
       "channels": [
@@ -4172,7 +4172,7 @@
       "tier": "P3",
       "sourceType": "Ticketing",
       "coverage": "Tajikistan",
-      "rationale": "Ticketing site; the registry's ticketon group holds the .kz and .uz hosts only.",
+      "rationale": "Ticketing site; the registry's ticketon publisher holds the .kz and .uz hosts only.",
       "eventFamilies": [],
       "aggregates": [],
       "channels": [

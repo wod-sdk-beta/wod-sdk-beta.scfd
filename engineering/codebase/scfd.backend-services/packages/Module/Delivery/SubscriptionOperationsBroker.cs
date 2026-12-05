@@ -72,7 +72,7 @@ internal sealed class SubscriptionOperationsBroker(
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var sources = await ReadSourceNamesAsync(connection, transaction, cancellationToken);
-        var links = await ReadWindowLinksAsync(connection, transaction, since, scope.Groups, cancellationToken);
+        var links = await ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
         var sourceOnly = new SubscriptionSelector { Sources = selector.Sources };
         bool anySourceClause = selector.Sources.Include.Count > 0 || selector.Sources.Exclude.Count > 0;
 
@@ -150,7 +150,7 @@ internal sealed class SubscriptionOperationsBroker(
             return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, subscription.Schema, subscription.Context);
+        var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
         var newest = await PostSql.ScalarAsync(connection, transaction, $"""
             SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
             ORDER BY id DESC LIMIT 1
@@ -228,7 +228,7 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, into.Schema, into.Context);
+            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, into.Schema, into.Context);
 
             if (evaluation.Verdict == SelectorVerdict.Pending)
             {
@@ -323,7 +323,7 @@ internal sealed class SubscriptionOperationsBroker(
 
     /// <summary>Reads the live links of every post the diff window holds, in the order a post lists them.</summary>
     private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        DateTimeOffset since, IReadOnlyDictionary<Guid, Guid?> groups, CancellationToken ct)
+        DateTimeOffset since, IReadOnlyDictionary<Guid, Guid?> publishers, CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = PostSql.Command(connection, transaction, """
@@ -338,7 +338,7 @@ internal sealed class SubscriptionOperationsBroker(
             var postId = reader.GetGuid(0);
             var sourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, groups.GetValueOrDefault(sourceId), reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, publishers.GetValueOrDefault(sourceId), reader.GetString(3)));
         }
 
         return links;

@@ -6,6 +6,8 @@ export const DemoResource = {
   Hosts: 'hosts',
   /** Refers to the pipelines resource. */
   Pipelines: 'pipelines',
+  /** Refers to the post-publishers resource. */
+  PostPublishers: 'post-publishers',
   /** Refers to the posts resource. */
   Posts: 'posts',
   /** Refers to the runs resource. */
@@ -30,8 +32,6 @@ export const DemoItem = {
   Catalog: 'catalog',
   /** Refers to the events item. */
   Events: 'events',
-  /** Refers to the groups item. */
-  Groups: 'groups',
   /** Refers to the overview item. */
   Overview: 'overview',
   /** Refers to the source-images item. */

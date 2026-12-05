@@ -8,7 +8,7 @@ namespace Scfd.Tests.Unit.Delivery;
 
 public sealed class SelectorRulesTests
 {
-    private static readonly Guid GroupId = Guid.Parse("0f000000-0000-0000-0000-000000000001");
+    private static readonly Guid PostPublisherId = Guid.Parse("0f000000-0000-0000-0000-000000000001");
     private static readonly Guid SourceId = Guid.Parse("0f000000-0000-0000-0000-000000000002");
 
     public static TheoryData<string, SubscriptionSelector, string> Refusals => new()
@@ -32,8 +32,8 @@ public sealed class SelectorRulesTests
         { "unknown timeframe", new() { ExcludeTimeframes = ["soon"] }, "Timeframe" },
         { "uppercase timeframe", new() { ExcludeTimeframes = ["Past"] }, "Timeframe" },
         { "ref without an id", new() { Sources = new() { Include = [new()] } }, "exactly one" },
-        { "ref with two ids", new() { Sources = new() { Include = [new() { GroupId = GroupId, SourceId = SourceId }] } }, "exactly one" },
-        { "ref with three ids", new() { Sources = new() { Exclude = [new() { GroupId = GroupId, SourceId = SourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
+        { "ref with two ids", new() { Sources = new() { Include = [new() { PostPublisherId = PostPublisherId, SourceId = SourceId }] } }, "exactly one" },
+        { "ref with three ids", new() { Sources = new() { Exclude = [new() { PostPublisherId = PostPublisherId, SourceId = SourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
         { "exclude ref with context", new() { Sources = new() { Exclude = [new() { SourceId = SourceId, Context = Pairs(1) }] } }, "excluded source ref" },
         { "domains over the limit", new() { Domains = Enumerable.Range(0, SelectorRules.MaxDomains + 1).Select(index => new SelectorDomain { Key = "domain-" + index }).ToArray() }, "at most 50 domains" },
         { "exceptions over the limit", new() { Domains = [new() { Key = "style-fashion", Except = Enumerable.Range(0, SelectorRules.MaxExcept + 1).Select(index => "style-fashion/node-" + index).ToArray() }] }, "at most 20 exceptions" },
@@ -109,7 +109,7 @@ public sealed class SelectorRulesTests
             ],
             Topics = ["textile", "textiles", "ikat", "fashion-show", "fashion-week", "runway"],
             ExcludeTimeframes = ["past"],
-            Sources = new SelectorSources { Include = [new() { GroupId = GroupId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
+            Sources = new SelectorSources { Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
         };
 
         SelectorRules.Validate(selector).Should().BeNull();
@@ -135,9 +135,9 @@ public sealed class SelectorRulesTests
             {
                 Include =
                 [
-                    new() { GroupId = GroupId, Context = Pairs(2) },
-                    new() { GroupId = GroupId, Context = Pairs(2) },
-                    new() { GroupId = GroupId, Context = Pairs(3) },
+                    new() { PostPublisherId = PostPublisherId, Context = Pairs(2) },
+                    new() { PostPublisherId = PostPublisherId, Context = Pairs(2) },
+                    new() { PostPublisherId = PostPublisherId, Context = Pairs(3) },
                 ],
                 Exclude = [new() { SourceId = SourceId }, new() { SourceId = SourceId }],
             },
@@ -236,7 +236,7 @@ public sealed class SelectorRulesTests
     public void HasTagClause_ShouldBeTrue_ForEachTagFieldAndFalseForSourcesAlone()
     {
         SelectorRules.HasTagClause(new SubscriptionSelector()).Should().BeFalse();
-        SelectorRules.HasTagClause(new SubscriptionSelector { Sources = new SelectorSources { Include = [new() { GroupId = GroupId }] } }).Should().BeFalse();
+        SelectorRules.HasTagClause(new SubscriptionSelector { Sources = new SelectorSources { Include = [new() { PostPublisherId = PostPublisherId }] } }).Should().BeFalse();
         SelectorRules.HasTagClause(new SubscriptionSelector { SubjectTypes = ["event"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Domains = [new() { Key = "sports" }] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Topics = ["runway"] }).Should().BeTrue();
@@ -258,7 +258,7 @@ public sealed class SelectorRulesTests
             ExcludeTimeframes = ["past", "evergreen"],
             Sources = new SelectorSources
             {
-                Include = [new() { GroupId = GroupId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
+                Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
                 Exclude = [new() { SourceId = SourceId }],
             },
         };
@@ -269,7 +269,7 @@ public sealed class SelectorRulesTests
         wire["excludeTimeframes"]!.AsArray().Select(node => node!.GetValue<string>()).Should().Equal("past", "evergreen");
         wire["subjectTypes"]!.AsArray().Should().ContainSingle();
         wire["domains"]![0]!["except"]![0]!.GetValue<string>().Should().Be("style-fashion/beauty");
-        wire["sources"]!["include"]![0]!["groupId"]!.GetValue<string>().Should().Be(GroupId.ToString());
+        wire["sources"]!["include"]![0]!["postPublisherId"]!.GetValue<string>().Should().Be(PostPublisherId.ToString());
         wire["sources"]!["include"]![0]!["context"]!["defaultKind"]!.GetValue<string>().Should().Be("trade-fair");
         wire["sources"]!["include"]![0]!.AsObject().ContainsKey("sourceId").Should().BeFalse("nulls are omitted");
         var back = JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!;
@@ -289,13 +289,13 @@ public sealed class SelectorRulesTests
               "excludeDomains": [],
               "excludeTopics": [],
               "excludeTimeframes": ["past"],
-              "sources": { "include": [ { "groupId": "0f000000-0000-0000-0000-000000000001", "context": { "defaultKind": "trade-fair" } } ], "exclude": [ { "sourceId": "0f000000-0000-0000-0000-000000000002" } ] }
+              "sources": { "include": [ { "postPublisherId": "0f000000-0000-0000-0000-000000000001", "context": { "defaultKind": "trade-fair" } } ], "exclude": [ { "sourceId": "0f000000-0000-0000-0000-000000000002" } ] }
             }
             """, JsonOptionsConstants.Default)!;
 
         selector.ExcludeTimeframes.Should().Equal("past");
         selector.Domains.Should().ContainSingle().Which.Except.Should().Equal("style-fashion/beauty");
-        selector.Sources.Include[0].GroupId.Should().Be(GroupId);
+        selector.Sources.Include[0].PostPublisherId.Should().Be(PostPublisherId);
         selector.Sources.Exclude[0].SourceId.Should().Be(SourceId);
         SelectorRules.Validate(selector).Should().BeNull();
 

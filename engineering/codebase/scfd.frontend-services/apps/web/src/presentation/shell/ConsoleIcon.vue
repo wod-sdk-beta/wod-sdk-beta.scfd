@@ -21,7 +21,7 @@ const Icons = {
   available: ListPlus,
   pipelines: Workflow,
   subjects: Shapes,
-  group: Layers,
+  publisher: Layers,
   subscribers: UsersRound,
   access: ShieldCheck,
   media: Images,

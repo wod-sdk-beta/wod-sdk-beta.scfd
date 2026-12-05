@@ -187,7 +187,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
     }
 
     /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console; an
-    /// operator's name or group is kept, and a collected source takes the requested model-processing mode.</summary>
+    /// operator's name or publisher is kept, and a collected source takes the requested model-processing mode.</summary>
     private async Task<SourceModel> EnsureSourceAsync(MarketplaceSite site, ModelProcessingMode? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
@@ -215,21 +215,21 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         bool setsMode = requested is { } mode && source.ModelProcessing != mode
             && (!opensOnly || source.ModelProcessing == ModelProcessingMode.Off);
 
-        if (source.GroupId is not null && source.Name is not null && !setsMode)
+        if (source.PostPublisherId is not null && source.Name is not null && !setsMode)
             return source;
 
-        Guid? groupId = null;
-        if (source.GroupId is null)
+        Guid? postPublisherId = null;
+        if (source.PostPublisherId is null)
         {
-            var groups = Value(await registry.ListSourceGroupsAsync(cancellationToken));
-            groupId = (groups.FirstOrDefault(item => string.Equals(item.Name, site.Group, StringComparison.OrdinalIgnoreCase))
-                ?? Value(await registry.DeclareSourceGroupAsync(new() { Name = site.Group }, cancellationToken))).Id;
+            var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
+            postPublisherId = (publishers.FirstOrDefault(item => string.Equals(item.Name, site.PostPublisher, StringComparison.OrdinalIgnoreCase))
+                ?? Value(await registry.DeclarePostPublisherAsync(new() { Name = site.PostPublisher }, cancellationToken))).Id;
         }
 
         return Value(await registry.UpdateSourceAsync(source.Id, new()
         {
             Name = source.Name is null ? site.Name : null,
-            GroupId = groupId,
+            PostPublisherId = postPublisherId,
             ModelProcessing = setsMode ? requested : null,
         }, cancellationToken));
     }

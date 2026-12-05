@@ -10,9 +10,9 @@ const ActiveOffValue = '0';
 /** How long scrolling waits before it writes the scroll position (ms). @internal */
 const ScrollWriteDelayMs = 180;
 
-/** Composes the shared Sources gallery in the remembered view; `#group-{id}` opens that group. */
+/** Composes the shared Sources gallery in the remembered view; `#publisher-{id}` opens that publisher. */
 defineOptions({ name: 'SourcesPage' });
-const props = defineProps<{ focusGroup?: string }>();
+const props = defineProps<{ focusPublisher?: string }>();
 const view = useGalleryView();
 const route = useRoute();
 const router = useRouter();
@@ -60,7 +60,7 @@ onBeforeUnmount(() => clearTimeout(scrollWrite));
 <template>
   <SourcesGallery
     :view="view"
-    :focus-group="props.focusGroup"
+    :focus-publisher="props.focusPublisher"
     :browse-state="browseState"
     @update:browse-state="saveView"
   />

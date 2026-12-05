@@ -19,11 +19,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
     IReadOnlyDictionary<string, string> Context, bool Seen, string? State, bool Unmatched);
 
-/// <summary>Represents what a selector needs of the store to judge a post: the group of each source and the pipelines its
+/// <summary>Represents what a selector needs of the store to judge a post: the publisher of each source and the pipelines its
 /// section refs name.</summary>
-/// <param name="Groups">The source group of each source of the container, null for an ungrouped source.</param>
+/// <param name="PostPublishers">The post publisher of each source of the container, null for a source with none.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections);
+internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid?> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
@@ -95,15 +95,15 @@ internal static class SelectorStore
         return candidates;
     }
 
-    /// <summary>Reads the group of each source of the container, which of them a tenant may not see, and the section each
+    /// <summary>Reads the publisher of each source of the container, which of them a tenant may not see, and the section each
     /// referenced pipeline names.</summary>
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
-        var groups = new Dictionary<Guid, Guid?>();
-        await using (var command = PostSql.Command(connection, transaction, "SELECT id,group_id FROM scfd.sources"))
+        var publishers = new Dictionary<Guid, Guid?>();
+        await using (var command = PostSql.Command(connection, transaction, "SELECT id,post_publisher_id FROM scfd.sources"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                groups[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+                publishers[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : reader.GetGuid(1);
 
         var pipelines = selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)
             .Distinct().ToArray();
@@ -119,15 +119,15 @@ internal static class SelectorStore
                     StoreJson.Read(reader.GetString(2), new PipelineScope()));
         }
 
-        return new SelectorScope(groups, sections);
+        return new SelectorScope(publishers, sections);
     }
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and its links in the post's order, each with
-    /// the group of its source. The context link a selector prefers is the one that supplied the post's title.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> groups) => new()
+    /// the publisher of its source. The context link a selector prefers is the one that supplied the post's title.</summary>
+    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
     {
         Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, groups.GetValueOrDefault(link.SourceId), link.Url))],
+        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, publishers.GetValueOrDefault(link.SourceId), link.Url))],
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
@@ -137,7 +137,7 @@ internal static class SelectorStore
         StoreJson.Write(new StoredMatch(version, evaluation.Verdict, evaluation.Clauses, evaluation.Context));
 
     /// <summary>Returns the problem in a normalized selector, or null when it is valid: the limits and forms of
-    /// <see cref="SelectorRules.Validate"/>, then every domain key an active taxonomy node, and every source ref a group,
+    /// <see cref="SelectorRules.Validate"/>, then every domain key an active taxonomy node, and every source ref a publisher,
     /// source or pipeline of the container.</summary>
     internal static async Task<string?> ValidateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, SubscriptionSelector selector, CancellationToken ct)
     {
@@ -162,7 +162,7 @@ internal static class SelectorStore
         var refs = Refs(selector).ToList();
         foreach (var (table, label, ids) in new[]
                  {
-                     ("scfd.source_groups", "Source group", refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value)),
+                     ("scfd.post_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
                      ("scfd.sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
                      ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })

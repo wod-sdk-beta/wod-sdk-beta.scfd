@@ -22,19 +22,19 @@ describe('SCFD console client', () => {
             ? [{ sourceId: 's', name: 'Afisha.uz', state: 'idle', newPostsDaily: [], sections: [], health: {} }]
             : path === '/api/sources/s/posts'
               ? [{ postId: 'p', kind: 'event' }]
-              : path.endsWith('/revisions') || path === '/api/sources/groups'
+              : path.endsWith('/revisions') || path === '/api/post-publishers'
                 ? []
                 : { id: 'x', links: [] },
       });
     });
     const api = createScfdClient({ fetch });
     expect((await api.listSourceOverview()).ok).toBe(true);
-    expect((await api.listSourceGroups()).ok).toBe(true);
+    expect((await api.listPostPublishers()).ok).toBe(true);
     expect((await api.listSourcePosts('s')).ok).toBe(true);
     expect((await api.listPostRevisions('p')).ok).toBe(true);
     expect((await api.getPost('p')).ok).toBe(true);
-    await api.createSourceGroup({ name: 'Afisha' });
-    await api.updateSource('s', { groupId: null, clearGroup: true });
+    await api.createPostPublisher({ name: 'Afisha' });
+    await api.updateSource('s', { postPublisherId: null, clearPostPublisher: true });
     await api.setSourceReading('s', { minDelayMs: 5000 });
     const calls = fetch.mock.calls.map(([url, init]) => {
       const address = new URL(String(url), 'https://console.example/sources/one/posts');
@@ -42,15 +42,18 @@ describe('SCFD console client', () => {
     });
     expect(calls).toEqual([
       'GET /api/sources/overview',
-      'GET /api/sources/groups',
+      'GET /api/post-publishers',
       'GET /api/sources/s/posts?limit=200',
       'GET /api/posts/p/revisions',
       'GET /api/posts/p',
-      'POST /api/sources/groups',
+      'POST /api/post-publishers',
       'PUT /api/sources/s',
       'PUT /api/sources/s/reading',
     ]);
-    expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({ groupId: null, clearGroup: true });
+    expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({
+      postPublisherId: null,
+      clearPostPublisher: true,
+    });
   });
 
   describe('shape guards on the fields the console reads', () => {

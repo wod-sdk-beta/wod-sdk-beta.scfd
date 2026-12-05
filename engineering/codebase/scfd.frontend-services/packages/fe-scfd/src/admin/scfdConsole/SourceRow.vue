@@ -14,7 +14,7 @@ import { readMethodOf } from './SourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-/** A source in one line of its group's list: icon, name, the last-collection pill, its state and trend. */
+/** A source in one line of its publisher's list: icon, name, the last-collection pill, its state and trend. */
 defineOptions({ name: 'SourceRow' });
 const props = defineProps<{ source: SourceOverviewModel; trendMax?: number }>();
 </script>

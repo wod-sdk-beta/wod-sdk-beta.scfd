@@ -128,7 +128,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
   - [ ] Fix the `Tooltip` enter flash
   - [ ] Fix the `SourcesGallery` snap-back on a late URL echo
 - [ ] Discuss the long source names
-  - the unprovisioned Ocharo registry groups, for example "Hunarmand and Craftfair", 24 characters
+  - the unprovisioned Ocharo registry publishers, for example "Hunarmand and Craftfair", 24 characters
 - [ ] Source page pass, rest of the page top to bottom
   - Overview cards, Posts, Processed, Pipelines, Activity, Settings at all checkpoint widths, then the Sources list
 
@@ -279,7 +279,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Full Runs history | feature | the source's Runs tab shows the latest 50 runs per pipeline |
 | Browsing state in the URL | feature | search, filters, collapse and scroll live in the console session only, so a link or reload loses them |
 | Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no Post FollowUp Capture yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid gets sort and filters that surface sources never collected and sources with no schedule, where sources are compared |
-| Custom source-group glyph | feature | the shared Group glyph is provisional |
+| Custom post-publisher glyph | feature | the shared Publisher glyph is provisional |
 | Pipelines in the sidebar or the operator menu | decision | the console lists Pipelines in the sidebar; console decision #42 puts it in the operator menu · needs the developer |
 | Map pins for processed places | feature | a processed event's or listing's place opens as a Yandex Maps pin and a Google Maps pin; a place neither search resolves is flagged on the card and queued for the custom locations list; resolution comes from the shared WoW2 Locations domain (wow-two-ws `docs/platform-apps.md` #18), never a console-only geocoder · the links shipped 2026-11-20 as the fe sdk `domain/maps` `MapLinks` (a search on the place text, no geocoding); the links now show in the console beside every place; the unresolved flag and the custom list wait for Locations |
 | Evidence for every extracted field | feature | the processed post page quotes evidence only for dates, prices, registration and a listing's price and terms; the extraction answer stores none for name, place, format, access and status, so their rows show no quote. Add evidence spans to those fields in both extraction prompts, then the page shows them |

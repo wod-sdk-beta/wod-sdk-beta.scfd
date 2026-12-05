@@ -224,7 +224,7 @@ internal sealed class ModuleDeliveryBroker(
             if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
 
             considered++;
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, schema, context);
+            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, schema, context);
 
             if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
@@ -342,7 +342,7 @@ internal sealed class ModuleDeliveryBroker(
                 if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
 
                 considered++;
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.Groups), scope.Sections, declaration.Schema, declaration.Context);
+                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
                 if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
                 else if (evaluation.Verdict == SelectorVerdict.Match
                          && await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventTypes.PostNew, null, null, "backfill", now,

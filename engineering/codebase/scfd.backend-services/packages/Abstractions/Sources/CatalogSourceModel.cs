@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Represents one catalog entry as an instance stands on it: what it is, whether it is turned on and which sources it set up.</summary>
 public sealed record CatalogSourceModel
 {
-    /// <summary>Gets the entry's key: <c>ocharo.{groupId}</c> or <c>marketplace.{siteKey}</c>.</summary>
+    /// <summary>Gets the entry's key: <c>ocharo.{postPublisherId}</c> or <c>marketplace.{siteKey}</c>.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets the key of the catalog the entry belongs to.</summary>

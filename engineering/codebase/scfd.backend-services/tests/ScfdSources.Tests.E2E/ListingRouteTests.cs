@@ -179,7 +179,7 @@ public sealed class ListingRouteTests
     public async Task An_afisha_post_still_queues_its_tagging_call()
     {
         await using var stack = await StartAsync();
-        var run = await RunOcharoAsync(stack, ["setup", "--group", "afisha", "--model-processing", "auto", "--run"]);
+        var run = await RunOcharoAsync(stack, ["setup", "--publisher", "afisha", "--model-processing", "auto", "--run"]);
         var channel = run.GetProperty("subscriptions").EnumerateArray().First();
         Guid pipelineId = channel.GetProperty("pipelineId").GetGuid();
         Guid runId = run.GetProperty("runs").EnumerateArray().First(item => item.GetProperty("pipelineId").GetGuid() == pipelineId).GetProperty("runId").GetGuid();

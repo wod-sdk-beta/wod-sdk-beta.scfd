@@ -17,6 +17,6 @@ public sealed record OcharoSourcePreset(string Key, string Name, IReadOnlyList<s
     /// <summary>The original opt-in publisher profiles, selected from the source registry.</summary>
     public static OcharoSourcePreset Instagram { get; } = Defaults.Single(preset => preset.Family == SourceFamily.Instagram);
 
-    /// <summary>The website presets used by callers that do not select publisher groups.</summary>
+    /// <summary>The website presets used by callers that do not select publishers.</summary>
     public static IReadOnlyList<OcharoSourcePreset> All { get; } = Defaults.Where(preset => preset.Family == SourceFamily.Site).ToArray();
 }

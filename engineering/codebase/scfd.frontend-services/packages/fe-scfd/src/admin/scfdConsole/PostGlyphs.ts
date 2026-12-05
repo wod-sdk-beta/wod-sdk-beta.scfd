@@ -80,8 +80,8 @@ export const Glyph = {
   Social: 'social',
   /** Refers to a house, for a branch. */
   Branch: 'branch',
-  /** Refers to a network, for a group. */
-  Group: 'group',
+  /** Refers to a network, for a publisher. */
+  Publisher: 'publisher',
 } as const;
 
 export type Glyph = (typeof Glyph)[keyof typeof Glyph];
@@ -116,7 +116,7 @@ export const Glyphs = {
   [Glyph.Instagram]: Instagram,
   [Glyph.Social]: MessageSquare,
   [Glyph.Branch]: House,
-  [Glyph.Group]: Network,
+  [Glyph.Publisher]: Network,
 } as const satisfies Record<Glyph, unknown>;
 
 export type GlyphName = Glyph;

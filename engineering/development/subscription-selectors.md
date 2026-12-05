@@ -1,7 +1,7 @@
 # Subscription selectors
 
 A selector subscription follows Layer 1 tags and sources over the pool instead of one pipeline: subject types, taxonomy
-domains, topics, timeframes and source groups, as data a client edits. The `subscriptions` host verb lists, changes,
+domains, topics, timeframes and post publishers, as data a client edits. The `subscriptions` host verb lists, changes,
 previews, diffs, explains and adopts them from the deployed host, so the shadow period and the consumer's cutover run
 through Wheelhouse Run with no operator token.
 Contract: `../architecture/contract.md` § Subscription selectors (wire, limits, evaluation, deliverability, operations).
@@ -128,11 +128,11 @@ adopter.
 
 Ocharo's selector is `ocharo setup … --selector` (`deployment.md` § Provisioning Ocharo on a target); `--selector-reset`
 puts the shipped file back after a client's edit. The file, `ocharo-selector.json` (format `ocharo-selector@1`), sets
-`followRegistry: true` (optional, false by default): setup binds the source group of every registry publisher the
-instance provisions, in registry rank order, each with `sourceGroup` and `sourceName` in its context. Its `sources[]`
+`followRegistry: true` (optional, false by default): setup binds the post publisher of every registry publisher the
+instance provisions, in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `sources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
 is not provisioned is skipped; an instance with no registry publisher refuses, and `sources` may be empty only with the
-flag. Without it the file lists the publishers it binds and refuses one whose group is missing. A consumer's cutover to
+flag. Without it the file lists the publishers it binds and refuses one that is missing. A consumer's cutover to
 a selector subscription runs in this order:
 
 1. Provision the selector once the sources are `auto` and tagged (§ What the selector needs); a second `ocharo setup …

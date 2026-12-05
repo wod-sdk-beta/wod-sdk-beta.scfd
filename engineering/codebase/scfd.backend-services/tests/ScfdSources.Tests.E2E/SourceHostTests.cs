@@ -116,7 +116,7 @@ public sealed class SourceHostTests
         capabilities.GetProperty("workKinds").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
 
         JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", new { enableSchedules = true, includeInstagram = true }));
-        var expectedInstagram = OcharoSourceRegistry.Current.Groups.SelectMany(group => group.Channels)
+        var expectedInstagram = OcharoSourceRegistry.Current.PostPublishers.SelectMany(publisher => publisher.Channels)
             .Where(channel => channel.AdapterKey == InstagramSourceAdapter.AdapterKey && channel.Setup == "default").ToArray();
         var instagramRoutes = withInstagram.GetProperty("sources").EnumerateArray()
             .Where(item => item.GetProperty("sourceKey").GetString() == InstagramSourceAdapter.AdapterKey).ToArray();

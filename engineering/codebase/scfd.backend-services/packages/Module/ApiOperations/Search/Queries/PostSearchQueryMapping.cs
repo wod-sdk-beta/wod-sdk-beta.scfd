@@ -13,7 +13,7 @@ internal static class PostSearchQueryMapping
         {
             IncludeSourceIds.Count: 0,
             ExcludeSourceIds.Count: 0,
-            IncludeSourceGroupIds.Count: 0,
-            ExcludeSourceGroupIds.Count: 0,
+            IncludePostPublisherIds.Count: 0,
+            ExcludePostPublisherIds.Count: 0,
         };
 }

@@ -34,21 +34,21 @@ public abstract class ScfdReadBrokerConformance
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var group = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Arts publisher" }))
+        var publisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Arts publisher" }))
             .ValueOrThrow();
-        var hiddenGroup = (await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Hidden publisher" }))
+        var hiddenPublisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Hidden publisher" }))
             .ValueOrThrow();
         var source = await RegisterSourceAsync("public", SourcePermission.Open);
         var hiddenSource = await RegisterSourceAsync("denied", SourcePermission.Denied);
-        (await Registry.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = group.Id, Name = "Arts channel" })).ValueOrThrow();
-        (await Registry.UpdateSourceAsync(hiddenSource.Id, new SourceUpdate { GroupId = hiddenGroup.Id })).ValueOrThrow();
+        (await Registry.UpdateSourceAsync(source.Id, new SourceUpdate { PostPublisherId = publisher.Id, Name = "Arts channel" })).ValueOrThrow();
+        (await Registry.UpdateSourceAsync(hiddenSource.Id, new SourceUpdate { PostPublisherId = hiddenPublisher.Id })).ValueOrThrow();
 
         var directory = (await Broker.GetAllSources()).ValueOrThrow();
         var selected = directory.Sources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
-        selected.GroupId.Should().Be(group.Id);
+        selected.PostPublisherId.Should().Be(publisher.Id);
         selected.Name.Should().Be("Arts channel");
-        directory.Groups.Should().ContainSingle().Which.Should().Be(new PostSearchSourceGroup(group.Id, group.Name));
+        directory.PostPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
 
         var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.GetUtcNow());
         var post = (await Broker.GetPostById(firstPost)).ValueOrThrow();

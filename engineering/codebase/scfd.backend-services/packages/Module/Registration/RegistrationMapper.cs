@@ -44,7 +44,7 @@ internal static class RegistrationMapper
         Family = row.Family,
         Handle = row.Handle,
         Name = row.DisplayName,
-        GroupId = row.GroupId,
+        PostPublisherId = row.PostPublisherId,
         Posture = row.Posture,
         Permission = row.Permission,
         ModelProcessing = row.ModelProcessing,
@@ -60,7 +60,7 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static SourceGroupModel ToModel(this SourceGroupRow row) => new()
+    public static PostPublisherModel ToModel(this PostPublisherRow row) => new()
     {
         Id = row.Id,
         

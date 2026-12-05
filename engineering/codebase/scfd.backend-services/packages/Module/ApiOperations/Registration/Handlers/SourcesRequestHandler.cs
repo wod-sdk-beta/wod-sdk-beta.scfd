@@ -15,8 +15,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class SourcesRequestHandler(IRegistrationBroker broker, SourceCapabilitiesResolver capabilities)
     : ICommandHandler<UpdateSourceCommand, AppResult<SourceModel>>,
-        ICommandHandler<DeclareSourceGroupCommand, AppResult<SourceGroupModel>>,
-        IQueryHandler<ListSourceGroupsQuery, AppResult<IReadOnlyList<SourceGroupModel>>>,
+        ICommandHandler<DeclarePostPublisherCommand, AppResult<PostPublisherModel>>,
+        IQueryHandler<ListPostPublishersQuery, AppResult<IReadOnlyList<PostPublisherModel>>>,
         IQueryHandler<GetSourceQuery, AppResult<SourceModel>>,
         IQueryHandler<GetSourceCapabilitiesQuery, AppResult<SourceCapabilitiesModel>>,
         IQueryHandler<ListSourcesQuery, AppResult<IReadOnlyList<SourceModel>>>,
@@ -32,19 +32,19 @@ internal sealed class SourcesRequestHandler(IRegistrationBroker broker, SourceCa
         return (await broker.UpdateSourceAsync(sourceId, update, ct)).ToAppResult();
     }
 
-    public async ValueTask<AppResult<SourceGroupModel>> HandleAsync(DeclareSourceGroupCommand message, CancellationToken ct)
+    public async ValueTask<AppResult<PostPublisherModel>> HandleAsync(DeclarePostPublisherCommand message, CancellationToken ct)
     {
         var declaration = message.Declaration;
 
-        return (await broker.DeclareSourceGroupAsync(declaration, ct)).ToAppResult();
+        return (await broker.DeclarePostPublisherAsync(declaration, ct)).ToAppResult();
     }
 
-    public async ValueTask<AppResult<IReadOnlyList<SourceGroupModel>>> HandleAsync(ListSourceGroupsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<PostPublisherModel>>> HandleAsync(ListPostPublishersQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
-            return AppResult<IReadOnlyList<SourceGroupModel>>.Fail(AppErrorFactory.Unauthorized());
+            return AppResult<IReadOnlyList<PostPublisherModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await broker.ListSourceGroupsAsync(ct)).ToAppResult();
+        return (await broker.ListPostPublishersAsync(ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<SourceModel>> HandleAsync(GetSourceQuery message, CancellationToken ct)

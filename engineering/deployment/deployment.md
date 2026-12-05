@@ -150,7 +150,7 @@ database, API audience and operator credentials.
 
 ## Provisioning Ocharo on a target
 
-`dotnet Scfd.Api.dll ocharo setup --group afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
+`dotnet Scfd.Api.dll ocharo setup --publisher afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
@@ -168,7 +168,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   every selected source: a new source registers with it, an existing one is updated. Without the option a new source
   registers `off` and an existing one keeps whatever mode it has, so setup never refuses a source an operator opened
   (a different robots posture still refuses). harvest-dev switches Afisha with
-  `ocharo setup --group afisha --model-processing auto`; `sources processing --list` reads the result
+  `ocharo setup --publisher afisha --model-processing auto`; `sources processing --list` reads the result
   (`ai-operations.md` § Setting the mode from the host).
 - `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wow2.event.v1`, context
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
@@ -176,35 +176,35 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
   `sources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
-  to the source group of that name and adds `sourceGroup` and `sourceName` to that ref's context, where
+  to the post publisher of that name and adds `postPublisher` and `sourceName` to that ref's context, where
   the payload `context` carries them. Name the publishers Ocharo should see
-  (`ocharo setup --group afisha --group anons --group caex --group uzexpocentre --selector`; CAEx's calendar is a
-  selected channel the default setup lacks, and Hunarmand stays out while it is paused, so leave its group out); a
+  (`ocharo setup --publisher afisha --publisher anons --publisher caex --publisher uzexpocentre --selector`; CAEx's calendar is a
+  selected channel the default setup lacks, and Hunarmand stays out while it is paused, so leave it out); a
   instance with no registry publisher refuses with `No registry publisher is provisioned in the Ocharo instance; run
   setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
-  needs its group first, and a missing one refuses with `Group {id} is not provisioned in the Ocharo instance; run
-  setup with --group {id}.`. Repeating the verb keeps the subscription as it is, a client's edits included;
+  needs provisioning first, and a missing one refuses with `Publisher {id} is not provisioned in the Ocharo container; run
+  setup with --publisher {id}.`. Repeating the verb keeps the subscription as it is, a client's edits included;
   `--selector-reset` (only with `--selector`) puts the file's selector back as a selector change by `ocharo setup`, and
   a file equal to the stored selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being
   created beside it until they retire.
 - `--run` queues one bounded capture run per pipeline for the running worker. `--refresh` queues one refresh run per
   pipeline: the worker re-reads every known post, so a changed reader emits `post.changed` for each post whose
   projection changed.
-- The last stdout line is one JSON object: `tenantId`, `subscriptions` (`groupId`, `channelId`,
+- The last stdout line is one JSON object: `tenantId`, `subscriptions` (`postPublisherId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
   It also carries `workerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
   on this target; the run waits for a worker.`
 - `--tenant <slug>` gives another tenant its own subscriptions;
-  `ocharo setup --group afisha --tenant isolation-check` creates the empty second tenant whose subscription a
+  `ocharo setup --publisher afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
 
-`dotnet Scfd.Api.dll ocharo status [--group afisha]` writes nothing. Its last stdout line names the tenant
+`dotnet Scfd.Api.dll ocharo status [--publisher afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
 
-The HTTP form, `POST /api/ocharo/sources/setup`, takes `{ enableSchedules, includeInstagram, groupIds?, selector,
+The HTTP form, `POST /api/ocharo/sources/setup`, takes `{ enableSchedules, includeInstagram, postPublisherIds?, selector,
 selectorReset }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
 
 ## Private source media

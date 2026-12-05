@@ -24,13 +24,13 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var first = await Run(host.Services, ["setup", "--group", "afisha", "--run"]);
-        var again = await Run(host.Services, ["setup", "--group", "afisha"]);
+        var first = await Run(host.Services, ["setup", "--publisher", "afisha", "--run"]);
+        var again = await Run(host.Services, ["setup", "--publisher", "afisha"]);
 
         first.Exit.Should().Be(0, first.Error);
         var result = JsonDocument.Parse(first.Output.TrimEnd().Split('\n')[^1]).RootElement;
         var subscriptions = result.GetProperty("subscriptions").EnumerateArray().ToArray();
-        subscriptions.Should().NotBeEmpty().And.OnlyContain(item => item.GetProperty("groupId").GetString() == "afisha");
+        subscriptions.Should().NotBeEmpty().And.OnlyContain(item => item.GetProperty("postPublisherId").GetString() == "afisha");
         result.GetProperty("runs").GetArrayLength().Should().Be(subscriptions.Length, "--run queues one capture per pipeline");
         again.Exit.Should().Be(0, again.Error);
         var repeated = JsonDocument.Parse(again.Output.TrimEnd().Split('\n')[^1]).RootElement;
@@ -45,17 +45,17 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        (await Run(host.Services, ["setup", "--group", "teplo"])).Exit.Should().Be(1);
+        (await Run(host.Services, ["setup", "--publisher", "teplo"])).Exit.Should().Be(1);
 
-        var first = await Run(host.Services, ["setup", "--group", "teplo", "--instagram", "--schedules", "--run"]);
-        var again = await Run(host.Services, ["setup", "--group", "teplo", "--instagram", "--schedules"]);
+        var first = await Run(host.Services, ["setup", "--publisher", "teplo", "--instagram", "--schedules", "--run"]);
+        var again = await Run(host.Services, ["setup", "--publisher", "teplo", "--instagram", "--schedules"]);
 
         first.Exit.Should().Be(0, first.Error);
         again.Exit.Should().Be(0, again.Error);
         using var firstJson = JsonDocument.Parse(first.Output.TrimEnd().Split('\n')[^1]);
         using var againJson = JsonDocument.Parse(again.Output.TrimEnd().Split('\n')[^1]);
         var subscriptions = firstJson.RootElement.GetProperty("subscriptions").EnumerateArray().ToArray();
-        subscriptions.Should().HaveCount(3).And.OnlyContain(item => item.GetProperty("groupId").GetString() == "teplo");
+        subscriptions.Should().HaveCount(3).And.OnlyContain(item => item.GetProperty("postPublisherId").GetString() == "teplo");
         firstJson.RootElement.GetProperty("runs").GetArrayLength().Should().Be(3);
         againJson.RootElement.GetProperty("runs").GetArrayLength().Should().Be(0);
         againJson.RootElement.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("pipelineId").GetGuid())
@@ -77,12 +77,12 @@ public sealed class OcharoSetupVerbTests
     public async Task Selected_Instagram_publishers_switch_between_hourly_collection_and_manual_tests()
     {
         await using var host = await StartAsync();
-        var original = await Run(host.Services, ["setup", "--group", "afisha", "--schedules", "--selector"]);
+        var original = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules", "--selector"]);
 
         original.Exit.Should().Be(0, original.Error);
 
         var hourly = await Run(host.Services,
-            ["setup", "--group", "afisha", "--group", "art-time", "--instagram-hourly", "--model-processing", "auto", "--selector"]);
+            ["setup", "--publisher", "afisha", "--publisher", "art-time", "--instagram-hourly", "--model-processing", "auto", "--selector"]);
 
         hourly.Exit.Should().Be(0, hourly.Error);
         using var json = JsonDocument.Parse(hourly.Output.TrimEnd().Split('\n')[^1]);
@@ -92,7 +92,7 @@ public sealed class OcharoSetupVerbTests
 
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Guid pipelineId = registered.Single(row => row.GetProperty("groupId").GetString() == "art-time").GetProperty("pipelineId").GetGuid();
+        Guid pipelineId = registered.Single(row => row.GetProperty("postPublisherId").GetString() == "art-time").GetProperty("pipelineId").GetGuid();
         var pipeline = Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value;
 
         pipeline.Limits.MaxItems.Should().Be(50);
@@ -102,7 +102,7 @@ public sealed class OcharoSetupVerbTests
             .Should().Be(ModelProcessingMode.Auto);
 
         var manual = await Run(host.Services,
-            ["setup", "--group", "art-time", "--instagram-manual", "--model-processing", "manual"]);
+            ["setup", "--publisher", "art-time", "--instagram-manual", "--model-processing", "manual"]);
 
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
@@ -134,7 +134,7 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var refreshed = await Run(host.Services, ["setup", "--group", "afisha", "--refresh", "--refresh"]);
+        var refreshed = await Run(host.Services, ["setup", "--publisher", "afisha", "--refresh", "--refresh"]);
 
         refreshed.Exit.Should().Be(0, refreshed.Error);
         var result = JsonDocument.Parse(refreshed.Output.TrimEnd().Split('\n')[^1]).RootElement;
@@ -148,10 +148,10 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var missing = await Run(host.Services, ["status", "--group", "afisha"]);
-        await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
-        var status = await Run(host.Services, ["status", "--group", "afisha"]);
-        var again = await Run(host.Services, ["status", "--group", "afisha"]);
+        var missing = await Run(host.Services, ["status", "--publisher", "afisha"]);
+        await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
+        var status = await Run(host.Services, ["status", "--publisher", "afisha"]);
+        var again = await Run(host.Services, ["status", "--publisher", "afisha"]);
 
         missing.Exit.Should().Be(1);
         status.Exit.Should().Be(0, status.Error);
@@ -172,7 +172,7 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var setup = await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
+        var setup = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
 
         setup.Exit.Should().Be(0, setup.Error);
         using var result = JsonDocument.Parse(setup.Output.TrimEnd().Split('\n')[^1]);
@@ -196,7 +196,7 @@ public sealed class OcharoSetupVerbTests
     public async Task Setup_with_schedules_keeps_tuned_stages_and_does_not_enable_capture()
     {
         await using var host = await StartAsync();
-        var initial = await Run(host.Services, ["setup", "--group", "afisha"]);
+        var initial = await Run(host.Services, ["setup", "--publisher", "afisha"]);
 
         initial.Exit.Should().Be(0, initial.Error);
         using var result = JsonDocument.Parse(initial.Output.TrimEnd().Split('\n')[^1]);
@@ -216,11 +216,11 @@ public sealed class OcharoSetupVerbTests
             ],
         }));
 
-        var setup = await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
+        var setup = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
 
         setup.Exit.Should().Be(0, setup.Error);
 
-        var again = await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
+        var again = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
 
         again.Exit.Should().Be(0, again.Error);
 
@@ -240,8 +240,8 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var ocharo = await Run(host.Services, ["setup", "--group", "afisha"]);
-        var probe = await Run(host.Services, ["setup", "--group", "afisha", "--tenant", "isolation-check"]);
+        var ocharo = await Run(host.Services, ["setup", "--publisher", "afisha"]);
+        var probe = await Run(host.Services, ["setup", "--publisher", "afisha", "--tenant", "isolation-check"]);
 
         probe.Exit.Should().Be(0, probe.Error);
         var owner = JsonDocument.Parse(ocharo.Output.TrimEnd().Split('\n')[^1]).RootElement;
@@ -257,13 +257,13 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var created = await Run(host.Services, ["setup", "--group", "afisha", "--model-processing", "manual"]);
+        var created = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "manual"]);
         var modesAfterCreate = await ModesAsync(host);
-        var opened = await Run(host.Services, ["setup", "--group", "afisha", "--model-processing", "AUTO"]);
+        var opened = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "AUTO"]);
         var modesAfterOpen = await ModesAsync(host);
-        var kept = await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
+        var kept = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
         var modesAfterKeep = await ModesAsync(host);
-        var closed = await Run(host.Services, ["setup", "--group", "afisha", "--model-processing", "off"]);
+        var closed = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "off"]);
         var modesAfterClose = await ModesAsync(host);
 
         created.Exit.Should().Be(0, created.Error);
@@ -281,7 +281,7 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        (await Run(host.Services, ["setup", "--group", "afisha"])).Exit.Should().Be(0);
+        (await Run(host.Services, ["setup", "--publisher", "afisha"])).Exit.Should().Be(0);
         (await ModesAsync(host)).Should().NotBeEmpty().And.OnlyContain(mode => mode == ModelProcessingMode.Off);
         using (var scope = host.Services.CreateScope())
         {
@@ -290,14 +290,14 @@ public sealed class OcharoSetupVerbTests
                 Assert.IsType<Result<SourceModel>.Success>(await registry.UpdateSourceAsync(source.Id, new() { ModelProcessing = ModelProcessingMode.Auto }));
         }
 
-        var again = await Run(host.Services, ["setup", "--group", "afisha", "--schedules"]);
+        var again = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
 
         again.Exit.Should().Be(0, "a differing mode is no longer a conflict: " + again.Error);
         (await ModesAsync(host)).Should().OnlyContain(mode => mode == ModelProcessingMode.Auto);
     }
 
     /// <summary>The publishers <c>ocharo-selector.json</c> lists; CAEx's calendar is a selected channel, so the default setup lacks it.</summary>
-    private static readonly string[] SelectorGroups = ["afisha", "anons", "caex", "uzexpocentre"];
+    private static readonly string[] SelectorPublishers = ["afisha", "anons", "caex", "uzexpocentre"];
 
     [Fact]
     public async Task Setup_WithSelector_ShouldCreateOneSubscription_AndReuseIt()
@@ -330,9 +330,9 @@ public sealed class OcharoSetupVerbTests
         stored.Selector!.SubjectTypes.Should().Equal("event");
         stored.Selector.ExcludeTimeframes.Should().Equal("past");
         var include = stored.Selector.Sources.Include;
-        include.Select(reference => reference.Context["sourceGroup"]).Should().Equal(SelectorGroups);
-        include.Single(reference => reference.Context["sourceGroup"] == "caex").Context["defaultKind"].Should().Be("exhibition");
-        (await GroupNamesAsync(host, include.Select(reference => reference.GroupId!.Value))).Should()
+        include.Select(reference => reference.Context["postPublisher"]).Should().Equal(SelectorPublishers);
+        include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
+        (await PublisherNamesAsync(host, include.Select(reference => reference.PostPublisherId!.Value))).Should()
             .Equal("Afisha Uzbekistan", "ANONS Uzbekistan", "CAEx Uzbekistan", "Uzexpocentre");
         reused.GetProperty("subscriptions").GetArrayLength().Should().BePositive("the per-pipeline filter subscriptions keep being created");
     }
@@ -342,7 +342,7 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var setup = await Run(host.Services, ["setup", "--group", "afisha"]);
+        var setup = await Run(host.Services, ["setup", "--publisher", "afisha"]);
 
         setup.Exit.Should().Be(0, setup.Error);
         Last(setup.Output).TryGetProperty("selectorSubscriptionId", out _).Should().BeFalse();
@@ -400,27 +400,27 @@ public sealed class OcharoSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var first = await Run(host.Services, ["setup", "--group", "afisha", "--selector"]);
+        var first = await Run(host.Services, ["setup", "--publisher", "afisha", "--selector"]);
 
         first.Exit.Should().Be(0, first.Error);
         Last(first.Output).GetProperty("selectorVersion").GetInt32().Should().Be(1);
 
         var stored = Assert.Single(await SelectorSubscriptionsAsync(host));
 
-        stored.Selector!.Sources.Include.Select(reference => reference.Context["sourceGroup"]).Should().Equal("afisha");
+        stored.Selector!.Sources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha");
 
-        var more = await Run(host.Services, ["setup", "--group", "caex", "--group", "anons", "--selector", "--selector-reset"]);
+        var more = await Run(host.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
 
         more.Exit.Should().Be(0, more.Error);
         Last(more.Output).GetProperty("selectorVersion").GetInt32().Should().Be(2);
 
         var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.Sources.Include;
 
-        include.Select(reference => reference.Context["sourceGroup"]).Should().Equal("afisha", "anons", "caex");
-        include.Single(reference => reference.Context["sourceGroup"] == "caex").Context["defaultKind"].Should().Be("exhibition");
+        include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha", "anons", "caex");
+        include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
     }
 
-    private static string[] SelectorSetup() => ["setup", .. SelectorGroups.SelectMany(group => new[] { "--group", group }), "--selector"];
+    private static string[] SelectorSetup() => ["setup", .. SelectorPublishers.SelectMany(publisher => new[] { "--publisher", publisher }), "--selector"];
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement;
 
@@ -435,14 +435,14 @@ public sealed class OcharoSetupVerbTests
         return [.. subscriptions.Where(subscription => subscription.Kind == SubscriptionKind.Selector)];
     }
 
-    private static async Task<string[]> GroupNamesAsync(WebApplication host, IEnumerable<Guid> ids)
+    private static async Task<string[]> PublisherNamesAsync(WebApplication host, IEnumerable<Guid> ids)
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var groups = Assert.IsType<Result<IReadOnlyList<SourceGroupModel>>.Success>(await registry.ListSourceGroupsAsync()).Value;
+        var publishers = Assert.IsType<Result<IReadOnlyList<PostPublisherModel>>.Success>(await registry.ListPostPublishersAsync()).Value;
 
-        return [.. ids.Select(id => groups.Single(group => group.Id == id).Name)];
+        return [.. ids.Select(id => publishers.Single(publisher => publisher.Id == id).Name)];
     }
 
     private static async Task<List<ModelProcessingMode>> ModesAsync(WebApplication host)
@@ -463,7 +463,7 @@ public sealed class OcharoSetupVerbTests
 
     [Theory]
     [InlineData("ocharo")]
-    [InlineData("ocharo setup --group")]
+    [InlineData("ocharo setup --publisher")]
     [InlineData("ocharo setup --force")]
     [InlineData("ocharo setup --model-processing")]
     [InlineData("ocharo setup --model-processing loud")]

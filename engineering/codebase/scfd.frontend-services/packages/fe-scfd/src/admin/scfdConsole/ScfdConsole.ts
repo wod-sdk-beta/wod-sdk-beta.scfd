@@ -29,7 +29,7 @@ import {
   type RunModel,
   type ScheduleModel,
   type SourceCapabilitiesModel,
-  type SourceGroupModel,
+  type PostPublisherModel,
   type SourceModel,
   type SourceOverviewModel,
   type SourcePostModel,
@@ -83,7 +83,7 @@ export interface ActionOptions {
 /** Names a place in the console, so a panel can link to it without knowing the host app's routes. */
 export type ConsolePlace =
   | { readonly kind: typeof PlaceKind.Home }
-  | { readonly kind: typeof PlaceKind.Sources; readonly group?: string }
+  | { readonly kind: typeof PlaceKind.Sources; readonly publisher?: string }
   /** The registered sources this instance has not turned on, for operators. */
   | { readonly kind: typeof PlaceKind.Available }
   | {
@@ -248,7 +248,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const runStates = shallowRef<Readonly<Record<string, ReadState>>>({});
   const overviews = shallowRef<readonly SourceOverviewModel[]>([]);
   const overviewState = ref<ReadState>(ReadState.Loading);
-  const groups = shallowRef<readonly SourceGroupModel[]>([]);
+  const publishers = shallowRef<readonly PostPublisherModel[]>([]);
   /** The instance's source catalog: every registered source and whether this instance turned it on. */
   const catalog = shallowRef<readonly CatalogSourceModel[]>([]);
   const catalogState = ref<ReadState>(ReadState.Loading);
@@ -330,8 +330,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return overviews.value.find((item) => item.sourceId === sourceId);
   }
 
-  function groupOf(groupId?: string) {
-    return groupId ? groups.value.find((item) => item.id === groupId) : undefined;
+  function publisherOf(postPublisherId?: string) {
+    return postPublisherId ? publishers.value.find((item) => item.id === postPublisherId) : undefined;
   }
 
   /** A source's display name: the overview's, else the registry's name or handle. */
@@ -535,11 +535,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         }
         return result;
       });
-      const [sourceResult, pipelineResult, overviewResult, groupResult, subscriptionResult] = await Promise.all([
+      const [sourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult] = await Promise.all([
         api.listSources(reading),
         api.listPipelines(reading),
         overviewRead,
-        api.listSourceGroups(reading),
+        api.listPostPublishers(reading),
         api.listSubscriptions(reading),
       ]);
       if (superseded()) return;
@@ -563,7 +563,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         });
       }
       if (!overviewResult.ok) overviewState.value = failedState(overviewState.value);
-      if (groupResult.ok) groups.value = groupResult.value;
+      if (publisherResult.ok) publishers.value = publisherResult.value;
       if (subscriptionResult.ok) subscriptions.value = subscriptionResult.value;
       subscriptionState.value = subscriptionResult.ok ? 'ready' : failedState(subscriptionState.value);
       await loadRuns(api, controller.signal);
@@ -694,7 +694,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     runStates.value = {};
     overviews.value = [];
     overviewState.value = ReadState.Loading;
-    groups.value = [];
+    publishers.value = [];
     capabilities.value = {};
     capabilityErrors.value = {};
   }
@@ -775,7 +775,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     runsByPipeline.value = {};
     runStates.value = {};
     overviews.value = [];
-    groups.value = [];
+    publishers.value = [];
     subscriptions.value = [];
     subscriptionState.value = ReadState.Loading;
     tenants.value = [];
@@ -1130,23 +1130,23 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Sets a source's display name or group. */
+  /** Sets a source's display name or publisher. */
   function updateSource(sourceId: string, update: SourceUpdate) {
     return mutate((api, signal) => api.updateSource(sourceId, update, signal), `${sourceName(sourceId)} saved.`);
   }
 
-  /** Declares a group in the pool; resolves the group, or nothing on failure. */
-  async function createGroup(name: string, description?: string): Promise<SourceGroupModel | undefined> {
-    let created: SourceGroupModel | undefined;
+  /** Declares a publisher in the pool; resolves the publisher, or nothing on failure. */
+  async function createPublisher(name: string, description?: string): Promise<PostPublisherModel | undefined> {
+    let created: PostPublisherModel | undefined;
     const trimmed = description?.trim();
     await mutate(async (api, signal) => {
-      const result = await api.createSourceGroup(
+      const result = await api.createPostPublisher(
         { name: name.trim(), ...(trimmed ? { description: trimmed } : {}) },
         signal,
       );
       if (result.ok && !signal.aborted) created = result.value;
       return result;
-    }, `Group ${name.trim()} created.`);
+    }, `Publisher ${name.trim()} created.`);
     return created;
   }
 
@@ -1295,7 +1295,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     runs,
     overviews: overviews as Readonly<ShallowRef<readonly SourceOverviewModel[]>>,
     overviewState: overviewState as Readonly<Ref<ReadState>>,
-    groups: groups as Readonly<ShallowRef<readonly SourceGroupModel[]>>,
+    publishers: publishers as Readonly<ShallowRef<readonly PostPublisherModel[]>>,
     catalog: catalog as Readonly<ShallowRef<readonly CatalogSourceModel[]>>,
     catalogState: catalogState as Readonly<Ref<ReadState>>,
     availableCount,
@@ -1319,7 +1319,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     retryCapabilities,
     sectionsOf,
     overviewOf,
-    groupOf,
+    publisherOf,
     sourceName,
     adapterSectionOf,
     sectionLabel,
@@ -1350,7 +1350,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setCatalogSourceTurnedOn,
     setReadingPace,
     updateSource,
-    createGroup,
+    createPublisher,
     readSourcePosts,
     querySourcePosts,
     readPost,

@@ -30,7 +30,7 @@ public interface ISourceCatalog
 /// <summary>Represents one entry of a catalog: the unit an instance turns on or off.</summary>
 public sealed record CatalogEntry
 {
-    /// <summary>Gets the entry's key, such as <c>events.{groupId}</c> or <c>marketplace.{siteKey}</c>.</summary>
+    /// <summary>Gets the entry's key, such as <c>events.{postPublisherId}</c> or <c>marketplace.{siteKey}</c>.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets the key of the catalog the entry belongs to.</summary>

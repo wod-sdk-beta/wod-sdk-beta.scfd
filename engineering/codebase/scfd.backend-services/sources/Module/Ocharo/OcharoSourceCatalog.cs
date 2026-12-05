@@ -5,9 +5,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher group with at least one
-/// channel in <c>reader</c> or <c>provider</c> mode, keyed <c>ocharo.{groupId}</c>.</summary>
-/// <remarks>A group with no collectible channel is no entry, since nothing of it could run. An entry's sources land in the owning
+/// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher with at least one
+/// channel in <c>reader</c> or <c>provider</c> mode, keyed <c>ocharo.{postPublisherId}</c>.</summary>
+/// <remarks>A publisher with no collectible channel is no entry, since nothing of it could run. An entry's sources land in the owning
 /// tenant's <c>ocharo-events</c> container, as <c>ocharo setup</c> puts them, one per host (an Instagram channel's host is its username, a Telegram channel's its <c>tg:{username}</c>).
 /// Listing the entries performs no I/O.</remarks>
 /// <param name="registry">The registry the entry's sources are found in.</param>
@@ -21,9 +21,9 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
 
     private static readonly IReadOnlyList<CatalogEntry> All = Build();
 
-    /// <summary>Returns the catalog key of a publisher group.</summary>
-    /// <param name="groupId">The registry's publisher ID.</param>
-    public static string EntryKey(string groupId) => Prefix + groupId;
+    /// <summary>Returns the catalog key of a publisher.</summary>
+    /// <param name="postPublisherId">The registry's publisher ID.</param>
+    public static string EntryKey(string postPublisherId) => Prefix + postPublisherId;
 
     /// <inheritdoc />
     public string Key => CatalogKey;
@@ -38,7 +38,7 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
             return Result<CatalogSetUp>.Fail(AppErrorFactory.NotFound($"No Ocharo catalog entry has the key '{entryKey}'."));
 
         var setup = await provisioner.EnsureAsync(enableSchedules: false, cancellationToken, includeInstagram: true,
-            groupIds: [entryKey[Prefix.Length..]], modelProcessing: null, recordCatalog: false);
+            postPublisherIds: [entryKey[Prefix.Length..]], modelProcessing: null, recordCatalog: false);
 
         return setup is Result<OcharoSetup>.Success { Value: var value }
             ? Result<CatalogSetUp>.Ok(new CatalogSetUp([.. value.Sources.Select(source => source.SourceId).Distinct()]))
@@ -65,19 +65,19 @@ public sealed class OcharoSourceCatalog(IRegistrationBroker registry, OcharoSour
     private static IReadOnlyList<CatalogEntry> Build()
     {
         OcharoSourceRegistry registry = OcharoSourceRegistry.Current;
-        var routes = registry.Routes(includeInstagram: true, registry.Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal))
-            .ToLookup(route => route.Group.Id, StringComparer.Ordinal);
+        var routes = registry.Routes(includeInstagram: true, registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
+            .ToLookup(route => route.PostPublisher.Id, StringComparer.Ordinal);
         var entries = new List<CatalogEntry>();
-        foreach (OcharoSourceGroup group in registry.Groups.OrderBy(group => group.Rank))
+        foreach (OcharoPostPublisher publisher in registry.PostPublishers.OrderBy(publisher => publisher.Rank))
         {
-            var collectible = routes[group.Id].ToArray();
+            var collectible = routes[publisher.Id].ToArray();
 
             if (collectible.Length == 0)
                 continue;
 
             entries.Add(new CatalogEntry
             {
-                Key = EntryKey(group.Id), Catalog = CatalogKey, Name = group.Name, Description = group.Coverage, Kind = CatalogKind.Events,
+                Key = EntryKey(publisher.Id), Catalog = CatalogKey, Name = publisher.Name, Description = publisher.Coverage, Kind = CatalogKind.Events,
                 Hosts = [.. collectible.Select(route => new CatalogHost(route.Profile.Family, HandleOf(route.Profile.Family, route.Channel.PipelineUrl)))
                     .Distinct()],
                 Channels = collectible.Length,

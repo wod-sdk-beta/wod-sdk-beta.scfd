@@ -8,28 +8,28 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary>Ocharo's one selector, <c>ocharo-selector.json</c>: the shipped file resolved against fake source groups and judged
+/// <summary>Ocharo's one selector, <c>ocharo-selector.json</c>: the shipped file resolved against fake post publishers and judged
 /// by <see cref="SubscriptionSelectorMatcher"/>, so the clauses that decide each case are the ones a client's events carry.</summary>
 public sealed class OcharoSelectorTests
 {
     private static readonly Guid Container = Guid.Parse("00000000-0000-7000-8000-000000000001");
 
-    /// <summary>The container's source groups by registry id: the four publishers the file lists and Hunarmand, which it does not.</summary>
-    private static readonly IReadOnlyDictionary<string, SourceGroupModel> Groups = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
-        .Select((id, index) => (Id: id, Group: new SourceGroupModel
+    /// <summary>The container's post publishers by registry id: the four publishers the file lists and Hunarmand, which it does not.</summary>
+    private static readonly IReadOnlyDictionary<string, PostPublisherModel> PostPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
+        .Select((id, index) => (Id: id, PostPublisher: new PostPublisherModel
         {
             Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), 
-            Name = OcharoSourceRegistry.Current.Groups.Single(group => group.Id == id).Name,
+            Name = OcharoSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id).Name,
         }))
-        .ToDictionary(row => row.Id, row => row.Group);
+        .ToDictionary(row => row.Id, row => row.PostPublisher);
 
     /// <summary>The shipped file's clauses with its publishers listed, not followed: the explicit form, which most tests below judge.</summary>
     private static readonly OcharoSelector Explicit = OcharoSelector.Current with { FollowRegistry = false };
 
-    private static readonly SubscriptionSelector Resolved = Explicit.Resolve([.. Groups.Values]).ValueOrThrow();
+    private static readonly SubscriptionSelector Resolved = Explicit.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
-    /// <summary>The shipped file as it ships, following the registry, resolved over the same five groups.</summary>
-    private static readonly SubscriptionSelector Followed = OcharoSelector.Current.Resolve([.. Groups.Values]).ValueOrThrow();
+    /// <summary>The shipped file as it ships, following the registry, resolved over the same five publishers.</summary>
+    private static readonly SubscriptionSelector Followed = OcharoSelector.Current.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
     [Fact]
     public void File_ShouldDeclareTheEventsSubscriptionFollowingTheRegistry_WithTheFourPublishersAsOverrides()
@@ -41,31 +41,31 @@ public sealed class OcharoSelectorTests
         file.Schema.Should().Be("wow2.event.v1");
         file.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
         file.FollowRegistry.Should().BeTrue();
-        file.Sources.Select(source => source.Group).Should().Equal("afisha", "anons", "caex", "uzexpocentre");
-        file.Sources.Where(source => source.Context.Count > 0).Select(source => source.Group).Should().Equal("caex", "uzexpocentre");
+        file.Sources.Select(source => source.PostPublisher).Should().Equal("afisha", "anons", "caex", "uzexpocentre");
+        file.Sources.Where(source => source.Context.Count > 0).Select(source => source.PostPublisher).Should().Equal("caex", "uzexpocentre");
         SelectorRules.IsName(file.Name).Should().BeTrue();
     }
 
     [Fact]
-    public void Resolve_ShouldBindEachPublisherToItsGroup_AndAddTheRegistryNames()
+    public void Resolve_ShouldBindEachListedPublisher_AndAddTheRegistryNames()
     {
         var include = Resolved.Sources.Include;
 
-        include.Select(reference => reference.GroupId).Should().Equal(Groups["afisha"].Id, Groups["anons"].Id, Groups["caex"].Id, Groups["uzexpocentre"].Id);
+        include.Select(reference => reference.PostPublisherId).Should().Equal(PostPublishers["afisha"].Id, PostPublishers["anons"].Id, PostPublishers["caex"].Id, PostPublishers["uzexpocentre"].Id);
         include.Should().OnlyContain(reference => !reference.SourceId.HasValue && !reference.PipelineId.HasValue);
         Resolved.Sources.Exclude.Should().BeEmpty();
-        include[0].Context.Should().Equal(new Dictionary<string, string> { ["sourceGroup"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" },
+        include[0].Context.Should().Equal(new Dictionary<string, string> { ["postPublisher"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" },
             "Afisha keeps no defaultKind: its two pipelines share one source");
         include[2].Context.Should().Equal(new Dictionary<string, string>
-            { ["defaultKind"] = "exhibition", ["sourceGroup"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
+            { ["defaultKind"] = "exhibition", ["postPublisher"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
         include[3].Context.Should().Equal(new Dictionary<string, string>
-            { ["defaultKind"] = "trade-fair", ["sourceGroup"] = "uzexpocentre", ["sourceName"] = "Uzexpocentre" });
+            { ["defaultKind"] = "trade-fair", ["postPublisher"] = "uzexpocentre", ["sourceName"] = "Uzexpocentre" });
     }
 
     [Fact]
-    public void Resolve_ShouldMatchAGroupByTheRegistrysNameWithoutRegardToCase()
+    public void Resolve_ShouldMatchAPublisherByTheRegistrysNameWithoutRegardToCase()
     {
-        var shouted = Groups.Values.Select(group => group with { Name = group.Name.ToUpperInvariant() }).ToList();
+        var shouted = PostPublishers.Values.Select(publisher => publisher with { Name = publisher.Name.ToUpperInvariant() }).ToList();
 
         Explicit.Resolve(shouted).Should().BeOfType<Result<SubscriptionSelector>.Success>();
         OcharoSelector.Current.Resolve(shouted).ValueOrThrow().Sources.Include.Should().HaveCount(5);
@@ -74,46 +74,46 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_ShouldRefuseAPublisherTheContainerLacks()
     {
-        var result = Explicit.Resolve([.. Groups.Values.Where(group => group.Id != Groups["caex"].Id)]);
+        var result = Explicit.Resolve([.. PostPublishers.Values.Where(publisher => publisher.Id != PostPublishers["caex"].Id)]);
 
         var failure = result.Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
-        failure.Error.Message.Should().Be("Group caex is not provisioned in the Ocharo container; run setup with --group caex.");
+        failure.Error.Message.Should().Be("Publisher caex is not provisioned in the Ocharo container; run setup with --publisher caex.");
     }
 
     [Fact]
-    public void Resolve_WithoutFollowRegistry_ShouldLeaveOutAGroupTheFileDoesNotList_AndRefuseAnEmptyContainer()
+    public void Resolve_WithoutFollowRegistry_ShouldLeaveOutAPublisherTheFileDoesNotList_AndRefuseAnEmptyContainer()
     {
-        Resolved.Sources.Include.Select(reference => reference.GroupId).Should()
-            .NotContain(Groups["hunarmand"].Id, "the container holds Hunarmand but the explicit file does not list it");
+        Resolved.Sources.Include.Select(reference => reference.PostPublisherId).Should()
+            .NotContain(PostPublishers["hunarmand"].Id, "the container holds Hunarmand but the explicit file does not list it");
 
         var failure = Explicit.Resolve([]).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
-        failure.Error.Message.Should().Be("Group afisha is not provisioned in the Ocharo container; run setup with --group afisha.");
+        failure.Error.Message.Should().Be("Publisher afisha is not provisioned in the Ocharo container; run setup with --publisher afisha.");
     }
 
     [Fact]
-    public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedGroup_InRegistryRankOrder_KeepingTheOverrides()
+    public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
-        // Out of rank order, with Teplo (rank 2) that the file does not list and a group the registry does not know.
-        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
+        // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
 
         var include = resolved.Sources.Include;
-        include.Select(reference => reference.Context["sourceGroup"]).Should().Equal("hunarmand", "teplo", "afisha", "caex", "uzexpocentre");
-        include.Select(reference => reference.GroupId).Should().Equal(
+        include.Select(reference => reference.Context["postPublisher"]).Should().Equal("hunarmand", "teplo", "afisha", "caex", "uzexpocentre");
+        include.Select(reference => reference.PostPublisherId).Should().Equal(
             container[4].Id, container[1].Id, container[3].Id, container[2].Id, container[0].Id);
         include.Should().OnlyContain(reference => !reference.SourceId.HasValue && !reference.PipelineId.HasValue);
         include[0].Context.Should().Equal(new Dictionary<string, string>
-            { ["sourceGroup"] = "hunarmand", ["sourceName"] = "Hunarmand and Craftfair" }, "a followed publisher with no entry adds no defaults");
+            { ["postPublisher"] = "hunarmand", ["sourceName"] = "Hunarmand and Craftfair" }, "a followed publisher with no entry adds no defaults");
         include[1].Context.Should().Equal(new Dictionary<string, string>
-            { ["sourceGroup"] = "teplo", ["sourceName"] = "Teplo Store" });
+            { ["postPublisher"] = "teplo", ["sourceName"] = "Teplo Store" });
         include[2].Context.Should().Equal(new Dictionary<string, string>
-            { ["sourceGroup"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" });
+            { ["postPublisher"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" });
         include[3].Context.Should().Equal(new Dictionary<string, string>
-            { ["defaultKind"] = "exhibition", ["sourceGroup"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
+            { ["defaultKind"] = "exhibition", ["postPublisher"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
         include[4].Context.Should().Equal(new Dictionary<string, string>
-            { ["defaultKind"] = "trade-fair", ["sourceGroup"] = "uzexpocentre", ["sourceName"] = "Uzexpocentre" });
+            { ["defaultKind"] = "trade-fair", ["postPublisher"] = "uzexpocentre", ["sourceName"] = "Uzexpocentre" });
         resolved.Sources.Exclude.Should().BeEmpty();
         (resolved with { Sources = Resolved.Sources }).Should().BeEquivalentTo(Resolved, "only the sources differ from the explicit form");
         SelectorRules.Validate(resolved).Should().BeNull();
@@ -122,9 +122,9 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldSkipAListedPublisherTheContainerLacks()
     {
-        var resolved = OcharoSelector.Current.Resolve([Groups["afisha"], Groups["anons"]]).ValueOrThrow();
+        var resolved = OcharoSelector.Current.Resolve([PostPublishers["afisha"], PostPublishers["anons"]]).ValueOrThrow();
 
-        resolved.Sources.Include.Select(reference => reference.Context["sourceGroup"]).Should().Equal("afisha", "anons");
+        resolved.Sources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha", "anons");
     }
 
     [Fact]
@@ -132,18 +132,18 @@ public sealed class OcharoSelectorTests
     {
         var bare = OcharoSelector.Current with { Sources = [] };
 
-        var resolved = bare.Resolve([Groups["caex"], Groups["afisha"]]).ValueOrThrow();
+        var resolved = bare.Resolve([PostPublishers["caex"], PostPublishers["afisha"]]).ValueOrThrow();
 
-        resolved.Sources.Include.Select(reference => reference.Context["sourceGroup"]).Should().Equal("afisha", "caex");
+        resolved.Sources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha", "caex");
         resolved.Sources.Include.Should().OnlyContain(reference => !reference.Context.ContainsKey("defaultKind"));
     }
 
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new SourceGroupModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
 
-        foreach (IReadOnlyList<SourceGroupModel> container in new IReadOnlyList<SourceGroupModel>[] { [], [stranger] })
+        foreach (IReadOnlyList<PostPublisherModel> container in new IReadOnlyList<PostPublisherModel>[] { [], [stranger] })
         {
             var failure = OcharoSelector.Current.Resolve(container).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
             failure.Error.Message.Should().Be("No registry publisher is provisioned in the Ocharo container; run setup.");
@@ -158,9 +158,9 @@ public sealed class OcharoSelectorTests
         bare.Invoking(file => file.Validate()).Should().NotThrow();
         (bare with { FollowRegistry = false }).Invoking(file => file.Validate()).Should().Throw<InvalidOperationException>();
         Explicit.Invoking(file => file.Validate()).Should().NotThrow();
-        (OcharoSelector.Current with { Sources = [new() { Group = "afisha" }, new() { Group = "afisha" }] })
+        (OcharoSelector.Current with { Sources = [new() { PostPublisher = "afisha" }, new() { PostPublisher = "afisha" }] })
             .Invoking(file => file.Validate()).Should().Throw<InvalidOperationException>("a publisher is listed once");
-        (OcharoSelector.Current with { Sources = [new() { Group = "not-in-the-registry" }] })
+        (OcharoSelector.Current with { Sources = [new() { PostPublisher = "not-in-the-registry" }] })
             .Invoking(file => file.Validate()).Should().Throw<InvalidOperationException>("an override names a registry publisher");
     }
 
@@ -289,14 +289,14 @@ public sealed class OcharoSelectorTests
     }
 
     [Fact]
-    public void CraftfairPost_ShouldMatchWhenTheSelectorFollowsTheRegistry_WhichBindsEveryProvisionedGroup()
+    public void CraftfairPost_ShouldMatchWhenTheSelectorFollowsTheRegistry_WhichBindsEveryProvisionedPublisher()
     {
         var post = Post("hunarmand", PostKind.Event, Tags("event", ["style-fashion/high-fashion"], ["runway"], null));
 
         var verdict = Evaluate(post, Followed);
 
         verdict.Verdict.Should().Be(SelectorVerdict.Match);
-        verdict.Context.Should().Contain("sourceGroup", "hunarmand").And.Contain("catalog", "ocharo-fashion");
+        verdict.Context.Should().Contain("postPublisher", "hunarmand").And.Contain("catalog", "ocharo-fashion");
     }
 
     [Fact]
@@ -333,29 +333,29 @@ public sealed class OcharoSelectorTests
     public void Context_ShouldFollowThePublisherOfTheLink()
     {
         Judge("afisha", "event", ["style-fashion/high-fashion"], []).Context.Should().Equal(new Dictionary<string, string>
-            { ["catalog"] = "ocharo-fashion", ["sourceGroup"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" }, "Afisha names no defaultKind");
+            { ["catalog"] = "ocharo-fashion", ["postPublisher"] = "afisha", ["sourceName"] = "Afisha Uzbekistan" }, "Afisha names no defaultKind");
         Judge("caex", "event", ["style-fashion/high-fashion"], []).Context.Should().Equal(new Dictionary<string, string>
-            { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition", ["sourceGroup"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
+            { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition", ["postPublisher"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
     }
 
-    private static SelectorEvaluation Judge(string group, string? type, string[] domains, string[] topics, string? timeframe = null) =>
-        Evaluate(Post(group, PostKind.Event, Tags(type, domains, topics, timeframe)));
+    private static SelectorEvaluation Judge(string publisher, string? type, string[] domains, string[] topics, string? timeframe = null) =>
+        Evaluate(Post(publisher, PostKind.Event, Tags(type, domains, topics, timeframe)));
 
     private static SelectorEvaluation Evaluate(SelectorPostFacts post, SubscriptionSelector? selector = null) =>
         SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
 
-    /// <summary>The container's group for a registry publisher, named as the registry names it.</summary>
-    private static SourceGroupModel GroupOf(string id)
+    /// <summary>The container's publisher for a registry publisher, named as the registry names it.</summary>
+    private static PostPublisherModel GroupOf(string id)
     {
-        var publisher = OcharoSourceRegistry.Current.Groups.Single(group => group.Id == id);
-        return new SourceGroupModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Name = publisher.Name };
+        var publisher = OcharoSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id);
+        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Name = publisher.Name };
     }
 
-    private static SelectorPostFacts Post(string group, PostKind kind, IReadOnlyList<PostTag> tags)
+    private static SelectorPostFacts Post(string publisher, PostKind kind, IReadOnlyList<PostTag> tags)
     {
         var link = new SelectorLink(Guid.Parse("00000000-0000-7000-8000-000000000201"), Guid.Parse("00000000-0000-7000-8000-000000000301"),
-            Groups[group].Id, "https://source.example.test/events/1");
+            PostPublishers[publisher].Id, "https://source.example.test/events/1");
         return new SelectorPostFacts
         {
             Envelope = new PostEnvelope

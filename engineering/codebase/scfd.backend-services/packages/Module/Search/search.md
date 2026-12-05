@@ -50,9 +50,9 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   It scopes all three reads and travels in the query string.
 - Source discovery includes eligible registered sources with no posts and only groups represented by those
   sources. Catalog-off, retired and denied sources are omitted. Each source also reports its availability and model processing setting.
-- `includeSourceIds` and `includeSourceGroupIds` intersect when both are supplied. For example,
+- `includeSourceIds` and `includePostPublisherIds` intersect when both are supplied. For example,
   include the Afisha group and the Afisha Instagram source to search that channel alone.
-  Repeat the query parameter to send more than one ID. `excludeSourceIds` and `excludeSourceGroupIds` remove matching sources.
+  Repeat the query parameter to send more than one ID. `excludeSourceIds` and `excludePostPublisherIds` remove matching sources.
   An ID in both include and exclude lists for its dimension is a validation error.
 - A new search can use `tag` and one `dateFilter`. Send `dateFilter.type`, `dateFilter.start` and `dateFilter.end` in
   the query string. Listing routes accept `postDate` and `collectedDate`. At least one bound is required with the type.

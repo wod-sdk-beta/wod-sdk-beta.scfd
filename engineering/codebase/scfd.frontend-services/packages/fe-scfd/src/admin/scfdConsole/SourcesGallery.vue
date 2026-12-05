@@ -9,10 +9,10 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { type SourceOverviewModel, SourceOverviewState, SourcePermission, SourceState } from '../../contracts';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import SourceFilterPills from './SourceFilterPills.vue';
-import SourceGroupSection from './SourceGroupSection.vue';
-import SourceGroupsDialog from './SourceGroupsDialog.vue';
-import SourceGroupTile from './SourceGroupTile.vue';
-import { galleryGroupsOf, groupElementId } from './SourceGroups';
+import PostPublisherSection from './PostPublisherSection.vue';
+import PostPublishersDialog from './PostPublishersDialog.vue';
+import PostPublisherTile from './PostPublisherTile.vue';
+import { galleryPublishersOf, publisherElementId } from './PostPublishers';
 import { useScfdConsole } from './ScfdConsole';
 import { useSourcesView, type SourcesGalleryState } from './UseSourcesView';
 import { SourceListSummaryLabels, GalleryView } from './SourceWords';
@@ -67,14 +67,14 @@ const ReducedMotionQuery = '(prefers-reduced-motion: reduce)';
 const ScrollBehaviors = { Instant: 'instant', Smooth: 'smooth' } as const;
 
 /**
- * The Sources page, built as Wheelhouse's Products page: the groups first — each a tile with its source count,
+ * The Sources page, built as Wheelhouse's Products page: the publishers first — each a tile with its source count,
  * description, read methods, one pill and a 14-day chart, a click scrolling to its sources — then a collapsible section
- * per group, as a three-column grid of cards or a bordered list of rows. Search and the state filters narrow both;
- * a narrowed page keeps only the groups with a match. Sources in no group come last, under `Other`. A page with a single
- * named group keeps its heading above the sources; only a lone ungrouped section omits the separator.
+ * per publisher, as a three-column grid of cards or a bordered list of rows. Search and the state filters narrow both;
+ * a narrowed page keeps only the publishers with a match. Sources of no publisher come last, under `Other`. A page with a single
+ * named publisher keeps its heading above the sources; only a lone `Other` section omits the separator.
  *
  * The filter bar is one strip on desktop, wrapping below it: the search, the `Active only` pill and the state pills,
- * each a pill group in its own track (the state pills scroll sideways when the strip is short), then Groups and the
+ * each a pill group in its own track (the state pills scroll sideways when the strip is short), then Publishers and the
  * filter summary — `12 of 40 sources`, the icon-only refresh, and clear, which empties the search, the state and
  * `Active only`.
  */
@@ -82,16 +82,16 @@ defineOptions({ name: 'SourcesGallery' });
 const props = withDefaults(
   defineProps<{
     view?: GalleryView;
-    /** A group to unfold and scroll to, by its id or `other`, as the menu's group link names it. */
-    focusGroup?: string;
+    /** A publisher to unfold and scroll to, by its id or `other`, as the menu's publisher link names it. */
+    focusPublisher?: string;
     /** The host's URL state, when it persists this view in the address. */
     browseState?: SourcesGalleryState;
   }>(),
-  { view: GalleryView.Cards, focusGroup: undefined, browseState: undefined },
+  { view: GalleryView.Cards, focusPublisher: undefined, browseState: undefined },
 );
 const emit = defineEmits<{ 'update:browseState': [state: SourcesGalleryState] }>();
 const session = useScfdConsole();
-const { overviews, overviewState, sourceListState, groups, sources } = session;
+const { overviews, overviewState, sourceListState, publishers, sources } = session;
 const saved = useSourcesView(session);
 const search = computed({ get: () => saved.value.search, set: (value: string) => (saved.value.search = value) });
 const filter = computed({ get: () => saved.value.filter, set: (value: SourcesFilter) => (saved.value.filter = value) });
@@ -120,8 +120,8 @@ const snapshot = computed<SourcesGalleryState>(() => ({
 const element = ref<HTMLElement>();
 let scroller: HTMLElement | null = null;
 let restorePending = true;
-let pendingGroup = props.focusGroup;
-const groupsOpen = ref(false);
+let pendingPublisher = props.focusPublisher;
+const publishersOpen = ref(false);
 const unavailable = computed(
   () =>
     overviewState.value === ReadState.Unavailable ||
@@ -147,9 +147,11 @@ const eligible = computed(() =>
   activeOnly.value ? overviews.value.filter((source) => active.value.has(source.sourceId)) : overviews.value,
 );
 const all = computed(() =>
-  galleryGroupsOf(groups.value, eligible.value).filter((group) => !activeOnly.value || group.sources.length > 0),
+  galleryPublishersOf(publishers.value, eligible.value).filter(
+    (publisher) => !activeOnly.value || publisher.sources.length > 0,
+  ),
 );
-/** Whether one group holds every source, so its summary tile would only repeat the sources. */
+/** Whether one publisher holds every source, so its summary tile would only repeat the sources. */
 const single = computed(() => all.value.length <= 1);
 const query = computed(() => search.value.trim().toLowerCase());
 /** Whether search or a state filter narrows the page. */
@@ -162,8 +164,8 @@ const counting = computed(() => overviewState.value === ReadState.Loading || una
 const searched = computed(() =>
   eligible.value.filter((source) => {
     if (!query.value) return true;
-    const group = groups.value.find((item) => item.id === source.groupId);
-    const texts = [source.name, source.handle, group?.name ?? ''];
+    const publisher = publishers.value.find((item) => item.id === source.postPublisherId);
+    const texts = [source.name, source.handle, publisher?.name ?? ''];
     return texts.some((text) => text.toLowerCase().includes(query.value));
   }),
 );
@@ -180,10 +182,10 @@ const kept = computed(() => {
   const keeps = (Filters.find((item) => item.key === filter.value) ?? Filters[0]).keeps;
   return new Set(searched.value.filter((source) => keeps(source)).map((source) => source.sourceId));
 });
-/** Each group with the sources it shows; a narrowed page drops the groups with none. */
+/** Each publisher with the sources it shows; a narrowed page drops the publishers with none. */
 const shown = computed(() =>
   all.value
-    .map((group) => ({ group, sources: group.sources.filter((source) => kept.value.has(source.sourceId)) }))
+    .map((publisher) => ({ publisher, sources: publisher.sources.filter((source) => kept.value.has(source.sourceId)) }))
     .filter((entry) => !narrowed.value || entry.sources.length > 0),
 );
 /** The busiest day across every source, so a busy source's chart reads taller than a quiet one's. */
@@ -212,8 +214,8 @@ function toggle(key: string) {
   collapsed.value = next;
 }
 
-/** Unfolds a group's section and scrolls to it. */
-async function openGroup(key: string, reveal = false) {
+/** Unfolds a publisher's section and scrolls to it. */
+async function openPublisher(key: string, reveal = false) {
   if (reveal) {
     activeOnly.value = false;
     search.value = '';
@@ -221,7 +223,7 @@ async function openGroup(key: string, reveal = false) {
   }
   if (collapsed.value.has(key)) toggle(key);
   await nextTick();
-  const heading = document.getElementById(`${groupElementId(key)}-title`);
+  const heading = document.getElementById(`${publisherElementId(key)}-title`);
   heading?.focus({ preventScroll: true });
   heading?.scrollIntoView({
     behavior: window.matchMedia?.(ReducedMotionQuery).matches ? ScrollBehaviors.Instant : ScrollBehaviors.Smooth,
@@ -229,17 +231,17 @@ async function openGroup(key: string, reveal = false) {
   });
 }
 
-/** Restore only on entry or an explicit group navigation; background recovery must preserve browsing. */
+/** Restore only on entry or an explicit publisher navigation; background recovery must preserve browsing. */
 async function restoreView() {
   if (!scroller || overviewState.value !== ReadState.Ready) return;
   const view = saved.value;
   await nextTick();
   if (saved.value !== view || overviewState.value !== ReadState.Ready || !scroller) return;
-  if (pendingGroup) {
-    const group = pendingGroup;
-    pendingGroup = undefined;
+  if (pendingPublisher) {
+    const publisher = pendingPublisher;
+    pendingPublisher = undefined;
     restorePending = false;
-    await openGroup(group, true);
+    await openPublisher(publisher, true);
   } else if (restorePending) {
     restorePending = false;
     scroller.scrollTop = view.scrollTop;
@@ -282,15 +284,15 @@ watch(
   (_view, previous) => {
     if (scroller) previous.scrollTop = scroller.scrollTop;
     restorePending = true;
-    pendingGroup = props.focusGroup;
+    pendingPublisher = props.focusPublisher;
     void restoreView();
   },
   { flush: 'sync' },
 );
 watch(
-  () => props.focusGroup,
+  () => props.focusPublisher,
   (key) => {
-    pendingGroup = key;
+    pendingPublisher = key;
     void restoreView();
   },
 );
@@ -320,7 +322,7 @@ watch(overviewState, () => void restoreView());
         />
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-2.5">
-        <Button :variant="ButtonVariant.Outline" @click="groupsOpen = true">Groups</Button>
+        <Button :variant="ButtonVariant.Outline" @click="publishersOpen = true">Publishers</Button>
         <FilterSummary
           :matched="kept.size"
           :total="overviews.length"
@@ -374,15 +376,15 @@ watch(overviewState, () => void restoreView());
       </div>
       <!-- `relative` anchors the sr-only heading: unanchored, it sits at its static place against the page root and,
            below the fold, makes the whole document scroll (WebKit, 15px at phone sizes). -->
-      <section v-if="!single" aria-labelledby="source-groups-heading" class="relative flex min-w-0 flex-col gap-3">
-        <h2 id="source-groups-heading" class="sr-only">Groups</h2>
-        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-labelledby="source-groups-heading">
-          <li v-for="entry in shown" :key="entry.group.key" class="flex min-w-0">
-            <SourceGroupTile
+      <section v-if="!single" aria-labelledby="post-publishers-heading" class="relative flex min-w-0 flex-col gap-3">
+        <h2 id="post-publishers-heading" class="sr-only">Publishers</h2>
+        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-labelledby="post-publishers-heading">
+          <li v-for="entry in shown" :key="entry.publisher.key" class="flex min-w-0">
+            <PostPublisherTile
               class="flex-1"
-              :group="entry.group"
+              :publisher="entry.publisher"
               :matching-count="narrowed ? entry.sources.length : undefined"
-              @open="openGroup(entry.group.key)"
+              @open="openPublisher(entry.publisher.key)"
             />
           </li>
         </ul>
@@ -393,19 +395,19 @@ watch(overviewState, () => void restoreView());
         </template>
       </EmptyState>
       <div v-else class="flex flex-col gap-7">
-        <SourceGroupSection
+        <PostPublisherSection
           v-for="entry in shown"
-          :key="entry.group.key"
-          :group="entry.group"
+          :key="entry.publisher.key"
+          :publisher="entry.publisher"
           :sources="entry.sources"
           :view="props.view"
           :trend-max="trendMax"
-          :is-expanded="!collapsed.has(entry.group.key)"
-          :is-bare="single && !entry.group.group"
-          @toggle="toggle(entry.group.key)"
+          :is-expanded="!collapsed.has(entry.publisher.key)"
+          :is-bare="single && !entry.publisher.model"
+          @toggle="toggle(entry.publisher.key)"
         />
       </div>
     </template>
-    <SourceGroupsDialog v-model:open="groupsOpen" />
+    <PostPublishersDialog v-model:open="publishersOpen" />
   </div>
 </template>

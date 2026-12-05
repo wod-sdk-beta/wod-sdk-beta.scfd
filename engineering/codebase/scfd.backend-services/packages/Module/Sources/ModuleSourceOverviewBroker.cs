@@ -99,7 +99,7 @@ internal sealed partial class ModuleSourceOverviewBroker(
                 Handle = source.Handle,
                 CatalogKey = source.CatalogKey,
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? SourceRouteConstants.AssetUrl(source.Id, icon) : null,
-                GroupId = source.GroupId,
+                PostPublisherId = source.PostPublisherId,
                 State = readable ? SourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
                     : source.State == SourceState.Paused ? SourceCollectionState.Idle : SourceCollectionState.NeedsAttention,
                 SourceState = source.State,

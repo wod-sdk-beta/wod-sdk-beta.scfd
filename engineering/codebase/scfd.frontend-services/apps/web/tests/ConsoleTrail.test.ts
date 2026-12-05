@@ -9,9 +9,9 @@ import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
-    overviews: ref([{ sourceId: 's', name: 'Olx Tashkent', family: 'site', groupId: 'g' }]),
-    overviewOf: () => ({ sourceId: 's', name: 'Olx Tashkent', family: 'site', groupId: 'g' }),
-    groupOf: () => ({ id: 'g', name: 'Marketplaces' }),
+    overviews: ref([{ sourceId: 's', name: 'Olx Tashkent', family: 'site', postPublisherId: 'g' }]),
+    overviewOf: () => ({ sourceId: 's', name: 'Olx Tashkent', family: 'site', postPublisherId: 'g' }),
+    publisherOf: () => ({ id: 'g', name: 'Marketplaces' }),
     pipelineOf: () => undefined,
     pipelineLabel: () => 'Pipeline',
     pageTitle: ref('A post'),
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const crumbs = [{ label: 'Sources', href: '/sources' }, { label: 'Olx' }];
-const group = { label: 'OLX', href: '/sources#group-olx', glyph: 'group' as const, title: 'OLX Group' };
+const group = { label: 'OLX', href: '/sources#publisher-olx', glyph: 'publisher' as const, title: 'OLX Group' };
 const website = { label: 'Website', href: '/sources/olx', glyph: 'site' as const, title: 'Olx Tashkent' };
 
 /** A router over memory history that knows the given route names. */
@@ -103,13 +103,13 @@ describe('console trail on a phone', () => {
     const items = nav.findAll('li:not([aria-hidden])');
     expect(items.map((item) => item.text())).toEqual(['OLX', 'Website']);
     const link = items[0]!.get('a');
-    expect(link.attributes('href')).toBe('/sources#group-olx');
+    expect(link.attributes('href')).toBe('/sources#publisher-olx');
     expect(items[0]!.classes()).toEqual(expect.arrayContaining(['min-w-12', 'shrink-[3]']));
     expect(items[1]!.find('a').exists()).toBe(false);
     expect(items[1]!.get('[aria-current="page"]').text()).toBe('Website');
     expect(wrapper.find('p.not-phone\\:hidden').exists()).toBe(false);
     await link.trigger('click');
-    expect(wrapper.emitted('navigate')).toEqual([['/sources#group-olx']]);
+    expect(wrapper.emitted('navigate')).toEqual([['/sources#publisher-olx']]);
   });
 });
 

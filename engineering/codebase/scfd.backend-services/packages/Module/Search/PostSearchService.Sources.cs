@@ -16,19 +16,19 @@ internal sealed partial class PostSearchService
 
         var sources = ((Result<IReadOnlyList<SourceModel>>.Success)sourcesResult).Value
             .Where(source => source.TurnedOn && source.State != SourceState.Retired && source.Permission != SourcePermission.Denied)
-            .Select(source => new PostSearchSource(source.Id, source.GroupId, source.Name ?? source.Handle, source.Handle, source.Family,
+            .Select(source => new PostSearchSource(source.Id, source.PostPublisherId, source.Name ?? source.Handle, source.Handle, source.Family,
                 source.State, source.ModelProcessing))
             .ToArray();
-        var visibleGroupIds = sources.Select(source => source.GroupId).OfType<Guid>().ToHashSet();
+        var visiblePublisherIds = sources.Select(source => source.PostPublisherId).OfType<Guid>().ToHashSet();
 
-        if (visibleGroupIds.Count == 0)
+        if (visiblePublisherIds.Count == 0)
             return Result<PostSearchSources>.Ok(new(sources, []));
 
-        var groups = await registry.ListSourceGroupsAsync(cancellationToken);
+        var publishers = await registry.ListPostPublishersAsync(cancellationToken);
 
-        return groups.Match(
-            value => Result<PostSearchSources>.Ok(new(sources, [.. value.Where(group => visibleGroupIds.Contains(group.Id))
-                .Select(group => new PostSearchSourceGroup(group.Id, group.Name))])),
+        return publishers.Match(
+            value => Result<PostSearchSources>.Ok(new(sources, [.. value.Where(publisher => visiblePublisherIds.Contains(publisher.Id))
+                .Select(publisher => new PostSearchPublisher(publisher.Id, publisher.Name))])),
             Result<PostSearchSources>.Fail);
     }
 }

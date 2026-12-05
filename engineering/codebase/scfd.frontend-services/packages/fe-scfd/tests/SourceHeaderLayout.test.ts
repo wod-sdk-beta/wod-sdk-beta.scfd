@@ -23,7 +23,7 @@ const source = {
   name: 'Afisha.uz',
   family: 'site',
   handle: 'www.afisha.uz',
-  groupId: 'group-1',
+  postPublisherId: 'group-1',
   state: 'healthy',
   sourceState: 'active',
   sections: [],
@@ -42,7 +42,7 @@ function mountHeader({
     pending: ref(false),
     canOperate: ref(operator),
     can: () => true,
-    groupOf: () => group,
+    publisherOf: () => group,
     overviews: ref(overviews),
     pipelines: ref(pipelines),
     runs: ref([]),
@@ -234,9 +234,14 @@ describe('source header layout', () => {
   it('shows the brand favicon of a website in its group, else the group initial', () => {
     const brand = 'https://www.afisha.uz/favicon.ico';
     const overviews = [
-      { sourceId: 'other', groupId: 'group-2', family: 'site', faviconUrl: 'https://other.example/favicon.ico' },
-      { sourceId: 'channel', groupId: 'group-1', family: 'telegram', faviconUrl: 'https://t.me/favicon.ico' },
-      { sourceId: 'site', groupId: 'group-1', family: 'site', faviconUrl: brand },
+      {
+        sourceId: 'other',
+        postPublisherId: 'group-2',
+        family: 'site',
+        faviconUrl: 'https://other.example/favicon.ico',
+      },
+      { sourceId: 'channel', postPublisherId: 'group-1', family: 'telegram', faviconUrl: 'https://t.me/favicon.ico' },
+      { sourceId: 'site', postPublisherId: 'group-1', family: 'site', faviconUrl: brand },
     ] as Partial<SourceOverviewModel>[];
     const branded = mountHeader({ family: 'telegram', overviews }).wrapper;
     expect(branded.get('[data-source-avatar] img').attributes('src')).toBe(brand);

@@ -258,8 +258,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update.ClearGroup && update.GroupId is not null)
-            return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set a group or clear it, not both."));
+        if (update.ClearPostPublisher && update.PostPublisherId is not null)
+            return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
 
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
@@ -294,18 +294,18 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (update.Paused is not null && row.State is not (SourceState.Active or SourceState.Paused))
             return Result<SourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
-        if (update.GroupId is { } groupId)
+        if (update.PostPublisherId is { } postPublisherId)
         {
-            var group = await db.SourceGroups.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == groupId, cancellationToken);
+            var publisher = await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == postPublisherId, cancellationToken);
 
-            if (group is null)
-                return Result<SourceModel>.Fail(RegistrationErrors.SourceGroupNotFound(groupId));
+            if (publisher is null)
+                return Result<SourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
 
-            row.GroupId = groupId;
+            row.PostPublisherId = postPublisherId;
         }
-        else if (update.ClearGroup)
+        else if (update.ClearPostPublisher)
         {
-            row.GroupId = null;
+            row.PostPublisherId = null;
         }
 
         if (update.Name is not null)
@@ -328,23 +328,23 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<SourceGroupModel>> DeclareSourceGroupAsync(SourceGroupDeclaration declaration, CancellationToken cancellationToken = default)
+    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default)
     {
         var (name, nameError) = RegistrationRules.NormalizeName(declaration.Name);
 
         if (nameError is not null)
-            return Result<SourceGroupModel>.Fail(nameError);
+            return Result<PostPublisherModel>.Fail(nameError);
 
         var (description, descriptionError) = RegistrationRules.NormalizeDescription(declaration.Description);
 
         if (descriptionError is not null)
-            return Result<SourceGroupModel>.Fail(descriptionError);
+            return Result<PostPublisherModel>.Fail(descriptionError);
 
-        if (await FindGroupAsync(name!, cancellationToken) is { } existing)
-            return Result<SourceGroupModel>.Ok(existing.ToModel());
+        if (await FindPublisherAsync(name!, cancellationToken) is { } existing)
+            return Result<PostPublisherModel>.Ok(existing.ToModel());
 
         var now = Now();
-        var group = new SourceGroupRow
+        var publisher = new PostPublisherRow
         {
             Id = Guid.CreateVersion7(now),
             
@@ -352,30 +352,30 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Description = description,
             CreatedAt = now,
         };
-        db.SourceGroups.Add(group);
+        db.PostPublishers.Add(publisher);
 
         try
         {
             await db.SaveChangesAsync(cancellationToken);
 
-            return Result<SourceGroupModel>.Ok(group.ToModel());
+            return Result<PostPublisherModel>.Ok(publisher.ToModel());
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
         {
-            // A concurrent declaration of the same name won the insert; answer with its group.
+            // A concurrent declaration of the same name won the insert; answer with its publisher.
             db.ChangeTracker.Clear();
-            var raced = (await FindGroupAsync(name!, cancellationToken))!;
+            var raced = (await FindPublisherAsync(name!, cancellationToken))!;
 
-            return Result<SourceGroupModel>.Ok(raced.ToModel());
+            return Result<PostPublisherModel>.Ok(raced.ToModel());
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await db.SourceGroups.AsNoTracking().ToListAsync(cancellationToken);
+        var rows = await db.PostPublishers.AsNoTracking().ToListAsync(cancellationToken);
 
-        return Result<IReadOnlyList<SourceGroupModel>>.Ok([.. rows
+        return Result<IReadOnlyList<PostPublisherModel>>.Ok([.. rows
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
             .Select(row => row.ToModel())]);
     }
@@ -602,10 +602,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Drops the ticks below a microsecond, which timestamptz does not keep.</summary>
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
-    /// <summary>Finds a container's group by name, whatever its case, with the unique index's own <c>lower</c>.</summary>
-    private Task<SourceGroupRow?> FindGroupAsync(string name, CancellationToken cancellationToken) =>
-        RelationalQueryableExtensions.FromSql(db.SourceGroups,
-                $"SELECT * FROM scfd.source_groups WHERE lower(name) = lower({name})")
+    /// <summary>Finds a container's publisher by name, whatever its case, with the unique index's own <c>lower</c>.</summary>
+    private Task<PostPublisherRow?> FindPublisherAsync(string name, CancellationToken cancellationToken) =>
+        RelationalQueryableExtensions.FromSql(db.PostPublishers,
+                $"SELECT * FROM scfd.post_publishers WHERE lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Reads the seeded check policies' keys by identifier.</summary>

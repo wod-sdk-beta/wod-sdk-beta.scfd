@@ -26,7 +26,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     public DbSet<SourceRow> Sources => Set<SourceRow>();
 
-    public DbSet<SourceGroupRow> SourceGroups => Set<SourceGroupRow>();
+    public DbSet<PostPublisherRow> PostPublishers => Set<PostPublisherRow>();
 
     public DbSet<CatalogRecordRow> CatalogRecords => Set<CatalogRecordRow>();
 
@@ -59,8 +59,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         source.Property(row => row.State).HasConversion(Text<SourceState>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 
-        var group = modelBuilder.Entity<SourceGroupRow>().ToTable(SourceGroupRow.TableName);
-        group.HasKey(row => row.Id);
+        var publisher = modelBuilder.Entity<PostPublisherRow>().ToTable(PostPublisherRow.TableName);
+        publisher.HasKey(row => row.Id);
 
         var catalog = modelBuilder.Entity<CatalogRecordRow>().ToTable(CatalogRecordRow.TableName);
         catalog.HasKey(row => row.Key);

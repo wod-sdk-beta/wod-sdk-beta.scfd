@@ -36,7 +36,7 @@ describe('standalone demo client', () => {
     network.mockRestore();
   });
 
-  it('serves the Sources area: twelve sources in seven groups, Afisha.uz collected, its posts and revisions', async () => {
+  it('serves the Sources area: twelve sources in seven publishers, Afisha.uz collected, its posts and revisions', async () => {
     const api = createDemoScfdClient();
     const overview = await api.listSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
@@ -50,8 +50,8 @@ describe('standalone demo client', () => {
     expect(afisha.newPostsDaily).toHaveLength(14);
     expect(afisha.sections.filter((section) => section.collecting)).toHaveLength(2);
     expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
-    const groups = await api.listSourceGroups();
-    expect(groups.ok && groups.value.map((group) => group.name)).toContain('Teplo');
+    const publishers = await api.listPostPublishers();
+    expect(publishers.ok && publishers.value.map((publisher) => publisher.name)).toContain('Teplo');
     const posts = await api.listSourcePosts(afisha.sourceId);
     if (!posts.ok) throw new Error('Demo posts missing');
     expect(posts.value).toHaveLength(15);
@@ -69,7 +69,7 @@ describe('standalone demo client', () => {
     expect(show.ok && show.value.base.media?.filter((item) => item.kind === 'image')).toHaveLength(3);
     const revisions = await api.listPostRevisions(fashionShow.postId);
     expect(revisions.ok && revisions.value.map((row) => row.changed)).toEqual([['location'], ['created']]);
-    const again = await api.createSourceGroup({ name: 'afisha' });
+    const again = await api.createPostPublisher({ name: 'afisha' });
     expect(again.ok && again.value.name).toBe('Afisha');
     const reading = await api.setSourceReading(afisha.sourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);

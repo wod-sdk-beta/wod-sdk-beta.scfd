@@ -121,7 +121,7 @@ internal static class DeliveryEventWriter
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, selectors.Select(selector => selector.Selector), ct);
 
-        var facts = SelectorStore.Facts(post, scope.Groups);
+        var facts = SelectorStore.Facts(post, scope.PostPublishers);
         string state = post.State.ToString().ToLowerInvariant();
         foreach (var selector in selectors)
         {

@@ -187,14 +187,14 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var second = await host.SourceAsync("second.uz");
         var third = await host.SourceAsync("third.uz");
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publishers" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publishers" }));
         foreach (var source in new[] { host.SourceId, second })
-            PostHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { GroupId = group.Id }));
+            PostHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
             Sources = new SelectorSources
             {
-                Include = [new SelectorSourceRef { GroupId = group.Id }],
+                Include = [new SelectorSourceRef { PostPublisherId = publisher.Id }],
                 Exclude = [new SelectorSourceRef { SourceId = second }],
             },
         };
@@ -202,7 +202,7 @@ public sealed class SelectorDeliveryTests
 
         var included = await SaveAsync(host, "included", "A fashion week.", FashionTags);
         await SaveAsync(host, "excluded", "A fashion week in an excluded source.", FashionTags, second, "second.uz");
-        await SaveAsync(host, "outside", "A fashion week outside the group.", FashionTags, third, "third.uz");
+        await SaveAsync(host, "outside", "A fashion week outside the publisher.", FashionTags, third, "third.uz");
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
@@ -401,15 +401,15 @@ public sealed class SelectorDeliveryTests
     public async Task Pull_ShouldRenderMatchAndPayloadContext_ForSelectorEvents()
     {
         await using var host = await PostHost.StartAsync();
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
-        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { GroupId = group.Id }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Afisha" }));
+        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
             Sources = new SelectorSources
             {
                 Include =
                 [
-                    new SelectorSourceRef { GroupId = group.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
                     new SelectorSourceRef { SourceId = host.SourceId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
                     new SelectorSourceRef { PipelineId = host.PipelineId, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],
@@ -430,7 +430,7 @@ public sealed class SelectorDeliveryTests
         item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, "the event's own context stays the subscription's");
         var context = item.Data!.Value.GetProperty("context");
         context.GetProperty("catalog").GetString().Should().Be("ocharo-fashion");
-        context.GetProperty("defaultKind").GetString().Should().Be("trade-fair", "a source ref wins over its group's");
+        context.GetProperty("defaultKind").GetString().Should().Be("trade-fair", "a source ref wins over its publisher's");
         context.GetProperty("region").GetString().Should().Be("tashkent");
         context.GetProperty("section").GetString().Should().Be("main");
         item.PostId.Should().Be(saved.Post.Id);

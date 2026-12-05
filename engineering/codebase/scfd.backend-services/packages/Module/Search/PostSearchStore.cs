@@ -30,9 +30,9 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         AND s.state <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.SourceOff}
         AND (NOT @modelOnly OR s.model_processing = 'auto' OR (@allowManual AND s.model_processing = 'manual'))
         AND (cardinality(@includeSources) = 0 OR s.id = ANY(@includeSources))
-        AND (cardinality(@includeGroups) = 0 OR s.group_id = ANY(@includeGroups))
+        AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))
         AND s.id <> ALL(@excludeSources)
-        AND (s.group_id IS NULL OR s.group_id <> ALL(@excludeGroups))
+        AND (s.post_publisher_id IS NULL OR s.post_publisher_id <> ALL(@excludePublishers))
         """;
 
     // Every expression over p.base fetches and decompresses the stored JSON again, so this reads it once per row:
@@ -368,8 +368,8 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         command.Parameters.AddWithValue("allowManual", allowManual);
         command.Parameters.AddWithValue("includeSources", query.IncludeSourceIds.ToArray());
         command.Parameters.AddWithValue("excludeSources", query.ExcludeSourceIds.ToArray());
-        command.Parameters.AddWithValue("includeGroups", query.IncludeSourceGroupIds.ToArray());
-        command.Parameters.AddWithValue("excludeGroups", query.ExcludeSourceGroupIds.ToArray());
+        command.Parameters.AddWithValue("includePublishers", query.IncludePostPublisherIds.ToArray());
+        command.Parameters.AddWithValue("excludePublishers", query.ExcludePostPublisherIds.ToArray());
         command.Parameters.AddWithValue("kind", NpgsqlDbType.Text, (object?)query.Kind ?? DBNull.Value);
         command.Parameters.AddWithValue("tag", NpgsqlDbType.Text, (object?)query.Tag ?? DBNull.Value);
         AddRealEstateParameters(command, query.RealEstate);

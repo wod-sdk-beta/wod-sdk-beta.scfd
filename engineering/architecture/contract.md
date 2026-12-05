@@ -10,7 +10,7 @@
 
 ## Registration
 
-`IRegistrationBroker` (`Registration`) — tenants, their API keys, sources and their groups, and pipelines.
+`IRegistrationBroker` (`Registration`) — tenants, their API keys, sources and their publishers, and pipelines.
 
 | Member | Returns | Failures |
 |---|---|---|
@@ -21,9 +21,9 @@
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
 | `RegisterSourceAsync(SourceRegistration)` | `SourceModel`; handle normalized per family, permissive posture defaults | `Validation` handle, authority, retention class, check policy, capability policy · `Conflict` handle |
 | `GetSourceAsync(id)` · `ListSourcesAsync()` | one · by family and handle | `NotFound` |
-| `UpdateSourceAsync(id, SourceUpdate)` | `SourceModel` with its display `name`, `groupId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearGroup` ungroups | `NotFound` source, group · `Validation` name over 200, a group with `clearGroup`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
-| `DeclareSourceGroupAsync(SourceGroupDeclaration)` | `SourceGroupModel`; a name the pool holds in any case returns that group unchanged | `Validation` blank or long name, description over 1000 |
-| `ListSourceGroupsAsync()` | the pool's groups, by name | |
+| `UpdateSourceAsync(id, SourceUpdate)` | `SourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearPostPublisher` ungroups | `NotFound` source, group · `Validation` name over 200, a group with `clearPostPublisher`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
+| `DeclarePostPublisherAsync(PostPublisherDeclaration)` | `PostPublisherModel`; a name the pool holds in any case returns that publisher unchanged | `Validation` blank or long name, description over 1000 |
+| `ListPostPublishersAsync()` | the pool's publishers, by name | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
@@ -32,8 +32,8 @@
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update. `posture` is required and gates nothing.
-- A source's `groupId` is optional here, but the registries always declare a group per source, a lone one included
-  (`../development/source-catalog.md` § Every source has a group).
+- A source's `postPublisherId` is optional here, but the registries always declare a publisher per source, a lone one included
+  (`../development/source-catalog.md` § Every source has a publisher).
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `SourceModel.aiAllowed` stays on the wire, true unless the mode is
@@ -46,7 +46,7 @@
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
   cancels it. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
   `scfd.host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
-  ends. Display-name and group changes with `paused` omitted preserve the source state. The existing
+  ends. Display-name and publisher changes with `paused` omitted preserve the source state. The existing
   source-management route and access policy apply; this is not a pipeline bulk-enable operation.
   `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
   `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
@@ -79,11 +79,11 @@
 | `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
-| `POST api/sources/groups` · `PUT api/sources/{id}` · `PUT api/sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
-| `GET api/sources/overview` · `GET api/sources/groups` · `GET api/sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
+| `POST api/post-publishers` · `PUT api/sources/{id}` · `PUT api/sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
+| `GET api/sources/overview` · `GET api/post-publishers` · `GET api/sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/sources/{id}/posts` · `POST api/sources/{id}/processed/query` · `GET api/sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
-| `GET api/sources/available` | `posts:read` | available registered sources and their groups |
+| `GET api/sources/available` | `posts:read` | available registered sources and their publishers |
 | `GET api/posts/{postId}` | `posts:read` | the canonical post and its links |
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions (a preview names the caller's own tenant); another tenant's subscription is 404 |
 
@@ -134,7 +134,7 @@ the step contract. Every type references the BCL and the kernel only.
   robots once. The direct factory remains the default.
 - The renderer serves pages that show their content only through JavaScript, never a challenge.
 - The schema in the SQL migrations is the shared seam between lanes: `001-baseline`, `002-drop-escalation` (no
-  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (source groups, display
+  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (publisher groups, later `post_publishers`, display
   names, the post revision log), through `011-taxonomy` (the IAB 3.1 category tree), `012-post-tags` (tagging answers
   and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (subjects,
   occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind) and `015-entity-events`
@@ -287,7 +287,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
   "excludeTopics": [],                               // veto
   "excludeTimeframes": [],                           // veto on the `timeframe:` tag (upcoming|ongoing|past|evergreen|unsure); absent tag → no effect
   "sources": {
-    "include": [ { "groupId": "…", "context": { "defaultKind": "trade-fair" } } ],  // exactly one of groupId | sourceId | pipelineId
+    "include": [ { "postPublisherId": "…", "context": { "defaultKind": "trade-fair" } } ],  // exactly one of postPublisherId | sourceId | pipelineId
     "exclude": [ { "sourceId": "…" } ]                                             // no context on exclude refs
   }
 }
@@ -318,16 +318,16 @@ a verdict (`match`, `noMatch`, `pending`), the clauses that decided it and the m
 decides ends it:
 
 ```text
-input: selector, post facts (envelope, links [linkId, sourceId, groupId, url], primaryLinkId),
+input: selector, post facts (envelope, links [linkId, sourceId, postPublisherId, url], primaryLinkId),
        sections (pipelineId → sourceId, PipelineScope), schema, subscription context
 1  schema == "wow2.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
-2  ref matches link: group = link.groupId | source = link.sourceId
+2  ref matches link: publisher = link.postPublisherId | source = link.sourceId
                      | section: section.sourceId = link.sourceId and section.scope.IncludesUrl(link.url)
    eligible = links where (include empty or some include ref matches) and no exclude ref matches
    eligible empty                                                → noMatch [no-source]
 3  context link = primaryLinkId if eligible, else first eligible link (post.Links order)
    context = subscription context, then contexts of include refs matching the context link,
-             group refs, then source refs, then section refs, each in list order; later keys win
+             publisher refs, then source refs, then section refs, each in list order; later keys win
 4  no tag clause (subjectTypes, domains, topics, excludeDomains, excludeTopics, excludeTimeframes all empty) → match [sources]
 5  small = envelope.Tags where Tier ∈ {SmallModel, Rules}; small empty → pending [untagged]
 6  type = value of the "type:" tag or null
@@ -402,7 +402,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 
 - `SubscribeAsync` with a `selector`: `name` required and free (`Conflict` when a non-archived subscription of the tenant
   holds it); `pipelineId` and `filterKey` refused; the selector is
-  normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a group, a source or a section (a pipeline's scope), judged per link; an empty include
+  normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a publisher, a source or a section (a pipeline's scope), judged per link; an empty include
   means the whole pool, exclude wins. Backfill `Live` or `Since` appends `post.new` (reason `backfill`) for each
   match, under the pool lock.
 - `SetSelectorAsync`: only on a selector subscription, not archived. A selector equal to the stored one returns
@@ -510,7 +510,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 ## Sources overview
 
 `ISourceOverviewBroker` (`Sources`) — the console's Sources area, read-only over the registry, run, post and delivery
-stores. Groups and display names are `IRegistrationBroker`'s; the reading pace is `IRunBroker`'s.
+stores. Publishers and display names are `IRegistrationBroker`'s; the reading pace is `IRunBroker`'s.
 
 | Member | Returns | Failures |
 |---|---|---|
@@ -591,7 +591,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
   `POST api/sources/{id}/processed/query` (the Posts query's body, `SourceProcessedQuery`),
   `GET api/sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
-  and the registry's `GET`/`POST api/sources/groups`, `PUT api/sources/{id}`.
+  and the registry's `GET`/`POST api/post-publishers`, `PUT api/sources/{id}`.
 
 | Form | Implementation | Registration |
 |---|---|---|
@@ -601,7 +601,7 @@ stores. Groups and display names are `IRegistrationBroker`'s; the reading pace i
 | fe | `createScfdClient` (`fe-scfd/kit`): `listSourceOverview`, `querySourcePosts`, `querySourceProcessed`, `getSourceProcessedPost` | the console's Sources pages |
 
 - Conformance: `SourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
-  (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); groups, names and `maxPages` join
+  (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); publishers, names and `maxPages` join
   `RegistrationBrokerConformance`, the reading pace `RunBrokerConformance`. The summary cases finish, refuse and
   schedule through store hooks (`FinishRunAsync`, `RefuseRunAsync`, `SetNextDueAsync`, `FailHostAsync`). The fake
   stands in the generic adapters' stages and seeds what it has no store for (`SeedPending`, `SeedHostFailures`).
@@ -653,30 +653,31 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 | Method | Route | Policy | Result |
 |---|---|---|---|
 | GET | `/api/ocharo/sources/presets` | operator `tenants:manage` | original preset keys, names, seeds and authority |
-| GET | `/api/ocharo/sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, groups }`; a read neither provisions nor fetches |
-| POST | `/api/ocharo/sources/setup` | operator `tenants:manage` | `{ tenantId, sources: [{ sourceKey, seed, groupId, channelId, eventFamily?, sourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
+| GET | `/api/ocharo/sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, postPublishers }`; a read neither provisions nor fetches |
+| POST | `/api/ocharo/sources/setup` | operator `tenants:manage` | `{ tenantId, sources: [{ sourceKey, seed, postPublisherId, channelId, eventFamily?, sourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
 
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))
   lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
   measures relevance, not readiness; only owned channels with an installed collector can be provisioned.
-- Setup takes `{ enableSchedules: false, includeInstagram: false, groupIds?: string[], selector: false, selectorReset: false }`;
+- Setup takes `{ enableSchedules: false, includeInstagram: false, postPublisherIds?: string[], selector: false, selectorReset: false }`;
   `selector` provisions the one `ocharo-events` selector subscription (`sources/Module/Ocharo/ocharo-selector.json`) and
-  keeps a client's edits, `selectorReset` also writes the file's selector over it, and a reset without `selector` is refused. Without `groupIds` it keeps
+  keeps a client's edits, `selectorReset` also writes the file's selector over it, and a reset without `selector` is refused. Without `postPublisherIds` it keeps
   the original five website scopes and, when asked, the registry's default Instagram routes; explicit IDs select every eligible
-  channel in those groups. An unknown group, or a group with no eligible channel, fails before any row is written.
+  channel of those publishers. An unknown publisher, or one with no eligible channel, fails before any row is written.
   CAEx is selectable explicitly and has no link-check schedule. Instagram accounts have separate publisher sources
-  and pipelines. Teplo Fest and Teplo Store belong to the Teplo Store group; their event-family metadata remains distinct.
+  and pipelines. Teplo Fest and Teplo Store belong to the Teplo Store publisher; their event-family metadata remains distinct.
 - Setup creates missing identities and keeps existing rows, cadences and keys. New Ocharo website captures run on their profile's cron cadence (default 01:00, 07:00, 13:00 and 19:00
   Asia/Tashkent) when enabled; existing pipelines keep their rows, plus a daily link check for individual-link sources; Instagram schedules start disabled. Sources stay
   AI-disabled and robots-obeying; differing existing
   AI/robots settings need operator review. The host verb `ocharo setup|status`:
   `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
 - Subscriptions request `wow2.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
-  `sourceGroup`, `sourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
-  setup response maps them to groups. Each observed event keeps its own source link; groups never auto-merge editions.
+  `postPublisher`, `sourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
+  setup response maps them to publishers. Each observed event keeps its own source link; publishers never auto-merge
+  editions.
 - `ocharo setup --selector [--selector-reset]` (and `selector` / `selectorReset` on the setup route) ensures the tenant's one
-  selector subscription `ocharo-events` from the shipped selector file over the pool's groups: created when absent,
+  selector subscription `ocharo-events` from the shipped selector file over the pool's publishers: created when absent,
   kept as is when present (a client's edits survive), reset to the file only with `--selector-reset`; the response adds
   `selectorSubscriptionId` and `selectorVersion`. § Subscription selectors.
 - `media` `[{ kind, url, fileRef, hash, width, height, role }]` lists the post's media with the source `url`, the credit link

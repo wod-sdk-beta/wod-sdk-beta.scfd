@@ -1,16 +1,16 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents a change to a source's name, group, master pause or model processing; omitted values keep what is stored.</summary>
+/// <summary>Represents a change to a source's name, publisher, master pause or model processing; omitted values keep what is stored.</summary>
 public sealed record SourceUpdate
 {
     /// <summary>Gets the display name; a blank one clears it, so the source shows its handle again.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the group to move the source into; it must belong to the source's container.</summary>
-    public Guid? GroupId { get; init; }
+    /// <summary>Gets the publisher to move the source into; it must belong to the source's container.</summary>
+    public Guid? PostPublisherId { get; init; }
 
-    /// <summary>Gets whether to take the source out of its group; only with no <see cref="GroupId"/>.</summary>
-    public bool ClearGroup { get; init; }
+    /// <summary>Gets whether to take the source out of its publisher; only with no <see cref="PostPublisherId"/>.</summary>
+    public bool ClearPostPublisher { get; init; }
 
     /// <summary>Gets whether the operator pauses the source, preserving every pipeline's own state and schedules.
     /// Only active or operator-paused sources may change this switch.</summary>

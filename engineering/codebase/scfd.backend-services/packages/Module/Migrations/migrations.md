@@ -71,6 +71,11 @@ pair; a change takes the next free number. Source readers add no schema.
   Rollback adds them back as `whole`, `none` and `none`; what they held is gone.
 - A source has no pool sharing flag: `048-drop-source-pool-shareable` drops `scfd.sources.pool_shareable`, unread since
   `042` left one pool every tenant reads. Its Rollback adds it back, false for the rows that stand and true by default.
+- A source group is a post publisher: `049-post-publishers` renames `scfd.source_groups` to `scfd.post_publishers`,
+  `scfd.sources.group_id` to `post_publisher_id`, and their constraints and indexes. It rewrites the stored JSON the code
+  reads back: a selector ref's `groupId` is `postPublisherId`, the context key `sourceGroup` is `postPublisher`, and a
+  search snapshot's publisher filters take the new names. A duplicate group's `groupId` is another thing and stays. Its
+  Rollback restores the old names.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

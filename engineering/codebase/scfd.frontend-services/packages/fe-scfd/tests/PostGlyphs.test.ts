@@ -28,7 +28,7 @@ describe('post pill glyphs', () => {
     expect(Glyphs.collected).toBe(FolderDown);
     expect(Glyphs.deleted).toBe(FileX);
     expect(Glyphs.external).toBe(ArrowUpRight);
-    expect(Glyphs.group).toBe(Network);
+    expect(Glyphs.publisher).toBe(Network);
   });
 });
 

@@ -1,0 +1,90 @@
+import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import type { PostPublisherModel, SourceOverviewModel } from '../../contracts';
+
+import { statusWords } from './SourceWords';
+
+/** The fewest days a publisher trend draws (days). @internal */
+const MinTrendDays = 14;
+
+/** One publisher on the Sources page, or `Other` for the sources filed under none. */
+export interface GalleryPublisher {
+  /** The publisher's id, or `other`. */
+  readonly key: string;
+  /** The element id its section carries, which its tile and the menu scroll to. */
+  readonly elementId: string;
+  /** The publisher's name, or `Other`. */
+  readonly name: string;
+  readonly description?: string;
+  /** The stored publisher; absent for `Other`. */
+  readonly model?: PostPublisherModel;
+  /** Every source of the publisher. */
+  readonly sources: readonly SourceOverviewModel[];
+}
+
+/** The key of the last entry, the sources filed under no publisher. */
+export const OtherPublisherKey = 'other';
+
+/** The element id of a publisher's section on the Sources page. */
+export function publisherElementId(key: string) {
+  return `publisher-${key}`;
+}
+
+/** Files sources under their publishers in the publishers' order; sources of none go in a last entry named `Other`. */
+export function galleryPublishersOf(
+  publishers: readonly PostPublisherModel[],
+  sources: readonly SourceOverviewModel[],
+) {
+  const known = new Set(publishers.map((publisher) => publisher.id));
+  const result: GalleryPublisher[] = publishers.map((publisher) => ({
+    key: publisher.id,
+    elementId: publisherElementId(publisher.id),
+    name: publisher.name,
+    ...(publisher.description ? { description: publisher.description } : {}),
+    model: publisher,
+    sources: sources.filter((source) => source.postPublisherId === publisher.id),
+  }));
+  const other = sources.filter((source) => !source.postPublisherId || !known.has(source.postPublisherId));
+  if (other.length)
+    result.push({
+      key: OtherPublisherKey,
+      elementId: publisherElementId(OtherPublisherKey),
+      name: 'Other',
+      description: 'Sources not filed under a publisher yet.',
+      sources: other,
+    });
+  return result;
+}
+
+/** A publisher's 14-day trend: its sources' new posts summed per day. */
+export function publisherTrendOf(sources: readonly SourceOverviewModel[]) {
+  const length = Math.max(MinTrendDays, ...sources.map((source) => source.newPostsDaily.length));
+  return Array.from({ length }, (_, day) =>
+    sources.reduce((sum, source) => {
+      const offset = length - source.newPostsDaily.length;
+      return sum + (day >= offset ? (source.newPostsDaily[day - offset] ?? 0) : 0);
+    }, 0),
+  );
+}
+
+/** The ways a publisher's sources are read, each once: site, Telegram, Instagram, branch. */
+export function publisherFamiliesOf(sources: readonly SourceOverviewModel[]) {
+  return [...new Set(sources.map((source) => source.family))];
+}
+
+/** The latest outcomes to surface beside a publisher's new post count, in priority order. @internal */
+const PublisherStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'running', 'queued'] as const;
+
+/** A publisher's collection count and latest outcome. */
+export function publisherCollectionState(sources: readonly SourceOverviewModel[]): {
+  text: string;
+  tone: InertPillVariant;
+} {
+  const collected = sources.flatMap((source) =>
+    source.lastPostFollowUpCapture ? [source.lastPostFollowUpCapture] : [],
+  );
+  if (!collected.length) return { text: 'no collection yet', tone: InertPillVariant.Dashed };
+  const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
+  const count = fresh ? `+${fresh} new` : 'nothing new';
+  const status = PublisherStatuses.find((status) => collected.some((collection) => collection.status === status));
+  return { text: status ? `${count} · ${statusWords(status)}` : count, tone: InertPillVariant.Outline };
+}

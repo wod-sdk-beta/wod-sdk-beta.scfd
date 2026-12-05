@@ -10,7 +10,7 @@ interface SourcesView {
   scrollTop: number;
 }
 
-/** The addressable Sources filters, collapsed groups and vertical position. */
+/** The addressable Sources filters, collapsed publishers and vertical position. */
 export interface SourcesGalleryState {
   readonly search: string;
   readonly filter: string;

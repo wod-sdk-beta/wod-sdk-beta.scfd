@@ -159,7 +159,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     public async Task Pace_sets_the_hosts_reading_pace_by_family_handle_or_id_and_prints_the_health_line()
     {
         await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha");
+        await Ocharo(host.Services, "setup", "--publisher", "afisha");
         var afisha = (await OcharoSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
 
         var byLabel = await Run(host.Services, "pace", "--source", "Site/WWW.Afisha.uz", "--ms", "15000");
@@ -184,7 +184,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     public async Task Pace_out_of_range_is_refused_and_leaves_the_pace(string ms)
     {
         await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha");
+        await Ocharo(host.Services, "setup", "--publisher", "afisha");
         var afisha = (await OcharoSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
         var before = await PaceAsync(host.Services, afisha);
 
@@ -200,7 +200,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     public async Task Pace_of_an_unknown_source_is_refused()
     {
         await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha");
+        await Ocharo(host.Services, "setup", "--publisher", "afisha");
 
         var source = await Run(host.Services, "pace", "--source", "site/nowhere.example", "--ms", "5000");
 
@@ -806,7 +806,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     public async Task Active_lists_queued_running_and_paused_runs_oldest_first_and_writes_nothing()
     {
         await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup", "--group", "afisha", "--tenant", "isolation-check");
+        await Ocharo(host.Services, "setup", "--publisher", "afisha", "--tenant", "isolation-check");
         var pipelineId = await PipelineAsync(host.Services);
         string id = pipelineId.ToString("D");
         var capture = LastLine((await Run(host.Services, "run", "--pipeline", id)).Output).GetProperty("runId").GetGuid();
@@ -1343,7 +1343,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exit = await OcharoSetupVerb.RunAsync(services, ["setup", "--group", "afisha", .. extra], output, error, CancellationToken.None);
+        int exit = await OcharoSetupVerb.RunAsync(services, ["setup", "--publisher", "afisha", .. extra], output, error, CancellationToken.None);
 
         exit.Should().Be(0, error.ToString());
         return LastLine(output.ToString()).GetProperty("subscriptions")[0].GetProperty("pipelineId").GetGuid();

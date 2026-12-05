@@ -16,7 +16,6 @@ import {
   RunTrigger,
 } from '../../contracts';
 
-
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import NewPostsBars from './NewPostsBars.vue';
@@ -70,7 +69,7 @@ import { KnobTrackTone } from './KnobTrackTone';
 
 /**
  * Names the source above its tabs in one compact strip at every width: a 40px brand avatar — a website's own favicon,
- * else that of a website in the same group, else the initial of the group's name, with no badge — the name trimmed to
+ * else that of a website of the same publisher, else the initial of the publisher's name, with no badge — the name trimmed to
  * one line (its title holds the full name) with the state as words under it, the 7-day trend, and two toggle-shaped
  * controls, each a pill with a round knob that slides, its words on the side the knob is not on, explained by a tooltip.
  *
@@ -100,8 +99,8 @@ import { KnobTrackTone } from './KnobTrackTone';
  * Its inset is even on all four sides: 16px, 12px below a 20rem width and 24px from a 30rem width, except from
  * 34rem up — the one-row band (tablets) and the desktop strip — which keeps 24px left and right but 16px top and bottom. The avatar links to the source's home page and, on hover or keyboard
  * focus, shows an open-external icon over a tinted tile. Touch: the tile stays hidden, since a tap on the avatar
- * opens the page at once; the avatar reaches 48px through its own `after:-inset-1`. There is no type or group pill and no type watermark: the
- * breadcrumb shows the type's icon and names the group, and screen readers get the type from the state line. It lays
+ * opens the page at once; the avatar reaches 48px through its own `after:-inset-1`. There is no type or publisher pill and no type watermark: the
+ * breadcrumb shows the type's icon and names the publisher, and screen readers get the type from the state line. It lays
  * itself out by its own width (`@container/source`), so a split pane narrows it the way a phone does: below 34rem the
  * identity sits top-left with the trend under it and the two controls stack in a right column, equal in width, at
  * least 148px (120px below 20rem, where a control's words trim to one line with the full words in their title); from
@@ -137,14 +136,14 @@ onUnmounted(() => {
   clearTimeout(stopFailedTimer);
 });
 
-const group = computed(() => session.groupOf(props.source.groupId));
-const groupText = computed(() => group.value?.name ?? '');
-/** A group carries no picture of its own: its brand is the stored favicon of a website among its sources. */
+const publisher = computed(() => session.publisherOf(props.source.postPublisherId));
+const publisherName = computed(() => publisher.value?.name ?? '');
+/** A publisher carries no picture of its own: its brand is the stored favicon of a website among its sources. */
 const brandFavicon = computed(() => {
-  const groupId = props.source.groupId;
-  if (!groupId) return undefined;
+  const postPublisherId = props.source.postPublisherId;
+  if (!postPublisherId) return undefined;
   return session.overviews.value.find(
-    (item) => item.groupId === groupId && item.family === SourceFamily.Site && item.faviconUrl,
+    (item) => item.postPublisherId === postPublisherId && item.family === SourceFamily.Site && item.faviconUrl,
   )?.faviconUrl;
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
@@ -529,7 +528,7 @@ function pressRun() {
               :family="props.source.family"
               :favicon-url="props.source.faviconUrl"
               :brand-favicon-url="brandFavicon"
-              :name="groupText || props.source.name"
+              :name="publisherName || props.source.name"
               :size="Size.Md"
             >
               <span
@@ -546,7 +545,7 @@ function pressRun() {
           :family="props.source.family"
           :favicon-url="props.source.faviconUrl"
           :brand-favicon-url="brandFavicon"
-          :name="groupText || props.source.name"
+          :name="publisherName || props.source.name"
           :size="Size.Md"
         />
         <div class="flex min-w-0 flex-1 flex-col">

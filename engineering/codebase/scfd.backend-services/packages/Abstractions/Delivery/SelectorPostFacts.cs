@@ -6,9 +6,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 /// <summary>Represents one live link of a post as a selector sees it.</summary>
 /// <param name="LinkId">The link's identifier.</param>
 /// <param name="SourceId">The source the link was read from.</param>
-/// <param name="GroupId">The source group of that source, or null when it has none.</param>
+/// <param name="PostPublisherId">The post publisher of that source, or null when it has none.</param>
 /// <param name="Url">The link's URL, tested against a section's path scope.</param>
-public sealed record SelectorLink(Guid LinkId, Guid SourceId, Guid? GroupId, string Url);
+public sealed record SelectorLink(Guid LinkId, Guid SourceId, Guid? PostPublisherId, string Url);
 
 /// <summary>Represents a pipeline a selector's section ref names: its source and its path scope.</summary>
 /// <param name="PipelineId">The pipeline's identifier.</param>

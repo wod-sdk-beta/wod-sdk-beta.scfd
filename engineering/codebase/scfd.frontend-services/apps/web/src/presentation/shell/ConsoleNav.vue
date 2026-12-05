@@ -4,11 +4,11 @@ import { RouterLink, useRoute } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
 import { Tooltip, Placement } from '@wow-two-beta/fe/presentation/overlays';
 import {
-  OtherGroupKey,
+  OtherPublisherKey,
   SourceIcon,
   WorkInitials,
   WorkLabels,
-  groupElementId,
+  publisherElementId,
   useScfdConsole,
 } from '@wow-two-beta/fe-scfd/admin';
 import { type PipelineStageKind, WorkKind } from '@wow-two-beta/fe-scfd/contracts';
@@ -58,7 +58,7 @@ const trail = computed(() => {
   const id = focusedSource.value.id;
   const source = session.overviewOf(id);
   if (!source) return undefined;
-  const group = session.groupOf(source.groupId);
+  const publisher = session.publisherOf(source.postPublisherId);
   const focused = session.pipelineOf(session.focusedPipelineId.value);
   const pipelineId = focused?.sourceId === id ? focused.id : source.sections[0]?.pipelineId;
   const stage = focusedStage.value?.pipelineId === pipelineId ? focusedStage.value?.kind : undefined;
@@ -67,7 +67,7 @@ const trail = computed(() => {
   return {
     id,
     source,
-    group: { key: group?.id ?? OtherGroupKey, name: group?.name ?? 'Other' },
+    publisher: { key: publisher?.id ?? OtherPublisherKey, name: publisher?.name ?? 'Other' },
     pipeline:
       pipelineId && session.can('pipelines:read')
         ? {
@@ -135,14 +135,18 @@ const sections = computed(() =>
             class="flex flex-col gap-0.5"
             :class="props.collapsed ? 'rounded-lg bg-muted/70 py-0.5' : 'ms-4 border-s border-border ps-2 pt-0.5'"
           >
-            <Tooltip :content="`${trail.group.name}: all its sources`" :open-delay="150" :placement="Placement.Right">
+            <Tooltip
+              :content="`${trail.publisher.name}: all its sources`"
+              :open-delay="150"
+              :placement="Placement.Right"
+            >
               <SidebarMenuItem as-child>
-                <template #icon><ConsoleIcon name="group" :size="15" /></template>
+                <template #icon><ConsoleIcon name="publisher" :size="15" /></template>
                 <RouterLink
-                  :to="{ name: RouteName.Sources, hash: `#${groupElementId(trail.group.key)}` }"
+                  :to="{ name: RouteName.Sources, hash: `#${publisherElementId(trail.publisher.key)}` }"
                   class="h-8 text-sm"
                 >
-                  <span :class="labelClass">{{ trail.group.name }}</span>
+                  <span :class="labelClass">{{ trail.publisher.name }}</span>
                 </RouterLink>
               </SidebarMenuItem>
             </Tooltip>

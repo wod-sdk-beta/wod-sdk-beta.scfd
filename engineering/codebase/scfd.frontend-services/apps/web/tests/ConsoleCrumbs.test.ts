@@ -1,24 +1,24 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
-import { groupCrumbOf, showsNameBesideGlyph, sourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
+import { publisherCrumbOf, showsNameBesideGlyph, sourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
 
-type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'groupId'>;
-type Group = Pick<SourceGroupModel, 'id' | 'name'>;
+type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId'>;
+type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
-/** The console's sources and groups the mocked session serves. */
-const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
+/** The console's sources and publishers the mocked session serves. */
+const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));
 
 vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
     overviews: ref(world.overviews),
     overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),
-    groupOf: (id?: string) => world.groups.find((item) => item.id === id),
+    publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     pipelineLabel: () => 'Pipeline',
     pageTitle: ref('A post'),
@@ -32,19 +32,19 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
   world.overviews = [];
-  world.groups = [];
+  world.publishers = [];
 });
 
-const source = (sourceId: string, name: string, family: Overview['family'], groupId?: string): Overview => ({
+const source = (sourceId: string, name: string, family: Overview['family'], postPublisherId?: string): Overview => ({
   sourceId,
   name,
   family,
-  ...(groupId ? { groupId } : {}),
+  ...(postPublisherId ? { postPublisherId } : {}),
 });
 
 /** Afisha holds one website and one Telegram channel; Teplo two Instagram accounts; Domtut a site and a feed. */
 function seedWorld() {
-  world.groups = [
+  world.publishers = [
     { id: 'afisha', name: 'Afisha Media Group' },
     { id: 'teplo', name: 'Teplo Home Bakery' },
     { id: 'domtut', name: 'Domtut Real Estate' },
@@ -115,7 +115,7 @@ function pathOf(wrapper: Frame, index: number) {
 }
 
 /** The path `PillIcon` draws for a glyph name. */
-function glyphPath(name: 'site' | 'telegram' | 'instagram' | 'group') {
+function glyphPath(name: 'site' | 'telegram' | 'instagram' | 'publisher') {
   return mount(PillIcon, { props: { name } }).get('path').attributes('d');
 }
 
@@ -175,10 +175,10 @@ describe('trail crumb rules', () => {
   });
 
   it('labels a group by its name, with no title', () => {
-    expect(groupCrumbOf({ name: 'Teplo Home Bakery' }, '/sources#group-teplo')).toEqual({
+    expect(publisherCrumbOf({ name: 'Teplo Home Bakery' }, '/sources#publisher-teplo')).toEqual({
       label: 'Teplo Home Bakery',
-      href: '/sources#group-teplo',
-      glyph: 'group',
+      href: '/sources#publisher-teplo',
+      glyph: 'publisher',
     });
   });
 });
@@ -226,10 +226,10 @@ describe('console trail on a tablet or desktop', () => {
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
       { text: 'Posts', glyph: false },
     ]);
-    expect(pathOf(wrapper, 1)).toBe(glyphPath('group'));
+    expect(pathOf(wrapper, 1)).toBe(glyphPath('publisher'));
     expect(pathOf(wrapper, 2)).toBe(glyphPath('site'));
     expect(wrapper.get('a[href="/sources/afisha-site"]').text()).toBe('Website');
-    expect(wrapper.get('a[href="/sources#group-afisha"]').text()).toBe('Afisha Media Group');
+    expect(wrapper.get('a[href="/sources#publisher-afisha"]').text()).toBe('Afisha Media Group');
     expect(wrapper.find('nav.phone\\:hidden .sr-only').exists()).toBe(false);
     const telegram = await frameAt('/sources/afisha-tg/posts');
     expect(crumbsOf(telegram)[2]).toEqual({ text: 'Telegram', glyph: true, title: 'Afisha on Telegram' });
@@ -266,7 +266,7 @@ describe('console trail on a tablet or desktop', () => {
       { text: 'Haven Wiki', glyph: true, title: 'Haven Wiki' },
       { text: 'Posts', glyph: false },
     ]);
-    expect(wrapper.find('a[href="/sources#group-other"]').exists()).toBe(false);
+    expect(wrapper.find('a[href="/sources#publisher-other"]').exists()).toBe(false);
     expect(wrapper.get('a[href="/sources/haven-wiki"]').text()).toBe('Haven Wiki');
     expect(pathOf(wrapper, 1)).toBe(glyphPath('site'));
   });
@@ -279,8 +279,8 @@ describe('console trail on a tablet or desktop', () => {
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },
       { text: 'Posts', glyph: false },
     ]);
-    expect(wrapper.find('a[href="/sources#group-other"]').exists()).toBe(false);
-    expect(wrapper.find('a[href="/sources#group-deleted-group"]').exists()).toBe(false);
+    expect(wrapper.find('a[href="/sources#publisher-other"]').exists()).toBe(false);
+    expect(wrapper.find('a[href="/sources#publisher-deleted-group"]').exists()).toBe(false);
     expect(crumbsOf(await frameAt('/sources/lost-site'))).toEqual([
       { text: 'Sources', glyph: false },
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },

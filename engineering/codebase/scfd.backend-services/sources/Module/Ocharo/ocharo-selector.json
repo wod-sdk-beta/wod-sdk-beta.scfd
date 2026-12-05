@@ -17,9 +17,9 @@
     "excludeTimeframes": ["past"]
   },
   "sources": [
-    { "group": "afisha" },
-    { "group": "anons" },
-    { "group": "caex", "context": { "defaultKind": "exhibition" } },
-    { "group": "uzexpocentre", "context": { "defaultKind": "trade-fair" } }
+    { "postPublisher": "afisha" },
+    { "postPublisher": "anons" },
+    { "postPublisher": "caex", "context": { "defaultKind": "exhibition" } },
+    { "postPublisher": "uzexpocentre", "context": { "defaultKind": "trade-fair" } }
   ]
 }

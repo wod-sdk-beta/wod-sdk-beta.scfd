@@ -541,60 +541,60 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(original.Id)).Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
     }
 
-    // ── Source groups and names ─────────────────────────────────────────────────────────────────────────────────────
+    // ── Post publishers and names ─────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A group's name is unique whatever its case, so declaring it again returns it.</summary>
+    /// <summary>A publisher's name is unique whatever its case, so declaring it again returns it.</summary>
     [Fact]
-    public async Task DeclareSourceGroup_ShouldReturnTheSameGroup_WhenTheNameRepeatsInAnyCase()
+    public async Task DeclarePostPublisher_ShouldReturnTheSamePublisher_WhenTheNameRepeatsInAnyCase()
     {
         var unique = Unique();
-        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration
         {
             Name = $" Afisha {unique} ", Description = " Tashkent's listings ",
         }));
-        var again = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = $"AFISHA {unique}".ToUpperInvariant() }));
+        var again = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = $"AFISHA {unique}".ToUpperInvariant() }));
 
-        group.Should().Match<SourceGroupModel>(value => value.Name == $"Afisha {unique}"
+        publisher.Should().Match<PostPublisherModel>(value => value.Name == $"Afisha {unique}"
             && value.Description == "Tashkent's listings");
-        again.Should().BeEquivalentTo(group);
-        Value(await Broker.ListSourceGroupsAsync()).Should().ContainSingle(item => item.Id == group.Id).Which.Should().BeEquivalentTo(group);
+        again.Should().BeEquivalentTo(publisher);
+        Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
     }
 
     /// <summary>A blank name or a long description is refused.</summary>
     [Fact]
-    public async Task DeclareSourceGroup_ShouldFail_WhenTheGroupIsMalformed()
+    public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {
 
-        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "  " }))
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "  " }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration
         {
-            Name = "Long", Description = new string('d', SourceConstants.MaxGroupDescriptionLength + 1),
+            Name = "Long", Description = new string('d', SourceConstants.MaxPostPublisherDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A source takes a display name and a group, keeps them when the update omits them, and loses them when
+    /// <summary>A source takes a display name and a publisher, keeps them when the update omits them, and loses them when
     /// cleared.</summary>
     [Fact]
-    public async Task UpdateSource_ShouldSetKeepAndClearTheNameAndGroup()
+    public async Task UpdateSource_ShouldSetKeepAndClearTheNameAndPublisher()
     {
         var source = await SourceAsync();
-        var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher " + Unique() }));
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher " + Unique() }));
 
-        var named = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = " Afisha.uz ", GroupId = group.Id }));
+        var named = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = " Afisha.uz ", PostPublisherId = publisher.Id }));
 
         named.Name.Should().Be("Afisha.uz");
-        named.GroupId.Should().Be(group.Id);
+        named.PostPublisherId.Should().Be(publisher.Id);
         named.Handle.Should().Be(source.Handle);
         Value(await Broker.GetSourceAsync(source.Id)).Should().BeEquivalentTo(named);
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate())).Should().BeEquivalentTo(named);
 
-        var ungrouped = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { ClearGroup = true }));
+        var cleared = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { ClearPostPublisher = true }));
 
-        ungrouped.GroupId.Should().BeNull();
-        ungrouped.Name.Should().Be("Afisha.uz");
+        cleared.PostPublisherId.Should().BeNull();
+        cleared.Name.Should().Be("Afisha.uz");
         Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = "" })).Name.Should().BeNull();
-        Value(await Broker.ListSourcesAsync()).Single(item => item.Id == source.Id).Should().Match<SourceModel>(value => value.Name == null && value.GroupId == null);
+        Value(await Broker.ListSourcesAsync()).Single(item => item.Id == source.Id).Should().Match<SourceModel>(value => value.Name == null && value.PostPublisherId == null);
     }
 
     /// <summary>The operator switches model access on and off; an update that omits it keeps the stored switch.</summary>
@@ -651,19 +651,19 @@ public abstract class RegistrationBrokerConformance
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
-    /// <summary>An unknown group or source, or a group set and cleared at once, is refused.</summary>
+    /// <summary>An unknown publisher or source, or a publisher set and cleared at once, is refused.</summary>
     [Fact]
-    public async Task UpdateSource_ShouldFail_WhenTheGroupOrSourceCannotTakeIt()
+    public async Task UpdateSource_ShouldFail_WhenThePublisherOrSourceCannotTakeIt()
     {
         var source = await SourceAsync();
-        var own = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Own" }));
+        var own = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Own" }));
 
-        Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = own.Id, ClearGroup = true })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { PostPublisherId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { PostPublisherId = own.Id, ClearPostPublisher = true })).Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = new string('n', RegistrationConstants.MaxNameLength + 1) }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdateSourceAsync(Guid.NewGuid(), new SourceUpdate { Name = "Lost" })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.GetSourceAsync(source.Id)).Should().Match<SourceModel>(value => value.Name == null && value.GroupId == null);
+        Value(await Broker.GetSourceAsync(source.Id)).Should().Match<SourceModel>(value => value.Name == null && value.PostPublisherId == null);
     }
 
     /// <summary>The source master pause persists without changing its registered sections or their schedules.</summary>

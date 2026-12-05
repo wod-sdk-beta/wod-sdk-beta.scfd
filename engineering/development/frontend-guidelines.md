@@ -21,7 +21,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
   and links sit in a side column. The Posts and Processed tab labels carry the source's totals
   (`Posts 88`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or filter
-  narrows; hosted pages join as consumers forward to them. On screen it says source, group, section, collection and
+  narrows; hosted pages join as consumers forward to them. On screen it says source, publisher, section, collection and
   subscriber, never host lane, tenant or scope names; a stage's pipeline goes by its initials (`PPC`,
   `PFC`, `PCP`) in compact places and by its full name in headings and sentences (`product/glossary.md` § Stages). It
   takes `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
@@ -49,7 +49,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - A script reads the class only through `useDeviceClass()`; never `window.innerWidth` or an ad hoc media query.
 - CSS follows the class through the SDK variants `phone:`, `tablet:`, `desktop:` and their `not-*` wherever the
   decision is which layout the shell serves: the trail's breadcrumb against the phone title, the bar's controls
-  against the same controls above the page, the group pill the phone has in place of the breadcrumb. They are written as
+  against the same controls above the page, the publisher pill the phone has in place of the breadcrumb. They are written as
   overrides of an unattributed base, for the class is set after mount. `sm:`..`2xl:` and container queries stay for
   width-only decisions: column counts, truncation, spacing, a column dropped for room. A test that needs the class
   mounts under the console root (`apps/web/tests/DeviceClass.test.ts`).
@@ -71,18 +71,18 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - Use distinct icon and time pills for the external publication and first collection. Add the stated move-in day
   when it is known for an apartment rental. Keep the publication, collection and availability dates independent.
 
-## Trail and group names
+## Trail and publisher names
 
-- The console trail on a tablet or desktop reads `Sources › [group glyph] group › [type glyph] source`. The source
+- The console trail on a tablet or desktop reads `Sources › [publisher glyph] publisher › [type glyph] source`. The source
   crumb always carries a title, never its glyph alone and never the host name. It is the type glyph and the type label
-  (`sourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method in its group, and
-  the glyph and the source's name when the group holds two or more of that type, so they can be told apart. A source
-  with no group, or one whose group is unknown, keeps the glyph and its name. The crumb's hover `title` is always the
+  (`sourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
+  and the glyph and the source's name when the publisher holds two or more of that type, so they can be told apart. A source
+  with no publisher, or an unknown one, keeps the glyph and its name. The crumb's hover `title` is always the
   source's name. The phone bar's one title stays the source's name, never the type label.
-- A group goes by its `name` everywhere: the trail's group crumb, the sidebar tree, the group tile and section heading
-  on Sources, search, the Groups dialog and the Settings group picker.
-- Every source has a group: each registry declares one, even for a lone source. The console's `Other` bucket and the
-  trail's no-group case are only a safety net for a source filed under none.
+- A publisher goes by its `name` everywhere: the trail's publisher crumb, the sidebar tree, the publisher tile and
+  section heading on Sources, search, the Publishers dialog and the Settings publisher picker.
+- Every source has a publisher: each registry declares one, even for a lone source. The console's `Other` bucket and the
+  trail's no-publisher case are only a safety net for a source filed under none.
 
 ## Commands
 

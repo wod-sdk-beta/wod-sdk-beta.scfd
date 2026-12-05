@@ -20,9 +20,9 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     /// <summary>Creates missing registry rows and filtered subscriptions. Cadences start disabled unless requested; a
     /// request also switches on the registry cadences of pipelines that already exist, keeping any row they hold (a
     /// tuned interval, or the old fixed six hours) and adding the rows they lack. The capture cadence comes from the
-    /// channel's profile, four daily windows on a cron by default, and the check runs every 24 hours. A source with no group joins
-    /// its publisher's group, named as the registry names the publisher, and a source with no display name gets one;
-    /// a group or name an operator set is kept. With <c>selector</c> it also provisions Ocharo's one selector
+    /// channel's profile, four daily windows on a cron by default, and the check runs every 24 hours. A source with no publisher joins
+    /// its post publisher, named as the registry names the publisher, and a source with no display name gets one;
+    /// a publisher or name an operator set is kept. With <c>selector</c> it also provisions Ocharo's one selector
     /// subscription, <c>ocharo-events</c> (<see cref="OcharoSelector"/>).</summary>
     /// <remarks>Repeat calls reuse identities. Call setup through one operator host at a time; the registry rejects conflicting creates.
     /// <paramref name="tenantSlug"/> names the owning tenant, <c>ocharo</c> by default; another slug gives that tenant its own
@@ -30,33 +30,33 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     /// <paramref name="modelProcessing"/> sets the mode of every selected source: a new source registers with it and an existing one
     /// is updated. Without it a new source registers <see cref="ModelProcessingMode.Off"/> and an existing source keeps the mode it
     /// has, so a source an operator switched to <c>manual</c> or <c>auto</c> never makes a later setup refuse.
-    /// <paramref name="selector"/> binds the shipped selector file to the instance's source groups and creates the tenant's
+    /// <paramref name="selector"/> binds the shipped selector file to the instance's post publishers and creates the tenant's
     /// <c>ocharo-events</c> subscription over it, live from now on; one that already exists, whatever its state short of
     /// archived, is kept as it is so a client's edits survive. A file that lists its publishers needs every one to have a
-    /// source group, so a selected setup that skips one refuses before the subscription is touched; a file
+    /// post publisher, so a selected setup that skips one refuses before the subscription is touched; a file
     /// that follows the registry binds every provisioned publisher and refuses only when there is none.
     /// <paramref name="selectorReset"/> puts the file's selector back on an existing subscription as a selector change by
     /// <c>ocharo setup</c>; a file equal to the stored selector changes nothing, so the version stays.
     /// With the instance's catalog records (<see cref="ISourceCatalogRecords"/>) every publisher entry it sets up is stamped on its
-    /// sources and turned on (<c>setup</c>). A setup that names no group skips the entries the instance turned off, lists their keys
-    /// in <see cref="OcharoSetup.Skipped"/> and leaves them off; naming a group (<paramref name="groupIds"/>) turns that entry on even when
+    /// sources and turned on (<c>setup</c>). A setup that names no publisher skips the entries the instance turned off, lists their keys
+    /// in <see cref="OcharoSetup.Skipped"/> and leaves them off; naming a publisher (<paramref name="postPublisherIds"/>) turns that entry on even when
     /// it was off. <paramref name="recordCatalog"/> false leaves the stamping and the record to the caller, as the catalog's own
     /// set-up does.</remarks>
     public async Task<Result<OcharoSetup>> EnsureAsync(bool enableSchedules = false, CancellationToken cancellationToken = default,
-        bool includeInstagram = false, IReadOnlyList<string>? groupIds = null, string tenantSlug = DefaultTenantSlug,
+        bool includeInstagram = false, IReadOnlyList<string>? postPublisherIds = null, string tenantSlug = DefaultTenantSlug,
         ModelProcessingMode? modelProcessing = null, bool selector = false, bool selectorReset = false, bool recordCatalog = true,
         bool? instagramHourly = null)
     {
         if (selectorReset && !selector)
             return Invalid("A selector reset needs the selector: ask for both.");
-        if (instagramHourly.HasValue && (groupIds is null || enableSchedules))
-            return Invalid("Select named publisher groups for Instagram checks and use the Instagram cadence alone.");
+        if (instagramHourly.HasValue && (postPublisherIds is null || enableSchedules))
+            return Invalid("Select named publishers for Instagram checks and use the Instagram cadence alone.");
 
         OcharoSourceRegistry catalog = OcharoSourceRegistry.Current;
-        var selection = groupIds?.ToHashSet(StringComparer.Ordinal);
+        var selection = postPublisherIds?.ToHashSet(StringComparer.Ordinal);
 
-        if (selection is not null && (selection.Count == 0 || selection.Count != groupIds!.Count
-            || selection.Any(id => !catalog.Groups.Any(group => group.Id == id))))
+        if (selection is not null && (selection.Count == 0 || selection.Count != postPublisherIds!.Count
+            || selection.Any(id => !catalog.PostPublishers.Any(publisher => publisher.Id == id))))
             return Invalid("Select one or more distinct publisher IDs from the Ocharo source registry.");
 
         var routes = catalog.Routes(includeInstagram || instagramHourly.HasValue, selection)
@@ -64,16 +64,16 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         List<string> skipped = [];
         if (selection is null && records is not null && recordCatalog)
         {
-            // A setup that names no group never turns an entry the operator deliberately turned off back on.
+            // A setup that names no publisher never turns an entry the operator deliberately turned off back on.
             var off = await records.OffKeysAsync(cancellationToken);
-            var held = routes.Where(route => off.Contains(OcharoSourceCatalog.EntryKey(route.Group.Id))).ToArray();
-            foreach (var key in held.Select(route => OcharoSourceCatalog.EntryKey(route.Group.Id)).Distinct(StringComparer.Ordinal))
+            var held = routes.Where(route => off.Contains(OcharoSourceCatalog.EntryKey(route.PostPublisher.Id))).ToArray();
+            foreach (var key in held.Select(route => OcharoSourceCatalog.EntryKey(route.PostPublisher.Id)).Distinct(StringComparer.Ordinal))
                 skipped.Add(key);
             routes = [.. routes.Except(held)];
         }
         if (selection is not null)
         {
-            var unavailable = selection.Except(routes.Select(route => route.Group.Id)).Order(StringComparer.Ordinal).ToArray();
+            var unavailable = selection.Except(routes.Select(route => route.PostPublisher.Id)).Order(StringComparer.Ordinal).ToArray();
 
             if (unavailable.Length > 0)
                 return Invalid($"No selected collector for {string.Join(", ", unavailable)}. Check the channel mode and provider options in the registry.");
@@ -94,9 +94,9 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
             var sources = Value(await registry.ListSourcesAsync(cancellationToken)).ToList();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
-            List<SourceGroupModel>? groups = null;
+            List<PostPublisherModel>? publishers = null;
             var rows = new List<OcharoSourceRegistration>();
-            foreach (var (group, channel, profile) in routes)
+            foreach (var (publisher, channel, profile) in routes)
             {
                 string seed = channel.PipelineUrl;
                 var uri = new Uri(seed);
@@ -132,18 +132,18 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     source = Value(await registry.UpdateSourceAsync(source.Id, new() { ModelProcessing = mode }, cancellationToken));
                     sources[modeIndex] = source;
                 }
-                if (source.GroupId is null || source.Name is null)
+                if (source.PostPublisherId is null || source.Name is null)
                 {
-                    groups ??= Value(await registry.ListSourceGroupsAsync(cancellationToken)).ToList();
-                    SourceGroupModel? publisher = groups.FirstOrDefault(item => string.Equals(item.Name, group.Name, StringComparison.OrdinalIgnoreCase));
-                    if (publisher is null)
-                        groups.Add(publisher = Value(await registry.DeclareSourceGroupAsync(new() { Name = group.Name }, cancellationToken)));
+                    publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
+                    PostPublisherModel? stored = publishers.FirstOrDefault(item => string.Equals(item.Name, publisher.Name, StringComparison.OrdinalIgnoreCase));
+                    if (stored is null)
+                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Name = publisher.Name }, cancellationToken)));
 
                     int index = sources.IndexOf(source);
                     source = Value(await registry.UpdateSourceAsync(source.Id, new()
                     {
                         Name = source.Name is null ? channel.DisplayName ?? DisplayName(source) : null,
-                        GroupId = source.GroupId is null ? publisher.Id : null,
+                        PostPublisherId = source.PostPublisherId is null ? stored.Id : null,
                     }, cancellationToken));
                     sources[index] = source;
                 }
@@ -151,7 +151,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.SourceId == source.Id && item.Scope.Url == seed);
                 var schedules = new List<ScheduleDeclaration>
                 {
-                    instagramHourly is { } hourly ? InstagramCapture(group, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
+                    instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 };
                 if (profile.CheckPolicy == "web-direct")
                     schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", Enabled = enableSchedules });
@@ -199,7 +199,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     var context = new Dictionary<string, string>
                     {
                         ["catalog"] = "ocharo-fashion",
-                        ["sourceGroup"] = group.Id, ["sourceChannel"] = channel.Id,
+                        ["postPublisher"] = publisher.Id, ["sourceChannel"] = channel.Id,
                     };
                     if (channel.EventFamily is { } family)
                         context["eventFamily"] = family;
@@ -213,11 +213,11 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 }
                 rows.Add(new(profile.Key, seed, source.Id, pipeline.Id, subscription.Id)
                 {
-                    GroupId = group.Id, ChannelId = channel.Id, EventFamily = channel.EventFamily,
+                    PostPublisherId = publisher.Id, ChannelId = channel.Id, EventFamily = channel.EventFamily,
                 });
             }
             if (records is not null && recordCatalog)
-                foreach (var entry in rows.GroupBy(row => row.GroupId, StringComparer.Ordinal))
+                foreach (var entry in rows.GroupBy(row => row.PostPublisherId, StringComparer.Ordinal))
                     await records.RecordSetUpAsync(OcharoSourceCatalog.EntryKey(entry.Key), [.. entry.Select(row => row.SourceId).Distinct()],
                         overrideOff: selection is not null, cancellationToken);
             SubscriptionModel? selected = selector ? await EnsureSelectorAsync(tenant, subscriptions, selectorReset,
@@ -232,10 +232,10 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         finally { SetupGate.Release(); }
     }
 
-    private static ScheduleDeclaration InstagramCapture(OcharoSourceGroup group, OcharoSourceChannel channel, bool enabled)
+    private static ScheduleDeclaration InstagramCapture(OcharoPostPublisher publisher, OcharoSourceChannel channel, bool enabled)
     {
-        int index = group.Channels.TakeWhile(row => row.Id != channel.Id).Count();
-        int minute = (group.Rank * 7 + index) % 60;
+        int index = publisher.Channels.TakeWhile(row => row.Id != channel.Id).Count();
+        int minute = (publisher.Rank * 7 + index) % 60;
         return new()
         {
             Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = $"{minute} * * * *",
@@ -257,14 +257,14 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         return retained;
     }
 
-    /// <summary>Binds the shipped selector to the instance's source groups, then creates the tenant's selector subscription
+    /// <summary>Binds the shipped selector to the instance's post publishers, then creates the tenant's selector subscription
     /// or, on a reset, puts the file's selector on the one that exists.</summary>
     private async Task<SubscriptionModel> EnsureSelectorAsync(TenantModel tenant,
-        IReadOnlyList<SubscriptionModel> subscriptions, bool reset, IReadOnlySet<string>? extendGroups, CancellationToken cancellationToken)
+        IReadOnlyList<SubscriptionModel> subscriptions, bool reset, IReadOnlySet<string>? extendPublishers, CancellationToken cancellationToken)
     {
         OcharoSelector file = OcharoSelector.Current;
-        var groups = Value(await registry.ListSourceGroupsAsync(cancellationToken));
-        SubscriptionSelector resolved = Value(file.Resolve(groups));
+        var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
+        SubscriptionSelector resolved = Value(file.Resolve(publishers));
         SubscriptionModel? existing = subscriptions.FirstOrDefault(item => item.Kind == SubscriptionKind.Selector
             && item.Name == file.Name && item.State != SubscriptionState.Archived);
 
@@ -277,17 +277,17 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
         if (reset)
             return Value(await delivery.SetSelectorAsync(existing.Id,
                 new() { Selector = resolved, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
-        if (extendGroups is null || existing.Selector is not { Sources.Include.Count: > 0 } selector)
+        if (extendPublishers is null || existing.Selector is not { Sources.Include.Count: > 0 } selector)
             return existing;
 
-        var included = selector.Sources.Include.Select(source => source.GroupId).ToHashSet();
-        var newGroups = resolved.Sources.Include.Where(source => source.Context.TryGetValue("sourceGroup", out string? key)
-            && extendGroups.Contains(key) && !included.Contains(source.GroupId)).ToArray();
+        var included = selector.Sources.Include.Select(source => source.PostPublisherId).ToHashSet();
+        var newPublishers = resolved.Sources.Include.Where(source => source.Context.TryGetValue("postPublisher", out string? key)
+            && extendPublishers.Contains(key) && !included.Contains(source.PostPublisherId)).ToArray();
 
-        if (newGroups.Length == 0)
+        if (newPublishers.Length == 0)
             return existing;
 
-        var updated = selector with { Sources = selector.Sources with { Include = [.. selector.Sources.Include, .. newGroups] } };
+        var updated = selector with { Sources = selector.Sources with { Include = [.. selector.Sources.Include, .. newPublishers] } };
 
         return Value(await delivery.SetSelectorAsync(existing.Id,
             new() { Selector = updated, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
@@ -296,16 +296,16 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     /// <summary>Reads what setup owns on this target, writing nothing: the tenant and each selected channel's
     /// pipeline with its schedules.</summary>
     /// <remarks>A tenant setup has not created answers <c>NotFound</c>; a channel without a pipeline reads
-    /// as a row with no pipeline. With no groups selected it lists every default channel and every other channel a
+    /// as a row with no pipeline. With no publishers selected it lists every default channel and every other channel a
     /// selected setup provisioned, such as CAEx's calendar.</remarks>
-    public async Task<Result<OcharoStatus>> ReadAsync(IReadOnlyList<string>? groupIds = null, string tenantSlug = DefaultTenantSlug,
+    public async Task<Result<OcharoStatus>> ReadAsync(IReadOnlyList<string>? postPublisherIds = null, string tenantSlug = DefaultTenantSlug,
         CancellationToken cancellationToken = default)
     {
         OcharoSourceRegistry catalog = OcharoSourceRegistry.Current;
-        var selection = groupIds?.ToHashSet(StringComparer.Ordinal);
+        var selection = postPublisherIds?.ToHashSet(StringComparer.Ordinal);
 
-        if (selection is not null && (selection.Count == 0 || selection.Count != groupIds!.Count
-            || selection.Any(id => !catalog.Groups.Any(group => group.Id == id))))
+        if (selection is not null && (selection.Count == 0 || selection.Count != postPublisherIds!.Count
+            || selection.Any(id => !catalog.PostPublishers.Any(publisher => publisher.Id == id))))
             return Result<OcharoStatus>.Fail(AppErrorFactory.Validation("Select one or more distinct publisher IDs from the Ocharo source registry."));
 
         try
@@ -318,7 +318,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
             var sources = Value(await registry.ListSourcesAsync(cancellationToken));
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
             var routes = catalog.Routes(includeInstagram: true,
-                selection ?? catalog.Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal));
+                selection ?? catalog.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal));
             var channels = routes
                 .Select(route =>
                 {
@@ -326,7 +326,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     string handle = OcharoSourceRegistry.TryReadHandle(route.Profile.Family, seed, out string named)
                         ? named : new Uri(seed).IdnHost;
                     SourceModel? source = sources.SingleOrDefault(item => item.Family == route.Profile.Family && item.Handle == handle);
-                    return (route.Channel.Setup, Status: new OcharoChannelStatus(route.Group.Id, route.Channel.Id,
+                    return (route.Channel.Setup, Status: new OcharoChannelStatus(route.PostPublisher.Id, route.Channel.Id,
                         pipelines.FirstOrDefault(pipeline => pipeline.SourceId == source?.Id && pipeline.Scope.Url == seed)));
                 })
                 .Where(row => selection is not null || row.Setup == "default" || row.Status.Pipeline is not null)

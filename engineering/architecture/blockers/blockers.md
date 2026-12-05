@@ -1,6 +1,6 @@
 # blockers/
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*
 
 > What can stop collection, and the level each blocker hits.
 > Purpose — one map to store, retry and explain blockers against.
@@ -36,18 +36,31 @@ again. When no resolver is left, the blocked level pauses and the console says w
 
 | Kind | Level | Resolvers, in order |
 |---|---|---|
-| Rate limit: 429, Retry-After | host × egress | wait for Retry-After |
+| Rate limit: 429, Retry-After | host × egress, or provider account for a confirmed account or API-key quota | wait for Retry-After |
 | Network error · timeout · 5xx | host × egress | retry with backoff |
+| DNS filtering (the resolver reports `Blocked` or `Filtered`) | host × egress | report the resolver policy |
+| Network firewall (confirmed destination or port denial before HTTP) | host × egress | report the firewall decision |
+| TLS or client certificate gate (trust, hostname, expiry, protocol, or client certificate error) | host × egress | report the TLS failure |
+| Proxy or network sign-in (`407`, `511`, or a captive portal redirect) | egress | report the required network sign-in |
 | Cloudflare JS interstitial | host × egress | browser renderer → another egress |
 | Turnstile · reCAPTCHA · hCaptcha | host × egress | CAPTCHA solver |
 | IP block: 403 by address | host × egress | another egress |
+| WAF request rule (an identified path, method, header, payload, or referrer rule) | path or host | report the matched rule |
 | Geo block | host × egress | an egress in the right region |
+| Legal restriction (`451` or an explicit legal notice) | source or path | report the legal restriction |
 | Login wall | source | account session |
+| Permission or entitlement (required role, subscription, or valid signed URL) | source or path, or provider account for an account-wide denial | report the missing permission |
+| Site interaction gate (required consent or age confirmation) | source or path | report the missing prerequisite |
 | JavaScript shell | source or path | browser renderer |
+| Browser policy (CORS, CSP, mixed content, frame restrictions, or an extension) | path or capability | report the browser policy |
+| Request contract rejection (`405`, `413`, `415`, `428`, or `431`) | path | report the rejected method, size, content type, precondition, or headers |
 | Our egress failed: dead proxy, expired lease | egress | another egress |
 | Capability missing | capability | none: tell the operator |
 | Robots disallow · owner denied | path or source | none: never resolved |
 
+- IP rules can match an address, range, ASN, or network reputation, including hosting or VPN networks.
+- Device checks and proof-of-work are challenge forms. Fingerprint or behavior scoring can trigger a challenge or denial.
+- A generic `403` or timeout leaves the cause unknown until the response or operator logs identify it.
 - every resolver is opt-in per source.
 - today only rate limits and network errors are handled, by host backoff; the CAPTCHA solver, proxy routes and account
   sessions exist in `sources/Integrations` but no refusal calls them, and `IBrowserRenderer` has no real implementation.

@@ -13,8 +13,8 @@ describe('pill icon', () => {
     expect(svg.attributes('role')).toBeUndefined();
   });
 
-  it('keeps its API: the group glyph, a size and a class from the caller', () => {
-    const icon = mount(PillIcon, { props: { name: 'group', size: 16 }, attrs: { class: 'text-muted-foreground' } });
+  it('keeps its API: the publisher glyph, a size and a class from the caller', () => {
+    const icon = mount(PillIcon, { props: { name: 'publisher', size: 16 }, attrs: { class: 'text-muted-foreground' } });
     const svg = icon.get('svg');
     expect(svg.classes()).toEqual(expect.arrayContaining(['lucide-network-icon', 'text-muted-foreground']));
     expect(svg.attributes('width')).toBe('16');

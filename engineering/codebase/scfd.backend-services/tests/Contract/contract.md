@@ -70,6 +70,9 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 
 `wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-05: a source group is a post publisher. A selector ref's `groupId` is `postPublisherId` in
+  `selector/subscription.json`, and the context key `sourceGroup` is `postPublisher`. Breaking. Move: the Events golden
+  copy and its `sourceGroup` name fallback; the `fe-scfd` `./contracts` mirror moved with it.
 - 2026-11-30: the relevance verdict left SCFD (`b6a68dc`). `classification` is gone from every page; a tags-only
   revision reads `kind: null` where it read the subject type; `06-classification` became `06-event-kind`. Breaking.
 - 2026-11-30: the code path became `scfd.backend-services` (`7bcf762`); the bytes did not change.
@@ -100,8 +103,8 @@ to the folder). The existing channel files keep their bytes; Events copies the f
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
-  `domains [style-fashion]`, one include ref to the container's source group with context `{"defaultKind":"exhibition"}`;
-  one container, one group, one source.
+  `domains [style-fashion]`, one include ref to the container's post publisher with context `{"defaultKind":"exhibition"}`;
+  one container, one publisher, one source.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as
   the tags overlay writes it) arrives as `post.new`, reason `ingest`, `match {selectorVersion 1, verdict match, clauses
   [type:event, domain:style-fashion]}`, and `data.context` is `{catalog, defaultKind}`.

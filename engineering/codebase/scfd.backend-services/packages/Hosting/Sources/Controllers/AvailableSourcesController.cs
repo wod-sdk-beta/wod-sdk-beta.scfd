@@ -15,7 +15,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 [Route(PostSearchRouteConstants.Sources)]
 public sealed class AvailableSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Lists visible source and group IDs for the container.</summary>
+    /// <summary>Lists visible source and publisher IDs for the container.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]

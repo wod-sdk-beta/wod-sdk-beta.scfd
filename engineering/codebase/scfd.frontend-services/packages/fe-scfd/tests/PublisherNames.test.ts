@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import SourceGroupSection from '../src/admin/scfdConsole/SourceGroupSection.vue';
-import SourceGroupTile from '../src/admin/scfdConsole/SourceGroupTile.vue';
-import { galleryGroupsOf } from '../src/admin/scfdConsole/SourceGroups';
+import PostPublisherSection from '../src/admin/scfdConsole/PostPublisherSection.vue';
+import PostPublisherTile from '../src/admin/scfdConsole/PostPublisherTile.vue';
+import { galleryPublishersOf } from '../src/admin/scfdConsole/PostPublishers';
 import { PillIcon, readMethodOf, sourceTypeLabel } from '../src/admin';
-import type { SourceGroupModel } from '../src/contracts';
+import type { PostPublisherModel } from '../src/contracts';
 
 describe('admin export', () => {
   it('carries what the console trail draws a crumb with', () => {
@@ -16,25 +16,25 @@ describe('admin export', () => {
   });
 });
 
-describe('group names on the Sources page', () => {
-  const groups: SourceGroupModel[] = [
+describe('publisher names on the Sources page', () => {
+  const publishers: PostPublisherModel[] = [
     { id: 'afisha', name: 'Afisha Media Group' },
     { id: 'teplo', name: 'Teplo Home Bakery' },
   ];
-  const [afisha, teplo] = galleryGroupsOf(groups, []);
+  const [afisha, teplo] = galleryPublishersOf(publishers, []);
 
-  it('gives each gallery group its name', () => {
+  it('gives each gallery publisher its name', () => {
     expect(afisha).toMatchObject({ name: 'Afisha Media Group' });
     expect(teplo).toMatchObject({ name: 'Teplo Home Bakery' });
   });
 
   it('prints the name on the tile and the section heading', () => {
-    const section = mount(SourceGroupSection, {
-      props: { group: afisha!, sources: [], view: 'cards', isExpanded: true },
+    const section = mount(PostPublisherSection, {
+      props: { publisher: afisha!, sources: [], view: 'cards', isExpanded: true },
     });
     expect(section.get('h3').text()).toBe('Afisha Media Group');
 
-    const tile = mount(SourceGroupTile, { props: { group: teplo! } });
+    const tile = mount(PostPublisherTile, { props: { publisher: teplo! } });
     expect(tile.get('h3').text()).toBe('Teplo Home Bakery');
     expect(tile.get('article').attributes('aria-label')).toBe('Teplo Home Bakery');
   });

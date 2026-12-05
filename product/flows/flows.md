@@ -8,7 +8,7 @@ Product flows; a flow that grows past a few steps gets its own `{flow-slug}.md`,
 1. Exchange the operator's service credential for a scoped SCFD token (or use the local operator key).
 2. Review the installed sources and their capability metadata: `GET /api/ocharo/sources/registry`,
    `GET /api/sources/{id}/capabilities`.
-3. Provision Ocharo's channels with `ocharo setup --group <id>` or `POST /api/ocharo/sources/setup`; schedules stay
+3. Provision Ocharo's channels with `ocharo setup --publisher <id>` or `POST /api/ocharo/sources/setup`; schedules stay
    off until asked. OLX sources are registered through the registry API with a saved category or search URL.
 4. Run a pipeline explicitly and inspect its counts, evidence and refusals; confirm bounded runs and tenant isolation
    before enabling schedules.

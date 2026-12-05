@@ -14,8 +14,8 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes sources over HTTP: the operator registers them (<c>sources:manage</c>), names and groups them; any key
-/// reads the sources of the containers it may see, and <c>pipelines:read</c> reads their groups.</summary>
+/// <summary>Exposes sources over HTTP: the operator registers and names them and sets each one's publisher
+/// (<c>sources:manage</c>); any key reads the sources of the containers it may see.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Sources)]
 public sealed class SourcesController(ISender sender, CallerResolver callers) : ControllerBase
@@ -36,9 +36,9 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Sets a source's display name, group, master pause or model access (operator only).</summary>
+    /// <summary>Sets a source's display name, publisher, master pause or model access (operator only).</summary>
     /// <param name="sourceId">The source's identifier.</param>
-    /// <param name="update">The name, group, pause or <c>aiAllowed</c> to set; <c>clearGroup</c> ungroups.</param>
+    /// <param name="update">The name, publisher, pause or <c>aiAllowed</c> to set; <c>clearPostPublisher</c> takes the source out of its publisher.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPut("{sourceId:guid}")]
     [Authorize(Policy = AccessPolicies.ManageSources)]
@@ -49,36 +49,6 @@ public sealed class SourcesController(ISender sender, CallerResolver callers) : 
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<SourceModel>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
-
-    /// <summary>Declares a group of sources, idempotent by name (operator only).</summary>
-    /// <param name="declaration">The group to declare.</param>
-    /// <param name="ct">The token that cancels the request.</param>
-    [HttpPost("groups")]
-    [Authorize(Policy = AccessPolicies.ManageSources)]
-    [ProducesResponseType<ApiResponse<SourceGroupModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> DeclareGroup([FromBody] SourceGroupDeclaration declaration, CancellationToken ct)
-    {
-        var result = await sender.SendAsync(new DeclareSourceGroupCommand(declaration), ct);
-
-        return result.Match<IActionResult>(
-            success => Ok(ApiResponse<SourceGroupModel>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
-
-    /// <summary>Lists the source groups of a container the caller may see.</summary>
-    /// <param name="ct">The token that cancels the request.</param>
-    [HttpGet("groups")]
-    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    [ProducesResponseType<ApiResponse<IReadOnlyList<SourceGroupModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListGroups(CancellationToken ct)
-    {
-        var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSourceGroupsQuery(resolvedCaller), ct);
-
-        return result.Match<IActionResult>(
-            success => Ok(ApiResponse<IReadOnlyList<SourceGroupModel>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 

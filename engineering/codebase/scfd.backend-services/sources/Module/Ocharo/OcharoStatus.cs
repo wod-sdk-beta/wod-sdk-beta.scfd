@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 public sealed record OcharoStatus(Guid TenantId, IReadOnlyList<OcharoChannelStatus> Channels);
 
 /// <summary>One registry channel and its pipeline, or none when setup has not created it.</summary>
-/// <param name="GroupId">The publisher in the registry.</param>
+/// <param name="PostPublisherId">The publisher in the registry.</param>
 /// <param name="ChannelId">The channel in the publisher.</param>
 /// <param name="Pipeline">The channel's pipeline, with its schedules.</param>
-public sealed record OcharoChannelStatus(string GroupId, string ChannelId, PipelineModel? Pipeline);
+public sealed record OcharoChannelStatus(string PostPublisherId, string ChannelId, PipelineModel? Pipeline);

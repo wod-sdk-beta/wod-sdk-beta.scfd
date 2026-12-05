@@ -240,7 +240,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var duplicate = await SaveNextAsync("duplicate", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
 
         // Native and BirBir facts outrank an answer; an answer or tag keyed to older content does not apply; the duplicate
-        // shares the rental's group, so a browse keeps whichever of the two it matches, the newer one when both.
+        // shares the rental's publisher, so a browse keeps whichever of the two it matches, the newer one when both.
         var answers = new Dictionary<Guid, string>
         {
             [rent] = """{"propertyKind":"house","offerType":"sale"}""",
@@ -447,7 +447,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Search_ShouldIntersectSourceAndGroupFiltersAndPreferExactTitles()
+    public async Task Search_ShouldIntersectSourceAndPublisherFiltersAndPreferExactTitles()
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -455,10 +455,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var second = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
         var third = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
-        var group = (await registry.DeclareSourceGroupAsync(new SourceGroupDeclaration
+        var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherDeclaration
             { Name = "Arts publisher" })).ValueOrThrow();
-        (await registry.UpdateSourceAsync(first.SourceId, new SourceUpdate { GroupId = group.Id })).ValueOrThrow();
-        (await registry.UpdateSourceAsync(second.SourceId, new SourceUpdate { GroupId = group.Id })).ValueOrThrow();
+        (await registry.UpdateSourceAsync(first.SourceId, new SourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
+        (await registry.UpdateSourceAsync(second.SourceId, new SourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");
         await SaveAsync(services, second, "Art Bazaar program", "Prints made by learners in the city museum.");
         await SaveAsync(services, third, "Textile art in Samarkand", "Visit the bazaar to see silk demonstrations.");
@@ -474,7 +474,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
         var intersection = request with
         {
-            SourceFilter = new() { IncludeSourceGroupIds = [group.Id], IncludeSourceIds = [first.SourceId, third.SourceId] },
+            SourceFilter = new() { IncludePostPublisherIds = [publisher.Id], IncludeSourceIds = [first.SourceId, third.SourceId] },
         };
         var matching = await DataAsync(await SearchAsync(admin, intersection));
         matching.GetProperty("hits").GetArrayLength().Should().Be(1);
@@ -486,18 +486,18 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await DataAsync(await SearchAsync(admin, reordered))).GetProperty("searchId").GetGuid()
             .Should().Be(matching.GetProperty("searchId").GetGuid());
 
-        var exclusion = request with { SourceFilter = new() { IncludeSourceGroupIds = [group.Id], ExcludeSourceIds = [second.SourceId] } };
+        var exclusion = request with { SourceFilter = new() { IncludePostPublisherIds = [publisher.Id], ExcludeSourceIds = [second.SourceId] } };
         var filtered = (await DataAsync(await SearchAsync(admin, exclusion))).GetProperty("hits");
 
         filtered.GetArrayLength().Should().Be(1);
         filtered[0].GetProperty("sourceId").GetGuid().Should().Be(first.SourceId);
 
-        var excludedGroup = request with { SourceFilter = new() { ExcludeSourceGroupIds = [group.Id] } };
-        (await DataAsync(await SearchAsync(admin, excludedGroup))).GetProperty("hits")[0].GetProperty("sourceId").GetGuid()
+        var excludedPublisher = request with { SourceFilter = new() { ExcludePostPublisherIds = [publisher.Id] } };
+        (await DataAsync(await SearchAsync(admin, excludedPublisher))).GetProperty("hits")[0].GetProperty("sourceId").GetGuid()
             .Should().Be(third.SourceId);
         (await SearchAsync(admin, intersection with { SourceFilter = intersection.SourceFilter with { ExcludeSourceIds = [first.SourceId] } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await SearchAsync(admin, intersection with { SourceFilter = intersection.SourceFilter with { ExcludeSourceGroupIds = [group.Id] } }))
+        (await SearchAsync(admin, intersection with { SourceFilter = intersection.SourceFilter with { ExcludePostPublisherIds = [publisher.Id] } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 

@@ -56,8 +56,8 @@ public sealed class OcharoPipelineTests
 
         (festSource.Handle, festSource.Name).Should().Be(("teplofest", "Teplo Fest"));
         (storeSource.Handle, storeSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
-        storeSource.GroupId.Should().Be(festSource.GroupId);
-        Value(await registry.ListSourceGroupsAsync()).Single(group => group.Id == festSource.GroupId)
+        storeSource.PostPublisherId.Should().Be(festSource.PostPublisherId);
+        Value(await registry.ListPostPublishersAsync()).Single(publisher => publisher.Id == festSource.PostPublisherId)
             .Name.Should().Be("Teplo Store");
 
         var festPipeline = Value(await registry.GetPipelineAsync(fest.PipelineId));

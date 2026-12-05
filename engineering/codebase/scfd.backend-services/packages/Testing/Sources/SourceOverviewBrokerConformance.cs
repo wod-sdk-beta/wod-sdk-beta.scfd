@@ -92,17 +92,17 @@ public abstract class SourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var second = await SourceAsync("b-" + Unique() + ".example");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher " + Unique() }));
-        Value(await Registry.UpdateSourceAsync(second.Id, new SourceUpdate { Name = " A Second ", GroupId = group.Id }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher " + Unique() }));
+        Value(await Registry.UpdateSourceAsync(second.Id, new SourceUpdate { Name = " A Second ", PostPublisherId = publisher.Id }));
 
         var overviews = Own(await Overview.ListOverviewAsync());
 
         overviews.Select(overview => overview.SourceId).Should().Equal(second.Id, context.Source.Id);
-        overviews[0].Should().Match<SourceOverviewModel>(overview => overview.Name == "A Second" && overview.GroupId == group.Id
+        overviews[0].Should().Match<SourceOverviewModel>(overview => overview.Name == "A Second" && overview.PostPublisherId == publisher.Id
             && overview.Handle == second.Handle && overview.Family == SourceFamily.Site);
         var first = overviews[1];
         first.Name.Should().Be(context.Source.Handle);
-        first.GroupId.Should().BeNull();
+        first.PostPublisherId.Should().BeNull();
         first.State.Should().Be(SourceCollectionState.Idle);
         first.LastPostFollowUpCapture.Should().BeNull();
         first.LastSuccessfulPostFollowUpCapture.Should().BeNull();

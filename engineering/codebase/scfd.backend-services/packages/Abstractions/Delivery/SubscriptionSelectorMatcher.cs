@@ -122,7 +122,7 @@ public static class SubscriptionSelectorMatcher
         tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
 
     private static bool Matches(SelectorSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
-        reference.GroupId is { } group ? link.GroupId == group
+        reference.PostPublisherId is { } publisher ? link.PostPublisherId == publisher
         : reference.SourceId is { } source ? link.SourceId == source
         : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section)
             && section.SourceId == link.SourceId && section.Scope.IncludesUrl(link.Url);
@@ -131,7 +131,7 @@ public static class SubscriptionSelectorMatcher
         IReadOnlyList<SelectorSourceRef> matched)
     {
         var merged = new Dictionary<string, string>(subscriptionContext, StringComparer.Ordinal);
-        foreach (var reference in matched.Where(reference => reference.GroupId.HasValue)
+        foreach (var reference in matched.Where(reference => reference.PostPublisherId.HasValue)
                      .Concat(matched.Where(reference => reference.SourceId.HasValue))
                      .Concat(matched.Where(reference => reference.PipelineId.HasValue)))
             foreach (var (key, value) in reference.Context)

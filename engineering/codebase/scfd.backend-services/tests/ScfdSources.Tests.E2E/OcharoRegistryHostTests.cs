@@ -21,7 +21,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class OcharoRegistryHostTests
 {
     [Fact]
-    public async Task Operator_provisions_a_group_and_pulls_reviewable_calendar_revisions()
+    public async Task Operator_provisions_a_publisher_and_pulls_reviewable_calendar_revisions()
     {
         const string operatorKey = "hv_OcharoRegistryTestOperator000000";
         var fetcher = new CalendarFixtureFetcher();
@@ -53,14 +53,14 @@ public sealed class OcharoRegistryHostTests
         var registry = await Data(await client.GetAsync("/api/ocharo/sources/registry"));
 
         registry.GetProperty("format").GetString().Should().Be("ocharo.event-sources.v1");
-        registry.GetProperty("groups").GetArrayLength().Should().Be(125);
+        registry.GetProperty("postPublishers").GetArrayLength().Should().Be(125);
         (await Data(await client.GetAsync("/api/tenants"))).GetArrayLength().Should().Be(0);
 
-        var selection = new { groupIds = new[] { "caex" } };
+        var selection = new { postPublisherIds = new[] { "caex" } };
         var route = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
             .GetProperty("sources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
 
-        route.GetProperty("groupId").GetString().Should().Be("caex");
+        route.GetProperty("postPublisherId").GetString().Should().Be("caex");
         string pipelineId = route.GetProperty("pipelineId").GetString()!;
         string subscriptionId = route.GetProperty("subscriptionId").GetString()!;
         var repeated = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
@@ -74,7 +74,7 @@ public sealed class OcharoRegistryHostTests
         var first = await PullAsync(client, pullUrl);
         var delivery = first.GetProperty("data").EnumerateArray().Should().ContainSingle().Subject;
         var payload = delivery.GetProperty("data");
-        delivery.GetProperty("context").GetProperty("sourceGroup").GetString().Should().Be("caex");
+        delivery.GetProperty("context").GetProperty("postPublisher").GetString().Should().Be("caex");
         delivery.GetProperty("context").GetProperty("sourceChannel").GetString().Should().Be("calendar");
         delivery.GetProperty("context").TryGetProperty("review", out _).Should().BeFalse();
         payload.GetProperty("schema").GetString().Should().Be("wow2.event.v1");

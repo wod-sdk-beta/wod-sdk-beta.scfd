@@ -18,11 +18,11 @@ namespace Scfd.Api.Sources;
 ///     off; each writes one JSON line to stdout: <c>{"entries":[…]}</c> for the list, <c>{"entry":{…}}</c> for a switch
 ///   - a switch is recorded as changed by <c>operator-key</c>; an unknown key or a set-up that fails exits <c>1</c> with the reason
 ///     on stderr, and the record stays as it was
-///   - <c>sources processing (--source &lt;id|family/handle&gt;... | --group &lt;name&gt;...) --mode off|manual|auto</c>
-///     sets the mode of every source named; a source is an id or <c>family/handle</c> (<c>site/afisha.uz</c>), a group is
-///     a source group's name without regard to case, and a source named by both is set once
-///   - <c>sources processing --list [--source …]... [--group …]...</c> writes nothing; with no
-///     <c>--source</c> or <c>--group</c> it lists every source
+///   - <c>sources processing (--source &lt;id|family/handle&gt;... | --publisher &lt;name&gt;...) --mode off|manual|auto</c>
+///     sets the mode of every source named; a source is an id or <c>family/handle</c> (<c>site/afisha.uz</c>), a publisher is
+///     a post publisher's name without regard to case, and a source named by both is set once
+///   - <c>sources processing --list [--source …]... [--publisher …]...</c> writes nothing; with no
+///     <c>--source</c> or <c>--publisher</c> it lists every source
 ///   - the sources are one shared pool, so the verb takes no tenant; a <c>family/handle</c> that matches several sources is refused,
 ///     and nothing is changed until every selector has resolved
 ///   - stdout carries one line per source: <c>&lt;id&gt; &lt;family/handle&gt; &lt;old&gt; -&gt; &lt;new&gt;</c> when setting
@@ -36,8 +36,8 @@ public static class SourcesVerb
     public const string Name = "sources";
 
     private const string Usage = """
-        Usage: sources processing (--source <id|family/handle>... | --group <name>...) --mode <off|manual|auto>
-               sources processing --list [--source <id|family/handle>...] [--group <name>...]
+        Usage: sources processing (--source <id|family/handle>... | --publisher <name>...) --mode <off|manual|auto>
+               sources processing --list [--source <id|family/handle>...] [--publisher <name>...]
                sources catalog [--state <new|on|off>]
                sources catalog (on|off) <key>
         """;
@@ -197,16 +197,16 @@ public static class SourcesVerb
 
     private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, CancellationToken ct)
     {
-        var groups = Value(await registry.ListSourceGroupsAsync(ct)).ToDictionary(group => group.Id, group => group.Name);
+        var publishers = Value(await registry.ListPostPublishersAsync(ct)).ToDictionary(publisher => publisher.Id, publisher => publisher.Name);
         var entries = Value(await registry.ListSourcesAsync(ct))
-            .Select(source => new Entry(source, Label(source), source.GroupId is { } id && groups.TryGetValue(id, out var name) ? name : null));
+            .Select(source => new Entry(source, Label(source), source.PostPublisherId is { } id && publishers.TryGetValue(id, out var name) ? name : null));
 
         return entries.OrderBy(entry => entry.Label, StringComparer.Ordinal).ThenBy(entry => entry.Source.Id).ToList();
     }
 
     private static List<Entry> Select(List<Entry> all, Request request)
     {
-        if (request.Sources.Count == 0 && request.Groups.Count == 0)
+        if (request.Sources.Count == 0 && request.PostPublishers.Count == 0)
             return all;
 
         var chosen = new HashSet<Guid>();
@@ -224,12 +224,12 @@ public static class SourcesVerb
 
             chosen.Add(matches[0].Source.Id);
         }
-        foreach (var name in request.Groups)
+        foreach (var name in request.PostPublishers)
         {
-            var matches = all.Where(entry => string.Equals(entry.GroupName, name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var matches = all.Where(entry => string.Equals(entry.PublisherName, name, StringComparison.OrdinalIgnoreCase)).ToList();
 
             if (matches.Count == 0)
-                throw new Refusal($"No source group named '{name}' holds a source.");
+                throw new Refusal($"No post publisher named '{name}' holds a source.");
 
             chosen.UnionWith(matches.Select(entry => entry.Source.Id));
         }
@@ -257,8 +257,8 @@ public static class SourcesVerb
                     request.Sources.Add(next);
                     index++;
                     break;
-                case "--group" when next is not null:
-                    request.Groups.Add(next);
+                case "--publisher" when next is not null:
+                    request.PostPublishers.Add(next);
                     index++;
                     break;
                 case "--mode" when next is not null && request.Mode is null && TryParseMode(next, out var mode):
@@ -272,7 +272,7 @@ public static class SourcesVerb
 
         return request.List
             ? request.Mode is null
-            : request.Mode is not null && (request.Sources.Count > 0 || request.Groups.Count > 0);
+            : request.Mode is not null && (request.Sources.Count > 0 || request.PostPublishers.Count > 0);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
@@ -286,11 +286,11 @@ public static class SourcesVerb
     {
         internal bool List { get; set; }
         internal List<string> Sources { get; } = [];
-        internal List<string> Groups { get; } = [];
+        internal List<string> PostPublishers { get; } = [];
         internal ModelProcessingMode? Mode { get; set; }
     }
 
-    private sealed record Entry(SourceModel Source, string Label, string? GroupName);
+    private sealed record Entry(SourceModel Source, string Label, string? PublisherName);
 
     private sealed class Refusal(string message) : Exception(message);
 }

@@ -17,38 +17,38 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 
 | Catalog | Entry | Key | 2026-11-21 |
 |---|---|---|---|
-| Ocharo registry (`ocharo-event-sources.json`) | a publisher group with at least one channel in `mode` `reader` or `provider` | `ocharo.{groupId}`, e.g. `ocharo.afisha` | 57 entries |
+| Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{postPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
 | Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx-uz` | 4 entries (BirBir's import and collection sites share `birbir-uz`) |
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).
 - A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
   starts collecting anywhere by itself.
-- A group with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
+- A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
 - A source row links to its entry through `scfd.sources.catalog_key`. A source with no key, registered by hand through
   `POST api/sources`, stays outside the catalog and is listed and run as before.
 
-## Every source has a group
+## Every source has a publisher
 
-Developer, 2026-11-25: every source has a group, a lone source included.
+Developer, 2026-11-25: every source has a publisher, a lone source included.
 
-- **Rule.** A source a registry or a profile sets up belongs to a source group. A source that is alone from its publisher
-  is a group of one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
-- **Why.** The console's trail, the source header and the Sources list are built on `group > source`; a source with no
-  group has no first step in them and falls under `Other`.
-- **How a registry or profile declares it.** The Ocharo registry holds each channel in a publisher group
+- **Rule.** A source a registry or a profile sets up belongs to a post publisher. A publisher's lone source
+  still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
+- **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`; a source with no
+  publisher has no first step in them and falls under `Other`.
+- **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
   (`ocharo-event-sources.json`: `name` required); a marketplace profile's search names its
-  `MarketplaceSite`, and the site's `Group` is the group of the source it sets up. A new registry channel or site
-  declares its group in the same record; setup declares the group and puts the source in it on create, and on an existing
-  source whose group is null. A source with a group keeps it, as it keeps its name.
-- **`name`.** The group `name` is its identity key and the only name it shows: setup and selectors match groups by it,
+  `MarketplaceSite`, and the site's `PostPublisher` is the publisher of the source it sets up. A new registry channel or
+  site declares its publisher in the same record; setup declares the publisher and files the source under it on create,
+  and on an existing source that has none. A source with a publisher keeps it, as it keeps its name.
+- **`name`.** The publisher `name` is its identity key and the only name it shows: setup and selectors match publishers by it,
   in any case, and it never changes once declared.
-- **Enforced** by `OcharoSourceGroupRuleTests` and `MarketplaceSourceGroupRuleTests` in `ScfdAdapters.Tests.Unit`: they
+- **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
-  source with no group.
+  source with no publisher.
 - **`Other`.** The console's `Other` bucket is only a safety net for sources added at runtime, such as a user's feed or a
-  site registered by hand through `POST api/sources`. To group one: `POST api/sources/groups` declares the group, then
-  `PUT api/sources/{id}` with `{ "groupId": "…" }` moves the source in (both operator, `ManageSources`).
+  site registered by hand through `POST api/sources`. To file one: `POST api/post-publishers` declares the publisher, then
+  `PUT api/sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator, `ManageSources`).
 
 ## States
 
@@ -126,7 +126,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 - A `new` entry turned on is set up through its catalog's provisioner with schedules off and model processing `off`,
   the defaults `ocharo setup` and `marketplace setup` use without `--schedules`.
-- An Ocharo group lands in the pool (tenant `ocharo` follows it); a marketplace site lands in each
+- An Ocharo publisher lands in the pool (tenant `ocharo` follows it); a marketplace site lands in each
   profile that lists it, with that profile's searches on the site as pipelines.
 - The source then reads Manual on Sources until its schedules are switched on in its Settings, or a setup with
   `--schedules` runs.
@@ -135,9 +135,9 @@ it, and every gate reads it when it acts, not when the work was queued.
 ## Setup verbs
 
 - `ocharo setup` and `marketplace setup` stamp `catalog_key` and turn on every entry they set up.
-- A bulk setup (`ocharo setup` with no `--group`, `marketplace setup --profile`) skips an `off` entry and lists it under
+- A bulk setup (`ocharo setup` with no `--publisher`, `marketplace setup --profile`) skips an `off` entry and lists it under
   `skipped`, so it never turns an operator's deliberate off back on.
-- `ocharo setup --group <id>` names the entry, so it turns that group on even when it was off.
+- `ocharo setup --publisher <id>` names the entry, so it turns that publisher on even when it was off.
 - `POST api/ocharo/sources/setup` and `POST api/marketplace/{profile}/setup` follow the same rules.
 
 ## Console
@@ -154,7 +154,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Limits
 
-- Two groups claiming one host would share one source row and the first group's key; the registry has none
+- Two publishers claiming one host would share one source row and the first publisher's key; the registry has none
   (each Instagram account and each Telegram channel is its own source).
 - A source's favicon copy still fetches while it is off: one request per host, outside the posts.
 - The catalog has no `packages/Client` broker: the console reads it over HTTP, and no product embeds it yet.

@@ -15,7 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
 /// <summary>Reads the console's Sources area over the test kit's fakes, by the same rules as the module.</summary>
-/// <param name="registry">The registry fake that holds the sources, groups and pipelines.</param>
+/// <param name="registry">The registry fake that holds the sources, publishers and pipelines.</param>
 /// <param name="runs">The run fake that holds the runs and reading paces.</param>
 /// <param name="posts">The post fake that holds the links and revisions.</param>
 /// <param name="delivery">The delivery broker whose active subscriptions count as subscribers; none when omitted.</param>
@@ -88,7 +88,7 @@ public sealed class FakeSourceOverviewBroker(
                 Family = source.Family,
                 Handle = source.Handle,
                 CatalogKey = source.CatalogKey,
-                GroupId = source.GroupId,
+                PostPublisherId = source.PostPublisherId,
                 State = state,
                 SourceState = source.State,
                 Permission = source.Permission,

@@ -6,8 +6,8 @@ public static class SourceRouteConstants
     /// <summary>Holds the overview of a container's sources, read with <c>containerId</c>.</summary>
     public const string Overview = "api/sources/overview";
 
-    /// <summary>Holds the source groups resource, listed with <c>containerId</c>.</summary>
-    public const string Groups = "api/sources/groups";
+    /// <summary>Holds the post publishers resource, listed with <c>containerId</c>.</summary>
+    public const string PostPublishers = "api/post-publishers";
 
     /// <summary>Holds the instance's source catalog: every registered entry and whether it is turned on; an entry's key follows
     /// the route (<c>api/sources/catalog/{key}</c>).</summary>

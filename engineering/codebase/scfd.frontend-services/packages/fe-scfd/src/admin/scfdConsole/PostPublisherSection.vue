@@ -5,22 +5,22 @@ import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import type { SourceOverviewModel } from '../../contracts';
 import SourceCard from './SourceCard.vue';
 import SourceRow from './SourceRow.vue';
-import type { GalleryGroup } from './SourceGroups';
+import type { GalleryPublisher } from './PostPublishers';
 import { plural, GalleryView } from './SourceWords';
 
 /**
- * A group's sources under a minimal separator — its name, how many it shows and a fold control, then a rule — as a
- * three-column grid of cards or one bordered list of rows. The group's figures live on its tile above, not here. With
- * a lone ungrouped section the separator goes too (`isBare`): the sources stand alone, never folded.
+ * A publisher's sources under a minimal separator — its name, how many it shows and a fold control, then a rule — as a
+ * three-column grid of cards or one bordered list of rows. The publisher's figures live on its tile above, not here. With
+ * a lone `Other` section the separator goes too (`isBare`): the sources stand alone, never folded.
  */
-defineOptions({ name: 'SourceGroupSection' });
+defineOptions({ name: 'PostPublisherSection' });
 const props = defineProps<{
-  group: GalleryGroup;
-  /** The sources the search and filter keep, in the group's order. */
+  publisher: GalleryPublisher;
+  /** The sources the search and filter keep, in the publisher's order. */
   sources: readonly SourceOverviewModel[];
   view: GalleryView;
   isExpanded: boolean;
-  /** Draws the sources with no separator and no fold, for a lone ungrouped section. */
+  /** Draws the sources with no separator and no fold, for a lone `Other` section. */
   isBare?: boolean;
   trendMax?: number;
 }>();
@@ -28,9 +28,13 @@ const emit = defineEmits<{ toggle: [] }>();
 </script>
 
 <template>
-  <section :id="props.group.elementId" :aria-labelledby="`${props.group.elementId}-title`" class="min-w-0 scroll-mt-4">
-    <h3 v-if="props.isBare" :id="`${props.group.elementId}-title`" tabindex="-1" class="sr-only">
-      {{ props.group.name }}
+  <section
+    :id="props.publisher.elementId"
+    :aria-labelledby="`${props.publisher.elementId}-title`"
+    class="min-w-0 scroll-mt-4"
+  >
+    <h3 v-if="props.isBare" :id="`${props.publisher.elementId}-title`" tabindex="-1" class="sr-only">
+      {{ props.publisher.name }}
     </h3>
     <header v-if="!props.isBare" class="mb-3 flex min-w-0 items-center gap-2">
       <button
@@ -38,7 +42,7 @@ const emit = defineEmits<{ toggle: [] }>();
         class="relative -ms-1.5 inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-start hover:bg-muted/60"
         :class="[CoarseHitArea.After, FocusRing.Flush]"
         :aria-expanded="props.isExpanded"
-        :aria-controls="`${props.group.elementId}-list`"
+        :aria-controls="`${props.publisher.elementId}-list`"
         @click="emit('toggle')"
       >
         <Icon
@@ -47,8 +51,8 @@ const emit = defineEmits<{ toggle: [] }>();
           class="text-muted-foreground transition-transform duration-150 motion-reduce:transition-none"
           :class="props.isExpanded ? '' : '-rotate-90'"
         />
-        <h3 :id="`${props.group.elementId}-title`" tabindex="-1" class="truncate text-lg font-semibold">
-          {{ props.group.name }}
+        <h3 :id="`${props.publisher.elementId}-title`" tabindex="-1" class="truncate text-lg font-semibold">
+          {{ props.publisher.name }}
         </h3>
         <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
           {{ plural(props.sources.length, 'source') }}
@@ -56,17 +60,17 @@ const emit = defineEmits<{ toggle: [] }>();
       </button>
       <span class="h-px min-w-6 flex-1 bg-border" aria-hidden="true"></span>
     </header>
-    <div v-show="props.isBare || props.isExpanded" :id="`${props.group.elementId}-list`">
+    <div v-show="props.isBare || props.isExpanded" :id="`${props.publisher.elementId}-list`">
       <p
         v-if="!props.sources.length"
         class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground"
       >
-        No sources in this group yet. File one under it on the source's Settings.
+        No sources under this publisher yet. File one on the source's Settings.
       </p>
       <ul
         v-else-if="props.view === GalleryView.Rows"
         class="overflow-hidden rounded-2xl border border-border bg-card"
-        :aria-label="props.group.name"
+        :aria-label="props.publisher.name"
       >
         <SourceRow
           v-for="source in props.sources"
@@ -75,7 +79,7 @@ const emit = defineEmits<{ toggle: [] }>();
           :trend-max="props.trendMax"
         />
       </ul>
-      <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" :aria-label="props.group.name">
+      <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" :aria-label="props.publisher.name">
         <li v-for="source in props.sources" :key="source.sourceId" class="flex min-w-0">
           <SourceCard class="flex-1" :source="source" :trend-max="props.trendMax" />
         </li>

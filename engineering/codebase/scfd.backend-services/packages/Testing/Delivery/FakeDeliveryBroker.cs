@@ -160,7 +160,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             foreach (var post in candidates)
             {
                 considered++;
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.Groups), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
+                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.PostPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
 
                 if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
@@ -247,7 +247,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
                                  && (since is null || post.FirstSeenAtUtc >= since)).OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id))
                 {
-                    var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.Groups), scope.Sections, subscription.Schema, subscription.Context);
+                    var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
                     if (evaluation.Verdict == SelectorVerdict.Match)
                         AppendSelector(entry, post, DeliveryEventTypes.PostNew, null, null, "backfill", 1, evaluation, string.Empty);
                 }
@@ -276,7 +276,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (selectors.Count == 0) return;
 
             var scope = ReadScope(registry, selectors.Select(entry => entry.Subscription.Selector!));
-            var facts = Facts(post, scope.Groups);
+            var facts = Facts(post, scope.PostPublishers);
             foreach (var entry in selectors)
             {
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(entry.Subscription.Selector!, facts, scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
@@ -410,42 +410,42 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and links in the post's order, each link with
-    /// the group of its source; the context link a selector prefers is the one that supplied the post's title.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> groups) => new()
+    /// the publisher of its source; the context link a selector prefers is the one that supplied the post's title.</summary>
+    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
     {
         Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, groups.GetValueOrDefault(link.SourceId), link.Url))],
+        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, publishers.GetValueOrDefault(link.SourceId), link.Url))],
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
-    /// <summary>Reads the group of each source and the section each referenced pipeline names.</summary>
+    /// <summary>Reads the publisher of each source and the section each referenced pipeline names.</summary>
     /// <remarks>The caller holds the post store's lock inside a post write, where nothing can await; the fake registry
     /// answers from memory, so these reads complete at once.</remarks>
-    internal static (IReadOnlyDictionary<Guid, Guid?> Groups, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
+    internal static (IReadOnlyDictionary<Guid, Guid?> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
         IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
     {
-        var groups = registry.ListSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
-            ? sources.ToDictionary(source => source.Id, source => source.GroupId) : [];
+        var publishers = registry.ListSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
+            ? sources.ToDictionary(source => source.Id, source => source.PostPublisherId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline })
                 sections[id] = new SelectorSection(pipeline.Id, pipeline.SourceId, pipeline.Scope);
 
-        return (groups, sections);
+        return (publishers, sections);
     }
 
     /// <summary>Returns the problem in a normalized selector that needs the registry, or null: every source ref must name a
-    /// group, source or pipeline. Taxonomy keys are the module's alone to check.</summary>
+    /// publisher, source or pipeline. Taxonomy keys are the module's alone to check.</summary>
     internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
     {
         var refs = Refs(selector).ToList();
 
         if (refs.Count == 0) return null;
 
-        var groups = await registry.ListSourceGroupsAsync(ct) is Result<IReadOnlyList<SourceGroupModel>>.Success { Value: var listed }
-            ? listed.Select(group => group.Id).ToHashSet() : [];
-        foreach (var id in refs.Where(reference => reference.GroupId.HasValue).Select(reference => reference.GroupId!.Value).Distinct())
-            if (!groups.Contains(id)) return $"Source group {id} does not exist.";
+        var publishers = await registry.ListPostPublishersAsync(ct) is Result<IReadOnlyList<PostPublisherModel>>.Success { Value: var listed }
+            ? listed.Select(publisher => publisher.Id).ToHashSet() : [];
+        foreach (var id in refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value).Distinct())
+            if (!publishers.Contains(id)) return $"Post publisher {id} does not exist.";
         foreach (var id in refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value).Distinct())
             if (await registry.GetSourceAsync(id, ct) is not Result<SourceModel>.Success)
                 return $"Source {id} does not exist.";

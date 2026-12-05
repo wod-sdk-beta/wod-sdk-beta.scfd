@@ -30,7 +30,7 @@ beforeEach(() => {
     canOperate: ref(true),
     can: (scope: string) => scopes.value.includes(scope),
     pending: ref(false),
-    groups: ref([]),
+    publishers: ref([]),
     capabilities: shallowRef({}),
     capabilityErrors: shallowRef({}),
     pipelines: ref([]),
@@ -55,7 +55,7 @@ function mountSettings(health: Partial<SourceHealthModel> = {}) {
 }
 
 describe('settings layout', () => {
-  it('puts Sections in the main column and stacks Reading and Group in a 22rem side column from 5xl', () => {
+  it('puts Sections in the main column and stacks Reading and Publisher in a 22rem side column from 5xl', () => {
     const wrapper = mountSettings();
     const grid = wrapper.get('[data-settings-grid]');
     expect(grid.element.parentElement!.classList).toContain('@container/settings');
@@ -70,7 +70,7 @@ describe('settings layout', () => {
     expect(aside.classes()).toEqual(expect.arrayContaining(['@2xl/settings:grid-cols-2', '@5xl/settings:grid-cols-1']));
     expect(Array.from(aside.element.children).map((panel) => panel.getAttribute('aria-label'))).toEqual([
       'Reading',
-      'Group',
+      'Publisher',
     ]);
     expect(wrapper.html()).not.toContain('@min-[54rem]');
   });
@@ -88,7 +88,7 @@ describe('settings layout', () => {
   it('pads every panel through the SDK Card content step, never a padding class of its own', () => {
     const wrapper = mountSettings();
     const cards = wrapper.findAllComponents(Card);
-    expect(cards.map((card) => card.attributes('aria-label'))).toEqual(['Sections', 'Reading', 'Group']);
+    expect(cards.map((card) => card.attributes('aria-label'))).toEqual(['Sections', 'Reading', 'Publisher']);
     for (const card of cards) {
       expect(card.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
       expect(card.attributes('role')).toBe('region');

@@ -10,15 +10,15 @@ using NpgsqlTypes;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The console's Sources routes on the wire: the overview's JSON shape, groups, names, reading pace, page
+/// <summary>The console's Sources routes on the wire: the overview's JSON shape, publishers, names, reading pace, page
 /// limits, a source's posts with their first image and a post's revisions — and the writes refused to anyone but the operator.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
 {
     [Theory]
     [InlineData("GET", "/api/sources/overview")]
-    [InlineData("GET", "/api/sources/groups")]
-    [InlineData("POST", "/api/sources/groups")]
+    [InlineData("GET", "/api/post-publishers")]
+    [InlineData("POST", "/api/post-publishers")]
     [InlineData("PUT", "/api/sources/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "/api/sources/00000000-0000-0000-0000-000000000001/reading")]
     [InlineData("GET", "/api/sources/00000000-0000-0000-0000-000000000001/posts")]
@@ -37,27 +37,27 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Operator_ShouldGroupNamePaceAndReadASource_InTheContractShape()
+    public async Task Operator_ShouldFileNamePaceAndReadASource_InTheContractShape()
     {
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(admin);
 
-        var group = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "Afisha", description = "Listings" })));
-        var again = await DataAsync(await admin.PostAsync("/api/sources/groups", Json(new { name = "AFISHA" })));
-        var groupId = group.GetProperty("id").GetString();
-        again.GetProperty("id").GetString().Should().Be(groupId);
-        again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a group");
-        Keys(group).Should().BeEquivalentTo("id", "name", "description");
+        var publisher = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { name = "Afisha", description = "Listings" })));
+        var again = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { name = "AFISHA" })));
+        var postPublisherId = publisher.GetProperty("id").GetString();
+        again.GetProperty("id").GetString().Should().Be(postPublisherId);
+        again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a publisher");
+        Keys(publisher).Should().BeEquivalentTo("id", "name", "description");
 
-        var listed = (await DataAsync(await admin.GetAsync($"/api/sources/groups"))).EnumerateArray().ToList();
+        var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
-        listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(groupId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == groupId)).Should().BeEquivalentTo("id", "name", "description");
+        listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "name", "description");
 
-        var named = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { name = "Afisha.uz", groupId }));
+        var named = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { name = "Afisha.uz", postPublisherId }));
 
         named.GetProperty("name").GetString().Should().Be("Afisha.uz");
-        named.GetProperty("groupId").GetString().Should().Be(groupId);
+        named.GetProperty("postPublisherId").GetString().Should().Be(postPublisherId);
 
         var health = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}/reading", new { minDelayMs = 5000 }));
 
@@ -74,7 +74,7 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         var overview = (await DataAsync(await admin.GetAsync($"/api/sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("sourceId").GetString() == lane.SourceId);
 
-        Keys(overview).Should().BeEquivalentTo("sourceId", "name", "family", "handle", "groupId", "state", "sourceState", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        Keys(overview).Should().BeEquivalentTo("sourceId", "name", "family", "handle", "postPublisherId", "state", "sourceState", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
         overview.GetProperty("name").GetString().Should().Be("Afisha.uz");
         overview.GetProperty("family").GetString().Should().Be("site");
         overview.GetProperty("state").GetString().Should().Be("healthy");
@@ -120,9 +120,9 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         picturedPost.GetProperty("venue").GetString().Should().Be("Union Hall");
         picturedPost.GetProperty("city").GetString().Should().Be("Tashkent");
 
-        var cleared = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { clearGroup = true }));
+        var cleared = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { clearPostPublisher = true }));
 
-        cleared.TryGetProperty("groupId", out _).Should().BeFalse();
+        cleared.TryGetProperty("postPublisherId", out _).Should().BeFalse();
         cleared.GetProperty("name").GetString().Should().Be("Afisha.uz");
     }
 
@@ -137,14 +137,14 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var client = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "pipelines:read", "pipelines:manage", "posts:read"));
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
 
-        await ExpectAsync(client.PostAsync("/api/sources/groups", Json(new { name = "Mine" })), HttpStatusCode.Forbidden);
+        await ExpectAsync(client.PostAsync("/api/post-publishers", Json(new { name = "Mine" })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/sources/{own.SourceId}", new { name = "Mine" }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/sources/{own.SourceId}/reading", new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);
 
         await ExpectAsync(client.GetAsync($"/api/sources/overview"), HttpStatusCode.OK);
-        await ExpectAsync(client.GetAsync($"/api/sources/groups"), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/post-publishers"), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/sources/{own.SourceId}/posts"), HttpStatusCode.OK);
         await ExpectAsync(client.PostAsJsonAsync($"/api/sources/{own.SourceId}/posts/query", new { search = "Concert" }), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/posts/{ownPost}/revisions"), HttpStatusCode.OK);

@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 /// <summary>A publisher channel, access route or corroborating link, with its own collection decision.</summary>
 public sealed record OcharoSourceChannel
 {
-    /// <summary>The stable channel ID within its publisher group.</summary>
+    /// <summary>The stable channel ID within its publisher.</summary>
     public required string Id { get; init; }
 
     /// <summary>The concrete publisher account's display name, when its channel provisions a distinct source.</summary>
@@ -18,7 +18,7 @@ public sealed record OcharoSourceChannel
     /// <summary>Whether the publisher owns the channel, is related to it, uses it as a cross-check or links an access route.</summary>
     public required string Relationship { get; init; }
 
-    /// <summary>Marks the starting URL for researching this group. It need not be a collectible feed.</summary>
+    /// <summary>Marks the starting URL for researching this publisher. It need not be a collectible feed.</summary>
     public bool Primary { get; init; }
 
     /// <summary>Reader (an installed reader), provider opt-in, planned reader, manual review or reference.</summary>
@@ -40,12 +40,12 @@ public sealed record OcharoSourceChannel
     public string? EventFamily { get; init; }
 
     /// <summary>The other publisher, when a related or corroborating URL is also indexed there.</summary>
-    public string? RelatedGroupId { get; init; }
+    public string? RelatedPostPublisherId { get; init; }
 
     /// <summary>The installed reader key for a reader or provider channel.</summary>
     public string? AdapterKey { get; init; }
 
-    /// <summary>Whether default setup includes the channel or it needs explicit group selection.</summary>
+    /// <summary>Whether default setup includes the channel or it needs explicit publisher selection.</summary>
     public string? Setup { get; init; }
 
     /// <summary>A distinct runtime URL for an equivalent channel when the adapter requires a canonical profile URL.</summary>

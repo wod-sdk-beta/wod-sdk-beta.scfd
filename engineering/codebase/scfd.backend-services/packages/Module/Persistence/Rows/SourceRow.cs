@@ -17,8 +17,8 @@ internal sealed class SourceRow
     /// <summary>Gets or sets the display name; null shows the handle.</summary>
     public string? DisplayName { get; set; }
 
-    /// <summary>Gets or sets the group in the same container.</summary>
-    public Guid? GroupId { get; set; }
+    /// <summary>Gets or sets the publisher in the same container.</summary>
+    public Guid? PostPublisherId { get; set; }
 
     public required SourcePosture Posture { get; set; }
 

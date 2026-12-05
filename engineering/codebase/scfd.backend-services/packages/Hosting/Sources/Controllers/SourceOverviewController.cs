@@ -16,7 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
 /// <summary>Exposes the console's Sources reads inside the containers a caller may see: the overview, a source's summary and
-/// groups take <c>pipelines:read</c>, a source's posts and a post's revisions take <c>posts:read</c>.</summary>
+/// publishers take <c>pipelines:read</c>, a source's posts and a post's revisions take <c>posts:read</c>.</summary>
 [ApiController]
 public sealed class SourceOverviewController(ISender sender, CallerResolver callers) : ControllerBase
 {

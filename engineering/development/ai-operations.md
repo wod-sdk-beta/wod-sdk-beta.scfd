@@ -39,19 +39,19 @@ operator token; it is the verb form of the `PUT` above, for any source of any te
 ```sh
 dotnet Scfd.Api.dll sources processing --list
 dotnet Scfd.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
-dotnet Scfd.Api.dll sources processing --group "Afisha Uzbekistan" --mode manual
+dotnet Scfd.Api.dll sources processing --publisher "Afisha Uzbekistan" --mode manual
 ```
 
-- A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **group** is a source group's name
+- A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **publisher** is a post publisher's name
   (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is set
   once.
 - A `family/handle` that matches sources of several families is refused with their ids; name one by id.
 - Setting prints one line per source on stdout, `<id> <family/handle> <old> -> <new>`; a source already in the mode
   reads `auto -> auto` and is not written. `--list` prints `<id> <family/handle> <mode>` for the sources selected, or for
   every source with no selector, and writes nothing.
-- Every selector resolves before any write: an unknown source, an unknown or empty group, an ambiguous
+- Every selector resolves before any write: an unknown source, an unknown or empty publisher, an ambiguous
   `family/handle` or an unknown tenant refuses the call (exit `1`) with nothing changed; bad usage exits `2`.
-- Ocharo's own sources switch through `ocharo setup --group <publisher> --model-processing <mode>` instead
+- Ocharo's own sources switch through `ocharo setup --publisher <publisher> --model-processing <mode>` instead
   (`engineering/deployment/deployment.md` § Provisioning Ocharo on a target); a later setup without the option keeps
   the mode.
 

@@ -8,12 +8,12 @@ import ConsoleSession from '../ConsoleSession.vue';
 /** The path segment of the pipelines page. @internal */
 const PipelinesPath = 'pipelines';
 
-/** A hash that names a source group. @internal */
-const GroupHash = /^#group-(.+)$/;
+/** A hash that names a post publisher. @internal */
+const PublisherHash = /^#publisher-(.+)$/;
 
-/** The group a `#group-{id}` hash names, or nothing. @internal */
-function groupOfHash(route: RouteLocationNormalizedLoaded) {
-  const match = GroupHash.exec(route.hash);
+/** The publisher a `#publisher-{id}` hash names, or nothing. @internal */
+function publisherOfHash(route: RouteLocationNormalizedLoaded) {
+  const match = PublisherHash.exec(route.hash);
   return match ? decodeURIComponent(match[1]!) : undefined;
 }
 
@@ -79,7 +79,7 @@ export const routes: RouteConfig = [
         },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/SourcesPage.vue'),
-          (route) => ({ focusGroup: groupOfHash(route) }),
+          (route) => ({ focusPublisher: publisherOfHash(route) }),
         ),
       },
       {

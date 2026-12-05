@@ -12,8 +12,8 @@ export const ConsoleIconKey = {
   Pipelines: 'pipelines',
   /** Refers to the subjects icon. */
   Subjects: 'subjects',
-  /** Refers to the group icon. */
-  Group: 'group',
+  /** Refers to the publisher icon. */
+  Publisher: 'publisher',
   /** Refers to the subscribers icon. */
   Subscribers: 'subscribers',
   /** Refers to the access icon. */

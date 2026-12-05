@@ -29,7 +29,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
     private readonly List<SourceModel> sources = [];
-    private readonly List<SourceGroupModel> groups = [];
+    private readonly List<PostPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
@@ -219,8 +219,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update.ClearGroup && update.GroupId is not null)
-            return Fail<SourceModel>(RegistrationErrors.Invalid("Set a group or clear it, not both."));
+        if (update.ClearPostPublisher && update.PostPublisherId is not null)
+            return Fail<SourceModel>(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
 
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
@@ -245,15 +245,15 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (update.Paused is not null && source.State is not (SourceState.Active or SourceState.Paused))
                 return Fail<SourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
-            if (update.GroupId is { } groupId)
+            if (update.PostPublisherId is { } postPublisherId)
             {
-                if (groups.FirstOrDefault(group => group.Id == groupId) is not { } group)
-                    return Fail<SourceModel>(RegistrationErrors.SourceGroupNotFound(groupId));
-                source = source with { GroupId = groupId };
+                if (publishers.FirstOrDefault(publisher => publisher.Id == postPublisherId) is not { } publisher)
+                    return Fail<SourceModel>(RegistrationErrors.PostPublisherNotFound(postPublisherId));
+                source = source with { PostPublisherId = postPublisherId };
             }
-            else if (update.ClearGroup)
+            else if (update.ClearPostPublisher)
             {
-                source = source with { GroupId = null };
+                source = source with { PostPublisherId = null };
             }
 
             if (update.Name is not null)
@@ -268,42 +268,42 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<SourceGroupModel>> DeclareSourceGroupAsync(SourceGroupDeclaration declaration, CancellationToken cancellationToken = default)
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default)
     {
         if (Name(declaration.Name, RegistrationConstants.MaxNameLength) is not { } name)
-            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The name is malformed."));
+            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
 
         var description = Optional(declaration.Description);
 
-        if (description is { Length: > SourceConstants.MaxGroupDescriptionLength })
-            return Fail<SourceGroupModel>(RegistrationErrors.Invalid("The description is too long."));
+        if (description is { Length: > SourceConstants.MaxPostPublisherDescriptionLength })
+            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The description is too long."));
 
         lock (gate)
         {
-            var index = groups.FindIndex(group => string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase));
+            var index = publishers.FindIndex(publisher => string.Equals(publisher.Name, name, StringComparison.OrdinalIgnoreCase));
 
             if (index >= 0)
-                return Ok(groups[index]);
+                return Ok(publishers[index]);
 
-            var group = new SourceGroupModel
+            var publisher = new PostPublisherModel
             {
                 Id = Guid.CreateVersion7(Clock.GetUtcNow()),
                 
                 Name = name,
                 Description = description,
             };
-            groups.Add(group);
-            return Ok(group);
+            publishers.Add(publisher);
+            return Ok(publisher);
         }
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            return Ok<IReadOnlyList<SourceGroupModel>>([.. groups
-                .OrderBy(group => group.Name, StringComparer.OrdinalIgnoreCase).ThenBy(group => group.Id)]);
+            return Ok<IReadOnlyList<PostPublisherModel>>([.. publishers
+                .OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)]);
         }
     }
 

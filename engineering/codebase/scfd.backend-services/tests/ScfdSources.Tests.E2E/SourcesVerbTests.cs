@@ -18,7 +18,7 @@ namespace ScfdSources.Tests.E2E;
 
 public sealed partial class SourcesVerbTests
 {
-    private const string AfishaGroup = "Afisha Uzbekistan";
+    private const string AfishaPublisher = "Afisha Uzbekistan";
 
     [Fact]
     public async Task List_prints_each_sources_id_family_handle_and_mode_and_writes_nothing()
@@ -40,14 +40,14 @@ public sealed partial class SourcesVerbTests
     }
 
     [Fact]
-    public async Task Setting_a_group_by_name_prints_old_to_new_per_source_and_leaves_the_others()
+    public async Task Setting_a_publisher_by_name_prints_old_to_new_per_source_and_leaves_the_others()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
         var afisha = (await OcharoSources(host.Services)).Single(source => source.Handle == "www.afisha.uz");
 
-        var first = await Run(host.Services, "processing", "--group", AfishaGroup.ToUpperInvariant(), "--mode", "auto");
-        var again = await Run(host.Services, "processing", "--group", AfishaGroup, "--mode", "auto");
+        var first = await Run(host.Services, "processing", "--publisher", AfishaPublisher.ToUpperInvariant(), "--mode", "auto");
+        var again = await Run(host.Services, "processing", "--publisher", AfishaPublisher, "--mode", "auto");
 
         first.Exit.Should().Be(0, first.Error);
         Lines(first.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz off -> auto");
@@ -72,7 +72,7 @@ public sealed partial class SourcesVerbTests
         var other = sources.First(source => source.Id != afisha.Id);
 
         var run = await Run(host.Services, "processing", "--source", "Site/WWW.Afisha.uz", "--source", other.Id.ToString("D"),
-            "--group", AfishaGroup, "--mode", "manual");
+            "--publisher", AfishaPublisher, "--mode", "manual");
 
         run.Exit.Should().Be(0, run.Error);
         Lines(run.Output).Should().HaveCount(2).And.OnlyContain(line => line.EndsWith(" off -> manual"));
@@ -86,7 +86,7 @@ public sealed partial class SourcesVerbTests
 
     [Theory]
     [InlineData("--source", "nothing/here")]
-    [InlineData("--group", "No such group")]
+    [InlineData("--publisher", "No such publisher")]
     public async Task A_selector_that_matches_nothing_refuses_the_whole_call_and_changes_nothing(string option, string value)
     {
         await using var host = await StartAsync();

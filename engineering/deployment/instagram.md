@@ -31,8 +31,8 @@ through the normal SCFD registry; fixed provider transport safety bounds are cod
 ## Profiles and limits in tables
 
 Register one source per Instagram account with `family=instagram`, `handle=teplofest`,
-`posture=official`, `checkPolicy=none` and `modelProcessing=off`. The registry declares the publisher name, group and account URL. Teplo Fest (`teplofest`)
-and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store group, using the same Instagram adapter
+`posture=official`, `checkPolicy=none` and `modelProcessing=off`. The registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
+and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store publisher, using the same Instagram adapter
 and Meta connection. A source's Pipelines view manages only its declared publisher profile. Its ordinary pipeline
 row uses `POST /api/pipelines`, for example (replace the identifiers):
 
@@ -58,7 +58,7 @@ new posts. API pagination is internal: requests shrink to the remaining budget a
 Existing page-based settings retain their effective post budget until explicitly saved as `maxItems`.
 
 An operator first provisions each source through `POST /api/sources`; its registry assigns the source name and
-group through the standard source update API. The console then manages that account's pipeline. The source-level
+publisher through the standard source update API. The console then manages that account's pipeline. The source-level
 grant lets authorized tenant managers save the matching publisher pipeline and run it with the configured
 Meta connection. The stored tenant field `PlatformCredentialsAllowed` is not currently enforced by the provider
 runtime and does not restrict this grant. Follow-up: define and enforce a common provider-credential policy before
@@ -174,9 +174,9 @@ cross-feed prioritization and small background batches. Event-date extraction an
 
 ## Hourly Ocharo collection
 
-`ocharo setup --group <publisher-id> --instagram-hourly --model-processing auto --selector` provisions the selected
-Instagram channels, assigns each an hourly capture in Asia/Tashkent, and adds the groups to Ocharo's current
+`ocharo setup --publisher <publisher-id> --instagram-hourly --model-processing auto --selector` provisions the selected
+Instagram channels, assigns each an hourly capture in Asia/Tashkent, and adds the publishers to Ocharo's current
 selector. Each capture checks up to 50 recent posts. Existing lower post limits and selector filters still apply.
 
-On DevQA use `--instagram-manual --model-processing manual` for the same groups. The pipelines support named
+On DevQA use `--instagram-manual --model-processing manual` for the same publishers. The pipelines support named
 capture and processing runs with their schedules off. Local captures and prompt evaluations use the test Meta connection.

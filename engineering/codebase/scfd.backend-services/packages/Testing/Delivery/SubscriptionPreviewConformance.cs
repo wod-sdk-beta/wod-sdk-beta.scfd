@@ -43,8 +43,8 @@ public abstract class SubscriptionPreviewConformance
     {
         var context = await ContextAsync();
         var otherSource = await SourceAsync(context, "other");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher A" }));
-        Value(await Registry.UpdateSourceAsync(context.Source, new SourceUpdate { Name = "Source A", GroupId = group.Id }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
+        Value(await Registry.UpdateSourceAsync(context.Source, new SourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var fashion = await SaveAsync(context, context.Source, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
         await SaveAsync(context, context.Source, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
         var show = await SaveAsync(context, context.Source, "beauty-show", "Beauty show", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics", "topic:fashion-show"]);
@@ -58,7 +58,7 @@ public abstract class SubscriptionPreviewConformance
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
         preview.Truncated.Should().BeFalse();
         preview.Sources.Should().Equal(
-            new PreviewSourceCount { SourceId = context.Source, Name = "Source A", GroupId = group.Id, Considered = 4, Matched = 2, Pending = 0 },
+            new PreviewSourceCount { SourceId = context.Source, Name = "Source A", PostPublisherId = publisher.Id, Considered = 4, Matched = 2, Pending = 0 },
             new PreviewSourceCount { SourceId = otherSource, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
@@ -84,13 +84,13 @@ public abstract class SubscriptionPreviewConformance
         limited.Samples.Should().ContainSingle();
         limited.Matched.Should().Be(2);
 
-        var groupOnly = Value(await Preview.PreviewAsync(Request(context, Fashion with
+        var publisherOnly = Value(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = group.Id }] },
+            Sources = new SelectorSources { Include = [new SelectorSourceRef { PostPublisherId = publisher.Id }] },
         })));
 
-        (groupOnly.Considered, groupOnly.Matched, groupOnly.NoMatch, groupOnly.Pending).Should().Be((6, 2, 4, 0));
-        groupOnly.Sources.Should().ContainSingle().Which.SourceId.Should().Be(context.Source);
+        (publisherOnly.Considered, publisherOnly.Matched, publisherOnly.NoMatch, publisherOnly.Pending).Should().Be((6, 2, 4, 0));
+        publisherOnly.Sources.Should().ContainSingle().Which.SourceId.Should().Be(context.Source);
     }
 
     /// <summary>A preview refuses an unknown tenant, a window over a year or in the future, a sample count out of

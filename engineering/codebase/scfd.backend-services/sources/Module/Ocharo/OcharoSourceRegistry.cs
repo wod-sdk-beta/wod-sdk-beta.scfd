@@ -36,13 +36,13 @@ public sealed partial record OcharoSourceRegistry
     /// <summary>The date of the source and channel review, not the date of a collection.</summary>
     public required DateOnly ReviewedOn { get; init; }
 
-    /// <summary>The ranked source groups and their channels.</summary>
-    public required IReadOnlyList<OcharoSourceGroup> Groups { get; init; }
+    /// <summary>The ranked post publishers and their channels.</summary>
+    public required IReadOnlyList<OcharoPostPublisher> PostPublishers { get; init; }
 
     /// <summary>The registry compiled into this version of the private source host.</summary>
     public static OcharoSourceRegistry Current { get; } = Load();
 
-    internal IEnumerable<CollectionRoute> Routes(bool includeInstagram, IReadOnlySet<string>? groupIds = null)
+    internal IEnumerable<CollectionRoute> Routes(bool includeInstagram, IReadOnlySet<string>? postPublisherIds = null)
     {
         foreach (CollectionProfile profile in Profiles)
         {
@@ -51,17 +51,17 @@ public sealed partial record OcharoSourceRegistry
             if (instagram && !includeInstagram)
                 continue;
 
-            // Keep the existing preset order for callers that do not select groups.
-            IEnumerable<OcharoSourceGroup> groups = instagram && groupIds is null
-                ? Groups.OrderBy(group => group.Id == "vfw-tashkent" ? 0 : 1) : Groups;
-            foreach (OcharoSourceGroup group in groups)
+            // Keep the existing preset order for callers that do not select publishers.
+            IEnumerable<OcharoPostPublisher> publishers = instagram && postPublisherIds is null
+                ? PostPublishers.OrderBy(publisher => publisher.Id == "vfw-tashkent" ? 0 : 1) : PostPublishers;
+            foreach (OcharoPostPublisher publisher in publishers)
             {
-                if (groupIds is not null && !groupIds.Contains(group.Id))
+                if (postPublisherIds is not null && !postPublisherIds.Contains(publisher.Id))
                     continue;
 
-                foreach (OcharoSourceChannel channel in group.Channels)
-                    if (channel.AdapterKey == profile.Key && (groupIds is not null || channel.Setup == "default"))
-                        yield return new(group, channel, profile);
+                foreach (OcharoSourceChannel channel in publisher.Channels)
+                    if (channel.AdapterKey == profile.Key && (postPublisherIds is not null || channel.Setup == "default"))
+                        yield return new(publisher, channel, profile);
             }
         }
     }
@@ -88,22 +88,22 @@ public sealed partial record OcharoSourceRegistry
 
     internal void Validate()
     {
-        var groupIds = Groups.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+        var postPublisherIds = PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
 
-        if (Format != "ocharo.event-sources.v1" || Groups.Count == 0 || groupIds.Count != Groups.Count
-            || !Groups.Select(group => group.Rank).SequenceEqual(Enumerable.Range(1, Groups.Count)))
-            throw new InvalidOperationException("The Ocharo event-source registry format, ranks or group IDs are invalid.");
+        if (Format != "ocharo.event-sources.v1" || PostPublishers.Count == 0 || postPublisherIds.Count != PostPublishers.Count
+            || !PostPublishers.Select(publisher => publisher.Rank).SequenceEqual(Enumerable.Range(1, PostPublishers.Count)))
+            throw new InvalidOperationException("The Ocharo event-source registry format, ranks or publisher IDs are invalid.");
 
         var seeds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (OcharoSourceGroup group in Groups)
+        foreach (OcharoPostPublisher publisher in PostPublishers)
         {
-            if (!Identifier().IsMatch(group.Id) || group.Tier is not ("P1" or "P2" or "P3")
-                || group.Channels.Count(channel => channel.Primary) != 1
-                || group.Channels.Select(channel => channel.Id).Distinct(StringComparer.Ordinal).Count() != group.Channels.Count
-                || group.Aggregates.Any(id => id == group.Id || !groupIds.Contains(id)))
-                throw new InvalidOperationException($"Source group '{group.Id}' is invalid.");
+            if (!Identifier().IsMatch(publisher.Id) || publisher.Tier is not ("P1" or "P2" or "P3")
+                || publisher.Channels.Count(channel => channel.Primary) != 1
+                || publisher.Channels.Select(channel => channel.Id).Distinct(StringComparer.Ordinal).Count() != publisher.Channels.Count
+                || publisher.Aggregates.Any(id => id == publisher.Id || !postPublisherIds.Contains(id)))
+                throw new InvalidOperationException($"Post publisher '{publisher.Id}' is invalid.");
 
-            foreach (OcharoSourceChannel channel in group.Channels)
+            foreach (OcharoSourceChannel channel in publisher.Channels)
             {
                 CollectionProfile? profile = Profiles.SingleOrDefault(item => item.Key == channel.AdapterKey);
                 bool supported = channel.Mode is "reader" or "provider";
@@ -111,8 +111,8 @@ public sealed partial record OcharoSourceRegistry
                 if (!Identifier().IsMatch(channel.Id) || !PublicUrl(channel.Url)
                     || channel.Relationship is not ("owned" or "related" or "cross-check" or "route")
                     || channel.Mode is not ("reader" or "provider" or "planned" or "manual" or "reference")
-                    || (channel.RelatedGroupId is { } related && (related == group.Id || !groupIds.Contains(related)))
-                    || (channel.EventFamily is { } family && !group.EventFamilies.Contains(family))
+                    || (channel.RelatedPostPublisherId is { } related && (related == publisher.Id || !postPublisherIds.Contains(related)))
+                    || (channel.EventFamily is { } family && !publisher.EventFamilies.Contains(family))
                     || (supported && (profile is null || channel.Relationship != "owned"
                         || (channel.Mode == "provider") != (profile.Family == SourceFamily.Instagram)
                         || (profile.Family == SourceFamily.Instagram && (string.IsNullOrWhiteSpace(channel.DisplayName)
@@ -122,7 +122,7 @@ public sealed partial record OcharoSourceRegistry
                         || !PublicUrl(channel.PipelineUrl, requireHttps: true)
                         || !seeds.Add(new Uri(channel.PipelineUrl).AbsoluteUri)))
                     || (!supported && (channel.AdapterKey is not null || channel.Seed is not null || channel.Setup is not null)))
-                    throw new InvalidOperationException($"Channel '{group.Id}/{channel.Id}' is invalid.");
+                    throw new InvalidOperationException($"Channel '{publisher.Id}/{channel.Id}' is invalid.");
             }
         }
     }
@@ -190,5 +190,5 @@ public sealed partial record OcharoSourceRegistry
         };
     }
 
-    internal sealed record CollectionRoute(OcharoSourceGroup Group, OcharoSourceChannel Channel, CollectionProfile Profile);
+    internal sealed record CollectionRoute(OcharoPostPublisher PostPublisher, OcharoSourceChannel Channel, CollectionProfile Profile);
 }

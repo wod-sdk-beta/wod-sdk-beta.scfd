@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-/// <summary>Represents the included and excluded sources and source groups for a new search.</summary>
+/// <summary>Represents the included and excluded sources and post publishers for a new search.</summary>
 public sealed record PostSearchSourceFilter
 {
     /// <summary>Gets the allowed sources. Both include dimensions must match when present.</summary>
@@ -9,9 +9,9 @@ public sealed record PostSearchSourceFilter
     /// <summary>Gets the excluded sources.</summary>
     public IReadOnlyList<Guid> ExcludeSourceIds { get; init; } = [];
 
-    /// <summary>Gets the allowed source groups.</summary>
-    public IReadOnlyList<Guid> IncludeSourceGroupIds { get; init; } = [];
+    /// <summary>Gets the allowed post publishers.</summary>
+    public IReadOnlyList<Guid> IncludePostPublisherIds { get; init; } = [];
 
-    /// <summary>Gets the excluded source groups.</summary>
-    public IReadOnlyList<Guid> ExcludeSourceGroupIds { get; init; } = [];
+    /// <summary>Gets the excluded post publishers.</summary>
+    public IReadOnlyList<Guid> ExcludePostPublisherIds { get; init; } = [];
 }

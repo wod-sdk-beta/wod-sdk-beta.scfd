@@ -163,7 +163,7 @@ public abstract class SelectorDeliveryConformance
         next.Data[1].Match!.Clauses.Should().Equal("type:event", "topic:fashion-show");
     }
 
-    /// <summary>A source ref names a group, a source or a section; an exclude wins over an include, each post is judged per
+    /// <summary>A source ref names a publisher, a source or a section; an exclude wins over an include, each post is judged per
     /// link, and the contexts of the include refs that matched the post's link render as the payload's top-level
     /// <c>context</c>, later levels winning on a shared key.</summary>
     [Fact]
@@ -172,16 +172,16 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var second = await SourceAsync(context, "second");
         var third = await SourceAsync(context, "third");
-        var group = Value(await Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publishers" }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publishers" }));
         foreach (var source in new[] { context.Source, second })
-            Value(await Registry.UpdateSourceAsync(source, new SourceUpdate { GroupId = group.Id }));
+            Value(await Registry.UpdateSourceAsync(source, new SourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
             Sources = new SelectorSources
             {
                 Include =
                 [
-                    new SelectorSourceRef { GroupId = group.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
                     new SelectorSourceRef { SourceId = context.Source, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
                     new SelectorSourceRef { PipelineId = context.Pipeline, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],
@@ -207,7 +207,7 @@ public abstract class SelectorDeliveryConformance
             item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "events-fashion" }, "the event's own context stays the subscription's");
             var rendered = item.Data!.Value.GetProperty("context");
             rendered.GetProperty("catalog").GetString().Should().Be("events-fashion");
-            rendered.GetProperty("defaultKind").GetString().Should().Be("trade-fair", "a source ref wins over its group's");
+            rendered.GetProperty("defaultKind").GetString().Should().Be("trade-fair", "a source ref wins over its publisher's");
             rendered.GetProperty("region").GetString().Should().Be("tashkent");
             rendered.GetProperty("section").GetString().Should().Be("main");
         }
@@ -322,7 +322,7 @@ public abstract class SelectorDeliveryConformance
         await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = context.Source, GroupId = Guid.NewGuid() }] },
+            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = context.Source, PostPublisherId = Guid.NewGuid() }] },
         }, name: "two-ids"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with
         {
@@ -341,7 +341,7 @@ public abstract class SelectorDeliveryConformance
     }
 
     /// <summary>A selector change refuses a window reaching back more than <see cref="SelectorRules.MaxWindowDays"/> days or
-    /// starting in the future, a bad rule, a group, source or pipeline that does not exist, and a channel
+    /// starting in the future, a bad rule, a publisher, source or pipeline that does not exist, and a channel
     /// subscription; an unknown subscription is not found, and an archived one refuses any change. Nothing is written: the
     /// selector and its version stay.</summary>
     [Fact]

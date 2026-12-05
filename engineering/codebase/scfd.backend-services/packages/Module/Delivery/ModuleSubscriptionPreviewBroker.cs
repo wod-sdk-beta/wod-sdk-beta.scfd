@@ -141,7 +141,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             Sources = [.. perSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewSourceCount
                 {
-                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, GroupId = sources.GetValueOrDefault(pair.Key)?.GroupId,
+                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
                     Considered = pair.Value[0], Matched = pair.Value[1], Pending = pair.Value[2],
                 })],
             Clauses = [.. ClauseNames(selector).Select(clause => new PreviewClauseCount
@@ -238,7 +238,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         var refs = selector.Sources.Include.Concat(selector.Sources.Exclude).ToList();
         foreach (var (label, ids, table) in new[]
                  {
-                     ("group", Ids(refs, reference => reference.GroupId), "scfd.source_groups"),
+                     ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.post_publishers"),
                      ("source", Ids(refs, reference => reference.SourceId), "scfd.sources"),
                      ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })
@@ -280,13 +280,13 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return sections;
     }
 
-    /// <summary>Reads each source's group and display name.</summary>
+    /// <summary>Reads each source's publisher and display name.</summary>
     private static async Task<IReadOnlyDictionary<Guid, SourceRow>> ReadSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var sources = new Dictionary<Guid, SourceRow>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT id,group_id,display_name FROM scfd.sources
+            SELECT id,post_publisher_id,display_name FROM scfd.sources
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -347,7 +347,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             var postId = reader.GetGuid(0);
             var sourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.GroupId, reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.PostPublisherId, reader.GetString(3)));
         }
 
         return links;
@@ -356,7 +356,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
     private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 
-    private sealed record SourceRow(Guid? GroupId, string? Name);
+    private sealed record SourceRow(Guid? PostPublisherId, string? Name);
 
     private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router';
-import { groupElementId, type ConsolePlace, PipelineTab, SourceTab, PlaceKind } from '@wow-two-beta/fe-scfd/admin';
+import { publisherElementId, type ConsolePlace, PipelineTab, SourceTab, PlaceKind } from '@wow-two-beta/fe-scfd/admin';
 import { RouteName } from './RouteName';
 
 /** The route of each tab of a source's page. @internal */
@@ -37,7 +37,10 @@ function sourceTabRoute(tab: string | undefined) {
 export function placeLocation(place: ConsolePlace): RouteLocationRaw {
   switch (place.kind) {
     case PlaceKind.Sources:
-      return { name: RouteName.Sources, ...(place.group ? { hash: `#${groupElementId(place.group)}` } : {}) };
+      return {
+        name: RouteName.Sources,
+        ...(place.publisher ? { hash: `#${publisherElementId(place.publisher)}` } : {}),
+      };
     case PlaceKind.Available:
       return { name: RouteName.Available };
     case PlaceKind.Source:

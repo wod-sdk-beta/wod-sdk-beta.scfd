@@ -12,7 +12,7 @@ namespace Scfd.Api.Ocharo;
 /// <summary>Answers <c>ocharo setup</c>: the same idempotent setup as <c>POST api/ocharo/sources/setup</c>, run on the
 /// deployed host's services, so a platform job provisions Ocharo's tenant and subscriptions with no operator token.</summary>
 /// <remarks>
-///   - <c>ocharo setup [--group &lt;id&gt;]... [--tenant &lt;slug&gt;] [--instagram] [--schedules] [--model-processing &lt;mode&gt;] [--selector [--selector-reset]] [--run] [--refresh]</c>; each <c>--group</c>
+///   - <c>ocharo setup [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;] [--instagram] [--schedules] [--model-processing &lt;mode&gt;] [--selector [--selector-reset]] [--run] [--refresh]</c>; each <c>--publisher</c>
 ///     selects a publisher from the registry, and none selects every publisher with a collector; <c>--tenant</c> names
 ///     the owning tenant, <c>ocharo</c> by default, such as a second tenant for an isolation check
 ///   - <c>--instagram</c> includes the registry's supported Instagram routes, keeping their schedules off; it cannot
@@ -21,7 +21,7 @@ namespace Scfd.Api.Ocharo;
 ///     existing ones are updated; without it new sources register <c>off</c> and existing ones keep their mode
 ///   - <c>--selector</c> also provisions the tenant's <c>ocharo-events</c> selector subscription from the shipped selector
 ///     file: created when missing, kept as it is when it exists, so a client's edits survive; every publisher the file lists
-///     must already have a source group, else the verb refuses and names the <c>--group</c> to add;
+///     must already have a post publisher, else the verb refuses and names the <c>--publisher</c> to add;
 ///     that refusal applies to the explicit selector form only: with <c>followRegistry</c> setup binds every provisioned
 ///     registry publisher and skips the rest.
 ///     <c>--selector-reset</c>, only with <c>--selector</c>, puts the file's selector back on the existing subscription as a
@@ -30,12 +30,12 @@ namespace Scfd.Api.Ocharo;
 ///     for the running worker; <c>--refresh</c> queues one refresh run per pipeline, which re-reads every known post so
 ///     a changed reader emits new revisions
 ///   - every publisher setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a setup with no
-///     <c>--group</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
-///     <c>--group &lt;id&gt;</c> turns that publisher on even when it was off
+///     <c>--publisher</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
+///     <c>--publisher &lt;id&gt;</c> turns that publisher on even when it was off
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, subscriptions,
 ///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>workerEnabled</c> and the skipped
 ///     entries; runs queued on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
-///   - <c>ocharo status [--group &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
+///   - <c>ocharo status [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
 ///     the tenant and, per channel, each schedule's cadence and next due time and the latest run of its kind, short
 ///     enough for a platform job's last-line readout
 ///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, nothing to read, or a store error (the host's
@@ -46,9 +46,9 @@ public static class OcharoSetupVerb
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "ocharo";
 
-    private const string Usage = "Usage: ocharo setup [--group <id>]... [--tenant <slug>] [--instagram] [--schedules] [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run] [--refresh]\n"
-        + "       ocharo setup --group <id> [--group <id>]... --instagram-hourly|--instagram-manual [--model-processing <off|manual|auto>] [--selector] [--run]\n"
-        + "       ocharo status [--group <id>]... [--tenant <slug>]";
+    private const string Usage = "Usage: ocharo setup [--publisher <id>]... [--tenant <slug>] [--instagram] [--schedules] [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run] [--refresh]\n"
+        + "       ocharo setup --publisher <id> [--publisher <id>]... --instagram-hourly|--instagram-manual [--model-processing <off|manual|auto>] [--selector] [--run]\n"
+        + "       ocharo status [--publisher <id>]... [--tenant <slug>]";
 
     /// <summary>Runs the verb over the host's services.</summary>
     /// <param name="services">The built host's services.</param>
@@ -62,7 +62,7 @@ public static class OcharoSetupVerb
     {
         if (arguments is ["status", ..])
             return await StatusAsync(services, arguments, output, error, ct);
-        if (!TryParse(arguments, out var groups, out var tenant, out var schedules, out var includeInstagram, out var kinds, out var modelProcessing,
+        if (!TryParse(arguments, out var publishers, out var tenant, out var schedules, out var includeInstagram, out var kinds, out var modelProcessing,
                 out var selector, out var selectorReset, out var instagramHourly))
         {
             await error.WriteLineAsync(Usage);
@@ -85,7 +85,7 @@ public static class OcharoSetupVerb
             return 1;
         }
 
-        var setup = await provisioner.EnsureAsync(schedules, ct, includeInstagram, groups.Count == 0 ? null : groups, tenant, modelProcessing,
+        var setup = await provisioner.EnsureAsync(schedules, ct, includeInstagram, publishers.Count == 0 ? null : publishers, tenant, modelProcessing,
             selector, selectorReset, instagramHourly: instagramHourly);
 
         if (setup is not Result<OcharoSetup>.Success { Value: var value })
@@ -106,7 +106,7 @@ public static class OcharoSetupVerb
 
                 if (started is not Result<RunModel>.Success { Value: var queued })
                 {
-                    await error.WriteLineAsync($"ocharo setup could not queue a {kind} run for {source.GroupId}/{source.ChannelId}: "
+                    await error.WriteLineAsync($"ocharo setup could not queue a {kind} run for {source.PostPublisherId}/{source.ChannelId}: "
                         + ((Result<RunModel>.Failure)started).Error.Message);
 
                     return 1;
@@ -117,11 +117,11 @@ public static class OcharoSetupVerb
         }
 
         foreach (var source in value.Sources)
-            await error.WriteLineAsync($"{source.GroupId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}");
+            await error.WriteLineAsync($"{source.PostPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}");
         if (value.SelectorSubscriptionId is { } selectorId)
             await error.WriteLineAsync($"selector {OcharoSelector.Current.Name}: subscription {selectorId}, version {value.SelectorVersion}");
         foreach (var entry in value.Skipped)
-            await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --group to turn it on again");
+            await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --publisher to turn it on again");
         await error.WriteLineAsync($"tenant {value.TenantId}, {value.Sources.Count} subscription(s), {runs.Count} run(s) queued");
         bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
         if (runs.Count > 0 && !workerEnabled)
@@ -131,7 +131,7 @@ public static class OcharoSetupVerb
             ["tenantId"] = value.TenantId,
             ["subscriptions"] = value.Sources.Select(source => new
             {
-                groupId = source.GroupId,
+                postPublisherId = source.PostPublisherId,
                 channelId = source.ChannelId,
                 pipelineId = source.PipelineId,
                 subscriptionId = source.SubscriptionId,
@@ -153,15 +153,15 @@ public static class OcharoSetupVerb
     private static async Task<int> StatusAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        var groups = new List<string>();
+        var publishers = new List<string>();
         string tenant = OcharoSourceProvisioner.DefaultTenantSlug;
         for (var index = 1; index < arguments.Count; index++)
         {
             bool valued = index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal);
             switch (arguments[index])
             {
-                case "--group" when valued:
-                    groups.Add(arguments[++index]);
+                case "--publisher" when valued:
+                    publishers.Add(arguments[++index]);
                     break;
                 case "--tenant" when valued:
                     tenant = arguments[++index];
@@ -182,7 +182,7 @@ public static class OcharoSetupVerb
             return 1;
         }
 
-        var read = await provisioner.ReadAsync(groups.Count == 0 ? null : groups, tenant, ct);
+        var read = await provisioner.ReadAsync(publishers.Count == 0 ? null : publishers, tenant, ct);
 
         if (read is not Result<OcharoStatus>.Success { Value: var status })
         {
@@ -195,7 +195,7 @@ public static class OcharoSetupVerb
         var lines = new List<string>();
         foreach (var channel in status.Channels)
         {
-            string name = channel.GroupId + "/" + channel.ChannelId;
+            string name = channel.PostPublisherId + "/" + channel.ChannelId;
 
             if (channel.Pipeline is not { } pipeline)
             {
@@ -236,11 +236,11 @@ public static class OcharoSetupVerb
 
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
-    private static bool TryParse(IReadOnlyList<string> arguments, out List<string> groups, out string tenant, out bool schedules,
+    private static bool TryParse(IReadOnlyList<string> arguments, out List<string> publishers, out string tenant, out bool schedules,
         out bool includeInstagram, out List<WorkKind> kinds, out ModelProcessingMode? modelProcessing, out bool selector, out bool selectorReset,
         out bool? instagramHourly)
     {
-        groups = [];
+        publishers = [];
         tenant = OcharoSourceProvisioner.DefaultTenantSlug;
         schedules = false;
         includeInstagram = false;
@@ -257,8 +257,8 @@ public static class OcharoSetupVerb
         {
             switch (arguments[index])
             {
-                case "--group" when index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal):
-                    groups.Add(arguments[++index]);
+                case "--publisher" when index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal):
+                    publishers.Add(arguments[++index]);
                     break;
                 case "--tenant" when index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal):
                     tenant = arguments[++index];

@@ -23,8 +23,8 @@ public sealed class SourceOverviewStoreTests
     {
         await using var host = await SourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
-        var group = SourceHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
-        SourceHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { Name = "Afisha.uz", GroupId = group.Id }));
+        var publisher = SourceHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Afisha" }));
+        SourceHost.Value(await host.Registry.UpdateSourceAsync(source, new SourceUpdate { Name = "Afisha.uz", PostPublisherId = publisher.Id }));
         var fashion = await FashionAsync(host, source);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var theatre = SourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -64,7 +64,7 @@ public sealed class SourceOverviewStoreTests
         var overview = SourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         overview.Should().Match<SourceOverviewModel>(value => value.SourceId == source && value.Name == "Afisha.uz" && value.Family == SourceFamily.Site
-            && value.Handle == Handle && value.GroupId == group.Id && value.State == SourceCollectionState.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
+            && value.Handle == Handle && value.PostPublisherId == publisher.Id && value.State == SourceCollectionState.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new SourcePostFollowUpCaptureModel
         {
             RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, Reason = RunReason.PageLimit, NewPosts = 4, Found = 23,

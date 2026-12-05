@@ -257,8 +257,8 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
-    /// <summary>Normalizes a source group's description: trimmed, null when blank, within
-    /// <see cref="SourceConstants.MaxGroupDescriptionLength"/>.</summary>
+    /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
+    /// <see cref="SourceConstants.MaxPostPublisherDescriptionLength"/>.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
     {
         var trimmed = description?.Trim();
@@ -266,9 +266,9 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(trimmed))
             return (null, null);
 
-        return trimmed.Length <= SourceConstants.MaxGroupDescriptionLength
+        return trimmed.Length <= SourceConstants.MaxPostPublisherDescriptionLength
             ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The description must be at most {SourceConstants.MaxGroupDescriptionLength} characters."));
+            : (null, RegistrationErrors.Invalid($"The description must be at most {SourceConstants.MaxPostPublisherDescriptionLength} characters."));
     }
 
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters

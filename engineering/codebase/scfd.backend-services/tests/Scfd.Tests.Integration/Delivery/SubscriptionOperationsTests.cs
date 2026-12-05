@@ -188,13 +188,13 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" }));
-        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { GroupId = group.Id }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Afisha" }));
+        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
             Sources = new SelectorSources
             {
-                Include = [new SelectorSourceRef { GroupId = group.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
         var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, selector)));

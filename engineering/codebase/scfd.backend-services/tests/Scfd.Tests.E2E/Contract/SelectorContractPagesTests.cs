@@ -56,17 +56,17 @@ public sealed class SelectorContractPagesTests
         var wire = host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
         var normalizer = new SelectorContractNormalizer(wire);
 
-        // One container, one group, one source in it: the selector follows the group, and the source belongs to it.
+        // One container, one publisher, one source in it: the selector follows the publisher, and the source belongs to it.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
-        string groupId = await PostAsync(client, "/api/sources/groups", new { name = "Example publisher" }, HttpStatusCode.OK);
+        string postPublisherId = await PostAsync(client, "/api/post-publishers", new { name = "Example publisher" }, HttpStatusCode.OK);
         string sourceId = await CreateAsync(client, "/api/sources", new
         {
             family = "site", handle = SourceHost, posture = "ownFetch",
         });
-        using (var response = await client.PutAsync($"/api/sources/{sourceId}", Json(new { groupId })))
+        using (var response = await client.PutAsync($"/api/sources/{sourceId}", Json(new { postPublisherId })))
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
-        // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that group,
+        // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that publisher,
         // live from now on, as `ocharo setup --selector` creates it in the clauses that matter to the wire.
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
@@ -77,7 +77,7 @@ public sealed class SelectorContractPagesTests
             {
                 subjectTypes = new[] { "event" },
                 domains = new[] { new { key = "style-fashion" } },
-                sources = new { include = new[] { new { groupId, context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } } } },
+                sources = new { include = new[] { new { postPublisherId, context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } } } },
             },
         });
         var subscription = Data(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"));
@@ -118,7 +118,7 @@ public sealed class SelectorContractPagesTests
 
         // 01: a fashion event the model tagged `type:event` and `domain:style-fashion/high-fashion`, with the ancestor the tags
         // overlay adds beside it. It matches the selector's `style-fashion` include, on the most specific node, and the
-        // payload carries the group's defaults beside the subscription's own context.
+        // payload carries the publisher's defaults beside the subscription's own context.
         var capture = Show(Tick());
         var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
         var saved = (await posts.SaveCaptureAsync(source, null, capture, envelope with
@@ -152,7 +152,7 @@ public sealed class SelectorContractPagesTests
                 ExcludeDomains = ["style-fashion/high-fashion"],
                 Sources = new SelectorSources
                 {
-                    Include = [new SelectorSourceRef { GroupId = Guid.Parse(groupId), Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                    Include = [new SelectorSourceRef { PostPublisherId = Guid.Parse(postPublisherId), Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
                 },
             },
             ChangedBy = "contract",

@@ -53,11 +53,11 @@ public sealed record SelectorSources
     public IReadOnlyList<SelectorSourceRef> Exclude { get; init; } = [];
 }
 
-/// <summary>Represents a reference to a source group, a source or a section (pipeline); exactly one id is set.</summary>
+/// <summary>Represents a reference to a post publisher, a source or a section (pipeline); exactly one id is set.</summary>
 public sealed record SelectorSourceRef
 {
-    /// <summary>Gets the source group the link's source belongs to.</summary>
-    public Guid? GroupId { get; init; }
+    /// <summary>Gets the post publisher the link's source belongs to.</summary>
+    public Guid? PostPublisherId { get; init; }
 
     /// <summary>Gets the source the link belongs to.</summary>
     public Guid? SourceId { get; init; }

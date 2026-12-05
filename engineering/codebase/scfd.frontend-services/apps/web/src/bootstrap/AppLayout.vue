@@ -40,13 +40,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
 import { SectionHeadingSize } from '@wow-two-beta/fe/presentation/display';
 import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { WorkInitials, WorkLabels, groupElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import { WorkInitials, WorkLabels, publisherElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
-import { groupCrumbOf, sourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
+import { publisherCrumbOf, sourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
 import { phoneTrailOf } from '../presentation/shell/PhoneTitle';
 import GalleryViewSwitch from '../presentation/shell/GalleryViewSwitch.vue';
 import ScfdLogo from '../presentation/shell/ScfdLogo.vue';
@@ -80,8 +80,8 @@ const isPipeline = computed(() => isPipelineRoute(routeName.value));
 const hasViewSwitch = computed(() => ViewSwitchRoutes.includes(routeName.value));
 
 /**
- * Page › group › source › tab › post, the last one the current page. The page is the first crumb on every page, never
- * its sidebar section. The group leads with the group glyph and is left out for a source with no group or an unknown
+ * Page › publisher › source › tab › post, the last one the current page. The page is the first crumb on every page, never
+ * its sidebar section. The publisher leads with its glyph and is left out for a source with no publisher or an unknown
  * one; the source leads with its type glyph and carries the type's label, or its name where `sourceCrumbOf` says so
  * (the phone's short trail reuses these crumbs).
  */
@@ -121,21 +121,26 @@ const crumbs = computed<TrailItem[]>(() => {
     ];
   if (!isSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
-  const group = source ? session.groupOf(source.groupId) : undefined;
+  const publisher = source ? session.publisherOf(source.postPublisherId) : undefined;
   const isPost = routeName.value === RouteName.SourcePost;
   const isProcessedPost = routeName.value === RouteName.SourceProcessedPost;
   const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : SourceTabLabels[routeName.value];
   const sourceHref = router.resolve({ name: RouteName.Source, params: { id } }).href;
   const tabRoute = isProcessedPost ? RouteName.SourceProcessed : RouteName.SourcePosts;
   const tabHref = router.resolve({ name: tabRoute, params: { id } }).href;
-  const groupCrumbs = group
-    ? [groupCrumbOf(group, router.resolve({ name: RouteName.Sources, hash: `#${groupElementId(group.id)}` }).href)]
+  const publisherCrumbs = publisher
+    ? [
+        publisherCrumbOf(
+          publisher,
+          router.resolve({ name: RouteName.Sources, hash: `#${publisherElementId(publisher.id)}` }).href,
+        ),
+      ]
     : [];
   return [
     { label: page.label, href: router.resolve({ name: page.route }).href },
-    ...groupCrumbs,
+    ...publisherCrumbs,
     source
-      ? sourceCrumbOf(source, group, session.overviews.value, tab ? sourceHref : undefined)
+      ? sourceCrumbOf(source, publisher, session.overviews.value, tab ? sourceHref : undefined)
       : tab
         ? { label: 'Source', href: sourceHref }
         : { label: 'Source' },

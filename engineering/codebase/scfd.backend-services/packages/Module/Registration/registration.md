@@ -1,6 +1,6 @@
 # Registration/
 
-The registry over the module's store: tenants, API keys, containers, sources, source groups and pipelines with their
+The registry over the module's store: tenants, API keys, containers, sources, post publishers and pipelines with their
 schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker` is Forms 2/3 over the same seam.
 
 | Implements (Abstractions) | Over |
@@ -8,7 +8,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) on the registry tables below |
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.containers`, `scfd.sources`, `scfd.pipelines`, `scfd.schedules`
-  (migration `001-baseline`) and `scfd.source_groups` (`006-source-groups`). Reads only: the seeded
+  (migration `001-baseline`) and `scfd.post_publishers` (`006-source-groups`). Reads only: the seeded
   `scfd.check_policies` and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline

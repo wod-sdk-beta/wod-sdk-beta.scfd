@@ -89,7 +89,7 @@ and manual modes support IANA timezones and optional active-hour windows. Disabl
 lifecycle, limits, step overrides, schedule IDs and run history; queued runs keep their frozen scope.
 
 Ocharo's sources are provisioned explicitly: `POST /api/ocharo/sources/setup` or the host verb
-`ocharo setup --group <id>` creates or reuses the tenant, pipelines and filtered `wow2.event.v1`
+`ocharo setup --publisher <id>` creates or reuses the tenant, pipelines and filtered `wow2.event.v1`
 subscriptions, schedules off unless asked. [Provisioning](engineering/deployment/deployment.md#provisioning-ocharo-on-a-target)
 
 ## Layout

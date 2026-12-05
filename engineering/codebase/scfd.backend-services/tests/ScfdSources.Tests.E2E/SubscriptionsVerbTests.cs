@@ -443,7 +443,7 @@ public sealed class SubscriptionsVerbTests
     }
 
     /// <summary>The posts every case shares: Ocharo's selector in miniature (style-fashion without beauty, the apparel industry, the
-    /// topics <c>fashion-show</c> and <c>textile</c>) over one source group, against the rules filter.</summary>
+    /// topics <c>fashion-show</c> and <c>textile</c>) over one post publisher, against the rules filter.</summary>
     private sealed record Seeded(Guid Week, Guid Build, Guid Beauty, Guid Show, Guid Texworld, Guid Marathon, Guid Waiting, Guid Outside);
 
     private sealed class World : IAsyncDisposable
@@ -453,12 +453,12 @@ public sealed class SubscriptionsVerbTests
         private readonly Guid pipelineId;
         private Guid? channelId;
 
-        private World(WebApplication host, string connectionString, TenantModel tenant, Guid groupId, Guid sourceId, Guid secondSourceId, Guid pipelineId)
+        private World(WebApplication host, string connectionString, TenantModel tenant, Guid postPublisherId, Guid sourceId, Guid secondSourceId, Guid pipelineId)
         {
             Host = host;
             ConnectionString = connectionString;
             Tenant = tenant;
-            GroupId = groupId;
+            PostPublisherId = postPublisherId;
             this.sourceId = sourceId;
             this.secondSourceId = secondSourceId;
             this.pipelineId = pipelineId;
@@ -467,7 +467,7 @@ public sealed class SubscriptionsVerbTests
         internal WebApplication Host { get; }
         internal string ConnectionString { get; }
         internal TenantModel Tenant { get; }
-        internal Guid GroupId { get; }
+        internal Guid PostPublisherId { get; }
         internal Guid ChannelId => channelId ?? throw new InvalidOperationException("No channel subscription was made.");
 
         internal static async Task<World> StartAsync()
@@ -494,7 +494,7 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var group = (await registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Afisha" })).ValueOrThrow();
+            var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Afisha" })).ValueOrThrow();
 
             async Task<SourceModel> SourceAsync(string handle) => (await registry.RegisterSourceAsync(new SourceRegistration
             {
@@ -503,14 +503,14 @@ public sealed class SubscriptionsVerbTests
             })).ValueOrThrow();
 
             var source = await SourceAsync("afisha.example");
-            (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = group.Id })).ValueOrThrow();
+            (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
             var second = await SourceAsync("second.example");
             var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
 
-            return new World(host, database, tenant, group.Id, source.Id, second.Id, pipeline.Id);
+            return new World(host, database, tenant, publisher.Id, source.Id, second.Id, pipeline.Id);
         }
 
-        /// <summary>Ocharo's selector in miniature, over the Afisha group with the context its events carry.</summary>
+        /// <summary>Ocharo's selector in miniature, over the Afisha publisher with the context its events carry.</summary>
         internal SubscriptionSelector OcharoLike() => new()
         {
             SubjectTypes = ["event"],
@@ -522,7 +522,7 @@ public sealed class SubscriptionsVerbTests
             Topics = ["fashion-show", "textile"],
             Sources = new SelectorSources
             {
-                Include = [new SelectorSourceRef { GroupId = GroupId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorSourceRef { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
 
@@ -565,7 +565,7 @@ public sealed class SubscriptionsVerbTests
 
         /// <summary>Saves eight posts: a fashion week and a textile fair the selector passes, CAEx Build and Co and a beauty expo the
         /// rules pass and it holds back, a beauty expo with a fashion-show topic it passes and the rules miss, a marathon both refuse,
-        /// an untagged post it cannot judge yet, and a fashion week of a source outside its group.</summary>
+        /// an untagged post it cannot judge yet, and a fashion week of a source outside its publisher.</summary>
         internal async Task<Seeded> SeedAsync() => new(
             Week: await SaveAsync("week", "Tashkent Fashion Week", "A fashion week in the capital.", WeekTags),
             Build: await SaveAsync("build", "Build & Co", "Выставка строительных материалов: аксессуары для дома.", BuildTags),

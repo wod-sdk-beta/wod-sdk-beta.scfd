@@ -8,10 +8,10 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 /// <param name="SubscriptionId">The filtered, resumable pull subscription.</param>
 public sealed record OcharoSourceRegistration(string SourceKey, string Seed, Guid SourceId, Guid PipelineId, Guid SubscriptionId)
 {
-    /// <summary>The publisher group, distinct from the reader or physical host.</summary>
-    public required string GroupId { get; init; }
+    /// <summary>The publisher, distinct from the reader or physical host.</summary>
+    public required string PostPublisherId { get; init; }
 
-    /// <summary>The channel within the publisher group.</summary>
+    /// <summary>The channel within the publisher.</summary>
     public required string ChannelId { get; init; }
 
     /// <summary>The recurring event family if the channel represents a single family.</summary>

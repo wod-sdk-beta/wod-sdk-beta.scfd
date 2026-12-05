@@ -1,12 +1,12 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>One publisher or operator. Shared hosting does not establish shared ownership.</summary>
-public sealed record OcharoSourceGroup
+public sealed record OcharoPostPublisher
 {
     /// <summary>The stable publisher ID from the source inventory.</summary>
     public required string Id { get; init; }
 
-    /// <summary>The reviewed publisher name. It identifies the group: setup and selectors match groups by it.</summary>
+    /// <summary>The reviewed publisher name. It identifies the publisher: setup and selectors match publishers by it.</summary>
     public required string Name { get; init; }
 
     /// <summary>The shortlist order for Ocharo, independent of automation readiness.</summary>
@@ -30,6 +30,6 @@ public sealed record OcharoSourceGroup
     /// <summary>Known upstream publisher IDs for an aggregator. They keep independent identities.</summary>
     public required IReadOnlyList<string> Aggregates { get; init; }
 
-    /// <summary>The group's owned, related, cross-check and reference channels.</summary>
+    /// <summary>The publisher's owned, related, cross-check and reference channels.</summary>
     public required IReadOnlyList<OcharoSourceChannel> Channels { get; init; }
 }

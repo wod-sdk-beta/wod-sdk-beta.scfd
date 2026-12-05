@@ -123,8 +123,8 @@ export interface SourceOverviewModel {
   readonly handle: string;
   /** Same-origin address of the source icon when a copy has been stored. */
   readonly faviconUrl?: string;
-  /** Omitted when the source belongs to no group. */
-  readonly groupId?: string;
+  /** Omitted when the source belongs to no publisher. */
+  readonly postPublisherId?: string;
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
   readonly state: SourceOverviewState;
@@ -146,15 +146,15 @@ export interface SourceOverviewModel {
   readonly health: SourceHealthModel;
 }
 
-/** Mirrors `SourceGroupModel`: a publisher whose channels or branches are its sources. */
-export interface SourceGroupModel {
+/** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
+export interface PostPublisherModel {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
 }
 
-/** Declares a group, idempotent by name. */
-export interface SourceGroupDraft {
+/** Declares a post publisher, idempotent by name. */
+export interface PostPublisherDraft {
   readonly name: string;
   readonly description?: string;
 }
@@ -162,8 +162,8 @@ export interface SourceGroupDraft {
 /** Updates an operator-managed source. Omitted fields keep their saved values. */
 export interface SourceUpdate {
   readonly name?: string;
-  readonly groupId?: string | null;
-  readonly clearGroup?: boolean;
+  readonly postPublisherId?: string | null;
+  readonly clearPostPublisher?: boolean;
   /** Pauses the source without changing individual pipeline choices. */
   readonly paused?: boolean;
   /** The older switch: `true` sets `auto`, `false` sets `off`. */

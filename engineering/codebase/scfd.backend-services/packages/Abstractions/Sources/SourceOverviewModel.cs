@@ -22,8 +22,8 @@ public sealed record SourceOverviewModel
     /// <summary>Gets the source's stored favicon address, when available.</summary>
     public string? FaviconUrl { get; init; }
 
-    /// <summary>Gets the source's group; null when ungrouped.</summary>
-    public Guid? GroupId { get; init; }
+    /// <summary>Gets the source's publisher; null when it has none.</summary>
+    public Guid? PostPublisherId { get; init; }
 
     /// <summary>Gets where the source's collecting stands.</summary>
     public required SourceCollectionState State { get; init; }

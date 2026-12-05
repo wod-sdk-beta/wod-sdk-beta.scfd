@@ -16,11 +16,11 @@ namespace ScfdAdapters.Tests.Unit.Ocharo;
 public sealed class OcharoRegistryTests
 {
     [Fact]
-    public void Group_roles_and_event_families_are_independent_of_host_and_rank()
+    public void Publisher_roles_and_event_families_are_independent_of_host_and_rank()
     {
         var registry = OcharoSourceRegistry.Current;
-        registry.Groups.Should().HaveCount(125);
-        var teplo =registry.Groups.Single(group => group.Id == "teplo");
+        registry.PostPublishers.Should().HaveCount(125);
+        var teplo =registry.PostPublishers.Single(publisher => publisher.Id == "teplo");
         teplo.Channels.Single(channel => channel.Primary).Mode.Should().Be("reference");
         teplo.Channels.Where(channel => channel.Mode == "provider").Select(channel => channel.EventFamily)
             .Should().BeEquivalentTo(new string?[] { "teplo-market", "teplo-fest", null });
@@ -29,12 +29,12 @@ public sealed class OcharoRegistryTests
         store.DisplayName.Should().Be("Teplo Store");
         store.EventFamily.Should().BeNull();
 
-        var idem = registry.Groups.Single(group => group.Id == "idem");
+        var idem = registry.PostPublishers.Single(publisher => publisher.Id == "idem");
         idem.Aggregates.Should().Contain(["caex", "iticket"]);
-        var venue = registry.Groups.Single(group => group.Id == "caex");
+        var venue = registry.PostPublishers.Single(publisher => publisher.Id == "caex");
         venue.Channels.Single(channel => channel.Primary).AdapterKey.Should().Be("caex-uz");
-        var visa = registry.Groups.Single(group => group.Id == "vfw-tashkent");
-        visa.Channels.Single(channel => channel.RelatedGroupId == "uzexpocentre")
+        var visa = registry.PostPublishers.Single(publisher => publisher.Id == "vfw-tashkent");
+        visa.Channels.Single(channel => channel.RelatedPostPublisherId == "uzexpocentre")
             .Mode.Should().Be("reference");
     }
 
@@ -45,8 +45,8 @@ public sealed class OcharoRegistryTests
 
         registry.Validate();
 
-        registry.Groups.Should().HaveCount(125);
-        registry.Groups.SelectMany(group => group.Channels).Count(channel => channel.Mode == "reader")
+        registry.PostPublishers.Should().HaveCount(125);
+        registry.PostPublishers.SelectMany(publisher => publisher.Channels).Count(channel => channel.Mode == "reader")
             .Should().Be(62, "the 6 named readers' channels, the 25 Wave 1 generic channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels");
     }
 
@@ -80,7 +80,7 @@ public sealed class OcharoRegistryTests
     public void Every_profile_takes_the_default_capture_cadence_named_ones_included()
     {
         var registry = OcharoSourceRegistry.Current;
-        var routes = registry.Routes(includeInstagram: true, registry.Groups.Select(group => group.Id).ToHashSet()).ToArray();
+        var routes = registry.Routes(includeInstagram: true, registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet()).ToArray();
 
         routes.Select(route => route.Profile.Key).Distinct().Should().BeEquivalentTo(
             "afisha-uz", "anons-uz", "craftfair-uz", "uzexpocentre-uz", "caex-uz", "generic-feed", "generic-structured",
@@ -133,11 +133,11 @@ public sealed class OcharoRegistryTests
     [InlineData("ticketon")]
     [InlineData("teplo")]
     [InlineData("unknown")]
-    public async Task Invalid_or_unsupported_selection_fails_before_writing(string groupId)
+    public async Task Invalid_or_unsupported_selection_fails_before_writing(string postPublisherId)
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = new OcharoSourceProvisioner(registry, Delivery(registry));
-        (await provisioner.EnsureAsync(groupIds: ["afisha", groupId])).Should().BeOfType<Result<OcharoSetup>.Failure>();
+        (await provisioner.EnsureAsync(postPublisherIds: ["afisha", postPublisherId])).Should().BeOfType<Result<OcharoSetup>.Failure>();
         Value(await registry.ListTenantsAsync()).Should().BeEmpty();
     }
 
@@ -148,11 +148,11 @@ public sealed class OcharoRegistryTests
         var delivery = Delivery(registry);
         var provisioner = new OcharoSourceProvisioner(registry, delivery);
 
-        var setup = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, groupIds: ["teplo"]));
-        var repeat = Value(await provisioner.EnsureAsync(includeInstagram: true, groupIds: ["teplo"]));
+        var setup = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, postPublisherIds: ["teplo"]));
+        var repeat = Value(await provisioner.EnsureAsync(includeInstagram: true, postPublisherIds: ["teplo"]));
 
         repeat.Should().BeEquivalentTo(setup);
-        setup.Sources.Should().HaveCount(3).And.OnlyContain(route => route.GroupId == "teplo");
+        setup.Sources.Should().HaveCount(3).And.OnlyContain(route => route.PostPublisherId == "teplo");
         setup.Sources.Select(route => route.SourceId).Distinct().Should().HaveCount(3);
         setup.Sources.Select(route => route.PipelineId).Distinct().Should().HaveCount(3);
         setup.Sources.Select(route => route.SubscriptionId).Distinct().Should().HaveCount(3);
@@ -164,10 +164,10 @@ public sealed class OcharoRegistryTests
             ("teplomarket_", "Teplo Market"), ("teplofest", "Teplo Fest"), ("teplostore_2022", "Teplo Store"),
         });
 
-        var group = Value(await registry.ListSourceGroupsAsync()).Should().ContainSingle().Subject;
+        var publisher = Value(await registry.ListPostPublishersAsync()).Should().ContainSingle().Subject;
 
-        group.Name.Should().Be("Teplo Store");
-        sources.Should().OnlyContain(source => source.GroupId == group.Id);
+        publisher.Name.Should().Be("Teplo Store");
+        sources.Should().OnlyContain(source => source.PostPublisherId == publisher.Id);
         Value(await registry.ListPipelinesAsync()).Should()
             .OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.Enabled));
 
@@ -175,7 +175,7 @@ public sealed class OcharoRegistryTests
         foreach (var route in setup.Sources)
         {
             var context = subscriptions.Single(subscription => subscription.Id == route.SubscriptionId).Context;
-            context["sourceGroup"].Should().Be(route.GroupId);
+            context["postPublisher"].Should().Be(route.PostPublisherId);
             context["sourceChannel"].Should().Be(route.ChannelId);
             if (route.EventFamily is { } family) context["eventFamily"].Should().Be(family);
             else context.Should().NotContainKey("eventFamily");
@@ -187,7 +187,7 @@ public sealed class OcharoRegistryTests
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = new OcharoSourceProvisioner(registry, Delivery(registry));
-        var initial = Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
+        var initial = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         var legacy = Value(await registry.RegisterSourceAsync(new()
         {
             Family = SourceFamily.Instagram, Handle = "www.instagram.com",
@@ -199,11 +199,11 @@ public sealed class OcharoRegistryTests
             Scope = new() { Url = "https://www.instagram.com/teplofest/" },
         }));
 
-        Value(await provisioner.ReadAsync(groupIds: ["teplo"])).Channels.Single(channel => channel.ChannelId == "fest")
+        Value(await provisioner.ReadAsync(postPublisherIds: ["teplo"])).Channels.Single(channel => channel.ChannelId == "fest")
             .Pipeline.Should().BeNull();
 
-        var setup = Value(await provisioner.EnsureAsync(includeInstagram: true, groupIds: ["teplo"]));
-        var status = Value(await provisioner.ReadAsync(groupIds: ["teplo"]));
+        var setup = Value(await provisioner.EnsureAsync(includeInstagram: true, postPublisherIds: ["teplo"]));
+        var status = Value(await provisioner.ReadAsync(postPublisherIds: ["teplo"]));
         var fest = status.Channels.Single(channel => channel.ChannelId == "fest").Pipeline!;
 
         fest.Id.Should().Be(setup.Sources.Single(channel => channel.ChannelId == "fest").PipelineId);
@@ -216,15 +216,15 @@ public sealed class OcharoRegistryTests
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = new OcharoSourceProvisioner(registry, Delivery(registry));
-        Value(await provisioner.EnsureAsync(groupIds: ["afisha"]));
+        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
-        Value(await provisioner.ReadAsync()).Channels.Should().NotContain(channel => channel.GroupId == "caex" && channel.ChannelId == "calendar");
+        Value(await provisioner.ReadAsync()).Channels.Should().NotContain(channel => channel.PostPublisherId == "caex" && channel.ChannelId == "calendar");
 
-        var caex = Value(await provisioner.EnsureAsync(groupIds: ["caex"])).Sources.Single(route => route.ChannelId == "calendar");
+        var caex = Value(await provisioner.EnsureAsync(postPublisherIds: ["caex"])).Sources.Single(route => route.ChannelId == "calendar");
         var status = Value(await provisioner.ReadAsync());
 
-        status.Channels.Single(channel => channel.GroupId == "caex" && channel.ChannelId == "calendar").Pipeline!.Id.Should().Be(caex.PipelineId);
-        status.Channels.Should().Contain(channel => channel.GroupId == "afisha");
+        status.Channels.Single(channel => channel.PostPublisherId == "caex" && channel.ChannelId == "calendar").Pipeline!.Id.Should().Be(caex.PipelineId);
+        status.Channels.Should().Contain(channel => channel.PostPublisherId == "afisha");
     }
 
     [Fact]
@@ -232,11 +232,11 @@ public sealed class OcharoRegistryTests
     {
         var registry = new FakeRegistrationBroker();
         var provisioner = new OcharoSourceProvisioner(registry, Delivery(registry));
-        var setup = Value(await provisioner.EnsureAsync(groupIds: ["caex"]));
+        var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["caex"]));
 
         setup.Sources.Select(item => item.ChannelId).Should().BeEquivalentTo("calendar", "baraka-retail-fair");
         var route = setup.Sources.Single(item => item.ChannelId == "calendar");
-        route.GroupId.Should().Be("caex");
+        route.PostPublisherId.Should().Be("caex");
         route.Seed.Should().Be("https://caexuzbekistan.com/events-calendar/");
 
         var source = Value(await registry.ListSourcesAsync()).Single(item => item.Id == route.SourceId);
@@ -283,12 +283,12 @@ public sealed class OcharoRegistryTests
         ("emkp/primary", "generic-site", "https://www.emkp.org/sitemap.xml"),
     ];
 
-    /// <summary>The rank of the last group Waves 1 and 2 know; Wave 5's groups rank above it.</summary>
+    /// <summary>The rank of the last publisher Waves 1 and 2 know; Wave 5's publishers rank above it.</summary>
     private const int LastEarlierRank = 100;
 
-    /// <summary>The generic routes of Wave 1's groups, ranked 1 to 100; Wave 5's are read apart below.</summary>
+    /// <summary>The generic routes of Wave 1's publishers, ranked 1 to 100; Wave 5's are read apart below.</summary>
     private static IEnumerable<OcharoSourceRegistry.CollectionRoute> GenericRoutes() => OcharoSourceRegistry.Current
-        .Routes(includeInstagram: false).Where(route => route.Group.Rank <= LastEarlierRank
+        .Routes(includeInstagram: false).Where(route => route.PostPublisher.Rank <= LastEarlierRank
             && route.Profile.Key.StartsWith("generic-", StringComparison.Ordinal));
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class OcharoRegistryTests
     {
         var routes = GenericRoutes().ToArray();
 
-        routes.Select(route => $"{route.Group.Id}/{route.Channel.Id} {route.Profile.Key} {route.Channel.PipelineUrl}")
+        routes.Select(route => $"{route.PostPublisher.Id}/{route.Channel.Id} {route.Profile.Key} {route.Channel.PipelineUrl}")
             .Should().BeEquivalentTo(Wave1.Select(row => $"{row.Channel} {row.Route} {row.Seed}"));
         routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Setup == "default"
             && route.Channel.Relationship == "owned" && (route.Channel.Note ?? string.Empty).Contains("2026-11-21")
@@ -326,7 +326,7 @@ public sealed class OcharoRegistryTests
         foreach (var route in routes)
         {
             var channel = route.Channel;
-            string where = $"{route.Group.Id}/{channel.Id}";
+            string where = $"{route.PostPublisher.Id}/{channel.Id}";
             switch (route.Profile.Family)
             {
                 case SourceFamily.Feed:
@@ -353,18 +353,18 @@ public sealed class OcharoRegistryTests
         // Glamour Avenue's robots.txt names a sitemap on another host, a shop's. The related channels are not owned, so none
         // passes the registry check for a reader channel.
         string[] related = ["acdf/bukhara-biennial-programme", "namangan-region/flower-festival-programme", "kfw/astana-edition-publisher"];
-        var channels = OcharoSourceRegistry.Current.Groups
-            .SelectMany(group => group.Channels.Select(channel => (Group: group.Id, Channel: channel))).ToArray();
+        var channels = OcharoSourceRegistry.Current.PostPublishers
+            .SelectMany(publisher => publisher.Channels.Select(channel => (PostPublisher: publisher.Id, Channel: channel))).ToArray();
 
-        var leftOut = channels.Where(row => new Uri(row.Channel.Url).Host is "gov.uz" or "www.gov.uz" || row.Group == "ticketon"
-            || newsrooms.Contains(row.Group) || row.Group == "afisha" && row.Channel.Id == "calendar"
-            || related.Contains($"{row.Group}/{row.Channel.Id}") || row.Group == "glamour-avenue" && row.Channel.Id == "primary").ToArray();
+        var leftOut = channels.Where(row => new Uri(row.Channel.Url).Host is "gov.uz" or "www.gov.uz" || row.PostPublisher == "ticketon"
+            || newsrooms.Contains(row.PostPublisher) || row.PostPublisher == "afisha" && row.Channel.Id == "calendar"
+            || related.Contains($"{row.PostPublisher}/{row.Channel.Id}") || row.PostPublisher == "glamour-avenue" && row.Channel.Id == "primary").ToArray();
 
         leftOut.Should().HaveCountGreaterThan(related.Length + newsrooms.Length);
-        // Wave 2 takes the one Telegram channel of the tashkent-city newsroom group; the rest of the group stays out.
+        // Wave 2 takes the one Telegram channel of the tashkent-city newsroom publisher; the rest of the publisher stays out.
         leftOut.Where(row => row.Channel.AdapterKey != TelegramSourceAdapter.AdapterKey).Should()
             .OnlyContain(row => row.Channel.Mode != "reader" && row.Channel.AdapterKey == null && row.Channel.Setup == null);
-        channels.Where(row => related.Contains($"{row.Group}/{row.Channel.Id}")).Should()
+        channels.Where(row => related.Contains($"{row.PostPublisher}/{row.Channel.Id}")).Should()
             .HaveCount(related.Length).And.OnlyContain(row => row.Channel.Relationship == "related");
     }
 
@@ -377,8 +377,8 @@ public sealed class OcharoRegistryTests
         var setup = Value(await provisioner.EnsureAsync(enableSchedules: true));
 
         var wave = setup.Sources.Where(route => route.SourceKey.StartsWith("generic-", StringComparison.Ordinal)
-            && !Wave5GroupIds.Contains(route.GroupId)).ToArray();
-        wave.Select(route => $"{route.GroupId}/{route.ChannelId} {route.SourceKey} {route.Seed}")
+            && !Wave5PublisherIds.Contains(route.PostPublisherId)).ToArray();
+        wave.Select(route => $"{route.PostPublisherId}/{route.ChannelId} {route.SourceKey} {route.Seed}")
             .Should().BeEquivalentTo(Wave1.Select(row => $"{row.Channel} {row.Route} {row.Seed}"));
         wave.Select(route => route.SourceId).Should().OnlyHaveUniqueItems();
         foreach (var route in wave)
@@ -414,9 +414,9 @@ public sealed class OcharoRegistryTests
         "bukhara-region/regional-tourism-updates", "namangan-region/regional-tourism-updates",
     ];
 
-    /// <summary>The Telegram routes of Wave 2's groups, ranked 1 to 100; Wave 5's two channels are read apart below.</summary>
+    /// <summary>The Telegram routes of Wave 2's publishers, ranked 1 to 100; Wave 5's two channels are read apart below.</summary>
     private static IEnumerable<OcharoSourceRegistry.CollectionRoute> TelegramRoutes() => OcharoSourceRegistry.Current
-        .Routes(includeInstagram: false).Where(route => route.Group.Rank <= LastEarlierRank
+        .Routes(includeInstagram: false).Where(route => route.PostPublisher.Rank <= LastEarlierRank
             && route.Profile.Key == TelegramSourceAdapter.AdapterKey);
 
     [Fact]
@@ -424,7 +424,7 @@ public sealed class OcharoRegistryTests
     {
         var routes = TelegramRoutes().ToArray();
 
-        routes.Select(route => $"{route.Group.Id}/{route.Channel.Id} {route.Channel.PipelineUrl}").Should()
+        routes.Select(route => $"{route.PostPublisher.Id}/{route.Channel.Id} {route.Channel.PipelineUrl}").Should()
             .BeEquivalentTo(Wave2.Select(row => $"{row.Channel} https://t.me/s/{row.Username}"));
         routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Method == "reader"
             && route.Channel.Setup == "default" && route.Channel.Relationship == "owned"
@@ -443,8 +443,8 @@ public sealed class OcharoRegistryTests
     [Fact]
     public void Wave_2_leaves_the_related_channels_and_the_ones_the_probes_could_not_read_as_they_were()
     {
-        var channels = OcharoSourceRegistry.Current.Groups
-            .SelectMany(group => group.Channels.Select(channel => (Key: $"{group.Id}/{channel.Id}", Channel: channel)))
+        var channels = OcharoSourceRegistry.Current.PostPublishers
+            .SelectMany(publisher => publisher.Channels.Select(channel => (Key: $"{publisher.Id}/{channel.Id}", Channel: channel)))
             .ToDictionary(row => row.Key, row => row.Channel);
         // The preview of the first redirects to its channel page; the body of the other two timed out.
         string[] unreadable = ["hunarmand/telegram-announcements", "caex/venue-telegram", "human-house/gallery-telegram"];
@@ -488,8 +488,8 @@ public sealed class OcharoRegistryTests
 
         repeat.Should().BeEquivalentTo(setup);
         var wave = setup.Sources.Where(route => route.SourceKey == TelegramSourceAdapter.AdapterKey
-            && !Wave5GroupIds.Contains(route.GroupId)).ToArray();
-        wave.Select(route => $"{route.GroupId}/{route.ChannelId} {route.Seed}")
+            && !Wave5PublisherIds.Contains(route.PostPublisherId)).ToArray();
+        wave.Select(route => $"{route.PostPublisherId}/{route.ChannelId} {route.Seed}")
             .Should().BeEquivalentTo(Wave2.Select(row => $"{row.Channel} https://t.me/s/{row.Username}"));
         wave.Select(route => route.SourceId).Should().OnlyHaveUniqueItems();
 
@@ -517,16 +517,16 @@ public sealed class OcharoRegistryTests
         }
         var status = Value(await provisioner.ReadAsync());
 
-        status.Channels.Where(channel => wave.Any(route => route.ChannelId == channel.ChannelId && route.GroupId == channel.GroupId))
+        status.Channels.Where(channel => wave.Any(route => route.ChannelId == channel.ChannelId && route.PostPublisherId == channel.PostPublisherId))
             .Should().HaveCount(10).And.OnlyContain(channel => channel.Pipeline != null);
     }
 
     /// <summary>Wave 5: the publishers the 2026-11-21 SR02 screen kept and the probes routed to the generic readers or the Telegram
-    /// preview reader, in the screen's order. Each is its own group ranked 101 and up, with one owned primary channel. A feed
+    /// preview reader, in the screen's order. Each is its own publisher ranked 101 and up, with one owned primary channel. A feed
     /// seeds at the feed that answered 200 with dated items, a site at the sitemap its host's robots.txt names on that host or,
     /// with none, at its listing page, and a Telegram channel at its preview. The rows are in
     /// <c>engineering/research/ocharo-source-registry.md</c>.</summary>
-    private static readonly (string Group, string Route, string Seed)[] Wave5 =
+    private static readonly (string PostPublisher, string Route, string Seed)[] Wave5 =
     [
         ("podium-uz", "generic-site", "https://podium.uz/sitemap.xml"),
         ("tashkentdesignweek-uz", "generic-site", "https://www.tashkentdesignweek.uz/sitemap.xml"),
@@ -551,44 +551,44 @@ public sealed class OcharoRegistryTests
         ("proartworld-tg", "telegram-preview", "https://t.me/s/proartworld"),
     ];
 
-    private static readonly HashSet<string> Wave5GroupIds = Wave5.Select(row => row.Group).ToHashSet(StringComparer.Ordinal);
+    private static readonly HashSet<string> Wave5PublisherIds = Wave5.Select(row => row.PostPublisher).ToHashSet(StringComparer.Ordinal);
 
     [Fact]
-    public async Task Wave_5_groups_rank_101_and_up_and_default_setup_provisions_each_as_its_own_source_on_its_route()
+    public async Task Wave_5_publishers_rank_101_and_up_and_default_setup_provisions_each_as_its_own_source_on_its_route()
     {
         // Wave 5 holds ranks 101 to 121; the Instagram profiles added after it (ranks 122 and up) are no part of it.
-        var groups = OcharoSourceRegistry.Current.Groups
-            .Where(group => group.Rank > LastEarlierRank && group.Rank <= LastEarlierRank + Wave5.Length).ToArray();
+        var publishers = OcharoSourceRegistry.Current.PostPublishers
+            .Where(publisher => publisher.Rank > LastEarlierRank && publisher.Rank <= LastEarlierRank + Wave5.Length).ToArray();
 
-        groups.Select(group => group.Id).Should().Equal(Wave5.Select(row => row.Group), "the groups follow the screen's order");
-        groups.Select(group => group.Rank).Should().Equal(Enumerable.Range(LastEarlierRank + 1, Wave5.Length));
-        groups.Should().OnlyContain(group => group.Tier == "P3" && group.Aggregates.Count == 0 && group.EventFamilies.Count == 0
-            && group.Channels.Count(channel => channel.Setup == "default") == 1);
-        foreach (var (group, row) in groups.Zip(Wave5))
+        publishers.Select(publisher => publisher.Id).Should().Equal(Wave5.Select(row => row.PostPublisher), "the publishers follow the screen's order");
+        publishers.Select(publisher => publisher.Rank).Should().Equal(Enumerable.Range(LastEarlierRank + 1, Wave5.Length));
+        publishers.Should().OnlyContain(publisher => publisher.Tier == "P3" && publisher.Aggregates.Count == 0 && publisher.EventFamilies.Count == 0
+            && publisher.Channels.Count(channel => channel.Setup == "default") == 1);
+        foreach (var (publisher, row) in publishers.Zip(Wave5))
         {
-            var channel = group.Channels.Single(channel => channel.Setup == "default");
+            var channel = publisher.Channels.Single(channel => channel.Setup == "default");
             (channel.Id, channel.Primary, channel.Relationship, channel.Mode, channel.Setup, channel.AdapterKey)
-                .Should().Be(("primary", true, "owned", "reader", "default", row.Route), group.Id);
-            channel.Note.Should().StartWith($"Wave 5, reviewed 2026-11-21: {row.Route}; ", group.Id);
-            channel.PipelineUrl.Should().Be(row.Seed, group.Id);
+                .Should().Be(("primary", true, "owned", "reader", "default", row.Route), publisher.Id);
+            channel.Note.Should().StartWith($"Wave 5, reviewed 2026-11-21: {row.Route}; ", publisher.Id);
+            channel.PipelineUrl.Should().Be(row.Seed, publisher.Id);
             switch (row.Route)
             {
                 case "generic-feed":
-                    channel.Seed.Should().NotBeNull(group.Id + " seeds at its feed, not at the page that links it");
+                    channel.Seed.Should().NotBeNull(publisher.Id + " seeds at its feed, not at the page that links it");
                     break;
                 case "generic-site":
                     // A sitemap seed sits on the channel's own host; with none, the seed is the listing page itself.
                     if (channel.Seed is null)
-                        channel.PipelineUrl.Should().Be(channel.Url, group.Id);
+                        channel.PipelineUrl.Should().Be(channel.Url, publisher.Id);
                     else
-                        new Uri(channel.PipelineUrl).Host.Should().Be(new Uri(channel.Url).Host, group.Id + " reads its own host's sitemap");
+                        new Uri(channel.PipelineUrl).Host.Should().Be(new Uri(channel.Url).Host, publisher.Id + " reads its own host's sitemap");
                     break;
                 default:
-                    TelegramChannels.TryReadSeed(channel.PipelineUrl, out _).Should().BeTrue(group.Id);
+                    TelegramChannels.TryReadSeed(channel.PipelineUrl, out _).Should().BeTrue(publisher.Id);
                     break;
             }
         }
-        OcharoSourceRegistry.Current.Groups.SelectMany(group => group.Channels).Where(channel => channel.Mode == "reader")
+        OcharoSourceRegistry.Current.PostPublishers.SelectMany(publisher => publisher.Channels).Where(channel => channel.Mode == "reader")
             .Select(channel => channel.PipelineUrl).Should().OnlyHaveUniqueItems().And.OnlyContain(seed => seed.StartsWith("https://", StringComparison.Ordinal));
 
         var registry = new FakeRegistrationBroker();
@@ -597,9 +597,9 @@ public sealed class OcharoRegistryTests
         var repeat = Value(await provisioner.EnsureAsync(enableSchedules: true));
 
         repeat.Should().BeEquivalentTo(setup);
-        var wave = setup.Sources.Where(route => Wave5GroupIds.Contains(route.GroupId)).ToArray();
-        wave.Select(route => $"{route.GroupId}/{route.ChannelId} {route.SourceKey} {route.Seed}")
-            .Should().BeEquivalentTo(Wave5.Select(row => $"{row.Group}/primary {row.Route} {row.Seed}"));
+        var wave = setup.Sources.Where(route => Wave5PublisherIds.Contains(route.PostPublisherId)).ToArray();
+        wave.Select(route => $"{route.PostPublisherId}/{route.ChannelId} {route.SourceKey} {route.Seed}")
+            .Should().BeEquivalentTo(Wave5.Select(row => $"{row.PostPublisher}/primary {row.Route} {row.Seed}"));
         wave.Select(route => route.SourceId).Should().OnlyHaveUniqueItems("each channel is its own source");
 
         var sources = Value(await registry.ListSourcesAsync());
@@ -611,19 +611,19 @@ public sealed class OcharoRegistryTests
                 "generic-feed" => (SourceFamily.Feed, new Uri(route.Seed).IdnHost),
                 "generic-site" => (SourceFamily.Site, new Uri(route.Seed).IdnHost),
                 _ => (SourceFamily.Telegram, "tg:" + new Uri(route.Seed).AbsolutePath[3..]),
-            }, route.GroupId);
+            }, route.PostPublisherId);
 
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
 
             pipeline.Scope.Url.Should().Be(route.Seed);
             var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
             (capture.Mode, capture.Cron, capture.TimeZone, capture.Enabled)
-                .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true), route.GroupId);
-            pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.SourceKey == "generic-site" ? 1 : 0, route.GroupId);
+                .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true), route.PostPublisherId);
+            pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.SourceKey == "generic-site" ? 1 : 0, route.PostPublisherId);
         }
         var status = Value(await provisioner.ReadAsync());
 
-        status.Channels.Where(channel => Wave5GroupIds.Contains(channel.GroupId)).Should().HaveCount(21).And.OnlyContain(channel => channel.Pipeline != null);
+        status.Channels.Where(channel => Wave5PublisherIds.Contains(channel.PostPublisherId)).Should().HaveCount(21).And.OnlyContain(channel => channel.Pipeline != null);
     }
 
     private static OcharoSourceChannel Channel(string id, string adapterKey, string url, string relationship = "owned",
@@ -637,7 +637,7 @@ public sealed class OcharoRegistryTests
     private static OcharoSourceRegistry Registry(params OcharoSourceChannel[] channels) => new()
     {
         Format = "ocharo.event-sources.v1", ReviewedOn = new DateOnly(2026, 11, 21),
-        Groups =
+        PostPublishers =
         [
             new()
             {

@@ -35,7 +35,7 @@ public sealed class SourceCatalogSetupTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.sources WHERE catalog_key IS NULL")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.sources WHERE handle='www.afisha.uz'")).Should().Be("ocharo.afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources WHERE turned_on AND changed_by='setup'"))
-            .Should().Be(setup.Sources.Select(row => row.GroupId).Distinct().Count(), "one on record per entry setup set up");
+            .Should().Be(setup.Sources.Select(row => row.PostPublisherId).Distinct().Count(), "one on record per entry setup set up");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().BeLessThan(57, "an entry nothing of which setup ran has no record");
 
         var records = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
@@ -46,7 +46,7 @@ public sealed class SourceCatalogSetupTests
     }
 
     [Fact]
-    public async Task OcharoSetup_ShouldSkipAnOffGroupWhenItNamesNone_AndTurnItOnWhenItNamesIt()
+    public async Task OcharoSetup_ShouldSkipAnOffPublisherWhenItNamesNone_AndTurnItOnWhenItNamesIt()
     {
         await using var host = await StartAsync();
         await host.Scoped<SourceCatalogStore>().SetAsync("ocharo.afisha", false, "subject-1");
@@ -54,11 +54,11 @@ public sealed class SourceCatalogSetupTests
         var bulk = Value(await host.Scoped<OcharoSourceProvisioner>().EnsureAsync());
 
         bulk.Skipped.Should().Equal("ocharo.afisha");
-        bulk.Sources.Should().NotContain(row => row.GroupId == "afisha");
+        bulk.Sources.Should().NotContain(row => row.PostPublisherId == "afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.sources WHERE handle='www.afisha.uz'")).Should().Be(0);
         (await host.ScalarAsync<bool>("SELECT turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
-        var named = Value(await host.Scoped<OcharoSourceProvisioner>().EnsureAsync(groupIds: ["afisha"]));
+        var named = Value(await host.Scoped<OcharoSourceProvisioner>().EnsureAsync(postPublisherIds: ["afisha"]));
 
         named.Skipped.Should().BeEmpty();
         named.Sources.Should().NotBeEmpty();

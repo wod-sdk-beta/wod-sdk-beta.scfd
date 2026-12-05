@@ -1,15 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { SourceGroupModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ConsoleNav from '../src/presentation/shell/ConsoleNav.vue';
 
-type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'groupId' | 'sections'>;
-type Group = Pick<SourceGroupModel, 'id' | 'name'>;
+type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId' | 'sections'>;
+type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
-/** The console's sources and groups the mocked session serves. */
-const world = vi.hoisted(() => ({ overviews: [] as Overview[], groups: [] as Group[] }));
+/** The console's sources and publishers the mocked session serves. */
+const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));
 
 vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -18,7 +18,7 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
     focusedPipelineId: ref(''),
     overviews: ref(world.overviews),
     overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),
-    groupOf: (id?: string) => world.groups.find((item) => item.id === id),
+    publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     sectionLabel: () => 'Section',
     can: () => false,
@@ -34,7 +34,7 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
   world.overviews = [];
-  world.groups = [];
+  world.publishers = [];
 });
 
 /** Mounts the sidebar on a source's page. */
@@ -58,11 +58,11 @@ async function sidebarAt(id: string) {
   return wrapper;
 }
 
-const overview = (groupId: string): Overview => ({
+const overview = (postPublisherId: string): Overview => ({
   sourceId: 'afisha-site',
   name: 'Afisha.uz',
   family: 'site',
-  groupId,
+  postPublisherId,
   sections: [],
 });
 
@@ -83,10 +83,10 @@ describe('console sidebar sections', () => {
 
 describe('console sidebar tree', () => {
   it('prints the group by its name, and Other for a source with no group', async () => {
-    world.groups = [{ id: 'teplo', name: 'Teplo Home Bakery' }];
+    world.publishers = [{ id: 'teplo', name: 'Teplo Home Bakery' }];
     world.overviews = [overview('teplo')];
-    expect((await sidebarAt('afisha-site')).get('a[href="/sources#group-teplo"]').text()).toBe('Teplo Home Bakery');
+    expect((await sidebarAt('afisha-site')).get('a[href="/sources#publisher-teplo"]').text()).toBe('Teplo Home Bakery');
     world.overviews = [overview('missing')];
-    expect((await sidebarAt('afisha-site')).get('a[href="/sources#group-other"]').text()).toBe('Other');
+    expect((await sidebarAt('afisha-site')).get('a[href="/sources#publisher-other"]').text()).toBe('Other');
   });
 });

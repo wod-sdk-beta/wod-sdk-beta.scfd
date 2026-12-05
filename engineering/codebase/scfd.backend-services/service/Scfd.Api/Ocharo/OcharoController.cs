@@ -28,7 +28,7 @@ public sealed class OcharoController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists publisher groups, channel roles and collection strategies without starting any runs.</summary>
+    /// <summary>Lists publishers, channel roles and collection strategies without starting any runs.</summary>
     [HttpGet("registry")]
     public async Task<IActionResult> Registry(CancellationToken ct)
     {
@@ -40,8 +40,8 @@ public sealed class OcharoController(ISender sender) : ControllerBase
     }
 
     /// <summary>Creates missing private registry rows; repeated calls preserve existing operator settings. Every publisher it
-    /// sets up joins the instance's source catalog and is turned on; a request that names no group skips the publishers the
-    /// instance turned off and lists them under <c>skipped</c>, while naming a group turns that publisher on even when it was off.</summary>
+    /// sets up joins the instance's source catalog and is turned on; a request that names no publisher skips the publishers the
+    /// instance turned off and lists them under <c>skipped</c>, while naming a publisher turns that publisher on even when it was off.</summary>
     [HttpPost("setup")]
     public async Task<IActionResult> Setup([FromBody] OcharoSetupRequest request, CancellationToken cancellationToken)
     {

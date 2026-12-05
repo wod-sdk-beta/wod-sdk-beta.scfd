@@ -58,22 +58,22 @@ const EveryHours = [1, 3, 6, 12, 24];
 const PaceSeconds = [2, 5, 10, 30];
 /** The page limits a section can stop after. @internal */
 const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
-/** The group choice that files a source under none. @internal */
-const NoGroup = 'none';
+/** The publisher choice that files a source under none. @internal */
+const NoPublisher = 'none';
 
 /**
  * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
  * it is collected and checked for changes and where it stops; how the source is read — on or off, its pace, and the
- * pause, failures in a row and last refusal that hold it back; and its group and name. Catalog sections use the
+ * pause, failures in a row and last refusal that hold it back; and its publisher and name. Catalog sections use the
  * adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog entry set up also reads
  * "Turned on for this instance" with **Turn off**, after a confirm that names every source the entry covers. Wide, the
- * sections take the main column and Reading and Group stack in a 22rem column beside it, as the post page lays out
+ * sections take the main column and Reading and Publisher stack in a 22rem column beside it, as the post page lays out
  * its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding step.
  */
 defineOptions({ name: 'SourceSettingsTab' });
 const props = defineProps<{ source: SourceOverviewModel }>();
 const session = useScfdConsole();
-const { pending, groups, capabilities } = session;
+const { pending, publishers, capabilities } = session;
 const canManageSource = computed(() => session.canOperate.value && session.can('sources:manage'));
 const canManagePipelines = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
@@ -187,36 +187,36 @@ async function turnOff() {
   if (done) session.navigation.value?.go({ kind: PlaceKind.Available });
 }
 
-/* Group and name. */
+/* Publisher and name. */
 const name = ref(props.source.name);
-const newGroup = ref('');
+const newPublisher = ref('');
 watch(
   () => props.source.name,
   (value) => {
     name.value = value;
   },
 );
-const groupChoices = computed(() => [
-  { value: NoGroup, label: 'No group' },
-  ...groups.value.map((group) => ({ value: group.id, label: group.name })),
+const publisherChoices = computed(() => [
+  { value: NoPublisher, label: 'No publisher' },
+  ...publishers.value.map((publisher) => ({ value: publisher.id, label: publisher.name })),
 ]);
-const groupValue = computed(() =>
-  props.source.groupId && groups.value.some((group) => group.id === props.source.groupId)
-    ? props.source.groupId
-    : NoGroup,
+const publisherValue = computed(() =>
+  props.source.postPublisherId && publishers.value.some((publisher) => publisher.id === props.source.postPublisherId)
+    ? props.source.postPublisherId
+    : NoPublisher,
 );
 
 function fileUnder(value: string) {
   void session.updateSource(
     props.source.sourceId,
-    value === NoGroup ? { groupId: null, clearGroup: true } : { groupId: value },
+    value === NoPublisher ? { postPublisherId: null, clearPostPublisher: true } : { postPublisherId: value },
   );
 }
 async function createAndFile() {
-  const group = await session.createGroup(newGroup.value);
-  if (!group) return;
-  newGroup.value = '';
-  await session.updateSource(props.source.sourceId, { groupId: group.id });
+  const publisher = await session.createPublisher(newPublisher.value);
+  if (!publisher) return;
+  newPublisher.value = '';
+  await session.updateSource(props.source.sourceId, { postPublisherId: publisher.id });
 }
 function saveName() {
   const value = name.value.trim();
@@ -408,7 +408,7 @@ function saveName() {
         v-if="canManageSource"
         class="grid min-w-0 items-start gap-5 @2xl/settings:grid-cols-2"
         :class="twoColumns && '@5xl/settings:grid-cols-1'"
-        aria-label="Reading and group"
+        aria-label="Reading and publisher"
       >
         <Card
           :padding="Padding.Xl"
@@ -528,36 +528,36 @@ function saveName() {
           :padding="Padding.Xl"
           :radius="Radius.Xxl"
           class="@container/fields min-w-0"
-          v-bind="{ role: 'region', 'aria-label': 'Group' }"
+          v-bind="{ role: 'region', 'aria-label': 'Publisher' }"
         >
-          <h2 class="text-lg font-semibold">Group</h2>
+          <h2 class="text-lg font-semibold">Publisher</h2>
           <dl
             class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
           >
-            <dt class="text-muted-foreground">Group</dt>
+            <dt class="text-muted-foreground">Publisher</dt>
             <dd>
               <ChoicePicker
-                :model-value="groupValue"
-                :choices="groupChoices"
-                label="Group"
+                :model-value="publisherValue"
+                :choices="publisherChoices"
+                label="Publisher"
                 :is-disabled="pending"
                 @update:model-value="fileUnder"
               />
             </dd>
-            <dt class="text-muted-foreground">New group</dt>
+            <dt class="text-muted-foreground">New publisher</dt>
             <dd>
-              <form class="flex min-w-0 flex-wrap gap-2" aria-label="New group" @submit.prevent="createAndFile">
+              <form class="flex min-w-0 flex-wrap gap-2" aria-label="New publisher" @submit.prevent="createAndFile">
                 <TextInput
-                  v-model="newGroup"
-                  placeholder="Name a new group"
+                  v-model="newPublisher"
+                  placeholder="Name a new publisher"
                   maxlength="120"
                   class="min-w-0 flex-1"
-                  v-bind="{ 'aria-label': 'New group name' }"
+                  v-bind="{ 'aria-label': 'New publisher name' }"
                 />
                 <Button
                   :type="ButtonType.Submit"
                   :variant="ButtonVariant.Outline"
-                  :is-disabled="pending || !newGroup.trim()"
+                  :is-disabled="pending || !newPublisher.trim()"
                 >
                   Create
                 </Button>

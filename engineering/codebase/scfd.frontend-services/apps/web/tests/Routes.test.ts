@@ -87,7 +87,7 @@ describe('console routes', () => {
     expect(wrapper.get('[data-app-frame-bar]').text()).not.toContain('Subject ');
   });
 
-  it('names the operator menu in its own words and shows a source under its group', async () => {
+  it('names the operator menu in its own words and shows a source under its publisher', async () => {
     const { wrapper } = await renderAt(Afisha);
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Open source"]').exists()).toBe(true));
     const menu = wrapper.get('nav[aria-label="Console"]').text();

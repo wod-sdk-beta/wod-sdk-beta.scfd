@@ -10,7 +10,7 @@ import {
   type ScheduleModel,
   type SourceAttentionModel,
   type SourceFamily,
-  type SourceGroupModel,
+  type PostPublisherModel,
   type SourceHealthModel,
   type SourceImagePolicy,
   type SourceImagePreset,
@@ -97,12 +97,12 @@ const NonWordRuns = /\W+/g;
 /** A Cyrillic letter. @internal */
 const CyrillicScript = /\p{Script=Cyrillic}/u;
 
-/** One synthetic source: its group, how it is read, the sections its reader lists and its earlier daily posts. */
+/** One synthetic source: its publisher, how it is read, the sections its reader lists and its earlier daily posts. */
 interface DemoSource {
   readonly name: string;
   readonly handle: string;
   readonly family: SourceFamily;
-  readonly group: string;
+  readonly publisher: string;
   readonly sections: readonly { readonly label: string; readonly path: string }[];
   /** New posts on each of the 13 days before today, oldest first. */
   readonly history?: readonly number[];
@@ -117,7 +117,7 @@ const DemoSources: readonly DemoSource[] = [
     name: 'Afisha.uz',
     handle: 'www.afisha.uz',
     family: 'site',
-    group: 'Afisha',
+    publisher: 'Afisha',
     sections: [
       { label: 'Fashion', path: '/ru/fashion' },
       { label: 'Exhibitions', path: '/ru/exhibitions' },
@@ -128,49 +128,49 @@ const DemoSources: readonly DemoSource[] = [
     ],
     history: [0, 2, 0, 1, 3, 0, 0, 4, 1, 0, 2, 0, 5],
   },
-  { name: 'Afisha Telegram', handle: 'afisha_uz', family: 'telegram', group: 'Afisha', sections: [] },
-  { name: 'Afisha Instagram', handle: 'afisha.uz', family: 'instagram', group: 'Afisha', sections: [] },
+  { name: 'Afisha Telegram', handle: 'afisha_uz', family: 'telegram', publisher: 'Afisha', sections: [] },
+  { name: 'Afisha Instagram', handle: 'afisha.uz', family: 'instagram', publisher: 'Afisha', sections: [] },
   {
     name: 'Anons.uz',
     handle: 'anons.uz',
     family: 'site',
-    group: 'Anons',
+    publisher: 'Anons',
     sections: [
       { label: 'Concerts', path: '/concerts' },
       { label: 'Exhibitions', path: '/exhibitions' },
     ],
   },
-  { name: 'Anons Telegram', handle: 'anonsuz', family: 'telegram', group: 'Anons', sections: [] },
+  { name: 'Anons Telegram', handle: 'anonsuz', family: 'telegram', publisher: 'Anons', sections: [] },
   {
     name: 'uzexpocentre.uz',
     handle: 'uzexpocentre.uz',
     family: 'site',
-    group: 'Uzexpocentre',
+    publisher: 'Uzexpocentre',
     sections: [{ label: 'Exhibitions', path: '/en/exhibitions' }],
   },
-  { name: 'Craft fair site', handle: 'craftfair.uz', family: 'site', group: 'Craft fair', sections: [] },
-  { name: 'Craft fair Instagram', handle: 'craftfair.uz', family: 'instagram', group: 'Craft fair', sections: [] },
-  { name: 'Teplo · branch 1', handle: 'teplo.uz/chilonzor', family: 'site', group: 'Teplo', sections: [] },
-  { name: 'Teplo · branch 2', handle: 'teplo.uz/yunusobod', family: 'site', group: 'Teplo', sections: [] },
+  { name: 'Craft fair site', handle: 'craftfair.uz', family: 'site', publisher: 'Craft fair', sections: [] },
+  { name: 'Craft fair Instagram', handle: 'craftfair.uz', family: 'instagram', publisher: 'Craft fair', sections: [] },
+  { name: 'Teplo · branch 1', handle: 'teplo.uz/chilonzor', family: 'site', publisher: 'Teplo', sections: [] },
+  { name: 'Teplo · branch 2', handle: 'teplo.uz/yunusobod', family: 'site', publisher: 'Teplo', sections: [] },
   {
     name: 'caex.uz',
     handle: 'caex.uz',
     family: 'site',
-    group: 'CAEx',
+    publisher: 'CAEx',
     sections: [{ label: 'Calendar', path: '/calendar' }],
   },
   {
     name: 'olx.uz',
     handle: 'olx.uz',
     family: 'listing',
-    group: 'OLX',
+    publisher: 'OLX',
     sections: [{ label: 'Events', path: '/events' }],
   },
   {
     name: 'Kultura.uz',
     handle: 'kultura.uz',
     family: 'site',
-    group: 'Kultura',
+    publisher: 'Kultura',
     sections: [{ label: 'Events', path: '/events' }],
   },
 ];
@@ -245,7 +245,7 @@ const DemoNewEntries: readonly {
 ];
 
 /** Each publisher's line on its tile. */
-const DemoGroups: readonly { readonly name: string; readonly description: string }[] = [
+const DemoPublishers: readonly { readonly name: string; readonly description: string }[] = [
   { name: 'Afisha', description: 'Event listings across Uzbekistan.' },
   { name: 'Anons', description: 'Event announcements.' },
   { name: 'Uzexpocentre', description: 'Exhibition venue calendar.' },
@@ -290,11 +290,11 @@ export function createDemoScfdClient(): ScfdClient {
   const tenantId = fixed(1);
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', state: 'active', createdAtUtc: ago(60 * 24 * 30) }];
-  const groups: SourceGroupModel[] = DemoGroups.map((group, index) => ({
+  const publishers: PostPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
-    ...group,
+    ...publisher,
   }));
-  const groupId = (name: string) => groups.find((group) => group.name === name)?.id;
+  const postPublisherId = (name: string) => publishers.find((publisher) => publisher.name === name)?.id;
 
   /** The demo sources, one per entry of `sources`, in the same order: what each is and how it is read. */
   const demoSources: DemoSource[] = [...DemoSources];
@@ -304,8 +304,8 @@ export function createDemoScfdClient(): ScfdClient {
     id: fixed(sourceSequence++),
     handle: demo.handle,
     name: demo.name,
-    ...(groupId(demo.group) ? { groupId: groupId(demo.group)! } : {}),
-    ...(DemoCatalogOf[demo.group] ? { catalogKey: DemoCatalogOf[demo.group]!.key } : {}),
+    ...(postPublisherId(demo.publisher) ? { postPublisherId: postPublisherId(demo.publisher)! } : {}),
+    ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
     turnedOn,
     family: demo.family,
     posture: 'ownFetch',
@@ -316,11 +316,11 @@ export function createDemoScfdClient(): ScfdClient {
     authority: 50,
     retentionClass: 'standard',
     capabilityPolicy: {},
-    state: demo.group === 'Kultura' ? 'paused' : 'active',
+    state: demo.publisher === 'Kultura' ? 'paused' : 'active',
     stateSinceUtc: ago(60 * 24 * 30),
     createdAtUtc: ago(60 * 24 * 30),
   });
-  const sources: SourceModel[] = DemoSources.map((demo) => sourceOf(demo, demo.group !== 'Kultura'));
+  const sources: SourceModel[] = DemoSources.map((demo) => sourceOf(demo, demo.publisher !== 'Kultura'));
   const demoOf = (sourceId: string) => demoSources[sources.findIndex((source) => source.id === sourceId)];
   const sectionUrl = (demo: DemoSource, path: string) => `https://${demo.handle.split('/')[0]}${path}`;
   const health = new Map<string, SourceHealthModel>(
@@ -333,14 +333,14 @@ export function createDemoScfdClient(): ScfdClient {
   /** An entry as the instance keeps it, before the sources it set up are listed. */
   type DemoCatalogRow = Omit<CatalogSourceModel, 'sources'>;
   const catalogRows: DemoCatalogRow[] = [
-    ...Object.entries(DemoCatalogOf).map(([group, { key, kind }]): DemoCatalogRow => {
-      const members = DemoSources.filter((demo) => demo.group === group);
+    ...Object.entries(DemoCatalogOf).map(([publisher, { key, kind }]): DemoCatalogRow => {
+      const members = DemoSources.filter((demo) => demo.publisher === publisher);
       const off = key === DemoOffKey;
       return {
         key,
         catalog: key.split('.')[0]!,
-        name: group,
-        description: DemoGroups.find((row) => row.name === group)?.description ?? 'Events and announcements.',
+        name: publisher,
+        description: DemoPublishers.find((row) => row.name === publisher)?.description ?? 'Events and announcements.',
         kind,
         hosts: members.map((demo) => ({ family: demo.family, handle: demo.handle })),
         channels: members.reduce((total, demo) => total + Math.max(1, demo.sections.length), 0),
@@ -375,7 +375,7 @@ export function createDemoScfdClient(): ScfdClient {
           name: host.handle,
           handle: host.handle,
           family: host.family as SourceFamily,
-          group: row.name,
+          publisher: row.name,
           sections: [],
         };
         demoSources.push(demo);
@@ -1045,7 +1045,7 @@ export function createDemoScfdClient(): ScfdClient {
       name: source.name ?? source.handle,
       family: source.family,
       handle: source.handle,
-      ...(source.groupId ? { groupId: source.groupId } : {}),
+      ...(source.postPublisherId ? { postPublisherId: source.postPublisherId } : {}),
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       state,
       sourceState: source.state,
@@ -1442,7 +1442,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (resource === DemoResource.Sources && itemId === DemoItem.Catalog) return reply(catalogRows.map(entryOf));
       if (resource === DemoResource.Sources && itemId === DemoItem.Overview)
         return reply(sources.filter((source) => source.turnedOn).map(overviewOf));
-      if (resource === DemoResource.Sources && itemId === DemoItem.Groups) return reply(groups);
+      if (resource === DemoResource.PostPublishers && !itemId) return reply(publishers);
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Posts)
         return reply(sourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultSourcePostsLimit)));
       if (resource === DemoResource.Sources && itemId && path[3] === DemoSegment.Processed && path[4]) {
@@ -1475,14 +1475,14 @@ export function createDemoScfdClient(): ScfdClient {
         return demo
           ? reply({
               sourceId: itemId,
-              adapterKey: `demo-${demo.group.toLowerCase().replace(NonWordRuns, '-')}`,
+              adapterKey: `demo-${demo.publisher.toLowerCase().replace(NonWordRuns, '-')}`,
               supportsPathScope: true,
               workKinds: ['capture', 'postPreviewCapture', 'refresh', 'check'],
               configuration: {
-                displayName: demo.group,
+                displayName: demo.publisher,
                 readiness: SourceReadiness.Ready,
                 message: 'This in-memory demo never executes a real collection.',
-                postView: { showPhotos: true, showSourceText: demo.group === 'Afisha' },
+                postView: { showPhotos: true, showSourceText: demo.publisher === 'Afisha' },
                 scopeSchema: {
                   schema: SourceScopeSchemaId,
                   type: 'object',
@@ -1595,16 +1595,16 @@ export function createDemoScfdClient(): ScfdClient {
       path[4] === DemoSegment.Query
     )
       return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
-    if (method === DemoHttpMethod.Post && resource === DemoResource.Sources && itemId === DemoItem.Groups) {
+    if (method === DemoHttpMethod.Post && resource === DemoResource.PostPublishers && !itemId) {
       const name = String(body.name ?? '').trim();
-      const existing = groups.find((group) => group.name.toLowerCase() === name.toLowerCase());
+      const existing = publishers.find((publisher) => publisher.name.toLowerCase() === name.toLowerCase());
       if (existing) return reply(existing);
-      const row: SourceGroupModel = {
+      const row: PostPublisherModel = {
         id: id(),
         name,
         ...(body.description ? { description: String(body.description) } : {}),
       };
-      groups.push(row);
+      publishers.push(row);
       return reply(row);
     }
     if (method === DemoHttpMethod.Put && resource === DemoResource.Settings && itemId === DemoItem.SourceImages) {
@@ -1634,8 +1634,8 @@ export function createDemoScfdClient(): ScfdClient {
       if (index < 0) return missing();
       const current = { ...sources[index]! } as { -readonly [K in keyof SourceModel]: SourceModel[K] };
       if (typeof body.name === 'string' && body.name.trim()) current.name = body.name.trim();
-      if (body.clearGroup) delete current.groupId;
-      else if (typeof body.groupId === 'string') current.groupId = body.groupId;
+      if (body.clearPostPublisher) delete current.postPublisherId;
+      else if (typeof body.postPublisherId === 'string') current.postPublisherId = body.postPublisherId;
       if (typeof body.paused === 'boolean') {
         current.state = body.paused ? 'paused' : 'active';
         current.stateSinceUtc = now();

@@ -77,26 +77,26 @@ public interface IRegistrationBroker
     /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
     Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Sets a source's display name, group, master pause and model access.</summary>
+    /// <summary>Sets a source's display name, publisher, master pause and model access.</summary>
     /// <param name="sourceId">The source to change.</param>
     /// <param name="update">The values to set; an omitted value keeps what is stored.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The source; <c>NotFound</c> for an unknown source or group, <c>Validation</c> for a name over 200
-    /// characters, a group of another container, or a group with <see cref="SourceUpdate.ClearGroup"/>.</returns>
+    /// <returns>The source; <c>NotFound</c> for an unknown source or publisher, <c>Validation</c> for a name over 200
+    /// characters, a publisher of another container, or a publisher with <see cref="SourceUpdate.ClearPostPublisher"/>.</returns>
     Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default);
 
-    /// <summary>Declares a group of sources in a container; a name the container already holds, in any case, returns
-    /// that group unchanged.</summary>
-    /// <param name="declaration">The group to declare.</param>
+    /// <summary>Declares a publisher of sources in a container; a name the container already holds, in any case, returns
+    /// that publisher unchanged.</summary>
+    /// <param name="declaration">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The group; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name or
+    /// <returns>The publisher; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name or
     /// a long description.</returns>
-    Task<Result<SourceGroupModel>> DeclareSourceGroupAsync(SourceGroupDeclaration declaration, CancellationToken cancellationToken = default);
+    Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists a container's source groups, by name.</summary>
+    /// <summary>Lists a container's post publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The groups; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<SourceGroupModel>>> ListSourceGroupsAsync(CancellationToken cancellationToken = default);
+    /// <returns>The publishers; <c>NotFound</c> for an unknown container.</returns>
+    Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline over a source of the same container; it starts <see cref="PipelineState.Active"/>
     /// when the source's permission is open or granted, else <see cref="PipelineState.PendingApproval"/>.</summary>

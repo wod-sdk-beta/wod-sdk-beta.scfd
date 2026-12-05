@@ -141,9 +141,9 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldBreakCountsDownBySource()
     {
         await using var host = await PreviewHost.StartAsync();
-        var group = PostHost.Value(await host.Registry.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher A" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
         var sourceA = await host.SourceAsync("a.example");
-        PostHost.Value(await host.Registry.UpdateSourceAsync(sourceA, new SourceUpdate { Name = "Source A", GroupId = group.Id }));
+        PostHost.Value(await host.Registry.UpdateSourceAsync(sourceA, new SourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var sourceB = await host.SourceAsync("b.example");
         await host.SeedAsync(sourceA, "a-fashion", "A fashion fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -154,17 +154,17 @@ public sealed class SubscriptionPreviewTests
         var all = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
         all.Sources.Should().Equal(
-            new PreviewSourceCount { SourceId = sourceA, Name = "Source A", GroupId = group.Id, Considered = 2, Matched = 1, Pending = 1 },
+            new PreviewSourceCount { SourceId = sourceA, Name = "Source A", PostPublisherId = publisher.Id, Considered = 2, Matched = 1, Pending = 1 },
             new PreviewSourceCount { SourceId = sourceB, Considered = 1, Matched = 1 });
 
-        var groupOnly = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
+        var publisherOnly = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { GroupId = group.Id }] },
+            Sources = new SelectorSources { Include = [new SelectorSourceRef { PostPublisherId = publisher.Id }] },
         })));
 
-        groupOnly.Considered.Should().Be(3);
-        groupOnly.NoMatch.Should().Be(1);
-        groupOnly.Sources.Select(row => row.SourceId).Should().Equal(sourceA);
+        publisherOnly.Considered.Should().Be(3);
+        publisherOnly.NoMatch.Should().Be(1);
+        publisherOnly.Sources.Select(row => row.SourceId).Should().Equal(sourceA);
 
         var withoutA = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
@@ -208,7 +208,7 @@ public sealed class SubscriptionPreviewTests
         Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { ExcludeDomains = ["no-such-domain"] })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Exclude = [new SelectorSourceRef { GroupId = Guid.NewGuid() }] },
+            Sources = new SelectorSources { Exclude = [new SelectorSourceRef { PostPublisherId = Guid.NewGuid() }] },
         })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {

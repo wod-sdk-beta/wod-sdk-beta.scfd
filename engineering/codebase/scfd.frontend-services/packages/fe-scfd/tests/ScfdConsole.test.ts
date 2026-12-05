@@ -59,7 +59,7 @@ const collected = {
   name: 'Afisha.uz',
   family: 'site',
   handle: 'www.afisha.uz',
-  groupId: 'group-1',
+  postPublisherId: 'group-1',
   state: 'healthy',
   sourceState: 'active',
   lastPostFollowUpCapture: {
@@ -117,7 +117,7 @@ const idle = {
   name: 'Afisha Telegram',
   family: 'telegram',
   handle: 'afisha_uz',
-  groupId: 'group-1',
+  postPublisherId: 'group-1',
   state: 'idle',
   sourceState: 'active',
   newPostsDaily: Array.from({ length: 14 }, () => 0),
@@ -253,8 +253,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
               },
             ]
           : path === '/api/sources/overview'
-            ? [collected, groups === 2 ? { ...idle, groupId: 'group-2' } : idle]
-            : path === '/api/sources/groups'
+            ? [collected, groups === 2 ? { ...idle, postPublisherId: 'group-2' } : idle]
+            : path === '/api/post-publishers'
               ? [
                   { id: 'group-1', name: 'Afisha', description: 'Event listings.' },
                   ...(groups === 2 ? [{ id: 'group-2', name: 'Telegram channels' }] : []),
@@ -899,7 +899,7 @@ describe('Sources gallery', () => {
     await flushPromises();
     const tile = wrapper.get('article[aria-label="Afisha"]');
     expect(tile.text()).toContain('1 source');
-    expect(tile.get('[data-pill="group-collection"]').text()).toBe('+4 new · partial');
+    expect(tile.get('[data-pill="publisher-collection"]').text()).toBe('+4 new · partial');
     expect(wrapper.findAll('section header')).toHaveLength(2);
   });
 
@@ -948,7 +948,7 @@ describe('source review behavior', () => {
 
   it.each([undefined, 'group-1'])(
     'keeps current scroll and filters after a refresh recovers (group %s)',
-    async (focusGroup) => {
+    async (focusPublisher) => {
       const api = createScfdClient({ fetch: fixtureFetch({ groups: 2 }) });
       let session!: ScfdConsole;
       const wrapper = mountConsole({
@@ -956,7 +956,7 @@ describe('source review behavior', () => {
         panels: (current) => {
           session = current;
           return h('section', { 'data-scroller': '', style: 'overflow-y: auto; height: 200px' }, [
-            h(SourcesGallery, { focusGroup }),
+            h(SourcesGallery, { focusPublisher }),
           ]);
         },
       });
@@ -1052,7 +1052,7 @@ describe('source review behavior', () => {
     });
     await flushPromises();
     await wrapper.get('input[aria-label="Search sources"]').setValue('afisha');
-    const group = wrapper.get('#group-group-1 header button');
+    const group = wrapper.get('#publisher-group-1 header button');
     await group.trigger('click');
     expect(group.attributes('aria-expanded')).toBe('false');
     wrapper.get('[data-scroller]').element.scrollTop = 350;
@@ -1061,7 +1061,7 @@ describe('source review behavior', () => {
     page.value = 'sources';
     await flushPromises();
     expect((wrapper.get('input[aria-label="Search sources"]').element as HTMLInputElement).value).toBe('afisha');
-    expect(wrapper.get('#group-group-1 header button').attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('#publisher-group-1 header button').attributes('aria-expanded')).toBe('false');
     expect(wrapper.get('[data-scroller]').element.scrollTop).toBe(350);
     expect(wrapper.get('article[aria-label="Afisha"]').text()).toContain('1 of 1 source match');
   });
@@ -1069,10 +1069,10 @@ describe('source review behavior', () => {
   it('names a bare group and focuses its heading when opened externally', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(SourcesGallery, { focusGroup: 'group-1' }),
+      panels: () => h(SourcesGallery, { focusPublisher: 'group-1' }),
     });
     await flushPromises();
-    const section = wrapper.get('#group-group-1');
+    const section = wrapper.get('#publisher-group-1');
     const heading = wrapper.get(`#${section.attributes('aria-labelledby')}`);
     expect(heading.text()).toBe('Afisha');
     expect(document.activeElement).toBe(heading.element);
@@ -1106,7 +1106,7 @@ describe('source review behavior', () => {
     });
     await flushPromises();
     expect(wrapper.find('[role="tab"][data-state="active"]').text()).toBe('Settings');
-    expect(wrapper.find('[aria-label="Group"]').exists()).toBe(source);
+    expect(wrapper.find('[aria-label="Publisher"]').exists()).toBe(source);
     expect(wrapper.find('[aria-label="Reading"]').exists()).toBe(source);
     expect(wrapper.find('[aria-label="Sections"]').exists()).toBe(pipelines);
   });
