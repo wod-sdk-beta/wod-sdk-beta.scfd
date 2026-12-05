@@ -29,3 +29,14 @@ English path (`real-estate/apartments`), with uz and ru names and picker flags; 
 route (`/nedvizhimost/kvartiry/`) and the OLX id. `OlxCategoryTrees.External` gives the parsed tree. An OLX change is an
 edit to that file: `tools/olx-categories.py` regenerates it from a fresh read
 (`engineering/research/olx-category-registry.md`), and `OlxCategoryTreeTests` fail on a broken tree.
+
+## Fields an ad always carries
+
+A detail ad that misses one is a failed parse: no capture revision is written and the run records the failure
+(`ICaptureReader.MissingFields`). OLX names `images` and `price` only in the categories below; an availability check still
+reads such a page. Other categories name none, since job, giveaway and unmeasured ads may publish neither.
+
+| Category path | Evidence |
+|---|---|
+| `/nedvizhimost/kvartiry/arenda-dolgosrochnaya` | 10 of 10 earlier SCFD captures of long-term rentals carried photos and a price; 931 of 931 archived OLX housing rows carried a price (`engineering/research/housing-listing-analysis-2026-11/`) |
+| `/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda` | the same rentals: the apartments child of that category |

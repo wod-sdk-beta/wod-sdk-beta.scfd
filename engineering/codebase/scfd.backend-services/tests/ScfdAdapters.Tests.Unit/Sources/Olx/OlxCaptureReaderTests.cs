@@ -300,6 +300,27 @@ public sealed class OlxCaptureReaderTests
     }
 
     [Theory]
+    [InlineData("kvartiry/arenda-dolgosrochnaya", true, true, "")]
+    [InlineData("kvartiry/arenda-dolgosrochnaya", false, true, "images")]
+    [InlineData("kvartiry/arenda-dolgosrochnaya", true, false, "price")]
+    [InlineData("kvartiry/arenda-dolgosrochnaya/kvartiry_arenda", false, false, "images,price")]
+    [InlineData("kvartiry/arenda-dolgosrochnaya/komnaty_arenda", false, false, "")]
+    [InlineData("doma/arenda-dolgosrochnaya", false, false, "")]
+    public async Task MissingFields_ShouldNameImagesAndPrice_OnlyInACategoryThatAlwaysCarriesThem(
+        string category, bool photo, bool price, string expected)
+    {
+        var reader = new OlxCaptureReader();
+        string markup = "<div data-testid='offer_title'><h4>Flat</h4></div><div data-testid='ad_description'><div>Two rooms</div></div>"
+            + $"<nav data-testid='breadcrumbs'><a href='/nedvizhimost/{category}/'>Category</a></nav>"
+            + (photo ? "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>" : "")
+            + (price ? "<div data-testid='ad-price-container'><h3>700 USD</h3></div>" : "");
+
+        Capture capture = Value(await reader.ReadAsync(Document(markup))).Captures.Single();
+
+        string.Join(',', reader.MissingFields(capture)).Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData("<div data-testid='ad-unavailable'>No longer available</div>")]
     [InlineData("<h1>Объявление неактивно</h1>")]
     [InlineData("<h2>E’lon mavjud emas</h2>")]

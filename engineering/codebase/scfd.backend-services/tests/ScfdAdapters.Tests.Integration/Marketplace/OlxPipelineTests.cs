@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -117,6 +118,59 @@ public sealed class OlxPipelineTests
         Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().State == LinkState.Relisted);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Olx_ShouldFailAParseThatMissesImagesAndPrice_InACategoryThatAlwaysCarriesThem(bool complete)
+    {
+        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
+        var fetcher = new FixtureFetcher(clock)
+        {
+            Detail = "<div data-testid='offer_title'><h4>Flat</h4></div><div data-testid='ad_description'><div>Two rooms</div></div>"
+                + "<nav data-testid='breadcrumbs'><a href='/nedvizhimost/kvartiry/arenda-dolgosrochnaya/'>Rent</a></nav>"
+                + (complete ? "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>"
+                    + "<div data-testid='ad-price-container'><h3>700 USD</h3></div>" : ""),
+        };
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
+        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfdFetching();
+        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
+        services.AddScfdEngine();
+        services.AddScfdListingPostSources();
+        services.AddSingleton<IPageFetcher>(fetcher);
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await provider.MigrateScfdOnStartupAsync("olx-fixture");
+        await using var scope = provider.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
+        Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+            Posture = PostSourcePosture.OwnFetch, AiAllowed = false,
+            CheckPolicy = "web-direct",
+        })).Id;
+        Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source, Name = "OLX rent fixture",
+            Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=flat" },
+            Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
+        })).Id;
+        Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline));
+
+        await Drain(scope.ServiceProvider.GetRequiredService<ScfdEngine>(), clock);
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT concat_ws(' | ', (SELECT count(*) FROM scfd.captures), failed > 0, message) FROM scfd.runs
+            """, connection);
+        var outcome = (string)(await command.ExecuteScalarAsync())!;
+
+        if (complete) outcome.Should().StartWith("2 | f");
+        else outcome.Should().StartWith("0 | t").And.Contain("missed images and price, which this source always has");
+    }
+
     private static async Task Drain(ScfdEngine engine, FakeTimeProvider clock)
     {
         for (int item = 0; item < 30; item++)
@@ -137,6 +191,7 @@ public sealed class OlxPipelineTests
     {
         internal List<Uri> Calls { get; } = [];
         internal string State { get; set; } = "active";
+        internal string? Detail { get; set; }
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Calls.Add(request.Uri);
@@ -149,6 +204,7 @@ public sealed class OlxPipelineTests
                     + (second ? "" : "<a rel='next' href='?page=2'>Next</a>");
             }
             else if (State == "unknown") html = "<h1>Unrecognized source layout</h1>";
+            else if (Detail is not null) html = Detail;
             else if (State == "inactive") html = "<div data-testid='ad-inactive'>Объявление неактивно</div>";
             else html = "<div data-testid='offer_title'><h4>Desk</h4></div><div data-testid='ad_description'><div>Oak desk</div></div><div data-testid='ad-price-container'><h3>700 USD</h3></div>";
 
