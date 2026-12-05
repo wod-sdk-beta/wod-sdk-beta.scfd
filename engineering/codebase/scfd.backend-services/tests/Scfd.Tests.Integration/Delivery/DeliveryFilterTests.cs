@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -157,7 +158,7 @@ public sealed class DeliveryFilterTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 3);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
         page.Data[1].Data!.Value.GetProperty("state").GetString().Should().Be("gone");
         page.Data[2].Data!.Value.GetProperty("state").GetString().Should().Be("live");
@@ -187,8 +188,8 @@ public sealed class DeliveryFilterTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 4);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched,
-            DeliveryEventTypes.LinkState, DeliveryEventTypes.PostMerged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched,
+            DeliveryEventType.LinkState, DeliveryEventType.PostMerged);
         page.Data.Should().OnlyContain(item => item.PostId == original.Post.Id);
         page.Data[1].Revision.Should().Be(2);
         page.Data[3].Data!.Value.GetProperty("mergedInto").GetGuid().Should().Be(survivor.Post.Id);

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -27,21 +28,21 @@ public sealed class PostSourceCatalogDeliveryTests
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             PostStoreTests.Capture(host, "one", "A fair."), PostStoreTests.Envelope("One", "A fair.")));
 
-        (await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventTypes.PostNew);
+        (await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventType.PostNew);
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.PostSourceId);
 
-        await IngestAsync(host, saved.Post.Id, "post.changed");
+        await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
         var late = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.Live) with { Name = null }));
 
         PostHost.Value(await host.Delivery.PullAsync(held.Id)).Data.Should().ContainSingle("the write for an off source's post appends nothing");
         PostHost.Value(await host.Delivery.PullAsync(late.Id)).Data.Should().BeEmpty("a replay writes no event for an off source's post");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        await IngestAsync(host, saved.Post.Id, "post.changed");
+        await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
         var page = await host.PullUntilAsync(held.Id, page => page.Data.Count >= 2);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
     }
 
     [Fact]
@@ -58,11 +59,11 @@ public sealed class PostSourceCatalogDeliveryTests
 
         var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
         var later = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "second", Fashion)));
-        await IngestAsync(host, saved.Post.Id, "post.changed");
+        await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
 
         change.Changed.Should().BeTrue();
         change.Unmatched.Should().Be(0, "the selector scope never unmatches a post of an off source");
-        PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventTypes.PostNew);
+        PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventType.PostNew);
         PostHost.Value(await host.Delivery.PullAsync(later.Id)).Data.Should().BeEmpty("a new selector subscription's backfill writes nothing for an off source");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(0);
 
@@ -75,7 +76,7 @@ public sealed class PostSourceCatalogDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched);
     }
 
     [Fact]
@@ -94,13 +95,13 @@ public sealed class PostSourceCatalogDeliveryTests
             FROM scfd.post_links WHERE post_id=@post
             """, ("other", other), ("post", saved.Post.Id));
 
-        await IngestAsync(host, saved.Post.Id, "post.changed");
+        await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
 
         (await host.PullUntilAsync(held.Id, page => page.Data.Count >= 2)).Data.Should().HaveCount(2,
             "a post another source still supplies is not a post whose every link is off");
     }
 
-    private static async Task IngestAsync(PostHost host, Guid postId, string type)
+    private static async Task IngestAsync(PostHost host, Guid postId, DeliveryEventType type)
     {
         var post = PostHost.Value(await host.Posts.GetPostAsync(postId));
         await using var connection = new NpgsqlConnection(host.ConnectionString);

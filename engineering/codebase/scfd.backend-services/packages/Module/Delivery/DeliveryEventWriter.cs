@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -17,7 +18,7 @@ internal static class DeliveryEventWriter
     /// <summary>Appends a post write to the channel subscriptions that follow it, then to its selector subscriptions.</summary>
     /// <remarks>Every subscriber reads the whole pool: a channel judges and receives the post as stored, and its subscription
     /// filter alone decides its feed. An event names the triggering link and run as the write gave them.</remarks>
-    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
+    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
         var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
         await using (var command = PostSql.Command(connection, transaction, """
@@ -35,7 +36,7 @@ internal static class DeliveryEventWriter
                                  (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.post_source_id=p.post_source_id AND l.retired_at IS NULL))
                              OR previous.id IS NOT NULL)
                          """, ("run", runId), ("post", post.Id), ("merged", post.MergedInto),
-                         ("changed", type == DeliveryEventTypes.PostChanged)))
+                         ("changed", type == DeliveryEventType.PostChanged)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) subscriptions.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                 reader.GetBoolean(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetBoolean(4), reader.GetGuid(5),
@@ -100,10 +101,10 @@ internal static class DeliveryEventWriter
                 bool withinSection = !holder.Scope.RestrictToPath
                     || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.IncludesUrl(link.Url));
                 if (withinSection && filters.Evaluate(holder.FilterKey, tenant.Base) == true)
-                    await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventTypes.PostExtracted, null, null, "ingest", at, ct,
+                    await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
                         itemSuffix: itemSuffix);
             }
-        await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventTypes.PostExtracted, null, null, at, ct, itemSuffix);
+        await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventType.PostExtracted, null, null, at, ct, itemSuffix);
     }
 
     /// <summary>Appends a post write to the container's selector subscriptions: each judges the revision's own envelope
@@ -111,7 +112,7 @@ internal static class DeliveryEventWriter
     /// <remarks>A selector subscription follows tags and sources, not one pipeline, so every write reaches
     /// it whatever run caused it. A post the selector cannot judge yet is pending: no event, until the tags' own
     /// <c>post.changed</c> arrives. A selector judges and receives the post as stored; its selector alone decides its feed.</remarks>
-    private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId,
+    private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
         var selectors = await SelectorStore.ReadSelectorsAsync(connection, transaction, post.Id, ct);
@@ -143,12 +144,12 @@ internal static class DeliveryEventWriter
     /// fails goes out once as <c>post.unmatched</c>; later failing revisions are withheld, a restore from gone included,
     /// until one passes again as its own type. An undecided filter neither unmatches nor admits, but keeps a held post's
     /// state changes.</remarks>
-    internal static string? Deliverable(string type, bool? verdict, bool seen, bool unmatched, bool stateChanged) =>
+    internal static DeliveryEventType? Deliverable(DeliveryEventType type, bool? verdict, bool seen, bool unmatched, bool stateChanged) =>
         verdict == true ? type
         : !seen ? null
         : DeliveryPostFilters.IsLifecycle(type) ? type
         : unmatched ? null
-        : verdict == false ? DeliveryEventTypes.PostUnmatched
+        : verdict == false ? DeliveryEventType.PostUnmatched
         : stateChanged ? type
         : null;
 
@@ -158,7 +159,7 @@ internal static class DeliveryEventWriter
     /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>.
     /// The payload is written as given. An item suffix such as <c>:s2</c>, a selector change's
     /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
-    internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, string type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
+    internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
         string? matched = null, string? itemSuffix = null) =>
         PostSql.ExecuteAsync(connection, transaction, $"""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
@@ -166,7 +167,7 @@ internal static class DeliveryEventWriter
             WHERE NOT {CatalogGate.PostOff}
             ON CONFLICT(subscription_id,item_id,type) DO NOTHING
             """, ct, ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
-            ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type}{itemSuffix}"))).ToLowerInvariant()),
-            ("type", type), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
+            ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant()),
+            ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
             ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched));
 }

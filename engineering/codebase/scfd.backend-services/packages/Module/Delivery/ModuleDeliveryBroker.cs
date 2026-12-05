@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -79,7 +80,7 @@ internal sealed class ModuleDeliveryBroker(
             {
                 var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken))!;
                 if (postFilters.Matches(declaration.FilterKey, post.Base))
-                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventTypes.PostNew, null, null, "backfill", now, cancellationToken);
+                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now, cancellationToken);
             }
         }
 
@@ -142,7 +143,7 @@ internal sealed class ModuleDeliveryBroker(
                     data = WithContext(payload, matchedContext);
                 rows.Add((ulong.Parse(reader.GetString(0), System.Globalization.CultureInfo.InvariantCulture), reader.GetInt64(1), new DeliveryEvent
                 {
-                    EventId = reader.GetGuid(2), ItemId = reader.GetString(3), SubscriptionId = subscriptionId, PipelineId = subscription.PipelineId, Type = reader.GetString(4),
+                    EventId = reader.GetGuid(2), ItemId = reader.GetString(3), SubscriptionId = subscriptionId, PipelineId = subscription.PipelineId, Type = DeliveryEventTypeExtensions.Parse(reader.GetString(4)),
                     OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(5), PostId = reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     Revision = reader.IsDBNull(7) ? null : reader.GetInt32(7), LinkId = reader.IsDBNull(8) ? null : reader.GetGuid(8),
                     RunId = reader.IsDBNull(9) ? null : reader.GetGuid(9), Reason = reader.IsDBNull(10) ? null : reader.GetString(10),
@@ -228,16 +229,16 @@ internal sealed class ModuleDeliveryBroker(
 
             if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
-            var (type, reason) = !candidate.Seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostNew : null, "backfill")
-                : !candidate.Unmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : null, "resync")
-                : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostChanged : null, "resync");
+            var (type, reason) = !candidate.Seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
+                : !candidate.Unmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
+                : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
 
-            if (type is null) continue;
-            if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, subscriptionId, post, type, null, null, reason, now, cancellationToken,
+            if (type is not { } appended) continue;
+            if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, subscriptionId, post, appended, null, null, reason, now, cancellationToken,
                     SelectorStore.Matched(next, evaluation), suffix) == 0) continue;
 
-            if (type == DeliveryEventTypes.PostNew) newMatches++;
-            else if (type == DeliveryEventTypes.PostUnmatched) unmatched++;
+            if (type == DeliveryEventType.PostNew) newMatches++;
+            else if (type == DeliveryEventType.PostUnmatched) unmatched++;
             else rematched++;
         }
         await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), change.ChangedBy, now, cancellationToken);
@@ -345,7 +346,7 @@ internal sealed class ModuleDeliveryBroker(
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
                 if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
                 else if (evaluation.Verdict == SelectorVerdict.Match
-                         && await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventTypes.PostNew, null, null, "backfill", now,
+                         && await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now,
                              cancellationToken, SelectorStore.Matched(1, evaluation)) > 0)
                     newMatches++;
             }

@@ -6,6 +6,7 @@ using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
@@ -87,7 +88,7 @@ public sealed class OlxPipelineTests
         var delivered = Value(await delivery.PullAsync(subscription));
 
         delivered.Data.Should().HaveCount(2);
-        delivered.Data.Should().OnlyContain(item => item.Type == "post.new");
+        delivered.Data.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "unknown";

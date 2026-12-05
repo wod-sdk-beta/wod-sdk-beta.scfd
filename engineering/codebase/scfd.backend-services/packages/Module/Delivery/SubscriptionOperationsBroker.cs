@@ -6,6 +6,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -161,7 +162,7 @@ internal sealed class SubscriptionOperationsBroker(
         return Result<SelectorExplainModel>.Ok(new SelectorExplainModel
         {
             PostId = post.Id, Revision = post.Revision,
-            Held = newest is null ? "none" : newest == DeliveryEventTypes.PostUnmatched ? "unmatched" : "held",
+            Held = newest is null ? "none" : newest == DeliveryEventType.PostUnmatched.ToText() ? "unmatched" : "held",
             Verdict = evaluation.Verdict, Clauses = evaluation.Clauses, Context = evaluation.Context,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics,
         });
@@ -236,12 +237,12 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var (type, reason) = evaluation.Verdict == SelectorVerdict.NoMatch ? (DeliveryEventTypes.PostUnmatched, "resync") : (DeliveryEventTypes.PostNew, "backfill");
+            var (type, reason) = evaluation.Verdict == SelectorVerdict.NoMatch ? (DeliveryEventType.PostUnmatched, "resync") : (DeliveryEventType.PostNew, "backfill");
 
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, into.Id, post, type, null, null, reason, now, cancellationToken,
                     SelectorStore.Matched(version, evaluation), suffix) == 0) continue;
 
-            if (type == DeliveryEventTypes.PostNew) added++;
+            if (type == DeliveryEventType.PostNew) added++;
             else unmatched++;
         }
 

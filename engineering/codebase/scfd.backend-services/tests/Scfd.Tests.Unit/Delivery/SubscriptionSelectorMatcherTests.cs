@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
@@ -18,13 +19,13 @@ public sealed class SubscriptionSelectorMatcherTests
     private static readonly IReadOnlyDictionary<Guid, SelectorSection> NoSections = new Dictionary<Guid, SelectorSection>();
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
 
-    private static readonly string[] LifecycleTypes =
+    private static readonly DeliveryEventType[] LifecycleTypes =
     [
-        DeliveryEventTypes.LinkState, DeliveryEventTypes.PostMerged, DeliveryEventTypes.PostUnmerged,
-        DeliveryEventTypes.PostPurged, DeliveryEventTypes.PostRelisted,
+        DeliveryEventType.LinkState, DeliveryEventType.PostMerged, DeliveryEventType.PostUnmerged,
+        DeliveryEventType.PostPurged, DeliveryEventType.PostRelisted,
     ];
 
-    private static readonly string[] ContentTypes = [DeliveryEventTypes.PostNew, DeliveryEventTypes.PostChanged, DeliveryEventTypes.PostExtracted];
+    private static readonly DeliveryEventType[] ContentTypes = [DeliveryEventType.PostNew, DeliveryEventType.PostChanged, DeliveryEventType.PostExtracted];
 
     [Fact]
     public void Evaluate_ShouldMatch_WhenTypeAndDomainAgree()
@@ -285,18 +286,18 @@ public sealed class SubscriptionSelectorMatcherTests
     [Fact]
     public void Choose_ShouldAppendPostNew_WhenUnseenAndMatching()
     {
-        foreach (string type in ContentTypes)
+        foreach (DeliveryEventType type in ContentTypes)
             SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, seen: false, unmatched: false, stateChanged: false)
-                .Should().Be(DeliveryEventTypes.PostNew, type);
+                .Should().Be(DeliveryEventType.PostNew, "{0} is a content write", type);
     }
 
     [Theory]
-    [InlineData(DeliveryEventTypes.LinkState)]
-    [InlineData(DeliveryEventTypes.PostMerged)]
-    [InlineData(DeliveryEventTypes.PostUnmerged)]
-    [InlineData(DeliveryEventTypes.PostPurged)]
-    [InlineData(DeliveryEventTypes.PostRelisted)]
-    public void Choose_ShouldAppendNothing_WhenUnseenAndLifecycle(string type)
+    [InlineData(DeliveryEventType.LinkState)]
+    [InlineData(DeliveryEventType.PostMerged)]
+    [InlineData(DeliveryEventType.PostUnmerged)]
+    [InlineData(DeliveryEventType.PostPurged)]
+    [InlineData(DeliveryEventType.PostRelisted)]
+    public void Choose_ShouldAppendNothing_WhenUnseenAndLifecycle(DeliveryEventType type)
     {
         foreach (var verdict in Enum.GetValues<SelectorVerdict>())
             SubscriptionSelectorMatcher.Choose(type, verdict, seen: false, unmatched: false, stateChanged: true)
@@ -308,15 +309,15 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData(SelectorVerdict.Pending)]
     public void Choose_ShouldAppendNothing_WhenUnseenAndNotMatching(SelectorVerdict verdict)
     {
-        foreach (string type in ContentTypes.Concat(LifecycleTypes))
+        foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
             SubscriptionSelectorMatcher.Choose(type, verdict, seen: false, unmatched: false, stateChanged: true)
-                .Should().BeNull(type);
+                .Should().BeNull("an unseen post is not admitted by {0}", type);
     }
 
     [Fact]
     public void Choose_ShouldAppendTheWritesOwnType_WhenSeenAndMatching()
     {
-        foreach (string type in ContentTypes.Concat(LifecycleTypes))
+        foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
             foreach (bool unmatched in new[] { false, true })
                 SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, seen: true, unmatched, stateChanged: false)
                     .Should().Be(type, $"{type}, unmatched {unmatched}");
@@ -325,7 +326,7 @@ public sealed class SubscriptionSelectorMatcherTests
     [Fact]
     public void Choose_ShouldAppendTheWritesOwnType_WhenSeenAndLifecycle()
     {
-        foreach (string type in LifecycleTypes)
+        foreach (DeliveryEventType type in LifecycleTypes)
             foreach (var verdict in Enum.GetValues<SelectorVerdict>())
                 foreach (bool unmatched in new[] { false, true })
                     SubscriptionSelectorMatcher.Choose(type, verdict, seen: true, unmatched, stateChanged: false)
@@ -337,7 +338,7 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData(SelectorVerdict.Pending)]
     public void Choose_ShouldAppendNothing_WhenTheNewestContentRecordIsUnmatched(SelectorVerdict verdict)
     {
-        foreach (string type in ContentTypes)
+        foreach (DeliveryEventType type in ContentTypes)
             foreach (bool stateChanged in new[] { false, true })
                 SubscriptionSelectorMatcher.Choose(type, verdict, seen: true, unmatched: true, stateChanged)
                     .Should().BeNull($"{type}, state changed {stateChanged}");
@@ -346,15 +347,15 @@ public sealed class SubscriptionSelectorMatcherTests
     [Fact]
     public void Choose_ShouldAppendPostUnmatched_WhenAHeldPostStopsMatching()
     {
-        foreach (string type in ContentTypes)
+        foreach (DeliveryEventType type in ContentTypes)
             SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.NoMatch, seen: true, unmatched: false, stateChanged: false)
-                .Should().Be(DeliveryEventTypes.PostUnmatched, type);
+                .Should().Be(DeliveryEventType.PostUnmatched, "{0} fails the selector", type);
     }
 
     [Fact]
     public void Choose_ShouldAppendTheWritesType_OnlyWhenAPendingPostChangedState()
     {
-        foreach (string type in ContentTypes)
+        foreach (DeliveryEventType type in ContentTypes)
         {
             SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, seen: true, unmatched: false, stateChanged: true).Should().Be(type);
             SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, seen: true, unmatched: false, stateChanged: false).Should().BeNull();

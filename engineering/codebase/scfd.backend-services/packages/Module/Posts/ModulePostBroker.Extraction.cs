@@ -1,4 +1,5 @@
 using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
@@ -29,7 +30,7 @@ internal sealed partial class ModulePostBroker
             && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
             var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, "post.changed", null, null, now, postFilters, ct);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
         else if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }

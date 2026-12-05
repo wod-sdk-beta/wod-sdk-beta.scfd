@@ -1,5 +1,6 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -83,7 +84,7 @@ internal sealed partial class ModulePostBroker
             await SetLinkStateAsync(connection, transaction, link, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
             var changed = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, "link.state", runId, link.Id, now, postFilters, cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(changed);

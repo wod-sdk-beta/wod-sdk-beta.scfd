@@ -18,6 +18,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -93,7 +94,7 @@ public sealed class ListingRouteTests
 
         var flat = await EventsAsync(stack, haven.SubscriptionId("apartments-rent"), expected: 2);
 
-        flat.Select(item => item.Type).Should().Equal("post.new", "post.extracted");
+        flat.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
         flat.Should().OnlyContain(item => item.PostId == apartments.Post.Id);
         var extracted = flat[1];
         var ai = extracted.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty("listingAi");
@@ -107,7 +108,7 @@ public sealed class ListingRouteTests
 
         var home = await EventsAsync(stack, haven.SubscriptionId("houses-rent"), expected: 1);
 
-        home.Select(item => item.Type).Should().Equal("post.new");
+        home.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
         home.Should().HaveCount(1, "the failed answer delivers nothing");
         home.Should().OnlyContain(item => item.PostId == houses.Post.Id);
         (await ScalarAsync<string>(stack, "SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", houses.Post.Id))).Should().Be("failed");
@@ -170,8 +171,8 @@ public sealed class ListingRouteTests
 
         stored.Revision.Should().Be(2, "the backfill's rule tags are a revision of the post");
         stored.Base.Tags.Should().HaveCount(3);
-        (await EventsAsync(stack, unfiltered, expected: 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
-        (await EventsAsync(stack, marketplace, expected: 1)).Select(item => item.Type).Should().Equal(["post.new"],
+        (await EventsAsync(stack, unfiltered, expected: 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
+        (await EventsAsync(stack, marketplace, expected: 1)).Select(item => item.Type).Should().Equal([DeliveryEventType.PostNew],
             "Haven reads the listing, so a revision that only moved the tags is not delivered to it");
     }
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
@@ -68,7 +69,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
                              && post.Links.Any(link => link.PostSourceId == pipeline.PostSourceId && pipeline.Scope.IncludesUrl(link.Url))
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)))
-                    AppendChannel(entry, post, "post.new", null, null, "backfill");
+                    AppendChannel(entry, post, DeliveryEventType.PostNew, null, null, "backfill");
 
             return Result<SubscriptionModel>.Ok(subscription);
         }
@@ -166,14 +167,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
                 var (seen, wasUnmatched, _) = History(entry, post);
-                var (type, reason) = !seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostNew : null, "backfill")
-                    : !wasUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : null, "resync")
-                    : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostChanged : null, "resync");
+                var (type, reason) = !seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
+                    : !wasUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
+                    : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
 
-                if (type is null || !AppendSelector(entry, post, type, null, null, reason, version, evaluation, suffix)) continue;
+                if (type is not { } appended || !AppendSelector(entry, post, appended, null, null, reason, version, evaluation, suffix)) continue;
 
-                if (type == DeliveryEventTypes.PostNew) newMatches++;
-                else if (type == DeliveryEventTypes.PostUnmatched) unmatched++;
+                if (type == DeliveryEventType.PostNew) newMatches++;
+                else if (type == DeliveryEventType.PostUnmatched) unmatched++;
                 else rematched++;
             }
 
@@ -250,7 +251,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 {
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
                     if (evaluation.Verdict == SelectorVerdict.Match)
-                        AppendSelector(entry, post, DeliveryEventTypes.PostNew, null, null, "backfill", 1, evaluation, string.Empty);
+                        AppendSelector(entry, post, DeliveryEventType.PostNew, null, null, "backfill", 1, evaluation, string.Empty);
                 }
             }
 
@@ -261,7 +262,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private bool NameTaken(Guid tenantId, string name) => subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
         && entry.Subscription.Name == name && entry.Subscription.State != SubscriptionState.Archived);
 
-    private void Observe(PostModel post, string type, Guid? runId, Guid? linkId)
+    private void Observe(PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId)
     {
         lock (posts.Gate)
         {
@@ -288,28 +289,28 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         }
     }
 
-    private void AppendChannel(Entry entry, PostModel post, string type, Guid? runId, Guid? linkId, string reason)
+    private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason)
     {
         // The module's rule: a passing revision goes out; a held post keeps its lifecycle events; its first failing
         // revision goes out once as post.unmatched and later failing ones wait for a pass; an undecided filter keeps
         // state changes only.
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
-        var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventTypes.PostNew
-            or DeliveryEventTypes.PostChanged or DeliveryEventTypes.PostExtracted or DeliveryEventTypes.PostUnmatched);
-        var lifecycle = type is DeliveryEventTypes.LinkState or DeliveryEventTypes.PostMerged or DeliveryEventTypes.PostUnmerged
-            or DeliveryEventTypes.PostPurged or DeliveryEventTypes.PostRelisted or DeliveryEventTypes.PostUnmatched;
+        var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventType.PostNew
+            or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted or DeliveryEventType.PostUnmatched);
+        var lifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
+            or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted or DeliveryEventType.PostUnmatched;
         var verdict = Evaluate(entry.Subscription.FilterKey, post.Base);
-        string? delivered = verdict == true ? type
+        DeliveryEventType? delivered = verdict == true ? type
             : previous is null ? null
             : lifecycle ? type
-            : revision?.Type == DeliveryEventTypes.PostUnmatched ? null
-            : verdict == false ? DeliveryEventTypes.PostUnmatched
+            : revision?.Type == DeliveryEventType.PostUnmatched ? null
+            : verdict == false ? DeliveryEventType.PostUnmatched
             : previous.Data?.GetProperty("state").GetString() != post.State.ToString().ToLowerInvariant() ? type
             : null;
 
-        if (delivered is null) return;
+        if (delivered is not { } chosen) return;
 
-        type = delivered;
+        type = chosen;
         var itemId = ItemId(post, type, string.Empty);
 
         if (entry.Events.Any(item => item.ItemId == itemId && item.Type == type)) return;
@@ -324,7 +325,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     /// <summary>Appends one event of a selector subscription with its verdict; a repeat of the same item and type writes
     /// nothing.</summary>
-    private bool AppendSelector(Entry entry, PostModel post, string type, Guid? runId, Guid? linkId, string reason, int version, SelectorEvaluation evaluation, string suffix)
+    private bool AppendSelector(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, int version, SelectorEvaluation evaluation, string suffix)
     {
         var itemId = ItemId(post, type, suffix);
 
@@ -348,9 +349,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static (bool Seen, bool Unmatched, bool StateChanged) History(Entry entry, PostModel post)
     {
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
-        var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventTypes.PostNew
-            or DeliveryEventTypes.PostChanged or DeliveryEventTypes.PostExtracted or DeliveryEventTypes.PostUnmatched);
-        return (previous is not null, revision?.Type == DeliveryEventTypes.PostUnmatched,
+        var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventType.PostNew
+            or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted or DeliveryEventType.PostUnmatched);
+        return (previous is not null, revision?.Type == DeliveryEventType.PostUnmatched,
             previous?.Data?.GetProperty("state").GetString() != post.State.ToString().ToLowerInvariant());
     }
 
@@ -371,8 +372,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static Dictionary<string, string> CopyContext(IReadOnlyDictionary<string, string> context) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(context, TestWireJson.Options))!;
 
-    private static string ItemId(PostModel post, string type, string suffix) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type}{suffix}"))).ToLowerInvariant();
+    private static string ItemId(PostModel post, DeliveryEventType type, string suffix) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static bool Same(SubscriptionSelector left, SubscriptionSelector right) =>
         JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left, TestWireJson.Options), JsonSerializer.SerializeToElement(right, TestWireJson.Options));

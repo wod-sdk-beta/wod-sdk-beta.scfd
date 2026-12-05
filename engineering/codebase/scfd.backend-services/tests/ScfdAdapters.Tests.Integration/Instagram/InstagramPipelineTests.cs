@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -64,7 +65,7 @@ public sealed class InstagramPipelineTests
 
         var delivery = Value(await fixture.Services.GetRequiredService<IDeliveryBroker>().PullAsync(fixture.SubscriptionId));
 
-        delivery.Data.Should().HaveCount(2).And.OnlyContain(item => item.Type == "post.new");
+        delivery.Data.Should().HaveCount(2).And.OnlyContain(item => item.Type == DeliveryEventType.PostNew);
 
         fixture.Http.MediaSignature = "second-fetch";
         RunModel repeated = await fixture.CaptureAsync();

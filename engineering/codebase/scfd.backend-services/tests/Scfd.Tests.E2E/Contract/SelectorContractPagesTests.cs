@@ -139,7 +139,7 @@ public sealed class SelectorContractPagesTests
         var (matchBytes, matchPage) = await PullAsync(null, 1);
         var matched = Events(matchPage).Single();
         matched.GetProperty("postId").GetGuid().Should().Be(saved.Id);
-        matched.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostNew);
+        matched.GetProperty("type").GetString().Should().Be("post.new");
         matched.GetProperty("reason").GetString().Should().Be("ingest");
         var verdict = matched.GetProperty("match");
         verdict.GetProperty("selectorVersion").GetInt32().Should().Be(1);
@@ -175,7 +175,7 @@ public sealed class SelectorContractPagesTests
         var (changeBytes, changePage) = await PullAsync(Next(matchPage), 1);
         var unmatched = Events(changePage).Single();
         unmatched.GetProperty("postId").GetGuid().Should().Be(saved.Id);
-        unmatched.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostUnmatched);
+        unmatched.GetProperty("type").GetString().Should().Be("post.unmatched");
         unmatched.GetProperty("reason").GetString().Should().Be("resync");
         var changed = unmatched.GetProperty("match");
         changed.GetProperty("selectorVersion").GetInt32().Should().Be(2);

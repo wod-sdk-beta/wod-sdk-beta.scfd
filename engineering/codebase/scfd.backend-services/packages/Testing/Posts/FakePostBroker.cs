@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
@@ -25,7 +26,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private readonly Dictionary<Guid, (Guid PostSource, Guid Pipeline)> runs = [];
     private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
     internal object Gate { get; } = new();
-    internal event Action<PostModel, string, Guid?, Guid?>? Changed;
+    internal event Action<PostModel, DeliveryEventType, Guid?, Guid?>? Changed;
 
     /// <summary>Registers a fake run so capture and observation calls can validate their run reference.</summary>
     public void RegisterRun(Guid runId, Guid postSourceId, Guid pipelineId)
@@ -90,7 +91,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (changed || restored || isNew)
             {
                 Resolve(entry.PostId, !isNewPost);
-                Changed?.Invoke(Read(entry.PostId), isNewPost ? "post.new" : "post.changed", runId, entry.Id);
+                Changed?.Invoke(Read(entry.PostId), isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, entry.Id);
             }
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, CaptureId = captureId, Changed = changed, Created = isNewPost });
@@ -135,7 +136,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (entry.State != next)
             {
                 entry.State = next; entry.StateSince = time.GetUtcNow(); Resolve(entry.PostId, true);
-                Changed?.Invoke(Read(entry.PostId), "link.state", runId, entry.Id);
+                Changed?.Invoke(Read(entry.PostId), DeliveryEventType.LinkState, runId, entry.Id);
             }
 
             return Result<PostModel>.Ok(Read(entry.PostId));
@@ -181,7 +182,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             Resolve(survivorId, true);
             var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, Undone = false };
             merges.Add(merge.Id, (merge, ids));
-            Changed?.Invoke(Read(loserId), "post.merged", null, null); Changed?.Invoke(Read(survivorId), "post.changed", null, null);
+            Changed?.Invoke(Read(loserId), DeliveryEventType.PostMerged, null, null); Changed?.Invoke(Read(survivorId), DeliveryEventType.PostChanged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(merge));
         }
     }
@@ -201,7 +202,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             keptApart.Add(state.Merge.SurvivorId); keptApart.Add(state.Merge.LoserId);
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
             var undone = state.Merge with { Undone = true }; merges[mergeId] = (undone, state.Links);
-            Changed?.Invoke(Read(undone.SurvivorId), "post.unmerged", null, null); Changed?.Invoke(Read(undone.LoserId), "post.unmerged", null, null);
+            Changed?.Invoke(Read(undone.SurvivorId), DeliveryEventType.PostUnmerged, null, null); Changed?.Invoke(Read(undone.LoserId), DeliveryEventType.PostUnmerged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(undone));
         }
     }

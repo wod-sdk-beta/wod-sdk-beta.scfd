@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
@@ -620,7 +621,7 @@ public sealed class ScfdEngineTests
 
         var page = await PullExpectedAsync(delivery, registration.SubscriptionId, 2);
 
-        page.Data.Count(item => item.Type == "post.new").Should().Be(2);
+        page.Data.Count(item => item.Type == DeliveryEventType.PostNew).Should().Be(2);
         page.Data.Should().OnlyHaveUniqueItems(item => item.ItemId);
         page.Data.Should().OnlyContain(item => item.Data != null);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(2);

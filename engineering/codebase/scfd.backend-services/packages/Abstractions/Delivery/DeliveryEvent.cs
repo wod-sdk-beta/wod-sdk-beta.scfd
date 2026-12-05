@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
@@ -21,8 +24,9 @@ public sealed record DeliveryEvent
     /// <summary>Gets the subscription whose log holds the event.</summary>
     public required Guid SubscriptionId { get; init; }
 
-    /// <summary>Gets the event's type, one of <see cref="DeliveryEventTypes"/>.</summary>
-    public required string Type { get; init; }
+    /// <summary>Gets the event's type, one of <see cref="DeliveryEventType"/>.</summary>
+    [JsonConverter(typeof(PascalCaseEnumConverter<DeliveryEventType>))]
+    public required DeliveryEventType Type { get; init; }
 
     /// <summary>Gets when the change happened (UTC).</summary>
     public required DateTimeOffset OccurredAtUtc { get; init; }

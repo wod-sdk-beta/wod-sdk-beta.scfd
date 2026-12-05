@@ -3,6 +3,7 @@ using Scfd.Tests.Integration.Posts;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -31,7 +32,7 @@ public sealed class PullDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched);
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
         page.Data[1].Revision.Should().Be(2);
         page.Data[1].Reason.Should().Be("ingest");

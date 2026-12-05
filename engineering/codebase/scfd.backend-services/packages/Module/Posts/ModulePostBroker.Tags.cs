@@ -1,4 +1,5 @@
 using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -78,7 +79,7 @@ internal sealed partial class ModulePostBroker
         if (done && current && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
             var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, "post.changed", null, null, now, postFilters, ct);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
         if (done && current && record.RunId is { } runId)
@@ -207,7 +208,7 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         if (await ResolveAsync(connection, transaction, postId, now, true, ct, onlyIfChanged: true))
             await DeliveryEventWriter.AppendAsync(connection, transaction,
-                (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, "post.changed", null, null, now, postFilters, ct);
+                (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
         var current = (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
         bool ruleTagged = await PostSql.ScalarAsync(connection, transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule

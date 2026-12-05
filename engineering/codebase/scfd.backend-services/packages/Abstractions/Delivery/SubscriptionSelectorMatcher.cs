@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
@@ -102,18 +103,18 @@ public static class SubscriptionSelectorMatcher
     /// <param name="seen">Whether the subscription already holds an event of the post.</param>
     /// <param name="unmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
     /// <param name="stateChanged">Whether the post's state differs from the one its last event carried.</param>
-    public static string? Choose(string type, SelectorVerdict verdict, bool seen, bool unmatched, bool stateChanged)
+    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdict verdict, bool seen, bool unmatched, bool stateChanged)
     {
-        bool content = type is DeliveryEventTypes.PostNew or DeliveryEventTypes.PostChanged or DeliveryEventTypes.PostExtracted;
+        bool content = type is DeliveryEventType.PostNew or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted;
 
         if (!seen)
-            return content && verdict == SelectorVerdict.Match ? DeliveryEventTypes.PostNew : null;
+            return content && verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : null;
         if (!content || verdict == SelectorVerdict.Match)
             return type;
         if (unmatched)
             return null;
 
-        return verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : stateChanged ? type : null;
+        return verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : stateChanged ? type : null;
     }
 
     /// <summary>Tells whether the tag value names one of the selector's values.</summary>

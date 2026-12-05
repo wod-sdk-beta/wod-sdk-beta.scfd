@@ -134,7 +134,7 @@ public sealed class EventContractPagesTests
         var (newBytes, newPage) = await PullAsync(null, 1);
         var created = Events(newPage).Single();
         created.GetProperty("postId").GetGuid().Should().Be(rich.Id, "the filter rejects the concert saved before it");
-        created.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostNew);
+        created.GetProperty("type").GetString().Should().Be("post.new");
         var createdData = created.GetProperty("data");
         createdData.TryGetProperty("classification", out _).Should().BeFalse("relevance is each subscriber's call, never delivered");
         createdData.GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
@@ -153,7 +153,7 @@ public sealed class EventContractPagesTests
         await SaveAsync(Rich(Tick(), "180000"));
         var (changedBytes, changedPage) = await PullAsync(Next(newPage), 1);
         var changed = Events(changedPage).Single();
-        changed.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostChanged);
+        changed.GetProperty("type").GetString().Should().Be("post.changed");
         changed.GetProperty("revision").GetInt32().Should().Be(2);
         changed.GetProperty("postId").GetGuid().Should().Be(rich.Id);
         files.Add(new("03-changed.json", ["post.changed"], normalizer.Normalize(changedBytes)));
@@ -186,8 +186,8 @@ public sealed class EventContractPagesTests
         var (lifecycleBytes, lifecyclePage) = await PullAsync(Next(emptyPage), 7);
 
         Events(lifecyclePage).Select(item => item.GetProperty("type").GetString()).Should().Equal(
-            DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState, DeliveryEventTypes.LinkState, DeliveryEventTypes.PostMerged,
-            DeliveryEventTypes.PostChanged, DeliveryEventTypes.PostUnmerged, DeliveryEventTypes.PostUnmerged);
+            "post.new", "link.state", "link.state", "post.merged",
+            "post.changed", "post.unmerged", "post.unmerged");
         var merged = Events(lifecyclePage)[3];
         merged.GetProperty("postId").GetGuid().Should().Be(mirror.Id);
         merged.GetProperty("data").GetProperty("mergedInto").GetGuid().Should().Be(rich.Id);
@@ -232,7 +232,7 @@ public sealed class EventContractPagesTests
         await PurgeAsync(database, Guid.Parse(subscriptionId), rich.Id, current.Revision + 1, Tick());
         var (purgedBytes, purgedPage) = await PullAsync(Next(placePage), 1);
         var purged = Events(purgedPage).Single();
-        purged.GetProperty("type").GetString().Should().Be(DeliveryEventTypes.PostPurged);
+        purged.GetProperty("type").GetString().Should().Be("post.purged");
         purged.TryGetProperty("data", out _).Should().BeFalse("a row without a payload serves no data");
         files.Add(new("08-purged.json", ["post.purged"], normalizer.Normalize(purgedBytes)));
 
@@ -257,7 +257,7 @@ public sealed class EventContractPagesTests
 
         var (unmatchedBytes, unmatchedPage) = await PullAsync(Next(deadlinePage), 2);
 
-        Events(unmatchedPage).Select(item => item.GetProperty("type").GetString()).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched);
+        Events(unmatchedPage).Select(item => item.GetProperty("type").GetString()).Should().Equal("post.new", "post.unmatched");
         Events(unmatchedPage).Should().OnlyContain(item => item.GetProperty("postId").GetGuid() == market.Id);
         Events(unmatchedPage).Select(item => item.GetProperty("revision").GetInt32()).Should().Equal(1, 2);
         Events(unmatchedPage)[1].GetProperty("data").GetProperty("title").GetString().Should().Be("Концерт в арт-пространстве");
@@ -458,8 +458,8 @@ public sealed class EventContractPagesTests
             """;
         command.Parameters.AddWithValue("subscription", subscription);
         command.Parameters.AddWithValue("event", Guid.CreateVersion7(at));
-        command.Parameters.AddWithValue("item", ContractNormalizer.ItemId(post, revision, DeliveryEventTypes.PostPurged));
-        command.Parameters.AddWithValue("type", DeliveryEventTypes.PostPurged);
+        command.Parameters.AddWithValue("item", ContractNormalizer.ItemId(post, revision, "post.purged"));
+        command.Parameters.AddWithValue("type", "post.purged");
         command.Parameters.AddWithValue("post", post);
         command.Parameters.AddWithValue("key", post.ToString("N"));
         command.Parameters.AddWithValue("revision", revision);

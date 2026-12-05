@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -80,7 +81,7 @@ public sealed class SectionImpliedTagsTests
 
         var events = Events(await PullAsync(host, subscription, 1));
 
-        events.Select(item => item.Type).Should().Equal("post.new");
+        events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
         events[0].Revision.Should().Be(1);
         events[0].Data!.Value.GetProperty("base").GetProperty("tags").GetArrayLength().Should().Be(3, "post.new already carries the rule tags");
     }
@@ -218,8 +219,8 @@ public sealed class SectionImpliedTagsTests
         post.Revision.Should().Be(2, "tags an existing post gains are a revision, as any tag write is");
         (await WorkAsync(host, post.Id, "post-tags")).Should().Be(0);
         (await WorkAsync(host, post.Id, "extract-listing")).Should().Be(1);
-        Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
-        Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal(["post.new"],
+        Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
+        Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal([DeliveryEventType.PostNew],
             "a filter that ignores tag-only changes, as the marketplace one does, gets no post.changed for tags a backfill wrote");
     }
 
@@ -237,13 +238,13 @@ public sealed class SectionImpliedTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(2, "a model's tags are a revision");
-        Events(await PullAsync(host, plain, 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
-        Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal("post.new");
+        Events(await PullAsync(host, plain, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
+        Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         await olx.SaveAsync(pipeline, "IDretg", Title, "Ijaraga 2 xonali kvartira. Narxi 450 USD oyiga. Depozit: 450 USD.");
 
-        Events(await PullAsync(host, quiet, 2)).Select(item => item.Type).Should().Equal("post.new", "post.changed");
+        Events(await PullAsync(host, quiet, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
         Events(await PullAsync(host, quiet, 2))[1].Revision.Should().Be(3, "a new text is a content change and goes out");
     }
 
@@ -268,7 +269,7 @@ public sealed class SectionImpliedTagsTests
 
         var delivered = Events(await PullAsync(host, listings.Id, 1));
 
-        delivered.Select(item => item.Type).Should().Equal("post.new");
+        delivered.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
         delivered[0].PostId.Should().Be(saved.Post.Id);
         delivered[0].Match.Should().NotBeNull();
         delivered[0].Match!.Verdict.Should().Be(SelectorVerdict.Match, "the rule's tags are an answer the selector reads");
@@ -323,7 +324,7 @@ public sealed class SectionImpliedTagsTests
 
         var events = Events(await PullAsync(host, holder, 2));
 
-        events.Select(item => item.Type).Should().Equal("post.new", "post.extracted");
+        events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
         var extracted = events[1];
         extracted.PostId.Should().Be(saved.Post.Id);
         extracted.Revision.Should().Be(1, "the answer adds no revision");
@@ -364,7 +365,7 @@ public sealed class SectionImpliedTagsTests
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
 
-        Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal("post.new", "post.extracted");
+        Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
 
         host.Scoped.GetRequiredService<IOptions<PostExtractionOptions>>().Value.Models = ["anthropic/claude-sonnet-5-5"];
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
@@ -372,7 +373,7 @@ public sealed class SectionImpliedTagsTests
 
         var events = Events(await PullAsync(host, subscription, 3));
 
-        events.Select(item => item.Type).Should().Equal("post.new", "post.extracted", "post.extracted");
+        events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted, DeliveryEventType.PostExtracted);
         events.Skip(1).Select(item => item.Revision).Should().OnlyContain(revision => revision == 1);
         events.Skip(1).Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty("listingAi").GetProperty("model").GetString())
             .Should().Equal("anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5");
@@ -392,7 +393,7 @@ public sealed class SectionImpliedTagsTests
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be("failed");
-        Events(await PullAsync(host, subscription, 1)).Select(item => item.Type).Should().Equal("post.new");
+        Events(await PullAsync(host, subscription, 1)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
         PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
     }
 

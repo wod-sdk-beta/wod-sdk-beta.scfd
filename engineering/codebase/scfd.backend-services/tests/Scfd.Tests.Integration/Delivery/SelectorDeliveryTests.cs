@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
@@ -9,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -53,7 +55,7 @@ public sealed class SelectorDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
-        item.Type.Should().Be(DeliveryEventTypes.PostNew);
+        item.Type.Should().Be(DeliveryEventType.PostNew);
         item.Reason.Should().Be("backfill");
         item.PostId.Should().Be(fashion.Post.Id);
         item.PipelineId.Should().BeNull();
@@ -62,7 +64,7 @@ public sealed class SelectorDeliveryTests
         item.Match!.SelectorVersion.Should().Be(1);
         item.Match.Verdict.Should().Be(SelectorVerdict.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
-        item.ItemId.Should().Be(Item(fashion.Post.Id, 1, DeliveryEventTypes.PostNew));
+        item.ItemId.Should().Be(Item(fashion.Post.Id, 1, DeliveryEventType.PostNew));
         (await host.ScalarAsync<string>("""
             SELECT (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'pending') FROM scfd.subscription_selectors
             WHERE subscription_id=@id AND version=1
@@ -135,13 +137,13 @@ public sealed class SelectorDeliveryTests
 
         var page = await PullUntilAsync(host.Delivery, subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
-        item.Type.Should().Be(DeliveryEventTypes.PostNew);
+        item.Type.Should().Be(DeliveryEventType.PostNew);
         item.PostId.Should().Be(saved.Post.Id);
         item.Revision.Should().Be(2);
         item.Reason.Should().Be("ingest");
         item.Match!.Verdict.Should().Be(SelectorVerdict.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
-        item.ItemId.Should().Be(Item(saved.Post.Id, 2, DeliveryEventTypes.PostNew));
+        item.ItemId.Should().Be(Item(saved.Post.Id, 2, DeliveryEventType.PostNew));
     }
 
     [Fact]
@@ -156,7 +158,7 @@ public sealed class SelectorDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 3);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 2, 4);
         page.Data.Select(item => item.Match!.Verdict).Should().Equal(SelectorVerdict.Match, SelectorVerdict.NoMatch, SelectorVerdict.Match);
         page.Data[1].Match!.Clauses.Should().Equal("no-subject");
@@ -178,7 +180,7 @@ public sealed class SelectorDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.LinkState);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState);
         page.Data.Should().OnlyContain(item => item.PostId == held.Post.Id);
         page.Data[1].Match!.Verdict.Should().Be(SelectorVerdict.Match);
     }
@@ -236,15 +238,15 @@ public sealed class SelectorDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostNew);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostUnmatched, DeliveryEventType.PostNew);
         page.Data.Select(item => item.Reason).Should().Equal("resync", "backfill");
         page.Data.Select(item => item.PostId).Should().Equal(leaving.Post.Id, joining.Post.Id);
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 2);
         page.Data[0].Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
         page.Data[0].Match!.Clauses.Should().Equal("no-subject");
         page.Data[1].Match!.Clauses.Should().Equal("type:event", "domain:sports");
-        page.Data[0].ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventTypes.PostUnmatched, ":s2"));
-        page.Data[1].ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventTypes.PostNew, ":s2"));
+        page.Data[0].ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"));
+        page.Data[1].ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventType.PostNew, ":s2"));
         (await host.ScalarAsync<string>("""
             SELECT changed_by || '|' || (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'unmatched') || ',' || (counts->>'rematched')
                 || ',' || (counts->>'pending') FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2
@@ -266,12 +268,12 @@ public sealed class SelectorDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 3);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 1, 1);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "resync", "resync");
         page.Data.Select(item => item.Match!.SelectorVersion).Should().Equal(1, 2, 3);
-        page.Data.Select(item => item.ItemId).Should().Equal(Item(saved.Post.Id, 1, DeliveryEventTypes.PostNew),
-            Item(saved.Post.Id, 1, DeliveryEventTypes.PostUnmatched, ":s2"), Item(saved.Post.Id, 1, DeliveryEventTypes.PostChanged, ":s3"));
+        page.Data.Select(item => item.ItemId).Should().Equal(Item(saved.Post.Id, 1, DeliveryEventType.PostNew),
+            Item(saved.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"), Item(saved.Post.Id, 1, DeliveryEventType.PostChanged, ":s3"));
     }
 
     [Fact]
@@ -445,7 +447,7 @@ public sealed class SelectorDeliveryTests
         await ReviseAsync(host, "week", "A marathon.", SportsTags);
         var unmatched = (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, page.Next)).Data.Should().ContainSingle().Subject;
 
-        unmatched.Type.Should().Be(DeliveryEventTypes.PostUnmatched);
+        unmatched.Type.Should().Be(DeliveryEventType.PostUnmatched);
         unmatched.Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
         unmatched.Data!.Value.GetProperty("context").GetProperty("defaultKind").GetString().Should().Be("trade-fair");
     }
@@ -502,8 +504,8 @@ public sealed class SelectorDeliveryTests
         return await SaveAsync(host, key, text, tags);
     }
 
-    private static string Item(Guid postId, int revision, string type, string suffix = "") =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{type}{suffix}"))).ToLowerInvariant();
+    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static async Task ExpectFailureAsync(PostHost host, SubscriptionDeclaration declaration, AppErrorType type) =>
         (await host.Delivery.SubscribeAsync(declaration)).Should().BeOfType<Result<SubscriptionModel>.Failure>().Which.Error.Type.Should().Be(type);

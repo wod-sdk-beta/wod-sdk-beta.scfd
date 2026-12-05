@@ -5,7 +5,7 @@
 
 | Implements (Abstractions) | How |
 |---|---|
-| `Delivery.SubscriptionModel` · `DeliveryEvent` · `DeliveryEventTypes` · `CursorPage<T>`, and the subscription broker this lane declares | one durable log per subscription in `scfd.subscription_event`; the pull cursor reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())` |
+| `Delivery.SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>`, and the subscription broker this lane declares | one durable log per subscription in `scfd.subscription_event`; the pull cursor reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())` |
 
 - Owns: `scfd.subscriptions`, `scfd.subscription_event`, `scfd.subscription_selectors`.
 - Rules: rows hold references and the immutable post revision snapshot, payloads render at read time; at least once;

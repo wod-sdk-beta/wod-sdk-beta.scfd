@@ -662,7 +662,7 @@ export const PostLinkKind = {
 
 export type PostLinkKind = (typeof PostLinkKind)[keyof typeof PostLinkKind];
 
-/** Defines the type of a subscription event, mirroring `DeliveryEventTypes`. */
+/** Defines the type of a subscription event, mirroring `DeliveryEventType`. */
 export const DeliveryEventType = {
   /** Refers to a post the subscription sees for the first time. */
   PostNew: 'post.new',

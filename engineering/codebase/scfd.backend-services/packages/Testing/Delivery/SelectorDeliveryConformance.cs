@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -94,11 +96,11 @@ public abstract class SelectorDeliveryConformance
         page.Data.Should().HaveCount(2);
         page.Data.Select(item => item.PostId).Should().Equal(before.Post.Id, after.Post.Id);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "ingest");
-        page.Data.Should().OnlyContain(item => item.Type == DeliveryEventTypes.PostNew && item.Revision == 1 && item.PipelineId == null);
+        page.Data.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew && item.Revision == 1 && item.PipelineId == null);
         page.Data.Should().OnlyContain(item => item.Context["catalog"] == "events-fashion");
         page.Data.Should().OnlyContain(item => item.Match != null && item.Match.SelectorVersion == 1 && item.Match.Verdict == SelectorVerdict.Match);
         page.Data.Should().OnlyContain(item => item.Match!.Clauses.SequenceEqual(new[] { "type:event", "domain:style-fashion" }));
-        page.Data.Select(item => item.ItemId).Should().Equal(Item(before.Post.Id, 1, DeliveryEventTypes.PostNew), Item(after.Post.Id, 1, DeliveryEventTypes.PostNew));
+        page.Data.Select(item => item.ItemId).Should().Equal(Item(before.Post.Id, 1, DeliveryEventType.PostNew), Item(after.Post.Id, 1, DeliveryEventType.PostNew));
     }
 
     /// <summary>A post the selector cannot judge yet sends nothing; the revision that brings its tags arrives as
@@ -119,13 +121,13 @@ public abstract class SelectorDeliveryConformance
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
-        item.Type.Should().Be(DeliveryEventTypes.PostNew);
+        item.Type.Should().Be(DeliveryEventType.PostNew);
         item.PostId.Should().Be(waiting.Post.Id);
         item.Revision.Should().Be(2);
         item.Reason.Should().Be("ingest");
         item.Match!.Verdict.Should().Be(SelectorVerdict.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
-        item.ItemId.Should().Be(Item(waiting.Post.Id, 2, DeliveryEventTypes.PostNew));
+        item.ItemId.Should().Be(Item(waiting.Post.Id, 2, DeliveryEventType.PostNew));
     }
 
     /// <summary>The beauty rule: an <c>except</c> on a domain include holds a post whose most specific node sits under it,
@@ -155,7 +157,7 @@ public abstract class SelectorDeliveryConformance
 
         var next = await PollAsync(subscription.Id, page => page.Data.Count >= 2, first.Next);
 
-        next.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
+        next.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         next.Data.Should().OnlyContain(item => item.PostId == show.Post.Id);
         next.Data.Select(item => item.Revision).Should().Equal(2, 4);
         next.Data[0].Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
@@ -202,7 +204,7 @@ public abstract class SelectorDeliveryConformance
 
         page.Data.Should().HaveCount(2, "a post reaches the selector through its included, not excluded, link");
         page.Data.Select(item => item.PostId).Should().Equal(included.Post.Id, shared.Post.Id);
-        page.Data.Should().OnlyContain(item => item.Type == DeliveryEventTypes.PostNew);
+        page.Data.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew);
         foreach (var item in page.Data)
         {
             item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "events-fashion" }, "the event's own context stays the subscription's");
@@ -243,16 +245,16 @@ public abstract class SelectorDeliveryConformance
         page.Data.Should().HaveCount(2);
         var unmatched = page.Data.Single(item => item.PostId == leaving.Post.Id);
         var added = page.Data.Single(item => item.PostId == joining.Post.Id);
-        unmatched.Type.Should().Be(DeliveryEventTypes.PostUnmatched);
+        unmatched.Type.Should().Be(DeliveryEventType.PostUnmatched);
         unmatched.Reason.Should().Be("resync");
         unmatched.Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
         unmatched.Match.Clauses.Should().Equal("no-subject");
-        unmatched.ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventTypes.PostUnmatched, ":s2"));
-        added.Type.Should().Be(DeliveryEventTypes.PostNew);
+        unmatched.ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"));
+        added.Type.Should().Be(DeliveryEventType.PostNew);
         added.Reason.Should().Be("backfill");
         added.Match!.Verdict.Should().Be(SelectorVerdict.Match);
         added.Match.Clauses.Should().Equal("type:event", "domain:sports");
-        added.ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventTypes.PostNew, ":s2"));
+        added.ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventType.PostNew, ":s2"));
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 2);
     }
 
@@ -272,12 +274,12 @@ public abstract class SelectorDeliveryConformance
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 3);
 
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostChanged);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 1, 1);
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "resync", "resync");
         page.Data.Select(item => item.Match!.SelectorVersion).Should().Equal(1, 2, 3);
-        page.Data.Select(item => item.ItemId).Should().Equal(Item(saved.Post.Id, 1, DeliveryEventTypes.PostNew),
-            Item(saved.Post.Id, 1, DeliveryEventTypes.PostUnmatched, ":s2"), Item(saved.Post.Id, 1, DeliveryEventTypes.PostChanged, ":s3"));
+        page.Data.Select(item => item.ItemId).Should().Equal(Item(saved.Post.Id, 1, DeliveryEventType.PostNew),
+            Item(saved.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"), Item(saved.Post.Id, 1, DeliveryEventType.PostChanged, ":s3"));
     }
 
     /// <summary>A selector equal to the stored one, once normalized, writes nothing: the version stays and no event follows.</summary>
@@ -505,8 +507,8 @@ public abstract class SelectorDeliveryConformance
         Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
     };
 
-    private static string Item(Guid postId, int revision, string type, string suffix = "") =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{type}{suffix}"))).ToLowerInvariant();
+    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");

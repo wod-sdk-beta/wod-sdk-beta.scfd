@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -259,15 +261,15 @@ public sealed class SubscriptionOperationsTests
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
 
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.B, seed.E);
-        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventTypes.PostNew, DeliveryEventTypes.PostNew, DeliveryEventTypes.PostUnmatched, DeliveryEventTypes.PostUnmatched);
+        page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostUnmatched);
         page.Data.Select(item => item.Reason).Should().Equal("ingest", "backfill", "resync", "resync");
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 1);
         page.Data.Select(item => item.Match!.Verdict).Should().Equal(SelectorVerdict.Match, SelectorVerdict.Match, SelectorVerdict.NoMatch, SelectorVerdict.NoMatch);
         page.Data[1].Match!.Clauses.Should().Equal("type:event", "domain:style-fashion");
         page.Data[2].Match!.Clauses.Should().Equal("no-subject");
-        page.Data[1].ItemId.Should().Be(Item(seed.A, 1, DeliveryEventTypes.PostNew, ":s1"));
-        page.Data[2].ItemId.Should().Be(Item(seed.B, 1, DeliveryEventTypes.PostUnmatched, ":s1"));
-        page.Data[3].ItemId.Should().Be(Item(seed.E, 2, DeliveryEventTypes.PostUnmatched, ":s1"));
+        page.Data[1].ItemId.Should().Be(Item(seed.A, 1, DeliveryEventType.PostNew, ":s1"));
+        page.Data[2].ItemId.Should().Be(Item(seed.B, 1, DeliveryEventType.PostUnmatched, ":s1"));
+        page.Data[3].ItemId.Should().Be(Item(seed.E, 2, DeliveryEventType.PostUnmatched, ":s1"));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.C)))
             .Should().Be(0, "a post the selector cannot judge yet gets nothing");
     }
@@ -427,8 +429,8 @@ public sealed class SubscriptionOperationsTests
     private static Guid[] InPostOrder(CaptureSaveResult first, CaptureSaveResult second) =>
         [.. new[] { first.Post.Id, second.Post.Id }.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
 
-    private static string Item(Guid postId, int revision, string type, string suffix = "") =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{type}{suffix}"))).ToLowerInvariant();
+    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static void ExpectFailure<T>(Result<T> result, AppErrorType type) where T : notnull =>
         result.Should().BeOfType<Result<T>.Failure>().Which.Error.Type.Should().Be(type);
