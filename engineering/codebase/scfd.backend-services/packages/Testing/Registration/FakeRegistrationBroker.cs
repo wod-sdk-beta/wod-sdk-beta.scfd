@@ -273,6 +273,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         if (Name(declaration.Name, RegistrationConstants.MaxNameLength) is not { } name)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
 
+        var key = Optional(declaration.Key)?.ToLowerInvariant();
+
+        if (key is not null && (key.Length > SourceConstants.MaxPostPublisherKeyLength || !SlugPattern().IsMatch(key)))
+            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
+
         var description = Optional(declaration.Description);
 
         if (description is { Length: > SourceConstants.MaxPostPublisherDescriptionLength })
@@ -280,15 +285,16 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            var index = publishers.FindIndex(publisher => string.Equals(publisher.Name, name, StringComparison.OrdinalIgnoreCase));
+            var existing = (key is null ? null : publishers.Find(publisher => publisher.Key == key))
+                ?? publishers.Find(publisher => string.Equals(publisher.Name, name, StringComparison.OrdinalIgnoreCase));
 
-            if (index >= 0)
-                return Ok(publishers[index]);
+            if (existing is not null)
+                return Ok(existing);
 
             var publisher = new PostPublisherModel
             {
                 Id = Guid.CreateVersion7(Clock.GetUtcNow()),
-                
+                Key = key ?? FreePublisherKey(name),
                 Name = name,
                 Description = description,
             };
@@ -488,6 +494,30 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>Derives a publisher's key from its name as the module does, numbered past the ones held; the caller holds
+    /// the gate.</summary>
+    private string FreePublisherKey(string name)
+    {
+        var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
+        var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
+
+        if (slug.Length > SourceConstants.MaxPostPublisherKeyLength)
+            slug = slug[..SourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+        if (slug.Length == 0)
+            slug = "publisher";
+
+        var candidate = slug;
+
+        for (var ordinal = 2; publishers.Exists(publisher => publisher.Key == candidate); ordinal++)
+        {
+            var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
+            var room = SourceConstants.MaxPostPublisherKeyLength - suffix.Length;
+            candidate = (slug.Length <= room ? slug : slug[..room].TrimEnd('-')) + suffix;
+        }
+
+        return candidate;
+    }
+
     private static string? Handle(SourceFamily family, string? raw)
     {
         var value = raw?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -605,6 +635,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
+
+    [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]
+    private static partial Regex ApostrophePattern();
+
+    [GeneratedRegex("[^a-z0-9]+")]
+    private static partial Regex NonSlugPattern();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex KeyPattern();

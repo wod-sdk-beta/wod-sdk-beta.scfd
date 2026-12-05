@@ -560,7 +560,42 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
     }
 
-    /// <summary>A blank name or a long description is refused.</summary>
+    /// <summary>A declaration without a key derives it from the name and numbers one another publisher holds.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldDeriveTheKeyFromTheName_AndNumberATakenOne()
+    {
+        var unique = Unique();
+
+        var first = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = $" Art Time’s Café! {unique} " }));
+        var second = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = $"Art-Times Cafe {unique}", Key = " " }));
+        var longest = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = unique + new string('a', 80) }));
+        var numbered = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = unique + new string('a', 81) }));
+
+        first.Key.Should().Be($"art-times-cafe-{unique}");
+        second.Id.Should().NotBe(first.Id);
+        second.Key.Should().Be($"art-times-cafe-{unique}-2");
+        longest.Key.Should().Be((unique + new string('a', 80))[..SourceConstants.MaxPostPublisherKeyLength]);
+        numbered.Key.Should().Be(longest.Key[..(SourceConstants.MaxPostPublisherKeyLength - 2)] + "-2");
+    }
+
+    /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name, and a taken
+    /// name still returns the publisher that holds it.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
+    {
+        var unique = Unique();
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $" KEYED-{unique} ", Name = $"Keyed {unique}x" }));
+
+        var byKey = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = publisher.Key, Name = $"Renamed {unique}" }));
+        var byName = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $"free-{unique}", Name = publisher.Name }));
+
+        publisher.Key.Should().Be($"keyed-{unique}");
+        byKey.Should().BeEquivalentTo(publisher);
+        byName.Should().BeEquivalentTo(publisher);
+        Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Id.Should().Be(publisher.Id);
+    }
+
+    /// <summary>A blank name, a key that is no slug or is too long, or a long description is refused.</summary>
     [Fact]
     public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {
@@ -571,6 +606,9 @@ public abstract class RegistrationBrokerConformance
         {
             Name = "Long", Description = new string('d', SourceConstants.MaxPostPublisherDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
+        foreach (var key in new[] { "ocharo.afisha", "two words", "-afisha", "afisha-", new string('k', SourceConstants.MaxPostPublisherKeyLength + 1) })
+            Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Keyless " + Unique(), Key = key }))
+                .Type.Should().Be(AppErrorType.Validation, key);
     }
 
     /// <summary>A source takes a display name and a publisher, keeps them when the update omits them, and loses them when

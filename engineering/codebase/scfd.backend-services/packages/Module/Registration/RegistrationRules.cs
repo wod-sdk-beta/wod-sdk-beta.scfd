@@ -257,6 +257,48 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
+    /// <summary>Normalizes a stated post publisher key: trimmed, lowercased, a slug within
+    /// <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; null when the request states none.</summary>
+    public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
+    {
+        var value = key?.Trim().ToLowerInvariant();
+
+        if (string.IsNullOrEmpty(value))
+            return (null, null);
+
+        return value.Length <= SourceConstants.MaxPostPublisherKeyLength && SlugPattern().IsMatch(value)
+            ? (value, null)
+            : (null, RegistrationErrors.Invalid(
+                $"The key must be 1–{SourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and inner hyphens."));
+    }
+
+    /// <summary>Derives a post publisher's key from its name: accents and apostrophes dropped, every other run outside
+    /// a–z and 0–9 one hyphen, cut to <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
+    /// nothing is left.</summary>
+    public static string DerivePostPublisherKey(string name)
+    {
+        var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
+        var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
+
+        if (slug.Length > SourceConstants.MaxPostPublisherKeyLength)
+            slug = slug[..SourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+
+        return slug.Length == 0 ? "publisher" : slug;
+    }
+
+    /// <summary>Numbers a derived key another publisher holds, <c>{key}-{ordinal}</c> within
+    /// <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
+    public static string NumberPostPublisherKey(string key, int ordinal)
+    {
+        if (ordinal < 2)
+            return key;
+
+        var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
+        var room = SourceConstants.MaxPostPublisherKeyLength - suffix.Length;
+
+        return (key.Length <= room ? key : key[..room].TrimEnd('-')) + suffix;
+    }
+
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
     /// <see cref="SourceConstants.MaxPostPublisherDescriptionLength"/>.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
@@ -441,6 +483,13 @@ internal static partial class RegistrationRules
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
+
+    /// <summary>Matches the combining accents a decomposed name carries, and the apostrophes a slug drops.</summary>
+    [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]
+    private static partial Regex ApostrophePattern();
+
+    [GeneratedRegex("[^a-z0-9]+")]
+    private static partial Regex NonSlugPattern();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex KeyPattern();

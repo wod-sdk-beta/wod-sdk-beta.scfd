@@ -18,8 +18,8 @@ describe('admin export', () => {
 
 describe('publisher names on the Sources page', () => {
   const publishers: PostPublisherModel[] = [
-    { id: 'afisha', name: 'Afisha Media Group' },
-    { id: 'teplo', name: 'Teplo Home Bakery' },
+    { id: 'afisha', key: 'afisha', name: 'Afisha Media Group' },
+    { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery' },
   ];
   const [afisha, teplo] = galleryPublishersOf(publishers, []);
 

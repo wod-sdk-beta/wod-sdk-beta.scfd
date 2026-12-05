@@ -133,6 +133,19 @@ public sealed class OcharoPostPublisherRuleTests
         source.PostPublisherId.Should().Be(declared.Id);
     }
 
+    [Fact]
+    public async Task Setup_keys_a_publisher_by_its_registry_id_and_reuses_the_key_under_any_name()
+    {
+        var registry = new FakeRegistrationBroker();
+        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Key = "afisha", Name = "Our Afisha" }));
+
+        Value(await Provisioner(registry).EnsureAsync(postPublisherIds: ["afisha", "caex"]));
+
+        var publishers = Value(await registry.ListPostPublishersAsync());
+        publishers.Select(publisher => publisher.Key).Should().BeEquivalentTo("afisha", "caex");
+        Value(await registry.ListSourcesAsync()).Should().Contain(source => source.PostPublisherId == kept.Id);
+    }
+
     private static IReadOnlySet<string> AllPublisherIds(OcharoSourceRegistry registry) => registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Lists the registry routes whose publisher declares no usable name, as <c>publisher/channel (seed)</c>.</summary>

@@ -18,7 +18,7 @@ public sealed class OcharoSelectorTests
     private static readonly IReadOnlyDictionary<string, PostPublisherModel> PostPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
         .Select((id, index) => (Id: id, PostPublisher: new PostPublisherModel
         {
-            Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), 
+            Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), Key = id,
             Name = OcharoSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id).Name,
         }))
         .ToDictionary(row => row.Id, row => row.PostPublisher);
@@ -94,7 +94,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not-a-publisher", Name = "Not a publisher" };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -120,6 +120,19 @@ public sealed class OcharoSelectorTests
     }
 
     [Fact]
+    public void Resolve_ShouldMatchAPublisherByItsKey_NeverByItsName()
+    {
+        var renamed = PostPublishers["afisha"] with { Name = "Renamed here" };
+        var namesake = PostPublishers["anons"] with { Key = "anons-by-hand" };
+
+        var resolved = OcharoSelector.Current.Resolve([renamed, namesake]).ValueOrThrow();
+        var listed = (Explicit with { Sources = [.. Explicit.Sources.Where(source => source.PostPublisher == "anons")] }).Resolve([namesake]);
+
+        resolved.Sources.Include.Should().ContainSingle().Which.PostPublisherId.Should().Be(renamed.Id);
+        listed.Should().BeOfType<Result<SubscriptionSelector>.Failure>();
+    }
+
+    [Fact]
     public void Resolve_WithFollowRegistry_ShouldSkipAListedPublisherTheContainerLacks()
     {
         var resolved = OcharoSelector.Current.Resolve([PostPublishers["afisha"], PostPublishers["anons"]]).ValueOrThrow();
@@ -141,7 +154,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not-a-publisher", Name = "Not a publisher" };
 
         foreach (IReadOnlyList<PostPublisherModel> container in new IReadOnlyList<PostPublisherModel>[] { [], [stranger] })
         {
@@ -345,11 +358,11 @@ public sealed class OcharoSelectorTests
         SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
 
-    /// <summary>The container's publisher for a registry publisher, named as the registry names it.</summary>
+    /// <summary>The container's publisher for a registry publisher, keyed by its id and named as the registry names it.</summary>
     private static PostPublisherModel GroupOf(string id)
     {
         var publisher = OcharoSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id);
-        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Name = publisher.Name };
+        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name };
     }
 
     private static SelectorPostFacts Post(string publisher, PostKind kind, IReadOnlyList<PostTag> tags)

@@ -21,7 +21,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
     /// request also switches on the registry cadences of pipelines that already exist, keeping any row they hold (a
     /// tuned interval, or the old fixed six hours) and adding the rows they lack. The capture cadence comes from the
     /// channel's profile, four daily windows on a cron by default, and the check runs every 24 hours. A source with no publisher joins
-    /// its post publisher, named as the registry names the publisher, and a source with no display name gets one;
+    /// its post publisher, keyed and named as the registry has the publisher, and a source with no display name gets one;
     /// a publisher or name an operator set is kept. With <c>selector</c> it also provisions Ocharo's one selector
     /// subscription, <c>ocharo-events</c> (<see cref="OcharoSelector"/>).</summary>
     /// <remarks>Repeat calls reuse identities. Call setup through one operator host at a time; the registry rejects conflicting creates.
@@ -135,9 +135,9 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 if (source.PostPublisherId is null || source.Name is null)
                 {
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
-                    PostPublisherModel? stored = publishers.FirstOrDefault(item => string.Equals(item.Name, publisher.Name, StringComparison.OrdinalIgnoreCase));
+                    PostPublisherModel? stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
                     if (stored is null)
-                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Name = publisher.Name }, cancellationToken)));
+                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name }, cancellationToken)));
 
                     int index = sources.IndexOf(source);
                     source = Value(await registry.UpdateSourceAsync(source.Id, new()

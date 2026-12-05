@@ -85,8 +85,9 @@ public interface IRegistrationBroker
     /// characters, a publisher of another container, or a publisher with <see cref="SourceUpdate.ClearPostPublisher"/>.</returns>
     Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default);
 
-    /// <summary>Declares a publisher of sources in a container; a name the container already holds, in any case, returns
-    /// that publisher unchanged.</summary>
+    /// <summary>Declares a publisher of sources in a container; a key or a name the container already holds, the name in
+    /// any case, returns that publisher unchanged, the key's holder first. A request without a key derives it from the
+    /// name.</summary>
     /// <param name="declaration">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name or

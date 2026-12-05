@@ -440,6 +440,28 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
+    [InlineData("Afisha Uzbekistan", "afisha-uzbekistan")]
+    [InlineData("  Tashkent Women's International Publisher ", "tashkent-womens-international-publisher")]
+    [InlineData("Yangi O‘zbekiston", "yangi-ozbekiston")]
+    [InlineData("Café & Co. (24/7)", "cafe-co-24-7")]
+    [InlineData("Афиша", "publisher")]
+    public void DerivePostPublisherKey_ShouldSlugTheName(string name, string expected)
+    {
+        RegistrationRules.DerivePostPublisherKey(name).Should().Be(expected);
+        RegistrationRules.NormalizePostPublisherKey(expected).Should().Be((expected, null));
+    }
+
+    [Fact]
+    public void NumberPostPublisherKey_ShouldStayWithinTheLongestKey_WithoutADoubledHyphen()
+    {
+        var key = new string('a', SourceConstants.MaxPostPublisherKeyLength - 3) + "-bb";
+
+        RegistrationRules.NumberPostPublisherKey("afisha", 1).Should().Be("afisha");
+        RegistrationRules.NumberPostPublisherKey("afisha", 2).Should().Be("afisha-2");
+        RegistrationRules.NumberPostPublisherKey(key, 2).Should().Be(key[..^3] + "-2");
+    }
+
+    [Theory]
     [InlineData(SourcePermission.Open, PipelineState.Active)]
     [InlineData(SourcePermission.Granted, PipelineState.Active)]
     [InlineData(SourcePermission.Restricted, PipelineState.PendingApproval)]

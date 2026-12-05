@@ -7,6 +7,7 @@ internal sealed class PostPublisherRow
 
     public required Guid Id { get; set; }
 
+    public required string Key { get; set; }
 
     public required string Name { get; set; }
 

@@ -176,7 +176,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
   `sources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
-  to the post publisher of that name and adds `postPublisher` and `sourceName` to that ref's context, where
+  to the post publisher whose `key` is its registry id and adds `postPublisher` and `sourceName` to that ref's context, where
   the payload `context` carries them. Name the publishers Ocharo should see
   (`ocharo setup --publisher afisha --publisher anons --publisher caex --publisher uzexpocentre --selector`; CAEx's calendar is a
   selected channel the default setup lacks, and Hunarmand stays out while it is paused, so leave it out); a

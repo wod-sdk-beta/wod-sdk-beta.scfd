@@ -19,7 +19,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 [Route(SourceRouteConstants.PostPublishers)]
 public sealed class PostPublishersController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Declares a post publisher, idempotent by name (operator only).</summary>
+    /// <summary>Declares a post publisher, idempotent by key or name (operator only).</summary>
     /// <param name="declaration">The publisher to declare.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]

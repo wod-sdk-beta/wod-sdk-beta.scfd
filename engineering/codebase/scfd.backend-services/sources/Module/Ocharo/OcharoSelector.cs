@@ -34,8 +34,8 @@ public sealed record OcharoSelector
     public required SubscriptionSelector Selector { get; init; }
 
     /// <summary>Gets whether the selector follows every registry publisher the container provisions, not only the ones
-    /// <see cref="Sources"/> list. <see cref="Resolve"/> then binds each post publisher of the container whose name is a
-    /// registry publisher's, in the registry's rank order, and a <see cref="Sources"/> entry only adds its context to its
+    /// <see cref="Sources"/> list. <see cref="Resolve"/> then binds each post publisher of the container whose key is a
+    /// registry publisher's id, in the registry's rank order, and a <see cref="Sources"/> entry only adds its context to its
     /// publisher. False, the default, binds exactly the listed publishers.</summary>
     public bool FollowRegistry { get; init; }
 
@@ -47,10 +47,10 @@ public sealed record OcharoSelector
     /// <summary>Gets the selector compiled into this version of the private source host.</summary>
     public static OcharoSelector Current { get; } = Load();
 
-    /// <summary>Returns the selector with each publisher bound to the container's post publisher of that name, adding the
+    /// <summary>Returns the selector with each publisher bound to the container's post publisher of that key, adding the
     /// registry's <c>postPublisher</c> (id) and <c>sourceName</c> (publisher name) to that ref's context.</summary>
-    /// <param name="publishers">The post publishers of the Ocharo container; a publisher is matched by the name the registry gives it,
-    /// without regard to case.</param>
+    /// <param name="publishers">The post publishers of the Ocharo container; a publisher is matched by its key, the
+    /// registry's publisher id, never by name.</param>
     /// <returns>The selector to subscribe with. A listed selector binds the publishers <see cref="Sources"/> list, in that
     /// order, and answers a validation error naming the first one the container lacks. A selector that follows the
     /// registry binds every provisioned publisher in registry rank order, skips a listed one that is not provisioned and
@@ -68,7 +68,7 @@ public sealed record OcharoSelector
         foreach (var source in Sources)
         {
             var publisher = OcharoSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == source.PostPublisher);
-            var stored = publishers.FirstOrDefault(item => string.Equals(item.Name, publisher.Name, StringComparison.OrdinalIgnoreCase));
+            var stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
 
             if (stored is null)
                 return Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
@@ -86,7 +86,7 @@ public sealed record OcharoSelector
         var include = new List<SelectorSourceRef>();
         foreach (var publisher in OcharoSourceRegistry.Current.PostPublishers.OrderBy(publisher => publisher.Rank))
         {
-            var stored = publishers.FirstOrDefault(item => string.Equals(item.Name, publisher.Name, StringComparison.OrdinalIgnoreCase));
+            var stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
             if (stored is not null)
                 include.Add(Bind(stored, publisher, overrides.GetValueOrDefault(publisher.Id)));
         }

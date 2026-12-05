@@ -15,6 +15,9 @@ public static class SourceConstants
     /// <summary>Holds the prefix of a Telegram handle.</summary>
     public const string TelegramHandlePrefix = "tg:";
 
+    /// <summary>Holds the longest post publisher key.</summary>
+    public const int MaxPostPublisherKeyLength = 64;
+
     /// <summary>Holds the longest post publisher description.</summary>
     public const int MaxPostPublisherDescriptionLength = 1000;
 

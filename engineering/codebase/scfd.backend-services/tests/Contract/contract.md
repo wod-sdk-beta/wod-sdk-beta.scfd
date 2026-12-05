@@ -70,6 +70,9 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 
 `wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-05: every post publisher has a unique `key` (`PostPublisherModel.key`; optional on a declaration), and the
+  Ocharo selector binds publishers by it. The pages did not change. Move: the `fe-scfd` `./contracts` mirror moved with
+  it; a host's own `IRegistrationBroker` or `PostPublisherModel` construction states the key.
 - 2026-12-05: a source group is a post publisher. A selector ref's `groupId` is `postPublisherId` in
   `selector/subscription.json`, and the context key `sourceGroup` is `postPublisher`. Breaking. Move: the Events golden
   copy and its `sourceGroup` name fallback; the `fe-scfd` `./contracts` mirror moved with it.

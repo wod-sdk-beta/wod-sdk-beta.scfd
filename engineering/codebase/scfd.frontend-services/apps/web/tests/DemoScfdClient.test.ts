@@ -71,6 +71,10 @@ describe('standalone demo client', () => {
     expect(revisions.ok && revisions.value.map((row) => row.changed)).toEqual([['location'], ['created']]);
     const again = await api.createPostPublisher({ name: 'afisha' });
     expect(again.ok && again.value.name).toBe('Afisha');
+    const byKey = await api.createPostPublisher({ key: 'afisha', name: 'Another name' });
+    expect(byKey.ok && byKey.value.name).toBe('Afisha');
+    const derived = await api.createPostPublisher({ name: 'Anons!' });
+    expect(derived.ok && derived.value.key).toBe('anons-2');
     const reading = await api.setSourceReading(afisha.sourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });

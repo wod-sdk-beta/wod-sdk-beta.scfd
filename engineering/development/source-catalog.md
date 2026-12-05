@@ -41,8 +41,12 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   `MarketplaceSite`, and the site's `PostPublisher` is the publisher of the source it sets up. A new registry channel or
   site declares its publisher in the same record; setup declares the publisher and files the source under it on create,
   and on an existing source that has none. A source with a publisher keeps it, as it keeps its name.
-- **`name`.** The publisher `name` is its identity key and the only name it shows: setup and selectors match publishers by it,
-  in any case, and it never changes once declared.
+- **`key`.** A publisher's identity: a slug unique among publishers, at most 64 characters, with no product prefix. Setup
+  declares the Ocharo publisher id or the marketplace site key; a request without a key derives it from the name, numbered
+  when taken. Setup and selectors match publishers by key, never by name.
+- **`name`.** The only name a publisher shows, unique in any case; it never changes once declared. A declaration whose key
+  or name is taken returns that publisher unchanged, the key's holder first, so a publisher declared by hand under a
+  registry publisher's name keeps its own key and the Ocharo selector does not bind it.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source with no publisher.

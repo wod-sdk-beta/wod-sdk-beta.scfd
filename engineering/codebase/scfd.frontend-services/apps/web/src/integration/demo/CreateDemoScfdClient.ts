@@ -245,6 +245,25 @@ const DemoNewEntries: readonly {
 ];
 
 /** Each publisher's line on its tile. */
+/** The key the server derives from a publisher's name. */
+const demoKeyOf = (name: string): string =>
+  name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036f\u02bb\u02bc\u2018\u2019'`]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '') || 'publisher';
+
+/** Numbers a derived key past the ones other publishers hold. */
+const freeDemoKey = (key: string, taken: readonly string[]): string => {
+  let candidate = key;
+  for (let ordinal = 2; taken.includes(candidate); ordinal++)
+    candidate = `${key.slice(0, 63 - String(ordinal).length).replace(/-+$/, '')}-${ordinal}`;
+  return candidate;
+};
+
 const DemoPublishers: readonly { readonly name: string; readonly description: string }[] = [
   { name: 'Afisha', description: 'Event listings across Uzbekistan.' },
   { name: 'Anons', description: 'Event announcements.' },
@@ -292,6 +311,7 @@ export function createDemoScfdClient(): ScfdClient {
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', state: 'active', createdAtUtc: ago(60 * 24 * 30) }];
   const publishers: PostPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
+    key: demoKeyOf(publisher.name),
     ...publisher,
   }));
   const postPublisherId = (name: string) => publishers.find((publisher) => publisher.name === name)?.id;
@@ -1597,10 +1617,21 @@ export function createDemoScfdClient(): ScfdClient {
       return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
     if (method === DemoHttpMethod.Post && resource === DemoResource.PostPublishers && !itemId) {
       const name = String(body.name ?? '').trim();
-      const existing = publishers.find((publisher) => publisher.name.toLowerCase() === name.toLowerCase());
+      const key = String(body.key ?? '')
+        .trim()
+        .toLowerCase();
+      const existing =
+        publishers.find((publisher) => publisher.key === key) ??
+        publishers.find((publisher) => publisher.name.toLowerCase() === name.toLowerCase());
       if (existing) return reply(existing);
       const row: PostPublisherModel = {
         id: id(),
+        key:
+          key ||
+          freeDemoKey(
+            demoKeyOf(name),
+            publishers.map((publisher) => publisher.key),
+          ),
         name,
         ...(body.description ? { description: String(body.description) } : {}),
       };

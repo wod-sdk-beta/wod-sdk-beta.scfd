@@ -47,12 +47,13 @@ public sealed class SourceConsoleEndpointTests(ScfdApiFixture fixture)
         var postPublisherId = publisher.GetProperty("id").GetString();
         again.GetProperty("id").GetString().Should().Be(postPublisherId);
         again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a publisher");
-        Keys(publisher).Should().BeEquivalentTo("id", "name", "description");
+        publisher.GetProperty("key").GetString().Should().Be("afisha", "a request without a key derives it from the name");
+        Keys(publisher).Should().BeEquivalentTo("id", "key", "name", "description");
 
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "name", "description");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description");
 
         var named = await DataAsync(await admin.PutAsJsonAsync($"/api/sources/{lane.SourceId}", new { name = "Afisha.uz", postPublisherId }));
 

@@ -149,12 +149,16 @@ export interface SourceOverviewModel {
 /** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
 export interface PostPublisherModel {
   readonly id: string;
+  /** A slug unique among publishers; selectors match a publisher by it. */
+  readonly key: string;
   readonly name: string;
   readonly description?: string;
 }
 
-/** Declares a post publisher, idempotent by name. */
+/** Declares a post publisher, idempotent by key or name. */
 export interface PostPublisherDraft {
+  /** A slug of at most 64 lowercase letters, digits and inner hyphens; derived from the name when omitted. */
+  readonly key?: string;
   readonly name: string;
   readonly description?: string;
 }

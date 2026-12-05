@@ -50,6 +50,7 @@ public sealed class MarketplacePostPublisherRuleTests
             {
                 var source = sources.Single(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle);
                 publishers[source.PostPublisherId!.Value].Name.Should().Be(site.PostPublisher, site.Key);
+                publishers[source.PostPublisherId!.Value].Key.Should().Be(site.Key);
             }
         }
     }

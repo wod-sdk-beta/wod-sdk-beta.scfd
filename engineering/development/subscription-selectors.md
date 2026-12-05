@@ -129,7 +129,7 @@ adopter.
 Ocharo's selector is `ocharo setup … --selector` (`deployment.md` § Provisioning Ocharo on a target); `--selector-reset`
 puts the shipped file back after a client's edit. The file, `ocharo-selector.json` (format `ocharo-selector@1`), sets
 `followRegistry: true` (optional, false by default): setup binds the post publisher of every registry publisher the
-instance provisions, in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `sources[]`
+instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `sources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
 is not provisioned is skipped; an instance with no registry publisher refuses, and `sources` may be empty only with the
 flag. Without it the file lists the publishers it binds and refuses one that is missing. A consumer's cutover to

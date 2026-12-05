@@ -63,7 +63,7 @@ internal static class RegistrationMapper
     public static PostPublisherModel ToModel(this PostPublisherRow row) => new()
     {
         Id = row.Id,
-        
+        Key = row.Key,
         Name = row.Name,
         Description = row.Description,
     };

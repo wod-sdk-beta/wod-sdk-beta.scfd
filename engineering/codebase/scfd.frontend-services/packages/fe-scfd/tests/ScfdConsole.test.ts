@@ -256,8 +256,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
             ? [collected, groups === 2 ? { ...idle, postPublisherId: 'group-2' } : idle]
             : path === '/api/post-publishers'
               ? [
-                  { id: 'group-1', name: 'Afisha', description: 'Event listings.' },
-                  ...(groups === 2 ? [{ id: 'group-2', name: 'Telegram channels' }] : []),
+                  { id: 'group-1', key: 'afisha', name: 'Afisha', description: 'Event listings.' },
+                  ...(groups === 2 ? [{ id: 'group-2', key: 'telegram-channels', name: 'Telegram channels' }] : []),
                 ]
               : path === '/api/pipelines'
                 ? [

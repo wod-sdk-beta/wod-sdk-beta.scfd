@@ -76,6 +76,10 @@ pair; a change takes the next free number. Source readers add no schema.
   reads back: a selector ref's `groupId` is `postPublisherId`, the context key `sourceGroup` is `postPublisher`, and a
   search snapshot's publisher filters take the new names. A duplicate group's `groupId` is another thing and stays. Its
   Rollback restores the old names.
+- Every post publisher has a `key`, a slug unique among publishers (`050-post-publisher-key`, `ux_post_publishers_key`).
+  Its Apply takes the `catalog_key` of the publisher's sources without `ocharo.` or `marketplace.` (the key most sources
+  carry, then the oldest source's), else a slug of the name (`publisher` when empty), and numbers a taken one `-2` and on:
+  catalog keys claim first, by source count, then age. `sources.catalog_key` stays. Its Rollback drops the column.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
