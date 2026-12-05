@@ -5,10 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Entities;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Maps registry rows to the contract's models.</summary>
+/// <summary>Maps registry rows and entities to the contract's models.</summary>
 internal static class RegistrationMapper
 {
     public static TenantModel ToModel(this TenantRow row) => new()
@@ -60,15 +61,15 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static PostPublisherModel ToModel(this PostPublisherRow row) => new()
+    public static PostPublisherModel ToModel(this PostPublisher publisher) => new()
     {
-        Id = row.Id,
-        Key = row.Key,
-        Name = row.Name,
-        Description = row.Description,
-        IsDeclared = row.IsDeclared,
-        CreatedAt = row.CreatedAt,
-        UpdatedAt = row.UpdatedAt,
+        Id = publisher.Id,
+        Key = publisher.Key,
+        Name = publisher.Name,
+        Description = publisher.Description,
+        IsDeclared = publisher.IsDeclared,
+        CreatedAt = publisher.CreatedAt,
+        UpdatedAt = publisher.UpdatedAt,
     };
 
     public static PipelineModel ToModel(this PipelineRow row, IEnumerable<ScheduleRow> schedules) => new()

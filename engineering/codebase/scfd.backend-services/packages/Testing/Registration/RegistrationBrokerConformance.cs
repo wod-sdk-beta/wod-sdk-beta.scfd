@@ -548,11 +548,11 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclarePostPublisher_ShouldReturnTheSamePublisher_WhenTheNameRepeatsInAnyCase()
     {
         var unique = Unique();
-        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec
         {
             Key = $"afisha_{unique}", Name = $" Afisha {unique} ", Description = " Tashkent's listings ",
         }));
-        var again = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration
+        var again = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec
         {
             Key = $"other_{unique}", Name = $"AFISHA {unique}".ToUpperInvariant(),
         }));
@@ -570,7 +570,7 @@ public abstract class RegistrationBrokerConformance
         var name = "Keyless " + Unique();
 
         foreach (var key in new[] { null, string.Empty, " " })
-            Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = key!, Name = name }))
+            Error(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = key!, Name = name }))
                 .Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == name);
     }
@@ -581,10 +581,10 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
     {
         var unique = Unique();
-        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x" }));
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x" }));
 
-        var byKey = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = publisher.Key, Name = $"Renamed {unique}" }));
-        var byName = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $"free_{unique}", Name = publisher.Name }));
+        var byKey = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = publisher.Key, Name = $"Renamed {unique}" }));
+        var byName = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = $"free_{unique}", Name = publisher.Name }));
 
         publisher.Key.Should().Be($"keyed_{unique}");
         byKey.Should().BeEquivalentTo(publisher);
@@ -597,14 +597,14 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {
 
-        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "blank_name", Name = "  " }))
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "blank_name", Name = "  " }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec
         {
-            Key = "long_description", Name = "Long", Description = new string('d', PostSourceConstants.MaxPostPublisherDescriptionLength + 1),
+            Key = "long_description", Name = "Long", Description = new string('d', PostPublisherConstants.MaxDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
-        foreach (var key in new[] { "ocharo.afisha", "two words", "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", new string('k', PostSourceConstants.MaxPostPublisherKeyLength + 1) })
-            Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Malformed " + Unique(), Key = key }))
+        foreach (var key in new[] { "ocharo.afisha", "two words", "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", new string('k', PostPublisherConstants.MaxKeyLength + 1) })
+            Error(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Name = "Malformed " + Unique(), Key = key }))
                 .Type.Should().Be(AppErrorType.Validation, key);
     }
 
@@ -617,16 +617,17 @@ public abstract class RegistrationBrokerConformance
         source.Handle.Should().Be(handle);
         Error(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle + "h"))).Type.Should().Be(AppErrorType.Validation);
 
-        var name = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
-        var description = new string('d', PostSourceConstants.MaxPostPublisherDescriptionLength);
-        var key = Unique().PadRight(PostSourceConstants.MaxPostPublisherKeyLength, 'k');
-        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = key, Name = name, Description = description }));
+        var name = Unique().PadRight(PostPublisherConstants.MaxNameLength, 'n');
+        var description = new string('d', PostPublisherConstants.MaxDescriptionLength);
+        var key = Unique().PadRight(PostPublisherConstants.MaxKeyLength, 'k');
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = key, Name = name, Description = description }));
         (publisher.Key, publisher.Name, publisher.Description).Should().Be((key, name, description));
-        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "over_" + Unique(), Name = name + "n" }))
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "over_" + Unique(), Name = name + "n" }))
             .Type.Should().Be(AppErrorType.Validation);
 
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name })).Name.Should().Be(name);
-        Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name + "n" })).Type.Should().Be(AppErrorType.Validation);
+        var sourceName = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName })).Name.Should().Be(sourceName);
+        Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>A source that names no publisher takes its site's, one per handle: the handle is the name and its snake_case form
@@ -656,7 +657,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == telegram.PostPublisherId)
             .Should().Match<PostPublisherModel>(publisher => publisher.Name == "tg:" + channel && publisher.Key == "tg_" + channel);
 
-        var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "named_" + Unique(), Name = "Named " + Unique() }));
+        var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "named_" + Unique(), Name = "Named " + Unique() }));
         var filed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Page, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = named.Id,
@@ -686,7 +687,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
         Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Handle == handle);
 
-        var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "named_" + Unique(), Name = "Named " + Unique() }));
+        var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "named_" + Unique(), Name = "Named " + Unique() }));
         Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle) with { PostPublisherId = named.Id }))
             .PostPublisherId.Should().Be(named.Id);
     }
@@ -697,7 +698,7 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdatePostSource_ShouldSetAndKeepTheNameAndPublisher_AndClearOnlyTheName()
     {
         var source = await PostSourceAsync();
-        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "publisher_" + Unique(), Name = "Publisher " + Unique() }));
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_" + Unique(), Name = "Publisher " + Unique() }));
 
         var named = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = " Afisha.uz ", PostPublisherId = publisher.Id }));
 

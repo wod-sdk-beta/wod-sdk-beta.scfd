@@ -8,7 +8,7 @@ import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PostPublisherDraft, PostPublisherModel, PostSourceOverviewModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
-const declared = { isDeclared: true, createdAt: '2026-11-10T08:00:00Z' };
+const declared = { isDeclared: true, createdAt: '2026-11-10T08:00:00Z', updatedAt: '2026-11-10T08:00:00Z' };
 const teplo: PostPublisherModel = { id: 'publisher-teplo', key: 'teplo', name: 'Teplo', ...declared };
 const source: PostSourceOverviewModel = {
   postSourceId: 'source-1',

@@ -455,7 +455,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var second = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
-        var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherDeclaration
+        var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherSpec
             { Key = "arts_publisher", Name = "Arts publisher" })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();

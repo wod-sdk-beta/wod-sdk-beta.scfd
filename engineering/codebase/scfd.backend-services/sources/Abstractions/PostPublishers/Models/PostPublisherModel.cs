@@ -1,6 +1,6 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers;
 
-/// <summary>Represents a publisher of sources, such as a company whose channels or branches are its sources.</summary>
+/// <summary>Represents a publisher of post sources, such as a company whose channels or branches are its sources.</summary>
 public sealed record PostPublisherModel
 {
     /// <summary>Gets the publisher's identifier.</summary>
@@ -21,6 +21,6 @@ public sealed record PostPublisherModel
     /// <summary>Gets when the publisher was declared.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>Gets when the publisher was last saved; null for one nothing saved since the store began keeping the time.</summary>
-    public DateTimeOffset? UpdatedAt { get; init; }
+    /// <summary>Gets when the publisher was last saved.</summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
 }

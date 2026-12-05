@@ -452,19 +452,19 @@ public sealed class RegistrationRulesTests
         var (declaration, error) = RegistrationRules.SitePublisher(handle);
 
         error.Should().BeNull();
-        declaration.Should().Be(new PostPublisherDeclaration { Key = key, Name = handle });
+        declaration.Should().Be(new PostPublisherSpec { Key = key, Name = handle });
         RegistrationRules.NormalizePostPublisherKey(key).Should().Be((key, null));
     }
 
     [Fact]
     public void SitePublisher_ShouldCutTheKeyAndTheName_WhenTheHandleIsLong()
     {
-        var head = new string('a', PostSourceConstants.MaxPostPublisherKeyLength - 1);
-        var handle = head + "." + new string('b', RegistrationConstants.MaxNameLength);
+        var head = new string('a', PostPublisherConstants.MaxKeyLength - 1);
+        var handle = head + "." + new string('b', PostPublisherConstants.MaxNameLength);
 
         var (declaration, _) = RegistrationRules.SitePublisher(handle);
 
-        declaration.Should().Be(new PostPublisherDeclaration { Key = head, Name = handle[..RegistrationConstants.MaxNameLength] });
+        declaration.Should().Be(new PostPublisherSpec { Key = head, Name = handle[..PostPublisherConstants.MaxNameLength] });
     }
 
     [Theory]

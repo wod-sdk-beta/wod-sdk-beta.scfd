@@ -15,12 +15,6 @@ public static class PostSourceConstants
     /// <summary>Holds the prefix of a Telegram handle.</summary>
     public const string TelegramHandlePrefix = "tg:";
 
-    /// <summary>Holds the longest post publisher key.</summary>
-    public const int MaxPostPublisherKeyLength = 64;
-
-    /// <summary>Holds the longest post publisher description.</summary>
-    public const int MaxPostPublisherDescriptionLength = 1000;
-
     /// <summary>Holds the shortest gap between two requests to a host an operator may set, in milliseconds.</summary>
     public const int MinReadingDelayMs = 1000;
 

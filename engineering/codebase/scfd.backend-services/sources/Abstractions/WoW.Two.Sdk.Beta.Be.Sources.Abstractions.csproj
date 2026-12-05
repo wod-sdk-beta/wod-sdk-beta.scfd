@@ -2,16 +2,17 @@
 
   <!--
     The registry-neutral Sources contract: the reader, fetch, challenge and render seams, captures and source
-    category trees. It references the kernel WoW2.Sdk.Beta.Be.Abstractions alone: no framework reference, no
-    third-party package, no SCFD project (engineering/development/sources-family.md).
+    category trees, and the post publisher models. It references the kernel WoW2.Sdk.Beta.Be.Abstractions and
+    Sources.Domain alone: no framework reference, no third-party package, no SCFD project (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources</RootNamespace>
-    <Description>Sources contract: the reader, fetch, challenge and render seams, captures and source category trees, free of any registry or SCFD store.</Description>
+    <Description>Sources contract: the reader, fetch, challenge and render seams, captures, source category trees and post publisher models, free of any registry or SCFD store.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
+    <ProjectReference Include="../Domain/WoW.Two.Sdk.Beta.Be.Sources.Domain.csproj" />
   </ItemGroup>
 
 </Project>

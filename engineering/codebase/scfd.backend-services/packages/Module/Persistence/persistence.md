@@ -7,14 +7,15 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | Maps (`Rows/`) | Table |
 |---|---|
 | `TenantRow` · `ApiKeyRow` · `ContainerRow` · `CheckPolicyRow` · `PostSourceRow` · `PipelineRow` · `ScheduleRow` | `scfd.tenants` · `api_keys` · `containers` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `PostPublisherRow` | `scfd.post_publishers` (`006-source-groups`) |
+| `PostPublisher` (the `Sources.Domain` entity, not a row type here) | `scfd.post_publishers` (`006-source-groups`) |
 | `CatalogRecordRow` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
 - The context runs the be sdk's `AuditInterceptor`: a row that is `IModificationAuditable` (`PostSourceRow`,
-  `PostPublisherRow`) gets `updated_at` on every save, an insert included. `ExecuteUpdate` and SQL skip it, so each
-  sets `updated_at` itself.
+  `PostPublisher`) gets `updated_at` on every save, an insert included, and an `ICreationAuditable` one
+  (`PostPublisher`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
+  and a SQL insert of a publisher states both times.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.
 - Two small folders beside it:

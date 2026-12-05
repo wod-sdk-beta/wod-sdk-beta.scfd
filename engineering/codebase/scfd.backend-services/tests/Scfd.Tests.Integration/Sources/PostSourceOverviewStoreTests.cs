@@ -23,7 +23,7 @@ public sealed class PostSourceOverviewStoreTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
-        var publisher = PostSourceHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "afisha", Name = "Afisha" }));
+        var publisher = PostSourceHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha" }));
         PostSourceHost.Value(await host.Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { Name = "Afisha.uz", PostPublisherId = publisher.Id }));
         var fashion = await FashionAsync(host, source);
         host.Clock.Advance(TimeSpan.FromMinutes(1));

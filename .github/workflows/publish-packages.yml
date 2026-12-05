@@ -18,12 +18,13 @@ name: publish-packages
 on:
   push:
     branches: [main]
-    # The be paths match the plan job's: the folders packable-projects.sh prints (packages/* and the four
-    # sources/{Abstractions,Collection,Olx,Testing}), the shared build files and the analyzer the contract packages load.
+    # The be paths match the plan job's: the folders packable-projects.sh prints (packages/* and the five
+    # sources/{Abstractions,Collection,Domain,Olx,Testing}), the shared build files and the analyzer the contract packages load.
     paths:
       - 'engineering/codebase/scfd.backend-services/packages/**'
       - 'engineering/codebase/scfd.backend-services/sources/Abstractions/**'
       - 'engineering/codebase/scfd.backend-services/sources/Collection/**'
+      - 'engineering/codebase/scfd.backend-services/sources/Domain/**'
       - 'engineering/codebase/scfd.backend-services/sources/Olx/**'
       - 'engineering/codebase/scfd.backend-services/sources/Testing/**'
       - 'engineering/codebase/scfd.backend-services/tools/InterfaceDocumentation/**'

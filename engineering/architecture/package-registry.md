@@ -13,7 +13,8 @@
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
-| `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` only | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Domain` | domain (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Sources.Abstractions, Scfd.Module |
+| `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions`, Sources.Domain | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` | test kit (Sources family) | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Sources.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Sources.Olx` | edge (Sources family) | Sources.Abstractions, Sources.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |

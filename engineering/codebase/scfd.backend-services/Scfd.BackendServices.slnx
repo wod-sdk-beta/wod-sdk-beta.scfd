@@ -10,6 +10,7 @@
   <Folder Name="/Sources/">
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <Project Path="sources/Domain/WoW.Two.Sdk.Beta.Be.Sources.Domain.csproj" />
     <Project Path="sources/Olx/WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />

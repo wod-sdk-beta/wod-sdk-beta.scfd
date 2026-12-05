@@ -37,9 +37,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
 
     public async ValueTask<AppResult<PostPublisherModel>> HandleAsync(DeclarePostPublisherCommand message, CancellationToken ct)
     {
-        var declaration = message.Declaration;
-
-        return (await broker.DeclarePostPublisherAsync(declaration, ct)).ToAppResult();
+        return (await broker.DeclarePostPublisherAsync(message.Spec, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<IReadOnlyList<PostPublisherModel>>> HandleAsync(ListPostPublishersQuery message, CancellationToken ct)

@@ -188,7 +188,7 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "afisha", Name = "Afisha" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha" }));
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {

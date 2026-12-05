@@ -258,7 +258,7 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Normalizes a post publisher's key: trimmed, lowercased, snake_case within
-    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; a missing or blank one is refused.</summary>
+    /// <see cref="PostPublisherConstants.MaxKeyLength"/>; a missing or blank one is refused.</summary>
     public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
     {
         var value = key?.Trim().ToLowerInvariant();
@@ -266,15 +266,15 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(value))
             return (null, RegistrationErrors.Invalid("A publisher needs a key."));
 
-        return value.Length <= PostSourceConstants.MaxPostPublisherKeyLength && PostPublisherKeyPattern().IsMatch(value)
+        return value.Length <= PostPublisherConstants.MaxKeyLength && PostPublisherKeyPattern().IsMatch(value)
             ? (value, null)
             : (null, RegistrationErrors.Invalid(
-                $"The key must be 1–{PostSourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and single inner underscores."));
+                $"The key must be 1–{PostPublisherConstants.MaxKeyLength} lowercase letters, digits and single inner underscores."));
     }
 
     /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
     /// keyed by the handle's snake_case form. A handle with no a–z or 0–9 gives no key and is refused.</summary>
-    public static (PostPublisherDeclaration? Declaration, AppError? Error) SitePublisher(string handle)
+    public static (PostPublisherSpec? Spec, AppError? Error) SitePublisher(string handle)
     {
         var key = SitePublisherKey(handle);
 
@@ -282,27 +282,27 @@ internal static partial class RegistrationRules
             return (null, RegistrationErrors.Invalid(
                 "The handle holds no a–z or 0–9 to key a publisher: an operator must name the publisher."));
 
-        return (new PostPublisherDeclaration
+        return (new PostPublisherSpec
         {
             Key = key,
-            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
+            Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
         }, null);
     }
 
     /// <summary>Writes a handle in snake_case: accents and apostrophes dropped, every other run outside a–z and 0–9 one
-    /// underscore, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; empty when nothing is left.</summary>
+    /// underscore, cut to <see cref="PostPublisherConstants.MaxKeyLength"/>; empty when nothing is left.</summary>
     private static string SitePublisherKey(string handle)
     {
         var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
-        return slug.Length <= PostSourceConstants.MaxPostPublisherKeyLength
+        return slug.Length <= PostPublisherConstants.MaxKeyLength
             ? slug
-            : slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
+            : slug[..PostPublisherConstants.MaxKeyLength].TrimEnd('_');
     }
 
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
-    /// <see cref="PostSourceConstants.MaxPostPublisherDescriptionLength"/>.</summary>
+    /// <see cref="PostPublisherConstants.MaxDescriptionLength"/>.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
     {
         var trimmed = description?.Trim();
@@ -310,9 +310,9 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(trimmed))
             return (null, null);
 
-        return trimmed.Length <= PostSourceConstants.MaxPostPublisherDescriptionLength
+        return trimmed.Length <= PostPublisherConstants.MaxDescriptionLength
             ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The description must be at most {PostSourceConstants.MaxPostPublisherDescriptionLength} characters."));
+            : (null, RegistrationErrors.Invalid($"The description must be at most {PostPublisherConstants.MaxDescriptionLength} characters."));
     }
 
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
@@ -487,7 +487,7 @@ internal static partial class RegistrationRules
     private static partial Regex SlugPattern();
 
     /// <summary>Matches a post publisher key, the pattern <c>ck_post_publishers_key</c> holds.</summary>
-    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$")]
+    [GeneratedRegex(PostPublisherConstants.KeyPattern)]
     private static partial Regex PostPublisherKeyPattern();
 
     /// <summary>Matches the combining accents a decomposed name carries, and the apostrophes a slug drops.</summary>

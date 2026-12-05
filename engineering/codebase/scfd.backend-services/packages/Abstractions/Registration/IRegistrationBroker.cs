@@ -85,16 +85,15 @@ public interface IRegistrationBroker
     /// characters or a publisher of another container.</returns>
     Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
 
-    /// <summary>Declares a publisher of sources in a container; a key or a name the container already holds, the name in
-    /// any case, returns that publisher unchanged, the key's holder first. A request without a key derives it from the
-    /// name.</summary>
-    /// <param name="declaration">The publisher to declare.</param>
+    /// <summary>Declares a publisher of sources; a taken key, or a name taken in any case, returns that publisher
+    /// unchanged, the key's holder first.</summary>
+    /// <param name="spec">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The publisher; <c>NotFound</c> for an unknown container, <c>Validation</c> for a blank or long name or
-    /// a long description.</returns>
-    Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default);
+    /// <returns>The publisher; <c>Validation</c> for a blank or long name, a missing or malformed key or a long
+    /// description.</returns>
+    Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists a container's post publishers, by name.</summary>
+    /// <summary>Lists the post publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publishers; <c>NotFound</c> for an unknown container.</returns>
     Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default);

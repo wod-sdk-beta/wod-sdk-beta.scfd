@@ -37,6 +37,7 @@
     <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Challenges" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Rendering" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Categories" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.PostPublishers" />
   </ItemGroup>
 
   <PropertyGroup Condition="$(DomainProjectFolder.StartsWith('tests/'))">

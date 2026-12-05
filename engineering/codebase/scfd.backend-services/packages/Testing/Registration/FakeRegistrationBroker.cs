@@ -270,19 +270,19 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default)
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        if (Name(declaration.Name, RegistrationConstants.MaxNameLength) is not { } name)
+        if (Name(spec.Name, PostPublisherConstants.MaxNameLength) is not { } name)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
 
-        if (Optional(declaration.Key)?.ToLowerInvariant() is not { } key)
+        if (Optional(spec.Key)?.ToLowerInvariant() is not { } key)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("A publisher needs a key."));
-        if (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !PostPublisherKeyPattern().IsMatch(key))
+        if (key.Length > PostPublisherConstants.MaxKeyLength || !PostPublisherKeyPattern().IsMatch(key))
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
 
-        var description = Optional(declaration.Description);
+        var description = Optional(spec.Description);
 
-        if (description is { Length: > PostSourceConstants.MaxPostPublisherDescriptionLength })
+        if (description is { Length: > PostPublisherConstants.MaxDescriptionLength })
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The description is too long."));
 
         lock (gate)
@@ -509,10 +509,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         if (key.Length == 0)
             return null;
 
-        var declared = DeclarePostPublisherAsync(new PostPublisherDeclaration
+        var declared = DeclarePostPublisherAsync(new PostPublisherSpec
         {
             Key = key,
-            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
+            Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
         }).GetAwaiter().GetResult();
 
         return ((Result<PostPublisherModel>.Success)declared).Value.Id;
@@ -524,9 +524,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
-        return slug.Length <= PostSourceConstants.MaxPostPublisherKeyLength
+        return slug.Length <= PostPublisherConstants.MaxKeyLength
             ? slug
-            : slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
+            : slug[..PostPublisherConstants.MaxKeyLength].TrimEnd('_');
     }
 
     private static string? Handle(PostSourceFamily family, string? raw)
@@ -647,7 +647,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
 
-    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$")]
+    [GeneratedRegex(PostPublisherConstants.KeyPattern)]
     private static partial Regex PostPublisherKeyPattern();
 
     [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]

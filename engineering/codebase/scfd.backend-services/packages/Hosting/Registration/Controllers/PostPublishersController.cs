@@ -20,14 +20,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 public sealed class PostPublishersController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Declares a post publisher, idempotent by key or name (operator only).</summary>
-    /// <param name="declaration">The publisher to declare.</param>
+    /// <param name="spec">The publisher to declare.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
     [Authorize(Policy = AccessPolicies.ManagePostSources)]
     [ProducesResponseType<ApiResponse<PostPublisherModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Declare([FromBody] PostPublisherDeclaration declaration, CancellationToken ct)
+    public async Task<IActionResult> Declare([FromBody] PostPublisherSpec spec, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new DeclarePostPublisherCommand(declaration), ct);
+        var result = await sender.SendAsync(new DeclarePostPublisherCommand(spec), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostPublisherModel>.Ok(success.Data)),
