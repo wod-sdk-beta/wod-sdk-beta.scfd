@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
@@ -20,6 +21,34 @@ public static partial class SubjectQueryRules
     /// <param name="value">The value as sent.</param>
     public static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 
+    /// <summary>Reads a query value as one of a set, ignoring case and outer spaces; a number is not a value.</summary>
+    /// <param name="value">The value as sent; a blank one reads as no value.</param>
+    /// <param name="read">The member named, or null.</param>
+    /// <returns>False when the value names no member.</returns>
+    public static bool TryRead<TEnum>(string? value, out TEnum? read) where TEnum : struct, Enum
+    {
+        read = null;
+
+        if (Normalize(value) is not { } name) return true;
+
+        foreach (var member in Enum.GetValues<TEnum>())
+        {
+            if (!string.Equals(member.ToString(), name, StringComparison.OrdinalIgnoreCase)) continue;
+
+            read = member;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The failure of a subject type that is not one of the set.</summary>
+    public static AppError UnknownType() => SubjectErrors.Invalid("The type is event or listing.");
+
+    /// <summary>The failure of a role that is not one of the set.</summary>
+    public static AppError UnknownRole() => SubjectErrors.Invalid(
+        $"The role is one of {string.Join(", ", Enum.GetNames<SubjectRole>().Select(name => name.ToLowerInvariant()))}.");
+
     /// <summary>Trims a search text; null when blank.</summary>
     /// <param name="query">The text as sent.</param>
     public static string? Text(string? query) => string.IsNullOrWhiteSpace(query) ? null : query.Trim();
@@ -41,7 +70,7 @@ public static partial class SubjectQueryRules
     /// <param name="subjectType">The normalized type, or null.</param>
     /// <param name="domain">The normalized domain, or null.</param>
     /// <param name="limit">The most subjects.</param>
-    public static AppError? Search(string? query, string? subjectType, string? domain, int limit) =>
+    public static AppError? Search(string? query, SubjectType? subjectType, string? domain, int limit) =>
         query is { Length: > MaxQueryLength } ? SubjectErrors.Invalid($"The query must be 1 to {MaxQueryLength} characters.")
         : limit is < 1 or > SubjectRouteConstants.MaxSearchLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxSearchLimit}.")
         : Filters(subjectType, domain);
@@ -50,9 +79,9 @@ public static partial class SubjectQueryRules
     /// <param name="year">The year, or null.</param>
     /// <param name="role">The normalized role, or null.</param>
     /// <param name="limit">The page size.</param>
-    public static AppError? Posts(int? year, string? role, int limit) =>
+    public static AppError? Posts(int? year, SubjectRole? role, int limit) =>
         year is < MinYear or > MaxYear ? SubjectErrors.Invalid($"The year must be between {MinYear} and {MaxYear}.")
-        : role is not null && !SubjectRoles.All.Contains(role) ? SubjectErrors.Invalid($"The role is one of {string.Join(", ", SubjectRoles.All)}.")
+        : role is { } wanted && !Enum.IsDefined(wanted) ? UnknownRole()
         : limit is < 1 or > SubjectRouteConstants.MaxPostsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxPostsLimit}.")
         : null;
 
@@ -61,7 +90,7 @@ public static partial class SubjectQueryRules
     /// <param name="to">The last day.</param>
     /// <param name="subjectType">The normalized type, or null.</param>
     /// <param name="domain">The normalized domain, or null.</param>
-    public static AppError? Calendar(DateOnly from, DateOnly to, string? subjectType, string? domain) =>
+    public static AppError? Calendar(DateOnly from, DateOnly to, SubjectType? subjectType, string? domain) =>
         to < from ? SubjectErrors.Invalid("The window's last day must not come before its first.")
         : to.DayNumber - from.DayNumber > SubjectRouteConstants.MaxCalendarDays
             ? SubjectErrors.Invalid($"The window spans at most {SubjectRouteConstants.MaxCalendarDays} days after its first day.")
@@ -71,12 +100,12 @@ public static partial class SubjectQueryRules
     /// <param name="limit">The page size.</param>
     /// <param name="subjectType">The normalized type, or null.</param>
     /// <param name="domain">The normalized domain, or null.</param>
-    public static AppError? Events(int limit, string? subjectType, string? domain) =>
+    public static AppError? Events(int limit, SubjectType? subjectType, string? domain) =>
         limit is < 1 or > SubjectRouteConstants.MaxEventsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxEventsLimit}.")
         : Filters(subjectType, domain);
 
-    private static AppError? Filters(string? subjectType, string? domain) =>
-        subjectType is not null && !SubjectTypes.All.Contains(subjectType) ? SubjectErrors.Invalid("The type is event or listing.")
+    private static AppError? Filters(SubjectType? subjectType, string? domain) =>
+        subjectType is { } type && !Enum.IsDefined(type) ? UnknownType()
         : domain is not null && !IsDomainKey(domain) ? SubjectErrors.Invalid("The domain is a taxonomy key such as style-fashion.")
         : null;
 

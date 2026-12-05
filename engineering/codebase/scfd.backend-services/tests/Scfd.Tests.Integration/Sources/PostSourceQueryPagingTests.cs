@@ -152,7 +152,7 @@ public sealed class PostSourceQueryPagingTests
         do
         {
             var page = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source,
-                new PostSourcePostQuery { Sort = PostSourcePostSorts.Collected, Limit = 3, Cursor = cursor }));
+                new PostSourcePostQuery { Sort = PostSourcePostSort.Collected, Limit = 3, Cursor = cursor }));
             shown.AddRange(page.Items);
             cursor = page.NextCursor;
         }

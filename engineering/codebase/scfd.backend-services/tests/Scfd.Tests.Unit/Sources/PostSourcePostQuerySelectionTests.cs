@@ -59,10 +59,10 @@ public sealed class PostSourcePostQuerySelectionTests
 
     [Theory]
     [InlineData(null, new[] { "d", "c", "a", "b" })]
-    [InlineData("posted", new[] { "d", "c", "a", "b" })]
-    [InlineData("collected", new[] { "d", "c", "b", "a" })]
-    [InlineData("deleted", new[] { "c", "b", "d", "a" })]
-    public void Query_ShouldOrderNewestFirst(string? sort, string[] titles)
+    [InlineData(PostSourcePostSort.Posted, new[] { "d", "c", "a", "b" })]
+    [InlineData(PostSourcePostSort.Collected, new[] { "d", "c", "b", "a" })]
+    [InlineData(PostSourcePostSort.Deleted, new[] { "c", "b", "d", "a" })]
+    public void Query_ShouldOrderNewestFirst(PostSourcePostSort? sort, string[] titles)
     {
         var first = Run(new() { Sort = sort, Limit = 3 });
         var next = Run(new() { Sort = sort, Limit = 3, Cursor = first.NextCursor });
@@ -78,9 +78,9 @@ public sealed class PostSourcePostQuerySelectionTests
 
         Titles(Run(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["news", "event", "news"])) })).Should().Equal("a");
         Start(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["event"])) }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
-        Start(new() { Limit = 1, Cursor = first.NextCursor, Sort = "collected", Filters = Filters(("type", ["event", "news"])) })
+        Start(new() { Limit = 1, Cursor = first.NextCursor, Sort = PostSourcePostSort.Collected, Filters = Filters(("type", ["event", "news"])) })
             .Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
-        Start(new() { Sort = "eventDate" }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
+        Start(new() { Sort = (PostSourcePostSort)99 }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
     }
 
     [Fact]

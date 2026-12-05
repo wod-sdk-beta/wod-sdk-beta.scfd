@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,8 +34,11 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain,
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken ct = default)
     {
+        if (!SubjectQueryRules.TryRead<SubjectType>(type, out var subjectType))
+            return this.ToProblem(SubjectQueryRules.UnknownType());
+
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SearchSubjectsQuery(query, type, domain, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SearchSubjectsQuery(query, subjectType, domain, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SubjectSummaryModel>>.Ok(success.Data)),
@@ -71,8 +75,11 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultPostsLimit,
         [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
     {
+        if (!SubjectQueryRules.TryRead<SubjectRole>(role, out var subjectRole))
+            return this.ToProblem(SubjectQueryRules.UnknownRole());
+
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSubjectPostsQuery(subjectId, year, role, limit, cursor, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListSubjectPostsQuery(subjectId, year, subjectRole, limit, cursor, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<CursorPage<SubjectPostModel>>.Ok(success.Data)),
@@ -92,8 +99,11 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
         CancellationToken ct)
     {
+        if (!SubjectQueryRules.TryRead<SubjectType>(type, out var subjectType))
+            return this.ToProblem(SubjectQueryRules.UnknownType());
+
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ReadSubjectCalendarQuery(from, to, domain, type, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ReadSubjectCalendarQuery(from, to, domain, subjectType, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SubjectCalendarEntryModel>>.Ok(success.Data)),
@@ -114,8 +124,11 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type = null,
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain = null, CancellationToken ct = default)
     {
+        if (!SubjectQueryRules.TryRead<SubjectType>(type, out var subjectType))
+            return this.ToProblem(SubjectQueryRules.UnknownType());
+
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ReadSubjectEventsQuery(cursor, limit, type, domain, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ReadSubjectEventsQuery(cursor, limit, subjectType, domain, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<CursorPage<SubjectEvent>>.Ok(success.Data)),

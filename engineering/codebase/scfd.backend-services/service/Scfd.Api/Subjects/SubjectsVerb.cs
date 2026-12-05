@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
@@ -175,7 +177,10 @@ public static class SubjectsVerb
 
         var reads = services.GetRequiredService<ISubjectsBroker>();
 
-        return await WriteAsync(await reads.ListPostsAsync(id, year, options.GetValueOrDefault("role"), limit,
+        if (!SubjectQueryRules.TryRead<SubjectRole>(options.GetValueOrDefault("role"), out var role))
+            return await WriteAsync(Result<CursorPage<SubjectPostModel>>.Fail(SubjectQueryRules.UnknownRole()), output, error, Document);
+
+        return await WriteAsync(await reads.ListPostsAsync(id, year, role, limit,
             options.GetValueOrDefault("cursor"), ct), output, error, Document);
     }
 
@@ -186,8 +191,11 @@ public static class SubjectsVerb
             || !TryDay(options, "to", out var to))
             return await UsageAsync(error);
 
+        if (!SubjectQueryRules.TryRead<SubjectType>(options.GetValueOrDefault("type"), out var subjectType))
+            return await WriteAsync(Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(SubjectQueryRules.UnknownType()), output, error, Document);
+
         return await WriteAsync(await services.GetRequiredService<ISubjectsBroker>().CalendarAsync(from, to,
-            options.GetValueOrDefault("domain"), options.GetValueOrDefault("type"), ct), output, error, Document);
+            options.GetValueOrDefault("domain"), subjectType, ct), output, error, Document);
     }
 
     private static async Task<int> ReportAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,

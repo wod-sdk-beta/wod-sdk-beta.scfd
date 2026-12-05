@@ -221,7 +221,7 @@ internal sealed class PostSourceQuerySelection<TItem>
     private const int MaxValues = 50;
 
     private readonly string search;
-    private readonly string sort;
+    private readonly PostSourcePostSort sort;
     private readonly int limit;
     private readonly Guid? postId;
     private readonly string signature;
@@ -237,7 +237,7 @@ internal sealed class PostSourceQuerySelection<TItem>
         IReadOnlyList<PostSourcePostFilterDefinition> definitions)
     {
         search = query.Search?.Trim() ?? "";
-        sort = query.Sort ?? PostSourcePostSorts.Posted;
+        sort = query.Sort ?? PostSourcePostSort.Posted;
         limit = query.Limit;
         postId = query.PostId;
         var selected = query.Filters
@@ -247,7 +247,7 @@ internal sealed class PostSourceQuerySelection<TItem>
         ignored = [.. selected.Select(pair => pair.Key).Where(key => !PostSourcePostFilterKeys.All.Contains(key, StringComparer.Ordinal))];
         signature = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            Scope = scope, source.Id, Search = search, PostId = postId, Sort = sort,
+            Scope = scope, source.Id, Search = search, PostId = postId, Sort = JsonNamingPolicy.CamelCase.ConvertName(sort.ToString()),
             Filters = selected.Where(pair => pair.Values.Length > 0).Select(pair => new[] { pair.Key }.Concat(pair.Values).ToArray()),
         })));
         if (query.Cursor is { } text)
@@ -264,7 +264,7 @@ internal sealed class PostSourceQuerySelection<TItem>
         IReadOnlyList<PostSourcePostFilterDefinition> definitions)
     {
         if (query.Limit is < 1 or > PostSourcePostQuery.MaxLimit || query.Search?.Length > 200
-            || query.Cursor?.Length > 1024 || (query.Sort is not null && !PostSourcePostSorts.All.Contains(query.Sort, StringComparer.Ordinal))
+            || query.Cursor?.Length > 1024 || (query.Sort is { } order && !Enum.IsDefined(order))
             || query.Filters is null || query.Filters.Count > 16
             || query.Filters.Any(pair => pair.Key.Length > 40 || pair.Value?.Count > MaxValues || pair.Value?.Any(value => value?.Length > 200) == true))
             return Result<PostSourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The query exceeds its request limits."));
@@ -339,10 +339,10 @@ internal sealed class PostSourceQuerySelection<TItem>
         var posted = -(facts.PostedAt ?? facts.FirstSeenAt).UtcTicks;
         var (group, date) = sort switch
         {
-            PostSourcePostSorts.Collected => (0, -facts.FirstSeenAt.UtcTicks),
-            PostSourcePostSorts.Deleted when facts.Gone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
-            PostSourcePostSorts.Deleted when facts.Gone => (1, posted),
-            PostSourcePostSorts.Deleted => (2, posted),
+            PostSourcePostSort.Collected => (0, -facts.FirstSeenAt.UtcTicks),
+            PostSourcePostSort.Deleted when facts.Gone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
+            PostSourcePostSort.Deleted when facts.Gone => (1, posted),
+            PostSourcePostSort.Deleted => (2, posted),
             _ => (0, posted),
         };
         return new(group, date, facts.FirstSeenAt, facts.PostId);

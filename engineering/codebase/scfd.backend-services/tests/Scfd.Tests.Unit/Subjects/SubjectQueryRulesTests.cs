@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
@@ -28,11 +29,11 @@ public sealed class SubjectQueryRulesTests
     [Fact]
     public void Rules_ShouldPassAWellFormedRequest()
     {
-        SubjectQueryRules.Search("Visa", "event", "style-fashion", 20).Should().BeNull();
+        SubjectQueryRules.Search("Visa", SubjectType.Event, "style-fashion", 20).Should().BeNull();
         SubjectQueryRules.Search(null, null, null, 1).Should().BeNull();
-        SubjectQueryRules.Posts(2024, "report", 200).Should().BeNull();
-        SubjectQueryRules.Calendar(new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 2), "event", null).Should().BeNull("366 days after the first day");
-        SubjectQueryRules.Events(500, "listing", "real-estate").Should().BeNull();
+        SubjectQueryRules.Posts(2024, SubjectRole.Report, 200).Should().BeNull();
+        SubjectQueryRules.Calendar(new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 2), SubjectType.Event, null).Should().BeNull("366 days after the first day");
+        SubjectQueryRules.Events(500, SubjectType.Listing, "real-estate").Should().BeNull();
     }
 
     [Fact]
@@ -40,9 +41,9 @@ public sealed class SubjectQueryRulesTests
     {
         AppError?[] refused =
         [
-            SubjectQueryRules.Search(new string('q', 301), null, null, 20), SubjectQueryRules.Search("q", "news", null, 20),
+            SubjectQueryRules.Search(new string('q', 301), null, null, 20), SubjectQueryRules.Search("q", (SubjectType)99, null, 20),
             SubjectQueryRules.Search("q", null, "style fashion", 20), SubjectQueryRules.Search("q", null, null, 101),
-            SubjectQueryRules.Posts(1899, null, 50), SubjectQueryRules.Posts(null, "rumour", 50), SubjectQueryRules.Posts(null, null, 201),
+            SubjectQueryRules.Posts(1899, null, 50), SubjectQueryRules.Posts(null, (SubjectRole)99, 50), SubjectQueryRules.Posts(null, null, 201),
             SubjectQueryRules.Calendar(new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 31), null, null),
             SubjectQueryRules.Calendar(new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 3), null, null),
             SubjectQueryRules.Events(0, null, null), SubjectQueryRules.Events(501, null, null), SubjectQueryRules.Events(10, null, "Style/"),

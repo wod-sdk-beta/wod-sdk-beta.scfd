@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
@@ -332,7 +333,7 @@ public sealed class PostSourceOverviewStoreTests
         first.Facets.Single(facet => facet.Key == PostSourcePostFilterKeys.Availability).Options
             .Should().Equal(new PostSourcePostFacetOption("live", "Live", 4), new PostSourcePostFacetOption("gone", "Gone", 2));
 
-        var deleted = new PostSourcePostQuery { Sort = PostSourcePostSorts.Deleted, Limit = 3 };
+        var deleted = new PostSourcePostQuery { Sort = PostSourcePostSort.Deleted, Limit = 3 };
         var deletedFirst = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, deleted));
         var deletedSecond = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, deleted with { Cursor = deletedFirst.NextCursor }));
 
@@ -343,7 +344,7 @@ public sealed class PostSourceOverviewStoreTests
         (await host.Overview.QueryPostSourcePostsAsync(source, byPosted with { Cursor = deletedFirst.NextCursor }))
             .Should().BeOfType<Result<PostSourcePostPage>.Failure>();
 
-        var collected = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, new PostSourcePostQuery { Sort = PostSourcePostSorts.Collected }));
+        var collected = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, new PostSourcePostQuery { Sort = PostSourcePostSort.Collected }));
         collected.Items.Should().HaveCount(6).And.BeInDescendingOrder(post => post.FirstSeenAt);
 
         var gone = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, byPosted with

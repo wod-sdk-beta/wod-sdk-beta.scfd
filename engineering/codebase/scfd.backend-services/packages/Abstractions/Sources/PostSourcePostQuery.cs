@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Search, general filters and order for one source's posts.</summary>
@@ -22,8 +24,8 @@ public sealed record PostSourcePostQuery
     /// <summary>Gets the continuation token returned for the same source, search, filters and order.</summary>
     public string? Cursor { get; init; }
 
-    /// <summary>Gets the order (<see cref="PostSourcePostSorts"/>), newest first; none means <see cref="PostSourcePostSorts.Posted"/>.</summary>
-    public string? Sort { get; init; }
+    /// <summary>Gets the order (<see cref="PostSourcePostSort"/>), newest first; none means <see cref="PostSourcePostSort.Posted"/>.</summary>
+    public PostSourcePostSort? Sort { get; init; }
 
     /// <summary>Gets an optional exact post ID for reading that post's source-specific summary.</summary>
     public Guid? PostId { get; init; }
@@ -85,18 +87,4 @@ public static class PostSourcePostFilterKeys
 
     /// <summary>Gets the keys the queries filter and facet on, in facet order.</summary>
     public static IReadOnlyList<string> All { get; } = [Type, Section, Language, Availability];
-}
-
-/// <summary>The orders of the Posts and Processed queries, each newest first.</summary>
-public static class PostSourcePostSorts
-{
-    /// <summary>The publisher's date, falling back to first collected. The default.</summary>
-    public const string Posted = "posted";
-    /// <summary>First collected.</summary>
-    public const string Collected = "collected";
-    /// <summary>When the post went gone at the source; live posts follow the gone ones.</summary>
-    public const string Deleted = "deleted";
-
-    /// <summary>Gets every order.</summary>
-    public static IReadOnlyList<string> All { get; } = [Posted, Collected, Deleted];
 }

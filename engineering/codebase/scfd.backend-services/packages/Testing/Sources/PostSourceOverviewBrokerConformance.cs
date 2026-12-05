@@ -428,15 +428,14 @@ public abstract class PostSourceOverviewBrokerConformance
             Filters = new Dictionary<string, IReadOnlyList<string>> { [PostSourcePostFilterKeys.Type] = ["event"], [PostSourcePostFilterKeys.Availability] = ["gone"] },
         })).Matched.Should().Be(0);
 
-        var collected = Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSorts.Collected, Limit = PostSourcePostQuery.MaxLimit }));
+        var collected = Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSort.Collected, Limit = PostSourcePostQuery.MaxLimit }));
         collected.Items.Should().BeInDescendingOrder(post => post.FirstSeenAt);
-        Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSorts.Deleted, Limit = PostSourcePostQuery.MaxLimit }))
+        Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSort.Deleted, Limit = PostSourcePostQuery.MaxLimit }))
             .Items.Should().HaveCount(32);
         Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, Search = "Concert" }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, Sort = PostSourcePostSorts.Collected }))
+        Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, Sort = PostSourcePostSort.Collected }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = "eventDate" })).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>The processed read lists every post with a tags answer — with its domains and extraction summary — and
@@ -543,7 +542,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var events = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new()
         {
             Filters = new Dictionary<string, IReadOnlyList<string>> { [PostSourcePostFilterKeys.Type] = ["event"], ["rooms"] = ["2"] },
-            Sort = PostSourcePostSorts.Collected,
+            Sort = PostSourcePostSort.Collected,
         }));
         events.Matched.Should().Be(1);
         events.Total.Should().Be(3);
@@ -618,7 +617,6 @@ public abstract class PostSourceOverviewBrokerConformance
         Error(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new() { Limit = 0 })).Type.Should().Be(AppErrorType.Validation);
         Error(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new() { Limit = PostSourceProcessedQuery.MaxLimit + 1 }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new() { Sort = "eventDate" })).Type.Should().Be(AppErrorType.Validation);
         Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new() { Filters = Filter(PostSourcePostFilterKeys.Type, "article") }))
             .Matched.Should().Be(0);
         Error(await Overview.QueryPostSourceProcessedAsync(Guid.NewGuid(), new())).Type.Should().Be(AppErrorType.NotFound);

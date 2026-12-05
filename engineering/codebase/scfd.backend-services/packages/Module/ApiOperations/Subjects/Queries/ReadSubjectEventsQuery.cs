@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
@@ -9,6 +10,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 internal sealed record ReadSubjectEventsQuery(
     string? Cursor,
     int Limit,
-    string? Type,
+    SubjectType? Type,
     string? Domain,
     Caller? Caller) : IQuery<AppResult<CursorPage<SubjectEvent>>>;

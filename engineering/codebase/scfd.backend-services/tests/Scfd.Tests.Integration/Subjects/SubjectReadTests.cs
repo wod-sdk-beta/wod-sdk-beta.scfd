@@ -35,7 +35,7 @@ public sealed class SubjectReadTests
         var (third, _) = await host.EventAsync("tfw-2026", Event(Tfw, "Tashkent Fashion Week 2026", [Run("2026-10-19", "2026-10-24")]));
         var subjectId = created.SubjectId!.Value;
 
-        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", SubjectTypes.Event, "style-fashion")).ValueOrThrow()
+        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", SubjectType.Event, "style-fashion")).ValueOrThrow()
             .Should().ContainSingle().Which;
 
         hit.Id.Should().Be(subjectId);
@@ -171,7 +171,7 @@ public sealed class SubjectReadTests
 
         (await host.Subjects().ResolveAsync(sold)).ValueOrThrow().Outcomes.Single().Changes.Should().Contain("status");
 
-        var listings = (await PollAsync(host, page => page.Data.Count >= 2, SubjectTypes.Listing)).Data;
+        var listings = (await PollAsync(host, page => page.Data.Count >= 2, SubjectType.Listing)).Data;
 
         listings.Select(change => (change.Type, change.SubjectId, change.Status)).Should().Equal(
             (SubjectEventType.SubjectCreated, listing, SubjectStatus.Active), (SubjectEventType.SubjectChanged, listing, SubjectStatus.Sold));
@@ -181,7 +181,7 @@ public sealed class SubjectReadTests
             .Should().OnlyContain(change => change.SubjectType == SubjectType.Event);
     }
 
-    private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, string? subjectType = null)
+    private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, SubjectType? subjectType = null)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)

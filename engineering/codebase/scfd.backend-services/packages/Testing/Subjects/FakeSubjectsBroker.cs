@@ -49,12 +49,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, string? subjectType = null, string? domain = null,
+    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, SubjectType? subjectType = null, string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
-        string? text = SubjectQueryRules.Text(query), type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
+        string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Search(text, type, key, limit) is { } invalid)
+        if (SubjectQueryRules.Search(text, subjectType, key, limit) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         var hits = Snapshot()
@@ -105,12 +105,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, string? role = null,
+    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRole? role = null,
         int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
-        string? kept = SubjectQueryRules.Normalize(role);
+        string? kept = role?.ToString().ToLowerInvariant();
 
-        if (SubjectQueryRules.Posts(year, kept, limit) is { } invalid)
+        if (SubjectQueryRules.Posts(year, role, limit) is { } invalid)
             return Result<CursorPage<SubjectPostModel>>.Fail(invalid);
 
         var found = await FindAsync(subjectId, cancellationToken);
@@ -135,11 +135,11 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
-        string? subjectType = null, CancellationToken cancellationToken = default)
+        SubjectType? subjectType = null, CancellationToken cancellationToken = default)
     {
-        string? type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
+        string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Calendar(from, to, type, key) is { } invalid)
+        if (SubjectQueryRules.Calendar(from, to, subjectType, key) is { } invalid)
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
 
         var entries = new List<SubjectCalendarEntryModel>();
@@ -160,11 +160,11 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
     /// <inheritdoc />
     public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
-        string? subjectType = null, string? domain = null, CancellationToken cancellationToken = default)
+        SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default)
     {
-        string? type = SubjectQueryRules.Normalize(subjectType), key = SubjectQueryRules.Normalize(domain);
+        string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Events(limit, type, key) is { } invalid)
+        if (SubjectQueryRules.Events(limit, subjectType, key) is { } invalid)
             return Result<CursorPage<SubjectEvent>>.Fail(invalid);
         if (!TryFeedCursor(cursor, out var after))
             return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor());

@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -19,8 +20,8 @@ public sealed record PostSourceProcessedQuery
     /// with OR, keys with AND; an empty list means no filter, and an unknown key is ignored and echoed back.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Filters { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
-    /// <summary>Gets the order (<see cref="PostSourcePostSorts"/>), newest first; none means <see cref="PostSourcePostSorts.Posted"/>.</summary>
-    public string? Sort { get; init; }
+    /// <summary>Gets the order (<see cref="PostSourcePostSort"/>), newest first; none means <see cref="PostSourcePostSort.Posted"/>.</summary>
+    public PostSourcePostSort? Sort { get; init; }
 
     /// <summary>Gets the page size, 1 to <see cref="MaxLimit"/>.</summary>
     public int Limit { get; init; } = DefaultLimit;

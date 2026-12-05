@@ -68,7 +68,7 @@ public abstract class SubjectsBrokerConformance
         Value(await Subjects.SearchAsync("visa fashion week", domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
         Value(await Subjects.SearchAsync("Visa Fashion Week", domain: "hobbies-interests")).Should().BeEmpty();
-        Value(await Subjects.SearchAsync("Visa Fashion Week", SubjectTypes.Listing)).Should().BeEmpty();
+        Value(await Subjects.SearchAsync("Visa Fashion Week", SubjectType.Listing)).Should().BeEmpty();
 
         var listed = Value(await Subjects.SearchAsync(null, domain: "hobbies-interests")).Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
 
@@ -129,7 +129,7 @@ public abstract class SubjectsBrokerConformance
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
 
-        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: "Mention")).Data;
+        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: SubjectRole.Mention)).Data;
 
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
@@ -140,7 +140,7 @@ public abstract class SubjectsBrokerConformance
 
         Error(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.ListPostsAsync(context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Visa, role: "rumour")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRole)99)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.ListPostsAsync(context.Visa, limit: 0)).Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -162,12 +162,12 @@ public abstract class SubjectsBrokerConformance
             .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.SubjectId).Should().Equal(context.Visa);
         Value(await Subjects.CalendarAsync(new DateOnly(2025, 10, 23), new DateOnly(2025, 11, 30)))
             .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.Occurrence.Id).Should().Equal([context.Occurrences[2025]], "a window that starts mid-run still holds it");
-        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectTypes.Listing))
+        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectType.Listing))
             .Should().BeEmpty();
 
         Error(await Subjects.CalendarAsync(new DateOnly(2025, 2, 1), new DateOnly(2025, 1, 1))).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2026, 2, 1))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 2, 1), subjectType: "news"))
+        Error(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 2, 1), subjectType: (SubjectType)99))
             .Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -204,7 +204,7 @@ public abstract class SubjectsBrokerConformance
         end.Next.Should().Be(third.Next, "nothing new arrived");
         replay.Data.Select(change => change.EventId).Should().Equal(second.Data.Select(change => change.EventId));
 
-        Value(await Subjects.PullEventsAsync(start, subjectType: SubjectTypes.Listing)).Data.Should().BeEmpty();
+        Value(await Subjects.PullEventsAsync(start, subjectType: SubjectType.Listing)).Data.Should().BeEmpty();
         Value(await Subjects.PullEventsAsync(start, domain: "hobbies-interests")).Data.Select(change => change.SubjectId)
             .Should().Equal(context.Fair, context.Fair);
         Error(await Subjects.PullEventsAsync("not-a-cursor")).Type.Should().Be(AppErrorType.Validation);
@@ -219,7 +219,7 @@ public abstract class SubjectsBrokerConformance
         _ = await ContextAsync();
 
         Error(await Subjects.SearchAsync("Visa", limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync("Visa", "news")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", (SubjectType)99)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.SearchAsync("Visa", domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1))).Type.Should().Be(AppErrorType.Validation);
     }
