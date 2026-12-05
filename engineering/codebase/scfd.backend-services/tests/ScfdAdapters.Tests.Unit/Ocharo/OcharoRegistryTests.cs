@@ -71,9 +71,9 @@ public sealed class OcharoRegistryTests
         route.Profile.Cadence.Should().Be(OcharoPostSourceRegistry.CaptureCadence.Default);
         route.Profile.Cadence.Declare(enabled: true).Should().BeEquivalentTo(new ScheduleDeclaration
         {
-            Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent", Enabled = true,
+            Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent", IsEnabled = true,
         });
-        route.Profile.Cadence.Declare(enabled: false).Enabled.Should().BeFalse();
+        route.Profile.Cadence.Declare(enabled: false).IsEnabled.Should().BeFalse();
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class OcharoRegistryTests
         publisher.Name.Should().Be("Teplo Store");
         sources.Should().OnlyContain(source => source.PostPublisherId == publisher.Id);
         Value(await registry.ListPipelinesAsync()).Should()
-            .OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.Enabled));
+            .OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
         var subscriptions = Value(await delivery.ListSubscriptionsAsync(setup.TenantId));
         foreach (var route in setup.PostSources)
@@ -247,7 +247,7 @@ public sealed class OcharoRegistryTests
         var pipeline = Value(await registry.ListPipelinesAsync()).Single(item => item.PostSourceId == route.PostSourceId);
         var schedule = pipeline.Schedules.Should().ContainSingle().Subject;
         schedule.Kind.Should().Be(WorkKind.Capture);
-        schedule.Enabled.Should().BeFalse();
+        schedule.IsEnabled.Should().BeFalse();
     }
 
     /// <summary>Wave 1: each registry channel that takes a generic route, the route and its pipeline seed. A feed channel
@@ -385,7 +385,7 @@ public sealed class OcharoRegistryTests
         {
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
             var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.TimeZone, capture.Enabled)
+            (capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
             pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.PostSourceKey == "generic-feed" ? 0 : 1);
         }
@@ -510,7 +510,7 @@ public sealed class OcharoRegistryTests
             pipeline.Limits.MaxPages.Should().Be(3);
             pipeline.Name.Should().StartWith("Telegram · @").And.EndWith(" · Ocharo");
             var capture = pipeline.Schedules.Should().ContainSingle("a preview has no deletion check").Subject;
-            (capture.Kind, capture.Mode, capture.Cron, capture.TimeZone, capture.Enabled)
+            (capture.Kind, capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((WorkKind.Capture, ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
             adapter.ValidatePipeline(sources.Single(source => source.Id == route.PostSourceId), pipeline.Scope, pipeline.Limits)
                 .IsSuccess.Should().BeTrue("the saved pipeline passes the reader's own check");
@@ -617,7 +617,7 @@ public sealed class OcharoRegistryTests
 
             pipeline.Scope.Url.Should().Be(route.Seed);
             var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.TimeZone, capture.Enabled)
+            (capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true), route.PostPublisherId);
             pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.PostSourceKey == "generic-site" ? 1 : 0, route.PostPublisherId);
         }

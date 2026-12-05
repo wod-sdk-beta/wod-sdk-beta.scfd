@@ -48,7 +48,7 @@ export interface OccurrenceModel {
   /** `stated` or `estimated`. */
   readonly certainty: DateCertainty;
   /** The cadence predicted it and no source has announced it yet. */
-  readonly predicted?: boolean;
+  readonly isPredicted?: boolean;
   /** `scheduled`, `cancelled`, `postponed`, `held` or `unknown`. */
   readonly status: OccurrenceStatus;
   readonly place?: OccurrencePlaceModel;
@@ -58,7 +58,7 @@ export interface OccurrenceModel {
 export interface SubjectYearSummaryModel {
   readonly year: number;
   readonly occurrences: number;
-  readonly predicted?: boolean;
+  readonly isPredicted?: boolean;
   readonly posts: number;
 }
 

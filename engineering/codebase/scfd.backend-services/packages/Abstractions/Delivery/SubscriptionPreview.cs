@@ -116,5 +116,5 @@ public sealed record PreviewPost
     public IReadOnlyList<string> Clauses { get; init; } = [];
 
     /// <summary>Gets when the post last changed (UTC).</summary>
-    public required DateTimeOffset LastChangedAtUtc { get; init; }
+    public required DateTimeOffset LastUpdatedAtUtc { get; init; }
 }

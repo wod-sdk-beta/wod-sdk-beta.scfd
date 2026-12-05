@@ -10,7 +10,7 @@ public sealed record SubjectYearSummaryModel
     public long Occurrences { get; init; }
 
     /// <summary>Gets whether the year holds the predicted next occurrence.</summary>
-    public bool Predicted { get; init; }
+    public bool IsPredicted { get; init; }
 
     /// <summary>Gets how many surviving posts are about that year (<see cref="SubjectPostModel.Year"/>).</summary>
     public long Posts { get; init; }

@@ -36,14 +36,14 @@ public static class PostSourceSummaryRules
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stage">The stage.</param>
     public static bool IsDisabled(PipelineModel pipeline, WorkKind stage) =>
-        pipeline.Schedules.Any(schedule => schedule.Kind == stage && schedule.Stage?.Disabled == true);
+        pipeline.Schedules.Any(schedule => schedule.Kind == stage && schedule.Stage?.IsDisabled == true);
 
     /// <summary>Returns the schedule row that drives a stage: enabled, not manual and not disabled; null when only a person
     /// starts it.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stage">The stage.</param>
     public static ScheduleModel? Driving(PipelineModel pipeline, WorkKind stage) => pipeline.Schedules.FirstOrDefault(schedule =>
-        schedule.Kind == stage && schedule.Enabled && schedule.Mode != ScheduleMode.Manual && schedule.Stage?.Disabled != true);
+        schedule.Kind == stage && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual && schedule.Stage?.IsDisabled != true);
 
     /// <summary>Builds an available stage from its schedule, its runs and its waiting items.</summary>
     /// <param name="pipeline">The section's pipeline.</param>

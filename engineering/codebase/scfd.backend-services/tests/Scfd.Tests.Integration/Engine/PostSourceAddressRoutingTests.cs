@@ -175,7 +175,7 @@ public sealed class PostSourceAddressRoutingTests
             return Data(await Registry.DeclarePipelineAsync(new()
             {
                 PostSourceId = source.Id, Name = handle,
-                Scope = new() { Url = url ?? $"https://www.instagram.com/{handle}/", RestrictToPath = restrict },
+                Scope = new() { Url = url ?? $"https://www.instagram.com/{handle}/", IsRestrictedToPath = restrict },
                 Limits = new() { MaxPages = 4 },
             }));
         }
@@ -222,7 +222,7 @@ public sealed class PostSourceAddressRoutingTests
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>> { [WorkKind.Capture] = [StepKey] },
         };
         public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Passive
-            ? [new("Profile", Describe(source).SourceUrl!, "en") { RestrictToPath = false }] : [];
+            ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
         public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {
             await using var lease = await context.AcquireRequestAsync(cancellationToken);

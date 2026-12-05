@@ -58,5 +58,5 @@ export interface CatalogPostSourceModel {
 
 /** The body of the switch: turn the entry on or off. */
 export interface CatalogPostSourceSwitch {
-  readonly turnedOn: boolean;
+  readonly isTurnedOn: boolean;
 }

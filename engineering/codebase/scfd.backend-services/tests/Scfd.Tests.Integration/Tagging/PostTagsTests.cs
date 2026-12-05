@@ -90,7 +90,7 @@ public sealed class PostTagsTests
         }
 
         await using var host = await TagsHost.StartAsync();
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { AiAllowed = false }));
+        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { IsAiAllowed = false }));
         var closed = await host.SaveAsync("closed", "A fair", "A textile fair.");
 
         (await host.ScalarAsync<long>(WorkCount, ("post", closed.Post.Id))).Should().Be(0);

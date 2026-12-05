@@ -16,7 +16,7 @@ public static class PostSourceScopeSchemas
         sections = sections.Select(section => new
         {
             label = section.Label, url = section.Url, locale = section.Locale, key = section.Key,
-            restrictToPath = section.RestrictToPath,
+            isRestrictedToPath = section.IsRestrictedToPath,
         }),
     });
 

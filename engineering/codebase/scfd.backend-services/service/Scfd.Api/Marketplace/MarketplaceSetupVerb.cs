@@ -163,7 +163,7 @@ public static class MarketplaceSetupVerb
                 ? list : [];
             var parts = pipeline.Schedules.OrderBy(schedule => schedule.Kind).Select(schedule =>
             {
-                string cadence = schedule.Enabled ? Cadence(schedule) + " due " + Time(schedule.NextDueAtUtc) : "off";
+                string cadence = schedule.IsEnabled ? Cadence(schedule) + " due " + Time(schedule.NextDueAtUtc) : "off";
                 RunModel? last = recent.Where(item => item.Kind == schedule.Kind).MaxBy(item => item.QueuedAtUtc);
                 return $"{Snake(schedule.Kind)} {cadence}" + (last is null ? "" : $" last {Snake(last.Status)}"
                     + (last.CompletionReason is { } reason ? "/" + Snake(reason) : "") + " " + Time(last.FinishedAtUtc ?? last.QueuedAtUtc)

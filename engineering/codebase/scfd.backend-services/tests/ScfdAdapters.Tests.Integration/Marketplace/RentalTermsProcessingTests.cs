@@ -44,7 +44,7 @@ public sealed class RentalTermsProcessingTests
         var source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Site, Handle = "rentals.example",
-            Posture = PostSourcePosture.OwnFetch, AiAllowed = true,
+            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
 
@@ -76,7 +76,7 @@ public sealed class RentalTermsProcessingTests
         var setup = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
         var imports = setup.Searches.Single(search => search.Key == "domtut-apartments-rent");
-        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).AiAllowed.Should().BeFalse("collected sources start closed to models");
+        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).IsAiAllowed.Should().BeFalse("collected sources start closed to models");
         const string listing = "https://www.olx.uz/d/obyavlenie/fixture-flat-ID00001.html";
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(apartments.PostSourceId, listing)));
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.PostSourceId, listing);
@@ -91,8 +91,8 @@ public sealed class RentalTermsProcessingTests
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
-        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).AiAllowed.Should().BeTrue("a later setup keeps the source open");
-        Value(await registry.GetPostSourceAsync(imports.PostSourceId)).AiAllowed.Should().BeFalse("imports keep their consent posture");
+        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
+        Value(await registry.GetPostSourceAsync(imports.PostSourceId)).IsAiAllowed.Should().BeFalse("imports keep their consent posture");
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
 

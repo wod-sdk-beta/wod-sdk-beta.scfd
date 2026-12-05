@@ -19,11 +19,11 @@ export interface PostSourceModel {
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
   /** False while the source's catalog entry is off on this instance; such a source collects, processes and delivers nothing. */
-  readonly turnedOn: boolean;
+  readonly isTurnedOn: boolean;
   readonly posture: PostSourcePosture;
   readonly permission: PostSourcePermission;
   /** Whether a model may read the source's text at all: `modelProcessing` is not `off`. */
-  readonly aiAllowed: boolean;
+  readonly isAiAllowed: boolean;
   /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */
   readonly modelProcessing: ModelProcessingMode;
   readonly robotsPolicy: RobotsPolicy;

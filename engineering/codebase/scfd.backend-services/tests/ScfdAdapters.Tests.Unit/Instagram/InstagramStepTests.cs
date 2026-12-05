@@ -21,7 +21,7 @@ public sealed class InstagramStepTests
         var first = await broker.ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
 
         first.Captures.Should().ContainSingle();
-        first.EnumerationComplete.Should().BeFalse();
+        first.IsEnumerationComplete.Should().BeFalse();
         first.Next.Should().ContainSingle();
         first.Next.Single().Target.Should().StartWith("https://www.instagram.com/teplofest/?__harvest_cursor=");
         first.Next.Single().Target.Should().NotContain("opaque-cursor");
@@ -31,7 +31,7 @@ public sealed class InstagramStepTests
         last.Next.Should().BeEmpty();
         last.Message.Should().Contain("post limit");
         last.CompletionReason.Should().Be(RunReason.ItemLimit);
-        last.EnumerationComplete.Should().BeFalse();
+        last.IsEnumerationComplete.Should().BeFalse();
         client.Calls.Should().Equal(("teplofest", 2, (string?)null), ("teplofest", 1, "opaque-cursor"));
         context.Signals.Should().HaveCount(2);
     }
@@ -286,7 +286,7 @@ public sealed class InstagramStepTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = PostSourceHandle,
             Posture = PostSourcePosture.Official,
-            Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

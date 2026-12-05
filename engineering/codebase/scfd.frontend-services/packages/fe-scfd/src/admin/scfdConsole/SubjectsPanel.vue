@@ -214,8 +214,8 @@ function placeOf(subjectId: string) {
             <InertPill
               v-for="row in subject.years"
               :key="row.year"
-              :variant="row.predicted && !row.occurrences ? InertPillVariant.Dashed : InertPillVariant.Neutral"
-              v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.predicted ? ' · predicted' : ''}` }"
+              :variant="row.isPredicted && !row.occurrences ? InertPillVariant.Dashed : InertPillVariant.Neutral"
+              v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.isPredicted ? ' · predicted' : ''}` }"
             >
               {{ row.year }}
             </InertPill>

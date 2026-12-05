@@ -20,7 +20,7 @@ public sealed record PostModel
     /// <summary>Gets the time the post was first captured.</summary>
     public required DateTimeOffset FirstSeenAtUtc { get; init; }
     /// <summary>Gets the last material change time.</summary>
-    public required DateTimeOffset LastChangedAtUtc { get; init; }
+    public required DateTimeOffset LastUpdatedAtUtc { get; init; }
     /// <summary>Gets the surviving post when this post was merged.</summary>
     public Guid? MergedInto { get; init; }
 }

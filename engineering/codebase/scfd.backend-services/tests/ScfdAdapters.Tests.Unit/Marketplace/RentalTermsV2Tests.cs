@@ -444,7 +444,7 @@ public sealed class RentalTermsV2Tests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
             Posture = PostSourcePosture.OwnFetch,
-            Permission = PostSourcePermission.Open, AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, IsAiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

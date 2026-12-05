@@ -47,7 +47,7 @@ export interface PipelineStageOptions {
   readonly gapMs?: number;
   /** Post FollowUp Capture rows only: how many items the run fetches at once, 1-16; absent means 1. Only an operator sets it. */
   readonly parallel?: number;
-  readonly disabled?: boolean;
+  readonly isDisabled?: boolean;
   readonly startsOn?: string;
   readonly titleContains?: string;
   readonly publishedSinceUtc?: string;

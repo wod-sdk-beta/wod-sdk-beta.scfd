@@ -482,7 +482,7 @@ public sealed class InstagramPipelineTests
             {
                 Family = PostSourceFamily.Instagram, Handle = "www.instagram.com",
                 Posture = PostSourcePosture.Official,
-                AiAllowed = false, CheckPolicy = "none",
+                IsAiAllowed = false, CheckPolicy = "none",
             }));
 
             Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -533,7 +533,7 @@ public sealed class InstagramPipelineTests
             {
                 Family = PostSourceFamily.Instagram, Handle = username,
                 Posture = PostSourcePosture.Official,
-                AiAllowed = false, CheckPolicy = "none",
+                IsAiAllowed = false, CheckPolicy = "none",
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()

@@ -65,7 +65,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             if (!urls.Add(section.Url.TrimEnd('/')))
                 continue;
 
-            var scope = new PipelineScope { Url = section.Url, RestrictToPath = section.RestrictToPath };
+            var scope = new PipelineScope { Url = section.Url, IsRestrictedToPath = section.IsRestrictedToPath };
             var (key, error) = RegistrationRules.CanonicalScopeKey(scope);
 
             if (error is not null)

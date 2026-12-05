@@ -34,7 +34,7 @@ public sealed class ScheduleProvisioningTests
         var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
 
         cadence.Should().NotBeNull();
-        cadence!.Select(row => (row.Kind, row.Enabled)).Should().BeEquivalentTo([(WorkKind.Capture, true), (WorkKind.Check, true)]);
+        cadence!.Select(row => (row.Kind, row.IsEnabled)).Should().BeEquivalentTo([(WorkKind.Capture, true), (WorkKind.Check, true)]);
     }
 
     [Fact]
@@ -53,20 +53,20 @@ public sealed class ScheduleProvisioningTests
         var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
 
         cadence.Should().NotBeNull();
-        cadence!.Single(row => row.Kind == WorkKind.Capture).Enabled.Should().BeFalse();
-        cadence.Single(row => row.Kind == WorkKind.Check).Enabled.Should().BeTrue();
+        cadence!.Single(row => row.Kind == WorkKind.Capture).IsEnabled.Should().BeFalse();
+        cadence.Single(row => row.Kind == WorkKind.Check).IsEnabled.Should().BeTrue();
     }
 
     private static PipelineModel Pipeline(params ScheduleModel[] schedules) => new()
     {
         Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = "*", Scope = new(),
-        State = PipelineState.Active, Pinned = false, Ai = AiMode.Off, Limits = new(),
+        State = PipelineState.Active, IsPinned = false, Ai = AiMode.Off, Limits = new(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = DateTimeOffset.UtcNow,
     };
 
     private static ScheduleModel Row(WorkKind kind, bool enabled) => new()
     {
         Id = Guid.NewGuid(), Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
-        TimeZone = "Asia/Tashkent", Enabled = enabled,
+        TimeZone = "Asia/Tashkent", IsEnabled = enabled,
     };
 }

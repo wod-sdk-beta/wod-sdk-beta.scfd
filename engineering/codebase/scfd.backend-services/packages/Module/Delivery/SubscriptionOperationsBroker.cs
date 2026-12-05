@@ -65,7 +65,7 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorDiffModel>("Only a selector subscription can be compared with a filter.");
 
         var windowPosts = (long)(await PostSql.ScalarAsync(connection, transaction, """
-            SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since
+            SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
             """, cancellationToken, ("since", since)))!;
 
         if (windowPosts > SelectorRules.MaxWindowPosts)
@@ -83,7 +83,7 @@ internal sealed class SubscriptionOperationsBroker(
         var pendingItems = new List<SelectorDiffItem>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT id,base::text,field_prov::text FROM scfd.posts
-                         WHERE merged_into IS NULL AND purged_at IS NULL AND last_changed_at>=@since ORDER BY id
+                         WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since ORDER BY id
                          """, ("since", since)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
@@ -330,7 +330,7 @@ internal sealed class SubscriptionOperationsBroker(
         await using var command = PostSql.Command(connection, transaction, """
             SELECT l.post_id,l.id,l.post_source_id,l.url FROM scfd.post_links l
             JOIN scfd.posts p ON p.id=l.post_id
-            WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_changed_at>=@since
+            WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_updated_at>=@since
             ORDER BY l.post_id,l.first_seen_at,l.id
             """, ("since", since));
         await using var reader = await command.ExecuteReaderAsync(ct);

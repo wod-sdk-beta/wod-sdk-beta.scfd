@@ -98,7 +98,7 @@ public sealed class MarketplaceProvisioner
         {
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
-                new() { Slug = profile.TenantSlug, Name = profile.TenantName, PlatformCredentialsAllowed = false }, cancellationToken));
+                new() { Slug = profile.TenantSlug, Name = profile.TenantName, IsPlatformCredentialsAllowed = false }, cancellationToken));
 
             var sources = new Dictionary<MarketplaceSite, PostSourceModel>();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
@@ -126,7 +126,7 @@ public sealed class MarketplaceProvisioner
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
                         PostSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
-                        Ai = AiMode.Off, Pinned = false, Schedules = schedules, Limits = profile.Limits,
+                        Ai = AiMode.Off, IsPinned = false, Schedules = schedules, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
@@ -229,7 +229,7 @@ public sealed class MarketplaceProvisioner
             }, cancellationToken));
         }
 
-        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
+        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
         if (site.ImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
@@ -287,10 +287,10 @@ public sealed class MarketplaceProvisioner
 
         var schedules = new List<ScheduleDeclaration>
         {
-            new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, Enabled = enabled },
+            new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, IsEnabled = enabled },
         };
         if (site.CheckPolicy != "none")
-            schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, Enabled = enabled });
+            schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = enabled });
 
         return schedules;
     }

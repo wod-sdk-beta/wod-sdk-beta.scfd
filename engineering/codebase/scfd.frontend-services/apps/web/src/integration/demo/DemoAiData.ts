@@ -502,7 +502,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           ends: day(4),
           place: { venue: 'Youth Creativity Palace', city: 'Tashkent', country: 'UZ' },
         }),
-        occurrence(914, day(2, 1), 'scheduled', { certainty: 'estimated', predicted: true }),
+        occurrence(914, day(2, 1), 'scheduled', { certainty: 'estimated', isPredicted: true }),
       ],
       posts: [
         ...(show
@@ -562,7 +562,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           place: { venue: 'Uzexpocentre', city: 'Tashkent', country: 'UZ' },
         }),
         occurrence(931, day(-310, -1), 'held', { place: { venue: 'Uzexpocentre', city: 'Tashkent', country: 'UZ' } }),
-        occurrence(932, day(55), 'scheduled', { certainty: 'estimated', predicted: true }),
+        occurrence(932, day(55), 'scheduled', { certainty: 'estimated', isPredicted: true }),
       ],
       posts: [
         post(
@@ -659,7 +659,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
         ...subject.posts.map(yearOf),
       ]),
     ].sort();
-    const predicted = subject.occurrences.find((row) => row.predicted);
+    const predicted = subject.occurrences.find((row) => row.isPredicted);
     return {
       id: subject.id,
       subjectType: subject.subjectType,
@@ -671,12 +671,13 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       ...(score !== undefined ? { score } : {}),
       years: years.map((value) => ({
         year: value,
-        occurrences: subject.occurrences.filter((row) => !row.predicted && row.starts.startsWith(String(value))).length,
-        predicted: subject.occurrences.some((row) => row.predicted && row.starts.startsWith(String(value))),
+        occurrences: subject.occurrences.filter((row) => !row.isPredicted && row.starts.startsWith(String(value)))
+          .length,
+        isPredicted: subject.occurrences.some((row) => row.isPredicted && row.starts.startsWith(String(value))),
         posts: subject.posts.filter((row) => row.year === value).length,
       })),
       ...(predicted ? { predicted: predicted.starts } : {}),
-      occurrences: subject.occurrences.filter((row) => !row.predicted).length,
+      occurrences: subject.occurrences.filter((row) => !row.isPredicted).length,
       posts: subject.posts.length,
       postSources: new Set(subject.posts.map((row) => row.postSourceId)).size,
       lastSeenAtUtc:

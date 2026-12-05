@@ -12,7 +12,7 @@ internal sealed record SubjectPost(
     byte[] ContentHash,
     bool Current,
     DateTimeOffset FirstSeenAt,
-    DateTimeOffset LastChangedAt,
+    DateTimeOffset LastUpdatedAt,
     DateOnly? PostedOn,
     Guid? PostSourceId,
     string? PostSource,
@@ -65,8 +65,8 @@ internal sealed class SubjectRow
     {
         if (post.FirstSeenAt < FirstSeenAt)
             FirstSeenAt = post.FirstSeenAt;
-        if (post.LastChangedAt > LastSeenAt)
-            LastSeenAt = post.LastChangedAt;
+        if (post.LastUpdatedAt > LastSeenAt)
+            LastSeenAt = post.LastUpdatedAt;
     }
 }
 

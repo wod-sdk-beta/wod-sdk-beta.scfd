@@ -18,7 +18,7 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigur
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Events", $"https://{source.Handle}/events?lang=en", "en")
-            { Key = "events", RestrictToPath = false, RegisterPassivePipeline = false }];
+            { Key = "events", IsRestrictedToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "craftfair-uz";

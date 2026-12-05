@@ -28,10 +28,10 @@ internal static class CatalogSql
     }
 
     /// <summary>Writes the entry's record.</summary>
-    internal static Task SetAsync(string connectionString, string key, bool turnedOn) => ExecuteAsync(connectionString, """
+    internal static Task SetAsync(string connectionString, string key, bool isTurnedOn) => ExecuteAsync(connectionString, """
         INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,@on,'test')
         ON CONFLICT(key) DO UPDATE SET is_turned_on=@on
-        """, ("key", key), ("on", turnedOn));
+        """, ("key", key), ("on", isTurnedOn));
 }
 
 /// <summary>A catalog a test controls: its entries, the sources it finds and what its set-up does.</summary>

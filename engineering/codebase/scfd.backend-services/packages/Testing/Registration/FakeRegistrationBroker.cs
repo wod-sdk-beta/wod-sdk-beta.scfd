@@ -64,7 +64,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Slug = slug,
                 Name = name,
                 State = TenantState.Active,
-                PlatformCredentialsAllowed = registration.PlatformCredentialsAllowed,
+                IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
                 CreatedAtUtc = now,
             };
             tenants.Add(tenant);
@@ -237,7 +237,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict || mode is { } requested && !Enum.IsDefined(requested))
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
 
         // A blank name clears the display name; any other name must fit.
         var displayName = string.IsNullOrWhiteSpace(update.Name) ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
@@ -361,7 +361,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Scope = declaration.Scope ?? new PipelineScope(),
                 Name = declaration.Name?.Trim(),
                 State = source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval,
-                Pinned = declaration.Pinned,
+                IsPinned = declaration.IsPinned,
                 Ai = declaration.Ai,
                 Limits = declaration.Limits,
                 Steps = declaration.Steps,
@@ -375,7 +375,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                     Cron = schedule.Cron?.Trim(),
                     TimeZone = schedule.TimeZone,
                     Window = schedule.Window,
-                    Enabled = schedule.Enabled,
+                    IsEnabled = schedule.IsEnabled,
                     Stage = schedule.Stage,
                 })],
                 CreatedAtUtc = now,
@@ -426,13 +426,13 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var schedules = pipeline.Schedules.ToDictionary(row => row.Kind);
             foreach (var previous in pipeline.Schedules)
                 if (update.Schedules.All(spec => spec.Kind != previous.Kind))
-                    schedules[previous.Kind] = previous with { Enabled = false, NextDueAtUtc = null };
+                    schedules[previous.Kind] = previous with { IsEnabled = false, NextDueAtUtc = null };
             foreach (var spec in update.Schedules)
                 schedules[spec.Kind] = new ScheduleModel
                 {
                     Id = schedules.GetValueOrDefault(spec.Kind)?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
                     Kind = spec.Kind, Mode = spec.Mode, Every = spec.Every, MaxEvery = spec.MaxEvery,
-                    Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, Enabled = spec.Enabled,
+                    Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
                     Stage = spec.Stage ?? schedules.GetValueOrDefault(spec.Kind)?.Stage,
                 };
             pipelines[index] = pipeline with
@@ -587,7 +587,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var url = scope?.Url?.Trim();
         var parameters = scope?.Parameters ?? new Dictionary<string, string>();
 
-        if (scope?.RestrictToPath == true && string.IsNullOrEmpty(url))
+        if (scope?.IsRestrictedToPath == true && string.IsNullOrEmpty(url))
             return null;
         if (string.IsNullOrEmpty(url) && parameters.Count == 0)
             return PipelineConstants.WholeScopeKey;
@@ -613,7 +613,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             parts.Add(Uri.EscapeDataString(name.Trim()) + "=" + Uri.EscapeDataString(value?.Trim() ?? string.Empty));
         }
 
-        var key = (scope?.RestrictToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
+        var key = (scope?.IsRestrictedToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
         return key.Length <= PipelineConstants.MaxScopeKeyLength ? key : null;
     }
 

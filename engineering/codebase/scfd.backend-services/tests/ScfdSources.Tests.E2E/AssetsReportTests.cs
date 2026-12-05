@@ -96,8 +96,8 @@ public sealed partial class PostSourceAssetsTests
         await fixture.ExecuteAsync($"UPDATE scfd.posts SET merged_into='{first}' WHERE id='{merged}'");
         await fixture.ExecuteAsync($"UPDATE scfd.post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
-            SELECT gen_random_uuid(),'{otherLane.PostSource}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),'{otherLane.PostSource}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_source_id='{shop.PostSource}' AND post_id='{shared}'
             """);
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));

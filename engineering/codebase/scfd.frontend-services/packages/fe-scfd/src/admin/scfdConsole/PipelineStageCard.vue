@@ -53,7 +53,7 @@ const busy = ref(false);
 const message = ref('');
 const batchHint = useId();
 const schedule = computed(() => props.stage.schedule);
-const enabled = computed(() => props.stage.options.disabled !== true);
+const enabled = computed(() => props.stage.options.isDisabled !== true);
 const name = computed(() => WorkLabels[props.stage.kind]);
 const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
@@ -139,7 +139,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
   const fallback = {
     kind: props.stage.kind,
     mode: 'manual' as const,
-    enabled: false,
+    isEnabled: false,
     timeZone: 'Asia/Tashkent',
   };
   const setting: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'> & { id?: string; nextDueAtUtc?: string } = {
@@ -176,7 +176,7 @@ async function saveBatch() {
 }
 
 async function toggleStage() {
-  if (await saveOptions({ disabled: enabled.value })) emit('changed');
+  if (await saveOptions({ isDisabled: enabled.value })) emit('changed');
 }
 
 async function run() {
@@ -333,7 +333,7 @@ async function run() {
           {{ queueWords }}
         </InertPill>
         <InertPill
-          v-if="stage.available && enabled && schedule?.enabled && schedule.nextDueAtUtc"
+          v-if="stage.available && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
         >

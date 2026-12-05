@@ -60,10 +60,10 @@ public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstant
 
     /// <summary>Writes an entry's record, under the scheduler lock; the record keeps its time and author when the value is unchanged.</summary>
     /// <param name="key">The entry's key.</param>
-    /// <param name="turnedOn">Whether the entry is on.</param>
+    /// <param name="isTurnedOn">Whether the entry is on.</param>
     /// <param name="updatedBy">Who switches it.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task SetAsync(string key, bool turnedOn, string updatedBy, CancellationToken cancellationToken = default)
+    public async Task SetAsync(string key, bool isTurnedOn, string updatedBy, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -72,7 +72,7 @@ public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstant
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,@on,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=EXCLUDED.is_turned_on,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
             WHERE scfd.catalog_sources.is_turned_on IS DISTINCT FROM EXCLUDED.is_turned_on
-            """, cancellationToken, ("key", key), ("on", turnedOn), ("now", clock.GetUtcNow()), ("by", updatedBy));
+            """, cancellationToken, ("key", key), ("on", isTurnedOn), ("now", clock.GetUtcNow()), ("by", updatedBy));
         await transaction.CommitAsync(cancellationToken);
     }
 

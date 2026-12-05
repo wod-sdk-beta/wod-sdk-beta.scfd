@@ -19,7 +19,7 @@ internal static class RegistrationMapper
         Slug = row.Slug,
         Name = row.Name,
         State = row.State,
-        PlatformCredentialsAllowed = row.IsPlatformCredentialsAllowed,
+        IsPlatformCredentialsAllowed = row.IsPlatformCredentialsAllowed,
         CreatedAtUtc = row.CreatedAt,
     };
 
@@ -38,8 +38,8 @@ internal static class RegistrationMapper
     };
 
 
-    /// <summary>Maps a source row; <paramref name="turnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
-    public static PostSourceModel ToModel(this PostSourceRow row, string? checkPolicy, bool turnedOn = true) => new()
+    /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
+    public static PostSourceModel ToModel(this PostSourceRow row, string? checkPolicy, bool isTurnedOn = true) => new()
     {
         Id = row.Id,
         
@@ -56,7 +56,7 @@ internal static class RegistrationMapper
         CheckPolicy = checkPolicy,
         CapabilityPolicy = StoreJson.Read(row.CapabilityPolicy, new CapabilityPolicy()),
         CatalogKey = row.CatalogKey,
-        TurnedOn = turnedOn,
+        IsTurnedOn = isTurnedOn,
         State = row.State,
         StateSinceUtc = row.StateSince,
         CreatedAtUtc = row.CreatedAt,
@@ -83,7 +83,7 @@ internal static class RegistrationMapper
         Name = row.Name,
         State = row.State,
         PauseReason = row.PauseReason,
-        Pinned = row.IsPinned,
+        IsPinned = row.IsPinned,
         Ai = row.AiMode,
         Limits = StoreJson.Read(row.Limits, new PipelineLimits()),
         Steps = StoreJson.Read<IReadOnlyDictionary<string, StepOverride>>(row.StepOverrides, new Dictionary<string, StepOverride>()),
@@ -104,7 +104,7 @@ internal static class RegistrationMapper
         Cron = row.Cron,
         TimeZone = row.TimeZone,
         Window = row.WindowStart is { } start && row.WindowEnd is { } end ? new ScheduleWindow { Start = start, End = end } : null,
-        Enabled = row.IsEnabled,
+        IsEnabled = row.IsEnabled,
         NextDueAtUtc = row.NextDueAt,
         Stage = row.StageOptions is not null
             && JsonSerializer.Deserialize<PipelineStageOptions>(row.StageOptions, JsonOptionsConstants.Default) is { } stage

@@ -35,7 +35,7 @@ internal sealed partial class ModulePostBroker
             INSERT INTO scfd.post_merges(id,survivor_id,loser_id,link_ids,created_at)
             SELECT @merge,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE post_id=@loser;
             UPDATE scfd.post_links SET post_id=@survivor WHERE post_id=@loser;
-            UPDATE scfd.posts SET merged_into=@survivor,revision=revision+1,last_changed_at=@now WHERE id=@loser;
+            UPDATE scfd.posts SET merged_into=@survivor,revision=revision+1,last_updated_at=@now WHERE id=@loser;
             DELETE FROM scfd.post_keep_apart WHERE left_post_id=LEAST(@survivor,@loser) AND right_post_id=GREATEST(@survivor,@loser)
             """, cancellationToken, ("merge", mergeId), ("survivor", survivorId), ("loser", loserId), ("now", now));
         await PostRevisionLog.RecordAsync(connection, transaction, loserId, loserBefore, now, cancellationToken);

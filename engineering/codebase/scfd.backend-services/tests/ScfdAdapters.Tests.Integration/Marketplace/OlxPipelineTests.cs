@@ -54,7 +54,7 @@ public sealed class OlxPipelineTests
         Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Site, Handle = "www.olx.uz",
-            Posture = PostSourcePosture.OwnFetch, AiAllowed = false,
+            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -148,7 +148,7 @@ public sealed class OlxPipelineTests
         Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Site, Handle = "www.olx.uz",
-            Posture = PostSourcePosture.OwnFetch, AiAllowed = false,
+            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration

@@ -21,7 +21,7 @@
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
 | `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults; filed under `postPublisherId`, else under its site's publisher, declared from the handle | `Validation` handle, authority, retention class, check policy, capability policy, no `postPublisherId` for a handle with no a–z or 0–9 · `NotFound` publisher · `Conflict` handle |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
-| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
+| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
@@ -36,8 +36,8 @@
   (`../development/source-catalog.md` § Every source has a publisher).
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
-  every write and lets scheduled Post Content Processing stages run. `PostSourceModel.aiAllowed` stays on the wire, true unless the mode is
-  `off`; on a registration or an update `aiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
+  every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
+  `off`; on a registration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `paused: true` persists `PostSourceState.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
@@ -478,8 +478,8 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 | Member | Returns | Failures |
 |---|---|---|
-| `SearchAsync(query?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `predicted`), the predicted next start, counts of occurrences, posts and sources | `Validation` query over 300, type, domain key, limit outside 1–100 |
-| `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `predicted`, status, `place`) and posts | `NotFound` subject |
+| `SearchAsync(query?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources | `Validation` query over 300, type, domain key, limit outside 1–100 |
+| `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `isPredicted`, status, `place`) and posts | `NotFound` subject |
 | `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, changes, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, a window over 366 days, type, domain |
 | `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `changes`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
@@ -557,7 +557,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   fake.
 - Summary (`GetSummaryAsync`, `PostSourceSummaryRules`, shared by every form):
   - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
-    steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.disabled`). Stages keep the console order
+    steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.isDisabled`). Stages keep the console order
     Post Preview Capture, Post FollowUp Capture, Post Content Processing; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
     capture, check and refresh runs belong to none.
   - A stage's `mode` is `scheduled` when an enabled, non-manual, non-disabled row of its kind drives it, else

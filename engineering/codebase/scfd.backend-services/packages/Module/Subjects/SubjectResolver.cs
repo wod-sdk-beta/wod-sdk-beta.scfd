@@ -519,7 +519,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return new SubjectRow
         {
             Id = Guid.CreateVersion7(now), SubjectType = type, Name = canonical, NameKey = SubjectNames.Key(canonical),
-            PrimaryDomain = Primary(domains), FirstSeenAt = post.FirstSeenAt, LastSeenAt = post.LastChangedAt, IsNew = true,
+            PrimaryDomain = Primary(domains), FirstSeenAt = post.FirstSeenAt, LastSeenAt = post.LastUpdatedAt, IsNew = true,
         };
     }
 

@@ -101,7 +101,7 @@ public sealed class InstagramRegistrationTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "www.instagram.com",
         Posture = PostSourcePosture.Official,
-        Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
         State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

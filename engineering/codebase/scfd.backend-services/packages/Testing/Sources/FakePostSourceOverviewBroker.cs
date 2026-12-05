@@ -63,7 +63,7 @@ public sealed class FakePostSourceOverviewBroker(
         }
 
         var overviews = new List<PostSourceOverviewModel>();
-        foreach (var source in sources.Where(candidate => candidate.TurnedOn))
+        foreach (var source in sources.Where(candidate => candidate.IsTurnedOn))
         {
             var own = pipelines.Where(pipeline => pipeline.PostSourceId == source.Id).OrderBy(pipeline => pipeline.CreatedAtUtc).ThenBy(pipeline => pipeline.Id).ToList();
             var ids = own.Select(pipeline => pipeline.Id).ToHashSet();
@@ -460,7 +460,7 @@ public sealed class FakePostSourceOverviewBroker(
                     State = post.State,
                     Revision = post.Revision,
                     FirstSeenAt = post.FirstSeenAtUtc,
-                    LastChangedAt = post.LastChangedAtUtc,
+                    LastUpdatedAt = post.LastUpdatedAtUtc,
                     GoneAt = post.State == PostState.Gone ? group.Max(link => link.GoneAt) : null,
                     PipelineId = firstPipelines.GetValueOrDefault((post.Id, source.Id)),
                     StartsAt = start?.Value,
@@ -494,8 +494,8 @@ public sealed class FakePostSourceOverviewBroker(
     private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyList<RunModel> postSourceRuns,
         IReadOnlyDictionary<(Guid Post, Guid PostSource), Guid?> firstPipelines, IReadOnlyList<SubscriptionModel> subscriptions)
     {
-        var capture = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture && row.Enabled);
-        var check = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Check && row.Enabled);
+        var capture = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture && row.IsEnabled);
+        var check = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Check && row.IsEnabled);
         var readable = PostSourceCollectionSelection.CanRead(source);
         var collecting = readable && pipeline.State == PipelineState.Active && PostSourceCollectionSelection.Automatic(pipeline).Any();
         var next = collecting ? PostSourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)

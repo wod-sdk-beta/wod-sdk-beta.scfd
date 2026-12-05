@@ -128,7 +128,7 @@ const timestamps = computed(() => {
 const updatedAt = computed(() =>
   updatedAtOf(
     listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc,
-    listed.value?.lastChangedAt ?? post.value?.lastChangedAtUtc,
+    listed.value?.lastUpdatedAt ?? post.value?.lastUpdatedAtUtc,
   ),
 );
 /** The source's image list prefers private copies, including when the post's captured URL is older. */

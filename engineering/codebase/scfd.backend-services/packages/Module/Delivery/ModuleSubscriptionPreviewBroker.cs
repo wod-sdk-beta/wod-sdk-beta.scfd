@@ -215,7 +215,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     private static PreviewPost Named(PostRow post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
     {
         PostId = post.Id, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, Verdict = verdict,
-        Clauses = [.. clauses], LastChangedAtUtc = post.LastChangedAtUtc,
+        Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 
     /// <summary>Refuses what the selector alone cannot: a domain, exception or excluded-domain key that is not an active
@@ -302,10 +302,10 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     {
         var posts = new List<PostRow>();
         await using var command = PostSql.Command(connection, transaction, """
-            SELECT id,revision,base::text,field_prov::text,last_changed_at
+            SELECT id,revision,base::text,field_prov::text,last_updated_at
             FROM scfd.posts
-            WHERE merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_changed_at >= @since
-            ORDER BY last_changed_at DESC,id DESC LIMIT @limit
+            WHERE merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_updated_at >= @since
+            ORDER BY last_updated_at DESC,id DESC LIMIT @limit
             """, ("since", since), ("limit", MaxPosts + 1));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -359,5 +359,5 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     private sealed record PostSourceRow(Guid PostPublisherId, string? Name);
 
-    private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
+    private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastUpdatedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

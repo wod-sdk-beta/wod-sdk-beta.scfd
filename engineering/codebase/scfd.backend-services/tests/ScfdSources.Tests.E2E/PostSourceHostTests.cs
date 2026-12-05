@@ -133,7 +133,7 @@ public sealed class PostSourceHostTests
 
         disabled.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
         disabled.GetRawText().Should().NotContain("synthetic-provider-token-must-stay-private");
-        instagram.Should().OnlyContain(item => item.GetProperty("schedules").EnumerateArray().All(schedule => !schedule.GetProperty("enabled").GetBoolean()));
+        instagram.Should().OnlyContain(item => item.GetProperty("schedules").EnumerateArray().All(schedule => !schedule.GetProperty("isEnabled").GetBoolean()));
 
         JsonElement issued = await Data(await client.PostAsJsonAsync("/api/tenants/" + tenant + "/api-keys",
             new { name = "Ocharo reader", scopes = new[] { "events:read", "pipelines:read", "posts:read" } }));

@@ -344,18 +344,18 @@ export function createDemoScfdClient(): ScfdClient {
   const demoPostSources: DemoPostSource[] = [...DemoPostSources];
   let postSourceSequence = 200;
   /** Builds a registered source from its demo record; a catalog source is off while its entry is. */
-  const postSourceOf = (demo: DemoPostSource, turnedOn = true): PostSourceModel => ({
+  const postSourceOf = (demo: DemoPostSource, isTurnedOn = true): PostSourceModel => ({
     id: fixed(postSourceSequence++),
     handle: demo.handle,
     name: demo.name,
     postPublisherId: postPublisherId(demo.publisher),
     ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
-    turnedOn,
+    isTurnedOn,
     family: demo.family,
     posture: 'ownFetch',
     permission: 'open',
     robotsPolicy: 'obey',
-    aiAllowed: false,
+    isAiAllowed: false,
     modelProcessing: 'off',
     authority: 50,
     retentionClass: 'standard',
@@ -412,8 +412,8 @@ export function createDemoScfdClient(): ScfdClient {
    * Turns an entry on or off. A `new` entry is set up first: one source per address, with no sections and no
    * schedules, as the service sets one up. Neither switch changes a source's pause, so an `off` entry resumes as it was.
    */
-  function switchCatalogEntry(row: DemoCatalogRow, turnedOn: boolean) {
-    if (turnedOn && row.state === CatalogPostSourceState.New) {
+  function switchCatalogEntry(row: DemoCatalogRow, isTurnedOn: boolean) {
+    if (isTurnedOn && row.state === CatalogPostSourceState.New) {
       for (const host of row.hosts) {
         const demo: DemoPostSource = {
           name: host.handle,
@@ -429,10 +429,10 @@ export function createDemoScfdClient(): ScfdClient {
       }
     }
     for (const [index, source] of sources.entries())
-      if (source.catalogKey === row.key) sources[index] = { ...source, turnedOn };
+      if (source.catalogKey === row.key) sources[index] = { ...source, isTurnedOn };
     const next: DemoCatalogRow = {
       ...row,
-      state: (turnedOn ? 'on' : 'off') satisfies CatalogPostSourceState,
+      state: (isTurnedOn ? 'on' : 'off') satisfies CatalogPostSourceState,
       updatedAtUtc: now(),
       updatedBy: 'demo-operator',
     };
@@ -446,7 +446,7 @@ export function createDemoScfdClient(): ScfdClient {
     kind,
     mode: 'interval',
     every,
-    enabled: true,
+    isEnabled: true,
     timeZone: 'Asia/Tashkent',
   });
   const pipelines: PipelineModel[] = [
@@ -457,10 +457,10 @@ export function createDemoScfdClient(): ScfdClient {
     postSourceId: afisha.id,
     name: row.name,
     state: 'active',
-    pinned: true,
+    isPinned: true,
     ai: 'off',
     scopeKey: row.path,
-    scope: { url: `https://www.afisha.uz${row.path}`, restrictToPath: true, parameters: {} },
+    scope: { url: `https://www.afisha.uz${row.path}`, isRestrictedToPath: true, parameters: {} },
     limits: { maxPages: 5 },
     steps: {},
     schedules: [schedule('capture', 'PT6H'), schedule('check', 'P1D')],
@@ -534,7 +534,7 @@ export function createDemoScfdClient(): ScfdClient {
       ],
       fieldSources: {},
       firstSeenAtUtc: ago(minutesAgo),
-      lastChangedAtUtc: ago(minutesAgo),
+      lastUpdatedAtUtc: ago(minutesAgo),
     };
   };
   const posts: { post: PostModel; pipelineId: string; startsAt?: string; endsAt?: string; goneAt?: string }[] = [
@@ -631,7 +631,7 @@ export function createDemoScfdClient(): ScfdClient {
       ...entry.post,
       state: 'gone',
       links: entry.post.links.map((link) => ({ ...link, state: 'gone' })),
-      lastChangedAtUtc: ago(goneMinutesAgo),
+      lastUpdatedAtUtc: ago(goneMinutesAgo),
     },
     goneAt: ago(goneMinutesAgo),
   });
@@ -753,10 +753,10 @@ export function createDemoScfdClient(): ScfdClient {
     postSourceId: source.id,
     name: `${source.name ?? source.handle} · ${label}`,
     state: 'active',
-    pinned: true,
+    isPinned: true,
     ai: 'off',
     scopeKey: path,
-    scope: { url: `https://${source.handle}${path}`, restrictToPath: true, parameters: {} },
+    scope: { url: `https://${source.handle}${path}`, isRestrictedToPath: true, parameters: {} },
     limits: { maxPages: 5 },
     steps: {},
     schedules,
@@ -1001,7 +1001,7 @@ export function createDemoScfdClient(): ScfdClient {
       : 0;
   };
   const enabledEvery = (pipeline: PipelineModel, kind: ScheduleModel['kind']) =>
-    pipeline.schedules.find((row) => row.kind === kind && row.enabled)?.every;
+    pipeline.schedules.find((row) => row.kind === kind && row.isEnabled)?.every;
   const runAt = (row: RunModel) => row.finishedAtUtc ?? row.queuedAtUtc;
   const postFollowUpCaptureOf = (row: RunModel) => ({
     runId: row.id,
@@ -1026,9 +1026,9 @@ export function createDemoScfdClient(): ScfdClient {
       const readable = source.state === PostSourceState.Active && pipeline.state === PipelineState.Active;
       const collecting = readable && !!captureEvery;
       const postFollowUpCaptureKind = readable
-        ? (pipeline.schedules.find((row) => row.kind === WorkKind.Capture && row.enabled)?.kind ??
+        ? (pipeline.schedules.find((row) => row.kind === WorkKind.Capture && row.isEnabled)?.kind ??
           (['postFollowUpCapture', 'postPreviewCapture', 'postContentProcessing'] as const).find((kind) =>
-            pipeline.schedules.some((row) => row.kind === kind && !row.stage?.disabled),
+            pipeline.schedules.some((row) => row.kind === kind && !row.stage?.isDisabled),
           ))
         : undefined;
       const last = ownRuns.find((row) => row.pipelineId === pipeline.id);
@@ -1117,7 +1117,7 @@ export function createDemoScfdClient(): ScfdClient {
   const ActiveStatuses: readonly RunModel['status'][] = ['queued', 'running', 'paused'];
   const demoStarted = Date.now();
   const isAutomatic = (row: ScheduleModel) =>
-    row.enabled && row.mode !== ScheduleMode.Manual && row.stage?.disabled !== true;
+    row.isEnabled && row.mode !== ScheduleMode.Manual && row.stage?.isDisabled !== true;
   /** When a stage schedule comes due: its stored time, else rolled forward from its newest run by its interval. */
   const stageNextDue = (row: ScheduleModel, newest?: RunModel) => {
     if (row.nextDueAtUtc) return row.nextDueAtUtc;
@@ -1281,7 +1281,7 @@ export function createDemoScfdClient(): ScfdClient {
         state: row.state,
         revision: row.revision,
         firstSeenAt: row.firstSeenAtUtc,
-        lastChangedAt: row.lastChangedAtUtc,
+        lastUpdatedAt: row.lastUpdatedAtUtc,
         pipelineId,
         ...(startsAt ? { startsAt } : {}),
         ...(endsAt ? { endsAt } : {}),
@@ -1485,7 +1485,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (resource === DemoResource.Settings && itemId === DemoItem.PostSourceImages) return reply(imagePolicy);
       if (resource === DemoResource.PostSources && itemId === DemoItem.Catalog) return reply(catalogRows.map(entryOf));
       if (resource === DemoResource.PostSources && itemId === DemoItem.Overview)
-        return reply(sources.filter((source) => source.turnedOn).map(overviewOf));
+        return reply(sources.filter((source) => source.isTurnedOn).map(overviewOf));
       if (resource === DemoResource.PostPublishers && !itemId) return reply(publishers);
       if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Posts)
         return reply(
@@ -1654,7 +1654,7 @@ export function createDemoScfdClient(): ScfdClient {
     ) {
       const key = decodeURIComponent(path[3]);
       const row = catalogRows.find((entry) => entry.key === key);
-      return row ? reply(entryOf(switchCatalogEntry(row, body.turnedOn === true))) : missing();
+      return row ? reply(entryOf(switchCatalogEntry(row, body.isTurnedOn === true))) : missing();
     }
     if (
       method === DemoHttpMethod.Put &&
@@ -1692,7 +1692,7 @@ export function createDemoScfdClient(): ScfdClient {
         postSourceId: String(body.postSourceId),
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
         state: 'active',
-        pinned: true,
+        isPinned: true,
         ai: 'off',
         scopeKey: String((body.scope as { url?: string } | undefined)?.url ?? '*'),
         scope: { parameters: {}, ...(body.scope as Partial<PipelineModel['scope']>) },
@@ -1714,7 +1714,7 @@ export function createDemoScfdClient(): ScfdClient {
         const current = pipelines[index]!;
         const schedule = body as Omit<ScheduleModel, 'id'>;
         const prior = current.schedules.find((row) => row.kind === schedule.kind);
-        const disabled = schedule.stage?.disabled ?? prior?.stage?.disabled;
+        const isDisabled = schedule.stage?.isDisabled ?? prior?.stage?.isDisabled;
         pipelines[index] = {
           ...current,
           schedules: [
@@ -1722,7 +1722,7 @@ export function createDemoScfdClient(): ScfdClient {
             {
               ...schedule,
               id: prior?.id ?? id(),
-              ...(schedule.stage && disabled !== undefined ? { stage: { ...schedule.stage, disabled } } : {}),
+              ...(schedule.stage && isDisabled !== undefined ? { stage: { ...schedule.stage, isDisabled } } : {}),
             },
           ],
         };
@@ -1758,7 +1758,7 @@ export function createDemoScfdClient(): ScfdClient {
         return Response.json({ title: 'Enable this source first' }, { status: 409 });
       if (pipeline.state !== PipelineState.Active)
         return Response.json({ title: 'Turn this section on first' }, { status: 409 });
-      if (pipeline.schedules.some((row) => row.kind === body.kind && row.stage?.disabled))
+      if (pipeline.schedules.some((row) => row.kind === body.kind && row.stage?.isDisabled))
         return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
       const row: RunModel = {
         id: id(),

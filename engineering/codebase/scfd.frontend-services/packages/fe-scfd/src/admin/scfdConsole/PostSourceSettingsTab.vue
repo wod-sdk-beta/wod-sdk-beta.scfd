@@ -98,7 +98,7 @@ function everyChoices(row: SectionRow) {
 }
 function checkOf(row: SectionRow) {
   const check = scheduleOf(row.pipeline, 'check');
-  return checkChoiceOf(check?.enabled ? check.every : undefined);
+  return checkChoiceOf(check?.isEnabled ? check.every : undefined);
 }
 function pagesOf(row: SectionRow) {
   const limit = Number(row.pipeline?.limits['maxPages']);

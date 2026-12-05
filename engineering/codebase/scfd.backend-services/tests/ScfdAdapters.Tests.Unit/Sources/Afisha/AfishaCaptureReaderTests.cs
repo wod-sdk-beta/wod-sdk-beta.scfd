@@ -29,7 +29,7 @@ public sealed class AfishaCaptureReaderTests
             State = PostState.Live,
             Revision = 1,
             FirstSeenAt = now.AddDays(-1),
-            LastChangedAt = now.AddDays(-1),
+            LastUpdatedAt = now.AddDays(-1),
             StartsAt = "2026-11-21",
             EndsAt = "2026-11-21",
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",

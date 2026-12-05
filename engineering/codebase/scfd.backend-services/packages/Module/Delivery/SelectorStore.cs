@@ -85,7 +85,7 @@ internal static class SelectorStore
                 WHERE e.subscription_id=@subscription AND e.post_id=p.id AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND (previous.id IS NOT NULL OR (p.state='live' AND p.last_changed_at>=@since))
+              AND (previous.id IS NOT NULL OR (p.state='live' AND p.last_updated_at>=@since))
             ORDER BY p.first_seen_at,p.id LIMIT @limit
             """, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);

@@ -148,7 +148,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = entry.Subscription, Changed = false });
 
             var candidates = posts.Snapshot().Where(post => post.MergedInto is null
-                    && (entry.Events.Any(item => item.PostId == post.Id) || (post.State == PostState.Live && post.LastChangedAtUtc >= window)))
+                    && (entry.Events.Any(item => item.PostId == post.Id) || (post.State == PostState.Live && post.LastUpdatedAtUtc >= window)))
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
 
             if (candidates.Count > SelectorRules.MaxWindowPosts)

@@ -226,7 +226,7 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         // A resume of a section whose source the instance turned off is refused, as a manual run is.
-        if (!paused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.TurnedOn: false })
+        if (!paused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);

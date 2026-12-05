@@ -21,7 +21,7 @@ Register one source per account: family `instagram`, handle `USERNAME`, posture 
 and check policy `none`. Registry declarations supply publisher names and groups. Teplo Fest and Teplo Store are
 separate sources under Teplo Store, backed by the same provider implementation. Each source has a persisted pipeline
 with `scope.url=https://www.instagram.com/USERNAME/`,
-`restrictToPath=false` and `limits.maxItems` (Posts per run, 1–2000, default 100). Scope parameters
+`isRestrictedToPath=false` and `limits.maxItems` (Posts per run, 1–2000, default 100). Scope parameters
 are not request settings and are rejected. The API validates the profile and its limits before saving. Adding or
 editing a publisher needs no host restart. Its pipeline cannot target another source's account. The source's
 Pipelines view creates only its declared profile, without schedules; Capture now starts one capture.

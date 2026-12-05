@@ -146,7 +146,7 @@ describe('stage chips', () => {
       kind: 'postContentProcessing',
       mode: 'interval',
       every: 'PT2H',
-      enabled: true,
+      isEnabled: true,
       nextDueAtUtc: '2026-11-30T10:00:00Z',
     } as PipelineModel['schedules'][number];
     const { wrapper } = show(

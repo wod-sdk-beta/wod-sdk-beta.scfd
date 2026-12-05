@@ -60,7 +60,7 @@ let read: AbortController | undefined;
 /** The subject's own name; the generic word only when the model carries none. */
 const title = computed(() => subject.value?.name.trim() || 'Subject');
 const predicted = computed(() =>
-  subject.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.predicted),
+  subject.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.isPredicted),
 );
 const byYear = computed(() => postsByYear(posts.value));
 const years = computed(() => {
@@ -248,7 +248,7 @@ function postPlace(post: SubjectPostModel) {
                     {{ occurrenceStatusWords(occurrence) }}
                   </InertPill>
                   <span
-                    v-if="occurrence.certainty === Certainty.Estimated && !occurrence.predicted"
+                    v-if="occurrence.certainty === Certainty.Estimated && !occurrence.isPredicted"
                     class="text-muted-foreground"
                   >
                     estimated

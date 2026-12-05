@@ -34,7 +34,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             subjects[seed.Id] = seed;
             Append(Event(seed, SubjectEventType.SubjectCreated, null));
             foreach (var occurrence in seed.Occurrences.OrderBy(occurrence => occurrence.Starts).ThenBy(occurrence => occurrence.Id))
-                Append(Event(seed, occurrence.Predicted ? SubjectEventType.OccurrencePredicted : SubjectEventType.OccurrenceAdded, occurrence));
+                Append(Event(seed, occurrence.IsPredicted ? SubjectEventType.OccurrencePredicted : SubjectEventType.OccurrenceAdded, occurrence));
         }
     }
 
@@ -71,8 +71,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             {
                 Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
                 PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, Score = score, Years = Years(subject, bound),
-                Predicted = subject.Occurrences.Where(occurrence => occurrence.Predicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
-                Occurrences = subject.Occurrences.Count(occurrence => !occurrence.Predicted), Posts = bound.Count,
+                Predicted = subject.Occurrences.Where(occurrence => occurrence.IsPredicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
+                Occurrences = subject.Occurrences.Count(occurrence => !occurrence.IsPredicted), Posts = bound.Count,
                 PostSources = bound.SelectMany(post => post.PostSources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,
             });
         }
@@ -228,8 +228,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         .. subject.Occurrences.Select(occurrence => occurrence.Starts.Year).Concat(bound.Select(post => post.Model.Year)).Distinct().Order()
             .Select(year => new SubjectYearSummaryModel
             {
-                Year = year, Occurrences = subject.Occurrences.Count(occurrence => occurrence.Starts.Year == year && !occurrence.Predicted),
-                Predicted = subject.Occurrences.Any(occurrence => occurrence.Starts.Year == year && occurrence.Predicted),
+                Year = year, Occurrences = subject.Occurrences.Count(occurrence => occurrence.Starts.Year == year && !occurrence.IsPredicted),
+                IsPredicted = subject.Occurrences.Any(occurrence => occurrence.Starts.Year == year && occurrence.IsPredicted),
                 Posts = bound.Count(post => post.Model.Year == year),
             }),
     ];

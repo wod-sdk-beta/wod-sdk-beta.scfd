@@ -14,7 +14,7 @@ export interface PostSourceSection {
   readonly name?: string;
   readonly url: string;
   readonly locale?: string;
-  readonly restrictToPath?: boolean;
+  readonly isRestrictedToPath?: boolean;
 }
 
 function isPostSourceSection(value: unknown): value is PostSourceSection {
@@ -26,7 +26,7 @@ function isPostSourceSection(value: unknown): value is PostSourceSection {
     /^https?:\/\//i.test(section.url) &&
     URL.canParse(section.url) &&
     (section.locale === undefined || typeof section.locale === 'string') &&
-    (section.restrictToPath === undefined || typeof section.restrictToPath === 'boolean')
+    (section.isRestrictedToPath === undefined || typeof section.isRestrictedToPath === 'boolean')
   );
 }
 

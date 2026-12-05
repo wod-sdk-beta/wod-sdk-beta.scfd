@@ -14,7 +14,7 @@ export function usePostSourceModelProcessing(postSourceId: MaybeRefOrGetter<stri
   const mode = computed<ModelProcessingMode | undefined>(() => {
     const source = session.postSourceOf(toValue(postSourceId));
     if (source?.modelProcessing) return source.modelProcessing;
-    return source?.aiAllowed === true ? 'auto' : source?.aiAllowed === false ? 'off' : undefined;
+    return source?.isAiAllowed === true ? 'auto' : source?.isAiAllowed === false ? 'off' : undefined;
   });
   const canManage = computed(() => session.canOperate.value && session.can('sources:manage'));
   const canChange = computed(() => canManage.value && !session.pending.value && mode.value !== undefined);

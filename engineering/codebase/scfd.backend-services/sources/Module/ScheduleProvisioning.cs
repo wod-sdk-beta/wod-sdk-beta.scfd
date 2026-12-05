@@ -14,20 +14,20 @@ internal static class ScheduleProvisioning
             return null;
 
         bool staged = pipeline.Schedules.Any(row => row.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
-            && row.Enabled && row.Mode != ScheduleMode.Manual && row.Stage?.Disabled is not true);
-        var missing = defaults.Where(row => row.Enabled && (!staged || row.Kind != WorkKind.Capture))
+            && row.IsEnabled && row.Mode != ScheduleMode.Manual && row.Stage?.IsDisabled is not true);
+        var missing = defaults.Where(row => row.IsEnabled && (!staged || row.Kind != WorkKind.Capture))
             .ToDictionary(row => row.Kind);
         bool changed = false;
         var cadence = new List<ScheduleDeclaration>();
         foreach (var row in pipeline.Schedules)
         {
             bool requested = missing.Remove(row.Kind);
-            bool enabled = !(staged && row.Kind == WorkKind.Capture) && (row.Enabled || requested);
-            changed |= enabled != row.Enabled;
+            bool enabled = !(staged && row.Kind == WorkKind.Capture) && (row.IsEnabled || requested);
+            changed |= enabled != row.IsEnabled;
             cadence.Add(new()
             {
                 Kind = row.Kind, Mode = row.Mode, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
-                TimeZone = row.TimeZone, Window = row.Window, Enabled = enabled, Stage = row.Stage,
+                TimeZone = row.TimeZone, Window = row.Window, IsEnabled = enabled, Stage = row.Stage,
             });
         }
         cadence.AddRange(missing.Values);

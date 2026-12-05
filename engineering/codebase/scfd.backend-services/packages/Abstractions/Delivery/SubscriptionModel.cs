@@ -38,7 +38,7 @@ public sealed record SubscriptionModel
     public string? FilterKey { get; init; }
 
     /// <summary>Gets whether the subscription wants model extraction, billed to it.</summary>
-    public bool WantsAi { get; init; }
+    public bool IsAiWanted { get; init; }
 
     /// <summary>Gets the consumer schema extraction maps to, such as <c>wow2.event.v1</c>.</summary>
     public string? Schema { get; init; }

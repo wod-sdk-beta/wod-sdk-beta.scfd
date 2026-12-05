@@ -281,7 +281,7 @@ public sealed class PipelineAutoOffTests
         var resumed = EngineHost.Data(await Registry(host).UpdatePipelineAsync(registration.PipelineId, unchanged));
 
         resumed.AutoOff.Should().BeNull();
-        resumed.Schedules.Should().OnlyContain(row => row.Enabled);
+        resumed.Schedules.Should().OnlyContain(row => row.IsEnabled);
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(3, false, 0, null));
 
         await RunAsync(host, registration.PipelineId);

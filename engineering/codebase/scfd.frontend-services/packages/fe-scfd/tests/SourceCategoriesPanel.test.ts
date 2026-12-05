@@ -30,8 +30,8 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
     scope: { url },
     limits: {},
     schedules: [
-      { kind: 'capture', mode: 'interval', every: 'PT6H', enabled: on },
-      ...(stages ? [{ kind: 'postFollowUpCapture', mode: 'interval', every: 'PT1H', enabled: true }] : []),
+      { kind: 'capture', mode: 'interval', every: 'PT6H', isEnabled: on },
+      ...(stages ? [{ kind: 'postFollowUpCapture', mode: 'interval', every: 'PT1H', isEnabled: true }] : []),
     ],
   } as unknown as PipelineModel;
 }

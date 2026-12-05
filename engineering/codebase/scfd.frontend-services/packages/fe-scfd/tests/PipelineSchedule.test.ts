@@ -35,7 +35,7 @@ describe('pipeline calendar schedules', () => {
         mode: 'cron',
         cron: calendarCron(calendar)!,
         timeZone: 'Asia/Tashkent',
-        enabled: false,
+        isEnabled: false,
         stage: { batchSize: 3, startsOn: '2026-11-20' },
       }),
     ).toBe('Last day of each month at 09:00 (Asia/Tashkent) · From 2026-11-20 · Off');
@@ -61,7 +61,7 @@ describe('a pipeline turned off after failed runs', () => {
 });
 
 describe('a stage tuned for fast, small requests', () => {
-  const row = { id: 'schedule', timeZone: 'Asia/Tashkent', enabled: true, stage: { batchSize: 50 } } as const;
+  const row = { id: 'schedule', timeZone: 'Asia/Tashkent', isEnabled: true, stage: { batchSize: 50 } } as const;
 
   it('reads a sub-minute interval in seconds and the others as before', () => {
     expect(scheduleWords({ ...row, kind: 'postFollowUpCapture', mode: 'interval', every: 'PT15S' })).toBe('Every 15 s');

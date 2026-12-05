@@ -222,7 +222,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var after = await ReadAsync(host.Services, pipelineId);
         var capture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
-        (capture.Mode, capture.Every, capture.Cron, capture.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(15), (string?)null, true));
+        (capture.Mode, capture.Every, capture.Cron, capture.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(15), (string?)null, true));
         capture.TimeZone.Should().Be(before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).TimeZone);
         after.Schedules.Where(schedule => schedule.Kind != WorkKind.Capture).Should()
             .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind != WorkKind.Capture), "the other schedules, stages included, stay as stored");
@@ -241,7 +241,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         printed["capture"].GetProperty("mode").GetString().Should().Be("interval");
         printed["capture"].GetProperty("every").GetString().Should().Be("15m");
         printed["capture"].GetProperty("cron").ValueKind.Should().Be(JsonValueKind.Null);
-        printed["capture"].GetProperty("enabled").GetBoolean().Should().BeTrue();
+        printed["capture"].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
         printed["check"].GetProperty("every").GetString().Should().Be("24h");
     }
 
@@ -260,15 +260,15 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var after = await ReadAsync(host.Services, pipelineId);
         var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Every, check.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
+        (check.Mode, check.Every, check.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
         var refresh = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Refresh);
-        (refresh.Mode, refresh.Every, refresh.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), true));
+        (refresh.Mode, refresh.Every, refresh.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), true));
         after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).Should()
             .BeEquivalentTo(before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture));
         after.Schedules.Should().HaveCount(before.Schedules.Count + 1);
         var printed = LastLine(added.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "check");
         printed.GetProperty("every").GetString().Should().Be("2h30m");
-        printed.GetProperty("enabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
+        printed.GetProperty("isEnabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
     }
 
     [Fact]
@@ -288,10 +288,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var after = await ReadAsync(host.Services, pipelineId);
         var saved = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
-        (saved.Mode, saved.Every, saved.Cron, saved.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
+        (saved.Mode, saved.Every, saved.Cron, saved.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
         saved.Stage.Should().NotBeNull("a stage row carries its settings");
         var tuned = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
-        (tuned.Mode, tuned.Every, tuned.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(20), true));
+        (tuned.Mode, tuned.Every, tuned.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(20), true));
         tuned.Stage!.BatchSize.Should().Be(17, "the stored stage settings stay");
         after.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)).Should()
             .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)),
@@ -304,7 +304,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
         printed["post_preview_capture"].GetProperty("every").GetString().Should().Be("1h");
         printed["post_follow_up_capture"].GetProperty("every").GetString().Should().Be("20m");
-        printed["post_follow_up_capture"].GetProperty("enabled").GetBoolean().Should().BeTrue();
+        printed["post_follow_up_capture"].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
@@ -322,10 +322,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var after = await ReadAsync(host.Services, pipelineId);
         var postFollowUpCapture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
-        (postFollowUpCapture.Mode, postFollowUpCapture.Every, postFollowUpCapture.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).Enabled.Should().BeTrue();
+        (postFollowUpCapture.Mode, postFollowUpCapture.Every, postFollowUpCapture.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
+        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).IsEnabled.Should().BeTrue();
         var printed = LastLine(off.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "post_follow_up_capture");
-        printed.GetProperty("enabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
+        printed.GetProperty("isEnabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
     }
 
     [Theory]
@@ -337,7 +337,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
         var before = await ReadAsync(host.Services, pipelineId);
 
-        before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).Enabled.Should().BeTrue();
+        before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).IsEnabled.Should().BeTrue();
 
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", "1h");
 
@@ -363,17 +363,17 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         foreach (var step in new[] { capture, postPreviewCapture, postFollowUpCapture, show })
             step.Exit.Should().Be(0, step.Error);
         var rows = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        rows["capture"].GetProperty("enabled").GetBoolean().Should().BeFalse();
+        rows["capture"].GetProperty("isEnabled").GetBoolean().Should().BeFalse();
         foreach (var (kind, every) in new[] { ("post_preview_capture", "1h"), ("post_follow_up_capture", "30m") })
         {
             rows[kind].GetProperty("mode").GetString().Should().Be("interval");
             rows[kind].GetProperty("every").GetString().Should().Be(every);
-            rows[kind].GetProperty("enabled").GetBoolean().Should().BeTrue();
+            rows[kind].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
             rows[kind].TryGetProperty("nextDueAtUtc", out _).Should().BeTrue("show lists the next due time of a stage row too");
         }
         var stored = await ReadAsync(host.Services, pipelineId);
 
-        stored.Schedules.Where(schedule => schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture).Should().OnlyContain(schedule => schedule.Enabled);
+        stored.Schedules.Where(schedule => schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture).Should().OnlyContain(schedule => schedule.IsEnabled);
     }
 
     [Theory]
@@ -412,7 +412,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules;
         var saved = stored.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
-        (saved.Every, saved.Enabled).Should().Be((TimeSpan.FromSeconds(15), true));
+        (saved.Every, saved.IsEnabled).Should().Be((TimeSpan.FromSeconds(15), true));
         (saved.Stage!.BatchSize, saved.Stage.GapMs, saved.Stage.Parallel).Should().Be((50, 250, 4));
         stored.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).Stage!.Walk.Should().Be(DiscoveryWalk.Full);
         var rows = LastLine(postPreviewCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
@@ -421,7 +421,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         postFollowUpCaptureStage.GetProperty("gapMs").GetInt32().Should().Be(250);
         postFollowUpCaptureStage.GetProperty("parallel").GetInt32().Should().Be(4);
         postFollowUpCaptureStage.GetProperty("walk").GetString().Should().Be("resume");
-        postFollowUpCaptureStage.GetProperty("disabled").GetBoolean().Should().BeFalse();
+        postFollowUpCaptureStage.GetProperty("isDisabled").GetBoolean().Should().BeFalse();
         rows["post_preview_capture"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
         rows["post_preview_capture"].GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
         rows["post_preview_capture"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(1);
@@ -644,7 +644,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("fromDefault").GetBoolean()).Should().Be((10, true));
         fallback.Error.Should().Contain("turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
-        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.Enabled || schedule.Kind != WorkKind.Capture,
+        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.IsEnabled || schedule.Kind != WorkKind.Capture,
             "setting the count never turns a row off");
     }
 
@@ -1110,7 +1110,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         cron.Exit.Should().Be(0, cron.Error);
         cron.Error.Should().Contain("check of pipeline").And.Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent");
         var printed = LastLine(cron.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "check");
-        printed.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "mode", "every", "cron", "timeZone", "enabled",
+        printed.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "mode", "every", "cron", "timeZone", "isEnabled",
             "nextDueAtUtc", "stage");
         (printed.GetProperty("mode").GetString(), printed.GetProperty("cron").GetString(), printed.GetProperty("timeZone").GetString())
             .Should().Be(("cron", "0 1,7,13,19 * * *", "Asia/Tashkent"));
@@ -1121,7 +1121,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         off.Exit.Should().Be(0, off.Error);
         off.Error.Should().Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent, off");
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (stored.Mode, stored.Cron, stored.TimeZone, stored.Every, stored.Enabled)
+        (stored.Mode, stored.Cron, stored.TimeZone, stored.Every, stored.IsEnabled)
             .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", (TimeSpan?)null, false), "--off alone keeps the cron and its zone");
 
         var on = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--on");
@@ -1129,7 +1129,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         on.Exit.Should().Be(0, on.Error);
         var after = await ReadAsync(host.Services, pipelineId);
         var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Cron, check.TimeZone, check.Enabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
+        (check.Mode, check.Cron, check.TimeZone, check.IsEnabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
         check.NextDueAtUtc.Should().BeNull("a cadence change clears the slot until the scheduler's next tick");
         after.Schedules.Where(schedule => schedule.Kind != WorkKind.Check).Should()
             .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind != WorkKind.Check), "the other rows stay as stored");
@@ -1157,7 +1157,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         off.Exit.Should().Be(0, off.Error);
         off.Error.Should().Contain("runs every 2h30m, off");
         var check = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Every, check.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
+        (check.Mode, check.Every, check.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
         missing.Exit.Should().Be(1);
         missing.Error.Should().Contain("pipelines schedule:").And.Contain("has no refresh schedule").And.Contain("--every or --cron");
         missing.Output.Should().BeEmpty();
@@ -1180,10 +1180,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         stage.Exit.Should().Be(0, stage.Error);
         var after = await ReadAsync(host.Services, pipelineId);
         var row = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
-        (row.Mode, row.Cron, row.Enabled).Should().Be((ScheduleMode.Cron, "0 */6 * * *", false));
+        (row.Mode, row.Cron, row.IsEnabled).Should().Be((ScheduleMode.Cron, "0 */6 * * *", false));
         row.TimeZone.Should().Be(zone, "a cron with no --tz reads in the row's stored zone");
         var preview = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
-        (preview.Mode, preview.Cron, preview.TimeZone, preview.Enabled).Should().Be((ScheduleMode.Cron, "30 2 * * *", "UTC", true));
+        (preview.Mode, preview.Cron, preview.TimeZone, preview.IsEnabled).Should().Be((ScheduleMode.Cron, "30 2 * * *", "UTC", true));
         preview.Stage.Should().NotBeNull("a stage row keeps its settings");
     }
 
@@ -1365,10 +1365,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
                 .. original.Schedules.Select(schedule => new ScheduleDeclaration
                 {
                     Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
-                    TimeZone = schedule.TimeZone, Window = schedule.Window, Enabled = schedule.Enabled,
+                    TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled,
                     Stage = schedule.Stage,
                 }),
-                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Enabled = false, Stage = new() { BatchSize = 17 } },
+                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), IsEnabled = false, Stage = new() { BatchSize = 17 } },
             ],
             Limits = new() { MaxPages = 7 },
         }));

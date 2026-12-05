@@ -341,7 +341,7 @@ public sealed class GenericStepBrokerTests
         var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceFamily.Feed));
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.EnumerationComplete.Should().BeFalse();
+        result.IsEnumerationComplete.Should().BeFalse();
         var capture = result.Captures.Should().ContainSingle().Which;
         capture.ExternalKey.Should().Be("17");
         capture.Url.Should().Be("https://example.com/posts/17");
@@ -459,7 +459,7 @@ public sealed class GenericStepBrokerTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Posture = default, Permission = default,
-            AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

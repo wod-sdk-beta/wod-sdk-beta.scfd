@@ -70,7 +70,7 @@ public sealed class OcharoSetupVerbTests
             var pipeline = Assert.IsType<Result<PipelineModel>.Success>(
                 await registry.GetPipelineAsync(subscription.GetProperty("pipelineId").GetGuid())).Value;
 
-            pipeline.Schedules.Should().OnlyContain(schedule => !schedule.Enabled);
+            pipeline.Schedules.Should().OnlyContain(schedule => !schedule.IsEnabled);
             pipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule => schedule.Kind == WorkKind.Capture
                 && schedule.Mode == ScheduleMode.Cron && schedule.Cron == "0 1,7,13,19 * * *" && schedule.TimeZone == "Asia/Tashkent");
         }
@@ -100,7 +100,7 @@ public sealed class OcharoSetupVerbTests
 
         pipeline.Limits.MaxItems.Should().Be(50);
         pipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule =>
-            schedule.Kind == WorkKind.Capture && schedule.Enabled && schedule.Cron == "3 * * * *" && schedule.TimeZone == "Asia/Tashkent");
+            schedule.Kind == WorkKind.Capture && schedule.IsEnabled && schedule.Cron == "3 * * * *" && schedule.TimeZone == "Asia/Tashkent");
         Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessing
             .Should().Be(ModelProcessingMode.Auto);
 
@@ -109,7 +109,7 @@ public sealed class OcharoSetupVerbTests
 
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
-            .Should().OnlyContain(schedule => !schedule.Enabled);
+            .Should().OnlyContain(schedule => !schedule.IsEnabled);
         Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessing
             .Should().Be(ModelProcessingMode.Manual);
 
@@ -188,10 +188,10 @@ public sealed class OcharoSetupVerbTests
         {
             var pipeline = Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(id)).Value;
             var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.Every, capture.TimeZone, capture.Enabled)
+            (capture.Mode, capture.Cron, capture.Every, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent", true));
             var check = pipeline.Schedules.Single(row => row.Kind == WorkKind.Check);
-            (check.Mode, check.Every, check.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(24), true));
+            (check.Mode, check.Every, check.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(24), true));
         }
     }
 
@@ -214,7 +214,7 @@ public sealed class OcharoSetupVerbTests
             Scope = original.Scope,
             Schedules =
             [
-                new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), Enabled = false },
+                new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false },
                 new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 17 } },
             ],
         }));
@@ -229,13 +229,13 @@ public sealed class OcharoSetupVerbTests
 
         var saved = Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value;
         var capture = saved.Schedules.Single(row => row.Kind == WorkKind.Capture);
-        capture.Enabled.Should().BeFalse();
+        capture.IsEnabled.Should().BeFalse();
         capture.Every.Should().Be(TimeSpan.FromHours(12));
         var postFollowUpCapture = saved.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture);
-        postFollowUpCapture.Enabled.Should().BeTrue();
+        postFollowUpCapture.IsEnabled.Should().BeTrue();
         postFollowUpCapture.Every.Should().Be(TimeSpan.FromMinutes(30));
         postFollowUpCapture.Stage!.BatchSize.Should().Be(17);
-        saved.Schedules.Single(row => row.Kind == WorkKind.Check).Enabled.Should().BeTrue();
+        saved.Schedules.Single(row => row.Kind == WorkKind.Check).IsEnabled.Should().BeTrue();
     }
 
     [Fact]

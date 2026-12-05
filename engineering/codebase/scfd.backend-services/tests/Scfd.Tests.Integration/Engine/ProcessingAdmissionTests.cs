@@ -22,7 +22,7 @@ public sealed class ProcessingAdmissionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DisabledAutomaticStage_ShouldRemainEditableWithoutAiReadiness(bool aiAllowed)
+    public async Task DisabledAutomaticStage_ShouldRemainEditableWithoutAiReadiness(bool isAiAllowed)
     {
         var processor = new RecordingProcessor(unavailablePromptVersion: 9);
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
@@ -31,13 +31,13 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { AiAllowed = aiAllowed })).ValueOrThrow();
+        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { IsAiAllowed = isAiAllowed })).ValueOrThrow();
         var stages = services.GetRequiredService<PipelineStages>();
 
         ScheduleDeclaration Settings(bool? disabled, int batch) => new()
         {
-            Kind = WorkKind.PostContentProcessing, Enabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
-            Stage = new() { BatchSize = batch, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9, Disabled = disabled },
+            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Stage = new() { BatchSize = batch, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9, IsDisabled = disabled },
         };
 
         (await stages.SaveAsync(pipeline, source, Settings(true, 1), false, CancellationToken.None)).ValueOrThrow().Should().BeTrue();
@@ -45,7 +45,7 @@ public sealed class ProcessingAdmissionTests
 
         var saved = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Schedules.Single(schedule => schedule.Kind == WorkKind.PostContentProcessing);
 
-        saved.Stage!.Disabled.Should().BeTrue();
+        saved.Stage!.IsDisabled.Should().BeTrue();
         saved.Stage.BatchSize.Should().Be(2);
         (await stages.SaveAsync(pipeline, source, Settings(false, 2), false, CancellationToken.None))
             .Should().BeOfType<Result<bool>.Failure>();
@@ -62,10 +62,10 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { AiAllowed = true })).ValueOrThrow();
+        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow();
         var schedule = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, Enabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
             Stage = new() { BatchSize = 1, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9 },
         };
         var declared = await registry.DeclarePipelineAsync(new()
@@ -108,19 +108,19 @@ public sealed class ProcessingAdmissionTests
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = false })).ValueOrThrow().AiAllowed.Should().BeFalse();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         var refused = await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = true })).ValueOrThrow().AiAllowed.Should().BeTrue();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 
         var queued = (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
 
         queued.Status.Should().Be(RunStatus.Queued);
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = false })).ValueOrThrow().AiAllowed.Should().BeFalse();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().BeEmpty();
@@ -153,12 +153,12 @@ public sealed class ProcessingAdmissionTests
 
         source = (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual })).ValueOrThrow();
 
-        source.AiAllowed.Should().BeTrue();
+        source.IsAiAllowed.Should().BeTrue();
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().BeEmpty("a manual source no longer runs a scheduled Post Content Processing stage");
         var automatic = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, Enabled = true, Mode = ScheduleMode.Interval, Every = every,
+            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = every,
             Stage = new() { BatchSize = 5, Processor = processor.Key, Model = "fixture/model", PromptVersion = 1 },
         };
         (await stages.SaveAsync(pipeline, source, automatic, false, CancellationToken.None))

@@ -12,7 +12,7 @@ export interface ScheduleModel {
   readonly cron?: string;
   readonly timeZone: string;
   readonly window?: { readonly start: string; readonly end: string };
-  readonly enabled: boolean;
+  readonly isEnabled: boolean;
   readonly nextDueAtUtc?: string;
   readonly stage?: PipelineStageOptions;
 }
@@ -54,13 +54,13 @@ export interface PipelineModel {
   readonly scopeKey: string;
   readonly scope: {
     readonly url?: string;
-    readonly restrictToPath?: boolean;
+    readonly isRestrictedToPath?: boolean;
     readonly parameters: Readonly<Record<string, string>>;
   };
   readonly name?: string;
   readonly state: PipelineState;
   readonly pauseReason?: PipelinePauseReason;
-  readonly pinned: boolean;
+  readonly isPinned: boolean;
   readonly ai: AiMode;
   readonly limits: PipelineLimits;
   readonly steps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;

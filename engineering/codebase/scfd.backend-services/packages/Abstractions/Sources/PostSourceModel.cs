@@ -29,12 +29,12 @@ public sealed record PostSourceModel
     /// <see cref="ModelProcessingMode.Off"/>. Kept for older callers and stored runs: setting it maps <c>true</c> to
     /// <see cref="ModelProcessingMode.Auto"/> and <c>false</c> to <see cref="ModelProcessingMode.Off"/>, unless
     /// <see cref="ModelProcessing"/> already agrees.</summary>
-    public bool AiAllowed
+    public bool IsAiAllowed
     {
         get => ModelProcessing != ModelProcessingMode.Off;
         init
         {
-            if (value != AiAllowed)
+            if (value != IsAiAllowed)
                 ModelProcessing = value ? ModelProcessingMode.Auto : ModelProcessingMode.Off;
         }
     }
@@ -63,7 +63,7 @@ public sealed record PostSourceModel
 
     /// <summary>Gets whether the instance keeps the source's catalog entry turned on: true with no <see cref="CatalogKey"/> or
     /// an entry that is not off. A source that is not turned on never schedules, captures, is processed by a model or delivers.</summary>
-    public bool TurnedOn { get; init; } = true;
+    public bool IsTurnedOn { get; init; } = true;
 
     /// <summary>Gets the source's availability.</summary>
     public required PostSourceState State { get; init; }

@@ -23,7 +23,7 @@ public sealed record PipelineStageOptions
     public int? Parallel { get; init; }
 
     /// <summary>Gets whether the stage is turned off. Omit this when updating its other settings.</summary>
-    public bool? Disabled { get; init; }
+    public bool? IsDisabled { get; init; }
 
     /// <summary>Reads legacy requests so the registry can reject a discovery URL override.</summary>
     public string? CatalogUrl { get; init; }

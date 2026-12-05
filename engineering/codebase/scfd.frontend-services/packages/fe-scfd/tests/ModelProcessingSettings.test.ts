@@ -17,7 +17,7 @@ let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
 
 const wrappers: VueWrapper[] = [];
-const aiAllowed = ref<boolean>();
+const isAiAllowed = ref<boolean>();
 const modelProcessing = ref<ModelProcessingMode>();
 const hasPostSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
@@ -34,7 +34,7 @@ const source: PostSourceOverviewModel = {
 };
 
 beforeEach(() => {
-  aiAllowed.value = false;
+  isAiAllowed.value = false;
   modelProcessing.value = undefined;
   hasPostSourceScope.value = true;
   saveStage.mockClear();
@@ -49,10 +49,10 @@ beforeEach(() => {
     pipelines: ref([]),
     sectionsOf: () => [],
     canCapture: () => false,
-    postSourceOf: () => ({ aiAllowed: aiAllowed.value, modelProcessing: modelProcessing.value, state: 'active' }),
+    postSourceOf: () => ({ isAiAllowed: isAiAllowed.value, modelProcessing: modelProcessing.value, state: 'active' }),
     updatePostSource: vi.fn(async (_postSourceId: string, update: PostSourceUpdate) => {
       modelProcessing.value = update.modelProcessing;
-      aiAllowed.value = update.modelProcessing === undefined ? undefined : update.modelProcessing !== 'off';
+      isAiAllowed.value = update.modelProcessing === undefined ? undefined : update.modelProcessing !== 'off';
       return true;
     }),
   } as unknown as ScfdConsole;
@@ -105,7 +105,7 @@ describe('stage model processing settings', () => {
     expect(saveStage).toHaveBeenCalledExactlyOnceWith(
       'olx-rentals',
       expect.objectContaining({
-        enabled: false,
+        isEnabled: false,
         stage: {
           batchSize: 10,
           processor: 'rental-terms@2',
@@ -192,15 +192,15 @@ describe('source model processing settings', () => {
     expect(shown(settings).modelValue).toBe('auto');
   });
 
-  it('reads an older host that reports only aiAllowed as automatic or off', () => {
-    aiAllowed.value = true;
+  it('reads an older host that reports only isAiAllowed as automatic or off', () => {
+    isAiAllowed.value = true;
     expect(shown(mountPostSourceSettings()).modelValue).toBe('auto');
-    aiAllowed.value = false;
+    isAiAllowed.value = false;
     expect(shown(mountPostSourceSettings()).modelValue).toBe('off');
   });
 
   it('waits for a known setting and requires source management access', () => {
-    aiAllowed.value = undefined;
+    isAiAllowed.value = undefined;
     const settings = mountPostSourceSettings();
     expect(shown(settings).isDisabled).toBe(true);
     expect(session.updatePostSource).not.toHaveBeenCalled();

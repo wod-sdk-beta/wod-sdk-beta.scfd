@@ -68,7 +68,7 @@ namespace Scfd.Api.Pipelines;
 ///     row); either one is enabled unless <c>--off</c> is given; <c>--off</c> or <c>--on</c> alone turns the stored row off or on and keeps
 ///     its mode, cron, zone, interval and window, and a kind with no row then is refused; every other schedule,
 ///     the name, the scope and the limits stay as stored, and a pipeline with no schedule of that kind gets one; the last line is
-///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","enabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
+///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
 ///     was off (or manual, or stage-disabled) clears a pipeline's automatic turn-off and starts its failed-run count again, and the
 ///     report line says so; the stage flags tune a stage row, and an omitted flag keeps the stored value:
 ///       <c>--walk</c> (Post Preview Capture only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
@@ -79,7 +79,7 @@ namespace Scfd.Api.Pipelines;
 ///       replaces the host's pace for them, and <c>host</c> clears it;
 ///       a flag on another kind, a repeated flag or a non-number is a usage error, and a value out of range is refused with
 ///       nothing saved; each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a <c>stage</c> object
-///       <c>{"batch","walk","gapMs","parallel","disabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
+///       <c>{"batch","walk","gapMs","parallel","isDisabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
 ///       values, in this form and in <c>show</c>; the verb runs as the host's operator, which may set the gap and the parallel
 ///       fetches
 ///   - <c>pipelines auto-off --pipeline &lt;id&gt; --after &lt;0-1000|default&gt;</c> sets how many capture, check, refresh,
@@ -489,7 +489,7 @@ public static partial class PipelinesVerb
         var row = saved.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
         string tuning = row is { Stage: { } stage } && kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             ? ", " + Settings(kind, stage) : "";
-        string cadence = row is null ? "is saved" : Cadence(row) + (row.Enabled ? "" : ", off");
+        string cadence = row is null ? "is saved" : Cadence(row) + (row.IsEnabled ? "" : ", off");
         await error.WriteLineAsync($"{Snake(kind)} of pipeline {pipelineId:D} {cadence}{tuning}{cleared}");
 
         return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Kind).Select(Describe).ToArray() };
@@ -515,7 +515,7 @@ public static partial class PipelinesVerb
             _ => row,
         };
 
-        return cadence with { Enabled = !request.Off };
+        return cadence with { IsEnabled = !request.Off };
     }
 
     /// <summary>Sets a capture, check or refresh row through the pipeline update, which carries every other row as stored.</summary>
@@ -540,7 +540,7 @@ public static partial class PipelinesVerb
     {
         bool off = request.Off;
 
-        if (!off && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { Enabled: true, Mode: not ScheduleMode.Manual })
+        if (!off && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { IsEnabled: true, Mode: not ScheduleMode.Manual })
             throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
                 + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --off` first.");
 
@@ -680,7 +680,7 @@ public static partial class PipelinesVerb
     private static object Describe(ScheduleModel schedule) => new
     {
         kind = Snake(schedule.Kind), mode = Snake(schedule.Mode), every = schedule.Every is { } every ? Duration(every) : null,
-        cron = schedule.Cron, timeZone = schedule.TimeZone, enabled = schedule.Enabled, nextDueAtUtc = schedule.NextDueAtUtc,
+        cron = schedule.Cron, timeZone = schedule.TimeZone, isEnabled = schedule.IsEnabled, nextDueAtUtc = schedule.NextDueAtUtc,
         stage = schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
     };
 
@@ -688,14 +688,14 @@ public static partial class PipelinesVerb
     private static object DescribeStage(PipelineStageOptions? stage) => new
     {
         batch = stage?.BatchSize, walk = Snake(stage?.Walk ?? DiscoveryWalk.Resume),
-        gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, disabled = stage?.Disabled is true,
+        gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, isDisabled = stage?.IsDisabled is true,
     };
 
     /// <summary>Reads a stored schedule back as the declaration that keeps it as it is.</summary>
     private static ScheduleDeclaration Declare(ScheduleModel schedule) => new()
     {
         Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
-        TimeZone = schedule.TimeZone, Window = schedule.Window, Enabled = schedule.Enabled, Stage = schedule.Stage,
+        TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled, Stage = schedule.Stage,
     };
 
     /// <summary>Reads a duration as the verb spells it: <c>15m</c>, <c>1h</c>, <c>2h30m</c>, with <c>d</c> and <c>s</c> too,

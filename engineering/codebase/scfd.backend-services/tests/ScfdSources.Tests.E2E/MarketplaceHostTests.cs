@@ -163,7 +163,7 @@ public sealed class MarketplaceHostTests
 
         stages.EnumerateArray().Select(stage => stage.GetProperty("kind").GetString()).Should()
             .Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
-        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "postFollowUpCapture", mode = "manual", enabled = false,
+        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "postFollowUpCapture", mode = "manual", isEnabled = false,
             stage = new { batchSize = 1 } }))).GetBoolean().Should().BeTrue();
 
         await RunAsync(admin, host.Services, pipelineId.ToString(), "postPreviewCapture");

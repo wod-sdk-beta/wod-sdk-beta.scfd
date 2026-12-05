@@ -171,13 +171,13 @@ internal static class PostTagsStore
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT p.id,@kind,{hash},@now,@now FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
+              AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.post_source_id=@source AND l.retired_at IS NULL))
               AND {AutoSql}
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
-            ORDER BY p.last_changed_at DESC,p.id LIMIT @limit
+            ORDER BY p.last_updated_at DESC,p.id LIMIT @limit
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL

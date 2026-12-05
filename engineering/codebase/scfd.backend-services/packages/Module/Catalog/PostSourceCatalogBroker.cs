@@ -33,11 +33,11 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
     /// <c>off</c> entry that has sources sets nothing up: it resumes as it was. Turning off writes the record and nothing else; a
     /// <c>new</c> entry gets an off record and nothing is set up.</remarks>
     /// <param name="key">The entry's key.</param>
-    /// <param name="turnedOn">Whether the entry is turned on.</param>
+    /// <param name="isTurnedOn">Whether the entry is turned on.</param>
     /// <param name="updatedBy">The caller's subject, or <c>operator-key</c>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The entry as it now stands; <c>NotFound</c> for an unknown key, <c>Conflict</c> for a set-up that failed.</returns>
-    public async Task<Result<CatalogPostSourceModel>> SwitchAsync(string key, bool turnedOn, string updatedBy, CancellationToken cancellationToken = default)
+    public async Task<Result<CatalogPostSourceModel>> SwitchAsync(string key, bool isTurnedOn, string updatedBy, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);
 
@@ -48,10 +48,10 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
 
         var current = (await ListAsync(cancellationToken)).Single(model => model.Key == key);
 
-        if (turnedOn && current.State == CatalogState.On)
+        if (isTurnedOn && current.State == CatalogState.On)
             return Result<CatalogPostSourceModel>.Ok(current);
 
-        if (turnedOn && current.PostSources.Count == 0)
+        if (isTurnedOn && current.PostSources.Count == 0)
         {
             var setUp = await owner.SetUpAsync(key, cancellationToken);
 
@@ -60,7 +60,7 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
 
             await store.StampAsync(key, value.PostSourceIds, cancellationToken);
         }
-        await store.SetAsync(key, turnedOn, updatedBy, cancellationToken);
+        await store.SetAsync(key, isTurnedOn, updatedBy, cancellationToken);
 
         return Result<CatalogPostSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
     }

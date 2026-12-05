@@ -140,8 +140,8 @@ describe('SCFD console client', () => {
     });
 
     it('switches one entry with its key in the path and the choice in the body', async () => {
-      const turnedOn = { ...entry, state: 'on', postSources: [{ postSourceId: 's', name: 'Afisha.uz' }] };
-      const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: turnedOn }));
+      const isTurnedOn = { ...entry, state: 'on', postSources: [{ postSourceId: 's', name: 'Afisha.uz' }] };
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: isTurnedOn }));
       const api = createScfdClient({ fetch });
       const result = await api.setCatalogPostSourceTurnedOn('marketplace.olx_uz', true);
       expect(result.ok && result.value.state).toBe('on');
@@ -149,8 +149,8 @@ describe('SCFD console client', () => {
       const [url, init] = fetch.mock.calls[0]!;
       const address = new URL(String(url), 'https://console.example/available');
       expect(`${init?.method} ${address.pathname}`).toBe('PUT /api/post-sources/catalog/marketplace.olx_uz');
-      expect(JSON.parse(String(init?.body))).toEqual({ turnedOn: true });
-      expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ turnedOn: false });
+      expect(JSON.parse(String(init?.body))).toEqual({ isTurnedOn: true });
+      expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ isTurnedOn: false });
     });
 
     it('escapes a key that is not path-safe', async () => {

@@ -44,7 +44,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var hits = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&type=event"));
 
         hits.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
-        hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("predicted").GetBoolean()))
+        hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("isPredicted").GetBoolean()))
             .Should().Equal((2025, false), (2026, true));
 
         var timeline = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}"));
@@ -62,7 +62,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         var calendar = await ReadAsync(reader.GetAsync($"/api/subjects/calendar?from=2026-01-01&to=2026-12-31"));
 
-        calendar.EnumerateArray().Should().ContainSingle(entry => entry.GetProperty("subjectId").GetGuid() == ownSubject.Id).Which.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
+        calendar.EnumerateArray().Should().ContainSingle(entry => entry.GetProperty("subjectId").GetGuid() == ownSubject.Id).Which.GetProperty("occurrence").GetProperty("isPredicted").GetBoolean().Should().BeTrue();
 
         var events = await PollAsync(reader, $"/api/subjects/events?limit=1");
 

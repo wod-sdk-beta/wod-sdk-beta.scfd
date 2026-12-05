@@ -14,7 +14,7 @@ public sealed record PostSourceSectionDefinition(string Label, string Url, strin
     public string? Key { get; init; }
 
     /// <summary>Gets whether each discovered URL must start under the listing path.</summary>
-    public bool RestrictToPath { get; init; } = true;
+    public bool IsRestrictedToPath { get; init; } = true;
 
     /// <summary>Gets whether source registration creates a passive pipeline for this section.</summary>
     public bool RegisterPassivePipeline { get; init; } = true;

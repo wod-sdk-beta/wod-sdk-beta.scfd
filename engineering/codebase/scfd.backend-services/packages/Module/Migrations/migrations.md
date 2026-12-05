@@ -63,7 +63,7 @@ pair; a change takes the next free number. Source readers add no schema.
 - A source is named by its family and handle alone: `044-drop-source-external-ref` drops `scfd.sources.external_ref`,
   which no code read back. Its Rollback adds the column empty; the reader and profile keys it held are gone.
 - A source stores its model processing as a mode only: `045-drop-source-ai-allowed` drops `scfd.sources.ai_allowed`,
-  unread since `016`; `aiAllowed` on the wire is the mode not being `off`. Its Rollback refills the column, true for `auto`.
+  unread since `016`; `isAiAllowed` on the wire is the mode not being `off`. Its Rollback refills the column, true for `auto`.
 - A source group is named by its `name` alone: `046-drop-group-short-name` drops `scfd.source_groups.short_name` and
   its check. Its Rollback adds both back with the column empty; the short names it held are gone.
 - A source states no coverage, completeness or consent: `047-drop-source-coverage-completeness-consent` drops
@@ -164,6 +164,16 @@ pair; a change takes the next free number. Source readers add no schema.
   and a tag row's `created_at` as `row_stamp`). Its Rollback restores only the recorded values, skips a row that is gone,
   a tag row written again and a value that no longer reads `subjectType`, and drops the table. Eval inputs and
   `ai.ai_inferences` stay. Decided 2026-12-06.
+- Every contract boolean is a predicate and a post's last change is its last update (`069-predicate-and-update-keys`):
+  `last_changed_at` on `scfd.posts` and `scfd.post_links` is `last_updated_at`, and stored documents take the new keys:
+  `scfd.runs.frozen` (`pipeline.isPinned`, `pipeline.scope.isRestrictedToPath`, `pipeline.schedules[].isEnabled`,
+  `pipeline.schedules[].stage.isDisabled`, `pipeline.steps.*.isEnabled`, `stage.isDisabled`,
+  `adapter.steps[].isOptional`, `postSource.isTurnedOn`, `postSource.isAiAllowed`), `scfd.pipelines.scope`
+  (`isRestrictedToPath`), `scfd.pipelines.step_overrides` (`*.isEnabled`), `scfd.schedules.stage_options`
+  (`isDisabled`), `scfd.subject_events.payload` (`occurrence.isPredicted`, `previous.isPredicted`) and
+  `scfd.subscription_event.payload` (`lastUpdatedAtUtc`). The wire names follow, 067's unchanged ones included. It first
+  records each key in `scfd.predicate_key_rewrites` (`target`, `row_id`, `path`, `new_key`). Its Rollback renames only
+  the recorded keys back, skips a row that is gone, drops the table and restores the column names. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

@@ -277,8 +277,8 @@ public sealed partial class PostSourceAssetsTests
             family = "instagram", handle = "onpublisher", posture = "official",
         }));
         await fixture.ExecuteAsync("""
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
-            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_source_id=@off
             """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.PostSource)));
         await fixture.TurnOffAsync(off);

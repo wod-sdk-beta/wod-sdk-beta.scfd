@@ -11,5 +11,5 @@ public sealed record TenantRegistration
 
     /// <summary>Gets whether the tenant may run on platform-owned provider credentials; off until the credential owner is
     /// settled.</summary>
-    public bool PlatformCredentialsAllowed { get; init; }
+    public bool IsPlatformCredentialsAllowed { get; init; }
 }

@@ -10,7 +10,7 @@ public sealed record PipelineScope
     public string? Url { get; init; }
 
     /// <summary>Gets whether work targets must stay under the starting URL's path.</summary>
-    public bool RestrictToPath { get; init; }
+    public bool IsRestrictedToPath { get; init; }
 
     /// <summary>Gets the filter parameters, such as a category or a city.</summary>
     public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
@@ -18,7 +18,7 @@ public sealed record PipelineScope
     /// <summary>Checks the destination against an explicit section boundary.</summary>
     public bool IncludesUrl(string target)
     {
-        if (!RestrictToPath) return true;
+        if (!IsRestrictedToPath) return true;
         if (!Uri.TryCreate(Url, UriKind.Absolute, out var root) || !Uri.TryCreate(target, UriKind.Absolute, out var url)
             || root.Scheme != url.Scheme || root.Port != url.Port || root.IdnHost != url.IdnHost)
             return false;

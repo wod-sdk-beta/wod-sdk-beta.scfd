@@ -63,7 +63,7 @@ const timeline: SubjectTimelineModel = {
           starts: '2027-11-21',
           precision: 'day',
           certainty: 'estimated',
-          predicted: true,
+          isPredicted: true,
           status: 'scheduled',
         },
       ],

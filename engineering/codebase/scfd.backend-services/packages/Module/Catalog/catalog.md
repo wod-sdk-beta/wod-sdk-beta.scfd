@@ -13,7 +13,7 @@ records the choice, and an off source never schedules, captures, is processed by
 - Gate fragment: `CatalogGate.PostSourceOff` (alias `s`) / `Off(alias)` is `EXISTS(… is_turned_on = false for the source's
   catalog_key)`; every gate reads it when it acts: `ScfdEngine` (candidates, claim), `RunPlanner.QueueAsync` and the resume in
   `ModuleRunBroker` (`source-turned-off`), `SaveCaptureAsync`, `PostTagsStore.AutoSql`/`ModeSql`, `DeliveryEventWriter.AppendOneAsync`
-  (`PostOff`: every link an off source) and the section reconcile. `PostSourceModel.TurnedOn` carries it; the overview omits off sources.
+  (`PostOff`: every link an off source) and the section reconcile. `PostSourceModel.IsTurnedOn` carries it; the overview omits off sources.
 - `PostSourceCatalogBroker` lists entries with their record and stamped sources, and switches one: on sets a `new` entry up first
   (schedules and model processing off; a failure is a `Conflict` and the record stays), off writes the record. A switch takes the
   scheduler lock the master pause takes.

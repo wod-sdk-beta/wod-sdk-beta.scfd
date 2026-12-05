@@ -35,7 +35,7 @@ public sealed class InstagramRegistrationTests
         {
             Family = PostSourceFamily.Instagram, Handle = host,
             Posture = PostSourcePosture.Official,
-            AiAllowed = false, CheckPolicy = "none",
+            IsAiAllowed = false, CheckPolicy = "none",
         }));
 
         Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -48,16 +48,16 @@ public sealed class InstagramRegistrationTests
         }));
 
         first.State.Should().Be(PipelineState.Active);
-        first.Scope.RestrictToPath.Should().BeFalse();
+        first.Scope.IsRestrictedToPath.Should().BeFalse();
         first.Schedules.Should().BeEmpty();
         first.Ai.Should().Be(AiMode.Off);
-        first.Pinned.Should().BeFalse();
+        first.IsPinned.Should().BeFalse();
 
         Value(await registry.UpdatePipelineAsync(first.Id, new()
         {
             Name = "My saved publisher", Scope = first.Scope,
             Limits = new() { PageSize = 7, MaxPages = 2 },
-            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), Enabled = false }],
+            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
         }));
         await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);
         await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);
@@ -78,7 +78,7 @@ public sealed class InstagramRegistrationTests
         saved.Limits.PageSize.Should().Be(7);
         saved.Limits.MaxPages.Should().Be(2);
         saved.Schedules.Should().ContainSingle().Which.Every.Should().Be(TimeSpan.FromHours(12));
-        saved.Schedules.Should().OnlyContain(schedule => !schedule.Enabled);
+        saved.Schedules.Should().OnlyContain(schedule => !schedule.IsEnabled);
         Value(await registry.ListPipelinesAsync()).Should().HaveCount(2);
 
         (await registry.DeclarePipelineAsync(new()

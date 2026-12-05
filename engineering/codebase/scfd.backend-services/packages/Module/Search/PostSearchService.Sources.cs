@@ -15,7 +15,7 @@ internal sealed partial class PostSearchService
             return Result<PostSearchSources>.Fail(postSourceFailure.Error);
 
         var sources = ((Result<IReadOnlyList<PostSourceModel>>.Success)postSourcesResult).Value
-            .Where(source => source.TurnedOn && source.State != PostSourceState.Retired && source.Permission != PostSourcePermission.Denied)
+            .Where(source => source.IsTurnedOn && source.State != PostSourceState.Retired && source.Permission != PostSourcePermission.Denied)
             .Select(source => new PostSearchSource(source.Id, source.PostPublisherId, source.Name ?? source.Handle, source.Handle, source.Family,
                 source.State, source.ModelProcessing))
             .ToArray();

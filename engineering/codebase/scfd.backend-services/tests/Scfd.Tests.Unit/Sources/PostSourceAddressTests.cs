@@ -14,7 +14,7 @@ public sealed class PostSourceAddressTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "teplofest",
         Posture = default, Permission = default,
-        AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+        IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
@@ -78,7 +78,7 @@ public sealed class PostSourceAddressTests
     [Fact]
     public void Path_restriction_remains_separate_from_the_declared_origin()
     {
-        var scope = new PipelineScope { Url = Profile.SourceUrl, RestrictToPath = true };
+        var scope = new PipelineScope { Url = Profile.SourceUrl, IsRestrictedToPath = true };
         RunPlanner.InScope("https://www.instagram.com/teplofest/page2", Publisher, scope, Profile).Should().BeTrue();
         RunPlanner.InScope("https://www.instagram.com/teplostore_2022/", Publisher, scope, Profile).Should().BeFalse();
         RunPlanner.InScope(Profile.SourceUrl!, Publisher, new() { Url = "https://evil.example/" }, Profile).Should().BeFalse();

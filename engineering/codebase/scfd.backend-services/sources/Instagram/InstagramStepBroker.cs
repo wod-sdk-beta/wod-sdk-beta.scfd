@@ -26,7 +26,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
     {
         if (!InstagramPublishers.TryReadProfile(context.Scope.Url, out string username, out string profile)
             || !InstagramPublishers.MatchesPostSource(context.PostSource.Handle, profile)
-            || context.Scope.Parameters.Count > 0 || context.Scope.RestrictToPath
+            || context.Scope.Parameters.Count > 0 || context.Scope.IsRestrictedToPath
             || !Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0
             || !InstagramPublishers.TryReadProfile(uri.GetLeftPart(UriPartial.Path), out _, out string targetProfile)
             || targetProfile != profile)
@@ -112,7 +112,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         {
             Outcome = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)
                 ? FetchOutcome.Unrecognized : FetchOutcome.Ok,
-            Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, EnumerationComplete = false,
+            Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, IsEnumerationComplete = false,
             CompletionReason = postLimit ? RunReason.ItemLimit : pageLimit ? RunReason.PageLimit : null,
             Message = limitMessage ?? (captures.Length != result.Media.Count
                 ? "Some malformed media records were skipped; review the source response." : null),

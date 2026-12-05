@@ -78,7 +78,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!TelegramChannels.TryReadHandle(source.Handle, out string username)
-            || scope.Parameters.Count > 0 || scope.RestrictToPath
+            || scope.Parameters.Count > 0 || scope.IsRestrictedToPath
             || scope.Url is not null && !(TelegramChannels.TryReadSeed(scope.Url, out string scoped) && scoped == username))
             return Result.Fail(RegistrationErrors.Invalid(
                 "Telegram pipelines read the source's own channel preview, https://t.me/s/{username}, without query overrides or path restriction."));

@@ -268,10 +268,10 @@ export function agoOf(value?: string, now = new Date()) {
 }
 
 /** When SCFD last updated its stored copy of a post, only when that came more than a minute after it first took it. */
-export function updatedAtOf(firstSeenAt?: string, lastChangedAt?: string) {
+export function updatedAtOf(firstSeenAt?: string, lastUpdatedAt?: string) {
   const first = instant(firstSeenAt);
-  const last = instant(lastChangedAt);
-  return first && last && last.getTime() - first.getTime() > 60_000 ? lastChangedAt : undefined;
+  const last = instant(lastUpdatedAt);
+  return first && last && last.getTime() - first.getTime() > 60_000 ? lastUpdatedAt : undefined;
 }
 
 /**

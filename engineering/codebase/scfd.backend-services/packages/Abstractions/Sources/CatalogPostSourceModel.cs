@@ -64,5 +64,5 @@ public sealed record CatalogPostSourceRef
 public sealed record CatalogSwitchRequest
 {
     /// <summary>Gets whether the entry is turned on.</summary>
-    public required bool TurnedOn { get; init; }
+    public required bool IsTurnedOn { get; init; }
 }

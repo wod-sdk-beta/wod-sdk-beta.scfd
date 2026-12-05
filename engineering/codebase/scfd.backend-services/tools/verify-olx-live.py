@@ -73,9 +73,9 @@ def main():
         source = request("/api/post-sources", {
             "family": "site", "handle": source_url.hostname,
             "posture": "ownFetch", "permission": "open",
-            "aiAllowed": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
+            "isAiAllowed": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
         })
-    if source["aiAllowed"] or source["robotsPolicy"] != "obey":
+    if source["isAiAllowed"] or source["robotsPolicy"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
                      if row["postSourceId"] == source["id"] and row["scope"].get("url") == target), None)
@@ -86,7 +86,7 @@ def main():
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
         })
-    if any(schedule["enabled"] for schedule in pipeline["schedules"]) or pipeline["ai"] != "off":
+    if any(schedule["isEnabled"] for schedule in pipeline["schedules"]) or pipeline["ai"] != "off":
         raise RuntimeError("Verification requires manual schedules and AI off.")
     if pipeline["limits"].get("maxItems") != 2 or pipeline["limits"].get("maxPages") != 3:
         raise RuntimeError("Existing pipeline limits differ; verify another URL.")

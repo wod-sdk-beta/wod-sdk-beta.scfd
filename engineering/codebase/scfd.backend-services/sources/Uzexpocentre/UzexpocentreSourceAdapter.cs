@@ -18,7 +18,7 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IPostSourceConfi
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Venue calendar", $"https://{source.Handle}/en/menu/krgazmalar-rezhasi", "en")
-            { Key = "calendar", RestrictToPath = false, RegisterPassivePipeline = false }];
+            { Key = "calendar", IsRestrictedToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "uzexpocentre-uz";

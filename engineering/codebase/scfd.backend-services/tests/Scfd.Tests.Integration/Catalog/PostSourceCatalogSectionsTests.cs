@@ -76,6 +76,6 @@ public sealed class PostSourceCatalogSectionsTests
         };
 
         IReadOnlyList<PostSourceSectionDefinition> IPostSourceSectionCatalog.Sections(PostSourceModel source) => Declares
-            ? [new("Profile", Describe(source).SourceUrl!, "en") { RestrictToPath = false }] : [];
+            ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
     }
 }

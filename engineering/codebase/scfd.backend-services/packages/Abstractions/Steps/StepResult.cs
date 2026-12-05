@@ -24,7 +24,7 @@ public sealed record StepResult
     public IReadOnlyList<LinkObservation> Links { get; init; } = [];
 
     /// <summary>Gets whether an enumerate step listed everything, so absence from it is a weak negative.</summary>
-    public bool EnumerationComplete { get; init; }
+    public bool IsEnumerationComplete { get; init; }
 
     /// <summary>Gets an adapter's terminal item or page limit after examining this response. The engine preserves
     /// admitted captures before stopping; only <see cref="RunReason.ItemLimit"/> and <see cref="RunReason.PageLimit"/>

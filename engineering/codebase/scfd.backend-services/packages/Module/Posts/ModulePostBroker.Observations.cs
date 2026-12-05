@@ -98,7 +98,7 @@ internal sealed partial class ModulePostBroker
 
     private static Task<int> SetLinkStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LinkRow link, LinkState next, string reason, Guid? runId, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            UPDATE scfd.post_links SET state=@state,state_since=@now,last_changed_at=@now,
+            UPDATE scfd.post_links SET state=@state,state_since=@now,last_updated_at=@now,
                 gone_at=CASE WHEN @state='gone' THEN @now ELSE NULL END,
                 relist_count=relist_count+CASE WHEN @state='relisted' THEN 1 ELSE 0 END WHERE id=@link;
             INSERT INTO scfd.link_events(id,link_id,at,from_state,to_state,reason,run_id)

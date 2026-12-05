@@ -74,7 +74,7 @@ public sealed class TelegramSourceAdapterTests
     {
         var scope = new PipelineScope
         {
-            Url = url, RestrictToPath = restrict,
+            Url = url, IsRestrictedToPath = restrict,
             Parameters = parameter is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [parameter] = "1" },
         };
 

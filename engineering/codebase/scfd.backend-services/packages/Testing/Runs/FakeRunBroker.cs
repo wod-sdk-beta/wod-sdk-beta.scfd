@@ -33,7 +33,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(RegistrationErrors.PostSourceNotFound(pipeline.PostSourceId));
         if (pipeline.State != PipelineState.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
-        if (!source.TurnedOn)
+        if (!source.IsTurnedOn)
             return Result<RunModel>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (source.State != PostSourceState.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
@@ -180,7 +180,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
 
         var source = await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken);
 
-        if (!paused && source is Result<PostSourceModel>.Success { Value.TurnedOn: false })
+        if (!paused && source is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (pipeline.State is not (PipelineState.Active or PipelineState.Paused)
             || pipeline.State == PipelineState.Paused && pipeline.PauseReason != PipelinePauseReason.Operator

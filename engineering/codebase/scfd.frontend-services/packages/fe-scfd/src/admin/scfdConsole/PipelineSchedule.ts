@@ -201,13 +201,13 @@ export function scheduleWords(schedule?: ScheduleModel) {
   if (!schedule || schedule.mode === ScheduleMode.Manual) return 'On demand';
   const cadence =
     schedule.mode === ScheduleMode.Cron ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
-  return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.enabled ? '' : 'Off']
+  return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.isEnabled ? '' : 'Off']
     .filter(Boolean)
     .join(' · ');
 }
 
 export function isAutomaticSchedule(schedule: ScheduleModel) {
-  return schedule.enabled && schedule.mode !== ScheduleMode.Manual && schedule.stage?.disabled !== true;
+  return schedule.isEnabled && schedule.mode !== ScheduleMode.Manual && schedule.stage?.isDisabled !== true;
 }
 
 /** What a turned-off pipeline says: the count it took, and the run that reached it with when. */

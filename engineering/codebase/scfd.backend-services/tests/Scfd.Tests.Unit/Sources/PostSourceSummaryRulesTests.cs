@@ -65,7 +65,7 @@ public sealed class PostSourceSummaryRulesTests
     private static PipelineModel Pipeline() => new()
     {
         Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), State = PipelineState.Active, Pinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), State = PipelineState.Active, IsPinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
     };
 }

@@ -52,11 +52,11 @@ public sealed class PostSourceCatalogTests
         using var client = Client(host, OperatorKey);
         using var tenant = Client(host, await TenantKeyAsync(client));
 
-        (await tenant.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { turnedOn = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.nothing", new { turnedOn = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await tenant.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.nothing", new { isTurnedOn = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var off = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.anons", new { turnedOn = false });
+        var off = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.anons", new { isTurnedOn = false });
 
         off.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -65,7 +65,7 @@ public sealed class PostSourceCatalogTests
         (anons.GetProperty("state").GetString(), anons.GetProperty("updatedBy").GetString()).Should().Be(("off", "operator-key"));
         anons.GetProperty("postSources").GetArrayLength().Should().Be(0, "a new entry turned off is not set up");
 
-        var on = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { turnedOn = true });
+        var on = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = true });
 
         on.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -80,7 +80,7 @@ public sealed class PostSourceCatalogTests
             .Select(item => item.GetProperty("postSourceId").GetString())
             .Should().BeEquivalentTo(sources.Select(source => source.GetProperty("postSourceId").GetString()));
 
-        var disable = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { turnedOn = false });
+        var disable = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = false });
 
         (await DataAsync(disable)).GetProperty("state").GetString().Should().Be("off");
 
@@ -90,7 +90,7 @@ public sealed class PostSourceCatalogTests
             string postSourceId = source.GetProperty("postSourceId").GetString()!;
             var byId = await DataAsync(await client.GetAsync($"/api/post-sources/{postSourceId}"));
 
-            (byId.GetProperty("turnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString()).Should().Be((false, "ocharo.afisha"));
+            (byId.GetProperty("isTurnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString()).Should().Be((false, "ocharo.afisha"));
         }
         (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { }))).GetProperty("skipped").EnumerateArray()
             .Select(item => item.GetString()).Should().Equal("ocharo.afisha", "ocharo.anons");
@@ -100,7 +100,7 @@ public sealed class PostSourceCatalogTests
 
         listed.GetProperty("state").GetString().Should().Be("off");
         listed.GetProperty("postSources").GetArrayLength().Should().Be(2, "the entry still names both sources");
-        (await DataAsync(await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { turnedOn = true }))).GetProperty("state").GetString().Should().Be("on");
+        (await DataAsync(await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = true }))).GetProperty("state").GetString().Should().Be("on");
     }
 
     [Fact]

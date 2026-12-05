@@ -164,7 +164,7 @@ export interface PipelineDraft {
   readonly name?: string;
   /** The chosen section's URL; omitted, the pipeline follows the whole source. */
   readonly sectionUrl?: string;
-  readonly restrictToPath?: boolean;
+  readonly isRestrictedToPath?: boolean;
   readonly everyMinutes: number;
   readonly scheduleEnabled: boolean;
 }
@@ -856,15 +856,17 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         {
           postSourceId: draft.postSourceId,
           name: draft.name?.trim() || undefined,
-          scope: draft.sectionUrl ? { url: draft.sectionUrl, restrictToPath: draft.restrictToPath ?? true } : {},
-          pinned: true,
+          scope: draft.sectionUrl
+            ? { url: draft.sectionUrl, isRestrictedToPath: draft.isRestrictedToPath ?? true }
+            : {},
+          isPinned: true,
           ai: 'off',
           schedules: [
             {
               kind: WorkKind.Capture,
               mode: ScheduleMode.Interval,
               every: `PT${draft.everyMinutes}M`,
-              enabled: draft.scheduleEnabled,
+              isEnabled: draft.scheduleEnabled,
               timeZone: DefaultTimeZone,
             },
           ],
@@ -898,9 +900,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         {
           postSourceId,
           name: name.slice(0, 200),
-          scope: { url: profileUrl, restrictToPath: false, parameters: {} },
+          scope: { url: profileUrl, isRestrictedToPath: false, parameters: {} },
           limits,
-          pinned: true,
+          isPinned: true,
           ai: 'off',
           schedules: [],
         },
@@ -933,11 +935,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** A pipeline's saved schedules as an update writes them back. @internal */
   function scheduleRows(pipeline: PipelineModel): Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[] {
-    return pipeline.schedules.map(({ kind, mode, every, maxEvery, cron, timeZone, window, enabled, stage }) => ({
+    return pipeline.schedules.map(({ kind, mode, every, maxEvery, cron, timeZone, window, isEnabled, stage }) => ({
       kind,
       mode,
       timeZone,
-      enabled,
+      isEnabled,
       ...(every ? { every } : {}),
       ...(maxEvery ? { maxEvery } : {}),
       ...(cron ? { cron } : {}),
@@ -955,13 +957,14 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   ) {
     const index = rows.findIndex((row) => row.kind === kind);
     if (index < 0) {
-      if (enabled && every) rows.push({ kind, mode: ScheduleMode.Interval, every, enabled, timeZone: DefaultTimeZone });
+      if (enabled && every)
+        rows.push({ kind, mode: ScheduleMode.Interval, every, isEnabled: enabled, timeZone: DefaultTimeZone });
       return rows;
     }
     const current = rows[index]!;
     rows[index] = {
       ...current,
-      enabled,
+      isEnabled: enabled,
       ...(every ? { mode: ScheduleMode.Interval, every } : {}),
     };
     return rows;
@@ -991,7 +994,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         postSourceId,
         name: `${sourceName(postSourceId)} · ${section.label}`,
         sectionUrl: section.url,
-        restrictToPath: section.restrictToPath ?? true,
+        isRestrictedToPath: section.isRestrictedToPath ?? true,
         everyMinutes: 360,
         scheduleEnabled: true,
       });
@@ -1023,7 +1026,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     let rows = scheduleRows(pipeline);
     if (change.everyHours !== undefined) {
       const capture = rows.find((row) => row.kind === WorkKind.Capture);
-      rows = withSchedule(rows, 'capture', `PT${change.everyHours}H`, capture?.enabled ?? true);
+      rows = withSchedule(rows, 'capture', `PT${change.everyHours}H`, capture?.isEnabled ?? true);
     }
     if (change.check !== undefined)
       rows = withSchedule(
@@ -1115,16 +1118,16 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Turns a catalog entry on or off for this instance. A `new` entry is set up first, so a failure keeps the entry as
    * it was; `name` words the notice when the catalog is not loaded. Resolves `true` on success.
    */
-  async function setCatalogPostSourceTurnedOn(key: string, turnedOn: boolean, name?: string) {
+  async function setCatalogPostSourceTurnedOn(key: string, isTurnedOn: boolean, name?: string) {
     const label = name ?? catalog.value.find((entry) => entry.key === key)?.name ?? key;
     const done = await mutate(
       async (api, signal) => {
-        const result = await api.setCatalogPostSourceTurnedOn(key, turnedOn, signal);
+        const result = await api.setCatalogPostSourceTurnedOn(key, isTurnedOn, signal);
         if (result.ok && !signal.aborted)
           catalog.value = catalog.value.map((entry) => (entry.key === key ? result.value : entry));
         return result;
       },
-      turnedOn ? `${label} is turned on.` : `${label} is turned off.`,
+      isTurnedOn ? `${label} is turned on.` : `${label} is turned off.`,
     );
     await readCatalog();
     return done;

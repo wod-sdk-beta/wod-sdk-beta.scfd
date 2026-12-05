@@ -42,12 +42,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private async Task<AppError?> ValidateProcessSchedulesAsync(PostSourceRow source,
         IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
     {
-        foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.PostContentProcessing && item.Enabled && item.Mode != ScheduleMode.Manual))
+        foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.PostContentProcessing && item.IsEnabled && item.Mode != ScheduleMode.Manual))
         {
             var old = previous.FirstOrDefault(item => item.Kind == WorkKind.PostContentProcessing)?.Stage;
             var options = schedule.Stage ?? old ?? new PipelineStageOptions();
 
-            if ((options.Disabled ?? old?.Disabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
+            if ((options.IsDisabled ?? old?.IsDisabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
                 continue;
 
             var checkPolicy = source.CheckPolicyId is { } id
@@ -91,7 +91,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Slug = slug!,
             Name = name!,
             State = TenantState.Active,
-            IsPlatformCredentialsAllowed = registration.PlatformCredentialsAllowed,
+            IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
             CreatedAt = now,
         };
         db.Tenants.Add(row);
@@ -292,7 +292,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
         if (mode is { } requested && !Enum.IsDefined(requested))
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
 
@@ -447,7 +447,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = declaration.Name?.Trim(),
             State = PipelineRules.InitialState(source.Permission),
             StateSince = now,
-            IsPinned = declaration.Pinned,
+            IsPinned = declaration.IsPinned,
             AiMode = declaration.Ai,
             Limits = StoreJson.Write(declaration.Limits),
             StepOverrides = StoreJson.Write(declaration.Steps),
@@ -466,7 +466,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             TimeZone = schedule.TimeZone,
             WindowStart = schedule.Window?.Start,
             WindowEnd = schedule.Window?.End,
-            IsEnabled = schedule.Enabled,
+            IsEnabled = schedule.IsEnabled,
             StageOptions = schedule.Stage is null ? null : StoreJson.Write(schedule.Stage),
             CreatedAt = now,
         }).ToList();
@@ -497,7 +497,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var schedules = await db.Schedules.Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken);
         foreach (var row in schedules)
             await db.Entry(row).ReloadAsync(cancellationToken);
-        var disabledStages = schedules.Where(row => row.ToModel().Stage?.Disabled is true)
+        var disabledStages = schedules.Where(row => row.ToModel().Stage?.IsDisabled is true)
             .Select(row => row.Kind).ToHashSet();
         var declaration = new PipelineDeclaration
         {
@@ -537,7 +537,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 row.NextDueAt = null;
             }
         }
-        bool turnedOn = false;
+        bool isTurnedOn = false;
         foreach (var spec in update.Schedules)
         {
             var row = schedules.SingleOrDefault(candidate => candidate.Kind == spec.Kind);
@@ -547,7 +547,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 row = new ScheduleRow
                 {
                     Id = Guid.CreateVersion7(Now()), PipelineId = pipelineId,
-                    Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, IsEnabled = spec.Enabled, CreatedAt = Now(),
+                    Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, IsEnabled = spec.IsEnabled, CreatedAt = Now(),
                 };
                 schedules.Add(row);
                 db.Schedules.Add(row);
@@ -555,18 +555,18 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             // Keep due times when only the name or URL changes; cadence edits are recomputed from the next tick.
             var previous = row.ToModel();
             var stage = spec.Stage is { } options
-                ? options with { Disabled = options.Disabled ?? previous.Stage?.Disabled }
+                ? options with { IsDisabled = options.IsDisabled ?? previous.Stage?.IsDisabled }
                 : null;
             var changed = previous.Mode != spec.Mode || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
                 || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
-                || previous.Window != spec.Window || previous.Enabled != spec.Enabled
+                || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
                 || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
-                    || (previous.Stage?.Disabled is true) != (stage.Disabled is true)));
+                    || (previous.Stage?.IsDisabled is true) != (stage.IsDisabled is true)));
             // A collecting row the scheduler would not run and now would starts the failed-run count again.
             if (PipelineAutoOff.IsCollecting(spec.Kind)
-                && !(existed && previous.Enabled && previous.Mode != ScheduleMode.Manual && previous.Stage?.Disabled is not true)
-                && spec.Enabled && spec.Mode != ScheduleMode.Manual && (stage ?? previous.Stage)?.Disabled is not true)
-                turnedOn = true;
+                && !(existed && previous.IsEnabled && previous.Mode != ScheduleMode.Manual && previous.Stage?.IsDisabled is not true)
+                && spec.IsEnabled && spec.Mode != ScheduleMode.Manual && (stage ?? previous.Stage)?.IsDisabled is not true)
+                isTurnedOn = true;
             row.Mode = spec.Mode;
             row.EveryInterval = spec.Every;
             row.MaxInterval = spec.MaxEvery;
@@ -574,13 +574,13 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.TimeZone = spec.TimeZone;
             row.WindowStart = spec.Window?.Start;
             row.WindowEnd = spec.Window?.End;
-            row.IsEnabled = spec.Enabled;
+            row.IsEnabled = spec.IsEnabled;
             if (stage is not null)
                 row.StageOptions = StoreJson.Write(stage);
             if (changed)
                 row.NextDueAt = null;
         }
-        if (turnedOn)
+        if (isTurnedOn)
         {
             pipeline.FailuresSince = Now();
             pipeline.AutoOffAt = null;

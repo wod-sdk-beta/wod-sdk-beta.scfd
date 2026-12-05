@@ -69,8 +69,8 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         List<PostModel> window;
 
         lock (posts.Gate)
-            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastChangedAtUtc >= since)
-                .OrderByDescending(post => post.LastChangedAtUtc).ThenByDescending(post => post.Id).Take(MaxPosts + 1)];
+            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastUpdatedAtUtc >= since)
+                .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(MaxPosts + 1)];
 
         bool truncated = window.Count > MaxPosts;
         if (truncated) window.RemoveAt(window.Count - 1);
@@ -215,7 +215,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private static PreviewPost Named(PostModel post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
     {
         PostId = post.Id, Revision = post.Revision, Title = post.Base.Title, TitleEn = TitleEn(post.Base), Verdict = verdict,
-        Clauses = [.. clauses], LastChangedAtUtc = post.LastChangedAtUtc,
+        Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 
     private static string? TitleEn(PostEnvelope envelope) =>

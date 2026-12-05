@@ -68,7 +68,7 @@ const source = computed(() => session.overviewOf(props.postSourceId));
 /** A source its catalog entry turned off is registered but left out of the overview, so its page names that. */
 const turnedOff = computed(() => {
   const registered = session.postSourceOf(props.postSourceId);
-  return registered?.turnedOn === false ? registered : undefined;
+  return registered?.isTurnedOn === false ? registered : undefined;
 });
 const canSet = computed(() => canOperate.value && (can('pipelines:manage') || can('sources:manage')));
 const tabs = computed(() => [

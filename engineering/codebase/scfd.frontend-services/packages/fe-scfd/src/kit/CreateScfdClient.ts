@@ -197,7 +197,7 @@ export interface ScfdClient extends RegistryClient {
   /** Turns one catalog entry on or off; a `new` entry is set up first. Answers with the updated entry. */
   setCatalogPostSourceTurnedOn(
     key: string,
-    turnedOn: boolean,
+    isTurnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
   /** Sets a source's display name and publisher. */
@@ -705,9 +705,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       }),
     listPostSourceCatalog: (signal) =>
       api.get(RegistrationRouteConstants.postSourceCatalog, { ...signalOf(signal), decode: catalogEntries }),
-    setCatalogPostSourceTurnedOn: (key, turnedOn, signal) =>
+    setCatalogPostSourceTurnedOn: (key, isTurnedOn, signal) =>
       api.put(ScfdRoute.postSourcesCatalogItem(key), {
-        body: { turnedOn },
+        body: { isTurnedOn },
         ...signalOf(signal),
         decode: catalogEntry,
       }),

@@ -101,7 +101,7 @@ function fieldsOf(stage: PipelineStageModel) {
   const calendar = readCalendar(schedule?.cron);
   return {
     mode: schedule?.mode === ScheduleMode.Cron && !calendar ? SavedMode : (schedule?.mode ?? ScheduleMode.Interval),
-    enabled: schedule?.enabled ?? false,
+    enabled: schedule?.isEnabled ?? false,
     every: intervalCount(intervalMinutes(schedule?.every) ?? 60, stage.kind),
     maxEvery: intervalCount(intervalMinutes(schedule?.maxEvery) ?? 120, stage.kind),
     calendar: calendar ?? defaultCalendar(),
@@ -241,7 +241,7 @@ async function save() {
   const setting: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'> = {
     kind: props.stage.kind,
     mode,
-    enabled: fields.enabled && mode !== ScheduleMode.Manual,
+    isEnabled: fields.enabled && mode !== ScheduleMode.Manual,
     timeZone: needsTimeZone.value ? fields.timeZone.trim() : (previous?.timeZone ?? DefaultTimeZone),
     ...(mode === ScheduleMode.Interval || mode === ScheduleMode.Adaptive
       ? { every: intervalValue(fields.every, previous?.every) }

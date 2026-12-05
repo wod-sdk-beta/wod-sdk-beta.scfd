@@ -201,7 +201,7 @@ export interface PostModel {
   readonly links: readonly PostLinkModel[];
   readonly fieldSources: Readonly<Record<string, string>>;
   readonly firstSeenAtUtc: string;
-  readonly lastChangedAtUtc: string;
+  readonly lastUpdatedAtUtc: string;
   readonly mergedInto?: string;
 }
 

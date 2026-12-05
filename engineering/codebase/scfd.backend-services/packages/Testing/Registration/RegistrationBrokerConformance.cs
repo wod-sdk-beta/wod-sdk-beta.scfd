@@ -36,7 +36,7 @@ public abstract class RegistrationBrokerConformance
         tenant.Slug.Should().Be($"events-{unique}");
         tenant.Name.Should().Be("Events");
         tenant.State.Should().Be(TenantState.Active);
-        tenant.PlatformCredentialsAllowed.Should().BeFalse();
+        tenant.IsPlatformCredentialsAllowed.Should().BeFalse();
         tenant.CreatedAtUtc.Should().BeCloseTo(Clock.GetUtcNow(), TimeSpan.FromMinutes(1));
         Value(await Broker.GetTenantAsync(tenant.Id)).Should().BeEquivalentTo(tenant);
         Value(await Broker.ListTenantsAsync()).Should().ContainEquivalentOf(tenant);
@@ -190,7 +190,7 @@ public abstract class RegistrationBrokerConformance
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Handle == "www.mstar.uz"
-            && model.Permission == PostSourcePermission.Open && model.AiAllowed
+            && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
             && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == PostSourceConstants.DefaultAuthority
             && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.State == PostSourceState.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
@@ -253,7 +253,7 @@ public abstract class RegistrationBrokerConformance
         var source = Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.Listing, "olx.uz") with
         {
             Permission = PostSourcePermission.Restricted,
-            AiAllowed = false,
+            IsAiAllowed = false,
             RobotsPolicy = RobotsPolicy.Ignore,
             Authority = 80,
             RetentionClass = "telegram",
@@ -261,7 +261,7 @@ public abstract class RegistrationBrokerConformance
             CapabilityPolicy = policy,
         }));
 
-        source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.AiAllowed
+        source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
             && model.RobotsPolicy == RobotsPolicy.Ignore && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         Value(await Broker.GetPostSourceAsync(source.Id)).CapabilityPolicy.Should().BeEquivalentTo(policy);
@@ -287,26 +287,26 @@ public abstract class RegistrationBrokerConformance
                     Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 2 * * 1",
                     Window = new ScheduleWindow { Start = new TimeOnly(1, 0), End = new TimeOnly(6, 0) },
                 },
-                new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Manual, Enabled = false },
+                new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Manual, IsEnabled = false },
             ],
             Steps = new Dictionary<string, StepOverride>
             {
-                ["contact"] = new() { Enabled = true, Lane = "contact", MaxUsdPerMonth = 5m },
+                ["contact"] = new() { IsEnabled = true, Lane = "contact", MaxUsdPerMonth = 5m },
             },
             Limits = new PipelineLimits { MaxRequests = 5000, MaxDuration = TimeSpan.FromHours(2) },
             Ai = AiMode.Gaps,
-            Pinned = true,
+            IsPinned = true,
         };
 
         var pipeline = Value(await Broker.DeclarePipelineAsync(declaration));
 
         pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.State == PipelineState.Active
-            && model.PauseReason == null && model.Name == "mstar sweep" && model.Pinned && model.Ai == AiMode.Gaps);
+            && model.PauseReason == null && model.Name == "mstar sweep" && model.IsPinned && model.Ai == AiMode.Gaps);
         pipeline.Schedules.Select(schedule => schedule.Kind).Should().Equal(WorkKind.PostPreviewCapture, WorkKind.Refresh, WorkKind.Check);
         pipeline.Schedules[0].Every.Should().Be(TimeSpan.FromHours(1));
         pipeline.Schedules[1].Should().Match<ScheduleModel>(schedule => schedule.Cron == "0 2 * * 1"
             && schedule.TimeZone == PipelineConstants.DefaultTimeZone && schedule.Window!.End == new TimeOnly(6, 0));
-        pipeline.Schedules[2].Enabled.Should().BeFalse();
+        pipeline.Schedules[2].IsEnabled.Should().BeFalse();
         pipeline.Schedules.Should().OnlyContain(schedule => schedule.NextDueAtUtc == null);
         pipeline.Steps.Should().BeEquivalentTo(declaration.Steps);
         pipeline.Limits.Should().BeEquivalentTo(declaration.Limits);
@@ -460,7 +460,7 @@ public abstract class RegistrationBrokerConformance
         var source = await PostSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
-            Pinned = true,
+            IsPinned = true,
             Schedules =
             [
                 new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) },
@@ -475,16 +475,16 @@ public abstract class RegistrationBrokerConformance
         var updated = Value(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
             Name = " Saved filter ", Scope = scope,
-            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", Enabled = false }],
+            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", IsEnabled = false }],
         }));
 
         updated.Id.Should().Be(original.Id);
-        updated.Pinned.Should().BeTrue();
+        updated.IsPinned.Should().BeTrue();
         updated.PostSourceId.Should().Be(original.PostSourceId);
         updated.Name.Should().Be("Saved filter");
         updated.Scope.Should().BeEquivalentTo(scope);
         updated.Schedules.Select(row => row.Id).Should().BeEquivalentTo(original.Schedules.Select(row => row.Id));
-        updated.Schedules.Should().OnlyContain(row => !row.Enabled);
+        updated.Schedules.Should().OnlyContain(row => !row.IsEnabled);
         updated.Schedules.Single(row => row.Kind == WorkKind.Capture).Cron.Should().Be("0 9 * * *");
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(updated);
     }
@@ -649,19 +649,19 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync();
 
-        var closed = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = false }));
+        var closed = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false }));
 
-        closed.AiAllowed.Should().BeFalse();
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Renamed" })).AiAllowed.Should().BeFalse();
+        closed.IsAiAllowed.Should().BeFalse();
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Renamed" })).IsAiAllowed.Should().BeFalse();
 
-        var opened = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = true }));
+        var opened = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true }));
 
-        opened.AiAllowed.Should().BeTrue();
+        opened.IsAiAllowed.Should().BeTrue();
         opened.Name.Should().Be("Renamed");
-        Value(await Broker.GetPostSourceAsync(source.Id)).AiAllowed.Should().BeTrue();
+        Value(await Broker.GetPostSourceAsync(source.Id)).IsAiAllowed.Should().BeTrue();
     }
 
-    /// <summary>The operator sets the model-processing mode; <c>aiAllowed</c> reads true unless the mode is off, the older
+    /// <summary>The operator sets the model-processing mode; <c>isAiAllowed</c> reads true unless the mode is off, the older
     /// switch maps to auto or off, and an update whose two switches disagree is refused.</summary>
     [Fact]
     public async Task UpdatePostSource_ShouldSetTheModelProcessingMode_AndMapTheOlderSwitch()
@@ -673,13 +673,13 @@ public abstract class RegistrationBrokerConformance
         var manual = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual }));
 
         manual.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        manual.AiAllowed.Should().BeTrue("a manual source may still reach a model on an operator run");
+        manual.IsAiAllowed.Should().BeTrue("a manual source may still reach a model on an operator run");
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Kept" })).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = false })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { AiAllowed = true })).ModelProcessing.Should().Be(ModelProcessingMode.Auto);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, AiAllowed = true }))
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ModelProcessing.Should().Be(ModelProcessingMode.Auto);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, IsAiAllowed = true }))
             .ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        (await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, AiAllowed = false }))
+        (await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, IsAiAllowed = false }))
             .Should().BeOfType<Result<PostSourceModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.GetPostSourceAsync(source.Id)).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
 
@@ -693,7 +693,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Site, Handle = "closed.example",
-            Posture = PostSourcePosture.OwnFetch, AiAllowed = false,
+            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 

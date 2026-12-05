@@ -45,7 +45,7 @@ function postOf(extras?: Record<string, unknown>): PostDetails {
     links: [],
     fieldSources: {},
     firstSeenAtUtc: '2026-11-27T09:00:00Z',
-    lastChangedAtUtc: '2026-11-27T09:00:00Z',
+    lastUpdatedAtUtc: '2026-11-27T09:00:00Z',
   } as unknown as PostModel;
   return { post, revisions: [] };
 }

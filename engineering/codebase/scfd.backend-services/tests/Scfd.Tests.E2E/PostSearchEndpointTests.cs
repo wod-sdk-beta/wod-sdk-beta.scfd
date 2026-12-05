@@ -844,7 +844,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 SELECT i, gen_random_uuid() AS post_id, gen_random_uuid() AS link_id, @url || '/' || i AS url
                 FROM generate_series(1, @count) i
             ), posts AS (
-                INSERT INTO scfd.posts (id, kind, state_since, first_seen_at, last_changed_at, published_at, base, field_prov)
+                INSERT INTO scfd.posts (id, kind, state_since, first_seen_at, last_updated_at, published_at, base, field_prov)
                 SELECT post_id, 'event', now(), now(), now(), now() + i * interval '1 second',
                     jsonb_build_object('title', 'Catalog result ' || lpad(i::text, 4, '0'), 'text', 'Review this event.',
                         'extraction', jsonb_build_object('normVersion', 'test@1', 'rulesVersion', 'test@1')),
@@ -852,7 +852,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 FROM sample RETURNING id
             )
             INSERT INTO scfd.post_links (id, post_source_id, post_id, external_key, url, url_key,
-                state_since, first_seen_at, last_changed_at)
+                state_since, first_seen_at, last_updated_at)
             SELECT link_id, @source, post_id, url, url, decode(md5(url), 'hex'), now(), now(), now()
             FROM sample JOIN posts ON id = post_id
             """, db);

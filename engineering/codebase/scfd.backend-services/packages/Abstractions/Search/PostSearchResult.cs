@@ -42,7 +42,7 @@ public sealed record PostSearchResult(
     int? NextPageToken,
     bool HasMore,
     DateTimeOffset ExpiresAtUtc,
-    bool CandidateLimitReached,
+    bool IsCandidateLimitReached,
     PostSearchAnswer? Answer = null);
 
 /// <summary>Returns one statement with references into the answer's evidence array, starting at 1.</summary>

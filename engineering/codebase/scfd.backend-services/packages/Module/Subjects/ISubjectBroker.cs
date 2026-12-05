@@ -196,7 +196,7 @@ public sealed record SubjectOccurrenceModel
     public required string Certainty { get; init; }
 
     /// <summary>Gets whether the cadence predicted it and no source has announced it yet.</summary>
-    public bool Predicted { get; init; }
+    public bool IsPredicted { get; init; }
 
     /// <summary>Gets its status: <c>scheduled</c>, <c>cancelled</c>, <c>postponed</c>, <c>held</c> or <c>unknown</c>.</summary>
     public required string Status { get; init; }

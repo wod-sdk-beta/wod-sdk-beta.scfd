@@ -40,7 +40,7 @@ public sealed class SubjectReadTests
 
         hit.Id.Should().Be(subjectId);
         hit.Aliases.Should().Contain("Неделя моды в Ташкенте");
-        hit.Years.Select(year => (year.Year, year.Occurrences, year.Predicted, year.Posts))
+        hit.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts))
             .Should().Equal((2025, 1L, false, 1L), (2026, 1L, false, 2L), (2027, 0L, true, 0L));
         (hit.Posts, hit.PostSources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
 
@@ -56,7 +56,7 @@ public sealed class SubjectReadTests
         var timeline = (await host.Reads().GetAsync(subjectId)).ValueOrThrow();
 
         timeline.Years.Select(item => (item.Year, item.Posts, item.Occurrences.Count)).Should().Equal((2025, 1L, 1), (2026, 2L, 1), (2027, 0L, 1));
-        timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { Predicted = true, Certainty = DateCertainty.Estimated, Starts = new DateOnly(2027, 10, 19) });
+        timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { IsPredicted = true, Certainty = DateCertainty.Estimated, Starts = new DateOnly(2027, 10, 19) });
         timeline.Years[0].Occurrences[0].Place!.City.Should().Be("Tashkent");
     }
 
@@ -71,10 +71,10 @@ public sealed class SubjectReadTests
         var year = (await host.Reads().CalendarAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).ValueOrThrow();
         var next = (await host.Reads().CalendarAsync(new DateOnly(2027, 6, 1), new DateOnly(2028, 5, 31))).ValueOrThrow();
 
-        year.Select(entry => (entry.Name, entry.Occurrence.Starts, entry.Occurrence.Predicted, entry.Posts))
+        year.Select(entry => (entry.Name, entry.Occurrence.Starts, entry.Occurrence.IsPredicted, entry.Posts))
             .Should().Equal(("Samarkand Craft Fair", new DateOnly(2026, 5, 10), false, 1L), (Tfw, new DateOnly(2026, 10, 19), false, 1L));
         var predicted = next.Should().ContainSingle().Which;
-        (predicted.SubjectId, predicted.Cadence, predicted.Occurrence.Predicted, predicted.Occurrence.Starts, predicted.Posts)
+        (predicted.SubjectId, predicted.Cadence, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
             .Should().Be((created.SubjectId!.Value, Cadence.Annual, true, new DateOnly(2027, 10, 19), 0L));
     }
 
@@ -104,7 +104,7 @@ public sealed class SubjectReadTests
         all.Data[4].Changes.Should().Equal(SubjectEventChange.Cadence);
         all.Data[4].Cadence.Should().Be(Cadence.Annual);
         var confirmed = all.Data[5];
-        (confirmed.OccurrenceId, confirmed.Previous!.Predicted, confirmed.Occurrence!.Predicted, confirmed.Occurrence.Starts)
+        (confirmed.OccurrenceId, confirmed.Previous!.IsPredicted, confirmed.Occurrence!.IsPredicted, confirmed.Occurrence.Starts)
             .Should().Be((all.Data[3].OccurrenceId, true, false, new DateOnly(2027, 10, 18)));
         confirmed.Changes.Should().Equal(SubjectEventChange.Dates);
         all.Data[6].Occurrence!.Starts.Should().Be(new DateOnly(2028, 10, 18));

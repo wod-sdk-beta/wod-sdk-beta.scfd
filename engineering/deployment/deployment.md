@@ -380,7 +380,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   - `--off` or `--on` alone switches the stored row and keeps its mode, cron, zone, interval and window, so an Ocharo cron
     capture turns off and back on unchanged; a kind with no row then exits `1`.
   - `--every` with `--cron`, `--off` with `--on`, or a cron or zone that does not parse is a usage error (exit `2`).
-  - The last line is `{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","enabled","nextDueAtUtc","stage"}]}`.
+  - The last line is `{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}`.
   - A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves it;
     enabling one while the pipeline has an enabled capture schedule is refused with exit `1`, and the message names the command
     to run first (`pipelines schedule --pipeline <id> --kind capture --off`).
@@ -393,7 +393,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
     requests to its host, 0–60000 ms, and `host` clears it so the host's pace applies again. A flag on another kind, a
     repeated flag or a value that is not a number is a usage error (exit `2`); a number out of range is refused with exit `1`
     and nothing saved. Each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a `stage` object
-    `{"batch","walk","gapMs","parallel","disabled"}` in this form and in `show`, with `"resume"`, `"host"` and `1` for the
+    `{"batch","walk","gapMs","parallel","isDisabled"}` in this form and in `show`, with `"resume"`, `"host"` and `1` for the
     unset values.
   - Only an operator sets `--gap-ms` and `--parallel`, as only an operator sets the host pace: the verb runs as the host's
     operator, and a tenant key that sends `gapMs` or `parallel` to `PUT api/pipelines/{id}/stages` (or sets them on a pipeline
@@ -434,7 +434,7 @@ new), which costs about a page or two per run when little is new.
 
 A pipeline stays as it is while its runs fail: each blocked run is data, so nothing stops a source that refuses us. Only a long
 streak does, and only by itself. When 10 capture, check, refresh, Post Preview Capture or Post FollowUp Capture runs in a row have failed, the pipeline's
-schedules of those five kinds turn off (`enabled` false, no next due time) and the turn-off is logged and recorded with the time,
+schedules of those five kinds turn off (`isEnabled` false, no next due time) and the turn-off is logged and recorded with the time,
 the run that reached the count and what it ended on (`pipelines show`'s `autoOff`; the console's Pipelines pages). A run fails
 when it saved nothing and ended `failed`, or `partial` after a failed step: a block, a challenge, a waiting room, a rate limit,
 a login or robots refusal, a network error, a limit reached with every step failing, or a queue-time failure. A run that
@@ -626,7 +626,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 
 ### A pipeline turned off
 
-- Symptom: a pipeline's schedules show `enabled` false with no next due time, or the pipeline's state is `paused`.
+- Symptom: a pipeline's schedules show `isEnabled` false with no next due time, or the pipeline's state is `paused`.
 - Read: `pipelines show --pipeline <id>`: `autoOff.off` holds the turn-off's `atUtc`, `runId`, `failures` and `reason`
   (§ Provisioning Haven on a target); the state and `pauseReason` say who paused it.
 - Repair: fix what the runs ended on, then `pipelines schedule --pipeline <id> --kind <kind> --on` for each row; that clears

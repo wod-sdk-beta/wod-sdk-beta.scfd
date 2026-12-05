@@ -32,7 +32,7 @@ public sealed class PostMediaRefreshTests
         recovered.Post.Base.Media.Should().Equal(Media("available"));
         recovered.Post.FieldSources["media"].Should().Be(first.LinkId);
         recovered.Post.Revision.Should().Be(first.Post.Revision);
-        recovered.Post.LastChangedAtUtc.Should().Be(first.Post.LastChangedAtUtc);
+        recovered.Post.LastUpdatedAtUtc.Should().Be(first.Post.LastUpdatedAtUtc);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
     }
@@ -56,7 +56,7 @@ public sealed class PostMediaRefreshTests
         refreshed.CaptureId.Should().BeNull();
         refreshed.Post.Base.Media.Should().Equal(Media("fresh"));
         refreshed.Post.Revision.Should().Be(first.Post.Revision);
-        refreshed.Post.LastChangedAtUtc.Should().Be(first.Post.LastChangedAtUtc);
+        refreshed.Post.LastUpdatedAtUtc.Should().Be(first.Post.LastUpdatedAtUtc);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
 

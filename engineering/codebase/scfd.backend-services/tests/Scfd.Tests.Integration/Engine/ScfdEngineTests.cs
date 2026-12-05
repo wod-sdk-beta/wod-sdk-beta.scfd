@@ -95,17 +95,17 @@ public sealed class ScfdEngineTests
             => EngineHost.Data(await stages.SaveAsync(pipeline, source, update, seedOnly: false, CancellationToken.None))
                 .Should().BeTrue();
 
-        await Save(cadence with { Stage = new() { BatchSize = 5, Disabled = true } });
+        await Save(cadence with { Stage = new() { BatchSize = 5, IsDisabled = true } });
         await Save(cadence with { Stage = new() { BatchSize = 7 } });
         var saved = EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id)).Schedules.Single();
         var options = saved.Stage!;
-        saved.Enabled.Should().BeTrue();
+        saved.IsEnabled.Should().BeTrue();
         options.BatchSize.Should().Be(7);
-        options.Disabled.Should().BeTrue();
+        options.IsDisabled.Should().BeTrue();
         (await runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)).Should().BeOfType<Result<RunModel>.Failure>();
         (await engine.QueueDueAsync()).Should().Be(0);
 
-        await Save(cadence with { Stage = new() { BatchSize = 7, Disabled = false } });
+        await Save(cadence with { Stage = new() { BatchSize = 7, IsDisabled = false } });
         // A scheduled Post FollowUp Capture slot queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
         EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
@@ -139,7 +139,7 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await Save(stage, seedOnly: true)).Should().BeFalse();
         Assert.IsType<Result<bool>.Failure>(await Save(stage)).Error.Message
             .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
-        EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 5, Disabled = true } })).Should().BeTrue();
+        EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 5, IsDisabled = true } })).Should().BeTrue();
         EngineHost.Data(await Save(stage)).Should().BeTrue("saving options at the same cadence keeps the stage disabled");
 
         var updated = EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
@@ -147,14 +147,14 @@ public sealed class ScfdEngineTests
             Scope = pipeline.Scope, Schedules = [capture, stage with { Stage = null }],
         }));
 
-        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.Disabled.Should().BeTrue();
+        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.IsDisabled.Should().BeTrue();
 
         EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
-            Scope = pipeline.Scope, Schedules = [capture with { Enabled = false }, stage],
+            Scope = pipeline.Scope, Schedules = [capture with { IsEnabled = false }, stage],
         }));
 
-        EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 7, Disabled = false } })).Should().BeTrue();
+        EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 7, IsDisabled = false } })).Should().BeTrue();
         EngineHost.Data(await Save(stage with { Stage = new() { BatchSize = 2 } }, seedOnly: true)).Should().BeFalse();
 
         var saved = EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id));

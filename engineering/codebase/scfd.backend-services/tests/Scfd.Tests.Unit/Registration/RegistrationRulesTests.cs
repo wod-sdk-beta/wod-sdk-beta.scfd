@@ -113,8 +113,8 @@ public sealed class RegistrationRulesTests
 
         RegistrationRules.ValidateSchedules([capture, staged, check, process])?.Message
             .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
-        RegistrationRules.ValidateSchedules([capture, staged with { Enabled = false }, check, process]).Should().BeNull();
-        RegistrationRules.ValidateSchedules([capture with { Enabled = false }, staged, check, process]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([capture, staged with { IsEnabled = false }, check, process]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([capture with { IsEnabled = false }, staged, check, process]).Should().BeNull();
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class RegistrationRulesTests
         const string expected = "The Post Preview Capture schedule never falls due: its cron expression '0 3 * * *' names no time inside its daily window.";
 
         (RegistrationRules.ValidateSchedules([schedule], now: Now)?.Message).Should().Be(expected);
-        (RegistrationRules.ValidateSchedules([schedule with { Enabled = false }], now: Now)?.Message).Should().Be(expected);
+        (RegistrationRules.ValidateSchedules([schedule with { IsEnabled = false }], now: Now)?.Message).Should().Be(expected);
         RegistrationRules.ValidateSchedules([schedule with { Cron = "0 10 * * *" }], now: Now).Should().BeNull();
         RegistrationRules.ValidateSchedules([schedule with { Mode = ScheduleMode.Manual, Cron = null }], now: Now).Should().BeNull();
     }
@@ -392,7 +392,7 @@ public sealed class RegistrationRulesTests
     {
         RegistrationRules.ValidateStepOverrides(new Dictionary<string, StepOverride>
         {
-            ["contact"] = new() { Enabled = true, Lane = "olx-contact", MaxUsdPerMonth = 5 },
+            ["contact"] = new() { IsEnabled = true, Lane = "olx-contact", MaxUsdPerMonth = 5 },
         }).Should().BeNull();
     }
 

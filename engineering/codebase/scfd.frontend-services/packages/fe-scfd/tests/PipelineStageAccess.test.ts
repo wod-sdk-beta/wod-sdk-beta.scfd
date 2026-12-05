@@ -130,7 +130,7 @@ describe('stage requests settings', () => {
     mode: 'interval',
     every: 'PT15S',
     timeZone: 'Asia/Tashkent',
-    enabled: true,
+    isEnabled: true,
   } as const;
   const postFollowUpCapture: PipelineStageModel = {
     kind: 'postFollowUpCapture',

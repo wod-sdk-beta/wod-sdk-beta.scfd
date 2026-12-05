@@ -116,7 +116,7 @@ internal static class ReprocessingStore
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
                   AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                        WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
-                  AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
+                  AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
             queued AS (
@@ -244,7 +244,7 @@ internal static class ReprocessingStore
               AND {PostTagsStore.ModeSql}<>'off'
               AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
-              AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
+              AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               {(current ? "AND c.post_id IS NOT NULL" : "")}
             ORDER BY md5(@seed || p.id::text),p.id LIMIT @sample
             """, [.. parameters]);

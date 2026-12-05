@@ -95,9 +95,9 @@ public sealed class ScheduleCalculatorTests
     {
         var now = DateTimeOffset.UtcNow;
         ScheduleCalculator.Next(Schedule(ScheduleMode.Manual), now).Should().BeNull();
-        ScheduleCalculator.Next(Schedule(ScheduleMode.Interval) with { Enabled = false }, now).Should().BeNull();
+        ScheduleCalculator.Next(Schedule(ScheduleMode.Interval) with { IsEnabled = false }, now).Should().BeNull();
     }
 
     private static ScheduleModel Schedule(ScheduleMode mode) => new()
-    { Id = Guid.NewGuid(), Kind = WorkKind.Capture, Mode = mode, TimeZone = "UTC", Enabled = true };
+    { Id = Guid.NewGuid(), Kind = WorkKind.Capture, Mode = mode, TimeZone = "UTC", IsEnabled = true };
 }

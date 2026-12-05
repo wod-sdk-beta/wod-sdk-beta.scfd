@@ -407,7 +407,7 @@ internal sealed class SubjectBroker(
     private static SubjectOccurrenceModel Model(OccurrenceRow row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
-        Predicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
+        IsPredicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
     };
 
     private static JsonElement? Element(JsonNode? node) =>

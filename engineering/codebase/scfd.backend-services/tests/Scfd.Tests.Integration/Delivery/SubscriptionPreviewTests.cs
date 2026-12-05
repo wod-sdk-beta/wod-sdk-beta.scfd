@@ -232,7 +232,7 @@ public sealed class SubscriptionPreviewTests
         await using var host = await PreviewHost.StartAsync();
         var envelope = StoreJson.Write(PreviewHost.Envelope("Bulk", "Bulk text", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"), null));
         await host.ExecuteAsync("""
-            INSERT INTO scfd.posts(id,kind,state,state_since,base,field_prov,first_seen_at,last_changed_at)
+            INSERT INTO scfd.posts(id,kind,state,state_since,base,field_prov,first_seen_at,last_updated_at)
             SELECT gen_random_uuid(),'event','live',@now,CAST(@base AS jsonb),'{}',@now,@now - make_interval(secs => g)
             FROM generate_series(1,5001) g
             """, ("now", host.Clock.GetUtcNow()), ("base", envelope));

@@ -36,7 +36,7 @@ internal sealed partial class ModulePostBroker
 
         var ids = new List<Guid>();
         await using (var command = PostSql.Command(connection, null,
-                         "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_changed_at DESC,id DESC LIMIT @limit",
+                         "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_updated_at DESC,id DESC LIMIT @limit",
                          ("limit", limit)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
@@ -90,7 +90,7 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
-    private const string PostColumns = "SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_changed_at,merged_into FROM scfd.posts";
+    private const string PostColumns = "SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_updated_at,merged_into FROM scfd.posts";
 
     /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
     /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
@@ -120,7 +120,7 @@ internal sealed partial class ModulePostBroker
         Id = reader.GetGuid(0), State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
         Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
         FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
-        FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastChangedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
+        FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
         MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
     };
 
@@ -232,7 +232,7 @@ internal sealed partial class ModulePostBroker
             """, ct, ("post", postId), ("now", now));
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
-                revision=revision+@bump,last_changed_at=@now,dedup_state='settled',primary_locale=@locale
+                revision=revision+@bump,last_updated_at=@now,dedup_state='settled',primary_locale=@locale
             WHERE id=@post;
             INSERT INTO scfd.post_texts(post_id,locale,title,body,match_text,text_norm_hash,num_sig,link_id,updated_at)
             VALUES(@post,@textLocale,@title,@text,@match,@hash,@signature,@link,@now)

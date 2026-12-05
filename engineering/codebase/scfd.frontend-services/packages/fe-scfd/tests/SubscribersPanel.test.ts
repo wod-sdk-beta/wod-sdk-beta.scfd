@@ -27,7 +27,7 @@ const tenant: TenantModel = {
   slug: 'events',
   name: 'Events',
   state: 'active',
-  platformCredentialsAllowed: false,
+  isPlatformCredentialsAllowed: false,
   createdAtUtc: Since,
 } as TenantModel;
 const pipeline = { id: 'p1', postSourceId: 'afisha' } as PipelineModel;

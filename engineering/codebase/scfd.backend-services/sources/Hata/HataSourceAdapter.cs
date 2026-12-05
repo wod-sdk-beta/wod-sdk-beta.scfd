@@ -44,7 +44,7 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfi
         return [new("Tashkent apartment rentals", RentCatalog, "ru")
         {
             Key = "apartments-rent",
-            RestrictToPath = false,
+            IsRestrictedToPath = false,
             RegisterPassivePipeline = false,
             ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
         }];

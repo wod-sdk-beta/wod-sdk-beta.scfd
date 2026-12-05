@@ -28,7 +28,7 @@ internal static class SubjectSeedWriter
         var rows = seed.Occurrences.Select(occurrence => new OccurrenceRow
         {
             Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
-            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.Predicted, Status = SubjectJson.Wire(occurrence.Status),
+            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.IsPredicted, Status = SubjectJson.Wire(occurrence.Status),
             Place = occurrence.Place is { } place
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
             IsNew = true,

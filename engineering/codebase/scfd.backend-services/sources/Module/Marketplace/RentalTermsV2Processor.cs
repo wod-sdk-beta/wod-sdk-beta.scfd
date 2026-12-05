@@ -125,7 +125,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     private AppError? ValidateInput(CaptureProcessInput input)
     {
-        if (!input.PostSource.AiAllowed)
+        if (!input.PostSource.IsAiAllowed)
             return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
         if (!Serves(input.PostSource) || ExplicitNonRental(input))
             return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");

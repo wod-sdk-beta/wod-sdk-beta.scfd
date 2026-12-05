@@ -68,14 +68,14 @@ public sealed class OcharoPostSourcesTests
 
         var sources = Value(await registry.ListPostSourcesAsync());
 
-        sources.Should().OnlyContain(source => !source.AiAllowed
+        sources.Should().OnlyContain(source => !source.IsAiAllowed
             && source.RobotsPolicy == RobotsPolicy.Obey);
         var uzexpocentre = first.PostSources.Where(route => route.PostSourceKey == "uzexpocentre-uz").Select(route => route.PostSourceId).Distinct().Single();
         sources.Single(source => source.Id == uzexpocentre).CheckPolicy.Should().Be("none");
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
-        pipelines.Should().OnlyContain(pipeline => pipeline.Ai == AiMode.Off && pipeline.Schedules.All(schedule => !schedule.Enabled));
+        pipelines.Should().OnlyContain(pipeline => pipeline.Ai == AiMode.Off && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
         var subscriptions = Value(await delivery.ListSubscriptionsAsync(first.TenantId));
 
@@ -92,7 +92,7 @@ public sealed class OcharoPostSourcesTests
         OcharoSetup setup = Value(await new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery).EnsureAsync(enableSchedules: true));
         var pipelines = Value(await registry.ListPipelinesAsync());
 
-        pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.Enabled));
+        pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.IsEnabled));
     }
 
     [Fact]
@@ -109,17 +109,17 @@ public sealed class OcharoPostSourcesTests
         {
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
             var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.Every, capture.TimeZone, capture.Enabled)
+            (capture.Mode, capture.Cron, capture.Every, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent", true), "the request switched the declared row on");
             var check = pipeline.Schedules.Single(row => row.Kind == WorkKind.Check);
-            (check.Mode, check.Cron, check.Every, check.TimeZone, check.Enabled)
+            (check.Mode, check.Cron, check.Every, check.TimeZone, check.IsEnabled)
                 .Should().Be((ScheduleMode.Interval, (string?)null, (TimeSpan?)TimeSpan.FromHours(24), "Asia/Tashkent", true));
         }
         foreach (var route in scheduled.PostSources.Where(route => route.PostPublisherId == "teplo"))
         {
             var capture = Value(await registry.GetPipelineAsync(route.PipelineId)).Schedules.Should().ContainSingle().Subject;
 
-            (capture.Kind, capture.Mode, capture.Cron, capture.Enabled)
+            (capture.Kind, capture.Mode, capture.Cron, capture.IsEnabled)
                 .Should().Be((WorkKind.Capture, ScheduleMode.Cron, "0 1,7,13,19 * * *", false), "Instagram capture stays disabled");
         }
     }
@@ -134,7 +134,7 @@ public sealed class OcharoPostSourcesTests
         var (sixHours, bare) = (earlier.PostSources[0].PipelineId, earlier.PostSources[1].PipelineId);
         foreach (var (id, schedules) in new (Guid, List<ScheduleDeclaration>)[]
         {
-            (sixHours, [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6), TimeZone = "Asia/Tashkent", Enabled = false }]),
+            (sixHours, [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6), TimeZone = "Asia/Tashkent", IsEnabled = false }]),
             (bare, []),
         })
         {
@@ -146,11 +146,11 @@ public sealed class OcharoPostSourcesTests
 
         var kept = Value(await registry.GetPipelineAsync(sixHours)).Schedules.Single(row => row.Kind == WorkKind.Capture);
 
-        (kept.Mode, kept.Every, kept.Enabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
+        (kept.Mode, kept.Every, kept.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
 
         var added = Value(await registry.GetPipelineAsync(bare)).Schedules.Single(row => row.Kind == WorkKind.Capture);
 
-        (added.Mode, added.Cron, added.Enabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", true));
+        (added.Mode, added.Cron, added.IsEnabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", true));
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class OcharoPostSourcesTests
             {
                 Kind = row.Kind, Mode = row.Kind == WorkKind.Capture ? ScheduleMode.Interval : row.Mode,
                 Every = row.Kind == WorkKind.Capture ? TimeSpan.FromHours(12) : row.Every,
-                TimeZone = row.TimeZone, Enabled = false,
+                TimeZone = row.TimeZone, IsEnabled = false,
             }).ToList(),
         }));
 
@@ -178,7 +178,7 @@ public sealed class OcharoPostSourcesTests
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
-        pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.Count > 0 && pipeline.Schedules.All(schedule => schedule.Enabled));
+        pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.Count > 0 && pipeline.Schedules.All(schedule => schedule.IsEnabled));
         Value(await registry.GetPipelineAsync(tuned.Id)).Schedules.Single(row => row.Kind == WorkKind.Capture).Every
             .Should().Be(TimeSpan.FromHours(12));
         Value(await provisioner.EnsureAsync(enableSchedules: true, postPublisherIds: ["afisha"])).Should().BeEquivalentTo(manual);

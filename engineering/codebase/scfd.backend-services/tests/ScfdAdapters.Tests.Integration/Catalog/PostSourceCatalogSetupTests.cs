@@ -120,13 +120,13 @@ public sealed class PostSourceCatalogSetupTests
         var sources = Value(await registry.ListPostSourcesAsync());
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(new[] { "www.afisha.uz", "afishauzb" });
-        sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.TurnedOn
+        sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
             && source.ModelProcessing == ModelProcessingMode.Off);
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().NotBeEmpty();
-        pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.Enabled, "the source reads Manual until its schedules are switched on");
+        pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled, "the source reads Manual until its schedules are switched on");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources")).Should().Be(2, "only the entry's own hosts are set up");
     }
 
@@ -150,7 +150,7 @@ public sealed class PostSourceCatalogSetupTests
 
             var pipelines = Value(await registry.ListPipelinesAsync());
 
-            pipelines.Should().OnlyContain(pipeline => pipeline.PostSourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.Enabled));
+            pipelines.Should().OnlyContain(pipeline => pipeline.PostSourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
             pipelineCounts.Add(pipelines.Count);
         }
 

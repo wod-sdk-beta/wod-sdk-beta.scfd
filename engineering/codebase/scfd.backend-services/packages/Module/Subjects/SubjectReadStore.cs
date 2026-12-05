@@ -99,7 +99,7 @@ internal static class SubjectReadStore
         while (await reader.ReadAsync(ct))
             years[reader.GetGuid(0)].Add(new SubjectYearSummaryModel
             {
-                Year = reader.GetInt32(1), Occurrences = reader.GetInt64(2), Predicted = reader.GetBoolean(3), Posts = reader.GetInt64(4),
+                Year = reader.GetInt32(1), Occurrences = reader.GetInt64(2), IsPredicted = reader.GetBoolean(3), Posts = reader.GetInt64(4),
             });
 
         return years;
@@ -234,7 +234,7 @@ internal static class SubjectReadStore
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
         Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), Precision = SubjectJson.Read<DatePrecision>(reader.GetString(4)), Certainty = SubjectJson.Read<DateCertainty>(reader.GetString(5)),
-        Predicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
+        IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
     };
 
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

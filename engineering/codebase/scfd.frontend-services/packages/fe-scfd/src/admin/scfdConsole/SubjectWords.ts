@@ -60,8 +60,8 @@ export function occurrenceDates(occurrence: Pick<OccurrenceModel, 'starts' | 'en
 }
 
 /** The tone of an occurrence's status. */
-export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>): InertPillVariant {
-  if (occurrence.predicted) return InertPillVariant.Dashed;
+export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'isPredicted'>): InertPillVariant {
+  if (occurrence.isPredicted) return InertPillVariant.Dashed;
   if (occurrence.status === OccurrenceStatus.Cancelled) return InertPillVariant.Danger;
   if (occurrence.status === OccurrenceStatus.Postponed) return InertPillVariant.Warning;
   if (occurrence.status === OccurrenceStatus.Held) return InertPillVariant.Neutral;
@@ -69,8 +69,8 @@ export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'pre
 }
 
 /** An occurrence's status in words; a predicted one reads `predicted`. */
-export function occurrenceStatusWords(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>) {
-  return occurrence.predicted ? 'predicted' : occurrence.status;
+export function occurrenceStatusWords(occurrence: Pick<OccurrenceModel, 'status' | 'isPredicted'>) {
+  return occurrence.isPredicted ? 'predicted' : occurrence.status;
 }
 
 /** A subject's counts in one line: `3 runs · 5 posts · 2 sources`. */

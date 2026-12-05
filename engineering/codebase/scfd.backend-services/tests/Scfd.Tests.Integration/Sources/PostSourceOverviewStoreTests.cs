@@ -266,12 +266,12 @@ public sealed class PostSourceOverviewStoreTests
         posts[0].Should().BeEquivalentTo(new PostSourcePostModel
         {
             PostId = lecture.Post.Id, Title = "Lecture", Kind = PostKind.Event, State = PostState.Live, Revision = 1,
-            FirstSeenAt = DayOne.AddDays(1), LastChangedAt = DayOne.AddDays(1), Url = $"https://{Handle}/lecture", Language = "ru",
+            FirstSeenAt = DayOne.AddDays(1), LastUpdatedAt = DayOne.AddDays(1), Url = $"https://{Handle}/lecture", Language = "ru",
         });
         posts[1].Should().BeEquivalentTo(new PostSourcePostModel
         {
             PostId = concert.Post.Id, Title = "Concert", Kind = PostKind.Event, State = PostState.Live, Revision = 1,
-            FirstSeenAt = DayOne, LastChangedAt = DayOne, PipelineId = fashion.Id, StartsAt = "2026-11-20T19:00", EndsAt = "2026-11-21", PostedAt = "2026-11-12", Url = $"https://{Handle}/concert",
+            FirstSeenAt = DayOne, LastUpdatedAt = DayOne, PipelineId = fashion.Id, StartsAt = "2026-11-20T19:00", EndsAt = "2026-11-21", PostedAt = "2026-11-12", Url = $"https://{Handle}/concert",
             ImageUrl = $"https://{Handle}/poster.jpg", ImageUrls = [$"https://{Handle}/poster.jpg"], Language = "ru",
             Venue = "Union Hall", City = "Tashkent",
         });

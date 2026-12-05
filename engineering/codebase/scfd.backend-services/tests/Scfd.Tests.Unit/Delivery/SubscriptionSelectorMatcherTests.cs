@@ -204,7 +204,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var sections = new Dictionary<Guid, SelectorSection>
         {
-            [PipelineId] = new(PipelineId, PostSourceId, new PipelineScope { Url = "https://example.test/events", RestrictToPath = true }),
+            [PipelineId] = new(PipelineId, PostSourceId, new PipelineScope { Url = "https://example.test/events", IsRestrictedToPath = true }),
         };
         var selector = Fashion() with { PostSources = new SelectorPostSources { Include = [new() { PipelineId = PipelineId }] } };
         var inside = Post("type:event", "domain:style-fashion");

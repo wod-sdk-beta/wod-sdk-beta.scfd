@@ -68,7 +68,7 @@ public sealed class PostSourceControlTests
             [
                 new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(3), Stage = new() },
                 new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } },
-                new() { Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 50, Disabled = true } },
+                new() { Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), Stage = new() { BatchSize = 50, IsDisabled = true } },
             ],
         }));
         var now = host.Clock.GetUtcNow();

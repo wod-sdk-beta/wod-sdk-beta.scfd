@@ -26,9 +26,9 @@ or with `PUT api/post-sources/{id}` `{ "modelProcessing": "manual" }`:
   resolution that follows them does too.
 - The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
-- Migration `016` maps the old switch: `aiAllowed` `true` became `auto`, `false` became `off`; the column then
+- Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column then
   defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
-  `aiAllowed` (true unless `off`); a client that sends only `aiAllowed` sets `auto` or `off`, and `modelProcessing`
+  `isAiAllowed` (true unless `off`); a client that sends only `isAiAllowed` sets `auto` or `off`, and `modelProcessing`
   wins when both are sent — an update whose two switches disagree is refused. Only the mode is stored.
 
 ### Setting the mode from the host

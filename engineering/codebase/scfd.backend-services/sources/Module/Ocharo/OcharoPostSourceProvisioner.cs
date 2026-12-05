@@ -106,7 +106,7 @@ public sealed class OcharoPostSourceProvisioner
                 new()
                 {
                     Slug = tenantSlug, Name = tenantSlug == DefaultTenantSlug ? "Ocharo events" : "Ocharo events · " + tenantSlug,
-                    PlatformCredentialsAllowed = false,
+                    IsPlatformCredentialsAllowed = false,
                 }, cancellationToken));
 
             var sources = Value(await registry.ListPostSourcesAsync(cancellationToken)).ToList();
@@ -174,7 +174,7 @@ public sealed class OcharoPostSourceProvisioner
                     instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 };
                 if (profile.CheckPolicy == "web-direct")
-                    schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", Enabled = enableSchedules });
+                    schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", IsEnabled = enableSchedules });
                 if (pipeline is not null && instagramHourly is { } instagramEnabled)
                 {
                     pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
@@ -200,7 +200,7 @@ public sealed class OcharoPostSourceProvisioner
                         PostSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
                             : telegram ? " · @" + handle[PostSourceConstants.TelegramHandlePrefix.Length..] : "") + " · Ocharo",
-                        Ai = AiMode.Off, Pinned = false, Schedules = schedules,
+                        Ai = AiMode.Off, IsPinned = false, Schedules = schedules,
                         Limits = new() { MaxPages = profile.MaxPages, MaxItems = instagramHourly is true ? 50 : 150, MaxRequests = 180,
                             MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100 },
                     }, cancellationToken));
@@ -259,19 +259,19 @@ public sealed class OcharoPostSourceProvisioner
         return new()
         {
             Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = $"{minute} * * * *",
-            TimeZone = "Asia/Tashkent", Enabled = enabled,
+            TimeZone = "Asia/Tashkent", IsEnabled = enabled,
         };
     }
 
     private static IReadOnlyList<ScheduleDeclaration> InstagramSchedules(PipelineModel pipeline, ScheduleDeclaration capture)
     {
-        var retained = pipeline.Schedules.Where(row => !capture.Enabled || row.Kind != WorkKind.Capture)
+        var retained = pipeline.Schedules.Where(row => !capture.IsEnabled || row.Kind != WorkKind.Capture)
             .Select(row => new ScheduleDeclaration
             {
                 Kind = row.Kind, Mode = row.Mode, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
-                TimeZone = row.TimeZone, Window = row.Window, Enabled = capture.Enabled && row.Enabled, Stage = row.Stage,
+                TimeZone = row.TimeZone, Window = row.Window, IsEnabled = capture.IsEnabled && row.IsEnabled, Stage = row.Stage,
             }).ToList();
-        if (capture.Enabled || !retained.Any(row => row.Kind == WorkKind.Capture))
+        if (capture.IsEnabled || !retained.Any(row => row.Kind == WorkKind.Capture))
             retained.Add(capture);
 
         return retained;

@@ -16,7 +16,7 @@ public sealed record TenantModel
     public required TenantState State { get; init; }
 
     /// <summary>Gets whether the tenant may run on platform-owned provider credentials.</summary>
-    public required bool PlatformCredentialsAllowed { get; init; }
+    public required bool IsPlatformCredentialsAllowed { get; init; }
 
     /// <summary>Gets when the tenant was registered (UTC).</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }

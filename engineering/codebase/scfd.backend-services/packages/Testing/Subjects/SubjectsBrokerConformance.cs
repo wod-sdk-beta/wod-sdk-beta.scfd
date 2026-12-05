@@ -60,7 +60,7 @@ public abstract class SubjectsBrokerConformance
         hit.PrimaryDomain.Should().Be(FashionDomain);
         hit.Cadence.Should().Be(Cadence.Annual);
         hit.Score.Should().BeInRange(0.35m, 1m);
-        hit.Years.Select(year => (year.Year, year.Occurrences, year.Predicted, year.Posts)).Should().Equal(
+        hit.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal(
             (2022, 0L, false, 1L), (2023, 1L, false, 1L), (2024, 1L, false, 2L), (2025, 1L, false, 1L), (2026, 0L, true, 0L));
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
         (hit.Occurrences, hit.Posts, hit.PostSources).Should().Be((3L, 5L, 2L));
@@ -94,11 +94,11 @@ public abstract class SubjectsBrokerConformance
         timeline.Years[0].Occurrences.Should().BeEmpty("a post of 2022 names no occurrence");
         var held = timeline.Years[2].Occurrences.Should().ContainSingle().Which;
         held.Id.Should().Be(context.Occurrences[2024]);
-        (held.Starts, held.Ends, held.Precision, held.Certainty, held.Status, held.Predicted)
+        (held.Starts, held.Ends, held.Precision, held.Certainty, held.Status, held.IsPredicted)
             .Should().Be((new DateOnly(2024, 10, 14), new DateOnly(2024, 10, 19), DatePrecision.Day, DateCertainty.Stated, OccurrenceStatus.Held, false));
         held.Place.Should().Be(new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" });
         var predicted = timeline.Years[4].Occurrences.Should().ContainSingle().Which;
-        (predicted.Predicted, predicted.Certainty, predicted.Status, predicted.Starts).Should().Be((true, DateCertainty.Estimated, OccurrenceStatus.Scheduled, new DateOnly(2026, 10, 19)));
+        (predicted.IsPredicted, predicted.Certainty, predicted.Status, predicted.Starts).Should().Be((true, DateCertainty.Estimated, OccurrenceStatus.Scheduled, new DateOnly(2026, 10, 19)));
 
         Error(await Subjects.GetAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
@@ -154,7 +154,7 @@ public abstract class SubjectsBrokerConformance
         var year = Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31))).Where(entry => entry.SubjectId == context.Fair || entry.SubjectId == context.Visa).ToList();
 
         var predicted = next.Should().ContainSingle().Which;
-        (predicted.SubjectId, predicted.Name, predicted.Cadence, predicted.Occurrence.Predicted, predicted.Occurrence.Starts, predicted.Posts)
+        (predicted.SubjectId, predicted.Name, predicted.Cadence, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
             .Should().Be((context.Visa, Visa, Cadence.Annual, true, new DateOnly(2026, 10, 19), 0L));
         year.Select(entry => (entry.SubjectId, entry.Occurrence.Starts, entry.Posts))
             .Should().Equal((context.Fair, new DateOnly(2025, 5, 10), 1L), (context.Visa, new DateOnly(2025, 10, 20), 1L));
@@ -189,7 +189,7 @@ public abstract class SubjectsBrokerConformance
         var created = all.Data[0];
         (created.Name, created.SubjectType, created.PrimaryDomain, created.Cadence, created.Status).Should().Be((Visa, SubjectType.Event, FashionDomain, Cadence.Annual, SubjectStatus.Active));
         all.Data[4].OccurrenceId.Should().Be(context.Occurrences[2026]);
-        all.Data[4].Occurrence!.Predicted.Should().BeTrue();
+        all.Data[4].Occurrence!.IsPredicted.Should().BeTrue();
         all.Data[1].Occurrence!.Place!.City.Should().Be("Tashkent");
 
         var first = Value(await Subjects.PullEventsAsync(start, 3));
@@ -246,7 +246,7 @@ public abstract class SubjectsBrokerConformance
                 Occurrence(occurrences[2023], new DateOnly(2023, 10, 16), OccurrenceStatus.Held, place),
                 Occurrence(occurrences[2024], new DateOnly(2024, 10, 14), OccurrenceStatus.Held, place),
                 Occurrence(occurrences[2025], new DateOnly(2025, 10, 20), OccurrenceStatus.Scheduled, place),
-                Occurrence(occurrences[2026], new DateOnly(2026, 10, 19), OccurrenceStatus.Scheduled, place) with { Certainty = DateCertainty.Estimated, Predicted = true },
+                Occurrence(occurrences[2026], new DateOnly(2026, 10, 19), OccurrenceStatus.Scheduled, place) with { Certainty = DateCertainty.Estimated, IsPredicted = true },
             ],
             Relations =
             [

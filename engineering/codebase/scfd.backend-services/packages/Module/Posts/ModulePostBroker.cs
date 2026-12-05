@@ -74,14 +74,14 @@ internal sealed partial class ModulePostBroker(
                 postId = Guid.CreateVersion7(now);
                 isNewPost = true;
                 await PostSql.ExecuteAsync(connection, transaction, """
-                    INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_changed_at,base,dedup_state,published_at)
+                    INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,dedup_state,published_at)
                     VALUES(@id,@kind,@now,@now,@now,CAST(@base AS jsonb),'settled',@published)
                     """, cancellationToken, ("id", postId.Value), ("kind", Kind(envelope)), ("now", now), ("base", StoreJson.Write(envelope)),
                     ("published", capture.PublishedAtUtc?.ToUniversalTime()));
             }
             var linkId = Guid.CreateVersion7(now);
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_changed_at,check_capability)
+                INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_updated_at,check_capability)
                 SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                     CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
                 FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
@@ -124,7 +124,7 @@ internal sealed partial class ModulePostBroker(
                 ("warnings", StoreJson.Write(capture.Warnings)));
             await PostSql.ExecuteAsync(connection, transaction, """
                 UPDATE scfd.post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
-                    origin_key=@origin,locale=@locale,last_changed_at=@now WHERE id=@link;
+                    origin_key=@origin,locale=@locale,last_updated_at=@now WHERE id=@link;
                 INSERT INTO scfd.link_readings(link_id,capture_id,captured_at,extractor_version,locale,title,body,fields,tier_map,contacts,updated_at)
                 VALUES(@link,@capture,@at,@version,@locale,@title,@text,CAST(@fields AS jsonb),CAST(@tiers AS jsonb),CAST(@contacts AS jsonb),@now)
                 ON CONFLICT(link_id) DO UPDATE SET capture_id=EXCLUDED.capture_id,captured_at=EXCLUDED.captured_at,

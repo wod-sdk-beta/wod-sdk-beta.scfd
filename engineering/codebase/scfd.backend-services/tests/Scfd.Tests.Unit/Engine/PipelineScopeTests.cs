@@ -13,9 +13,9 @@ public sealed class PipelineScopeTests
     [InlineData("https://other.example/ru/concerts", false)]
     public void IncludesUrl_ShouldBoundAnExplicitSection(string url, bool expected)
     {
-        var scope = new PipelineScope { Url = "https://www.afisha.uz/ru/concerts/", RestrictToPath = true };
+        var scope = new PipelineScope { Url = "https://www.afisha.uz/ru/concerts/", IsRestrictedToPath = true };
 
         scope.IncludesUrl(url).Should().Be(expected);
-        (scope with { RestrictToPath = false }).IncludesUrl(url).Should().BeTrue();
+        (scope with { IsRestrictedToPath = false }).IncludesUrl(url).Should().BeTrue();
     }
 }

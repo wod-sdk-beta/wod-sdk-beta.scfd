@@ -121,9 +121,9 @@ describe('standalone demo client', () => {
     expect(registered.value).toHaveLength(13);
     expect(registered.value.find((source) => source.id === off.postSources[0]!.postSourceId)).toMatchObject({
       catalogKey: 'ocharo.kultura',
-      turnedOn: false,
+      isTurnedOn: false,
     });
-    expect(registered.value.filter((source) => source.turnedOn)).toHaveLength(12);
+    expect(registered.value.filter((source) => source.isTurnedOn)).toHaveLength(12);
 
     const back = await api.setCatalogPostSourceTurnedOn(off.key, true);
     expect(back.ok && back.value.state).toBe('on');
@@ -272,7 +272,7 @@ describe('standalone demo client', () => {
     if (!found.ok) throw new Error('Demo subjects missing');
     const week = found.value[0]!;
     expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadence: 'annual' });
-    expect(week.years.some((year) => year.predicted)).toBe(true);
+    expect(week.years.some((year) => year.isPredicted)).toBe(true);
     const timeline = await subjects.get(week.id);
     expect(timeline.ok && timeline.value.years.length).toBeGreaterThan(2);
     const posts = await subjects.posts(week.id, { limit: 200 });
@@ -282,6 +282,6 @@ describe('standalone demo client', () => {
     next.setDate(next.getDate() + 365);
     const iso = (date: Date) => date.toISOString().slice(0, 10);
     const calendar = await subjects.calendar({ from: iso(today), to: iso(next) });
-    expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.predicted)).toBe(true);
+    expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.isPredicted)).toBe(true);
   });
 });

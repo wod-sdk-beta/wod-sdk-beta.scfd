@@ -181,14 +181,14 @@ public sealed class PipelineStages(
         await EngineSql.ExecuteAsync(connection, transaction,
             "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", ct);
         var kind = SnakeCaseEnum<WorkKind>.ToText(schedule.Kind);
-        if (schedule.Kind == WorkKind.PostContentProcessing && schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
+        if (schedule.Kind == WorkKind.PostContentProcessing && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
         {
             await using var command = EngineSql.Command(connection, transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
-                       COALESCE(@disabled::boolean, (SELECT stage_options->>'disabled'='true'
+                       COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
                            FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false)
-                """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
+                """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.IsDisabled));
             bool exists;
             bool disabled;
             await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -204,16 +204,16 @@ public sealed class PipelineStages(
                     source, schedule.Stage, ct, automatic: true) is { } processingError)
                 return Result<bool>.Fail(processingError);
         }
-        if ((schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture) && schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
+        if ((schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture) && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
         {
             await using var command = EngineSql.Command(connection, transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
-                       COALESCE(@disabled::boolean, (SELECT stage_options->>'disabled'='true'
+                       COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
                            FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false),
                        EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind='capture' AND is_enabled AND mode<>'manual')
-                """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
+                """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.IsDisabled));
             await using var reader = await command.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
 
@@ -241,23 +241,23 @@ public sealed class PipelineStages(
                 mode=excluded.mode,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
                 is_enabled=excluded.is_enabled,
-                stage_options=CASE WHEN excluded.stage_options->>'disabled' IS NULL
-                    AND scfd.schedules.stage_options->>'disabled' IS NOT NULL
-                    THEN jsonb_set(excluded.stage_options,'{disabled}',scfd.schedules.stage_options->'disabled')
+                stage_options=CASE WHEN excluded.stage_options->>'isDisabled' IS NULL
+                    AND scfd.schedules.stage_options->>'isDisabled' IS NOT NULL
+                    THEN jsonb_set(excluded.stage_options,'{isDisabled}',scfd.schedules.stage_options->'isDisabled')
                     ELSE excluded.stage_options END,
                 next_due_at=CASE WHEN (scfd.schedules.mode,scfd.schedules.every_interval,scfd.schedules.max_interval,
                     scfd.schedules.cron,scfd.schedules.time_zone,scfd.schedules.window_start,scfd.schedules.window_end,
                     scfd.schedules.is_enabled, scfd.schedules.stage_options->>'startsOn',
-                    coalesce(scfd.schedules.stage_options->>'disabled','false')) IS DISTINCT FROM
+                    coalesce(scfd.schedules.stage_options->>'isDisabled','false')) IS DISTINCT FROM
                     (excluded.mode,excluded.every_interval,excluded.max_interval,excluded.cron,excluded.time_zone,
                     excluded.window_start,excluded.window_end,excluded.is_enabled,excluded.stage_options->>'startsOn',
-                    coalesce(excluded.stage_options->>'disabled',scfd.schedules.stage_options->>'disabled','false'))
+                    coalesce(excluded.stage_options->>'isDisabled',scfd.schedules.stage_options->>'isDisabled','false'))
                     THEN NULL ELSE scfd.schedules.next_due_at END
             WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
             """, ct, ("id", Guid.CreateVersion7(now)), ("pipeline", pipeline.Id),
             ("kind", kind), ("mode", SnakeCaseEnum<ScheduleMode>.ToText(schedule.Mode)),
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
-            ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.Enabled), ("now", now),
+            ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.IsEnabled), ("now", now),
             ("stage", StoreJson.Write(schedule.Stage)), ("seed", seedOnly));
         // A row turned back on starts the failed-run count again and clears the turn-off record; a live row saved as it was does not.
         if (tracksLiveness && !wasLive && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct))
@@ -336,7 +336,7 @@ public sealed class PipelineStages(
     {
         await using var command = EngineSql.Command(connection, transaction, """
             SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND is_enabled AND mode<>'manual'
-                AND stage_options->>'disabled' IS DISTINCT FROM 'true')
+                AND stage_options->>'isDisabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));
 
         return await command.ExecuteScalarAsync(ct) is true;

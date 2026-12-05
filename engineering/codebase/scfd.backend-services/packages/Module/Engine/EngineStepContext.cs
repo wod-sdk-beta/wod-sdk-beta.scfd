@@ -31,7 +31,7 @@ internal sealed class EngineStepContext(
     internal List<StepSignal> Signals { get; } = [];
 
     public bool AllowsDestination(Uri destination) =>
-        !Scope.RestrictToPath || RunPlanner.InScope(destination.AbsoluteUri, PostSource, Scope, Adapter);
+        !Scope.IsRestrictedToPath || RunPlanner.InScope(destination.AbsoluteUri, PostSource, Scope, Adapter);
 
     public Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
         PostSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),

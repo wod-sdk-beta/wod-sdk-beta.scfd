@@ -36,7 +36,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Tashkent apartment rentals", RentCatalog, "und")
             {
-                Key = "apartments-rent", RestrictToPath = false, RegisterPassivePipeline = false,
+                Key = "apartments-rent", IsRestrictedToPath = false, RegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             }];
 

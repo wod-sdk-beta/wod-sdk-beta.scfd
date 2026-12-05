@@ -26,7 +26,7 @@ public sealed record PostSourcePostModel
     public required DateTimeOffset FirstSeenAt { get; init; }
 
     /// <summary>Gets the post's last material change (UTC).</summary>
-    public required DateTimeOffset LastChangedAt { get; init; }
+    public required DateTimeOffset LastUpdatedAt { get; init; }
 
     /// <summary>Gets when the post went gone at the source; null while it is live.</summary>
     public DateTimeOffset? GoneAt { get; init; }

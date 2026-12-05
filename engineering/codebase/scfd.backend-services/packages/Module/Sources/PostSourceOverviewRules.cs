@@ -75,7 +75,7 @@ internal static class PostSourceOverviewRules
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="kind">The work kind.</param>
     internal static ScheduleModel? Enabled(PipelineModel pipeline, WorkKind kind) =>
-        pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind && schedule.Enabled);
+        pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind && schedule.IsEnabled);
 
     /// <summary>Builds a host's health from its stored state and the source's last refusal; a pause that has ended
     /// reads as none.</summary>

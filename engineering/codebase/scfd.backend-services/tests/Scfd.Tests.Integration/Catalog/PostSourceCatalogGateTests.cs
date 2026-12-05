@@ -124,13 +124,13 @@ public sealed class PostSourceCatalogGateTests
         var source = await PostSourceOfAsync(scope, registration.PipelineId);
 
         EngineHost.Data(await overview.ListOverviewAsync()).Should().ContainSingle(item => item.PostSourceId == source && item.CatalogKey == null);
-        EngineHost.Data(await registry.GetPostSourceAsync(source)).Should().Match<PostSourceModel>(model => model.TurnedOn && model.CatalogKey == null);
+        EngineHost.Data(await registry.GetPostSourceAsync(source)).Should().Match<PostSourceModel>(model => model.IsTurnedOn && model.CatalogKey == null);
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
         EngineHost.Data(await overview.ListOverviewAsync()).Should().BeEmpty("the Sources page lists turned-on sources only");
-        EngineHost.Data(await registry.GetPostSourceAsync(source)).Should().Match<PostSourceModel>(model => !model.TurnedOn && model.CatalogKey == CatalogSql.Key);
-        EngineHost.Data(await registry.ListPostSourcesAsync()).Should().ContainSingle(model => model.Id == source && !model.TurnedOn);
+        EngineHost.Data(await registry.GetPostSourceAsync(source)).Should().Match<PostSourceModel>(model => !model.IsTurnedOn && model.CatalogKey == CatalogSql.Key);
+        EngineHost.Data(await registry.ListPostSourcesAsync()).Should().ContainSingle(model => model.Id == source && !model.IsTurnedOn);
 
         var sections = EngineHost.Data(await registry.ListPipelinesAsync());
 
@@ -199,7 +199,7 @@ public sealed class PostSourceCatalogGateTests
             """);
 
         return new Snapshot(source.ModelProcessing, source.State, pipeline.State, pipeline.PauseReason,
-            string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Kind}/{schedule.Enabled}/{schedule.Every}/{schedule.Mode}")), counts);
+            string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Kind}/{schedule.IsEnabled}/{schedule.Every}/{schedule.Mode}")), counts);
     }
 
     private sealed record Snapshot(ModelProcessingMode Mode, PostSourceState PostSourceState, PipelineState Pipeline, PipelinePauseReason? Reason,

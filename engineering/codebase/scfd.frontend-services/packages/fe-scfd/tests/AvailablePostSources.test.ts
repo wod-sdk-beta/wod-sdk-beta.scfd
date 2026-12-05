@@ -125,12 +125,12 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
         if (state.failSwitch)
           return Response.json({ title: state.failSwitch.title }, { status: state.failSwitch.status });
         const key = decodeURIComponent(path.slice('/api/post-sources/catalog/'.length));
-        const turnedOn = (body as { turnedOn: boolean }).turnedOn;
+        const isTurnedOn = (body as { isTurnedOn: boolean }).isTurnedOn;
         const entry = state.catalog.find((item) => item.key === key);
         if (!entry) return Response.json({ title: 'Unknown' }, { status: 404 });
         const next: CatalogPostSourceModel = {
           ...entry,
-          state: turnedOn ? 'on' : 'off',
+          state: isTurnedOn ? 'on' : 'off',
           updatedAtUtc: '2026-11-10T12:00:00Z',
           updatedBy: 'operator-key',
         };
@@ -155,7 +155,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 state: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.afisha',
-                turnedOn: true,
+                isTurnedOn: true,
               },
               {
                 id: 'source-2',
@@ -164,7 +164,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 state: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.afisha',
-                turnedOn: true,
+                isTurnedOn: true,
               },
               {
                 id: 'source-3',
@@ -174,7 +174,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 state: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.kultura',
-                turnedOn: false,
+                isTurnedOn: false,
               },
               {
                 id: 'source-4',
@@ -182,7 +182,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 family: 'site',
                 state: 'active',
                 permission: 'open',
-                turnedOn: true,
+                isTurnedOn: true,
               },
             ]
           : path === '/api/post-sources/overview'
@@ -302,7 +302,7 @@ describe('Available sources', () => {
     expect(put).toEqual({
       method: 'PUT',
       path: '/api/post-sources/catalog/marketplace.birbir_uz',
-      body: { turnedOn: true },
+      body: { isTurnedOn: true },
     });
     const after = catalogCalls(api.calls);
     expect(after.filter((call) => call === 'GET /api/post-sources/catalog').length).toBeGreaterThan(before);
@@ -525,7 +525,7 @@ describe('Turning a source off from its Settings', () => {
     expect(api.calls.find((call) => call.method === 'PUT')).toEqual({
       method: 'PUT',
       path: '/api/post-sources/catalog/ocharo.afisha',
-      body: { turnedOn: false },
+      body: { isTurnedOn: false },
     });
   });
 

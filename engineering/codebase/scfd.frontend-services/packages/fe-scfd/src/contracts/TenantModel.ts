@@ -7,7 +7,7 @@ export interface TenantModel {
   readonly slug: string;
   readonly name: string;
   readonly state: TenantState;
-  readonly platformCredentialsAllowed: boolean;
+  readonly isPlatformCredentialsAllowed: boolean;
   /** ISO 8601 timestamp (UTC). */
   readonly createdAtUtc: string;
 }

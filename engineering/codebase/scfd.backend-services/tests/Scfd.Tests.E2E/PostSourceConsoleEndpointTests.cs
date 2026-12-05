@@ -100,7 +100,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
 
         var posts = (await DataAsync(await admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts?limit=10"))).EnumerateArray().Single();
 
-        Keys(posts).Should().BeEquivalentTo("postId", "title", "kind", "state", "revision", "firstSeenAt", "lastChangedAt", "url", "imageUrls", "captureFlags");
+        Keys(posts).Should().BeEquivalentTo("postId", "title", "kind", "state", "revision", "firstSeenAt", "lastUpdatedAt", "url", "imageUrls", "captureFlags");
         posts.GetProperty("kind").GetString().Should().Be("event");
 
         await ExpectAsync(admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts?limit=0"), HttpStatusCode.BadRequest);

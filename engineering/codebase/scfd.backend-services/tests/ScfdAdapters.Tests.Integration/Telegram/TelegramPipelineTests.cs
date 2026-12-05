@@ -160,7 +160,7 @@ public sealed class TelegramPipelineTests
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", PlatformCredentialsAllowed = false }));
+            Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
             var source = Value(await registry.RegisterPostSourceAsync(new()
             {
                 Family = PostSourceFamily.Telegram, Handle = "demo_channel",

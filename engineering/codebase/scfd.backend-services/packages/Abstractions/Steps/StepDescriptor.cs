@@ -16,5 +16,5 @@ public sealed record StepDescriptor
     public string Lane { get; init; } = StepConstants.DefaultLane;
 
     /// <summary>Gets whether a pipeline may turn the step off; optional steps run only when enabled.</summary>
-    public bool Optional { get; init; }
+    public bool IsOptional { get; init; }
 }

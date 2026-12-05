@@ -34,7 +34,7 @@ internal static class SubjectStore
     {
         await using var command = PostSql.Command(connection, transaction, $"""
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
-                p.last_changed_at,p.base->'postedAt'->>'value',l.post_source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
+                p.last_updated_at,p.base->'postedAt'->>'value',l.post_source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
                     NULLIF(btrim(p.base->'author'->>'name'),''))
             FROM scfd.posts p

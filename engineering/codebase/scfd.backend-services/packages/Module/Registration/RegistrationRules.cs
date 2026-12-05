@@ -194,11 +194,11 @@ internal static partial class RegistrationRules
             if (ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()) is { } slotError)
                 return slotError;
 
-            if (schedule.Enabled && schedule.Mode != ScheduleMode.Manual)
+            if (schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
             {
                 scheduledCapture |= schedule.Kind == WorkKind.Capture;
                 scheduledStages |= schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
-                    && !(schedule.Stage?.Disabled ?? disabledStages?.Contains(schedule.Kind) ?? false);
+                    && !(schedule.Stage?.IsDisabled ?? disabledStages?.Contains(schedule.Kind) ?? false);
             }
         }
 
@@ -325,7 +325,7 @@ internal static partial class RegistrationRules
         var url = scope?.Url?.Trim();
         var parameters = scope?.Parameters ?? new Dictionary<string, string>();
 
-        if (scope?.RestrictToPath == true && string.IsNullOrEmpty(url))
+        if (scope?.IsRestrictedToPath == true && string.IsNullOrEmpty(url))
             return (null, RegistrationErrors.Invalid("A path-restricted scope needs a starting URL."));
         if (string.IsNullOrEmpty(url) && parameters.Count == 0)
             return (PipelineConstants.WholeScopeKey, null);
@@ -347,7 +347,7 @@ internal static partial class RegistrationRules
             parts.Add(Uri.EscapeDataString(name.Trim()) + "=" + Uri.EscapeDataString(value?.Trim() ?? string.Empty));
         }
 
-        var key = (scope?.RestrictToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
+        var key = (scope?.IsRestrictedToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
         return key.Length <= PipelineConstants.MaxScopeKeyLength
             ? (key, null)
             : (null, RegistrationErrors.Invalid($"A pipeline's scope must stay within {PipelineConstants.MaxScopeKeyLength} characters."));
@@ -423,7 +423,7 @@ internal static partial class RegistrationRules
         var model = new ScheduleModel
         {
             Id = Guid.Empty, Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery,
-            Cron = schedule.Cron, TimeZone = schedule.TimeZone, Window = schedule.Window, Enabled = true, Stage = schedule.Stage,
+            Cron = schedule.Cron, TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = true, Stage = schedule.Stage,
         };
 
         return ScheduleCalculator.Next(model, now, first: true) is null

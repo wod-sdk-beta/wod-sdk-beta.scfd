@@ -43,7 +43,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         var pipelines = ((Result<IReadOnlyList<PipelineModel>>.Success)pipelinesRead).Value;
 
         // The overview lists the sources the instance keeps on; an off source still answers its own reads, so Available can open its page.
-        var sources = listed.Where(source => source.TurnedOn).ToList();
+        var sources = listed.Where(source => source.IsTurnedOn).ToList();
         var now = time.GetUtcNow();
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -238,7 +238,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
 
     private static string PostSourcePostsSql(string start, string filter) => $$"""
-            SELECT p.id,p.base->>'title',p.kind,p.state,p.revision,p.first_seen_at,p.last_changed_at,fc.pipeline_id,
+            SELECT p.id,p.base->>'title',p.kind,p.state,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
                 CASE WHEN @media THEN (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
                     THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1) END,
                 fl.url,
@@ -318,7 +318,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             State = Enum.Parse<PostState>(reader.GetString(3), true),
             Revision = reader.GetInt32(4),
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(5),
-            LastChangedAt = reader.GetFieldValue<DateTimeOffset>(6),
+            LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(6),
             PipelineId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
             StartsAt = reader.IsDBNull(8) ? null : reader.GetString(8),
             Url = url,

@@ -28,7 +28,7 @@ public sealed record ScheduleModel
     public ScheduleWindow? Window { get; init; }
 
     /// <summary>Gets whether the row is live.</summary>
-    public required bool Enabled { get; init; }
+    public required bool IsEnabled { get; init; }
 
     /// <summary>Gets when the row's next run is due (UTC); null until the scheduler first computes it.</summary>
     public DateTimeOffset? NextDueAtUtc { get; init; }

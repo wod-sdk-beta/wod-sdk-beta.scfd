@@ -122,7 +122,7 @@ public sealed class PostSourceProcessedQuerySelection
         var summary = new PostSourcePostModel
         {
             PostId = post.PostId, Title = post.Title, Kind = post.Kind, State = post.State, Revision = post.Revision,
-            FirstSeenAt = post.FirstSeenAt, LastChangedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
+            FirstSeenAt = post.FirstSeenAt, LastUpdatedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
         };
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
             post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),

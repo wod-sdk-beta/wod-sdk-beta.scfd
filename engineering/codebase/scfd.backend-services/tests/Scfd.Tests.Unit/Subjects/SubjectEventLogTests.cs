@@ -50,8 +50,8 @@ public sealed class SubjectEventLogTests
 
         events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventType.OccurrenceConfirmed, predicted.Id),
             (SubjectEventType.OccurrencePredicted, next.Id));
-        events[0].Payload["previous"]!["predicted"]!.GetValue<bool>().Should().BeTrue();
-        events[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeFalse();
+        events[0].Payload["previous"]!["isPredicted"]!.GetValue<bool>().Should().BeTrue();
+        events[0].Payload["occurrence"]!["isPredicted"]!.GetValue<bool>().Should().BeFalse();
         events[0].Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates");
         events[1].Payload["replacesOccurrenceId"].Should().BeNull("the earlier prediction turned real");
     }
@@ -72,7 +72,7 @@ public sealed class SubjectEventLogTests
         replaced[0].Payload["replacesOccurrenceId"]!.GetValue<string>().Should().Be(old.Id.ToString("D"));
         removed.Should().ContainSingle().Which.Type.Should().Be(SubjectEventType.OccurrenceRemoved);
         removed[0].OccurrenceId.Should().Be(old.Id);
-        removed[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeTrue("the removed run's last state");
+        removed[0].Payload["occurrence"]!["isPredicted"]!.GetValue<bool>().Should().BeTrue("the removed run's last state");
     }
 
     [Fact]

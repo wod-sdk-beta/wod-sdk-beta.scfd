@@ -33,7 +33,7 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IPostSourceConfiguration
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Venue calendar", $"https://{Host}{CalendarPath}/", "und")
-            { Key = "calendar", RestrictToPath = false, RegisterPassivePipeline = false }];
+            { Key = "calendar", IsRestrictedToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()

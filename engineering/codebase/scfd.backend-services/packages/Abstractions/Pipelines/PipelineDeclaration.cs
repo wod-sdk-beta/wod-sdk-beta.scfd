@@ -29,5 +29,5 @@ public sealed record PipelineDeclaration
     public AiMode Ai { get; init; } = AiMode.Off;
 
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
-    public bool Pinned { get; init; }
+    public bool IsPinned { get; init; }
 }

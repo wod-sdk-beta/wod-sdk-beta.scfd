@@ -25,12 +25,12 @@ public sealed record PostSourceRegistration
     /// <summary>Gets whether a model may read the source's text: <see cref="ModelProcessing"/> is not
     /// <see cref="ModelProcessingMode.Off"/>. The older switch: <c>true</c> maps to <see cref="ModelProcessingMode.Auto"/>
     /// and <c>false</c> to <see cref="ModelProcessingMode.Off"/>; send one of the two.</summary>
-    public bool AiAllowed
+    public bool IsAiAllowed
     {
         get => ModelProcessing != ModelProcessingMode.Off;
         init
         {
-            if (value != AiAllowed)
+            if (value != IsAiAllowed)
                 ModelProcessing = value ? ModelProcessingMode.Auto : ModelProcessingMode.Off;
         }
     }

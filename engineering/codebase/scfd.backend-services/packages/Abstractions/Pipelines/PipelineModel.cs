@@ -26,7 +26,7 @@ public sealed record PipelineModel
     public PipelinePauseReason? PauseReason { get; init; }
 
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
-    public required bool Pinned { get; init; }
+    public required bool IsPinned { get; init; }
 
     /// <summary>Gets the AI switch.</summary>
     public required AiMode Ai { get; init; }

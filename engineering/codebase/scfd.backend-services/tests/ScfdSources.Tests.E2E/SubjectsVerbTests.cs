@@ -205,7 +205,7 @@ public sealed class SubjectsVerbTests
         {
             var entry = entries.RootElement.EnumerateArray().Should().ContainSingle().Which;
             entry.GetProperty("subjectId").GetGuid().Should().Be(subject);
-            entry.GetProperty("occurrence").GetProperty("predicted").GetBoolean().Should().BeTrue();
+            entry.GetProperty("occurrence").GetProperty("isPredicted").GetBoolean().Should().BeTrue();
         }
 
         var held = await RunAsync(host.Services, ["calendar", "--from", "2025-01-01", "--to", "2025-12-31", 

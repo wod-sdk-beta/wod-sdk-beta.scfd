@@ -111,7 +111,7 @@ public sealed class InstagramPostSourceConfigurationTests
         var adapter = new InstagramSourceAdapter();
         var profile = new PipelineScope { Url = "https://www.instagram.com/publisher/" };
 
-        adapter.ValidatePipeline(PostSource(), profile with { RestrictToPath = true }, new()).IsSuccess.Should().BeFalse();
+        adapter.ValidatePipeline(PostSource(), profile with { IsRestrictedToPath = true }, new()).IsSuccess.Should().BeFalse();
         adapter.ValidatePipeline(PostSource(), profile with { Parameters = new Dictionary<string, string> { ["username"] = "other" } }, new())
             .IsSuccess.Should().BeFalse();
     }
@@ -145,7 +145,7 @@ public sealed class InstagramPostSourceConfigurationTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = handle,
         Posture = PostSourcePosture.Official,
-        Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
         State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -43,7 +43,7 @@ const post = (id: string, extra: Partial<PostSourcePostModel> = {}): PostSourceP
   state: 'live',
   revision: 1,
   firstSeenAt: '2026-11-16T00:00:00Z',
-  lastChangedAt: '2026-11-16T00:00:00Z',
+  lastUpdatedAt: '2026-11-16T00:00:00Z',
   language: 'ru',
   startsAt: '2026-11-18',
   url: 'https://afisha.uz/ru/' + id,
@@ -483,12 +483,12 @@ describe('post list review refinements', () => {
   it('shows the updated pill only when the post changed more than a minute after it was first seen', async () => {
     const now = Date.now();
     const firstSeenAt = new Date(now - 8 * 60 * 60_000).toISOString();
-    const lastChangedAt = new Date(now - 2 * 60 * 60_000).toISOString();
+    const lastUpdatedAt = new Date(now - 2 * 60 * 60_000).toISOString();
     query().mockResolvedValue(
       ok(
         page([
-          post('changed', { firstSeenAt, lastChangedAt }),
-          post('same', { firstSeenAt, lastChangedAt: firstSeenAt }),
+          post('changed', { firstSeenAt, lastUpdatedAt }),
+          post('same', { firstSeenAt, lastUpdatedAt: firstSeenAt }),
         ]),
       ),
     );
@@ -499,7 +499,7 @@ describe('post list review refinements', () => {
     const updated = changed!.get('[data-post-age="updated"]');
     expect(updated.text()).toBe('2 h');
     expect(updated.attributes('aria-label')).toBe('Updated 2 hours ago');
-    expect(updated.get('time').attributes('datetime')).toBe(lastChangedAt);
+    expect(updated.get('time').attributes('datetime')).toBe(lastUpdatedAt);
     expect(updated.get('svg').classes()).toContain('lucide-folder-sync-icon');
     expect(same!.find('[data-post-age="collected"]').exists()).toBe(true);
     expect(same!.find('[data-post-age="updated"]').exists()).toBe(false);

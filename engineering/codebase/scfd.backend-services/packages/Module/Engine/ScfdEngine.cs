@@ -77,11 +77,11 @@ public sealed class ScfdEngine(
             SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
             JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
             WHERE s.is_enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
-              AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
+              AND s.stage_options->>'isDisabled' IS DISTINCT FROM 'true'
               AND (s.kind<>'capture' OR NOT EXISTS (
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
                     AND staged.kind IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode<>'manual'
-                    AND staged.stage_options->>'disabled' IS DISTINCT FROM 'true'))
+                    AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
               AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
             FOR UPDATE OF s SKIP LOCKED
@@ -256,7 +256,7 @@ public sealed class ScfdEngine(
                         {
                             Family = claim.Frozen.PostSource.Family,
                             Ai = AiMode.Off,
-                            AiAllowed = false,
+                            IsAiAllowed = false,
                             BudgetAllowsAi = false,
                         }, lifetime.Token);
                         if (extraction is Result<PostEnvelope>.Success success)
@@ -358,7 +358,7 @@ public sealed class ScfdEngine(
             StepResult refused = result with
             {
                 Outcome = FetchOutcome.UnexpectedContent, Message = refusal.Message, Challenge = null, Captures = [], Next = [],
-                Links = [], EnumerationComplete = false, CompletionReason = null, RetryAfter = null,
+                Links = [], IsEnumerationComplete = false, CompletionReason = null, RetryAfter = null,
             };
 
             return await CompleteAsync(claim, refused, [], null, httpStatus, trace, null, ct, retryProcessing, resumableCapture);
@@ -746,7 +746,7 @@ public sealed class ScfdEngine(
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Kind != WorkKind.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
             ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
-            ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.EnumerationComplete && limit is null), ("ok", ok));
+            ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok));
         foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
         {
             if (units <= 0)

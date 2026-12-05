@@ -25,13 +25,13 @@ public static class PostSourceCollectionSelection
     public static bool IsSuccessful(RunStatus status) => status is RunStatus.Completed or RunStatus.Partial;
 
     /// <summary>Tells whether the source may execute collection work: active, open or granted, and turned on by the instance.</summary>
-    public static bool CanRead(PostSourceModel source) => source.State == PostSourceState.Active && source.TurnedOn
+    public static bool CanRead(PostSourceModel source) => source.State == PostSourceState.Active && source.IsTurnedOn
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
 
     /// <summary>Gets enabled automatic collection schedules, excluding individually disabled stages.</summary>
     public static IEnumerable<ScheduleModel> Automatic(PipelineModel pipeline) => pipeline.Schedules
-        .Where(schedule => IsCollection(schedule.Kind) && schedule.Enabled
-            && schedule.Mode != ScheduleMode.Manual && schedule.Stage?.Disabled != true);
+        .Where(schedule => IsCollection(schedule.Kind) && schedule.IsEnabled
+            && schedule.Mode != ScheduleMode.Manual && schedule.Stage?.IsDisabled != true);
 
     /// <summary>Gets the section's manual action: its legacy capture path, else the saved Post FollowUp Capture stage, discovery,
     /// or processing. Turning automation off does not disable an otherwise enabled manual stage.</summary>
@@ -39,11 +39,11 @@ public static class PostSourceCollectionSelection
     {
         if (pipeline.State != PipelineState.Active)
             return null;
-        if (pipeline.Schedules.Any(schedule => schedule.Kind == WorkKind.Capture && schedule.Enabled))
+        if (pipeline.Schedules.Any(schedule => schedule.Kind == WorkKind.Capture && schedule.IsEnabled))
             return WorkKind.Capture;
 
         foreach (var kind in new[] { WorkKind.PostFollowUpCapture, WorkKind.PostPreviewCapture, WorkKind.PostContentProcessing })
-            if (pipeline.Schedules.Any(schedule => schedule.Kind == kind && schedule.Stage?.Disabled != true))
+            if (pipeline.Schedules.Any(schedule => schedule.Kind == kind && schedule.Stage?.IsDisabled != true))
                 return kind;
 
         return null;

@@ -29,7 +29,7 @@ public sealed record ScheduleDeclaration
     public ScheduleWindow? Window { get; init; }
 
     /// <summary>Gets whether the row is live.</summary>
-    public bool Enabled { get; init; } = true;
+    public bool IsEnabled { get; init; } = true;
 
     /// <summary>Gets the independent settings for a discovery, Post FollowUp Capture or processing stage.</summary>
     public PipelineStageOptions? Stage { get; init; }

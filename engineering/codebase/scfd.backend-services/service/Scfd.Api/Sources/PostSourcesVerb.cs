@@ -120,7 +120,7 @@ public static class PostSourcesVerb
     {
         CatalogState? state = null;
         string? key = null;
-        bool? turnedOn = null;
+        bool? isTurnedOn = null;
         switch (arguments)
         {
             case ["catalog"]:
@@ -131,7 +131,7 @@ public static class PostSourcesVerb
                 break;
             case ["catalog", "on" or "off", var entry] when !string.IsNullOrWhiteSpace(entry) && !entry.StartsWith("--", StringComparison.Ordinal):
                 key = entry;
-                turnedOn = arguments[1] == "on";
+                isTurnedOn = arguments[1] == "on";
                 break;
             default:
                 await error.WriteLineAsync(Usage);
@@ -157,11 +157,11 @@ public static class PostSourcesVerb
             return 0;
         }
 
-        var result = await broker.SwitchAsync(key, turnedOn!.Value, PostSourceCatalogConstants.UpdatedByOperatorKey, ct);
+        var result = await broker.SwitchAsync(key, isTurnedOn!.Value, PostSourceCatalogConstants.UpdatedByOperatorKey, ct);
 
         if (result is not Result<CatalogPostSourceModel>.Success { Value: var switched })
         {
-            await error.WriteLineAsync($"sources catalog {(turnedOn.Value ? "on" : "off")}: " + ((Result<CatalogPostSourceModel>.Failure)result).Error.Message);
+            await error.WriteLineAsync($"sources catalog {(isTurnedOn.Value ? "on" : "off")}: " + ((Result<CatalogPostSourceModel>.Failure)result).Error.Message);
 
             return 1;
         }

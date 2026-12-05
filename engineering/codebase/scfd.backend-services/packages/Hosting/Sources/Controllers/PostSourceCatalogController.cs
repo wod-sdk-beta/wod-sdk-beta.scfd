@@ -43,7 +43,7 @@ public sealed class PostSourceCatalogController(ISender sender) : ControllerBase
     [ProducesResponseType<ApiResponse<CatalogPostSourceModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Switch(string key, [FromBody] CatalogSwitchRequest request, CancellationToken ct)
     {
-        var command = new SwitchCatalogPostSourceCommand(key, request.TurnedOn, UpdatedBy());
+        var command = new SwitchCatalogPostSourceCommand(key, request.IsTurnedOn, UpdatedBy());
         var result = await sender.SendAsync(command, ct);
 
         return result.Match<IActionResult>(

@@ -179,8 +179,8 @@ export interface PostSourceUpdate {
   /** Pauses the source without changing individual pipeline choices. */
   readonly paused?: boolean;
   /** The older switch: `true` sets `auto`, `false` sets `off`. */
-  readonly aiAllowed?: boolean;
-  /** How a model may process the source's posts; wins over `aiAllowed`, which must agree when both are sent. */
+  readonly isAiAllowed?: boolean;
+  /** How a model may process the source's posts; wins over `isAiAllowed`, which must agree when both are sent. */
   readonly modelProcessing?: ModelProcessingMode;
 }
 
@@ -198,7 +198,7 @@ export interface PostSourcePostModel {
   readonly state: PostState;
   readonly revision: number;
   readonly firstSeenAt: string;
-  readonly lastChangedAt: string;
+  readonly lastUpdatedAt: string;
   /** The section that first captured it. */
   readonly pipelineId?: string;
   /** The language stated by the post, when known. */

@@ -38,14 +38,14 @@ internal static class RunPlanner
                 return Result<Guid>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
         }
 
-        if (!source.TurnedOn)
+        if (!source.IsTurnedOn)
             return Result<Guid>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (source.State != PostSourceState.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         var stage = StageOptions(pipeline, kind);
 
-        if (stage?.Disabled is true)
+        if (stage?.IsDisabled is true)
             return Result<Guid>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
         if (kind == WorkKind.PostContentProcessing
             && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct,
@@ -226,7 +226,7 @@ internal static class RunPlanner
         WorkKind.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkKind.PostPreviewCapture)
             ?? descriptor.Plans.GetValueOrDefault(WorkKind.Capture) ?? [])
             .Where(key => descriptor.Steps.Any(step => step.Key == key && step.Role == StepRole.Enumerate)).ToArray(),
-        WorkKind.PostFollowUpCapture => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.Optional)
+        WorkKind.PostFollowUpCapture => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.IsOptional)
             .Select(step => step.Key).Take(1).ToArray(),
         WorkKind.PostContentProcessing => [ProcessingStore.Step],
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
@@ -256,7 +256,7 @@ internal static class RunPlanner
         if (Uri.TryCreate(scope.Url, UriKind.Absolute, out Uri? root))
             return address.IncludesOrigin(root) && uri.Scheme == root.Scheme && uri.Port == root.Port && scope.IncludesUrl(target);
 
-        return !scope.RestrictToPath && uri.IsDefaultPort;
+        return !scope.IsRestrictedToPath && uri.IsDefaultPort;
     }
 
     internal static async Task<EnqueueResult> EnqueueAsync(
@@ -277,7 +277,7 @@ internal static class RunPlanner
 
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
 
-        if (step.Optional && change?.Enabled != true)
+        if (step.IsOptional && change?.IsEnabled != true)
             return EnqueueResult.Skipped;
 
         string address = frozen.Kind == WorkKind.PostContentProcessing ? target.Target : DiscoveryStore.Address(target.Target);
@@ -402,7 +402,7 @@ internal static class RunPlanner
         {
             try
             {
-                var live = schedule with { Enabled = true, Window = null };
+                var live = schedule with { IsEnabled = true, Window = null };
 
                 if (ScheduleCalculator.Next(live, now) is { } first && ScheduleCalculator.Next(live, first) is { } second && second > first)
                     return second - first;

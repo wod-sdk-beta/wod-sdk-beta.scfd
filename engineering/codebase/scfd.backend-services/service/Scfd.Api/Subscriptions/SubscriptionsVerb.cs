@@ -585,7 +585,7 @@ public static partial class SubscriptionsVerb
         titleEn = Clean(post.TitleEn),
         verdict = post.Verdict,
         clauses = post.Clauses,
-        lastChangedAtUtc = post.LastChangedAtUtc,
+        lastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 
     /// <summary>Replaces the contacts in a title the way the diff does (emails, messenger links, handles, phone numbers of nine or

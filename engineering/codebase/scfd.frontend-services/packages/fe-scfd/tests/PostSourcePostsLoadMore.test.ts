@@ -56,7 +56,7 @@ const post = (id: string): PostSourcePostModel => ({
   state: 'live',
   revision: 1,
   firstSeenAt: '2026-11-16T00:00:00Z',
-  lastChangedAt: '2026-11-16T00:00:00Z',
+  lastUpdatedAt: '2026-11-16T00:00:00Z',
   language: 'ru',
   url: 'https://afisha.uz/ru/' + id,
 });

@@ -38,7 +38,7 @@ public sealed class PostSourcesController(ISender sender, CallerResolver callers
 
     /// <summary>Sets a source's display name, publisher, master pause or model access (operator only).</summary>
     /// <param name="postSourceId">The source's identifier.</param>
-    /// <param name="update">The name, publisher, pause or <c>aiAllowed</c> to set.</param>
+    /// <param name="update">The name, publisher, pause or <c>isAiAllowed</c> to set.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPut("{postSourceId:guid}")]
     [Authorize(Policy = AccessPolicies.ManagePostSources)]

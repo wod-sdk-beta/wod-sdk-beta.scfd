@@ -6,29 +6,29 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The per-source model-processing mode beside the older <c>aiAllowed</c> switch: stored runs and older callers
+/// <summary>The per-source model-processing mode beside the older <c>isAiAllowed</c> switch: stored runs and older callers
 /// that send only the switch map to <c>auto</c> or <c>off</c>, a mode wins whatever the property order, and an update
 /// whose two switches disagree is a conflict.</summary>
 public sealed class ModelProcessingModeTests
 {
     [Theory]
-    [InlineData("""{"aiAllowed":true}""", ModelProcessingMode.Auto)]
-    [InlineData("""{"aiAllowed":false}""", ModelProcessingMode.Off)]
-    [InlineData("""{"aiAllowed":true,"modelProcessing":"manual"}""", ModelProcessingMode.Manual)]
-    [InlineData("""{"modelProcessing":"manual","aiAllowed":true}""", ModelProcessingMode.Manual)]
-    [InlineData("""{"modelProcessing":"off","aiAllowed":false}""", ModelProcessingMode.Off)]
+    [InlineData("""{"isAiAllowed":true}""", ModelProcessingMode.Auto)]
+    [InlineData("""{"isAiAllowed":false}""", ModelProcessingMode.Off)]
+    [InlineData("""{"isAiAllowed":true,"modelProcessing":"manual"}""", ModelProcessingMode.Manual)]
+    [InlineData("""{"modelProcessing":"manual","isAiAllowed":true}""", ModelProcessingMode.Manual)]
+    [InlineData("""{"modelProcessing":"off","isAiAllowed":false}""", ModelProcessingMode.Off)]
     [InlineData("{}", ModelProcessingMode.Off)]
     public void PostSource_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingMode expected)
     {
         var stored = JsonSerializer.SerializeToNode(Manual(), JsonOptionsConstants.Default)!.AsObject();
-        stored.Remove("aiAllowed");
+        stored.Remove("isAiAllowed");
         stored.Remove("modelProcessing");
         foreach (var (name, value) in JsonNode.Parse(json)!.AsObject())
             stored[name] = value?.DeepClone();
         var source = stored.Deserialize<PostSourceModel>(JsonOptionsConstants.Default)!;
 
         source.ModelProcessing.Should().Be(expected);
-        source.AiAllowed.Should().Be(expected != ModelProcessingMode.Off);
+        source.IsAiAllowed.Should().Be(expected != ModelProcessingMode.Off);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class ModelProcessingModeTests
         var json = JsonSerializer.Serialize(Manual(), JsonOptionsConstants.Default);
 
         using var document = JsonDocument.Parse(json);
-        document.RootElement.GetProperty("aiAllowed").GetBoolean().Should().BeTrue();
+        document.RootElement.GetProperty("isAiAllowed").GetBoolean().Should().BeTrue();
         document.RootElement.GetProperty("modelProcessing").GetString().Should().Be("manual");
     }
 
@@ -57,7 +57,7 @@ public sealed class ModelProcessingModeTests
         new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
             Posture = PostSourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
         new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
-            Posture = PostSourcePosture.OwnFetch, AiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
+            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
     [Theory]
@@ -68,7 +68,7 @@ public sealed class ModelProcessingModeTests
     [InlineData(ModelProcessingMode.Manual, true, ModelProcessingMode.Manual, false)]
     [InlineData(ModelProcessingMode.Manual, false, ModelProcessingMode.Manual, true)]
     [InlineData(ModelProcessingMode.Off, true, ModelProcessingMode.Off, true)]
-    public void Update_ShouldResolveTheMode_AndFlagSwitchesThatDisagree(ModelProcessingMode? mode, bool? aiAllowed, ModelProcessingMode? expected,
+    public void Update_ShouldResolveTheMode_AndFlagSwitchesThatDisagree(ModelProcessingMode? mode, bool? isAiAllowed, ModelProcessingMode? expected,
         bool conflict) =>
-        new PostSourceUpdate { ModelProcessing = mode, AiAllowed = aiAllowed }.ResolveModelProcessing().Should().Be((expected, conflict));
+        new PostSourceUpdate { ModelProcessing = mode, IsAiAllowed = isAiAllowed }.ResolveModelProcessing().Should().Be((expected, conflict));
 }

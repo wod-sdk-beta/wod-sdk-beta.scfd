@@ -98,13 +98,13 @@ public sealed class PostSourceOverviewRulesTests
         var pipeline = Pipeline(PipelineState.Active, new ScheduleModel
         {
             Id = Guid.NewGuid(), Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6),
-            TimeZone = PipelineConstants.DefaultTimeZone, Enabled = true,
+            TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true,
         });
 
         PostSourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
         PostSourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.Paused }).Should().BeFalse();
         PostSourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.PendingApproval }).Should().BeFalse();
-        PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Enabled = false }] }).Should().BeFalse();
+        PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { IsEnabled = false }] }).Should().BeFalse();
         PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Kind = WorkKind.Check }] }).Should().BeFalse();
     }
 
@@ -117,16 +117,16 @@ public sealed class PostSourceOverviewRulesTests
         var schedule = new ScheduleModel
         {
             Id = Guid.NewGuid(), Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
-            TimeZone = PipelineConstants.DefaultTimeZone, Enabled = true, Stage = new(),
+            TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true, Stage = new(),
         };
         var pipeline = Pipeline(PipelineState.Active, schedule);
 
         PostSourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
         PostSourceCollectionSelection.ManualKind(pipeline).Should().Be(kind);
-        var manual = pipeline with { Schedules = [schedule with { Mode = ScheduleMode.Manual, Enabled = false }] };
+        var manual = pipeline with { Schedules = [schedule with { Mode = ScheduleMode.Manual, IsEnabled = false }] };
         PostSourceOverviewRules.IsCollecting(manual).Should().BeFalse();
         PostSourceCollectionSelection.ManualKind(manual).Should().Be(kind);
-        var disabled = pipeline with { Schedules = [schedule with { Stage = new() { Disabled = true } }] };
+        var disabled = pipeline with { Schedules = [schedule with { Stage = new() { IsDisabled = true } }] };
         PostSourceOverviewRules.IsCollecting(disabled).Should().BeFalse();
         PostSourceCollectionSelection.ManualKind(disabled).Should().BeNull();
         PostSourceCollectionSelection.ManualKind(pipeline with { State = PipelineState.Paused }).Should().BeNull();
@@ -138,7 +138,7 @@ public sealed class PostSourceOverviewRulesTests
         var schedule = new ScheduleModel
         {
             Id = Guid.NewGuid(), Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
-            TimeZone = PipelineConstants.DefaultTimeZone, Enabled = true, Stage = new(),
+            TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true, Stage = new(),
         };
         var staged = Pipeline(PipelineState.Active, schedule with { Kind = WorkKind.PostPreviewCapture }, schedule,
             schedule with { Kind = WorkKind.PostContentProcessing });
@@ -215,7 +215,7 @@ public sealed class PostSourceOverviewRulesTests
     private static PipelineModel Pipeline(PipelineState state, params ScheduleModel[] schedules) => new()
     {
         Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), State = state, Pinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), State = state, IsPinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
     };
 }

@@ -16,16 +16,16 @@ public sealed record PostSourceUpdate
     /// <summary>Gets whether model processors may read the source's text: the older switch, <c>true</c>
     /// for <see cref="ModelProcessingMode.Auto"/> and <c>false</c> for <see cref="ModelProcessingMode.Off"/>. A Process
     /// stage still selects its processor and model route.</summary>
-    public bool? AiAllowed { get; init; }
+    public bool? IsAiAllowed { get; init; }
 
-    /// <summary>Gets how a model may process the source's posts; it wins over <see cref="AiAllowed"/>, and the two must
+    /// <summary>Gets how a model may process the source's posts; it wins over <see cref="IsAiAllowed"/>, and the two must
     /// agree when both are given.</summary>
     public ModelProcessingMode? ModelProcessing { get; init; }
 
     /// <summary>Gets the mode this update sets, or null when it keeps the stored one; a validation error when
-    /// <see cref="AiAllowed"/> and <see cref="ModelProcessing"/> disagree.</summary>
+    /// <see cref="IsAiAllowed"/> and <see cref="ModelProcessing"/> disagree.</summary>
     /// <returns>The mode, and whether the two switches conflict.</returns>
-    public (ModelProcessingMode? Mode, bool Conflict) ResolveModelProcessing() => (ModelProcessing, AiAllowed) switch
+    public (ModelProcessingMode? Mode, bool Conflict) ResolveModelProcessing() => (ModelProcessing, IsAiAllowed) switch
     {
         ({ } mode, { } allowed) => (mode, allowed != (mode != ModelProcessingMode.Off)),
         ({ } mode, null) => (mode, false),

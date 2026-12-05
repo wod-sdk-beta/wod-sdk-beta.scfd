@@ -60,7 +60,7 @@ internal static class SubjectEventLog
         var known = before?.Occurrences ?? new Dictionary<Guid, OccurrenceModel>();
         var live = rows.Where(row => !row.Deleted && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
         var liveIds = live.Select(row => row.Id).ToHashSet();
-        var withdrawn = new Queue<OccurrenceModel>(known.Values.Where(old => old.Predicted && !liveIds.Contains(old.Id))
+        var withdrawn = new Queue<OccurrenceModel>(known.Values.Where(old => old.IsPredicted && !liveIds.Contains(old.Id))
             .OrderBy(old => old.Starts).ThenBy(old => old.Id));
         foreach (var row in live)
         {
@@ -68,7 +68,7 @@ internal static class SubjectEventLog
 
             if (!known.TryGetValue(row.Id, out var old))
             {
-                if (!now.Predicted)
+                if (!now.IsPredicted)
                     events.Add(Event(SubjectEventType.OccurrenceAdded, subject, postId, at, now));
                 else
                     events.Add(Event(SubjectEventType.OccurrencePredicted, subject, postId, at, now,
@@ -77,12 +77,12 @@ internal static class SubjectEventLog
             }
 
             var changes = Changes(old, now);
-            if (old.Predicted && !now.Predicted)
+            if (old.IsPredicted && !now.IsPredicted)
                 events.Add(Event(SubjectEventType.OccurrenceConfirmed, subject, postId, at, now, old, changes));
-            else if (!now.Predicted && changes.Count > 0)
+            else if (!now.IsPredicted && changes.Count > 0)
                 events.Add(Event(SubjectEventType.OccurrenceChanged, subject, postId, at, now, old, changes));
         }
-        foreach (var gone in withdrawn.Concat(known.Values.Where(old => !old.Predicted && !liveIds.Contains(old.Id))))
+        foreach (var gone in withdrawn.Concat(known.Values.Where(old => !old.IsPredicted && !liveIds.Contains(old.Id))))
             events.Add(Event(SubjectEventType.OccurrenceRemoved, subject, postId, at, gone));
 
         if (before is not null)
@@ -126,7 +126,7 @@ internal static class SubjectEventLog
     internal static OccurrenceModel Model(OccurrenceRow row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
-        Predicted = row.IsPredicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
+        IsPredicted = row.IsPredicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
     };
 
     /// <summary>Returns a stored place as the contract shows it; null when it names nothing.</summary>

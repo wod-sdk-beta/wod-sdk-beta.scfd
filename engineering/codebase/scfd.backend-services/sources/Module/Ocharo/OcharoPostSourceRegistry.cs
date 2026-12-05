@@ -192,7 +192,7 @@ public sealed partial record OcharoPostSourceRegistry
         /// <summary>Returns the capture schedule row, live or disabled.</summary>
         internal ScheduleDeclaration Declare(bool enabled) => new()
         {
-            Kind = WorkKind.Capture, Mode = Mode, Cron = Cron, Every = Every, TimeZone = TimeZone, Enabled = enabled,
+            Kind = WorkKind.Capture, Mode = Mode, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = enabled,
         };
     }
 

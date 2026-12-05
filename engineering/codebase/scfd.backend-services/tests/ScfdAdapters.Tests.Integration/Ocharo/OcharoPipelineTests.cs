@@ -63,7 +63,7 @@ public sealed class OcharoPipelineTests
         var festPipeline = Value(await registry.GetPipelineAsync(fest.PipelineId));
         var storePipeline = Value(await registry.GetPipelineAsync(store.PipelineId));
 
-        festPipeline.Schedules.Concat(storePipeline.Schedules).Should().OnlyContain(schedule => !schedule.Enabled);
+        festPipeline.Schedules.Concat(storePipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled);
         festPipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule => schedule.Kind == WorkKind.Capture
             && schedule.Mode == ScheduleMode.Cron && schedule.Cron == "0 1,7,13,19 * * *" && schedule.TimeZone == "Asia/Tashkent");
         (await registry.UpdatePipelineAsync(fest.PipelineId, new()
@@ -116,7 +116,7 @@ public sealed class OcharoPipelineTests
 
         sections.Should().HaveCount(3).And.OnlyContain(row => row.Scope.Url != null
             && row.Scope.Url.StartsWith("https://www.afisha.uz/ru/", StringComparison.Ordinal)
-            && row.Schedules.All(schedule => !schedule.Enabled));
+            && row.Schedules.All(schedule => !schedule.IsEnabled));
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();

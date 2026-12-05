@@ -173,13 +173,13 @@ internal static class PostExtractionStore
                 SELECT p.id,t.content_hash,'extract-' || t.subject_type AS kind FROM scfd.posts p
                 JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-                  AND (CAST(@since AS timestamptz) IS NULL OR p.last_changed_at>=@since)
+                  AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
                   AND {PostTagsStore.AutoSql}
                   AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
                       AND e.use_case='extract-' || t.subject_type AND e.status='done')
-                ORDER BY p.last_changed_at DESC,p.id LIMIT @limit)
+                ORDER BY p.last_updated_at DESC,p.id LIMIT @limit)
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT id,kind,content_hash,@now,@now FROM due
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,

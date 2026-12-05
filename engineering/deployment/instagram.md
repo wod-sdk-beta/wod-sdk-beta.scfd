@@ -40,10 +40,10 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
 {
   "postSourceId": "<instagram-source-id>",
   "name": "Instagram test publisher",
-  "scope": { "url": "https://www.instagram.com/teplofest/", "restrictToPath": false },
+  "scope": { "url": "https://www.instagram.com/teplofest/", "isRestrictedToPath": false },
   "limits": { "maxItems": 1 },
   "schedules": [],
-  "pinned": true,
+  "isPinned": true,
   "ai": "off"
 }
 ```
@@ -60,7 +60,7 @@ Existing page-based settings retain their effective post budget until explicitly
 An operator first provisions each source through `POST /api/post-sources`; its registry assigns the source name and
 publisher through the standard source update API. The console then manages that account's pipeline. The source-level
 grant lets authorized tenant managers save the matching publisher pipeline and run it with the configured
-Meta connection. The stored tenant field `PlatformCredentialsAllowed` is not currently enforced by the provider
+Meta connection. The stored tenant field `IsPlatformCredentialsAllowed` is not currently enforced by the provider
 runtime and does not restrict this grant. Follow-up: define and enforce a common provider-credential policy before
 using that field as a tenant access boundary.
 

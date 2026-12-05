@@ -19,7 +19,7 @@ export function scheduleOf(pipeline: PipelineModel | undefined, kind: typeof Wor
 /** Whether the section's capture schedule collects it: it has a pipeline, not paused, its capture on. */
 export function isCollected(row: SectionRow) {
   return (
-    !!row.pipeline && row.pipeline.state !== PostSourceState.Paused && !!scheduleOf(row.pipeline, 'capture')?.enabled
+    !!row.pipeline && row.pipeline.state !== PostSourceState.Paused && !!scheduleOf(row.pipeline, 'capture')?.isEnabled
   );
 }
 
@@ -28,7 +28,7 @@ export function isCollectedByStages(row: SectionRow) {
   return !!row.pipeline?.schedules.some(
     (schedule) =>
       (schedule.kind === WorkKind.PostPreviewCapture || schedule.kind === WorkKind.PostFollowUpCapture) &&
-      schedule.stage?.disabled !== true,
+      schedule.stage?.isDisabled !== true,
   );
 }
 

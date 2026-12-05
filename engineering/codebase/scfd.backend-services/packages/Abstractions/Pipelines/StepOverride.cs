@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 public sealed record StepOverride
 {
     /// <summary>Gets whether an optional step runs; the adapter's default when null.</summary>
-    public bool? Enabled { get; init; }
+    public bool? IsEnabled { get; init; }
 
     /// <summary>Gets the lane the step runs in.</summary>
     public string? Lane { get; init; }

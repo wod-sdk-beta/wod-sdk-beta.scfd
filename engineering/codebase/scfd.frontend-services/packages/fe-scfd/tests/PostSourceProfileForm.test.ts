@@ -62,13 +62,15 @@ const existing: PipelineModel = {
   scopeKey: 'saved-profile-key',
   name: 'Saved publisher',
   state: 'active',
-  pinned: true,
+  isPinned: true,
   ai: 'off',
-  scope: { url: 'https://www.instagram.com/example/', restrictToPath: false, parameters: {} },
+  scope: { url: 'https://www.instagram.com/example/', isRestrictedToPath: false, parameters: {} },
   limits: { maxPages: 4, pageSize: 25 },
   steps: {},
   createdAtUtc: '2026-11-17T00:00:00Z',
-  schedules: [{ id: 'schedule-1', kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', enabled: false }],
+  schedules: [
+    { id: 'schedule-1', kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false },
+  ],
 };
 
 function mountProfiles(
@@ -232,9 +234,9 @@ describe('stored source profiles', () => {
         body: {
           postSourceId: source.postSourceId,
           name: 'example',
-          scope: { url: existing.scope.url, restrictToPath: false, parameters: {} },
+          scope: { url: existing.scope.url, isRestrictedToPath: false, parameters: {} },
           limits: { pageSize: 25, maxPages: 4 },
-          pinned: true,
+          isPinned: true,
           ai: 'off',
           schedules: [],
         },
@@ -273,7 +275,7 @@ describe('stored source profiles', () => {
         body: {
           name: existing.name,
           scope: existing.scope,
-          schedules: [{ kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', enabled: false }],
+          schedules: [{ kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false }],
           limits: { pageSize: 10, maxPages: 2 },
         },
       },
@@ -427,7 +429,7 @@ describe('stored source profiles', () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]?.body).toMatchObject({
       postSourceId: source.postSourceId,
-      scope: { url: 'https://www.instagram.com/teplostore_2022/', restrictToPath: false, parameters: {} },
+      scope: { url: 'https://www.instagram.com/teplostore_2022/', isRestrictedToPath: false, parameters: {} },
       limits: { maxItems: 100 },
       schedules: [],
     });

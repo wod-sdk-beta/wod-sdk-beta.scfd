@@ -64,7 +64,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 isNewPost = !posts.ContainsKey(postId);
                 if (isNewPost)
                     posts[postId] = new PostModel { Id = postId, State = PostState.Live, Revision = 1,
-                        Base = envelope, FirstSeenAtUtc = now, LastChangedAtUtc = now };
+                        Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
                     Url = capture.Url, State = LinkState.Live, StateSince = now, Role = capture.Role, Envelope = envelope, Authority = source.Authority, Checkable = source.CheckPolicy != "none",
                     FirstSeen = now, FirstRun = runId };
@@ -158,7 +158,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         if (limit is < 1 or > 500) return Invalid<IReadOnlyList<PostModel>>("The limit must be between 1 and 500.");
 
         lock (Gate) return Result<IReadOnlyList<PostModel>>.Ok(Snapshot().Where(post => post.MergedInto is null)
-            .OrderByDescending(post => post.LastChangedAtUtc).ThenByDescending(post => post.Id).Take(limit).ToArray());
+            .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(limit).ToArray());
     }
 
     /// <inheritdoc />
@@ -177,7 +177,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             var ids = links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
             foreach (var id in ids) links[id].PostId = survivorId;
-            posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastChangedAtUtc = time.GetUtcNow() };
+            posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = time.GetUtcNow() };
             Record(loserId, loser.Base);
             Resolve(survivorId, true);
             var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, Undone = false };
@@ -286,7 +286,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         posts[postId] = posts[postId] with
         {
             Base = JsonSerializer.Deserialize<PostEnvelope>(JsonSerializer.Serialize(fields), TestWireJson.Options)!, FieldSources = provenance,
-            Revision = posts[postId].Revision + (bump ? 1 : 0), LastChangedAtUtc = time.GetUtcNow(),
+            Revision = posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = time.GetUtcNow(),
             State = checkable.Length == 0 || checkable.Any(row => row.State is LinkState.Live or LinkState.Relisted) ? PostState.Live
                 : checkable.Any(row => row.State == LinkState.Suspect) ? PostState.Suspect : PostState.Gone,
         };

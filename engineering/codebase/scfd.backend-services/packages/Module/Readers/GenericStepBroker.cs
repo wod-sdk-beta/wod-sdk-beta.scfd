@@ -194,7 +194,7 @@ public sealed class GenericStepBroker : IStepBroker
         return new()
         {
             Outcome = FetchOutcome.Ok, ResourceUsage = resourceUsage, Captures = read.Captures,
-            EnumerationComplete = StepKey == "enumerate" && read.Complete,
+            IsEnumerationComplete = StepKey == "enumerate" && read.Complete,
             Next = next,
             Links = read.Captures.Select(capture => new LinkObservation
             {

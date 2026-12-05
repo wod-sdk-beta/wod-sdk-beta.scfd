@@ -124,10 +124,10 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Route | Policy | Does |
 |---|---|---|
 | `GET api/post-sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
-| `PUT api/post-sources/catalog/{key}` `{ "turnedOn": true }` | `ManagePostSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
-| `PUT api/post-sources/catalog/{key}` `{ "turnedOn": false }` | `ManagePostSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
+| `PUT api/post-sources/catalog/{key}` `{ "isTurnedOn": true }` | `ManagePostSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
+| `PUT api/post-sources/catalog/{key}` `{ "isTurnedOn": false }` | `ManagePostSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
 | `GET api/post-sources/overview` | as before | leaves off sources out |
-| `GET api/post-sources`, `GET api/post-sources/{id}` | as before | carry `catalogKey` and `turnedOn`; an off source still answers, so its page opens from Available |
+| `GET api/post-sources`, `GET api/post-sources/{id}` | as before | carry `catalogKey` and `isTurnedOn`; an off source still answers, so its page opens from Available |
 
 - An unknown key answers 404. A set-up that fails answers 409 with its reason, and the record stays as it was.
 - The verb `sources catalog [--state new|on|off]`, `sources catalog on <key>` and `sources catalog off <key>` does the

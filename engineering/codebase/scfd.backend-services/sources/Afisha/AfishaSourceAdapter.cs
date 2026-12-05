@@ -34,7 +34,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
             {
                 Key = section.Key,
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
-                RestrictToPath = false,
+                IsRestrictedToPath = false,
             }];
 
     /// <inheritdoc />

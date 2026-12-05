@@ -19,7 +19,7 @@ public sealed class PostSourcePostQuerySelectionTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "example.uz",
         Posture = default, Permission = default,
-        AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
+        IsAiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
@@ -125,7 +125,7 @@ public sealed class PostSourcePostQuerySelectionTests
         PostId = Guid.NewGuid(), Title = title, Kind = kind, Language = language, Revision = 1, PostedAt = posted,
         State = goneAt is null ? PostState.Live : PostState.Gone, GoneAt = goneAt,
         FirstSeenAt = new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero).AddHours(hours * 24 * 3),
-        LastChangedAt = Now.AddDays(-1),
+        LastUpdatedAt = Now.AddDays(-1),
     };
 
     private static PostSourceProcessedPostModel Processed(PostSourcePostModel post, string type) => new()

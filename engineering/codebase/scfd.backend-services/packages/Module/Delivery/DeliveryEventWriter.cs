@@ -45,7 +45,7 @@ internal static class DeliveryEventWriter
         if (tenant is not null)
             foreach (var subscription in subscriptions)
             {
-                bool withinSection = !subscription.Scope.RestrictToPath
+                bool withinSection = !subscription.Scope.IsRestrictedToPath
                     || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.IncludesUrl(link.Url));
                 var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, tenant.Base) : false;
                 bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
@@ -98,7 +98,7 @@ internal static class DeliveryEventWriter
         if (tenant is not null)
             foreach (var holder in holders)
             {
-                bool withinSection = !holder.Scope.RestrictToPath
+                bool withinSection = !holder.Scope.IsRestrictedToPath
                     || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.IncludesUrl(link.Url));
                 if (withinSection && filters.Evaluate(holder.FilterKey, tenant.Base) == true)
                     await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,

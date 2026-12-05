@@ -266,7 +266,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                       name: 'Afisha · Ocharo',
                       state: 'active',
                       postSourceId: 'source-1',
-                      scope: { url: 'https://www.afisha.uz/ru/fashion', restrictToPath: true, parameters: {} },
+                      scope: { url: 'https://www.afisha.uz/ru/fashion', isRestrictedToPath: true, parameters: {} },
                       limits: { maxPages: 5 },
                       steps: {},
                       schedules: [
@@ -275,7 +275,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           kind: 'capture',
                           mode: 'interval',
                           every: 'PT6H',
-                          enabled: true,
+                          isEnabled: true,
                           timeZone: 'Asia/Tashkent',
                         },
                       ],
@@ -306,7 +306,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           state: 'live',
                           revision: 2,
                           firstSeenAt: '2026-11-10T08:11:00Z',
-                          lastChangedAt: '2026-11-10T08:11:00Z',
+                          lastUpdatedAt: '2026-11-10T08:11:00Z',
                           pipelineId: 'pipeline-1',
                           startsAt: '2099-11-21T12:00:00Z',
                           eventTiming: 'upcoming',
@@ -326,7 +326,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           state: 'live',
                           revision: 1,
                           firstSeenAt: '2026-11-10T08:12:00Z',
-                          lastChangedAt: '2026-11-10T08:12:00Z',
+                          lastUpdatedAt: '2026-11-10T08:12:00Z',
                           pipelineId: 'pipeline-1',
                         },
                       ]
@@ -359,7 +359,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           ],
                           fieldSources: {},
                           firstSeenAtUtc: '2026-11-10T08:11:00Z',
-                          lastChangedAtUtc: '2026-11-10T08:11:00Z',
+                          lastUpdatedAtUtc: '2026-11-10T08:11:00Z',
                         }
                       : path === '/api/posts/post-2'
                         ? {
@@ -375,7 +375,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                             links: [],
                             fieldSources: {},
                             firstSeenAtUtc: '2026-11-10T08:12:00Z',
-                            lastChangedAtUtc: '2026-11-10T08:12:00Z',
+                            lastUpdatedAtUtc: '2026-11-10T08:12:00Z',
                           }
                         : path === '/api/posts/post-1/revisions'
                           ? [
@@ -1227,8 +1227,8 @@ describe('a source', () => {
     expect(JSON.parse(String(call![1]?.body))).toMatchObject({
       postSourceId: 'source-1',
       name: 'Afisha.uz · Theatre',
-      scope: { url: 'https://www.afisha.uz/ru/theatre', restrictToPath: true },
-      schedules: [{ kind: 'capture', mode: 'interval', every: 'PT360M', enabled: true }],
+      scope: { url: 'https://www.afisha.uz/ru/theatre', isRestrictedToPath: true },
+      schedules: [{ kind: 'capture', mode: 'interval', every: 'PT360M', isEnabled: true }],
     });
   });
 
@@ -1364,7 +1364,7 @@ describe('a source', () => {
 
   it('says a section is collected by stages, and links it to its pipelines, when Post Preview Capture or Post FollowUp Capture is on', async () => {
     const wrapper = await mountSettings((capture) => [
-      { ...capture, enabled: false },
+      { ...capture, isEnabled: false },
       { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5 } },
     ]);
     const staged = wrapper.get('a[href="/sources/source-1/pipelines"]');
@@ -1378,8 +1378,8 @@ describe('a source', () => {
   it('keeps the capture controls on a section whose Post Preview Capture and Post FollowUp Capture stages are off', async () => {
     const wrapper = await mountSettings((capture) => [
       capture,
-      { ...capture, id: 'postPreviewCapture', kind: 'postPreviewCapture', stage: { batchSize: 5, disabled: true } },
-      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5, disabled: true } },
+      { ...capture, id: 'postPreviewCapture', kind: 'postPreviewCapture', stage: { batchSize: 5, isDisabled: true } },
+      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5, isDisabled: true } },
       { ...capture, id: 'postContentProcessing', kind: 'postContentProcessing', stage: { batchSize: 5 } },
     ]);
     expect(wrapper.text()).not.toContain('Collected by stages');
@@ -1438,7 +1438,7 @@ describe('a source', () => {
         id: 'off',
         kind: 'postPreviewCapture',
         mode: 'interval',
-        enabled: false,
+        isEnabled: false,
         timeZone: 'UTC',
         nextDueAtUtc: '2026-11-10T12:05:00Z',
       },
@@ -1446,7 +1446,7 @@ describe('a source', () => {
         id: 'on',
         kind: 'postFollowUpCapture',
         mode: 'interval',
-        enabled: true,
+        isEnabled: true,
         timeZone: 'UTC',
         nextDueAtUtc: '2026-11-10T12:20:00Z',
       },

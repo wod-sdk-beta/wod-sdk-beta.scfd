@@ -188,7 +188,7 @@ export function usePostSourcePostPages(
     // Rotating media URLs are ignored: only a new revision or a state change replaces a post on screen.
     isSameItem: (current, next) =>
       current.revision === next.revision &&
-      current.lastChangedAt === next.lastChangedAt &&
+      current.lastUpdatedAt === next.lastUpdatedAt &&
       current.state === next.state &&
       current.eventTiming === next.eventTiming,
     focusTarget: (element) => element.querySelector<HTMLElement>('[data-post-link]'),

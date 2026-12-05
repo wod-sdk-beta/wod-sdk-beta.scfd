@@ -8,7 +8,7 @@ internal static class ScheduleCalculator
 {
     internal static DateTimeOffset? Next(ScheduleModel schedule, DateTimeOffset after, bool first = false)
     {
-        if (!schedule.Enabled || schedule.Mode == ScheduleMode.Manual)
+        if (!schedule.IsEnabled || schedule.Mode == ScheduleMode.Manual)
             return null;
 
         TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZone);
