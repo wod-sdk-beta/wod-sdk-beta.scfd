@@ -126,7 +126,7 @@ public sealed class OlxSourceCollectionBrokerTests
     [Theory]
     [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", false, true, "images")]
     [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/", true, false, "price")]
-    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/toshkent-oblast/", false, false, "images and price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/toshkent-oblast/", false, false, "images and price")]
     public async Task GetById_ShouldFailTheParse_WhenTheAdMissesAFieldItsCategoryAlwaysCarries(
         string published, bool photo, bool price, string missing)
     {
@@ -140,6 +140,7 @@ public sealed class OlxSourceCollectionBrokerTests
     }
 
     [Theory]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/toshkent-oblast/")]
     [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/tashkent/")]
     [InlineData("/nedvizhimost/kvartiry/prodazha/")]
     public async Task GetById_ShouldReadAnAdWithNoPhotoOrPrice_WhenItsCategoryIsNotListed(string published)

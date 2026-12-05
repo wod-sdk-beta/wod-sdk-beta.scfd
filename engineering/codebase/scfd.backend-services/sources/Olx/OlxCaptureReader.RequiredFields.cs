@@ -5,14 +5,13 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
 public sealed partial class OlxCaptureReader
 {
     /// <summary>Holds the keys of the categories whose ads always carry photos and a price: long-term apartment rental
-    /// (<c>/nedvizhimost/kvartiry/arenda-dolgosrochnaya</c> and its <c>/kvartiry_arenda</c> child).</summary>
+    /// (<c>/nedvizhimost/kvartiry/arenda-dolgosrochnaya</c>).</summary>
     /// <remarks>Measured 2026-12-05: 10 of 10 captured rentals had both, and 931 of 931 archived housing rows had a price.
-    /// The child category is inferred from the same rentals, not measured separately. Every other category stays out until
-    /// there is evidence: a job or giveaway ad may publish neither.</remarks>
+    /// A category is listed only where a captured ad proves the fields, so the child categories stay out, as does every
+    /// other category: a job or giveaway ad may publish neither.</remarks>
     private static readonly HashSet<string> PhotosAndPriceCategories = new(StringComparer.Ordinal)
     {
         OlxExternalCategories.RealEstate.Apartments.LongTermRent.Key,
-        OlxExternalCategories.RealEstate.Apartments.LongTermRent.Apartments.Key,
     };
 
     /// <inheritdoc />
