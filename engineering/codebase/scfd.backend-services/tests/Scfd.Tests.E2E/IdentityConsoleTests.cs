@@ -138,7 +138,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PostAsync(client, "/api/sources", Source("\"capabilityPolicy\":{\"monthUsd\":5}")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\",\"poolShareable\":false")))
+        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\"")))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         using var operatorClient = await SessionAsync(Guid.NewGuid(), [], _operator);

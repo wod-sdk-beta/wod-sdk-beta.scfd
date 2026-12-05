@@ -453,8 +453,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var services = scope.ServiceProvider;
         var first = await RegisterAsync(services, embeddings: false);
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var second = await RegisterSourceAsync(registry, first.TenantId, poolShareable: true, authority: 50);
-        var third = await RegisterSourceAsync(registry, first.TenantId, poolShareable: true, authority: 50);
+        var second = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
+        var third = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
         var group = (await registry.DeclareSourceGroupAsync(new SourceGroupDeclaration
             { Name = "Arts publisher" })).ValueOrThrow();
         (await registry.UpdateSourceAsync(first.SourceId, new SourceUpdate { GroupId = group.Id })).ValueOrThrow();
@@ -974,15 +974,15 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = $"search-{Guid.NewGuid():N}";
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Search fixture" })).ValueOrThrow();
-        return await RegisterSourceAsync(registry, tenant.Id, poolShareable: true, authority: 50);
+        return await RegisterSourceAsync(registry, tenant.Id, authority: 50);
     }
 
-    private static async Task<SearchSource> RegisterSourceAsync(IRegistrationBroker registry, Guid tenantId, bool poolShareable, short authority)
+    private static async Task<SearchSource> RegisterSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
     {
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = host, PoolShareable = poolShareable, Authority = authority,
+            Family = SourceFamily.Site, Handle = host, Authority = authority,
             Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
 

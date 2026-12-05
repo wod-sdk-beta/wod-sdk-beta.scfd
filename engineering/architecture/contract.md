@@ -30,7 +30,7 @@
 
 - Normalization: web handles reduce to their IDNA host; Telegram handles become `tg:{username}`; the scope key is `*`
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
-- Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `poolShareable`, `robotsPolicy` obey); a
+- Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update. `posture` is required and gates nothing.
 - A source's `groupId` is optional here, but the registries always declare a group per source, a lone one included
   (`../development/source-catalog.md` § Every source has a group).
@@ -669,8 +669,8 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   and pipelines. Teplo Fest and Teplo Store belong to the Teplo Store group; their event-family metadata remains distinct.
 - Setup creates missing identities and keeps existing rows, cadences and keys. New Ocharo website captures run on their profile's cron cadence (default 01:00, 07:00, 13:00 and 19:00
   Asia/Tashkent) when enabled; existing pipelines keep their rows, plus a daily link check for individual-link sources; Instagram schedules start disabled. Sources stay
-  private to the tenant, non-pool-shareable, AI-disabled and robots-obeying; differing existing
-  AI/sharing/robots settings need operator review. The host verb `ocharo setup|status`:
+  AI-disabled and robots-obeying; differing existing
+  AI/robots settings need operator review. The host verb `ocharo setup|status`:
   `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
 - Subscriptions request `wow2.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
   `sourceGroup`, `sourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the

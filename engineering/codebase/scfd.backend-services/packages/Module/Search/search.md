@@ -49,8 +49,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - `containerId` is the UUID of the visible SCFD collection, either the shared pool or a tenant's private collection.
   It scopes all three reads and travels in the query string.
 - Source discovery includes eligible registered sources with no posts and only groups represented by those
-  sources. Catalog-off, retired and denied sources are omitted. A tenant reading the pool sees shareable
-  sources. Each source also reports its availability and model processing setting.
+  sources. Catalog-off, retired and denied sources are omitted. Each source also reports its availability and model processing setting.
 - `includeSourceIds` and `includeSourceGroupIds` intersect when both are supplied. For example,
   include the Afisha group and the Afisha Instagram source to search that channel alone.
   Repeat the query parameter to send more than one ID. `excludeSourceIds` and `excludeSourceGroupIds` remove matching sources.
@@ -124,5 +123,4 @@ grows with the eligible corpus. Measure it on the intended collection before int
 An embeddings batch is a separate provider request from the chat inference budget.
 
 Model calls honor the sources' processing modes. An operator can index a container by hand and include
-a manual source in a model search by naming it in `includeSourceIds`. Shared pool results for tenants require
-shareable citations and provenance.
+a manual source in a model search by naming it in `includeSourceIds`.

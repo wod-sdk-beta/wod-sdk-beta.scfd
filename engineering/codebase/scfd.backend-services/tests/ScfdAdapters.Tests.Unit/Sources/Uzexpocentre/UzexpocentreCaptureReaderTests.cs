@@ -219,7 +219,7 @@ public sealed class UzexpocentreCaptureReaderTests
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
             Posture = SourcePosture.OwnFetch,
-            Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });

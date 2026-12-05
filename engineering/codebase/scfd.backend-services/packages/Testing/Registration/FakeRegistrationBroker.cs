@@ -183,7 +183,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Posture = registration.Posture,
                 Permission = registration.Permission,
                 ModelProcessing = registration.ModelProcessing,
-                PoolShareable = registration.PoolShareable,
                 RobotsPolicy = registration.RobotsPolicy,
                 Authority = registration.Authority,
                 RetentionClass = registration.RetentionClass,

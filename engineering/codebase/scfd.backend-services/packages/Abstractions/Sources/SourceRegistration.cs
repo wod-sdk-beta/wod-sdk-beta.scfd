@@ -34,9 +34,6 @@ public sealed record SourceRegistration
     /// <summary>Gets how a model may process the source's posts; automatic by default.</summary>
     public ModelProcessingMode ModelProcessing { get; init; } = ModelProcessingMode.Auto;
 
-    /// <summary>Gets whether posts read from the source may serve every tenant from the pool.</summary>
-    public bool PoolShareable { get; init; } = true;
-
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
 

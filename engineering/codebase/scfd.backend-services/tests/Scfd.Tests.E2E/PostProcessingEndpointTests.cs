@@ -57,7 +57,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var first = await LaneAsync(scope.ServiceProvider);
-        var second = await SourceLaneAsync(registry, first.TenantId, poolShareable: true);
+        var second = await SourceLaneAsync(registry, first.TenantId);
         var origin = $"urn:listing:{Guid.NewGuid():N}";
         var at = DateTimeOffset.UtcNow;
         var firstCapture = await CaptureAsync(scope.ServiceProvider, first, at, "First source", origin);
@@ -137,16 +137,16 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = "processing-" + Guid.NewGuid().ToString("N")[..12];
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Processing fixture" })).ValueOrThrow();
-        return await SourceLaneAsync(registry, tenant.Id, poolShareable: true);
+        return await SourceLaneAsync(registry, tenant.Id);
     }
 
-    private static async Task<Lane> SourceLaneAsync(IRegistrationBroker registry, Guid tenantId, bool poolShareable)
+    private static async Task<Lane> SourceLaneAsync(IRegistrationBroker registry, Guid tenantId)
     {
         var host = $"processing-{Guid.NewGuid():N}.example";
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = host,
-            Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
+            Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
 

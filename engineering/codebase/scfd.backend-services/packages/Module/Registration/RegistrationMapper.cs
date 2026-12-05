@@ -48,7 +48,6 @@ internal static class RegistrationMapper
         Posture = row.Posture,
         Permission = row.Permission,
         ModelProcessing = row.ModelProcessing,
-        PoolShareable = row.PoolShareable,
         RobotsPolicy = row.RobotsPolicy,
         Authority = row.Authority,
         RetentionClass = row.RetentionClass,

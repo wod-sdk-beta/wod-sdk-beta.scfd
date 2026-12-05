@@ -35,7 +35,7 @@ public sealed class InstagramRegistrationTests
         {
             Family = SourceFamily.Instagram, Handle = host,
             Posture = SourcePosture.Official,
-            AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
+            AiAllowed = false, CheckPolicy = "none",
         }));
 
         Value(await registry.ListPipelinesAsync()).Should().BeEmpty();

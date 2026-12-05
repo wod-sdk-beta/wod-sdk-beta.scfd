@@ -68,7 +68,7 @@ public sealed class OcharoSourcesTests
 
         var sources = Value(await registry.ListSourcesAsync());
 
-        sources.Should().OnlyContain(source => !source.AiAllowed && !source.PoolShareable
+        sources.Should().OnlyContain(source => !source.AiAllowed
             && source.RobotsPolicy == RobotsPolicy.Obey);
         var uzexpocentre = first.Sources.Where(route => route.SourceKey == "uzexpocentre-uz").Select(route => route.SourceId).Distinct().Single();
         sources.Single(source => source.Id == uzexpocentre).CheckPolicy.Should().Be("none");

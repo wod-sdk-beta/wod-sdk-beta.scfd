@@ -25,7 +25,7 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
-        var first = await SourceAsync(registry, poolShareable: false);
+        var first = await SourceAsync(registry);
         var second = await SourceAsync(registry);
         var firstPipeline = await PipelineAsync(registry, first);
         var secondPipeline = await PipelineAsync(registry, second);
@@ -93,12 +93,11 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
             Slug = "tenant-access-" + Guid.NewGuid().ToString("N")[..12], Name = "Tenant access fixture",
         })).ValueOrThrow();
 
-    private static async Task<SourceModel> SourceAsync(IRegistrationBroker registry, bool poolShareable = true) =>
+    private static async Task<SourceModel> SourceAsync(IRegistrationBroker registry) =>
         (await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = $"tenant-access-{Guid.NewGuid():N}.example",
             Posture = SourcePosture.OwnFetch,
-            PoolShareable = poolShareable,
         })).ValueOrThrow();
 
     private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, SourceModel source) =>

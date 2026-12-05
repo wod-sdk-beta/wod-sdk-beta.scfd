@@ -27,8 +27,6 @@ internal sealed class SourceRow
     /// <summary>Gets or sets how a model may process the source's posts (016).</summary>
     public required ModelProcessingMode ModelProcessing { get; set; }
 
-    public required bool PoolShareable { get; set; }
-
     public required RobotsPolicy RobotsPolicy { get; set; }
 
     public required short Authority { get; set; }

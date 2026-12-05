@@ -443,7 +443,7 @@ public sealed class RentalTermsV2Tests
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
             Posture = SourcePosture.OwnFetch,
-            Permission = SourcePermission.Open, AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = SourcePermission.Open, AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

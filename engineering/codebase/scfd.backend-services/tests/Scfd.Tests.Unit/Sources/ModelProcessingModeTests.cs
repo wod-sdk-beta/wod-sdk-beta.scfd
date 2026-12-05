@@ -45,7 +45,7 @@ public sealed class ModelProcessingModeTests
     {
         Id = Guid.Empty, Family = SourceFamily.Site, Handle = "a.example",
         Posture = SourcePosture.OwnFetch, Permission = SourcePermission.Open,
-        ModelProcessing = ModelProcessingMode.Manual, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        ModelProcessing = ModelProcessingMode.Manual, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), State = SourceState.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -73,9 +73,9 @@ def main():
         source = request("/api/sources", {
             "family": "site", "handle": source_url.hostname,
             "posture": "ownFetch", "permission": "open",
-            "aiAllowed": False, "poolShareable": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
+            "aiAllowed": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
         })
-    if source["aiAllowed"] or source["poolShareable"] or source["robotsPolicy"] != "obey":
+    if source["aiAllowed"] or source["robotsPolicy"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
                      if row["sourceId"] == source["id"] and row["scope"].get("url") == target), None)

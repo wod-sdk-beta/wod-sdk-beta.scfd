@@ -165,7 +165,7 @@ public sealed class TelegramPipelineTests
             {
                 Family = SourceFamily.Telegram, Handle = "demo_channel",
                 Posture = SourcePosture.OwnFetch,
-                ModelProcessing = ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
+                ModelProcessing = ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",
             }));
 

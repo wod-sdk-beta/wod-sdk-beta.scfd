@@ -480,7 +480,7 @@ public sealed class InstagramPipelineTests
             {
                 Family = SourceFamily.Instagram, Handle = "www.instagram.com",
                 Posture = SourcePosture.Official,
-                AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
+                AiAllowed = false, CheckPolicy = "none",
             }));
 
             Value(await registry.ListPipelinesAsync()).Should().BeEmpty();

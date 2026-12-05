@@ -146,7 +146,7 @@ public sealed class ScfdWebBrokerFallbackTests
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "named.example",
             Posture = default, Permission = default,
-            AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+            AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

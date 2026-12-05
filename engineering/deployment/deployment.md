@@ -167,7 +167,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - `--model-processing off|manual|auto` sets that model-processing mode (`engineering/development/ai-operations.md`) on
   every selected source: a new source registers with it, an existing one is updated. Without the option a new source
   registers `off` and an existing one keeps whatever mode it has, so setup never refuses a source an operator opened
-  (a different sharing or robots posture still refuses). harvest-dev switches Afisha with
+  (a different robots posture still refuses). harvest-dev switches Afisha with
   `ocharo setup --group afisha --model-processing auto`; `sources processing --list` reads the result
   (`ai-operations.md` § Setting the mode from the host).
 - `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wow2.event.v1`, context

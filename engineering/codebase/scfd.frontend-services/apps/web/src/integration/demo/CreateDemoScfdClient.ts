@@ -313,7 +313,6 @@ export function createDemoScfdClient(): ScfdClient {
     robotsPolicy: 'obey',
     aiAllowed: false,
     modelProcessing: 'off',
-    poolShareable: true,
     authority: 50,
     retentionClass: 'standard',
     capabilityPolicy: {},

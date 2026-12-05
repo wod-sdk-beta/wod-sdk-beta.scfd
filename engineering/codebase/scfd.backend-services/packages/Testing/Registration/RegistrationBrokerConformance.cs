@@ -188,7 +188,7 @@ public abstract class RegistrationBrokerConformance
         }));
 
         source.Should().Match<SourceModel>(model => model.Handle == "www.mstar.uz"
-            && model.Permission == SourcePermission.Open && model.AiAllowed && model.PoolShareable
+            && model.Permission == SourcePermission.Open && model.AiAllowed
             && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == SourceConstants.DefaultAuthority
             && model.RetentionClass == SourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.State == SourceState.Active);
         Value(await Broker.GetSourceAsync(source.Id)).Should().BeEquivalentTo(source);
@@ -252,7 +252,6 @@ public abstract class RegistrationBrokerConformance
         {
             Permission = SourcePermission.Restricted,
             AiAllowed = false,
-            PoolShareable = false,
             RobotsPolicy = RobotsPolicy.Ignore,
             Authority = 80,
             RetentionClass = "telegram",
@@ -260,7 +259,7 @@ public abstract class RegistrationBrokerConformance
             CapabilityPolicy = policy,
         }));
 
-        source.Should().Match<SourceModel>(model => model.Permission == SourcePermission.Restricted && !model.AiAllowed && !model.PoolShareable
+        source.Should().Match<SourceModel>(model => model.Permission == SourcePermission.Restricted && !model.AiAllowed
             && model.RobotsPolicy == RobotsPolicy.Ignore && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         Value(await Broker.GetSourceAsync(source.Id)).CapabilityPolicy.Should().BeEquivalentTo(policy);

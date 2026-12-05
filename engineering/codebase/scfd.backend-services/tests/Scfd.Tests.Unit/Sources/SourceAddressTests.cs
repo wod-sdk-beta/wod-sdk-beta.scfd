@@ -13,7 +13,7 @@ public sealed class SourceAddressTests
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = "teplofest",
         Posture = default, Permission = default,
-        AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

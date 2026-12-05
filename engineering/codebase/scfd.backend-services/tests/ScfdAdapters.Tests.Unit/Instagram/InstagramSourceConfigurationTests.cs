@@ -144,7 +144,7 @@ public sealed class InstagramSourceConfigurationTests
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = handle,
         Posture = SourcePosture.Official,
-        Permission = SourcePermission.Open, AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = SourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

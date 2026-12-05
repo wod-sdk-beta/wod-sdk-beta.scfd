@@ -15,7 +15,7 @@ public sealed class PostSectionsTests
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "olx.uz",
         Posture = default, Permission = default,
-        AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -458,7 +458,7 @@ public sealed class GenericStepBrokerTests
         {
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Posture = default, Permission = default,
-            AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+            AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

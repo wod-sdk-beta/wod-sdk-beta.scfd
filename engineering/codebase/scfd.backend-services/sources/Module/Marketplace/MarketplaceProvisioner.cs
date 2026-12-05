@@ -202,13 +202,13 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 Family = family, Handle = site.Handle,
                 Posture = site.ImportOnly ? SourcePosture.ConsentedIntake : SourcePosture.OwnFetch,
                 Permission = site.ImportOnly ? SourcePermission.Restricted : SourcePermission.Open,
-                ModelProcessing = requested ?? ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+                ModelProcessing = requested ?? ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
 
-        if (source.PoolShareable || source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
+        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
-                $"The existing {site.Name} source has a different AI, sharing or robots posture. Review it before applying this profile."));
+                $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
         if (site.ImportOnly && (source.Posture != SourcePosture.ConsentedIntake || source.Permission != SourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
 

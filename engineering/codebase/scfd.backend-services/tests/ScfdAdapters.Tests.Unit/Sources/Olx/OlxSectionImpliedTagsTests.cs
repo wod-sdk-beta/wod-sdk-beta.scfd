@@ -53,7 +53,7 @@ public sealed class OlxSectionImpliedTagsTests
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = handle,
         Posture = SourcePosture.OwnFetch,
-        Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -498,7 +498,7 @@ public sealed class OcharoRegistryTests
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(Wave2.Select(row => "tg:" + row.Username));
         sources.Should().OnlyContain(source => source.Posture == SourcePosture.OwnFetch
-            && source.RobotsPolicy == RobotsPolicy.Obey && !source.PoolShareable && source.Authority == 80 && source.CheckPolicy == "none");
+            && source.RobotsPolicy == RobotsPolicy.Obey && source.Authority == 80 && source.CheckPolicy == "none");
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
         sources.Should().OnlyContain(source => adapter.Serves(source));
@@ -660,7 +660,7 @@ public sealed class OcharoRegistryTests
     {
         Id = Guid.NewGuid(), Family = family, Handle = handle,
         Posture = SourcePosture.OwnFetch,
-        Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 60, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

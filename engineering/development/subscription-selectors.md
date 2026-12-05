@@ -68,9 +68,7 @@ read the stored selector with `selector`, edit it and send it back.
   plus live posts changed since `--since` (default 30 days back, at most 365, at most 10,000 posts). Held posts that no
   longer match arrive as `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed`
   (`resync`), new matches as `post.new` (`backfill`).
-- The window judges the tenant's copy of each post, as § Preview does. A post withheld from the tenant (a pool post
-  whose every link is of a source that is not pool-shareable) is skipped: not re-judged, not in `considered`, and no
-  `post.unmatched`, even when the subscription holds it.
+- The window judges the tenant's copy of each post, as § Preview does.
 - stdout: `{ subscriptionId, name, selectorVersion, changed, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.changed_by`.
 - An archived subscription keeps its selector: the change is refused.
@@ -118,9 +116,7 @@ consumer that switches to the selector keeps what it holds and drops what the se
 selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
 adopter.
 
-- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`, except a
-  post withheld from the tenant (a pool post whose every link is of a source that is not pool-shareable): it counts in
-  neither `considered` nor `alreadyHeld` and gets nothing.
+- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
   judges the tenant's copy of the current revision (§ Preview): refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
   learned from the selector; passes → `post.new` (`backfill`); pending → counted and given nothing until its tags arrive.

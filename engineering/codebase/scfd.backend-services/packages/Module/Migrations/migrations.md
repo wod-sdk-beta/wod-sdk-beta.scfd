@@ -69,6 +69,8 @@ pair; a change takes the next free number. Source readers add no schema.
 - A source states no coverage, completeness or consent: `047-drop-source-coverage-completeness-consent` drops
   `scfd.sources.coverage`, `completeness` and `consent_basis`, so a filtered source's pipeline needs no scope. Its
   Rollback adds them back as `whole`, `none` and `none`; what they held is gone.
+- A source has no pool sharing flag: `048-drop-source-pool-shareable` drops `scfd.sources.pool_shareable`, unread since
+  `042` left one pool every tenant reads. Its Rollback adds it back, false for the rows that stand and true by default.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

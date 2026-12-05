@@ -207,7 +207,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Posture = registration.Posture,
             Permission = registration.Permission,
             ModelProcessing = registration.ModelProcessing,
-            PoolShareable = registration.PoolShareable,
             RobotsPolicy = registration.RobotsPolicy,
             Authority = (short)registration.Authority,
             RetentionClass = registration.RetentionClass,

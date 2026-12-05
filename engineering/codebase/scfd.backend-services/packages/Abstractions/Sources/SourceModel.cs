@@ -42,9 +42,6 @@ public sealed record SourceModel
     /// <summary>Gets how a model may process the source's posts: never, on operator runs only, or automatically.</summary>
     public ModelProcessingMode ModelProcessing { get; init; }
 
-    /// <summary>Gets whether posts read from the source may serve every tenant from the pool.</summary>
-    public required bool PoolShareable { get; init; }
-
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public required RobotsPolicy RobotsPolicy { get; init; }
 

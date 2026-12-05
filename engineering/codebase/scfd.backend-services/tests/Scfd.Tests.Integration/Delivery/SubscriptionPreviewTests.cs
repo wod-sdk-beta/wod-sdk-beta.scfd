@@ -312,11 +312,11 @@ public sealed class SubscriptionPreviewTests
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
             new() { TenantId = TenantId, Selector = selector };
 
-        internal async Task<Guid> SourceAsync(string handle, bool poolShareable = true) =>
+        internal async Task<Guid> SourceAsync(string handle) =>
             PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
             {
                 Family = SourceFamily.Site, Handle = handle,
-                Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
+                Posture = SourcePosture.OwnFetch,
             })).Id;
 
         /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name

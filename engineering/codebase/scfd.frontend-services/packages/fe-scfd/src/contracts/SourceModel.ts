@@ -26,7 +26,6 @@ export interface SourceModel {
   readonly aiAllowed: boolean;
   /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */
   readonly modelProcessing: ModelProcessingMode;
-  readonly poolShareable: boolean;
   readonly robotsPolicy: RobotsPolicy;
   readonly authority: number;
   readonly retentionClass: string;

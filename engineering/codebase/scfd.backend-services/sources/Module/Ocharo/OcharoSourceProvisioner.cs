@@ -114,7 +114,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     {
                         Family = profile.Family, Handle = handle,
                         Posture = instagram ? SourcePosture.Official : SourcePosture.OwnFetch,
-                        ModelProcessing = modelProcessing ?? ModelProcessingMode.Off, PoolShareable = false,
+                        ModelProcessing = modelProcessing ?? ModelProcessingMode.Off,
                         RobotsPolicy = RobotsPolicy.Obey, Authority = profile.Authority,
                         CheckPolicy = profile.CheckPolicy,
                     }, cancellationToken));
@@ -123,8 +123,8 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                     pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
                 }
 
-                if (source.PoolShareable || source.RobotsPolicy != RobotsPolicy.Obey)
-                    return Conflict("An existing source has a different sharing or robots posture. Review it before applying this registry.");
+                if (source.RobotsPolicy != RobotsPolicy.Obey)
+                    return Conflict("An existing source has a different robots posture. Review it before applying this registry.");
 
                 if (modelProcessing is { } mode && source.ModelProcessing != mode)
                 {
