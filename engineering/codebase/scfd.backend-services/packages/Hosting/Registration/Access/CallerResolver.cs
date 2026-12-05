@@ -3,6 +3,7 @@ using System.Security.Claims;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
@@ -44,7 +45,7 @@ public sealed class CallerResolver(
                 return null;
 
             return await broker.GetApiKeyAsync(id, cancellationToken) is Result<ApiKeyModel>.Success { Value: var key }
-                ? new Caller(IsOperator: false, TenantId: key.TenantId) { Scopes = key.Scopes }
+                ? new Caller(IsOperator: false, TenantId: key.TenantId) { Scopes = [.. key.Scopes.Select(scope => scope.ToText())] }
                 : null;
         }
 

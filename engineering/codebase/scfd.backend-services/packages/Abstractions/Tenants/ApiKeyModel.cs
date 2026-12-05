@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents an issued API key as the store keeps it: the prefix and metadata, never the secret.</summary>
@@ -16,7 +18,7 @@ public sealed record ApiKeyModel
     public required string Prefix { get; init; }
 
     /// <summary>Gets the scopes the key grants.</summary>
-    public required IReadOnlyList<string> Scopes { get; init; }
+    public required IReadOnlyList<ApiKeyScope> Scopes { get; init; }
 
     /// <summary>Gets whether the key still authenticates.</summary>
     public required ApiKeyState State { get; init; }

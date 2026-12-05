@@ -10,6 +10,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace Scfd.Tests.Unit.Client;
@@ -27,6 +29,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(PostSubjectType), "unsure")]
     [InlineData(typeof(PostTimeframe), "evergreen")]
     [InlineData(typeof(SubjectRole), "announcement")]
+    [InlineData(typeof(ApiKeyScope), "events:read")]
     public void Read_ShouldRoundTripTheWireValue(Type type, string wire)
     {
         var value = JsonSerializer.Deserialize($"\"{wire}\"", type, JsonOptionsConstants.Default);
@@ -44,6 +47,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(PostSubjectType))]
     [InlineData(typeof(PostTimeframe))]
     [InlineData(typeof(SubjectRole))]
+    [InlineData(typeof(ApiKeyScope))]
     public void Read_ShouldRejectAnUnknownValue(Type type)
     {
         var read = () => JsonSerializer.Deserialize("\"nope\"", type, JsonOptionsConstants.Default);
@@ -104,6 +108,13 @@ public sealed class WireEnumTests
         var read = () => JsonSerializer.Deserialize<RunAttemptModel>(json, JsonOptionsConstants.Default);
 
         read.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ApiKeyScope_ShouldNameExactlyTheTenantScopes()
+    {
+        Enum.GetValues<ApiKeyScope>().Select(scope => JsonSerializer.SerializeToElement(scope).GetString())
+            .Should().Equal(ScfdScopeConstants.TenantScopes);
     }
 
     private static string Link(string field) =>

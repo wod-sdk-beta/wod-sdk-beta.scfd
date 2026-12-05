@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -10,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Sources.Common;
 
@@ -110,7 +112,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 TenantId = tenantId,
                 Name = name,
                 Prefix = secret[..(ApiKeyConstants.Marker.Length + 8)],
-                Scopes = [.. issue.Scopes.Distinct(StringComparer.Ordinal)],
+                Scopes = [.. issue.Scopes.Distinct(StringComparer.Ordinal)
+                    .Select(scope => JsonSerializer.SerializeToElement(scope).Deserialize<ApiKeyScope>())],
                 State = ApiKeyState.Active,
                 CreatedAtUtc = now,
                 ExpiresAtUtc = issue.ExpiresAtUtc?.ToUniversalTime(),

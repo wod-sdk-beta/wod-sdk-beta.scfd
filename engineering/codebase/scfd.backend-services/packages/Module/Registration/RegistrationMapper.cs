@@ -29,7 +29,7 @@ internal static class RegistrationMapper
         TenantId = row.TenantId,
         Name = row.Name,
         Prefix = row.Prefix,
-        Scopes = row.Scopes,
+        Scopes = [.. row.Scopes.Select(ApiKeyScopeExtensions.Parse)],
         State = row.RevokedAt is null ? ApiKeyState.Active : ApiKeyState.Revoked,
         CreatedAtUtc = row.CreatedAt,
         ExpiresAtUtc = row.ExpiresAt,

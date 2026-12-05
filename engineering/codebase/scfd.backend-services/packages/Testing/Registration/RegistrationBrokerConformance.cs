@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -94,7 +95,7 @@ public abstract class RegistrationBrokerConformance
         issued.Secret.Should().StartWith(issued.Key.Prefix);
         issued.Key.Should().Match<ApiKeyModel>(key => key.TenantId == tenant.Id && key.Name == "events-service"
             && key.State == ApiKeyState.Active && key.RevokedAtUtc == null);
-        issued.Key.Scopes.Should().BeEquivalentTo([ScfdScopeConstants.PipelinesManage, ScfdScopeConstants.EventsRead]);
+        issued.Key.Scopes.Should().BeEquivalentTo([ApiKeyScope.PipelinesManage, ApiKeyScope.EventsRead]);
         issued.Key.ExpiresAtUtc.Should().BeCloseTo(expires, TimeSpan.FromMilliseconds(1));
         Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Should().BeEquivalentTo(issued.Key);
         Value(await Broker.ListApiKeysAsync(tenant.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);

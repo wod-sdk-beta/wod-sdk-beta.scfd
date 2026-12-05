@@ -1,4 +1,5 @@
 import type { ApiKeyState, TenantState } from './RegistrationEnums';
+import type { ApiKeyScope } from './WireVocabularies';
 
 /** Mirrors `TenantModel`: a consuming service that holds keys and subscriptions. */
 export interface TenantModel {
@@ -17,7 +18,7 @@ export interface ApiKeyModel {
   readonly tenantId: string;
   readonly name: string;
   readonly prefix: string;
-  readonly scopes: readonly string[];
+  readonly scopes: readonly ApiKeyScope[];
   readonly state: ApiKeyState;
   readonly createdAtUtc: string;
   readonly expiresAtUtc?: string;
