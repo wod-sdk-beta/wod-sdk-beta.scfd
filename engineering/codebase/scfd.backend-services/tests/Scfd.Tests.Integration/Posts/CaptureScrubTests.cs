@@ -1,0 +1,61 @@
+using AwesomeAssertions;
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+
+namespace Scfd.Tests.Integration.Posts;
+
+[Collection("Post delivery transactions")]
+public sealed class CaptureScrubTests
+{
+    private const string State = """
+        SELECT concat_ws(' ', (body_inline IS NULL)::text, scrub_reason, (octet_length(raw_hash))::text,
+            (octet_length(content_hash))::text, (body_bytes > 0)::text)
+        FROM scfd.captures
+        """;
+
+    [Fact]
+    public async Task Run_ShouldClearTheBodyAndKeepTheRowAndItsHashes_OnlyOnceTheCaptureExpires()
+    {
+        await using var host = await PostHost.StartAsync();
+        var capture = PostStoreTests.Capture(host, "scrub", "A source post whose body expires after sixty days.");
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+            PostStoreTests.Envelope("Scrub", capture.ContentProjection)));
+        await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
+        var expiry = capture.CapturedAtUtc.AddDays(60);
+
+        (await CaptureScrub.RunAsync(dataSource, expiry.AddSeconds(-1), 10, CancellationToken.None)).Should().Be(0);
+        (await host.ScalarAsync<string>(State)).Should().Be("false 32 32 true");
+
+        (await CaptureScrub.RunAsync(dataSource, expiry, 10, CancellationToken.None)).Should().Be(1);
+        (await CaptureScrub.RunAsync(dataSource, expiry.AddDays(1), 10, CancellationToken.None)).Should().Be(0);
+
+        (await host.ScalarAsync<string>(State)).Should().Be("true expired 32 32 true");
+        (await host.ScalarAsync<bool>("SELECT scrubbed_at = @at FROM scfd.captures", ("at", expiry))).Should().BeTrue();
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Links.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Run_ShouldSkipACaptureAnotherHostHolds_AndTakeNoMoreThanItsBatch()
+    {
+        await using var host = await PostHost.StartAsync();
+        foreach (var key in new[] { "first", "second", "third" })
+        {
+            var capture = PostStoreTests.Capture(host, key, $"The {key} source post, long enough to stand apart from the others.");
+            PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+                PostStoreTests.Envelope(key, capture.ContentProjection)));
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
+        var due = host.Clock.GetUtcNow().AddDays(61);
+        await using var holder = await dataSource.OpenConnectionAsync();
+        await using var held = await holder.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand("SELECT id FROM scfd.captures ORDER BY expires_at LIMIT 1 FOR UPDATE", holder, held))
+            await hold.ExecuteScalarAsync();
+
+        (await CaptureScrub.RunAsync(dataSource, due, 1, CancellationToken.None)).Should().Be(1);
+        (await CaptureScrub.RunAsync(dataSource, due, 10, CancellationToken.None)).Should().Be(1);
+        await held.RollbackAsync();
+        (await CaptureScrub.RunAsync(dataSource, due, 10, CancellationToken.None)).Should().Be(1);
+    }
+}

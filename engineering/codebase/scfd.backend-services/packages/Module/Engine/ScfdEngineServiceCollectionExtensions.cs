@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
@@ -27,11 +28,12 @@ public static class ScfdEngineServiceCollectionExtensions
             .Validate(options => options.ParallelSlots is >= 1 and <= 64, "ParallelSlots must be between 1 and 64.");
     }
 
-    /// <summary>Opts into scheduled pipeline work in this host.</summary>
+    /// <summary>Opts into scheduled pipeline work and the scrub of expired capture bodies in this host.</summary>
     public static IServiceCollection AddScfdWorker(this IServiceCollection services)
     {
         services.AddScfdEngine();
         services.AddHostedService<ScfdWorker>();
+        services.AddHostedService<CaptureScrubWorker>();
         return services;
     }
 

@@ -130,6 +130,10 @@ pair; a change takes the next free number. Source readers add no schema.
 - The metering table is resource usage (`062-resource-usage`): renames `scfd.usage` to `scfd.resource_usage`, its column
   `meter` to `resource`, and the constraints and indexes named after them; the rows stand. Its Rollback restores the old
   names.
+- Capture bodies are kept 60 days (`063-capture-retention`): a retention policy with a longer `raw_ttl`, or with none
+  (`standard`, `telegram`, `x`, `intake`), takes 60 days; `meta` stays at 30, since the shorter limit wins, and `youtube`
+  keeps no body. Stored captures of those four expire 60 days after capture, and the engine worker scrubs a body past its
+  expiry (`Posts/posts.md`). Its Rollback restores the limits and expiry times; a scrubbed body stays cleared.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

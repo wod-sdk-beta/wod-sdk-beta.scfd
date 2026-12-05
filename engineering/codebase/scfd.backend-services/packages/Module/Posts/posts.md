@@ -24,6 +24,12 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   SHA-256 controls capture creation, so replaying a completed write appends neither a capture nor an event
 - local capture bodies use `scfd.captures.body_inline` while Files is unbound; the retention policy determines
   whether raw bytes may be retained, and `expires_at` records their expiry
+- a `NULL` `raw_ttl` keeps a body with no expiry, and zero keeps none; every seeded policy that keeps bodies holds 60
+  days, `meta` 30. A capture's expiry is set when it is written, so unchanged content is not captured again and its body
+  goes at that time
+- a host with the engine worker enabled scrubs expired bodies at start and then hourly: `body_inline` is cleared,
+  `scrubbed_at` and `scrub_reason` (`expired`) are set, and the row, both hashes and `body_bytes` stay. No code reads a
+  stored body: re-parses, previews and the read APIs work from readings and capture metadata
 - dedup accepts exact canonical URLs and declared origins, or substantial equal content/text with matching dates,
   prices and contacts; different declared origins and ambiguous candidates remain separate
 - field precedence favours live links, then source authority and capture recency; `PostModel.FieldSources` names the

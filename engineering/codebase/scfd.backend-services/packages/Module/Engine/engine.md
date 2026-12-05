@@ -71,4 +71,4 @@ calls the adapter's brokers.
 - a schedule's `last_queued_at` moves only when its slot inserted a run; a slot that finds the pipeline's run still
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
-- full-sweep absence inference, adaptive cadence tuning and retention maintenance are outside this slice
+- full-sweep absence inference, adaptive cadence tuning and retention maintenance past the capture body scrub (`Posts/posts.md`) are outside this slice
